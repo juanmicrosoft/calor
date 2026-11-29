@@ -7,27 +7,27 @@
     "lowering": "Only a deliberate, reviewed manual PR may lower a blocking floor. Explain the regression, corpus change, and supporting run in the PR; edit blocking_floors and, if necessary, ProjectConfigs.cs together. The automatic updater refuses regressions rather than acknowledging them.",
     "validation": "python3 scripts/test_roundtrip_baselines.py; python3 scripts/roundtrip_baselines.py check --reports reports/lossy --mode lossy; python3 scripts/roundtrip_baselines.py check --reports reports/default --mode default"
   },
-  "_source_run": "https://github.com/juanmicrosoft/calor/actions/runs/40934561084",
-  "_updated_at": "2026-10-29T18:59:13Z",
+  "_source_run": "https://github.com/juanmicrosoft/calor/actions/runs/46273135751",
+  "_updated_at": "2026-11-29T14:38:01Z",
   "blocking_floors": {
     "lossy": {
       "FluentValidation": {
         "round_trip_passed": 865,
         "round_trip_total": 866,
         "native_fraction": 0.4172661870503597,
-        "coverage_fraction": 0.7338129496402878
+        "coverage_fraction": 1
       },
       "MediatR": {
         "round_trip_passed": 155,
         "round_trip_total": 157,
         "native_fraction": 0.3125,
-        "coverage_fraction": 0.71875
+        "coverage_fraction": 1
       },
       "Serilog": {
         "round_trip_passed": 811,
         "round_trip_total": 811,
         "native_fraction": 0.32142857142857145,
-        "coverage_fraction": 0.6517857142857143
+        "coverage_fraction": 0.9196428571428571
       },
       "Synthetic": {
         "round_trip_passed": 52,
@@ -46,20 +46,20 @@
       "FluentValidation": {
         "round_trip_passed": 865,
         "round_trip_total": 866,
-        "native_fraction": 0.03597122302158273,
-        "coverage_fraction": 0.460431654676259
+        "native_fraction": 0.41007194244604317,
+        "coverage_fraction": 1
       },
       "MediatR": {
         "round_trip_passed": 155,
         "round_trip_total": 157,
-        "native_fraction": 0.15625,
-        "coverage_fraction": 0.25
+        "native_fraction": 0.1875,
+        "coverage_fraction": 1
       },
       "Serilog": {
         "round_trip_passed": 811,
         "round_trip_total": 811,
         "native_fraction": 0.08928571428571429,
-        "coverage_fraction": 0.125
+        "coverage_fraction": 0.9464285714285714
       },
       "Synthetic": {
         "round_trip_passed": 52,
@@ -80,19 +80,19 @@
       "round_trip_passed": 865,
       "round_trip_total": 866,
       "native_fraction": 0.6906474820143885,
-      "coverage_fraction": 0.7338129496402878
+      "coverage_fraction": 1
     },
     "MediatR": {
       "round_trip_passed": 155,
       "round_trip_total": 157,
       "native_fraction": 0.53125,
-      "coverage_fraction": 0.75
+      "coverage_fraction": 1
     },
     "Serilog": {
       "round_trip_passed": 811,
       "round_trip_total": 811,
       "native_fraction": 0.48214285714285715,
-      "coverage_fraction": 0.6517857142857143
+      "coverage_fraction": 0.9196428571428571
     },
     "Synthetic": {
       "round_trip_passed": 52,
@@ -108,18 +108,18 @@
     }
   },
   "_writeback": {
-    "source_commit": "01158abf6686378fd75f03e4778406be87ebe437",
+    "source_commit": "109d74f1ca29df1c823a359048bb4b4ff994c596",
     "report_sha256": {
-      "lossy/FluentValidation-roundtrip.json": "cf1aa7a7a09df8a388393e6c27b97a3fe53519674a33afcf23df7e2c302154d4",
-      "lossy/MediatR-roundtrip.json": "251e57b933dcf889cfbb970ccf0d81f6fe6ba2137483aa8f7caf6cd19f0f69d0",
-      "lossy/Serilog-roundtrip.json": "1b2fdcfa533753c4100639eb770f9ca5142a326faf2dcf4d3af2aa2aa4f378c9",
-      "lossy/Synthetic-roundtrip.json": "499f25fa19dc85434fa72b075fa5a088d05c1ee532bee6c3e56fea82b8bae51f",
-      "lossy/Synthetic2-roundtrip.json": "a540b39e846c09837b569e7c1cad51a8d8fad9502c5919bcfa50c7a42b93c712",
-      "default/FluentValidation-roundtrip.json": "0e46aec3179f63272455544d90e915e2af9cf79ad0ed80c8024e83fb165a7616",
-      "default/MediatR-roundtrip.json": "1cdbcd2d794028894896660e1e25a5be2a40e553b96bcae3505baabe4e2b1ccc",
-      "default/Serilog-roundtrip.json": "00902cee5dd12d836f3ae109bcc7012c30590cd76f9f910eec43f87b69961365",
-      "default/Synthetic-roundtrip.json": "09d316fb362bc651cee675d4a53d09b7fe6f14cd787c38cd1e409fa3a86023fd",
-      "default/Synthetic2-roundtrip.json": "68e7fd8d586659ec77d248df630047c37147bb629d8c78edc0e9ac5150b53439"
+      "lossy/FluentValidation-roundtrip.json": "56947532f9b0c61a1a3786dbb853d4e1e5c198596cd200d65a61bf1572553029",
+      "lossy/MediatR-roundtrip.json": "f915bd783b16c1e21cba5122122748a15a34fa4f75bce550d19c0544c97199f7",
+      "lossy/Serilog-roundtrip.json": "09f92c4d289e2b62dd26e5e0314f66074db4bd3ba8698948213b83704b8c628b",
+      "lossy/Synthetic-roundtrip.json": "e0131c602920f261375ff02ec766a9f4351c944d97307ba5d3d7e653f660fdf6",
+      "lossy/Synthetic2-roundtrip.json": "e2b2ca62f19d86da5fc71c35178ecc3cbb7bed7f2bc0025e8e0e7d98f912acd0",
+      "default/FluentValidation-roundtrip.json": "54b8829bd520afa3531b8d8e3bc6cd1230840e746fc5f7dddf515363c89e63bc",
+      "default/MediatR-roundtrip.json": "caa9e2462bb3a8095c62dcb7b67ac1b400553bd9a6a955412d0dbb79ae7f70df",
+      "default/Serilog-roundtrip.json": "77da5f051adc97e44236e89d45b004274107bccf8c8d18ae041879e2c11988c6",
+      "default/Synthetic-roundtrip.json": "80f4dccd20e58d3db1bf0f0f523431f92b6e237484cbc3ef4054089c5c5140b5",
+      "default/Synthetic2-roundtrip.json": "07cd94b57d23ac587427a5c87f87a5a1ccae44103295d19f99573bf7aa3493cf"
     }
   }
 }
