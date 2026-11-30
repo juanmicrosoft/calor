@@ -1,0 +1,185 @@
+{
+  "schema": "calor-eval-registration/1",
+  "registration": "eval-0.30",
+  "issue": "https://github.com/juanmicrosoft/calor/issues/1770",
+  "governingEntry": {
+    "document": "docs/plans/agent-native-gates.md",
+    "entry": null,
+    "rule": "Proposed draft. No annex entry exists yet. When the maintainer signs a design, the new A-1.N entry becomes the registration, cites this file's SHA-256 as then committed, and governs where the two differ."
+  },
+  "decision": {
+    "proposedOption": "D",
+    "proposedOptionName": "No paid run",
+    "date": "2026-11-30",
+    "status": "proposed-unsigned",
+    "selectedOption": null,
+    "maintainerSignature": null,
+    "inForce": false,
+    "statusNote": "No maintainer has selected option A, B, C or D, and none has signed. There is currently no authority to spend; that is not a decision not to run. Option D is proposed because it is the only branch that needs no spend authority. Items 5 to 11 are the plan's recommendations from #1770, unconfirmed. Nothing here meets a 0.31 exit criterion or changes the scope of any downstream issue.",
+    "spendRecord": "docs/plans/0.31-evaluation-spend-authorisation.md",
+    "writtenBeforeAnyPaidRun": true
+  },
+  "notRecorded": {
+    "reason": "No option is selected and no paid run exists, so no per-stage sub-entry records these values.",
+    "fields": {
+      "evaluationCommit": null,
+      "agentClientVersion": null,
+      "primerSha256": null,
+      "modelId": null,
+      "platform": null,
+      "readSandbox": null
+    }
+  },
+  "items": {
+    "5": {
+      "name": "Measures",
+      "valueSource": "as recommended in #1770; not confirmed by a maintainer; proposed, not in force",
+      "perPairAndArm": [
+        "mean iterations-to-green (never-green runs count 11)",
+        "mean total_cost_usd",
+        "input tokens: uncached, cache-write, cache-read",
+        "output tokens",
+        "num_turns"
+      ],
+      "ratioTo": "C# arm",
+      "pooling": {
+        "statistic": "median of per-pair ratios",
+        "pools": [
+          "two penalised pairs",
+          "all five stage 1 pairs"
+        ]
+      },
+      "interval": {
+        "method": "percentile bootstrap over runs within pair and arm",
+        "level": 0.9,
+        "resamples": 10000,
+        "seed": "recorded at report time"
+      },
+      "stage2IterationEvents": [
+        "calor check following an edit",
+        "MCP calor_compile call following an edit"
+      ],
+      "note": "Planning rules, not gates under section 6.1 of agent-native-gates.md."
+    },
+    "6": {
+      "name": "Close rule",
+      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "comparison": "arm B / C#",
+      "pool": "two penalised pairs",
+      "thresholds": {
+        "iterationsToGreen": 1.3,
+        "costUsd": 1.5
+      },
+      "outcomes": {
+        "closed": "both upper bounds below their thresholds",
+        "open": "either lower bound above its threshold",
+        "notResolved": "anything else"
+      }
+    },
+    "7": {
+      "name": "Before/after readings",
+      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "comparisons": [
+        "B / A",
+        "B' / A",
+        "B / B'"
+      ],
+      "measures": [
+        "iterationsToGreen",
+        "costUsd"
+      ],
+      "scopes": [
+        "per pair",
+        "pooled"
+      ],
+      "outcomes": {
+        "regression": "interval lower bound above 1.0",
+        "improvement": "interval upper bound below 1.0",
+        "noDifferenceResolved": "otherwise"
+      },
+      "holdsRelease": false
+    },
+    "8": {
+      "name": "Defect-class base rates",
+      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "classes": [
+        "null",
+        "missing case",
+        "resource leak"
+      ],
+      "arm": "0.30 Calor arm (arm B)",
+      "event": "run with at least one failed iteration or escaped defect of the class",
+      "outcomes": {
+        "notMeasurable": {
+          "minStaticOpportunities": 5,
+          "minValidRunsOnPairsWithOpportunity": 30
+        },
+        "aboveThreshold": {
+          "minDistinctRuns": 5,
+          "minRunShare": 0.1
+        },
+        "belowThreshold": {
+          "minRuns": 30,
+          "maxRunsWithEvents": 1
+        },
+        "held": "anything between"
+      },
+      "pairAuthoringFloor": 5,
+      "advanceReading": "On the 0.31 pair set all three classes read not measurable."
+    },
+    "9": {
+      "name": "C#-habit threshold (wrong-form error count of #1785)",
+      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "forms": [
+        "var",
+        "header =>",
+        "set",
+        "type:name",
+        "each"
+      ],
+      "arm": "arm B",
+      "admissible": {
+        "minRunShare": 0.2,
+        "minRuns": 5,
+        "minPairs": 2
+      },
+      "notMeasurableBelowRuns": 20,
+      "rubric": "not committed: no run is registered"
+    },
+    "10": {
+      "name": "Delivery rule (stage 2)",
+      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "comparison": "pointer / inlined",
+      "inlinedBecomesDefaultIf": {
+        "primerReadBeforeFirstCalrEditShareBelow": 0.9,
+        "orPointerCostExcess": {
+          "minRelative": 0.1,
+          "minStandardErrors": 2
+        }
+      },
+      "starterBecomesDefaultIf": {
+        "inlinedPlusStarterCostReduction": {
+          "minRelative": 0.1,
+          "minStandardErrors": 2
+        }
+      },
+      "otherwise": "pointer sufficient at this n, with the smallest resolvable difference stated",
+      "clientWithoutMcpResources": "inlined primer regardless"
+    },
+    "11": {
+      "name": "MCP rule (stage 2)",
+      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "comparison": "inlined with MCP server / CLI only",
+      "measure": "costUsd per run",
+      "reportedBeside": [
+        "input tokens",
+        "iterationsToGreen"
+      ],
+      "outcomes": {
+        "doesNotEarnItsCost": "MCP arm costs at least 10% and two standard errors more, with no lower iterations-to-green",
+        "earnsIt": "at least 10% and two standard errors less",
+        "notResolved": "otherwise"
+      }
+    }
+  }
+}
