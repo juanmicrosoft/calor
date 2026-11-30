@@ -76,6 +76,8 @@ jobs:
       - name: Check the build serves only self-hosted fonts (#1548)
         run: python3 ../scripts/check_website_fonts.py --out out
       - run: npm run test:e2e
+      - name: Measure 100 cold mobile transfers for issue 1726
+        run: npx playwright test tests/assets.spec.ts -g "cold mobile" --repeat-each=100
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
