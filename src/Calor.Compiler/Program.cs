@@ -8,6 +8,7 @@ using Calor.Compiler.Commands;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Effects;
 using Calor.Compiler.Init;
+using Calor.Compiler.Mcp;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Telemetry;
 using Calor.Compiler.Verification;
@@ -375,6 +376,9 @@ public class Program
         rootCommand.Subcommands.Add(ReviewPacketCommand.Create());
         rootCommand.Subcommands.Add(LspCommand.Create());
         rootCommand.Subcommands.Add(McpCommand.Create());
+        var primer = new Command("primer", "Print the Calor syntax primer");
+        primer.SetAction(_ => Console.Write(McpMessageHandler.GetPrimerContentPublic()));
+        rootCommand.Subcommands.Add(primer);
         rootCommand.Subcommands.Add(FeatureCheckCommand.Create());
         rootCommand.Subcommands.Add(CoverageCommand.Create());
         rootCommand.Subcommands.Add(SelfTestCommand.Create());
@@ -743,6 +747,7 @@ public class Program
         writer.WriteLine("  calor assess <directory>                         Assess C# for migration potential");
         writer.WriteLine("  calor benchmark [options]                        Compare token economics");
         writer.WriteLine("  calor init --ai <agent>                          Initialize for AI coding agents");
+        writer.WriteLine("  calor primer                                     Print the Calor syntax primer");
         writer.WriteLine("  calor format <files>                             Format Calor source files");
         writer.WriteLine("  calor feature-check <feature>                    Check C# feature support");
         writer.WriteLine("  calor coverage <file>                            Analyze C# file for conversion coverage");
