@@ -2021,41 +2021,72 @@
     {
       "id": "task_0",
       "title": "ReadInput",
+      "expectations": [
+        { "call": "GlobalModule.ReadInput()", "stdin": "Ada\n", "returns": "Ada" },
+        { "call": "GlobalModule.ReadInput()", "stdin": "", "returns": null }
+      ],
       "calor": "module AgentReference0\n  func ReadInput () → string?\n    ! cr\n    let line = Console.ReadLine()\n    return line"
     },
     {
       "id": "task_1",
       "title": "PrintValue",
+      "expectations": [
+        { "call": "GlobalModule.PrintValue(42)", "stdout": "42\n" }
+      ],
       "calor": "module AgentReference1\n  func PrintValue (int:x) → void\n    ! cw\n    Console.WriteLine(x)"
     },
     {
       "id": "task_2",
       "title": "ClampScore",
+      "expectations": [
+        { "call": "GlobalModule.ClampScore(-1)", "returns": 0 },
+        { "call": "GlobalModule.ClampScore(42)", "returns": 42 },
+        { "call": "GlobalModule.ClampScore(101)", "returns": 100 }
+      ],
       "calor": "module AgentReference2\n  func ClampScore (int:score) → int\n    !\n    let int:value = Math.Clamp(value: score, min: 0, max: 100)\n    return value"
     },
     {
       "id": "task_3",
       "title": "SquareRoot",
+      "expectations": [
+        { "call": "GlobalModule.SquareRoot(9)", "returns": 9 },
+        { "call": "GlobalModule.SquareRoot(-1)", "throws": "System.ArgumentOutOfRangeException" }
+      ],
       "calor": "module AgentReference3\n  func SquareRoot (int:x | (# >= 0)) → int\n    !\n    return x"
     },
     {
       "id": "task_4",
       "title": "Abs",
+      "expectations": [
+        { "call": "GlobalModule.Abs(-7)", "returns": 7 },
+        { "call": "GlobalModule.Abs(7)", "returns": 7 }
+      ],
       "calor": "module AgentReference4\n  func Abs (int:x) → int\n    !\n    => (result >= 0)\n    return ((x < 0) ? (0 - x) : x)"
     },
     {
       "id": "task_5",
       "title": "PrintNumber",
+      "expectations": [
+        { "call": "GlobalModule.PrintNumber(-7)", "stdout": "-7\n" }
+      ],
       "calor": "module AgentReference5\n  func PrintNumber (int:x) → void\n    ! cw\n    Console.WriteLine(x)"
     },
     {
       "id": "task_6",
       "title": "TryDouble",
+      "expectations": [
+        { "call": "GlobalModule.TryDouble(21)", "returns": 42 },
+        { "call": "GlobalModule.TryDouble(0)", "returns": null }
+      ],
       "calor": "module AgentReference6\n  func TryDouble (int:x) → int?\n    !\n    if (x > 0)\n      return (x * 2)\n    else\n      return null"
     },
     {
       "id": "task_7",
       "title": "TryParseDigit",
+      "expectations": [
+        { "call": "GlobalModule.TryParseDigit('7')", "returns": 7 },
+        { "call": "GlobalModule.TryParseDigit('x')", "returns": null }
+      ],
       "calor": "module AgentReference7\n  func TryParseDigit (char:c) → int?\n    !\n    if ((c >= '0') && (c <= '9'))\n      return (c - '0')\n    else\n      return null"
     },
     {
@@ -2070,26 +2101,44 @@
     {
       "id": "task_9",
       "title": "Classify",
+      "expectations": [
+        { "call": "GlobalModule.Classify(-1)", "returns": "negative" },
+        { "call": "GlobalModule.Classify(0)", "returns": "zero" },
+        { "call": "GlobalModule.Classify(1)", "returns": "positive" }
+      ],
       "calor": "module AgentReference9\n  func Classify (int:n) → string\n    !\n    if (n < 0)\n      return \"negative\"\n    else if (n == 0)\n      return \"zero\"\n    else\n      return \"positive\""
     },
     {
       "id": "task_10",
       "title": "Max",
+      "expectations": [
+        { "call": "GlobalModule.Max(7, 3)", "returns": 7 },
+        { "call": "GlobalModule.Max(3, 7)", "returns": 7 }
+      ],
       "calor": "module AgentReference10\n  func Max (int:a, int:b) → int\n    !\n    if (a >= b)\n      return a\n    else\n      return b"
     },
     {
       "id": "task_11",
       "title": "GetGrade",
+      "expectations": [
+        { "call": "new[] { GlobalModule.GetGrade(90), GlobalModule.GetGrade(80), GlobalModule.GetGrade(70), GlobalModule.GetGrade(69) }", "returns": ["A", "B", "C", "F"] }
+      ],
       "calor": "module AgentReference11\n  func GetGrade (int:score) → string\n    !\n    var string:grade = \"F\"\n    if (score >= 90)\n      set grade \"A\"\n    else if (score >= 80)\n      set grade \"B\"\n    else if (score >= 70)\n      set grade \"C\"\n    else\n      set grade \"F\"\n    return grade"
     },
     {
       "id": "task_12",
       "title": "Countdown",
+      "expectations": [
+        { "call": "GlobalModule.Countdown()", "stdout": "5\n4\n3\n2\n1\n" }
+      ],
       "calor": "module AgentReference12\n  func Countdown () → void\n    ! cw\n    var int:count = 5\n    while (count > 0)\n      Console.WriteLine(count)\n      set count (count - 1)"
     },
     {
       "id": "task_13",
       "title": "DoWhileDemo",
+      "expectations": [
+        { "call": "GlobalModule.DoWhileDemo()", "stdout": "0\n1\n2\n" }
+      ],
       "calor": "module AgentReference13\n  func DoWhileDemo () → void\n    ! cw\n    var int:x = 0\n    do\n      Console.WriteLine(x)\n      set x (x + 1)\n    while (x < 3)"
     },
     {
@@ -2103,41 +2152,67 @@
     {
       "id": "task_15",
       "title": "GetListLength",
+      "expectations": [
+        { "call": "GlobalModule.GetListLength(3)", "returns": 3 },
+        { "call": "GlobalModule.GetListLength(0)", "returns": 0 }
+      ],
       "calor": "module AgentReference15\n  func GetListLength (int:n | (# >= 0)) → int\n    ! alloc,mut\n    let List<int>:nums = new List<int>()\n    for i from 1 to n step 1\n      nums.Add(i)\n    return nums.Count"
     },
     {
       "id": "task_16",
       "title": "PrintDictionary",
+      "expectations": [
+        { "call": "GlobalModule.PrintDictionary(new Dictionary<string, int> { [\"Ada\"] = 42 })", "stdout": "Ada\n42\n" }
+      ],
       "calor": "module AgentReference16\n  func PrintDictionary (Dictionary<string,int>:scores) → void\n    ! cw\n    each k, v in scores\n      Console.WriteLine(k)\n      Console.WriteLine(v)"
     },
     {
       "id": "task_17",
       "title": "GetDataAsync",
+      "expectations": [
+        { "call": "await GlobalModule.GetDataAsync()", "returns": 42 }
+      ],
       "calor": "module AgentReference17\n  func GetDataAsync async () → Task<int>\n    !\n    return 42"
     },
     {
       "id": "task_18",
       "title": "GetStatus",
+      "expectations": [
+        { "call": "new[] { GlobalModule.GetStatus(200), GlobalModule.GetStatus(404), GlobalModule.GetStatus(500), GlobalModule.GetStatus(0) }", "returns": ["OK", "Not Found", "Server Error", "Unknown"] }
+      ],
       "calor": "module AgentReference18\n  func GetStatus (int:code) → string\n    !\n    return match code\n      case 200 → \"OK\"\n      case 404 → \"Not Found\"\n      case 500 → \"Server Error\"\n      case _ → \"Unknown\""
     },
     {
       "id": "task_19",
       "title": "DayName",
+      "expectations": [
+        { "call": "new[] { GlobalModule.DayName(1), GlobalModule.DayName(5), GlobalModule.DayName(6), GlobalModule.DayName(7), GlobalModule.DayName(0) }", "returns": [100, 100, 200, 200, 0] }
+      ],
       "calor": "module AgentReference19\n  func DayName (int:day) → int\n    !\n    return match day\n      case 1 → 100\n      case 2 → 100\n      case 3 → 100\n      case 4 → 100\n      case 5 → 100\n      case 6 → 200\n      case 7 → 200\n      case _ → 0"
     },
     {
       "id": "task_20",
       "title": "GetGrade",
+      "expectations": [
+        { "call": "new[] { GlobalModule.GetGrade(90), GlobalModule.GetGrade(80), GlobalModule.GetGrade(70), GlobalModule.GetGrade(69) }", "returns": ["A", "B", "C", "F"] }
+      ],
       "calor": "module AgentReference20\n  func GetGrade (int:score) → string\n    !\n    return match score\n      case >= 90 → \"A\"\n      case >= 80 → \"B\"\n      case >= 70 → \"C\"\n      case _ → \"F\""
     },
     {
       "id": "task_21",
       "title": "Describe",
+      "expectations": [
+        { "call": "new[] { GlobalModule.Describe(101), GlobalModule.Describe(-1), GlobalModule.Describe(0), GlobalModule.Describe(1) }", "returns": ["large", "negative", "zero", "normal"] }
+      ],
       "calor": "module AgentReference21\n  func Describe (int:x) → string\n    !\n    return match x\n      case var n when (n > 100) → \"large\"\n      case var n when (n < 0) → \"negative\"\n      case 0 → \"zero\"\n      case _ → \"normal\""
     },
     {
       "id": "task_22",
       "title": "IsSingleDigit",
+      "expectations": [
+        { "call": "GlobalModule.IsSingleDigit(9)", "returns": true },
+        { "call": "GlobalModule.IsSingleDigit(10)", "returns": false }
+      ],
       "calor": "module AgentReference22\n  func IsSingleDigit (int:n) → bool\n    !\n    return match n\n      case 0 → true\n      case 1 → true\n      case 2 → true\n      case 3 → true\n      case 4 → true\n      case 5 → true\n      case 6 → true\n      case 7 → true\n      case 8 → true\n      case 9 → true\n      case _ → false"
     },
     {
@@ -2151,66 +2226,104 @@
     {
       "id": "task_24",
       "title": "ApplyDouble",
+      "expectations": [
+        { "call": "GlobalModule.ApplyDouble(21)", "returns": 42 }
+      ],
       "calor": "module AgentReference24\n  func ApplyDouble (int:x) → int\n    !\n    let Func<int,int>:doubler = (int:n) => (n * 2)\n    return doubler(x)"
     },
     {
       "id": "task_25",
       "title": "ApplyComplex",
+      "expectations": [
+        { "call": "GlobalModule.ApplyComplex(21)", "returns": 42 },
+        { "call": "GlobalModule.ApplyComplex(-1)", "returns": 0 }
+      ],
       "calor": "module AgentReference25\n  func ApplyComplex (int:x) → int\n    !\n    let Func<int,int>:process = (int:n) =>\n      return n > 0 ? n * 2 : 0\n    return process(x)"
     },
     {
       "id": "task_26",
       "title": "MathOperation",
+      "cannotRun": "Delegate declaration only; no implementation or call is supplied.",
       "calor": "module AgentReference26\n  delegate MathOperation (int:x, int:y) → int\n    ! unknown"
     },
     {
       "id": "task_27",
       "title": "Accumulate",
+      "expectations": [
+        { "call": "GlobalModule.Accumulate(7)", "returns": 21 }
+      ],
       "calor": "module AgentReference27\n  func Accumulate (int:n) → int\n    !\n    var int:acc = 0          // Bind mutable variable acc = 0\n    set acc (acc + n)   // Assign acc = acc + n\n    set acc (acc + n)   // Assign again\n    set acc (acc + n)   // And again\n    return acc"
     },
     {
       "id": "task_28",
       "title": "Calculator",
+      "expectations": [
+        { "call": "new Calculator().Add(20, 22)", "returns": 42 }
+      ],
       "calor": "module AgentReference28\n  class Calculator\n    func Add (int:a, int:b) → int\n      !\n      return (a + b)"
     },
     {
       "id": "task_29",
       "title": "Container",
+      "expectations": [
+        { "call": "container.Get()", "setup": "var container = new Container<int>(); container.HashSet(42);", "returns": 42 }
+      ],
       "calor": "module AgentReference29\n  class Container<T>\n    field T:_value private\n    func Get () → T\n      !\n      return _value\n    func HashSet (T:value) → void\n      ! mut\n      set _value value"
     },
     {
       "id": "task_30",
       "title": "Repository",
+      "cannotRun": "Incomplete generic-constraint illustration: _items is never initialized, so Add dereferences null.",
       "calor": "module AgentReference30\n  class Repository<T>\n    where T : class\n    field List<T>:_items private\n    func Add (T:item) → void\n      ! mut\n      _items.Add(item)"
     },
     {
       "id": "task_31",
       "title": "Product",
+      "expectations": [
+        { "call": "product.Price", "setup": "var product = new Product(); product.Price = 12.5;", "returns": 12.5 }
+      ],
       "calor": "module AgentReference31\n  class Product\n    field double:_price private\n    property double:Price\n      get\n        return _price\n      set\n        set _price value"
     },
     {
       "id": "task_32",
       "title": "Person",
+      "expectations": [
+        { "call": "new Person { Name = \"Ada\" }.Name", "returns": "Ada" }
+      ],
       "calor": "module AgentReference32\n  class Person\n    property string:Name\n      get\n      set"
     },
     {
       "id": "task_33",
       "title": "Person",
+      "expectations": [
+        { "call": "new Person(\"Ada\", 30).GetName()", "returns": "Ada" }
+      ],
       "calor": "module AgentReference33\n  class Person\n    field string:_name private\n    field int:_age private\n    ctor (string:name, int:age)\n      set _name name\n      set _age age\n    func GetName () → string\n      !\n      return _name"
     },
     {
       "id": "task_34",
       "title": "AbsoluteValue",
+      "expectations": [
+        { "call": "GlobalModule.AbsoluteValue(-7)", "returns": 7 },
+        { "call": "GlobalModule.AbsoluteValue(7)", "returns": 7 }
+      ],
       "calor": "module AgentReference34\n  func AbsoluteValue (int:x) → int\n    !\n    => (result >= 0)\n    => (!((x >= 0)) || (result == x))\n    => (!((x < 0)) || (result == (0 - x)))\n    return ((x < 0) ? (0 - x) : x)"
     },
     {
       "id": "task_35",
       "title": "LogToFileAndConsole",
+      "expectations": [
+        { "call": "File.ReadAllText(\"log.txt\")", "setup": "GlobalModule.LogToFileAndConsole(\"log.txt\", \"hello\"); GlobalModule.LogToFileAndConsole(\"log.txt\", \" again\");", "returns": "hello again", "stdout": "hello\n again\n" }
+      ],
       "calor": "module AgentReference35\n  func LogToFileAndConsole (string:path, string:message) → void\n    ! cw,fs:w\n    Console.WriteLine(message)\n    File.AppendAllText(path, message)"
     },
     {
       "id": "task_36",
       "title": "GetFirstChar",
+      "expectations": [
+        { "call": "GlobalModule.GetFirstChar(\"Ada\")", "returns": "A" },
+        { "call": "GlobalModule.GetFirstChar(\"\")", "throws": "System.ArgumentOutOfRangeException" }
+      ],
       "calor": "module AgentReference36\n  func GetFirstChar (string:s | (#.Length > 0)) → char\n    !\n    return s[0]"
     },
     {
@@ -2226,6 +2339,9 @@
     {
       "id": "task_38",
       "title": "BuildGreeting",
+      "expectations": [
+        { "call": "GlobalModule.BuildGreeting(\"Ada\")", "returns": "Hello, Ada!" }
+      ],
       "calor": "module AgentReference38\n  func BuildGreeting (string:name) → string\n    ! alloc,mut\n    let System.Text.StringBuilder:sb = new System.Text.StringBuilder()\n    sb.Append(\"Hello, \")\n    sb.Append(name)\n    sb.Append(\"!\")\n    return sb.ToString()"
     },
     {
@@ -2241,16 +2357,29 @@
     {
       "id": "task_40",
       "title": "HasNegative",
+      "expectations": [
+        { "call": "GlobalModule.HasNegative(new[] { 1, -2 }, 2)", "returns": true },
+        { "call": "GlobalModule.HasNegative(new[] { 1, 0 }, 2)", "returns": false },
+        { "call": "GlobalModule.HasNegative(Array.Empty<int>(), 0)", "returns": false }
+      ],
       "calor": "module AgentReference40\n  func HasNegative (int[]:arr, int:n | (# == arr.Length)) → bool\n    !\n    => result == (exists int:i in 0..n : arr[i] < 0)\n    for i from 0 to arr.Length - 1 step 1\n      if arr[i] < 0\n        return true\n    return false"
     },
     {
       "id": "task_41",
       "title": "DigitValue",
+      "expectations": [
+        { "call": "GlobalModule.DigitValue('7')", "returns": 7 },
+        { "call": "GlobalModule.DigitValue('x')", "throws": "System.ArgumentOutOfRangeException" }
+      ],
       "calor": "module AgentReference41\n  func DigitValue (char:c | (char.IsDigit(#))) → int\n    !\n    return c - '0'"
     },
     {
       "id": "task_42",
       "title": "Offset",
+      "expectations": [
+        { "call": "GlobalModule.Offset('7')", "returns": 7 },
+        { "call": "GlobalModule.Offset('/')", "returns": -1 }
+      ],
       "calor": "module AgentReference42\n  func Offset (char:c) → int\n    !\n    return (c - '0')"
     },
     {
@@ -2346,46 +2475,72 @@
     {
       "id": "complex_class",
       "title": "Class with Fields, Constructor + Operators",
+      "cannotRun": "Equality illustration recurses through its own overloaded == when checking null, causing stack overflow.",
       "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if (other == null)\n        return false\n      else\n        return true\n\n    op == (Point:left, Point:right) → bool\n      !\n      if (left == null)\n        return (right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
     },
     {
       "id": "complex_async",
       "title": "Async Method with Try/Catch",
+      "expectations": [
+        { "call": "await new DataService().FetchAsync(\"example\")", "returns": "data from example" }
+      ],
       "calor": "module ConvertedModule\n  using System\n  using System.Threading.Tasks\n  class DataService\n    func FetchAsync async (string:url) → string\n      !\n      try\n        await Task.Delay(100)\n        return \"data from \" + url\n      catch Exception:ex\n        return \"error: \" + ex.Message"
     },
     {
       "id": "complex_enum",
       "title": "Enum with Switch/Match",
+      "expectations": [
+        { "call": "new[] { StatusHelper.GetLabel(Status.Pending), StatusHelper.GetLabel(Status.Active), StatusHelper.GetLabel(Status.Suspended), StatusHelper.GetLabel(Status.Closed), StatusHelper.GetLabel((Status)99) }", "returns": ["Pending Review", "Active", "Temporarily Suspended", "Closed", "Unknown"] }
+      ],
       "calor": "module ConvertedModule\n  enum Status\n    Pending\n    Active\n    Suspended\n    Closed\n\n  class StatusHelper\n    func GetLabel static (Status:s) → string\n      !\n      return match s\n        case Status.Pending → \"Pending Review\"\n        case Status.Active → \"Active\"\n        case Status.Suspended → \"Temporarily Suspended\"\n        case Status.Closed → \"Closed\"\n        case _ → \"Unknown\""
     },
     {
       "id": "complex_yield",
       "title": "Yield Iterator",
+      "expectations": [
+        { "call": "new NumberGen().GetEvens(5).ToArray()", "returns": [0, 2, 4] },
+        { "call": "new NumberGen().GetEvens(4).ToArray()", "returns": [0, 2, 4] }
+      ],
       "calor": "module ConvertedModule\n  using System.Collections.Generic\n\n  class NumberGen\n    func GetEvens (int:max) → IEnumerable<int>\n      !\n      for i from 0 to max step 2\n        yield i"
     },
     {
       "id": "complete_objects",
       "title": "objects",
+      "expectations": [
+        { "call": "GlobalModule.ReadName(person)", "setup": "var person = GlobalModule.Create(); person.Name = \"Ada\";", "returns": "Ada" }
+      ],
       "calor": "module Objects\n  class Person\n    property string:Name\n      get\n      set\n  func Create () → Person\n    ! alloc\n    return new Person()\n  func ReadName (Person:person) → string?\n    !\n    return person?.Name"
     },
     {
       "id": "complete_indexer",
       "title": "indexer",
+      "expectations": [
+        { "call": "new Numbers()[4]", "returns": 5 }
+      ],
       "calor": "module Indexers\n  class Numbers\n    this[int:index] → int\n      get\n        return index + 1"
     },
     {
       "id": "complete_invariant",
       "title": "invariant",
+      "expectations": [
+        { "call": "GlobalModule.Read()", "returns": 1 }
+      ],
       "calor": "module Invariants\n  invariant (1 > 0)\n  func Read () → int\n    !\n    return 1"
     },
     {
       "id": "complete_interface",
       "title": "interface",
+      "expectations": [
+        { "call": "((ICounter)new Counter()).Count()", "returns": 1 }
+      ],
       "calor": "module Interfaces\n  interface ICounter\n    func Count () → int\n      !\n  class Counter\n    implements ICounter\n    func Count () → int\n      !\n      return 1"
     },
     {
       "id": "complete_using",
       "title": "using",
+      "expectations": [
+        { "call": "GlobalModule.Read(\"first\\nsecond\")", "returns": "first\nsecond" }
+      ],
       "calor": "module Resources\n  func Read (string:value) → string\n    ! alloc\n    using System.IO.StringReader:reader = new System.IO.StringReader(value)\n      return reader.ReadToEnd()"
     },
     {
@@ -2401,71 +2556,116 @@
     {
       "id": "complete_interpolation",
       "title": "interpolation",
+      "expectations": [
+        { "call": "GlobalModule.Greet(\"Ada\")", "returns": "Hello Ada" }
+      ],
       "calor": "module Interpolation\n  func Greet (string:name) → string\n    !\n    return \"Hello ${name}\""
     },
     {
       "id": "complete_break_continue",
       "title": "break continue",
+      "expectations": [
+        { "call": "GlobalModule.FirstPositive(new[] { -1, 0, 3, 4 })", "returns": 3 },
+        { "call": "GlobalModule.FirstPositive(new[] { -1, 0 })", "returns": 0 }
+      ],
       "calor": "module LoopControl\n  func FirstPositive (int[]:values) → int\n    !\n    var int:answer = 0\n    each int:value in values\n      if (value <= 0)\n        continue\n      set answer value\n      break\n    return answer"
     },
     {
       "id": "complete_inheritance",
       "title": "inheritance",
+      "expectations": [
+        { "call": "((Base)new Derived()).Read()", "returns": 7 },
+        { "call": "((Base)new Derived()).Label()", "returns": "derived" }
+      ],
       "calor": "module Inheritance\n  class Base abstract\n    func Read abstract () → int\n      !\n    func Label virtual () → string\n      !\n      return \"base\"\n  class Derived sealed\n    extends Base\n    func Read override () → int\n      !\n      return 7\n    func Label override () → string\n      !\n      return \"derived\""
     },
     {
       "id": "complete_sync",
       "title": "sync",
+      "expectations": [
+        { "call": "GlobalModule.Read(new object())", "returns": 7 }
+      ],
       "calor": "module Synchronization\n  func Read (object:gate) → int\n    !\n    lock (gate)\n      return 7"
     },
     {
       "id": "complete_documentation",
       "title": "documentation",
+      "expectations": [
+        { "call": "GlobalModule.Read()", "returns": 7 }
+      ],
       "calor": "module Documentation\n  // TODO: add another algorithm.\n  // Complexity: O(1).\n  /// deprecated 1.0.0 ReadCurrent\n  func Read () → int\n    !\n    return 7\n  /// since 1.0.0\n  /// breaking 2.0.0 \"Returns the current value instead of the cached value.\"\n  func ReadCurrent private () → int\n    return 8"
     },
     {
       "id": "complete_decimal",
       "title": "decimal",
+      "expectations": [
+        { "call": "GlobalModule.Price()", "returns": 18.00 }
+      ],
       "calor": "module Decimals\n  func Price () → decimal\n    !\n    return 18.00m"
     },
     {
       "id": "complete_preprocessor",
       "title": "preprocessor",
+      "expectations": [
+        { "call": "GlobalModule.Mode()", "returns": "release" }
+      ],
       "calor": "module Preprocessor\n  func Mode () → string\n    !\n    pp DEBUG\n      return \"debug\"\n    pp else\n      return \"release\""
     },
     {
       "id": "complete_struct",
       "title": "struct",
+      "expectations": [
+        { "call": "new Point { X = 7 }.X", "returns": 7 }
+      ],
       "calor": "module Values\n  class Point struct [@Serializable]\n    property int:X\n      get\n      set"
     },
     {
       "id": "complete_partial",
       "title": "partial",
+      "expectations": [
+        { "call": "new Counter().Read()", "returns": 1 }
+      ],
       "calor": "module PartialTypes\n  class Counter partial\n    func Read () → int\n      !\n      return 1"
     },
     {
       "id": "complete_unsafe",
       "title": "unsafe",
+      "expectations": [
+        { "call": "GlobalModule.Size()", "returns": 4 }
+      ],
       "calor": "module UnsafeCode\n  func Size () → int\n    ! unsafe\n    unsafe\n      return 4"
     },
     {
       "id": "complete_nullable",
       "title": "nullable",
+      "expectations": [
+        { "call": "GlobalModule.DefaultName(null)", "returns": "unknown" },
+        { "call": "GlobalModule.DefaultName(\"Ada\")", "returns": "Ada" }
+      ],
       "calor": "module NullableValues\n  func DefaultName (string?:name) → string\n    !\n    var string?:value = name\n    if (value == null)\n      set value \"unknown\"\n    return (value ?? \"unknown\")"
     },
     {
       "id": "complete_patterns",
       "title": "patterns",
+      "expectations": [
+        { "call": "new[] { GlobalModule.InRange(0), GlobalModule.InRange(1), GlobalModule.InRange(99), GlobalModule.InRange(100) }", "returns": [false, true, true, false] }
+      ],
       "calor": "module Patterns\n  func InRange (int:value) → bool\n    !\n    return ((value > 0) && (value < 100))"
     },
     {
       "id": "complete_tuples",
       "title": "tuples",
+      "expectations": [
+        { "call": "new object[] { pair.Item1, pair.Item2 }", "setup": "var pair = GlobalModule.Pair(7);", "returns": [7, "value"] }
+      ],
       "calor": "module Tuples\n  func Pair (int:value) → (int, string)\n    !\n    return (value, \"value\")"
     },
     {
       "id": "complete_goto",
       "title": "goto",
+      "expectations": [
+        { "call": "new[] { GlobalModule.Normalize(0), GlobalModule.Normalize(1), GlobalModule.Normalize(2) }", "returns": [1, 1, 0] }
+      ],
       "calor": "module Jumps\n  func Normalize (int:value) → int\n    !\n    match value\n      case 0\n        goto case 1\n      case 1\n        return 1\n      case _\n        return 0"
     },
     {
@@ -2496,16 +2696,26 @@
     {
       "id": "complete_static_class",
       "title": "Named static module with implicit static function",
+      "expectations": [
+        { "call": "GlobalModule.Run()", "returns": 7 },
+        { "call": "Counter.Read()", "returns": 7 }
+      ],
       "calor": "module StaticTypes\n  module Counter\n    func Read () → int\n      !\n      return 7\n  func Run () → int\n    !\n    return Counter.Read()"
     },
     {
       "id": "complete_namespace",
       "title": "Explicit file-scoped namespace, independent of the file label",
+      "expectations": [
+        { "call": "new Contoso.Tools.Box().Read()", "returns": 7 }
+      ],
       "calor": "module NamespaceFile Contoso.Tools\n  using Text = System.Text\n  class Box\n    field Text.StringBuilder?:Builder\n    func Read () → int\n      !\n      return 7"
     },
     {
       "id": "complete_block_namespace",
       "title": "Explicit block namespace with the same CLR type identity",
+      "expectations": [
+        { "call": "new Contoso.Tools.Box().Read()", "returns": 7 }
+      ],
       "calor": "module BlockFile Contoso.Tools block\n  using Text = System.Text\n  class Box\n    field Text.StringBuilder?:Builder\n    func Read () → int\n      !\n      return 7"
     },
     {
