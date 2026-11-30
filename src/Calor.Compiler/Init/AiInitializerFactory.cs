@@ -16,14 +16,16 @@ public static class AiInitializerFactory
     /// <param name="agentType">The AI agent type (e.g., "claude", "codex", "gemini", "github").</param>
     /// <returns>An initializer for the specified agent.</returns>
     /// <exception cref="ArgumentException">If the agent type is not recognized.</exception>
-    public static IAiInitializer Create(string agentType)
+    public static IAiInitializer Create(string agentType) => Create(agentType, inlinePrimer: false);
+
+    internal static IAiInitializer Create(string agentType, bool inlinePrimer)
     {
         return agentType.ToLowerInvariant() switch
         {
-            "claude" => new ClaudeInitializer(),
-            "codex" => new CodexInitializer(),
-            "gemini" => new GeminiInitializer(),
-            "github" => new GitHubCopilotInitializer(),
+            "claude" => new ClaudeInitializer { InlinePrimer = inlinePrimer },
+            "codex" => new CodexInitializer { InlinePrimer = inlinePrimer },
+            "gemini" => new GeminiInitializer { InlinePrimer = inlinePrimer },
+            "github" => new GitHubCopilotInitializer { InlinePrimer = inlinePrimer },
             _ => throw new ArgumentException(
                 $"Unknown AI agent type: '{agentType}'. Supported types: {string.Join(", ", SupportedAgents)}",
                 nameof(agentType))

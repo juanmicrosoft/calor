@@ -2082,6 +2082,7 @@ public class DocDriftCheckerTests
         {
             schemaVersion = 1,
             version = "test",
+            starterProgram = ids[0],
             introduction = "",
             overview = "",
             agentInstructions = "Use Calor.\n",
