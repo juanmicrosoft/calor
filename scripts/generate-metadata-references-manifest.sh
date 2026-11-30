@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Generates bench/phase0-agent-native/metadata-references-manifest.json from the
-# .NET 10 SDK's shared-framework runtime assemblies (source of truth for
+# Generates a metadata references manifest from a shared-framework runtime's
+# assemblies (source of truth for
 # GeneratedCSharpCompiler.References). Runs at S1 to freeze F-2's content; the
 # same script is invoked by the auto-regen path when TPA drifts inside
 # sdkVersionRange (v0.14 metadata-binding scoping doc §D3).
@@ -13,13 +13,25 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MANIFEST_PATH="$REPO_ROOT/bench/phase0-agent-native/metadata-references-manifest.json"
+framework_major="${1:-10}"
+if [[ "$framework_major" != "10" && "$framework_major" != "11" ]]; then
+    echo "usage: $0 [10|11]" >&2
+    exit 2
+fi
 
-# Discover the .NET 10 shared framework runtime directory. dotnet --info prints
-# "Microsoft.NETCore.App 10.x.y [path]"; we grab the first 10.x line.
-runtime_line=$(dotnet --info | grep -E "^ *Microsoft.NETCore.App 10\." | head -1)
+if [ "$framework_major" = "10" ]; then
+    MANIFEST_PATH="$REPO_ROOT/bench/phase0-agent-native/metadata-references-manifest.json"
+    sdk_version_range="10.0.0 - 10.9.999"
+else
+    MANIFEST_PATH="$REPO_ROOT/bench/phase0-agent-native/metadata-references-manifest-11.json"
+    sdk_version_range="11.0.0 - 11.9.999"
+fi
+
+# Discover the requested shared framework runtime directory.
+runtime_line=$(dotnet --list-runtimes | awk -v major="$framework_major" \
+    '$1 == "Microsoft.NETCore.App" && index($2, major ".") == 1 && !found { print; found=1 }')
 if [ -z "$runtime_line" ]; then
-    echo "error: could not locate Microsoft.NETCore.App 10.x runtime via 'dotnet --info'" >&2
+    echo "error: could not locate Microsoft.NETCore.App ${framework_major}.x runtime via 'dotnet --list-runtimes'" >&2
     exit 1
 fi
 
@@ -78,7 +90,7 @@ timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 cat > "$MANIFEST_PATH" <<EOF
 {
   "\$schema": "./metadata-references-manifest.schema.json",
-  "sdkVersionRange": "10.0.0 - 10.9.999",
+  "sdkVersionRange": "$sdk_version_range",
   "generatedFrom": "$RUNTIME_VERSION_DIR",
   "generatedAt": "$timestamp",
   "assemblies": [$entries

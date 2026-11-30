@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+using Calor.Compiler.Commands;
 using Calor.Compiler.Verification.Z3;
 using Xunit;
 
@@ -350,6 +352,20 @@ public class RunTestCommandTests : IDisposable
 
         Assert.True(exitCode == 3, $"expected exit 3 (no tests found), got {exitCode}. stderr: {stdErr}\nstdout: {stdOut}");
         Assert.Contains("No tests found", stdErr);
+    }
+
+    [Fact]
+    public void TestProject_UsesCurrentRuntimeTargetFramework()
+    {
+        var projectDir = Path.Combine(_tempDir, "target-framework");
+        var project = TestCommand.WriteTestProject(projectDir, []);
+
+        var targetFramework = XDocument.Load(project)
+            .Descendants("TargetFramework")
+            .Single()
+            .Value;
+
+        Assert.Equal($"net{Environment.Version.Major}.0", targetFramework);
     }
 
     [Fact]

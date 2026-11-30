@@ -13,6 +13,8 @@
 #                                 Z3 download; local dev machines carry fewer).
 #   CALOR_SDK_EXPECTED_RID=<rid>   require the runner and packaged native asset
 #                                 to match this RID.
+#   CALOR_PACKAGE_FEED             consume an already packed SDK instead of packing
+#   CALOR_CONSUMER_TFM             target framework for both projects (default net10.0)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,7 +34,11 @@ CONSUMER="$WORK/consumer"
 mkdir -p "$FEED"
 
 echo "== 1. pack Calor.Sdk -> local feed =="
-dotnet pack "$REPO_ROOT/src/Calor.Sdk/Calor.Sdk.csproj" -c Release -o "$FEED" -p:Version="$VERSION"
+if [ -n "${CALOR_PACKAGE_FEED:-}" ]; then
+  cp "$CALOR_PACKAGE_FEED/Calor.Sdk.$VERSION.nupkg" "$FEED/"
+else
+  dotnet pack "$REPO_ROOT/src/Calor.Sdk/Calor.Sdk.csproj" -c Release -o "$FEED" -p:Version="$VERSION"
+fi
 
 NUPKG="$FEED/Calor.Sdk.$VERSION.nupkg"
 if [ ! -f "$NUPKG" ]; then
@@ -91,14 +97,15 @@ export NUGET_PACKAGES="$WORK/packages"   # fresh consumer cache: restore must co
 echo "== 3. materialize consumer from template =="
 cp -R "$REPO_ROOT/tests/SdkConsumer" "$CONSUMER"
 # Substitute placeholders (the template is deliberately unbuildable in place).
-python3 - "$CONSUMER" "$VERSION" "$FEED" <<'EOF'
+python3 - "$CONSUMER" "$VERSION" "$FEED" "${CALOR_CONSUMER_TFM:-net10.0}" <<'EOF'
 import pathlib, sys
-consumer, version, feed = sys.argv[1:4]
-for name in ("CalorLib/CalorLib.csproj", "nuget.config"):
+consumer, version, feed, tfm = sys.argv[1:]
+for name in ("CalorLib/CalorLib.csproj", "CalorLib.Tests/CalorLib.Tests.csproj", "nuget.config"):
     p = pathlib.Path(consumer) / name
     text = p.read_text()
     text = text.replace("CALOR_SDK_VERSION_PLACEHOLDER", version)
     text = text.replace("CALOR_LOCAL_FEED_PLACEHOLDER", feed)
+    text = text.replace("CALOR_CONSUMER_TFM_PLACEHOLDER", tfm)
     p.write_text(text)
 EOF
 
@@ -156,5 +163,13 @@ dotnet build CalorLib.Tests/CalorLib.Tests.csproj -c Debug --no-restore
 
 echo "== 10. execute consumer assertions =="
 dotnet run --project CalorLib.Tests/CalorLib.Tests.csproj -c Release --no-build
+
+echo "== 11. metadata binding through the packaged MSBuild task =="
+cp metadata-probe.calr.txt CalorLib/input.calr
+if dotnet build CalorLib/CalorLib.csproj -c Release --no-restore >"$WORK/probe.log" 2>&1; then
+  echo "ERROR: expected the nullable metadata probe to fail" >&2
+  exit 1
+fi
+grep -F Calor0272 "$WORK/probe.log" || { cat "$WORK/probe.log" >&2; exit 1; }
 
 echo "== M-A1 PASS: versioned consumer restored offline, built clean/incremental/design-time, and tested against Calor.Sdk $VERSION =="

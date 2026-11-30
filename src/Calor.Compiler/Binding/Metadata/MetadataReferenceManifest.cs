@@ -27,21 +27,30 @@ internal sealed record MetadataReferenceManifest(
     [property: JsonPropertyName("generatedAt")] string? GeneratedAt,
     [property: JsonPropertyName("assemblies")] ImmutableArray<ManifestAssemblyEntry> Assemblies)
 {
-    private const string EmbeddedResourceName =
-        "Calor.Compiler.Resources.metadata-references-manifest.json";
-
     /// <summary>
-    /// Loads the manifest embedded in the compiler assembly. The global tool
-    /// therefore uses the same reviewed manifest regardless of its installation
-    /// directory or the caller's current working directory.
+    /// Loads the manifest for the current runtime from the compiler assembly.
+    /// The global tool therefore uses the same reviewed manifest regardless of
+    /// its installation directory or the caller's current working directory.
     /// </summary>
     public static MetadataReferenceManifest Load()
+        => LoadForFrameworkMajor(Environment.Version.Major);
+
+    internal static MetadataReferenceManifest LoadForFrameworkMajor(int frameworkMajor)
     {
+        var embeddedResourceName = frameworkMajor switch
+        {
+            10 => "Calor.Compiler.Resources.metadata-references-manifest.json",
+            11 => "Calor.Compiler.Resources.metadata-references-manifest-11.json",
+            _ => throw new InvalidOperationException(
+                $"Metadata binding does not support .NET {frameworkMajor}.0. " +
+                "Supported framework majors are .NET 10 and .NET 11."),
+        };
+
         using var stream = typeof(MetadataReferenceManifest).Assembly
-            .GetManifestResourceStream(EmbeddedResourceName)
+            .GetManifestResourceStream(embeddedResourceName)
             ?? throw new InvalidOperationException(
-                $"Compiler resource '{EmbeddedResourceName}' is missing. Rebuild or reinstall calor.");
-        return Load(stream, $"embedded resource '{EmbeddedResourceName}'");
+                $"Compiler resource '{embeddedResourceName}' is missing. Rebuild or reinstall calor.");
+        return Load(stream, $"embedded resource '{embeddedResourceName}'");
     }
 
     public static MetadataReferenceManifest LoadFrom(string path)
