@@ -116,7 +116,7 @@ dotnet restore CalorLib.Tests/CalorLib.Tests.csproj --use-lock-file
 echo "== 5. offline locked restore (feed unavailable; fresh package cache retained) =="
 mv "$FEED" "$FEED.offline"
 dotnet restore CalorLib.Tests/CalorLib.Tests.csproj \
-  --locked-mode --force-evaluate --ignore-failed-sources
+  --locked-mode --force --ignore-failed-sources
 mv "$FEED.offline" "$FEED"
 
 echo "== 6. clean Release build (CalorVerify=true; Z3 canary) =="

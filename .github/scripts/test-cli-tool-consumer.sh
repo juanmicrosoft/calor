@@ -125,6 +125,8 @@ install_location=(--tool-path "$TOOLDIR")
 if [ -n "${CALOR_CONSUMER_TFM:-}" ]; then
   export HOME="$WORK/home"
   export DOTNET_CLI_HOME="$HOME"
+  # A reused build node can try to open shared memory under this HOME after cleanup.
+  export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
   TOOLDIR="$HOME/.dotnet/tools"
   mkdir -p "$HOME"
   export PATH="$TOOLDIR:$PATH"
