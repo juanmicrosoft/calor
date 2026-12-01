@@ -34,6 +34,7 @@
     ],
     "implementationCondition": "Not treated as implemented until this file, the spend record, and the plan of record docs/plans/roadmap-0.31-0.39.md (#1765) carrying option D and the same not-measured rows are all merged.",
     "spendRecord": "docs/plans/0.31-evaluation-spend-authorisation.md",
+    "planOfRecord": "docs/plans/roadmap-0.31-0.39.md",
     "writtenBeforeAnyPaidRun": true
   },
   "notRecorded": {
