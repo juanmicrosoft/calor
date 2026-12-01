@@ -4273,6 +4273,20 @@ static void VerifyNativeBenchmarkPrerequisite(string task, string workspace)
         ?? throw new InvalidOperationException("Native benchmark identity store unavailable.");
     var sync = storeType.GetMethod("Sync")
         ?? throw new InvalidOperationException("Native benchmark identity sync API unavailable.");
+    void CheckMissingNone()
+    {
+        var actual = Calor.Compiler.Program.Compile(File.ReadAllText(Path.Combine(workspace, files[0])),
+            Path.Combine(workspace, files[0]), new Calor.Compiler.CompilationOptions
+            {
+                VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
+            });
+        if (actual.Ast?.Functions.Where(function => function.Name == "TryParse").ToArray() is
+            [{ Output.TypeName: "Option<int>", Body: [ReturnStatementNode { Expression: ReferenceNode { Name: "None" } none }] }]
+            && actual.Diagnostics.Errors is [{ Code: DiagnosticCode.UndefinedReference, Message: "Undefined variable 'None'" } error]
+            && error.Span.Equals(none.Span))
+            throw new InvalidOperationException($"Native benchmark signature prerequisite refused: original f002 requires Calor.Runtime.Option<int>/None, not Nullable<int>; actual selected Program.Compile rejected the requested native construct:\n{error}");
+        throw new InvalidOperationException($"Unexpected native benchmark signature result; the exact Option/None refusal requires revalidation:\n{string.Join("\n", actual.Diagnostics)}");
+    }
     try
     {
         _ = sync.Invoke(store, [files.Select(file => Path.Combine(workspace, file)).ToArray()]);
@@ -4294,21 +4308,12 @@ static void VerifyNativeBenchmarkPrerequisite(string task, string workspace)
     }
     catch (TargetInvocationException error) when (error.InnerException?.GetType().Name == "DeclarationIdentityParseException")
     {
-        if (task == "sig-return")
-        {
-            var actual = Calor.Compiler.Program.Compile(File.ReadAllText(Path.Combine(workspace, files[0])),
-                Path.Combine(workspace, files[0]), new Calor.Compiler.CompilationOptions
-                {
-                    VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
-                });
-            if (!actual.HasErrors)
-                throw new InvalidOperationException("Native benchmark signature capability changed; exact Option/None admission requires revalidation.");
-            throw new InvalidOperationException($"Native benchmark signature prerequisite refused: original f002 requires Calor.Runtime.Option<int>/None, not Nullable<int>; actual selected Program.Compile rejected the requested native construct:\n{string.Join("\n", actual.Diagnostics)}");
-        }
         var diagnostics = error.InnerException.GetType().GetProperty("Diagnostics")?.GetValue(error.InnerException) as DiagnosticBag
             ?? throw new InvalidOperationException("Native benchmark parser diagnostic prerequisite unavailable.", error);
         throw new InvalidOperationException($"Native benchmark source parse failed:\n{string.Join("\n", diagnostics)}", error.InnerException);
     }
+    if (task == "sig-return")
+        CheckMissingNone();
 }
 
 static void VerifyNativeBenchmarkTopologyGuards()
@@ -4316,10 +4321,12 @@ static void VerifyNativeBenchmarkTopologyGuards()
     const string source = """
         module GuardOwner GuardOwner
           func First (int:value) → int
+            !
             return (value)
           func Second (int:value) → int
+            !
             return (value)
-          func Local priv (int:value) → int
+          func Local private (int:value) → int
             return (value)
         """;
     ModuleNode Parse(string text)
@@ -4419,6 +4426,30 @@ static void VerifyNativeBenchmarkTopologyGuards()
     Console.WriteLine("Native benchmark topology guard checks passed: 12 parser-backed metadata cases (1 accepted, 11 rejected); 0 benchmark task/behavior credit.");
 }
 
+// The multi-file CLI driver also gives each compile the companion-module type registry; without
+// it the per-file source projection cannot bind an addition next to a cross-module call.
+static void AttachNativeBenchmarkCrossModuleTypes(Calor.Compiler.CompilationOptions settings, string workspace, string[] files)
+{
+    if (files.Length < 2)
+        return;
+    var assembly = typeof(Calor.Compiler.CompilationOptions).Assembly;
+    var registry = assembly.GetType("Calor.Compiler.Effects.CrossModuleTypeRegistry");
+    var build = assembly.GetType("Calor.Compiler.CompilationDriver")?
+        .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+        .SingleOrDefault(method => method.Name == "BuildCrossModuleFunctionMap"
+            && method.GetParameters() is [var sources, var types]
+            && sources.ParameterType == typeof(IReadOnlyList<FileInfo>)
+            && types.IsOut && types.ParameterType.GetElementType() == registry);
+    var property = typeof(Calor.Compiler.CompilationOptions).GetProperty("CrossModuleTypes",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    if (registry == null || build == null || property?.PropertyType != registry)
+        throw new InvalidOperationException("Native benchmark cross-module type registry prerequisite missing.");
+    var arguments = new object?[] { files.Select(file => new FileInfo(Path.Combine(workspace, file))).ToArray(), null };
+    build.Invoke(null, arguments);
+    property.SetValue(settings, arguments[1]
+        ?? throw new InvalidOperationException("Native benchmark cross-module type registry prerequisite missing."));
+}
+
 static Dictionary<string, CrossModuleFunctionTarget> NativeBenchmarkTargets(IEnumerable<ModuleNode> modules)
 {
     var targets = new Dictionary<string, CrossModuleFunctionTarget>(StringComparer.Ordinal);
@@ -4485,6 +4516,7 @@ static (ModuleNode[] Modules, string[] Debug, string[] Off) CompileNativeBenchma
             ElideProvenGuards = false,
             VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
         };
+        AttachNativeBenchmarkCrossModuleTypes(settings, workspace, files);
         var compiled = Calor.Compiler.Program.Compile(source, path, settings);
         if (compiled.HasErrors || compiled.Ast == null)
             throw new InvalidOperationException($"Native benchmark compilation prerequisite failed:\n{string.Join("\n", compiled.Diagnostics)}");
@@ -4575,6 +4607,7 @@ static string VerifyNativeBenchmarkProofs(string task, string workspace, string[
             DeferGeneratedOutputValidation = files.Length > 1,
             VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
         };
+        AttachNativeBenchmarkCrossModuleTypes(settings, workspace, files);
         var compiled = Calor.Compiler.Program.Compile(File.ReadAllText(path), path, settings);
         if (compiled.HasErrors || compiled.Ast == null)
             throw new InvalidOperationException($"Native benchmark proof compilation prerequisite failed:\n{string.Join("\n", compiled.Diagnostics)}");
@@ -4766,8 +4799,19 @@ static void VerifyRefactoringBenchmark(string profile, string workspace)
                 var function = nativeInput.Modules.SelectMany(module => module.Functions)
                     .Single(function => function.Name == method.Identifier.ValueText);
                 var emitter = new CSharpEmitter(ContractMode.Off);
+                // Native preconditions are parameter refinements; each top-level conjunct is one precondition.
+                IEnumerable<string> Conjuncts(ExpressionSyntax expression) => expression switch
+                {
+                    ParenthesizedExpressionSyntax parenthesized => Conjuncts(parenthesized.Expression),
+                    BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression) =>
+                        Conjuncts(binary.Left).Concat(Conjuncts(binary.Right)),
+                    _ => [expression.ToString()]
+                };
                 return label == "Precondition"
-                    ? function.Preconditions.Select(contract => contract.Condition.Accept(emitter)).ToArray()
+                    ? function.Parameters.Where(parameter => parameter.InlineRefinement != null)
+                        .SelectMany(parameter => Conjuncts(SyntaxFactory.ParseExpression(Regex.Replace(
+                            parameter.InlineRefinement!.Predicate.Accept(emitter), @"\b__self__\b", parameter.Name))))
+                        .Concat(function.Preconditions.Select(contract => contract.Condition.Accept(emitter))).ToArray()
                     : function.Postconditions.Select(contract => contract.Condition.Accept(emitter)).ToArray();
             }
             return text.Where(line => line.StartsWith(label + ":", StringComparison.Ordinal))
@@ -5125,6 +5169,12 @@ static void VerifyRefactoringBenchmark(string profile, string workspace)
             }
             catch (TargetInvocationException error) when (error.InnerException is Calor.Runtime.ContractViolationException violation
                 && violation.Kind == Calor.Runtime.ContractKind.Requires)
+            {
+                continue;
+            }
+            catch (TargetInvocationException error) when (error.InnerException is ArgumentOutOfRangeException refinement
+                && method.GetParameters().Any(parameter => parameter.Name == refinement.ParamName)
+                && refinement.Message.StartsWith($"Violation of inline refinement for parameter '{refinement.ParamName}'", StringComparison.Ordinal))
             {
                 continue;
             }

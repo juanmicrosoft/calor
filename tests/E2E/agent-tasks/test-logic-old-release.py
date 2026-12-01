@@ -2,8 +2,10 @@
 """Mandatory-failure v0.29 compatibility control, not an experiment baseline."""
 
 import importlib.util
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tarfile
@@ -14,6 +16,7 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OLD_COMMIT = "d82f3ae95175ecd09581c6922701706be72b0ca9"
+BENCHMARK_GENERATOR = "df1aeeda87ac8aff8f66a66ad311e9ee07f4f3a9"
 # Commits whose control-flow verifiers still generate the original v0.29 inputs.
 CONTROL_FLOW_REVISION = "cf81fb40a655d1be46ee69779b6935ce283e0545"
 REMAINING_CONTROL_FLOW_REVISION = "51543fb1c8e74295795a5820cb9a5f37d5fc1466"
@@ -75,6 +78,38 @@ def original_controls(verifier, directory, deadline, revision, filename, *, depe
         fixture.write_text(verifier.run(["git", "show", f"{revision}:{(relative / path).as_posix()}"], ROOT, deadline),
                            encoding="utf-8")
     return load("original_controls", root / filename)
+
+
+def benchmark_original(verifier, directory, deadline):
+    suite = "tests/E2E/agent-tasks"
+    archive = directory / "benchmark-inputs.tar"
+    verifier.run(["git", "archive", "--format=tar", f"--output={archive}", BENCHMARK_GENERATOR, suite], ROOT, deadline)
+    tree = directory / "benchmark-inputs"
+    tree.mkdir()
+    with tarfile.open(archive) as source:
+        source.extractall(tree, filter="data")
+    return tree / suite / "test-refactoring-benchmark-verifiers.py"
+
+
+def benchmark_lineage(verifier, task, files, deadline):
+    category = task.split("-")[0]
+    fixture = f"refactor-{'signature' if category == 'sig' else category}-calor"
+    declarations = []
+    for file in sorted(files):
+        original = verifier.run(["git", "show", f"{OLD_COMMIT}:tests/E2E/agent-tasks/fixtures/{fixture}/{file}"],
+                                ROOT, min(time.monotonic() + 30, deadline))
+        module = re.search(r"(?m)^§M\{([^:}]+):([^}]+)\}", original)
+        functions = re.findall(r"(?m)^  §F\{(f\d+):([^:}]+):pub\} \(([^)]*)\) -> ([^\n\r]+)", original)
+        if not module or not functions:
+            raise AssertionError(f"Missing original native declaration lineage: {fixture}/{file}")
+        identity, container = module.groups()
+        declarations.append(dict(Id=identity, File=file, Container="", Kind=0, Name=container, Signature=""))
+        for identity, name, parameters, output in functions:
+            signature = json.dumps(dict(arity=0, parameters=[
+                dict(type=p.strip().split(":")[0], modifier="None") for p in parameters.split(",") if p.strip()],
+                output=output), separators=(",", ":"))
+            declarations.append(dict(Id=identity, File=file, Container=container, Kind=1, Name=name, Signature=signature))
+    return dict(Version=1, Files=sorted(files), Declarations=declarations)
 
 
 def old_basic_cases(original, name):
@@ -372,10 +407,13 @@ def main():
         print(f"Built actual v0.29.0 source from Git commit {OLD_COMMIT}.")
         if sys.argv[1:] == ["--refactoring-benchmark-native"]:
             benchmark = load("benchmark_controls", HERE / "test-refactoring-benchmark-verifiers.py")
-            benchmark.run_native_compatibility(old, current, deadline)
+            original = load("original_benchmark", benchmark_original(verifier, directory, deadline))
+            original.ROOT = current
+            benchmark.run_native_compatibility(old, current, deadline, original)
             return
         if sys.argv[1:] == ["--refactoring-benchmark-native-interim"]:
-            benchmark = load("benchmark_controls", HERE / "test-refactoring-benchmark-verifiers.py")
+            benchmark = load("interim_benchmark", benchmark_original(verifier, directory, deadline))
+            benchmark.ROOT = current
             print(f"Explicit interim lane only: {benchmark.INTERIM_NATIVE_COMMIT}; not selected-root or final-parent evidence.")
             benchmark.INTERIM_NATIVE_AUTHORING = True
             with benchmark.source_built_native(benchmark.INTERIM_NATIVE_COMMIT, deadline) as native_current:

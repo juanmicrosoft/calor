@@ -2817,15 +2817,15 @@ all 129 prerequisites, agent evaluation, milestone acceptance or release readine
 ### Paired refactoring benchmark prerequisites
 
 The 40 original `refactoring-benchmark` entries invoke the selected-image
-supervised helper, not declaration greps. The controls implement **20 independent
-C# profiles**; **the complete 18-profile native control census has evidence only on explicit interim
-source `260f086936198c112b1cf0f4d4b053771809513a`**. Two original Calor
+supervised helper, not declaration greps. There are **20 independent C#
+profiles** and **18 native profiles with behavior controls**. Two original Calor
 requirements remain explicitly unadmitted: missing `v001` provenance and the
 retired `Option<i32>`/None signature. Default current-native controls and native
 compatibility use the actual `CALOR_COMPILER_ROOT` selection, never an implicit
-interim source build. Interim evidence is not parent integration or selected-root
-admission. This is a bounded prerequisite unit, not Calor
-0.30 milestone acceptance or a benchmark result.
+interim source build. The separate interim commands use generator
+`df1aeeda87ac8aff8f66a66ad311e9ee07f4f3a9` and compiler
+`260f086936198c112b1cf0f4d4b053771809513a`. None of these commands runs an
+agent or scores the original starting fixtures.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-refactoring-benchmark-verifiers.py
@@ -2840,22 +2840,12 @@ python3 tests/E2E/agent-tasks/test-refactoring-benchmark-verifiers.py --interim-
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --refactoring-benchmark-native-interim
 ```
 
-Initial `contract-pre` and `extract-simple` probes on parent source
-`e0ba25aae4e6e9a96a45d60c1db219ee1889054c` refused because disposable authoring
-had omitted the original namespace. Current authoring uses the supported
+Current authoring uses the supported
 `module Name Namespace` header without rewriting persisted anchors, IDs or
 expected CLR owners. The verifier admits exactly one named, file-scoped
 namespace matching the unchanged original owner and requires every function's
 namespace identity and scope ID to match it. Other, additional, global, nested,
 block or unmapped scopes remain rejected; legacy interim topology stays separate.
-On a fresh manifest-verified source build, those two focused positives then
-passed real native compilation, exact persisted/AST identity checks, contract-on/
-off CLR behavior and supplying-path interventions: 200 case inputs, two
-successful interventions, seven invalid entries rejected by native preconditions
-and the original one-proof floor for `contract-pre`. This is evidence for only
-two positives, not the complete selected-root matrix or final-parent acceptance.
-The physical test-path literal IDs passed persisted-state validation; no
-canonical-ID format rejection or replacement identity was involved.
 Default native validation stops at the first unavailable canonical positive,
 without running adversaries or claiming the unchanged required census passed.
 
@@ -2933,24 +2923,29 @@ explicitly and keep their runtime guards; a minimum proof floor is not a claim
 that every contract is proven. Predicate comparison is a signed-32-bit
 abstraction; checked arithmetic's definedness is not a universal proof claim.
 Native inline controls additionally check intermediate checked-overflow
-exceptions. Invalid native entry-domain cases must throw actual
-`ContractViolationException` precondition failures, not ordinary exceptions.
+exceptions. Invalid entry cases must throw a `ContractViolationException` of
+kind `Requires`, or the compiler-generated inline-refinement
+`ArgumentOutOfRangeException` naming a parameter of the selected method.
 Native equivalents reverse comparison operands and use supplying locals, rather
 than merely changing whitespace.
 
-Cross-module controls use the public `CrossModuleFunctionModules` target map,
+Cross-module controls use the public `CrossModuleFunctionModules` target map
+and the CLI driver's companion-module type registry,
 defer only per-file generated-output validation, and compile all actual emitted
 trees together. They run the existing cross-module effect registry/pass without
-changing the original rows or unknown-call policy. Original undeclared-public
-row warnings remain visible. Bare calls may resolve unambiguously to the moved
+changing the unknown-call policy. Current public declarations carry their own
+effect rows, including `!` for pure functions. Bare calls may resolve unambiguously to the moved
 function; resolved CLR identities and successful supplying-path interventions,
 not the spelling of a qualified call, establish the caller relationship.
 
-The suite separately requires **two current-native original-requirement
-refusals**, **20 baseline native refusals**, and **six shared selected-compiler/
-native/managed refusals**. The baseline `6dc83658cf41a59d34830ae2a3533ba58341b331`
-still refuses 19 literal-ID sidecars; its twentieth entry refuses absent
-`v001` lineage. `v001` is absent from both released and earliest tracked
+The suite separately checks **two current-native original-requirement
+refusals**, **six selected-compiler/image refusals**, and two different
+20-entry sets that earn no task credit. The current starting fixtures are
+copied as-is, without generating a sidecar: 19 lack a persisted sidecar and
+`rename-shadow` lacks original local identity `v001`. The source-built
+historical baseline `6dc83658cf41a59d34830ae2a3533ba58341b331` instead gets
+the original projected documents: 19 refuse the *supplied literal IDs* and
+one refuses absent `v001` lineage. `v001` is absent from both released and earliest tracked
 `OuterCalc` fixtures, despite its prompt. The archived `BindStatementNode` and
 its bases have no ID slot. Neither Sync success nor an unchanged local name
 establishes that missing identity.
@@ -2960,7 +2955,10 @@ None case, with retained `f002`; it does not request a postcondition. The archiv
 positive checks the real runtime struct, exact CLR generic argument and
 `IsNone`, with a successful Some-vs-None supplying-return intervention.
 Current `Nullable<int>` is a different signature and is not substituted.
-Actual current `Program.Compile` rejection of the retired construct is retained.
+The selected compiler must report exactly one `Calor0200 Undefined variable
+'None'` at the `None` reference returned by `Option<int> TryParse`. An extra
+diagnostic, a different identifier, or the same error in another function is
+not the signature refusal.
 No nullable compatibility projection, invented postcondition, source-defined
 lookalike or restored builtin earns credit. Both current refusals contribute
 zero behavioral positive or negative entries.
@@ -2974,8 +2972,10 @@ foreign-native executable-surface refusals. The separate native mode requires
 **77 actual entries**: 37 accepted native edits, 37 substantive rejections and
 three prerequisite refusals. The archived arm retains original grammar, IDs and
 the actual Option runtime; default current controls use the selected root.
-The 77-entry passing receipt applies only to the explicit interim source, not
-`e0ba25a` or a later parent. `v001` remains unadmitted in both arms, and exact Option/None
+The 82-entry C# and 77-entry selected-native comparisons both passed with
+selected source `e5a2b69b1714a7818b84d62a0de6e696e1a646be`. The separate
+77-entry archived/interim comparison also passed; it is not evidence for the
+selected compiler. `v001` remains unadmitted in both arms, and exact Option/None
 remains unadmitted only on current. Neither archived mode covers the full
 current adversarial matrix. Native compatibility runs two independent task
 controls at a time, with sequential archived/current arms. Every entry still
