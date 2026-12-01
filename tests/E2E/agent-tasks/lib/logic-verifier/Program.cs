@@ -2460,11 +2460,15 @@ static void RefuseLambdaExternalExecution(SyntaxNode declaration, SemanticModel 
                 && field.ContainingType.ToDisplayString() != "Calor.Runtime.ContractKind")
             throw new InvalidOperationException("Bounded unsupported lambda/event scope: property or external static state.");
     foreach (var call in declaration.DescendantNodes().OfType<InvocationExpressionSyntax>())
-        if (semantic.GetSymbolInfo(call).Symbol is not IMethodSymbol { MethodKind: MethodKind.DelegateInvoke })
+        if (semantic.GetSymbolInfo(call).Symbol is not IMethodSymbol { MethodKind: MethodKind.DelegateInvoke }
+            && !(semantic.GetConstantValue(call) is { HasValue: true, Value: string }
+                && call.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" }))
             throw new InvalidOperationException("Bounded unsupported lambda/event scope: non-delegate call in executed declaration.");
     foreach (var allocation in declaration.DescendantNodes().Where(node =>
         node is ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax))
-        if (semantic.GetTypeInfo(allocation).Type?.ToDisplayString() != "Calor.Runtime.ContractViolationException")
+        if (semantic.GetTypeInfo(allocation).Type?.ToDisplayString() is var type
+            && type != "Calor.Runtime.ContractViolationException"
+            && !(type == "System.ArgumentOutOfRangeException" && allocation.Parent is ThrowStatementSyntax))
             throw new InvalidOperationException("Bounded unsupported lambda/event scope: allocation in executed declaration.");
 }
 
@@ -2587,6 +2591,7 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
             throw new InvalidOperationException("Bounded unsupported event scope: no usable parameterless instance construction.");
         return (type, evt, subscribe);
     }
+    string? backingFieldName = null;
     int Behavior(Assembly assembly, string? probe = null, int mode = 0)
     {
         var target = Target(assembly);
@@ -2613,6 +2618,9 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
             if (backing.Length != 1)
                 throw new InvalidOperationException("Bounded unsupported event scope: ambiguous authoritative event backing storage.");
             var storage = backing[0];
+            backingFieldName ??= storage.Name;
+            if (storage.DeclaringType != target.Type || storage.Name != backingFieldName)
+                throw new InvalidOperationException("Event backing storage changed across independent observations.");
             foreach (var supplied in sequence)
             {
                 observed.Clear();
@@ -2643,9 +2651,8 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
         return checks;
     }
     var cases = Behavior(original);
-    var subscriptions = LambdaNodes(methods[0]).OfType<EventSubscribeNode>().ToArray();
-    var admitted = 0;
-    foreach (var subscription in subscriptions)
+    var subscriptions = new List<(AssignmentExpressionSyntax Selected, ExpressionSyntax Handler)>();
+    foreach (var subscription in LambdaNodes(methods[0]).OfType<EventSubscribeNode>())
     {
         var nativeStatement = SyntaxFactory.ParseStatement(new CSharpEmitter(ContractMode.Debug).Visit(subscription));
         var assignments = methodSyntax.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment =>
@@ -2654,10 +2661,44 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
             && SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(assignment.Left).Symbol, eventSymbol)).ToArray();
         if (assignments.Length != 1)
             throw new InvalidOperationException("Ambiguous native EventSubscribe/emitted event symbol mapping.");
-        var selected = assignments[0];
+        subscriptions.Add((assignments[0], assignments[0].Right));
+    }
+    // Inside the declaring class, an ordinary assignment can combine the
+    // handler into the event, or into storage identified through its CLR add accessor.
+    static BinaryExpressionSyntax? Combination(ExpressionSyntax expression) => expression switch
+    {
+        ParenthesizedExpressionSyntax inner => Combination(inner.Expression),
+        CheckedExpressionSyntax inner when inner.IsKind(SyntaxKind.CheckedExpression) => Combination(inner.Expression),
+        BinaryExpressionSyntax add when add.IsKind(SyntaxKind.AddExpression) => add,
+        _ => null
+    };
+    foreach (var combination in LambdaNodes(methods[0]).OfType<AssignmentStatementNode>())
+    {
+        var nativeStatement = SyntaxFactory.ParseStatement(new CSharpEmitter(ContractMode.Debug).Visit(combination));
+        var assignments = methodSyntax.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment =>
+            assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+            && SyntaxFactory.AreEquivalent(nativeStatement, assignment.Parent)
+            && semantic.GetSymbolInfo(assignment.Left).Symbol is { } targetSymbol
+            && (SymbolEqualityComparer.Default.Equals(targetSymbol, eventSymbol)
+                || eventSyntax is EventDeclarationSyntax && targetSymbol is IFieldSymbol { IsStatic: false } field
+                    && field.Name == backingFieldName
+                    && SymbolEqualityComparer.Default.Equals(field.ContainingType, eventSymbol.ContainingType))
+            && Combination(assignment.Right) is { } add
+            && SyntaxFactory.AreEquivalent(assignment.Left, add.Left)
+            && SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(add.Left).Symbol, targetSymbol)).ToArray();
+        if (assignments.Length > 1)
+            throw new InvalidOperationException("Ambiguous native EventSubscribe/emitted event symbol mapping.");
+        if (assignments.Length == 1)
+            subscriptions.Add((assignments[0], Combination(assignments[0].Right)!.Right));
+    }
+    var admitted = 0;
+    foreach (var (selected, subscribed) in subscriptions)
+    {
         var probe = "EventTrace_" + Guid.NewGuid().ToString("N");
+        var intercepted = selected.ReplaceNode(subscribed, SyntaxFactory.ParseExpression(
+            $"({probe}.Mode==1 ? {probe}.Replacement : ({subscribed.WithoutTrivia().ToFullString()}))"));
         var replacement = SyntaxFactory.ParseExpression(
-            $"{probe}.Mode==2 ? 0 : {probe}.Apply(() => {{ {selected.Left.WithoutTrivia().ToFullString()} += {probe}.Mode==1 ? {probe}.Replacement : ({selected.Right.WithoutTrivia().ToFullString()}); }})");
+            $"{probe}.Mode==2 ? 0 : {probe}.Apply(() => {{ {intercepted.WithoutTrivia().ToFullString()}; }})");
         var traceClass = SyntaxFactory.ParseMemberDeclaration(
             $"public static class {probe} {{ public static int Mode; public static EventHandler Replacement=null!;"
             + " public static int Apply(Action action) { action(); return 0; } }")!;

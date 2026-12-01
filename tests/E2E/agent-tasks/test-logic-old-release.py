@@ -133,6 +133,20 @@ def old_oop_cases(oop, original):
             for name, category, text, ok, detail in rows]
 
 
+def old_lambda_cases(lambdas, original):
+    captured = original.source("lam001").replace("i32", "int").replace("Func<int,int>", "System.Func<int,int>")
+    captured = captured.replace("    §B{double", "    §Q true\n    §S true\n    §S (== result (* x 2))\n"
+                                "    §B{factor:int} 2\n    §B{double").replace("(* n 2)", "(* n factor)")
+    captured = captured.replace("    §R §C{double}", "    §B{answer:int} §C{double}") + "    §R answer\n"
+    implicit = original.source("lam002").replace("§LAM{n:i32}", "§LAM{static:n}")
+    event = original.source("lam004").replace("EventHandler", "System.EventHandler")
+    event = event.replace(":System.EventHandler}", ":?System.EventHandler}")
+    event = event.replace("(System.EventHandler:handler)", "(?System.EventHandler:listener)")
+    event = event.replace("OnDataReceived handler", "OnDataReceived listener").replace("-> void", "-> i32") + "      §R 0\n"
+    rows = lambdas.representatives(original.source, original.controls, (captured, implicit, event))
+    return [(p, key, original.historical(text), ok) for p, key, text, ok in rows]
+
+
 def old_collection_cases(original):
     adapter = original.load("collection_historical", "test-contract-writing-verifiers.py").historical_syntax
 
@@ -472,7 +486,12 @@ def main():
             return
         if sys.argv[1:] == ["--lambdas-delegates"]:
             lambdas = load("lambda_controls", HERE / "test-lambda-verifiers.py")
-            lambdas.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "6dc83658cf41a59d34830ae2a3533ba58341b331",
+                                         "test-lambda-verifiers.py", dependencies=("lib/verify-logic.py",
+                                         "test-carrier-pattern-verifiers.py", "fixtures/basic-calor-project/Calculator.calr",
+                                         "fixtures/oop-project/Domain.calr"))
+            lambdas.run_compatibility(old, current, deadline, old_lambda_cases(lambdas, original),
+                                      original.historical(original.source("lam003")), original.REJECTIONS)
             return
         if sys.argv[1:] == ["--enums"]:
             enums = load("enum_controls", HERE / "test-enum-verifiers.py")

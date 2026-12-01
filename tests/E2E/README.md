@@ -36,8 +36,9 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. The enum,
 basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
-collection, carrier, carrier-pattern and both control-flow replays use their original generators in Git for the old arm,
-not translations of current programs. Their sections below give the commands,
+collection, carrier, carrier-pattern, async, OOP, lambda and both control-flow
+replays use their original generators in Git for the old arm, not translations
+of current programs. Their sections below give the commands,
 input counts and limits. Keep these compatibility checks separate from the
 after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
@@ -577,8 +578,13 @@ instances, and sender/argument identity. Thirty-two further complete-case checks
 replace the native subscription's handler or neutralize the subscription. No
 public raising method is required: backing storage is identified by the actual
 event add accessor before any `Subscribe` call and that same storage is observed
-throughout. Nullable/qualified handler types, different parameter names, and an
-extra method return value are permitted.
+throughout. The current controls use ordinary delegate addition and assignment
+inside the declaring class, not a native subscription statement. With custom
+accessors, `Subscribe` combines the handler into the field independently
+identified by the CLR add accessor. Interventions preserve the actual assignment:
+only the supplied handler changes, or the statement is neutralized.
+Nullable/qualified handler types, different parameter names, and an extra method
+return value are permitted.
 
 These are finite behavioral admissions, not universal proofs. Raw C# interop
 cannot establish a required feature. Nondelegate calls, arbitrary allocations,
@@ -591,11 +597,9 @@ publishers without usable parameterless construction are also explicitly
 unsupported, as are overloaded target identities; no public constructor is
 required. Null-handler cases apply to
 nullable handler parameters, not an invented nonnullable entry domain.
-Qualified primitive lambda arithmetic has a separate selected-current compiler
-limitation: changing only the new `ApplyDouble` declaration's `i32` spellings to
-`System.Int32` makes `Program.Compile` report `Calor0202` for `(* n 2)`
-(`System.Int32` and `i32` operands). A dedicated refusal control reports this
-without changing product code or crediting it as a finite task rejection.
+The earlier `Calor0202` refusal on qualified integer lambda arithmetic no longer
+reproduces. The isolated `ApplyDouble` signature and lambda use `System.Int32`;
+the control now requires the complete runtime and intervention verdict.
 Additional unexecuted APIs are not
 required or credited. The full current matrix contains 80 real entrypoints
 (27 accepted, 53 rejected); native/selection refusals, a deliberate timeout, and
@@ -615,11 +619,15 @@ property-initializer and implicit non-object base-constructor candidates call
 a native helper that appends to an owned temporary file. Both are refused
 before construction and must leave that file absent. These two prerequisite
 refusals have separate counters and do not count as finite behavior rejections.
+Two additional runtime controls reject custom events when `Subscribe` writes
+to a different field or combines the stored delegate instead of the supplied handler.
 
 The old mode archives exact commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies copied assets against its own
 manifest, restores locked packages from the local cache, and builds that source.
-Old and current arms execute sequentially with the same representative matrix:
+The old generator and original starter files come from
+`6dc83658cf41a59d34830ae2a3533ba58341b331`. The current arm constructs native
+sources directly. Both arms execute sequentially with the same representative matrix:
 every original positive, each distinct positive form, and each adversarial
 category. Four compound positives cover interacting aliases, captures, result
 bindings, contracts, static/implicit lambdas, block bindings, and nullable/
@@ -627,8 +635,8 @@ qualified/renamed event handlers with extra return values. No category is omitte
 the matrix asserts complete form coverage and retains every distinct negative.
 The full current matrix also isolates each positive form separately. The paired
 matrix has 77 actual entrypoints (16 accepted, 61 rejected), including the final
-current-parser historical-ID refusal. Historical IDs appear only in disposable
-old-parser inputs.
+current-parser `Calor0006` refusal of the original delegate program. This
+rejects retired syntax; it does not test identity reconciliation.
 Entrypoints retain their 120-second build/execution/process/EOF budget; the
 complete old/current run retains 600 seconds. Every finite rejection requires
 outer and nested exit 1 plus a known behavioral diagnostic. Infrastructure,
