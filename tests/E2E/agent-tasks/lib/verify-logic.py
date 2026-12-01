@@ -116,6 +116,7 @@ def main():
         if not (compiler / dependency).is_file():
             raise RuntimeError(f"Selected compiler dependency missing: {compiler / dependency}; build the selected root first.")
     benchmark = not direct_check and sys.argv[1].startswith("bench-")
+    path_gate = not direct_check and sys.argv[1] in {f"path-gate-{i:02}" for i in range(1, 7)}
     filename = ("Domain.calr" if sys.argv[1] in ("oop001", "oop002", "oop003", "oop004", "oop005", "oop006", "async004", "lam003", "lam004") else
                 "AsyncOps.calr" if sys.argv[1] in ("async001", "async002", "async003") else
                 "Generic.calr" if sys.argv[1] in ("gen001", "gen002", "gen003") else
@@ -128,9 +129,9 @@ def main():
                 if sys.argv[1] in ("PrintNumbers", "Countdown", "DoWhileDemo", "PrintEvenNumbers",
                                     "eff001", "eff002", "eff003", "eff004", "eff005", "eff006", "ref002") else "Calculator.calr")
     source = None if direct_check else Path(sys.argv[2]).resolve()
-    if source is not None and not benchmark:
+    if source is not None and not (benchmark or path_gate):
         source /= filename
-    if source is not None and not (source.is_dir() if benchmark else source.is_file()):
+    if source is not None and not (source.is_dir() if benchmark or path_gate else source.is_file()):
         raise RuntimeError(f"Input missing: {source}")
     maximum_timeout = 120
     if benchmark:
@@ -146,7 +147,7 @@ def main():
     scalar_logic = not direct_check and sys.argv[1] in ("Factorial", "Clamp", "IsPositive", "Max")
     advanced = scalar_logic or not direct_check and sys.argv[1] in ("ac001", "ac002", "ac003", "ac004", "ac005",
                                                 "advanced001", "advanced002", "advanced003", "advanced004")
-    carrier = topology_only or benchmark or advanced or not direct_check and sys.argv[1] in (
+    carrier = topology_only or benchmark or path_gate or advanced or not direct_check and sys.argv[1] in (
         "type001", "type002", "type003", "type004", "pm004", "pm005",
         "ref001", "ref002", "ref003", "ref004", "ref005", "ref006", "ref007", "ref008",
         "lam001", "lam002", "lam003", "lam004")
@@ -191,6 +192,8 @@ def main():
         project = Path(temporary)
         shutil.copytree(helper / "logic-verifier", project, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("bin", "obj"))
+        if path_gate:
+            shutil.copyfile(helper / "path-gate-verifier.cs", project / "Program.cs")
         if scalar_logic:
             run([
                 "dotnet", "restore", "LogicVerifier.csproj", "--locked-mode",
@@ -209,6 +212,32 @@ def main():
         if carrier:
             check_images(project / "bin/Debug/net10.0")
         print(f"Selected compiler: {compiler / 'calor.dll'}")
+        if path_gate:
+            number = sys.argv[1][-2:]
+            template, = (helper.parent / "templates/path-2-gate").glob(f"task-{number}-*")
+            expected = template / "expected"
+            files = sorted(path.name for path in expected.glob("*.calr"))
+            sources = sorted(path.relative_to(source).as_posix() for path in source.rglob("*")
+                             if path.suffix in (".calr", ".cs") and not {"bin", "obj"}.intersection(path.relative_to(source).parts[:-1]))
+            if not files or sources != files or any((source / file).is_symlink() for file in files):
+                raise RuntimeError(f"Gate {number}: expected only these input sources: {files}; got {sources}")
+            unchanged = {"04": "Bounds.calr", "06": "Remote.calr"}.get(number)
+            if unchanged and (source / unchanged).read_bytes() != (template / "setup" / unchanged).read_bytes():
+                raise RuntimeError(f"Gate {number}: {unchanged} must remain unchanged.")
+            for name, origin in (("candidate", source), ("reference", expected)):
+                dest = project / name
+                dest.mkdir()
+                for file in files:
+                    shutil.copyfile(origin / file, dest / file)
+                run(["dotnet", str(compiler / "calor.dll"), "--no-cache", "--contract-mode", "debug",
+                     *[arg for file in files for arg in ("-i", str(dest / file))]], dest, deadline)
+            output = run(["dotnet", str(project / "bin/Debug/net10.0/LogicVerifier.dll"), number,
+                          str(project / "candidate"), str(project / "reference")], project, deadline)
+            check_images(project / "bin/Debug/net10.0")
+            if output.strip() != f"Gate {number} passed.":
+                raise RuntimeError(f"Gate {number}: unexpected verifier output: {output}")
+            print(output, end="")
+            return
         try:
             output = run([
                 "dotnet", str(project / "bin/Debug/net10.0/LogicVerifier.dll"),

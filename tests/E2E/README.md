@@ -17,17 +17,43 @@ contract comments (`Requires`, `Ensures`, `Precondition`, `Postcondition`,
 `Debug.Assert`/`Trace.Assert`. That check describes fixtures, not task outcomes;
 there is no corresponding Calor structural score.
 
-The six Calor refactoring fixture guides point to the generated primer. Of the
-20 Calor refactoring prompts, 17 describe the original edit in current terms;
-the literal declaration IDs in prose identify the original benchmark targets,
+The six Calor refactoring fixture guides point to the generated primer. All
+20 Calor refactoring prompts describe their original requirements without
+retired syntax. Literal IDs in prose identify original benchmark targets,
 not IDs to write in source. **Prompt migration is not behavioral acceptance.**
 The live fixtures lack the original persisted identity sidecars required by
 the native verifier. Do not generate replacement IDs and count them as evidence
-of preservation. Three prompts still need a disposition before any agent run:
+of preservation. Three tasks have additional blockers before any agent run:
 `contract-effect` asks to add a console-write row the fixture already declares;
 `rename-shadow` requires an original local identity (`v001`) the fixture never
 had; and `sig-return` requires the original Option/None return type, not a
 nullable `int`. An unchanged fixture or a substituted task does not earn credit.
+
+### Retained old-release controls
+
+`tests/E2E/agent-tasks/test-logic-old-release.py` builds v0.29.0 from
+`d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
+use that release's syntax; they are not current prompts. Keep this control
+separate from the after-only benchmark. To check native solver loading on
+the archived and selected current compiler without a provider, run
+`python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
+That mode checks the two solver prerequisites, not the other compatibility
+modes, a task's behavior or a pre-0.30 benchmark score.
+
+### Registered path gates
+
+The six `template:` entries in `phase-2-gate-tasks.txt` are separate from
+those 20 prompts. Run `python3 tests/E2E/agent-tasks/test-path-gate.py`
+after building the compiler (`CALOR_COMPILER_CONFIGURATION=Release` for a
+Release build). It runs each template's `acceptance.sh` against its expected
+edit, its untouched setup and a deliberately wrong edit. The check copies
+only the registered Calor inputs, compiles the complete set with the selected
+CLI and default effect enforcement, compares native effect rows and contract
+predicates, and executes the emitted C#. The call checks substitute helper
+results so dead calls cannot pass just by appearing in the source. The remote
+gate injects exceptions into the compiled stubs; it never uses a network or
+database. These are bounded checks of scalar programs, not a proof of
+equivalence for every input or an agent measurement.
 
 The ten paired scenarios are also embedded in `calor self-test`. Canonical
 inputs and goldens live in `scenarios/`; synchronize embedded copies explicitly

@@ -1,9 +1,9 @@
 module Pipeline Pipeline block
   func FetchAndStore (string:url) → int
-    !
+    ! net, db
     var closed = false
     try
-      let data = FetchRemote(url)
+      let string:data = FetchRemote(url)
       let rc = WriteRecord(data)
       return rc
     catch NetworkError:ne
@@ -11,5 +11,11 @@ module Pipeline Pipeline block
     catch IoError:ie
       return -2
     finally
-      var closed = true
+      set closed true
     return 0
+
+  class NetworkError
+    extends System.Exception
+
+  class IoError
+    extends System.Exception
