@@ -387,7 +387,17 @@ def main():
             return
         if sys.argv[1:] == ["--refactoring"]:
             refactoring = load("refactoring_controls", HERE / "test-refactoring-verifiers.py")
-            refactoring.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "fae94fd05735ffd883ebebd77e28f34f426ad076",
+                                         "test-refactoring-verifiers.py", dependencies=(
+                                             "lib/verify-logic.py", "test-carrier-pattern-verifiers.py",
+                                             "test-effects-verifiers.py", "fixtures/refactoring-impure/Impure.calr",
+                                             "fixtures/effects-project/Effects.calr", "fixtures/basic-calor-project/Calculator.calr",
+                                             "fixtures/buggy-contracts/BuggyContracts.calr"))
+            rows = refactoring.representatives(original.controls, lambda text: text.replace("i32", "int"))
+            archived = [(p, k, original.historical(text), ok) for p, k, text, ok in rows]
+            incompatible = original.source("ref006").replace("§M{BuggyContracts}", "§M{rf0:BuggyContracts}", 1)
+            refactoring.run_compatibility(old, current, deadline, archived, original.historical(original.builtin_digit()),
+                                          incompatible, original.REJECTIONS)
             return
         if sys.argv[1:] == ["--advanced-contracts"]:
             advanced = load("advanced_controls", HERE / "test-advanced-contract-verifiers.py")

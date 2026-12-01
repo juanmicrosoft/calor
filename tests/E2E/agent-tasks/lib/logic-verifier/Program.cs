@@ -5282,9 +5282,9 @@ static void VerifyRefactoring(string profile, string path)
             throw new InvalidOperationException($"Expected exactly one native refactoring function named {target}.");
         var function = matches[0];
         if (function.IsAsync || function.TypeParameters.Count != 0 || function.Output == null
-            || AttributeHelper.ExpandType(function.Output.TypeName) != "INT"
+            || ScalarType(function.Output.TypeName) != "INT"
             || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(parameters)
-            || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+            || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
                 || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
             throw new InvalidOperationException($"Wrong native refactoring signature for {target}.");
         if (pure && function.Effects?.Effects.Values.Any(value => !string.IsNullOrWhiteSpace(value)) == true)
@@ -5299,8 +5299,15 @@ static void VerifyRefactoring(string profile, string path)
     {
         if (function.Preconditions.Count != 0 || function.Parameters.Any(parameter => parameter.InlineRefinement != null))
             throw new InvalidOperationException("SafeMultiply must not declare preconditions.");
+        // The released grammar had a distinct implication operator. Do not
+        // let the current desugaring turn its ordinary-disjunction control positive.
+        var grammar = new DiagnosticBag();
+        _ = new Lexer("->", grammar).TokenizeAll();
+        var desugaredImplication = grammar.Errors.Any(error => error.Code == DiagnosticCode.InvalidSectionOperator);
         if (!function.Postconditions.SelectMany(contract => RecursiveAstWalker.GetAllChildren(contract.Condition)
-            .Prepend(contract.Condition)).Any(node => node is ImplicationExpressionNode))
+            .Prepend(contract.Condition)).Any(node => node is ImplicationExpressionNode
+                || desugaredImplication && node is BinaryOperationNode
+                    { Operator: BinaryOperator.Or, Left: UnaryOperationNode { Operator: UnaryOperator.Not } }))
             throw new InvalidOperationException("SafeMultiply requires native implication postconditions.");
     }
     if (profile == "ref001")
@@ -5330,6 +5337,10 @@ static void VerifyRefactoring(string profile, string path)
     // counterfactual code. This finite supervisor is not an IO sandbox.
     foreach (var invocation in off.DescendantNodes().OfType<InvocationExpressionSyntax>())
     {
+        // Native parameter refinements keep their entry guards with contracts off.
+        if (semantic.GetConstantValue(invocation) is { HasValue: true, Value: string }
+            && invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" })
+            continue;
         if (semantic.GetSymbolInfo(invocation).Symbol is not IMethodSymbol symbol)
             throw new InvalidOperationException("Unresolved refactoring call symbol.");
         if (!symbol.ContainingAssembly.Equals(semanticCompilation.Assembly, SymbolEqualityComparer.Default)
@@ -5337,7 +5348,11 @@ static void VerifyRefactoring(string profile, string path)
             && symbol.ContainingType.ToDisplayString() != "System.Math")
             throw new InvalidOperationException($"Unsupported finite refactoring call {symbol.ContainingType}.{symbol.Name}.");
     }
-    if (off.DescendantNodes().Any(node => node is ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax))
+    if (off.DescendantNodes().Any(node => node is ImplicitObjectCreationExpressionSyntax
+        || node is ObjectCreationExpressionSyntax creation
+            && !(creation.Parent is ThrowStatementSyntax
+                && semantic.GetSymbolInfo(creation).Symbol is IMethodSymbol constructor
+                && constructor.ContainingType.ToDisplayString() == "System.ArgumentOutOfRangeException")))
         throw new InvalidOperationException("Unsupported finite scalar refactoring object construction.");
     MethodInfo Method(Assembly assembly, string target, int count)
     {
@@ -5454,7 +5469,7 @@ static void VerifyDigitConversion(ModuleNode parsed, ModuleNode module, string g
         || AttributeHelper.ExpandType(function.Parameters[0].TypeName) != AttributeHelper.ExpandType("char")
         || function.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None
         || generic?.Identifier.ValueText != "Option" || generic.TypeArgumentList.Arguments.Count != 1
-        || AttributeHelper.ExpandType(generic.TypeArgumentList.Arguments[0].ToString()) != "INT")
+        || ScalarType(generic.TypeArgumentList.Arguments[0].ToString()) != "INT")
         throw new InvalidOperationException("Wrong native Option<int> digit-conversion signature.");
     var (original, trees) = CompileRuntime(generatedCode, warningsAsErrors: true);
     var debug = new CSharpEmitter(ContractMode.Debug) { LineDirectiveFilePath = path }.Emit(module);
@@ -5693,9 +5708,9 @@ static void VerifyEffects(string profile, string path)
     var function = functions[0];
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || function.Output == null
-        || AttributeHelper.ExpandType(function.Output.TypeName) != AttributeHelper.ExpandType(output == typeof(void) ? "void" : "string")
+        || ScalarType(function.Output.TypeName) != ScalarType(output == typeof(void) ? "void" : "string")
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != AttributeHelper.ExpandType("string")
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "STRING"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public effects signature for {name}.");
     var declared = function.Effects?.Effects.TryGetValue("io", out var effects) == true

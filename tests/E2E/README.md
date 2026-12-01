@@ -351,15 +351,22 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --refactoring
 ```
 
 The full current matrix requires 97 actual wrappers: 22 accepted and 75 rejected.
+Each of the eight profiles has an alternate type-spelling positive using
+`System.Int32` or `System.String`. The file-read counterexample decodes bytes with
+a native helper instead of depending on an unmodeled encoding getter. The opaque
+decoy is output from the selected converter.
 The strict archived/current matrix retains canonical positives and combines
 alternate scalar bodies with integer aliases, keeping separate aliases for file
 IO and digit conversion. It covers all eight requirements and all 25 distinct
-adversarial categories, plus a genuine old builtin positive and current rejection
-of historical source IDs: 84 actual wrappers, 33 accepted and 51 rejected.
+adversarial categories, plus a genuine old builtin positive and a `Calor0006`
+rejection of the archived module on the current compiler: 84 actual wrappers,
+33 accepted and 51 rejected. The last rejection is about syntax, not ID reconciliation.
 Only disposable historical controls acquire IDs; protected fixture bytes,
 declaration identities and task flags do not change.
 
-The historical command archives unchanged `d82f3ae95175ecd09581c6922701706be72b0ca9`,
+The old samples, including all four starter files and the decoder, come from
+`fae94fd05735ffd883ebebd77e28f34f426ad076`. The historical command archives
+unchanged compiler `d82f3ae95175ecd09581c6922701706be72b0ca9`,
 verifies ignored native assets against that archived source's own manifest, then
 locked-restores exclusively from the local NuGet cache and builds its real source.
 No compiler image is copied from the current arm. Every entry recompiles the helper
