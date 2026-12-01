@@ -14,6 +14,9 @@ namespace Calor.Compiler.Tests;
 /// </summary>
 public class MetadataContextTests
 {
+    private static string CurrentFrameworkRange
+        => $"{Environment.Version.Major}.0.0 - {Environment.Version.Major}.9.999";
+
     // Test (i) — D3 TryResolveType: baseline BCL type resolves.
     [Fact]
     public void TryResolveType_SystemConsole_Resolves()
@@ -110,7 +113,7 @@ public class MetadataContextTests
     public void CreateWithManifest_MissingAssembly_HardFailsWithSpecificMessage()
     {
         var badManifest = new MetadataReferenceManifest(
-            SdkVersionRange: "10.0.0 - 10.9.999",
+            SdkVersionRange: CurrentFrameworkRange,
             GeneratedFrom: null,
             GeneratedAt: null,
             Assemblies: ImmutableArray.Create(
@@ -136,7 +139,7 @@ public class MetadataContextTests
     public void CreateWithManifest_ShaDriftInsideRange_DoesNotThrow()
     {
         var driftedManifest = new MetadataReferenceManifest(
-            SdkVersionRange: "10.0.0 - 10.9.999",
+            SdkVersionRange: CurrentFrameworkRange,
             GeneratedFrom: null,
             GeneratedAt: null,
             Assemblies: ImmutableArray.Create(
@@ -227,7 +230,7 @@ public class MetadataContextTests
     [Fact]
     public void CreateWithManifest_FrameworkOutsideRange_HardFails()
     {
-        // Manifest declaring a range that cannot possibly include current .NET 10.x.
+        // Manifest declaring a range that cannot include the current runtime.
         var outOfRangeManifest = new MetadataReferenceManifest(
             SdkVersionRange: "6.0.0 - 6.0.999",
             GeneratedFrom: null,
@@ -238,6 +241,25 @@ public class MetadataContextTests
         var ex = Assert.Throws<InvalidOperationException>(
             () => MetadataContext.CreateWithManifest(outOfRangeManifest));
         Assert.Contains("outside the manifest's sdkVersionRange", ex.Message);
+    }
+
+    [Fact]
+    public void FrameworkManifests_AdmitOnlyTheirRuntimeMajor()
+    {
+        var framework10 = MetadataReferenceManifest.LoadForFrameworkMajor(10);
+        var framework11 = MetadataReferenceManifest.LoadForFrameworkMajor(11);
+
+        MetadataContext.VerifyFrameworkVersionInRange(framework10, new Version(10, 0, 0));
+        MetadataContext.VerifyFrameworkVersionInRange(framework11, new Version(11, 0, 0));
+
+        Assert.Throws<InvalidOperationException>(
+            () => MetadataContext.VerifyFrameworkVersionInRange(framework10, new Version(11, 0, 0)));
+        Assert.Throws<InvalidOperationException>(
+            () => MetadataContext.VerifyFrameworkVersionInRange(framework11, new Version(10, 0, 0)));
+        Assert.Throws<InvalidOperationException>(
+            () => MetadataContext.VerifyFrameworkVersionInRange(framework11, new Version(12, 0, 0)));
+        Assert.Throws<InvalidOperationException>(
+            () => MetadataReferenceManifest.LoadForFrameworkMajor(12));
     }
 
     // Round-2 C2: static-vs-instance dispatch — int.TryParse is a static method
@@ -278,7 +300,7 @@ public class MetadataContextTests
         // Microsoft.CodeAnalysis IS in TPA; a name-only check would pass.
         // The in-code allow-list must reject it.
         var tamperedManifest = new MetadataReferenceManifest(
-            SdkVersionRange: "10.0.0 - 10.0.999",
+            SdkVersionRange: CurrentFrameworkRange,
             GeneratedFrom: null,
             GeneratedAt: null,
             Assemblies: ImmutableArray.Create(
@@ -300,7 +322,7 @@ public class MetadataContextTests
         // Manifest with a minimal set that omits System.Runtime and System.Private.CoreLib.
         // System.Object lives in the runtime and cannot be resolved without them.
         var minimalManifest = new MetadataReferenceManifest(
-            SdkVersionRange: "10.0.0 - 10.0.999",
+            SdkVersionRange: CurrentFrameworkRange,
             GeneratedFrom: null,
             GeneratedAt: null,
             Assemblies: ImmutableArray.Create(
