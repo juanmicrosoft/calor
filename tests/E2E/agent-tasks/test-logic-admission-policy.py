@@ -115,6 +115,21 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
                         "Max", DRIVER.source("Max") if kind == "finite" else "invalid source",
                         False, kind=kind, rejection=DRIVER.native_rejection("Max", "signature"), real=False)
 
+    def test_unbuffered_native_rejection_retains_exact_selected_identity(self):
+        configuration = os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug")
+        identity = f"Selected compiler: {DRIVER.COMPILER_ROOT}/src/Calor.Compiler/bin/{configuration}/net10.0/calor.dll\n"
+        refusal = "Verification failed: System.InvalidOperationException: Wrong public signature for Max.\n"
+        test = self.control()
+        for trailer in ("", identity):
+            legacy, engine, execution = self.fake(identity + refusal + trailer, 1)
+            with self.subTest(duplicate=bool(trailer)), legacy, engine, execution:
+                args = dict(rejection=DRIVER.native_rejection("Max", "signature"), real=False)
+                if trailer:
+                    with self.assertRaisesRegex(RuntimeError, "compiler identity"):
+                        test.verify("Max", DRIVER.source("Max"), False, **args)
+                else:
+                    test.verify("Max", DRIVER.source("Max"), False, **args)
+
     def test_copied_image_pre_and_post_checks_and_locked_local_commands(self):
         compiler = DRIVER.COMPILER_ROOT / "src/Calor.Compiler/bin" / os.environ.get(
             "CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0"

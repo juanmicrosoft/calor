@@ -266,6 +266,13 @@ class LogicVerifierTests(unittest.TestCase):
                 passed = True
             except RuntimeError as error:
                 passed = False
+                # With unbuffered Python the wrapper's stdout identity precedes
+                # its stderr failure. Keep the identity for the same exact check.
+                header = "Verifier command exited 1:\n"
+                identity_line = f"Selected compiler: {compiler}\n"
+                if str(error).startswith(header + identity_line + "Verification failed: "):
+                    failure = str(error).removeprefix(header + identity_line)
+                    error = RuntimeError(header + failure + ("" if failure.endswith("\n") else "\n") + identity_line)
                 if declared == 0.001 and str(error) == (
                     "Verifier command exited 1:\nVerification failed: Verifier timeout: overall deadline expired.\n"
                 ) and time.monotonic() - started >= declared:
