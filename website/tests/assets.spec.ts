@@ -1,14 +1,28 @@
-import { expect, test } from '@playwright/test';
-import { stat } from 'node:fs/promises';
-import { readFile } from 'node:fs/promises';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
-test('cold mobile brand transfer stays within explicit asset budgets', async ({ browser }, testInfo) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+test.describe('mobile brand assets', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('cold mobile brand transfer stays within explicit asset budgets', async ({ page }, testInfo) => {
+    await checkColdMobileBudget(page, testInfo);
+  });
+
+  test('pending local fonts do not block the brand measurement', async ({ page }, testInfo) => {
+    // Leave the requests outstanding until fixture teardown, not aborted or served from cache.
+    let held = 0;
+    await page.route('**/*.woff2', () => { held++; });
+    await checkColdMobileBudget(page, testInfo);
+    expect(held).toBeGreaterThan(0);
+  });
+});
+
+async function checkColdMobileBudget(page: Page, testInfo: TestInfo) {
+  const context = page.context();
   await context.route('https://**/*', route => route.abort());
-  const page = await context.newPage();
   const session = await context.newCDPSession(page);
   await session.send('Network.enable');
   await session.send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -16,13 +30,39 @@ test('cold mobile brand transfer stays within explicit asset budgets', async ({ 
     offline: false, latency: 20, downloadThroughput: 5 * 1024 * 1024, uploadThroughput: 1024 * 1024,
   });
 
-  await page.goto(`http://127.0.0.1:4173${base}/`, { waitUntil: 'networkidle' });
+  const home = `http://127.0.0.1:4173${base}/`;
+  const brand = /calor-logo|calor-lava|og-image|favicon/;
+  const required = process.env.ASSET_BASELINE ? [] : ['calor-logo-64.webp', 'calor-logo-256.webp', 'calor-lava-poster.jpg'];
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (brand.test(request.url())) requests.push(request.url());
+  });
+  await page.goto(home, { waitUntil: 'domcontentloaded' });
+  // Next mounts the route announcer after hydration. The hero's mobile video gate is
+  // client-side; sampling just the server-rendered logos could miss a media request.
+  await page.locator('next-route-announcer').waitFor({ state: 'attached' });
+
+  // Resource Timing reports completed transfers. Require the two logos and CSS poster,
+  // plus every other brand request observed, including repeat fetches of the same URL.
+  const waitForTransfers = (url: string, count: number) => page.waitForFunction(
+    ({ url, count }) => performance.getEntriesByName(url, 'resource')
+      .filter(entry => (entry as PerformanceResourceTiming).transferSize > 0).length >= count,
+    { url, count });
+  await Promise.all(required.map(name => waitForTransfers(new URL(name, home).href, 1)));
+  const counts = new Map<string, number>();
+  for (const url of requests) {
+    const count = (counts.get(url) ?? 0) + 1;
+    counts.set(url, count);
+    await waitForTransfers(url, count);
+  }
   const transfers = await page.evaluate(() => performance.getEntriesByType('resource')
     .filter(entry => /calor-logo|calor-lava|og-image|favicon/.test(entry.name))
     .map(entry => ({ name: new URL(entry.name).pathname, bytes: (entry as PerformanceResourceTiming).transferSize })));
   console.log(JSON.stringify({ coldMobileBrandTransfers: transfers }));
   await testInfo.attach('cold-mobile-transfers', { body: JSON.stringify(transfers, null, 2), contentType: 'application/json' });
-  await page.screenshot({ path: testInfo.outputPath('mobile-brand.png') });
+  // page.screenshot waits for document.fonts.ready. Capture the measured frame instead.
+  const { data } = await session.send('Page.captureScreenshot');
+  await writeFile(testInfo.outputPath('mobile-brand.png'), Buffer.from(data, 'base64'));
   if (!process.env.ASSET_BASELINE) {
     expect(transfers.some(entry => /calor-logo\.png|\.mp4/.test(entry.name))).toBe(false);
     expect(transfers.filter(entry => /logo/.test(entry.name)).reduce((total, entry) => total + entry.bytes, 0)).toBeLessThan(50_000);
@@ -35,8 +75,7 @@ test('cold mobile brand transfer stays within explicit asset budgets', async ({ 
       expect(await logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
   }
-  await context.close();
-});
+}
 
 // The decorative video plays by default on an unconstrained desktop, and is never
 // requested otherwise. This changed from opt-in on 2026-09-09 at the maintainer's
