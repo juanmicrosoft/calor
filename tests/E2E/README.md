@@ -35,9 +35,10 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. `--enums`,
-`--basic-syntax`, `--scalar-patterns`, `--generics` and `--type-arithmetic` use their original
-generators in Git for the old arm (63 enum, 24 basic, 48 scalar-pattern, 77 generic and
-35 arithmetic inputs), not translations of current programs. Keep this
+`--basic-syntax`, `--scalar-patterns`, `--generics`, `--type-arithmetic` and `--idioms`
+use their original generators in Git for the old arm (63 enum, 24 basic, 48
+scalar-pattern, 77 generic, 35 arithmetic and 40 idiom inputs), not translations
+of current programs. Keep this
 compatibility check separate from the after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
@@ -1139,9 +1140,9 @@ clamp result. IsEven requires a mandatory postcondition equivalent to
 `result == (n % 2 == 0)`, using signed remainder, across the entire signed
 Int32 domain, including Int32.MinValue. One-way implications do not suffice.
 
-These profiles reuse the selected public contract translator and scoped
-inline-refinement entry mechanism. Explicit and inline predicates may describe
-the required domain equivalently; optional predicates cannot narrow it or
+These profiles reuse the selected public contract translator. Current controls
+express entry conditions as parameter refinements, for example
+`int:max | (# >= min)` in `Clamp`. Optional predicates cannot narrow the domain or
 exclude correct outputs. Arithmetic must be defined and representable in the
 evidence scope. Short-circuiting predicates are modeled with their evaluation
 guards. Unsupported nodes, foreign/scoped references, widths, calls, translator
@@ -1168,9 +1169,11 @@ The additive strict `--idioms` mode archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own pinned native
 manifest, locked-restores and builds that source, and links the same helper
 against each actual old/current arm. It executes 81 actual entry-point controls,
-including current-parser rejection of an old-ID input. Only temporary old
-controls receive historical IDs and v0.29 parameter refinements through the existing
-adapter. Missing assets/history/APIs, build failures, skipped/empty controls and
+including current-parser rejection of an old-ID input. The 40 old inputs come
+from the original idiom generator and its contract-writing syntax adapter at
+`b835217620b8adedfac50c0d4faa70c8c6839ef4`, not from today's samples. Each
+compiler must accept 10 cases and refuse 30. Missing assets/history/APIs,
+build failures, skipped/empty controls and
 unknown proof results fail; no copied-current old arm or product API patch exists.
 The runner retains all old modes, its 600-second total bound and the shared
 120-second entry/process/EOF cleanup bound. Current controls also retain the

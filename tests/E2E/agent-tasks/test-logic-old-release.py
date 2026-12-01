@@ -217,7 +217,11 @@ def main():
             return
         if sys.argv[1:] == ["--idioms"]:
             idioms = load("idiom_controls", HERE / "test-idiom-verifiers.py")
-            idioms.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "b835217620b8adedfac50c0d4faa70c8c6839ef4",
+                                         "test-idiom-verifiers.py", dependencies=("test-contract-writing-verifiers.py",))
+            archived = {name: [(original.historical_syntax(text), ok, detail) for text, ok, detail in original.cases(name)]
+                        for name in idioms.TASKS}
+            idioms.run_compatibility(old, current, deadline, archived)
             return
         if sys.argv[1:] == ["--strings"]:
             strings = load("string_controls", HERE / "test-string-verifiers.py")
