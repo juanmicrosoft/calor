@@ -5948,7 +5948,7 @@ static void VerifyGeneric(string profile, ModuleNode module, string generatedCod
             || function.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None
             || function.Output?.TypeName != "T")
             throw new InvalidOperationException("Wrong native generic Identity signature.");
-        var owner = assembly.GetType($"{module.Name}.{module.Name}Module")
+        var owner = assembly.GetType(ScalarModuleTypeName(module, function))
             ?? throw new InvalidOperationException("Missing emitted Identity owner.");
         var methods = owner.GetMethods(members).Where(method => method.Name == name).ToArray();
         if (!owner.IsPublic || methods.Length != 1)
@@ -5997,7 +5997,8 @@ static void VerifyGeneric(string profile, ModuleNode module, string generatedCod
                 || (get && method.Output?.TypeName != "T"))
                 throw new InvalidOperationException($"Wrong native {name}.{required} signature.");
         }
-        generic = assembly.GetType($"{module.Name}.{name}`1")
+        var scope = declaration.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
+        generic = assembly.GetType((scope.Length == 0 ? "" : scope + ".") + name + "`1")
             ?? throw new InvalidOperationException($"Missing emitted generic {name}.");
         if (!generic.IsPublic || !generic.IsClass || !generic.IsGenericTypeDefinition
             || generic.GetGenericArguments().Length != 1 || generic.GetGenericArguments()[0].Name != "T")

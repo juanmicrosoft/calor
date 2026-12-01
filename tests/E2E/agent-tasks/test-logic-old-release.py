@@ -92,6 +92,21 @@ def old_basic_cases(original, name):
     return [(original.historical_syntax(text), ok, detail) for text, ok, detail in cases]
 
 
+def old_generic_cases(original, name):
+    # These nine archived negatives specified only an exit status. In particular,
+    # v0.29 rejected Identity's null predicate at binding, not at invocation.
+    reasons = {
+        "Identity": {8: "Precondition failed: false", 9: "Postcondition failed: false",
+                     12: "(CS0029)", 14: "(CS0161)",
+                     16: "Calor0200: Precondition can only reference parameters. Unknown identifier: 'null'"},
+        "Container": {20: "Precondition failed: false", 21: "Postcondition failed: false",
+                      26: "Precondition failed: value != null"},
+        "Repository": {21: "Precondition failed: false"},
+    }
+    return [(original.historical_syntax(text), ok, detail if ok or detail is not None else reasons[name][index])
+            for index, (text, ok, detail) in enumerate(original.cases(name))]
+
+
 def old_source(name, *, contracts=None, body=None, signature=None, expression=False):
     declaration, required, statement, alternative = OLD_DECLARATIONS[name]
     lines = (required if contracts is None else contracts).splitlines()
@@ -255,7 +270,9 @@ def main():
             return
         if sys.argv[1:] == ["--generics"]:
             generics = load("generic_controls", HERE / "test-generic-verifiers.py")
-            generics.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "bd51c9002727cb5546e4bea0e39dc893d371b9c0",
+                                         "test-generic-verifiers.py")
+            generics.run_compatibility(old, current, deadline, {n: old_generic_cases(original, n) for n in generics.TASKS})
             return
         if sys.argv[1:] == ["--oop"]:
             oop = load("oop_controls", HERE / "test-oop-verifiers.py")

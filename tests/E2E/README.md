@@ -35,8 +35,8 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. `--enums`,
-`--basic-syntax`, and `--scalar-patterns` use their original generators in Git
-for the old arm (63 enum, 24 basic and 48 scalar-pattern inputs), not
+`--basic-syntax`, `--scalar-patterns` and `--generics` use their original generators
+in Git for the old arm (63 enum, 24 basic, 48 scalar-pattern and 77 generic inputs), not
 translations of current programs. Keep this
 compatibility check separate from the after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
@@ -1224,7 +1224,8 @@ allowed. Every candidate field is tested using fresh real instances; at least
 one field must satisfy all state, identity, and isolation checks for each closed
 type. Storage is established by behavior, not declaration order or a guessed
 field name. Runtime errors still reject; they are not treated as unsuccessful
-field matches.
+field matches. The verifier resolves each CLR owner from its declaration, not
+from the file label. The controls include global and explicitly named namespaces.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-generic-verifiers.py
@@ -1238,9 +1239,15 @@ root/configuration/native-asset controls. It requires 26 successful controls
 and 77 rejections overall. The historical mode archives unchanged release
 commit `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native-asset
 manifest, restores locked dependencies, and builds that release's own compiler.
-Only disposable inputs acquire historical declaration IDs. The mode executes
-the same 77 cases in each actual old/current arm, plus rejection of historical
-syntax by the current compiler: exactly 155 controls (50 positive, 105 negative).
+The archived arm generates its 77 inputs from the original runner at
+`bd51c9002`; the current arm supplies the corresponding 77 native programs.
+Both execute the current verifier, with at most two workers per arm. Current
+rejection of the archived `Identity` input completes the 155 controls
+(50 positive, 105 negative). Opaque current fixtures come from `calor convert
+--validate`; the acceptance check requires a native declaration and behavior.
+For `Identity` with a non-null entry condition, v0.29 reports `Calor0200` while
+binding the predicate; current Calor rejects the null argument at invocation.
+The historical compile refusal is not counted as a runtime contract check.
 There is no copied-current baseline, fallback, skip, or empty successful run.
 The existing 120-second per-profile and 600-second historical total bounds,
 unconditional native prerequisite, other profiles, and measured no-admission
