@@ -167,11 +167,21 @@ Native fraction excludes preserved C#. It is reported apart from writing,
 compiling, and running tests. The `--lossy` and branch-selection options were
 removed in 0.30.
 
-One known gap: the build names generated C# files `*.g.cs`, and the C# compiler
-treats such files as generated code with nullable annotations off. A whole-file
-preserved original that uses `?` annotations then reports CS8669 in a project with
-`<Nullable>enable</Nullable>`. If the project also sets `TreatWarningsAsErrors`,
-it does not build. Migration still writes those files and marks them `unverified`.
+Preserved C# compiles in the project's nullable context. The build names generated
+C# files `*.g.cs`, and the C# compiler starts such files with nullable annotations
+off. So when the project's `Nullable` is `enable`, `annotations` or `warnings`, Calor
+adds one line, `#nullable restore`, in front of a whole-file preserved original when
+it compiles it. The `.calr` file is unchanged. With that line, `?` annotations in a
+preserved file no longer report CS8669 under `enable` or `annotations`, and the
+file's own `#nullable` lines still work. Migration's project check, the SDK build
+and the targets `calor init` writes all do this. Not covered:
+
+- Under `warnings`, a `?` outside an `#nullable enable` region reports CS8669, not
+  the original's CS8632. A `NoWarn` for CS8632 does not hide it.
+- `.editorconfig` sections written for the original `.cs` name do not apply.
+- Targets from an earlier `calor init` lack the new `--nullable` option. Run
+  `calor init --force` to regenerate them. Those targets also do not rebuild when
+  you change `Nullable`; clean the output folder after changing it.
 
 ---
 
