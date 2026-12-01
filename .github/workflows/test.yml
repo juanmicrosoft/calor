@@ -1554,6 +1554,39 @@ jobs:
           CALOR_EXPECTED_RID: ${{ matrix.rid }}
         run: bash .github/scripts/test-cli-tool-consumer.sh
 
+  net11-only-consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-release-sdk
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Pack both packages with the release SDK
+        run: |
+          dotnet pack src/Calor.Compiler -c Release -o "$RUNNER_TEMP/feed"
+          dotnet pack src/Calor.Sdk -c Release -o "$RUNNER_TEMP/feed"
+      - name: Install only the .NET 11 SDK into a separate root
+        run: |
+          curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$RUNNER_TEMP/dotnet11" --no-path
+      - name: Run both packaged consumers outside the checkout
+        working-directory: ${{ runner.temp }}
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/dotnet11
+          CALOR_PACKAGE_FEED: ${{ runner.temp }}/feed
+          CALOR_CONSUMER_TFM: net11.0
+          CALOR_EXPECTED_RID: linux-x64
+          CALOR_SDK_EXPECTED_RID: linux-x64
+        run: |
+          export PATH="$DOTNET_ROOT:$PATH"
+          unset DOTNET_ROLL_FORWARD
+          dotnet --list-sdks | tee sdks.txt
+          dotnet --list-runtimes | tee runtimes.txt
+          awk '$1 !~ /^11\./ {bad=1} END {exit (bad || !NR)}' sdks.txt
+          awk '$2 !~ /^11\./ {bad=1} $1 == "Microsoft.NETCore.App" {core=1} END {exit (bad || !core)}' runtimes.txt
+          bash "$GITHUB_WORKSPACE/.github/scripts/test-cli-tool-consumer.sh"
+          bash "$GITHUB_WORKSPACE/.github/scripts/test-sdk-package.sh"
+
   z3-consumer-matrix:
     # 0.24 G1 (#1420): a bootstrapped checkout must load the pinned Z3 in test
     # hosts on every supported RID, not only on the linux-x64 runners above.

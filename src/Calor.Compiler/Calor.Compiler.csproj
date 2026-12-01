@@ -26,6 +26,7 @@
 
     <!-- dotnet global tool packaging -->
     <PackAsTool>true</PackAsTool>
+    <RollForward>Major</RollForward>
     <ToolCommandName>calor</ToolCommandName>
     <PackageId>calor</PackageId>
     <Description>Calor compiler CLI - Convert C# to Calor and compile Calor to C#</Description>
@@ -175,6 +176,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="..\..\bench\phase0-agent-native\metadata-references-manifest.json">
       <LogicalName>Calor.Compiler.Resources.metadata-references-manifest.json</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\bench\phase0-agent-native\metadata-references-manifest-11.json">
+      <LogicalName>Calor.Compiler.Resources.metadata-references-manifest-11.json</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Resources\Teaching\Generated\*">
       <LogicalName>Calor.Compiler.Resources.%(Filename)%(Extension)</LogicalName>
