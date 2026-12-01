@@ -1,0 +1,4 @@
+module Installed Installed block
+  func Probe public () → void
+    ! env
+    let string:value = System.Environment.GetEnvironmentVariable("CALOR_INSTALLED_ABSENT")
