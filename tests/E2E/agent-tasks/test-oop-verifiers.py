@@ -2,6 +2,8 @@
 """Six existing OOP entry points; native disposable controls, never agents."""
 
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 import os
 from pathlib import Path
 import re
@@ -10,7 +12,6 @@ import sys
 import tempfile
 import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from unittest.mock import Mock, patch
 
@@ -82,172 +83,174 @@ def assert_positive_output(output, environment):
     assert_compiler_identity(output, environment)
 
 
+HEADER = "module Domain\n"
+
+
 def source(name):
     bodies = {
-        "Person": "  §CL{Person:pub}\n",
-        "IRepository": """  §CL{Entity:pub}
-  §CL{Option:pub}<T>
-  §IFACE{IRepository}
-    §MT{GetById} (i32:id) -> Option<Entity>
+        "Person": "  class Person\n",
+        "IRepository": """  class Entity
+  class Option<T>
+  interface IRepository
+    func GetById (int:id) → Option<Entity>
+      !
 """,
-        "Calculator": """  §CL{Calculator:pub}
-    §MT{Add:pub} (i32:a, i32:b) -> i32
-      §R (+ a b)
+        "Calculator": """  class Calculator
+    func Add (int:a, int:b) → int
+      !
+      return a + b
 """,
-        "Product": """  §CL{Product:pub}
-    §PROP{Price:i32:pub:get,set}
+        "Product": """  class Product
+    property int:Price
+      get
+      set
 """,
-        "Counter": """  §CL{Counter:pub}
-    §FLD{i32:_count:priv}
+        "Counter": """  class Counter
+    field int:_count private
 """,
-        "Point": """  §CL{Point:pub}
-    §FLD{i32:_x:priv}
-    §FLD{i32:_y:priv}
-    §CTOR{pub} (i32:x, i32:y)
-      §ASSIGN _x x
-      §ASSIGN _y y
+        "Point": """  class Point
+    field int:_x private
+    field int:_y private
+    ctor (int:x, int:y)
+      set _x x
+      set _y y
 """
     }
-    return "§M{Domain}\n" + bodies[name]
+    return HEADER + bodies[name]
 
 
-def historical_syntax(text):
-    lines = []
-    for serial, line in enumerate(text.splitlines()):
-        extra = []
-        if " | " in line and line.lstrip().startswith(("§MT{", "§CTOR{")):
-            header, signature = line.split(" (", 1)
-            parameters, _, output = signature.rpartition(")")
-            indent = " " * (len(line) - len(line.lstrip()) + 2)
-            for parameter in parameters.split(", "):
-                kind, _, predicate = parameter.partition(" | ")
-                extra.append(indent + f"§I{{{kind}}}" + (" | " + predicate if predicate else ""))
-            if output.startswith(" -> "):
-                extra.append(indent + "§O{" + output[4:] + "}")
-            line = header
-        if line.lstrip().startswith(("§M{", "§CL{", "§IFACE{", "§MT{", "§PROP{", "§CTOR{")):
-            line = line.replace("{", f"{{id{serial}:", 1)
-        if line.lstrip().startswith("§IF "):
-            line = line.replace("§IF ", f"§IF{{if{serial}}} ", 1)
-        lines.append(line)
-        lines.extend(extra)
-    return "\n".join(lines) + "\n"
+@cache
+def opaque_decoy(name):
+    spec = importlib.util.spec_from_file_location("oop_opaque", HERE / "test-generic-verifiers.py")
+    generic = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generic)
+    _, member = generic.opaque_class(f"public class {name} {{").split("\n", 1)
+    return member
 
 
 def cases(name):
     text = source(name)
+    qualified = re.sub(r"\bint\b", "System.Int32", text.replace(HEADER, "module Domain Example.Models\n"))
     result = [(text, True, None)]
     if name != "IRepository":
+        header = f"  class {name}\n"
         result += [
-            (text.replace(name + ":pub", name + ":int", 1), False, None),
-            (text.replace(name + ":pub", "Other:pub", 1), False, None),
-            (text.replace(name + ":pub", name + ":pub}<T", 1), False, None),
+            (text.replace(header, f"  class {name} internal\n", 1), False, "wrong public reflected CLR identity"),
+            (text.replace(header, "  class Other\n", 1), False, "missing reflected CLR type"),
+            (text.replace(header, f"  class {name}<T>\n", 1), False, "missing reflected CLR type"),
         ]
     else:
         result += [
-            (text.replace("IRepository}", "Other}"), False, None),
-            (text.replace("IRepository}", "IRepository}<T>"), False, None),
-            (text.replace("i32:id", "int:id"), True, None),
-            (text.replace("i32:id", "i32:key"), False, "native GetById signature"),
-            (text.replace("i32:id", "i64:id"), False, None),
-            (text.replace("Option<Entity>", "?Entity"), False, "exact Option<Entity>"),
-            (text.replace("Option<Entity>", "Entity"), False, "exact Option<Entity>"),
-            (text.replace("Option<Entity>", "Option<i32>"), False, "exact Option<Entity>"),
-            (text.replace("GetById}", "Other}"), False, None),
-            (text + "      §R null\n", False, None),
-            (text + "      §Q (> id 0)\n", False, "exclude prompt inputs"),
-            (text + "      §Q (== id id)\n", True, None),
-            (text.replace("  §CL{Entity:pub}\n", ""), False, None),
-            (text.replace("i32:id", "i32:id | (> # 0)"), False, "exclude prompt inputs"),
-            (text.replace("i32:id", "i32:id | (>= # INT:-2147483648)"), True, None),
-            (text + "    §MT{GetById} (str:key) -> Option<Entity>\n", True, None),
+            (text.replace("interface IRepository", "interface Other"), False, "missing reflected CLR type"),
+            (text.replace("interface IRepository", "interface IRepository<T>"), False, "missing reflected CLR type"),
+            (qualified, True, None),
+            (text.replace("int:id", "int:key"), False, "native GetById signature"),
+            (text.replace("int:id", "long:id"), False, "native GetById signature"),
+            (text.replace("→ Option<Entity>", "→ Entity?"), False, "exact Option<Entity>"),
+            (text.replace("→ Option<Entity>", "→ Entity"), False, "exact Option<Entity>"),
+            (text.replace("→ Option<Entity>", "→ Option<int>"), False, "exact Option<Entity>"),
+            (text.replace("func GetById", "func Other"), False, "native GetById signature"),
+            # Interface members are signature-only; v0.29 also rejected this body with Calor0100.
+            (text + "      return null\n", False, "Calor0100"),
+            (text.replace("int:id", "int:id | (id > 0)"), False, "exclude prompt inputs"),
+            (text.replace("int:id", "int:id | (id == id)"), True, None),
+            (text.replace("  class Entity\n", ""), False, "CS0246"),
+            (text.replace("int:id", "int:id | (# > 0)"), False, "exclude prompt inputs"),
+            (text.replace("int:id", "int:id | (# >= -2147483648)"), True, None),
+            (text + "    func GetById (string:key) → Option<Entity>\n      !\n", True, None),
         ]
     if name == "Person":
         result += [
-            (text.replace("Person:pub", "Person:pub:sealed"), True, None),
-            (text + "    §FLD{i32:unrelated:priv}\n", False, "no source members"),
-            (text + "    §CTOR{pub} ()\n", False, "no source members"),
-            (text + "    §MT{Other:pub} () -> i32\n      §R 0\n", False, "no source members"),
-            (text + "    §PROP{Other:i32:pub:get}\n", False, "no source members"),
-            (text + "    §CL{Nested:pub}\n", False, "no source members"),
+            (text.replace("class Person", "class Person sealed"), True, None),
+            (text + "    field int:unrelated private\n", False, "no source members"),
+            (text + "    ctor ()\n", False, "no source members"),
+            (text + "    func Other () → int\n      !\n      return 0\n", False, "no source members"),
+            (text + "    property int:Other\n      get\n", False, "no source members"),
+            (text + "    class Nested\n", False, "no source members"),
         ]
     elif name == "Calculator":
         result += [
-            (text.replace("i32", "int"), True, None),
-            (text.replace("      §R (+ a b)", "      §B{sum:i32} (+ a b)\n      §R sum"), True, None),
-            (text.replace("Add:pub", "Add:pub:static"), True, None),
-            (text.replace("Add:pub", "Add:priv"), False, None),
-            (text.replace("Add:pub", "Other:pub"), False, None),
-            (text.replace("i32:a", "i32:x").replace("(+ a b)", "(+ x b)"), False, None),
-            (text.replace("i32:b", "i64:b").replace("§R (+ a b)", "§R 0"), False, None),
-            (text.replace("-> i32", "-> i64"), False, None),
-            (text.replace("§R (+ a b)", "§R 0"), False, "expected"),
-            (text.replace("§R (+ a b)", "§R (- a b)"), False, None),
-            (text.replace("      §R", "      §Q (>= a 0)\n      §R"), False, "exclude prompt inputs"),
-            (text.replace("      §R", "      §Q (== a a)\n      §R"), True, None),
-            (text.replace("      §R", "      §S false\n      §R"), False, None),
-            (text.replace("    §MT", "    §CTOR{priv} (i32:seed)\n    §MT"), True, None),
-            (text.replace("    §MT", "    §CTOR{pub} (str:seed)\n    §MT"), False, "Unsupported finite constructor"),
-            (text.replace("§M{Domain}", "§M{Domain:overflow=checked}"), True, None),
-            (text.replace("§M{Domain}", "§M{Domain:overflow=unchecked}"), True, None),
-            (text.replace("i32:a", "i32:a | (> # 0)"), False, "exclude prompt inputs"),
-            (text.replace("i32:a", "i32:a | (>= # INT:-2147483648)"), True, None),
-            (text.replace("      §R", "      §Q (== §C{Math.Abs} §A a §/C a)\n      §R"), False, None),
-            (text + "    §MT{Add:pub} (i32:a) -> i32\n      §R a\n", True, None),
+            (qualified, True, None),
+            (text.replace("      return a + b", "      let int:sum = a + b\n      return sum"), True, None),
+            (text.replace("func Add (", "func Add static ("), True, None),
+            # Private bodies infer their effects and reject an own row.
+            (text.replace("func Add (", "func Add private (").replace("      !\n", ""), False,
+             "wrong native public Add signature"),
+            (text.replace("func Add (", "func Other ("), False, "wrong native public Add signature"),
+            (text.replace("int:a", "int:x").replace("a + b", "x + b"), False, "wrong native public Add signature"),
+            (text.replace("int:b", "long:b").replace("return a + b", "return 0"), False,
+             "wrong native public Add signature"),
+            (text.replace("→ int", "→ long"), False, "wrong native public Add signature"),
+            (text.replace("return a + b", "return 0"), False, "expected"),
+            (text.replace("return a + b", "return a - b"), False, "OverflowException"),
+            (text.replace("int:a", "int:a | (a >= 0)"), False, "exclude prompt inputs"),
+            (text.replace("int:a", "int:a | (a == a)"), True, None),
+            (text.replace("      !\n", "      !\n      => false\n"), False, "Postcondition failed"),
+            (text.replace("    func", "    ctor private (int:seed)\n    func"), True, None),
+            (text.replace("    func", "    ctor (string:seed)\n    func"), False, "Unsupported finite constructor"),
+            (text.replace(HEADER, "module Domain overflow checked\n"), True, None),
+            (text.replace(HEADER, "module Domain overflow unchecked\n"), True, None),
+            (text.replace("int:a", "int:a | (# > 0)"), False, "exclude prompt inputs"),
+            (text.replace("int:a", "int:a | (# >= -2147483648)"), True, None),
+            (text.replace("int:a", "int:a | (Math.Abs(a) == a)"), False, "ExpressionCallNode"),
+            (text + "    func Add (int:a) → int\n      !\n      return a\n", True, None),
         ]
     elif name == "Product":
         result += [
-            (text.replace("i32", "int"), True, None),
-            (text.replace("get,set", "get"), True, None),
-            (text.replace("get,set", "get,init"), True, None),
-            (text.replace("get,set", "get,priset"), True, None),
-            (text.replace("Price:i32:pub", "Price:i32:pub:static"), True, None),
-            (text.rstrip() + " = -7\n", True, None),
-            (text.replace("Price:i32:pub", "Price:i32:priv"), False, None),
-            (text.replace("Price:i32", "Price:i64"), False, None),
-            (text.replace("Price:", "Other:"), False, None),
-            (text.replace("    §PROP{Price:i32:pub:get,set}",
-                "    §FLD{i32:stored:priv}\n    §PROP{Price:i32:pub}\n      §GET\n        §R stored\n"
-                "      §SET\n        §ASSIGN stored value"), False, "auto-property"),
-            (text.replace("    §PROP{Price:i32:pub:get,set}",
-                "    §PROP{Price:i32:pub}\n      §GET\n        §R 0"), False, "auto-property"),
-            (text.replace("    §PROP", "    §CTOR{priv} (i32:seed)\n    §PROP"), True, None),
-            (text.replace("    §PROP", "    §CTOR{pub} (str:seed)\n    §PROP"), False, "Unsupported finite constructor"),
+            (qualified, True, None),
+            (text.replace("      get\n      set\n", "      get\n"), True, None),
+            (text.replace("      set\n", "      init\n"), True, None),
+            (text.replace("      set\n", "      set private\n"), True, None),
+            (text.replace("property int:Price", "property int:Price static"), True, None),
+            (text.replace("property int:Price", "property int:Price = -7"), True, None),
+            (text.replace("property int:Price", "property int:Price private"), False, "auto-property"),
+            (text.replace("property int:Price", "property long:Price"), False, "auto-property"),
+            (text.replace("property int:Price", "property int:Other"), False, "exactly one native Price property"),
+            (text.replace("    property int:Price\n      get\n      set\n",
+                "    field int:stored private\n    property int:Price\n      get\n        return stored\n"
+                "      set\n        set stored value\n"), False, "auto-property"),
+            (text.replace("    property int:Price\n      get\n      set\n",
+                "    property int:Price\n      get\n        return 0\n"), False, "auto-property"),
+            (text.replace("    property", "    ctor private (int:seed)\n    property"), True, None),
+            (text.replace("    property", "    ctor (string:seed)\n    property"), False, "Unsupported finite constructor"),
         ]
     elif name == "Counter":
         result += [
-            (text.replace("i32", "int"), True, None),
-            (text.replace("_count:priv", "_count:priv:static"), True, None),
-            (text.replace("_count:priv", "_count:priv:readonly"), True, None),
-            (text.replace("_count:priv", "_count:priv:const").rstrip() + " = -7\n", True, None),
-            (text.rstrip() + " = -7\n", True, None),
-            (text.replace("_count:priv", "_count:pub"), False, None),
-            (text.replace("_count", "_other"), False, None),
-            (text.replace("i32:", "i64:"), False, None),
-            (text.replace("    §FLD{i32:_count:priv}", "    §PROP{_count:i32:pub:get,set}"), False, None),
-            (text.replace("    §FLD", "    §CTOR{priv} (str:seed)\n    §FLD"), True, None),
+            (qualified, True, None),
+            (text.replace("_count private", "_count private static"), True, None),
+            (text.replace("_count private", "_count private readonly"), True, None),
+            (text.replace("_count private", "_count private const = -7"), True, None),
+            (text.replace("_count private", "_count private = -7"), True, None),
+            (text.replace("_count private", "_count"), False, "private integer field _count"),
+            (text.replace("_count", "_other"), False, "private integer field _count"),
+            (text.replace("int:_count", "long:_count"), False, "private integer field _count"),
+            (text.replace("    field int:_count private\n", "    property int:_count\n      get\n      set\n"), False,
+             "private integer field _count"),
+            (text.replace("    field", "    ctor private (string:seed)\n    field"), True, None),
         ]
     elif name == "Point":
         result += [
-            (text.replace("i32", "int"), True, None),
-            (text.replace("_x:priv", "_x:priv:readonly").replace("_y:priv", "_y:priv:readonly"), True, None),
-            (text.replace("_x:priv", "_x:priv:static").replace("_y:priv", "_y:priv:static"), True, None),
-            (text.replace("_x:priv", "_x:pub"), False, None),
-            (text.replace("_y:priv", "_y:pub"), False, None),
-            (text.replace("_x", "_other"), False, None),
-            (text.replace("i32:_y", "i64:_y"), False, None),
-            (text.replace("§CTOR{pub}", "§CTOR{priv}"), False, None),
-            (text.replace("i32:x", "i32:a").replace("§ASSIGN _x x", "§ASSIGN _x a"), False, None),
-            (text.replace("i32:y", "i64:y").replace("§ASSIGN _y y", "§ASSIGN _y 0"), False, None),
-            (text.replace("§ASSIGN _x x", "§ASSIGN _x y").replace("§ASSIGN _y y", "§ASSIGN _y x"), False, "expected"),
-            (text.replace("§ASSIGN _x x", "§ASSIGN _x 0").replace("§ASSIGN _y y", "§ASSIGN _y 0"), False, "expected"),
-            (text.replace("      §ASSIGN _y y\n", ""), False, "expected"),
-            (text.replace("      §ASSIGN _x", "      §Q (>= x 0)\n      §ASSIGN _x"), False, "exclude prompt inputs"),
-            (text.replace("      §ASSIGN _x", "      §Q (== x x)\n      §ASSIGN _x"), True, None),
-            (text.replace("    §CTOR", "    §FLD{i32:decoy:priv}\n    §CTOR")
-                 .replace("§ASSIGN _x x", "§ASSIGN decoy x"), False, "expected"),
-            (text.replace("i32:x", "i32:x | (> # 0)"), False, "exclude prompt inputs"),
-            (text.replace("i32:x", "i32:x | (>= # INT:-2147483648)"), True, None),
+            (qualified, True, None),
+            (text.replace("_x private", "_x private readonly").replace("_y private", "_y private readonly"), True, None),
+            (text.replace("_x private", "_x private static").replace("_y private", "_y private static"), True, None),
+            (text.replace("_x private", "_x"), False, "private integer field _x"),
+            (text.replace("_y private", "_y"), False, "private integer field _y"),
+            (text.replace("_x", "_other"), False, "private integer field _x"),
+            (text.replace("int:_y", "long:_y"), False, "private integer field _y"),
+            (text.replace("ctor (", "ctor private ("), False, "exactly one native public Point(x, y) constructor"),
+            (text.replace("int:x", "int:a").replace("set _x x", "set _x a"), False,
+             "exactly one native public Point(x, y) constructor"),
+            (text.replace("int:y", "long:y").replace("set _y y", "set _y 0"), False,
+             "exactly one native public Point(x, y) constructor"),
+            (text.replace("set _x x", "set _x y").replace("set _y y", "set _y x"), False, "expected"),
+            (text.replace("set _x x", "set _x 0").replace("set _y y", "set _y 0"), False, "expected"),
+            (text.replace("      set _y y\n", ""), False, "expected"),
+            (text.replace("int:x", "int:x | (x >= 0)"), False, "exclude prompt inputs"),
+            (text.replace("int:x", "int:x | (x == x)"), True, None),
+            (text.replace("    ctor", "    field int:decoy private\n    ctor")
+                 .replace("set _x x", "set decoy x"), False, "expected"),
+            (text.replace("int:x", "int:x | (# > 0)"), False, "exclude prompt inputs"),
+            (text.replace("int:x", "int:x | (# >= -2147483648)"), True, None),
         ]
     return result
 
@@ -309,17 +312,16 @@ class OopVerifierTests(unittest.TestCase):
             text = source(name)
             self.verify(name, None, False, detail="Input missing")
             self.verify(name, "invalid", False, detail="Calor compilation failed")
-            self.verify(name, "// " + text.replace("\n", " ") + "\n§M{Domain}\n", False)
+            self.verify(name, "// " + text.replace("\n", " ") + "\n" + HEADER, False)
             self.verify(name, text + text.split("\n", 1)[1], False)
-            self.verify(name, f"§M{{Domain}}\n  §CSHARP{{public class {name} {{ }}}}§/CSHARP\n", False)
-            self.verify(name, text + "  §CSHARP{public class Unrelated { }}§/CSHARP\n", False,
+            self.verify(name, HEADER + opaque_decoy(name), False, detail="Raw interop")
+            self.verify(name, text + opaque_decoy("Unrelated"), False,
                         detail="Raw interop")
             if name != "IRepository":
-                self.verify(name, text.replace("§CL{" + name + ":pub}", "§M{" + name + ":pub}")
-                            .replace("§MT{", "§F{"), False)
+                # A nested named module is a static container, not the requested class.
+                self.verify(name, text.replace(f"  class {name}\n", f"  module {name}\n"), False)
             if name not in ("Person", "IRepository"):
-                self.verify(name, text.replace("  §CL{" + name + ":pub}", "  §CL{" + name
-                            + ":pub}\n  §CL{Unrelated:pub}"), False)
+                self.verify(name, text.replace(f"  class {name}\n", f"  class {name}\n  class Unrelated\n"), False)
 
     def test_selected_compiler_and_bounded_processes(self):
         for configuration in ("", "..", "../Debug"):
@@ -346,10 +348,10 @@ class OopVerifierTests(unittest.TestCase):
             self.verify_prerequisite_refusal(
                 {"CALOR_COMPILER_ROOT": str(arm)},
                 f"Selected compiler dependency missing: {image}; build the selected root first.", missing=image)
-        self.verify("Calculator", source("Calculator").replace("§R (+ a b)",
-                    '§E{throw}\n      §TH STR:"oop failure"'), False, detail="oop failure")
-        self.verify("Calculator", source("Calculator").replace("§R (+ a b)",
-                    "§WH true\n        §CN\n      §R (+ a b)"), False,
+        self.verify("Calculator", source("Calculator").replace("      !\n      return a + b",
+                    '      ! throw\n      throw "oop failure"'), False, detail="oop failure")
+        self.verify("Calculator", source("Calculator").replace("      return a + b",
+                    "      while true\n        continue\n      return a + b"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "10"}, detail="timeout", allow_timeout=True)
 
     def verify_prerequisite_refusal(self, environment, diagnostic, *, missing=None):
@@ -559,23 +561,31 @@ class OopAdmissionTests(unittest.TestCase):
         deadline = time.monotonic() + 600
         calls = []
         calls_lock = Lock()
+        archived = [(name, category, "old input" if text is not None else None, ok, reason)
+                    for name, category, text, ok, reason in native_representatives()]
+        final = "original incompatible input"
 
         def admitted(instance, name, text, expected=True, *, env=None, detail=None, deadline=None):
             self.assertIsNotNone(deadline)
             self.assertGreater(deadline, time.monotonic())
             self.assertGreater(float(env["CALOR_LOGIC_TIMEOUT_SECONDS"]), 0)
             self.assertLessEqual(float(env["CALOR_LOGIC_TIMEOUT_SECONDS"]), 120)
+            if env["CALOR_COMPILER_ROOT"] == str(old):
+                self.assertIn(text, (None, "old input"))
+            else:
+                self.assertNotEqual(text, "old input")
             with calls_lock:
                 calls.append((env["CALOR_COMPILER_ROOT"], name, expected))
             with OopVerifierTests.counter_lock:
                 OopVerifierTests.entry_points_executed += 1
+            return "Calor0006 Legacy section marker" if text == final else ""
 
         try:
             OopVerifierTests.entry_points_executed = 0
             workers = Mock(wraps=ThreadPoolExecutor)
             with patch.object(OopVerifierTests, "verify", admitted), \
                     patch.dict(globals(), {"ThreadPoolExecutor": workers}), patch("builtins.print"):
-                run_compatibility(old, current, deadline)
+                run_compatibility(old, current, deadline, archived, final)
             self.assertEqual(workers.call_count, 2)
             self.assertEqual([call.kwargs for call in workers.call_args_list], [{"max_workers": 2}] * 2)
             self.assertEqual(len(calls), 107)
@@ -590,15 +600,14 @@ class OopAdmissionTests(unittest.TestCase):
                 with self.subTest(failure=failure), patch.object(
                         OopVerifierTests, "verify", side_effect=failure):
                     with self.assertRaises(type(failure)) as refused:
-                        run_compatibility(old, current, deadline)
+                        run_compatibility(old, current, deadline, archived, final)
                     self.assertIs(refused.exception, failure)
                     self.assertEqual(OopVerifierTests.entry_points_executed, 0)
         finally:
             OopVerifierTests.entry_points_executed = before
 
 
-def run_compatibility(old, current, deadline):
-    test = OopVerifierTests()
+def representatives(generate, interop, adversarial):
     # The full current suite retains all omitted permutations.
     selected = {
         "Person": {
@@ -634,35 +643,45 @@ def run_compatibility(old, current, deadline):
             "swapped-state": 14, "missing-assignment": 16,
         },
     }
+    result = []
+    for name in TASKS:
+        cases_for_name = generate(name)
+        result.extend((name, category, *cases_for_name[index]) for category, index in selected[name].items())
+        result.append((name, "recursive-interop", interop(name), False, "Raw interop"))
+    result.extend(("Calculator", category, text, False, None) for category, text in adversarial.items())
+    return result
+
+
+def native_representatives():
+    text = source("Calculator")
+    return representatives(cases, lambda name: source(name) + opaque_decoy("Unrelated"), {
+        "missing-input": None,
+        "comment-only-native-decoy": "// " + text.replace("\n", " ") + "\n" + HEADER,
+        "named-module-not-class": text.replace("  class Calculator\n", "  module Calculator\n"),
+        "unrelated-owner": text.replace("  class Calculator\n", "  class Calculator\n  class Unrelated\n"),
+    })
+
+
+def run_compatibility(old, current, deadline, archived, final_text):
+    test = OopVerifierTests()
+    native = native_representatives()
+    if len(archived) != len(native) or any(
+        (name, category, ok) != (n, c, passed) or reason is not None and reason != detail
+        for (name, category, _, ok, reason), (n, c, _, passed, detail) in zip(archived, native)
+    ):
+        raise RuntimeError("OOP replay changed an original category, verdict or required refusal.")
+
     def execute(item):
-        arm, root, historical, name, category, text, expected, detail = item
+        name, category, text, expected, detail = item
         remaining = min(120, deadline - time.monotonic())
         if remaining <= 0:
             raise RuntimeError("OOP compatibility exceeded its 600-second deadline.")
-        test.verify(name, historical_syntax(text) if historical and text is not None else text, expected,
+        test.verify(name, text, expected,
                     env={"CALOR_COMPILER_ROOT": str(root),
                          "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining)}, detail=detail, deadline=deadline)
         return f"{arm} {name} {category}: {'passed' if expected else 'rejected'}"
 
-    for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
-        batch = []
-        for name in TASKS:
-            controls = [(category, cases(name)[index]) for category, index in selected[name].items()]
-            controls.append(("recursive-interop", (
-                source(name) + "  §CSHARP{public class Unrelated { }}§/CSHARP\n", False, "Raw interop")))
-            for category, (text, expected, detail) in controls:
-                batch.append((arm, root, historical, name, category, text, expected, detail))
-        text = source("Calculator")
-        adversarial = {
-            "missing-input": None,
-            "comment-only-native-decoy": "// " + text.replace("\n", " ") + "\n§M{Domain}\n",
-            "named-module-not-class": text.replace("§CL{Calculator:pub}", "§M{Calculator:pub}")
-                .replace("§MT{", "§F{"),
-            "unrelated-owner": text.replace("  §CL{Calculator:pub}",
-                "  §CL{Calculator:pub}\n  §CL{Unrelated:pub}"),
-        }
-        for category, text in adversarial.items():
-            batch.append((arm, root, historical, "Calculator", category, text, False, None))
+    for arm, root, batch in (("v0.29", old, archived), ("current", current, native)):
         if len(batch) != 53:
             raise RuntimeError("Expected exactly 53 independent OOP controls per genuine arm.")
         # Each worker owns its entrypoint, temporary source and fresh helper build.
@@ -670,11 +689,12 @@ def run_compatibility(old, current, deadline):
         with ThreadPoolExecutor(max_workers=2) as workers:
             for verdict in workers.map(execute, batch):
                 print(verdict, flush=True)
-    test.verify("Person", historical_syntax(source("Person")), False,
+    output = test.verify("Person", final_text, False,
                 env={"CALOR_COMPILER_ROOT": str(current),
                      "CALOR_LOGIC_TIMEOUT_SECONDS": str(min(120, deadline - time.monotonic()))},
                 detail="Calor compilation failed", deadline=deadline)
-    expected_count = 2 * (sum(len(indices) + 1 for indices in selected.values()) + 4) + 1
+    test.assertIn("Calor0006 Legacy section marker", output)
+    expected_count = len(archived) + len(native) + 1
     if expected_count != 107 or OopVerifierTests.entry_points_executed != expected_count:
         raise RuntimeError(f"Expected {expected_count} actual OOP compatibility controls.")
     print(f"Compatibility passed: {expected_count} actual old/current OOP entry-point controls.")

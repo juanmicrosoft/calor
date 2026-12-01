@@ -174,7 +174,7 @@ def assert_execution_phase(test, output, environment, *, timed_out=False):
 
 
 def historical_syntax(text):
-    translated = load("effects_old_syntax", "test-contract-writing-verifiers.py").historical_syntax(text)
+    translated = load("effects_old_syntax", "test-logic-old-release.py").historical_syntax(text)
     lines = []
     serial = 0
     for line in translated.splitlines():

@@ -115,6 +115,21 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
                         "Max", DRIVER.source("Max") if kind == "finite" else "invalid source",
                         False, kind=kind, rejection=DRIVER.native_rejection("Max", "signature"), real=False)
 
+    def test_unbuffered_native_rejection_retains_exact_selected_identity(self):
+        configuration = os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug")
+        identity = f"Selected compiler: {DRIVER.COMPILER_ROOT}/src/Calor.Compiler/bin/{configuration}/net10.0/calor.dll\n"
+        refusal = "Verification failed: System.InvalidOperationException: Wrong public signature for Max.\n"
+        test = self.control()
+        for trailer in ("", identity):
+            legacy, engine, execution = self.fake(identity + refusal + trailer, 1)
+            with self.subTest(duplicate=bool(trailer)), legacy, engine, execution:
+                args = dict(rejection=DRIVER.native_rejection("Max", "signature"), real=False)
+                if trailer:
+                    with self.assertRaisesRegex(RuntimeError, "compiler identity"):
+                        test.verify("Max", DRIVER.source("Max"), False, **args)
+                else:
+                    test.verify("Max", DRIVER.source("Max"), False, **args)
+
     def test_copied_image_pre_and_post_checks_and_locked_local_commands(self):
         compiler = DRIVER.COMPILER_ROOT / "src/Calor.Compiler/bin" / os.environ.get(
             "CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0"
@@ -228,7 +243,7 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
 
     def test_native_abi_guard_precedes_body_type_error(self):
         output = self.control().verify("Clamp", DRIVER.source(
-            "Clamp", signature="func Clamp (long:value, int:min, int:max) → int"),
+            "Clamp", signature=DRIVER.signature("Clamp").replace("int:value", "long:value")),
             False, rejection=DRIVER.native_rejection("Clamp", "signature"))
         self.assertNotIn("Calor compilation failed", output)
 
@@ -237,17 +252,17 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
                               rejection=DRIVER.native_rejection("Factorial", "body"))
 
     def test_native_contract_negative(self):
-        self.control().verify("Factorial", DRIVER.source(
-            "Factorial", contracts="requires n >= 0\nrequires n <= 5"),
+        self.control().verify("Factorial", DRIVER.source("Factorial", contracts=""),
             False, rejection=DRIVER.native_rejection("Factorial", "post"))
 
     def test_native_entry_and_required_output_oracles(self):
-        for contracts, category in (
-            (DRIVER.DECLARATIONS["Factorial"][1] + "\nrequires false", "entry"),
-            (DRIVER.DECLARATIONS["Factorial"][1] + "\n=> false", "output"),
+        for text, category in (
+            (DRIVER.source("Factorial", signature=DRIVER.signature(
+                "Factorial", DRIVER.ENTRY["Factorial"][1] + ("false",))), "entry"),
+            (DRIVER.source("Factorial", contracts=DRIVER.DECLARATIONS["Factorial"][1] + "\n=> false"), "output"),
         ):
             with self.subTest(category=category):
-                self.control().verify("Factorial", DRIVER.source("Factorial", contracts=contracts),
+                self.control().verify("Factorial", text,
                                       False, rejection=DRIVER.native_rejection("Factorial", category))
 
     def test_original_wrong_factorial_boundary_uses_independent_oracle(self):
@@ -341,7 +356,7 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
 
     def test_original_deliberate_execution_error(self):
         self.control().verify("Max", DRIVER.source(
-            "Max", body='! throw\nthrow "deliberate runtime failure"'),
+            "Max", effects="! throw", body='throw "deliberate runtime failure"'),
             False, detail="deliberate runtime failure", rejection=DRIVER.native_rejection("Max", "execution"))
 
     def test_original_selected_arm_contrasts(self):
@@ -350,6 +365,19 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
         self.assertEqual(control.counts["accepted"], 1)
         self.assertEqual(control.counts["prerequisite"], 2)
         self.assertEqual(control.counts["finite"], 0)
+
+    def test_bad_image_summary_matches_distinct_reference_errors(self):
+        diagnostic = ("Program.cs(5,13): error CS0234: The type or namespace name 'Compiler' does not exist "
+                      "in the namespace 'Calor' (are you missing an assembly reference?) [LogicVerifier.csproj]")
+        output = ("Verifier command exited 1:\nVerification failed: Verifier command exited 1:\n"
+                  f"{diagnostic}\nBuild FAILED.\n{diagnostic}\n0 Warning(s)\n1 Error(s)\n")
+        with tempfile.TemporaryDirectory() as directory:
+            compiler = Path(directory) / "calor.dll"
+            compiler.write_bytes(b"not a compiler")
+            self.assertEqual(DRIVER.prerequisite_refusal(RuntimeError(output), compiler, "Verifier command exited"), output)
+            for other in (output.replace("1 Error(s)", "22 Error(s)"), output + "error CS1002: ; expected\n"):
+                with self.assertRaises(RuntimeError):
+                    DRIVER.prerequisite_refusal(RuntimeError(other), compiler, "Verifier command exited")
 
     def test_original_short_budget_is_a_separate_timeout(self):
         control = self.control()

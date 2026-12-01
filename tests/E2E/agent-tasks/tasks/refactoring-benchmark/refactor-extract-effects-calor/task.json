@@ -3,7 +3,7 @@
   "name": "Extract with effects (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-extract-calor",
-  "prompt": "In Extract.calr, extract the pure computation `(+ a b)` from `LogAndCompute` (f003) into a new function called `ComputeSum` with ID f007. The new function should be pure (no effects), while LogAndCompute keeps the console write effect.\n\nNew pure function (no §E declaration):\n§F{f007:ComputeSum:pub}\n  §I{i32:a}\n  §I{i32:b}\n  §O{i32}\n  §R (+ a b)\n\nUpdated LogAndCompute (keeps §E{cw}):\n§F{f003:LogAndCompute:pub}\n  §I{i32:a}\n  §I{i32:b}\n  §O{i32}\n  §E{cw}\n  §C{Console.WriteLine}\n    §A \"Computing sum\"\n  §/C\n  §R §C{ComputeSum}\n      §A a\n      §A b\n    §/C\n\nThis demonstrates Calor's effect tracking: ComputeSum is pure, LogAndCompute has effects.",
+  "prompt": "In Extract.calr, extract a + b from LogAndCompute (f003) into a public, pure function ComputeSum (f007) taking two int parameters a and b and returning int. LogAndCompute must still write the same line to the console, declare that effect, and return the result of ComputeSum(a, b). Preserve its identity.",
   "verification": {
     "compilation": {
       "mustSucceed": true

@@ -1,7 +1,13 @@
 module Pipeline Pipeline block
   func FetchAndStore (string:url) → int
-    !
+    ! net, db
     var closed = false
-    let data = FetchRemote(url)
+    let string:data = FetchRemote(url)
     let rc = WriteRecord(data)
     return rc
+
+  class NetworkError
+    extends System.Exception
+
+  class IoError
+    extends System.Exception

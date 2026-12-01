@@ -205,7 +205,7 @@ static void Verify(string profile, string path)
             || candidate.Parameters.Any(parameter => (dictionary
                     ? !IsDictionaryType(parameter.TypeName) : ScalarType(parameter.TypeName) != "INT")
                 || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None
-                || !basic && !contractWriting && !idiom && name != "GradeToLetter" && parameter.InlineRefinement != null))
+                || !scalarLogic && !basic && !contractWriting && !idiom && name != "GradeToLetter" && parameter.InlineRefinement != null))
             throw new InvalidOperationException($"Wrong public signature for {name}.");
         return candidate;
     }
@@ -427,6 +427,8 @@ static string ScalarType(string type) => AttributeHelper.ExpandType(type) switch
 {
     "System.Int32" => "INT",
     "System.Boolean" => "BOOL",
+    "System.String" => "STRING",
+    "System.Char" => "CHAR",
     var expanded => expanded
 };
 
@@ -604,6 +606,13 @@ static void VerifyAdvancedMath(string profile, string path)
             catch (TargetInvocationException error) when (error.InnerException is Calor.Runtime.ContractViolationException violation
                 && violation.Kind == Calor.Runtime.ContractKind.Requires
                 && function.Preconditions.Any(contract => contract.Span.Start == violation.StartOffset))
+            {
+                entryRejections++;
+            }
+            catch (TargetInvocationException error) when (error.InnerException is ArgumentOutOfRangeException { ParamName: { } param } guard
+                && guard.TargetSite == Target(original)
+                && function.Parameters.Any(parameter => parameter.Name == param && parameter.InlineRefinement != null)
+                && guard.Message.StartsWith($"Violation of inline refinement for parameter '{param}'", StringComparison.Ordinal))
             {
                 entryRejections++;
             }
@@ -1533,7 +1542,21 @@ static void CheckWritingContracts(FunctionNode function, string[] names, string 
     var correct = context.MkAnd(limit, requiredPre, mathematicalOutput);
     Prove(context.MkAnd(correct, context.MkNot(context.MkAnd(entrySafety.Concat(postSafety).ToArray()))),
         "Contract-writing arithmetic is undefined or overflows for required inputs/outputs");
-    Prove(context.MkAnd(correct, context.MkNot(actualPost)), "Writing postconditions exclude a required output");
+    var excluded = context.MkAnd(correct, context.MkNot(actualPost));
+    if (function.Name == "SafeDivide")
+    {
+        // A genuine counterexample can refute the nonlinear formula without
+        // timing out on symbolic division. Samples never establish validity.
+        Expr[] variables = [Integer("a"), Integer("b"), result];
+        foreach (var (inputs, output) in WritingCases(function.Name))
+        {
+            Expr[] values = [Constant(inputs[0]), Constant(inputs[1]), Constant((int)output)];
+            if (excluded.Substitute(variables, values).Simplify().IsTrue)
+                throw new InvalidOperationException($"Writing postconditions exclude a required output: "
+                    + $"SafeDivide({inputs[0]}, {inputs[1]}) = {output}.");
+        }
+    }
+    Prove(excluded, "Writing postconditions exclude a required output");
 }
 
 static void VerifyTypeArithmetic(string profile, string path)
@@ -1550,9 +1573,9 @@ static void VerifyTypeArithmetic(string profile, string path)
         throw new InvalidOperationException($"Expected exactly one module function named {name}.");
     var function = functions[0];
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
-        || function.Output == null || AttributeHelper.ExpandType(function.Output.TypeName) != "INT"
+        || function.Output == null || ScalarType(function.Output.TypeName) != "INT"
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public signature for {name}.");
     var pending = new Stack<AstNode>();
@@ -1568,9 +1591,10 @@ static void VerifyTypeArithmetic(string profile, string path)
         }
     CheckWritingContracts(function, names, "i32");
     var (assembly, trees) = CompileRuntime(compiled.GeneratedCode);
+    var moduleType = ScalarModuleTypeName(module, function);
     MethodInfo Target(Assembly runtime)
     {
-        var type = runtime.GetType($"{module.Name}.{module.Name}Module")
+        var type = runtime.GetType(moduleType)
             ?? throw new InvalidOperationException("Arithmetic module CLR identity missing.");
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(candidate => candidate.Name == name).ToArray();
@@ -1620,15 +1644,19 @@ static void VerifyTypeArithmetic(string profile, string path)
     var mappingCompilation = CSharpCompilation.Create("ArithmeticMapping",
         [trees[0], mapped], GeneratedCSharpCompiler.References,
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    var owner = mappingCompilation.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("Mapped arithmetic module missing.");
+    var method = owner.Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == name);
     var probe = "__CalorArithmetic_" + Guid.NewGuid().ToString("N");
-    var rewriter = new ArithmeticRewriter(mappingCompilation.GetSemanticModel(mapped), module.Name, function, path, probe);
-    var instrumented = rewriter.Visit(mapped.GetRoot()) as CompilationUnitSyntax
+    var rewriter = new ArithmeticRewriter(mappingCompilation.GetSemanticModel(mapped), method, function, path, probe);
+    var rewritten = rewriter.Visit(method) as MethodDeclarationSyntax
         ?? throw new InvalidOperationException("Arithmetic instrumentation failed.");
-    instrumented = instrumented.AddMembers(SyntaxFactory.ParseMemberDeclaration(ArithmeticRewriter.Probe(probe))
-        ?? throw new InvalidOperationException("Arithmetic probe declaration failed."));
+    var probeDeclaration = SyntaxFactory.ParseMemberDeclaration(ArithmeticRewriter.Probe(probe))
+        ?? throw new InvalidOperationException("Arithmetic probe declaration failed.");
+    var instrumented = mapped.GetRoot().ReplaceNode(owner, owner.ReplaceNode(method, rewritten).AddMembers(probeDeclaration));
     var tracedAssembly = CompileRuntime(instrumented.NormalizeWhitespace().ToFullString()).Assembly;
     var traced = Target(tracedAssembly);
-    var probeType = tracedAssembly.GetType(probe) ?? throw new InvalidOperationException("Arithmetic probe identity missing.");
+    var probeType = traced.DeclaringType?.GetNestedType(probe) ?? throw new InvalidOperationException("Arithmetic probe identity missing.");
     var records = probeType.GetField("Records")?.GetValue(null) as List<(string Key, bool Initial, long Value, int[] Reads, int Site)>
         ?? throw new InvalidOperationException("Arithmetic trace records missing.");
     var reset = probeType.GetMethod("Reset") ?? throw new InvalidOperationException("Arithmetic probe reset missing.");
@@ -1889,9 +1917,13 @@ static void CheckGaussFormula(ModuleNode module, SyntaxTree original, FunctionNo
     var mapped = CSharpSyntaxTree.ParseText(
         new CSharpEmitter(ContractMode.Off) { LineDirectiveFilePath = path }.Emit(module), options);
     var root = mapped.GetCompilationUnitRoot();
-    var method = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module")
-        .Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == function.Name);
+    var moduleType = ScalarModuleTypeName(module, function);
+    var mapping = CSharpCompilation.Create("GaussMapping",
+        [CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble, options), mapped],
+        GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    var owner = mapping.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("Gauss mapping CLR owner missing.");
+    var method = owner.Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == function.Name);
     MethodInfo BuildProbe(CompilationUnitSyntax unit)
     {
         var runtime = CSharpCompilation.Create("GaussCoupling_" + Guid.NewGuid().ToString("N"),
@@ -1901,7 +1933,7 @@ static void CheckGaussFormula(ModuleNode module, SyntaxTree original, FunctionNo
         var emitted = runtime.Emit(stream);
         if (!emitted.Success)
             throw new InvalidOperationException($"Gauss probe compilation failed:\n{string.Join("\n", emitted.Diagnostics)}");
-        return Assembly.Load(stream.ToArray()).GetType($"{module.Name}.{module.Name}Module")
+        return Assembly.Load(stream.ToArray()).GetType(moduleType)
             ?.GetMethod(function.Name, BindingFlags.Public | BindingFlags.Static, [typeof(int)])
             ?? throw new InvalidOperationException("Gauss probe signature missing.");
     }
@@ -1991,9 +2023,9 @@ static void VerifyScalarPatterns(string profile, string path)
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || function.Parameters.Count != 1
         || function.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None
-        || AttributeHelper.ExpandType(function.Parameters[0].TypeName) != "INT"
+        || ScalarType(function.Parameters[0].TypeName) != "INT"
         || function.Output == null
-        || AttributeHelper.ExpandType(function.Output.TypeName) != (boolean ? "BOOL" : "INT"))
+        || ScalarType(function.Output.TypeName) != (boolean ? "BOOL" : "INT"))
         throw new InvalidOperationException($"Wrong native public scalar signature for {name}.");
     CheckBasicEntryDomain(function, [function.Parameters[0].Name]);
     var aliases = new HashSet<string>(StringComparer.Ordinal) { function.Parameters[0].Name };
@@ -2022,9 +2054,10 @@ static void VerifyScalarPatterns(string profile, string path)
         }
     }
     var inputs = values.Order().ToArray();
+    var moduleType = ScalarModuleTypeName(module, function);
     MethodInfo Method(Assembly assembly)
     {
-        var type = assembly.GetType($"{module.Name}.{module.Name}Module")
+        var type = assembly.GetType(moduleType)
             ?? throw new InvalidOperationException("Generated pattern module missing.");
         var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static, [typeof(int)])
             ?? throw new InvalidOperationException("Generated exact public pattern signature missing.");
@@ -2048,9 +2081,10 @@ static void VerifyScalarPatterns(string profile, string path)
     var off = CSharpSyntaxTree.ParseText(
         new CSharpEmitter(ContractMode.Off) { LineDirectiveFilePath = path }.Emit(module), options).GetCompilationUnitRoot();
     Behavior(Method(CompileRuntime(off.ToFullString()).Assembly));
-    var declaration = off.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module")
-        .Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
+    var mapping = CSharpCompilation.Create("PatternMapping", [trees[0], off.SyntaxTree], GeneratedCSharpCompiler.References);
+    var owner = mapping.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("Mapped pattern module missing.");
+    var declaration = owner.Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
     bool Default(MatchCaseNode arm) => arm.Pattern is WildcardPatternNode
         && (arm.Guard == null || arm.Guard is BoolLiteralNode { Value: true });
     var accepted = 0;
@@ -2107,10 +2141,10 @@ static void VerifyScalarPatterns(string profile, string path)
             $"internal static class {probeName} {{ public static int Arm = -1; public static object? Value; "
             + "public static T Observe<T>(int arm, T value) { Arm = arm; Value = value; return value; } }")
             ?? throw new InvalidOperationException("Controlled pattern trace declaration failed.");
-        var instrumented = off.ReplaceNode(selected, traced).AddMembers(traceType);
+        var instrumented = off.ReplaceNode(owner, owner.ReplaceNode(selected, traced).AddMembers(traceType));
         var traceAssembly = CompileRuntime(instrumented.ToFullString()).Assembly;
         var traceMethod = Method(traceAssembly);
-        var trace = traceAssembly.GetType(probeName)
+        var trace = traceMethod.DeclaringType?.GetNestedType(probeName, BindingFlags.NonPublic)
             ?? throw new InvalidOperationException("Controlled pattern trace type missing.");
         var armField = trace.GetField("Arm") ?? throw new InvalidOperationException("Pattern arm trace missing.");
         var valueField = trace.GetField("Value") ?? throw new InvalidOperationException("Pattern value trace missing.");
@@ -2426,11 +2460,15 @@ static void RefuseLambdaExternalExecution(SyntaxNode declaration, SemanticModel 
                 && field.ContainingType.ToDisplayString() != "Calor.Runtime.ContractKind")
             throw new InvalidOperationException("Bounded unsupported lambda/event scope: property or external static state.");
     foreach (var call in declaration.DescendantNodes().OfType<InvocationExpressionSyntax>())
-        if (semantic.GetSymbolInfo(call).Symbol is not IMethodSymbol { MethodKind: MethodKind.DelegateInvoke })
+        if (semantic.GetSymbolInfo(call).Symbol is not IMethodSymbol { MethodKind: MethodKind.DelegateInvoke }
+            && !(semantic.GetConstantValue(call) is { HasValue: true, Value: string }
+                && call.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" }))
             throw new InvalidOperationException("Bounded unsupported lambda/event scope: non-delegate call in executed declaration.");
     foreach (var allocation in declaration.DescendantNodes().Where(node =>
         node is ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax))
-        if (semantic.GetTypeInfo(allocation).Type?.ToDisplayString() != "Calor.Runtime.ContractViolationException")
+        if (semantic.GetTypeInfo(allocation).Type?.ToDisplayString() is var type
+            && type != "Calor.Runtime.ContractViolationException"
+            && !(type == "System.ArgumentOutOfRangeException" && allocation.Parent is ThrowStatementSyntax))
             throw new InvalidOperationException("Bounded unsupported lambda/event scope: allocation in executed declaration.");
 }
 
@@ -2553,6 +2591,7 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
             throw new InvalidOperationException("Bounded unsupported event scope: no usable parameterless instance construction.");
         return (type, evt, subscribe);
     }
+    string? backingFieldName = null;
     int Behavior(Assembly assembly, string? probe = null, int mode = 0)
     {
         var target = Target(assembly);
@@ -2579,6 +2618,9 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
             if (backing.Length != 1)
                 throw new InvalidOperationException("Bounded unsupported event scope: ambiguous authoritative event backing storage.");
             var storage = backing[0];
+            backingFieldName ??= storage.Name;
+            if (storage.DeclaringType != target.Type || storage.Name != backingFieldName)
+                throw new InvalidOperationException("Event backing storage changed across independent observations.");
             foreach (var supplied in sequence)
             {
                 observed.Clear();
@@ -2609,9 +2651,8 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
         return checks;
     }
     var cases = Behavior(original);
-    var subscriptions = LambdaNodes(methods[0]).OfType<EventSubscribeNode>().ToArray();
-    var admitted = 0;
-    foreach (var subscription in subscriptions)
+    var subscriptions = new List<(AssignmentExpressionSyntax Selected, ExpressionSyntax Handler)>();
+    foreach (var subscription in LambdaNodes(methods[0]).OfType<EventSubscribeNode>())
     {
         var nativeStatement = SyntaxFactory.ParseStatement(new CSharpEmitter(ContractMode.Debug).Visit(subscription));
         var assignments = methodSyntax.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment =>
@@ -2620,10 +2661,44 @@ static void VerifyNativeEvent(ModuleNode module, Assembly original, CompilationU
             && SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(assignment.Left).Symbol, eventSymbol)).ToArray();
         if (assignments.Length != 1)
             throw new InvalidOperationException("Ambiguous native EventSubscribe/emitted event symbol mapping.");
-        var selected = assignments[0];
+        subscriptions.Add((assignments[0], assignments[0].Right));
+    }
+    // Inside the declaring class, an ordinary assignment can combine the
+    // handler into the event, or into storage identified through its CLR add accessor.
+    static BinaryExpressionSyntax? Combination(ExpressionSyntax expression) => expression switch
+    {
+        ParenthesizedExpressionSyntax inner => Combination(inner.Expression),
+        CheckedExpressionSyntax inner when inner.IsKind(SyntaxKind.CheckedExpression) => Combination(inner.Expression),
+        BinaryExpressionSyntax add when add.IsKind(SyntaxKind.AddExpression) => add,
+        _ => null
+    };
+    foreach (var combination in LambdaNodes(methods[0]).OfType<AssignmentStatementNode>())
+    {
+        var nativeStatement = SyntaxFactory.ParseStatement(new CSharpEmitter(ContractMode.Debug).Visit(combination));
+        var assignments = methodSyntax.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment =>
+            assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+            && SyntaxFactory.AreEquivalent(nativeStatement, assignment.Parent)
+            && semantic.GetSymbolInfo(assignment.Left).Symbol is { } targetSymbol
+            && (SymbolEqualityComparer.Default.Equals(targetSymbol, eventSymbol)
+                || eventSyntax is EventDeclarationSyntax && targetSymbol is IFieldSymbol { IsStatic: false } field
+                    && field.Name == backingFieldName
+                    && SymbolEqualityComparer.Default.Equals(field.ContainingType, eventSymbol.ContainingType))
+            && Combination(assignment.Right) is { } add
+            && SyntaxFactory.AreEquivalent(assignment.Left, add.Left)
+            && SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(add.Left).Symbol, targetSymbol)).ToArray();
+        if (assignments.Length > 1)
+            throw new InvalidOperationException("Ambiguous native EventSubscribe/emitted event symbol mapping.");
+        if (assignments.Length == 1)
+            subscriptions.Add((assignments[0], Combination(assignments[0].Right)!.Right));
+    }
+    var admitted = 0;
+    foreach (var (selected, subscribed) in subscriptions)
+    {
         var probe = "EventTrace_" + Guid.NewGuid().ToString("N");
+        var intercepted = selected.ReplaceNode(subscribed, SyntaxFactory.ParseExpression(
+            $"({probe}.Mode==1 ? {probe}.Replacement : ({subscribed.WithoutTrivia().ToFullString()}))"));
         var replacement = SyntaxFactory.ParseExpression(
-            $"{probe}.Mode==2 ? 0 : {probe}.Apply(() => {{ {selected.Left.WithoutTrivia().ToFullString()} += {probe}.Mode==1 ? {probe}.Replacement : ({selected.Right.WithoutTrivia().ToFullString()}); }})");
+            $"{probe}.Mode==2 ? 0 : {probe}.Apply(() => {{ {intercepted.WithoutTrivia().ToFullString()}; }})");
         var traceClass = SyntaxFactory.ParseMemberDeclaration(
             $"public static class {probe} {{ public static int Mode; public static EventHandler Replacement=null!;"
             + " public static int Apply(Action action) { action(); return 0; } }")!;
@@ -2701,12 +2776,12 @@ static void VerifyAsync(string profile, string path)
     }
     bool IntegerTaskOutput(string type)
     {
-        if (AttributeHelper.ExpandType(type) == AttributeHelper.ExpandType("i32"))
+        if (ScalarType(type) == "INT")
             return true;
         var generic = type.IndexOf('<');
         return generic > 0 && type.EndsWith('>')
             && type[..generic] is "Task" or "System.Threading.Tasks.Task"
-            && AttributeHelper.ExpandType(type[(generic + 1)..^1]) == AttributeHelper.ExpandType("i32");
+            && ScalarType(type[(generic + 1)..^1]) == "INT";
     }
     if (!signature || output == null || !IntegerTaskOutput(output.TypeName))
         throw new InvalidOperationException($"Wrong native public async signature for {name}.");
@@ -2719,9 +2794,13 @@ static void VerifyAsync(string profile, string path)
         throw new InvalidOperationException($"Calor compilation failed:\n{string.Join("\n", compilation.Diagnostics)}");
     var (originalAssembly, original) = CompileRuntime(compilation.GeneratedCode);
     var module = compilation.Ast;
+    var classNamespace = http ? parsed.Classes.Single(candidate => candidate.Name == "DataService").NamespaceIdentity
+        ?? module.NamespaceIdentity ?? module.Name : null;
+    var ownerName = http ? (string.IsNullOrEmpty(classNamespace) ? "DataService" : $"{classNamespace}.DataService")
+        : ScalarModuleTypeName(module, (FunctionNode)declaration);
     MethodInfo Method(Assembly assembly)
     {
-        var type = assembly.GetType(http ? $"{module.Name}.DataService" : $"{module.Name}.{module.Name}Module")
+        var type = assembly.GetType(ownerName)
             ?? throw new InvalidOperationException("Generated async type missing.");
         var method = type.GetMethod(name, BindingFlags.Public | (http ? BindingFlags.Instance : BindingFlags.Static),
             Type.EmptyTypes) ?? throw new InvalidOperationException("Generated exact CLR async signature missing.");
@@ -2738,7 +2817,7 @@ static void VerifyAsync(string profile, string path)
         throw new InvalidOperationException("Async mapping differs from independently compiled public emission.");
     var root = mapped.GetCompilationUnitRoot();
     var methodSyntax = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == (http ? "DataService" : module.Name + "Module"))
+        .Single(type => type.Identifier.ValueText == ownerName.Split('.').Last())
         .Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
     var container = (ClassDeclarationSyntax)methodSyntax.Parent!;
     if (container.Members.OfType<ConstructorDeclarationSyntax>().Any(constructor =>
@@ -2775,7 +2854,7 @@ static void VerifyAsync(string profile, string path)
             throw new InvalidOperationException("Ambiguous/missing native async expression mapping.");
         return matches[0];
     }
-    var calls = natives.Where(native => native.Expression is CallExpressionNode)
+    var calls = natives.Where(native => native.Expression is CallExpressionNode or ExpressionCallNode)
         .Select(native => Map(native.Expression, native.Statement)).OfType<InvocationExpressionSyntax>()
         .Where(call => semantic.GetSymbolInfo(call).Symbol is IMethodSymbol symbol
             && (http ? symbol.Name == "GetAsync" && HttpClientType(symbol.ContainingType)
@@ -2789,7 +2868,7 @@ static void VerifyAsync(string profile, string path)
         var helpers = parsed.Functions.Where(function => function.Name == helperName).ToArray();
         if (helpers.Length != 1 || helpers[0].Parameters.Count != 0 || helpers[0].TypeParameters.Count != 0
             || helpers[0].Output == null || !IntegerTaskOutput(helpers[0].Output!.TypeName)
-            || !helpers[0].IsAsync && AttributeHelper.ExpandType(helpers[0].Output!.TypeName) == AttributeHelper.ExpandType("i32")
+            || !helpers[0].IsAsync && ScalarType(helpers[0].Output!.TypeName) == "INT"
             || calls[0].ArgumentList.Arguments.Count != 0)
             throw new InvalidOperationException("Required native auxiliary Task<int> function missing/wrong.");
     }
@@ -3029,8 +3108,7 @@ static void VerifyAsync(string profile, string path)
             if (before == witness.Await)
                 replacement = replacement.WithAdditionalAnnotations(annotation);
             return replacement.WithTriviaFrom(before);
-        }).AddMembers(SyntaxFactory.ParseMemberDeclaration(httpProbeSource)
-            ?? throw new InvalidOperationException("Cannot parse real HTTP instrumentation."));
+        });
         var awaitSyntax = (AwaitExpressionSyntax)controlled.GetAnnotatedNodes(annotation).Single();
         ExpressionSyntax actualTask = awaitSyntax.Expression;
         if (actualTask is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ConfigureAwait" } } configured)
@@ -3041,8 +3119,8 @@ static void VerifyAsync(string profile, string path)
         var trackCalls = counter.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
             invocation.Expression.ToString() == "global::AsyncTaskProbe.Track").ToArray();
         counter = counter.ReplaceNodes(trackCalls, (_, rewritten) => rewritten.ArgumentList.Arguments[0].Expression);
-        var baselineAssembly = CompileRuntime(controlled.ToFullString()).Assembly;
-        var counterAssembly = CompileRuntime(counter.ToFullString()).Assembly;
+        var baselineAssembly = CompileRuntime(controlled.ToFullString(), probeSource: httpProbeSource).Assembly;
+        var counterAssembly = CompileRuntime(counter.ToFullString(), probeSource: httpProbeSource).Assembly;
         int Read(Type probe, string field) => (int)probe.GetField(field)!.GetValue(null)!;
         void Run(Assembly assembly, bool pending, bool faulted, int status, bool neutralized = false)
         {
@@ -3143,9 +3221,8 @@ static void VerifyAsync(string profile, string path)
         if (witnesses.Any(witness => witness.Task == before))
             replacement = SyntaxFactory.ParseExpression($"global::AsyncTaskProbe.Track({replacement})");
         return replacement.WithTriviaFrom(before);
-    }).AddMembers(SyntaxFactory.ParseMemberDeclaration(probeSource)
-        ?? throw new InvalidOperationException("Cannot parse async instrumentation."));
-    var probeAssembly = CompileRuntime(instrumented.ToFullString()).Assembly;
+    });
+    var probeAssembly = CompileRuntime(instrumented.ToFullString(), probeSource: probeSource).Assembly;
     var target = Method(probeAssembly);
     var probe = probeAssembly.GetType("AsyncTaskProbe") ?? throw new InvalidOperationException("Async probe missing.");
     object? instance = null;
@@ -3240,9 +3317,8 @@ static void VerifyAsync(string profile, string path)
             .Where(call => SyntaxFactory.AreEquivalent(call, calls[0])).ToArray();
         counterRoot = counterRoot.ReplaceNodes(mappedCall, (before, _) =>
             SyntaxFactory.ParseExpression(http ? "global::AsyncTaskProbe.NextHttp()" : "global::AsyncTaskProbe.NextInt()")
-                .WithTriviaFrom(before))
-            .AddMembers(SyntaxFactory.ParseMemberDeclaration(probeSource)!);
-        var counterAssembly = CompileRuntime(counterRoot.ToFullString()).Assembly;
+                .WithTriviaFrom(before));
+        var counterAssembly = CompileRuntime(counterRoot.ToFullString(), probeSource: probeSource).Assembly;
         var counter = Method(counterAssembly);
         var counterProbe = counterAssembly.GetType("AsyncTaskProbe")!;
         counterProbe.GetField("IntegerTask")!.SetValue(null, Task.FromResult(103));
@@ -3564,16 +3640,17 @@ static void VerifyStrings(string profile, string path)
     var function = functions[0];
     var output = profile switch { "str001" => "i32", "str003" => "char", "str005" => "str", _ => "bool" };
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
-        || function.Output == null || AttributeHelper.ExpandType(function.Output.TypeName) != AttributeHelper.ExpandType(output)
+        || function.Output == null || ScalarType(function.Output.TypeName) != ScalarType(output)
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != AttributeHelper.ExpandType("str")
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "STRING"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public string signature for {name}.");
     CheckStringDomain(function, names, profile == "str003");
     var (assembly, original) = CompileRuntime(compilation.GeneratedCode);
+    var moduleType = ScalarModuleTypeName(module, function);
     MethodInfo Method(Assembly runtime)
     {
-        var type = runtime.GetType($"{module.Name}.{module.Name}Module")
+        var type = runtime.GetType(moduleType)
             ?? throw new InvalidOperationException("Generated string module type missing.");
         var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static, names.Select(_ => typeof(string)).ToArray())
             ?? throw new InvalidOperationException("Generated exact CLR string signature missing.");
@@ -3616,12 +3693,12 @@ static void VerifyStrings(string profile, string path)
     var mapped = CSharpSyntaxTree.ParseText(
         new CSharpEmitter(ContractMode.Off) { LineDirectiveFilePath = path }.Emit(module), options);
     var root = mapped.GetCompilationUnitRoot();
-    var methodSyntax = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module").Members.OfType<MethodDeclarationSyntax>()
-        .Single(method => method.Identifier.ValueText == name);
     var semanticCompilation = CSharpCompilation.Create("StringMapping", [
         CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble, options), mapped],
         GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    var owner = semanticCompilation.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("String mapping CLR owner missing.");
+    var methodSyntax = owner.Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
     var semantic = semanticCompilation.GetSemanticModel(mapped);
     var bindings = RecursiveAstWalker.EnumerateStatements(function.Body).OfType<BindStatementNode>()
         .GroupBy(binding => binding.Name).Where(group => group.Count() == 1)
@@ -3633,7 +3710,7 @@ static void VerifyStrings(string profile, string path)
             .Concat(statement is CallStatementNode ? [statement] : []))
         {
             if (native is not (StringOperationNode or CharOperationNode or StringBuilderOperationNode
-                or FieldAccessNode or ArrayAccessNode or CallExpressionNode or NewExpressionNode or CallStatementNode or ReferenceNode))
+                or FieldAccessNode or ArrayAccessNode or CallExpressionNode or ExpressionCallNode or NewExpressionNode or CallStatementNode or ReferenceNode))
                 continue;
             var emitted = SyntaxFactory.ParseExpression(native.Accept(new CSharpEmitter(ContractMode.Off)).TrimEnd(';'));
             var matches = methodSyntax.DescendantNodes().OfType<ExpressionSyntax>()
@@ -3652,6 +3729,8 @@ static void VerifyStrings(string profile, string path)
             }
             foreach (var expression in matches)
             {
+                if (expression.Parent is InvocationExpressionSyntax callee && callee.Expression == expression)
+                    continue;
                 var symbol = semantic.GetSymbolInfo(expression).Symbol;
                 var kind = symbol switch
                 {
@@ -3741,9 +3820,7 @@ static void VerifyStrings(string profile, string path)
                     ? SyntaxFactory.ParseExpression($"global::StringTaskProbe.Append({member.Expression}, {invocation.ArgumentList.Arguments})")
                     : SyntaxFactory.ParseExpression($"global::StringTaskProbe.Text({member.Expression})");
             });
-        instrumented = instrumented.AddMembers(SyntaxFactory.ParseMemberDeclaration(StringTaskProbe.Source)
-            ?? throw new InvalidOperationException("Cannot parse builder instrumentation."));
-        var probeAssembly = CompileRuntime(instrumented.ToFullString()).Assembly;
+        var probeAssembly = CompileRuntime(instrumented.ToFullString(), probeSource: StringTaskProbe.Source).Assembly;
         var probeMethod = Method(probeAssembly);
         var probeType = probeAssembly.GetType("StringTaskProbe")
             ?? throw new InvalidOperationException("Builder probe type missing.");
@@ -3837,6 +3914,8 @@ static void CheckStringDomain(FunctionNode function, string[] names, bool nonemp
         FieldAccessNode { FieldName: "Length", Target: ReferenceNode reference }
             when lengths.ContainsKey(reference.Name == "#" ? parameter ?? "" : reference.Name)
             => lengths[reference.Name == "#" ? parameter! : reference.Name],
+        FieldAccessNode { FieldName: "Length", Target: SelfRefNode }
+            when parameter != null => lengths[parameter],
         ReferenceNode reference when names.Any(name => reference.Name == name + ".Length")
             => lengths[reference.Name[..^7]],
         _ => throw new InvalidOperationException("Unmodeled string contract operand; no Unicode/nullability proof is inferred.")
@@ -3997,27 +4076,28 @@ static void VerifyCarrier(string profile, ModuleNode module, string generatedCod
     if (functions.Length != 1)
         throw new InvalidOperationException($"Expected exactly one native {name} function.");
     var function = functions[0];
+    var namespaceName = function.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
     var output = function.Output == null ? null : SyntaxFactory.ParseTypeName(function.Output.TypeName);
     var genericOutput = output switch
     {
         GenericNameSyntax generic => generic,
         QualifiedNameSyntax { Right: GenericNameSyntax generic } qualified
-            when qualified.Left.ToString() == module.Name || qualified.Left.ToString() == "Calor.Runtime" => generic,
+            when qualified.Left.ToString() == namespaceName || qualified.Left.ToString() == "Calor.Runtime" => generic,
         _ => null
     };
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None)
         || genericOutput == null || genericOutput.Identifier.ValueText != carrierName
-        || !genericOutput.TypeArgumentList.Arguments.Select(argument => AttributeHelper.ExpandType(argument.ToString()))
+        || !genericOutput.TypeArgumentList.Arguments.Select(argument => ScalarType(argument.ToString()))
             .SequenceEqual(option ? new[] { "INT" } : new[] { "INT", "STRING" }))
         throw new InvalidOperationException($"Wrong native public carrier signature for {name}.");
 
     var (assembly, _) = CompileRuntime(generatedCode, warningsAsErrors: true);
     const BindingFlags members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
         | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-    var owner = assembly.GetType($"{module.Name}.{module.Name}Module")
+    var owner = assembly.GetType(ScalarModuleTypeName(module, function))
         ?? throw new InvalidOperationException("Missing emitted carrier function owner.");
     var methods = owner.GetMethods(members).Where(method => method.Name == name).ToArray();
     if (!owner.IsPublic || methods.Length != 1)
@@ -4036,7 +4116,7 @@ static void VerifyCarrier(string profile, ModuleNode module, string generatedCod
         var native = module.Classes.Where(candidate => candidate.Name == carrierName).ToArray();
         if (native.Length != 1 || native[0].Visibility != Visibility.Public || native[0].IsStatic
             || native[0].TypeParameters.Count != arguments.Length || !definition.IsPublic
-            || definition.FullName != $"{module.Name}.{carrierName}`{arguments.Length}")
+            || definition.Namespace != owner.Namespace)
             throw new InvalidOperationException("Missing exact native auxiliary generic carrier declaration.");
     }
     else if (definition.Namespace != "Calor.Runtime"
@@ -4193,6 +4273,20 @@ static void VerifyNativeBenchmarkPrerequisite(string task, string workspace)
         ?? throw new InvalidOperationException("Native benchmark identity store unavailable.");
     var sync = storeType.GetMethod("Sync")
         ?? throw new InvalidOperationException("Native benchmark identity sync API unavailable.");
+    void CheckMissingNone()
+    {
+        var actual = Calor.Compiler.Program.Compile(File.ReadAllText(Path.Combine(workspace, files[0])),
+            Path.Combine(workspace, files[0]), new Calor.Compiler.CompilationOptions
+            {
+                VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
+            });
+        if (actual.Ast?.Functions.Where(function => function.Name == "TryParse").ToArray() is
+            [{ Output.TypeName: "Option<int>", Body: [ReturnStatementNode { Expression: ReferenceNode { Name: "None" } none }] }]
+            && actual.Diagnostics.Errors is [{ Code: DiagnosticCode.UndefinedReference, Message: "Undefined variable 'None'" } error]
+            && error.Span.Equals(none.Span))
+            throw new InvalidOperationException($"Native benchmark signature prerequisite refused: original f002 requires Calor.Runtime.Option<int>/None, not Nullable<int>; actual selected Program.Compile rejected the requested native construct:\n{error}");
+        throw new InvalidOperationException($"Unexpected native benchmark signature result; the exact Option/None refusal requires revalidation:\n{string.Join("\n", actual.Diagnostics)}");
+    }
     try
     {
         _ = sync.Invoke(store, [files.Select(file => Path.Combine(workspace, file)).ToArray()]);
@@ -4214,21 +4308,12 @@ static void VerifyNativeBenchmarkPrerequisite(string task, string workspace)
     }
     catch (TargetInvocationException error) when (error.InnerException?.GetType().Name == "DeclarationIdentityParseException")
     {
-        if (task == "sig-return")
-        {
-            var actual = Calor.Compiler.Program.Compile(File.ReadAllText(Path.Combine(workspace, files[0])),
-                Path.Combine(workspace, files[0]), new Calor.Compiler.CompilationOptions
-                {
-                    VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
-                });
-            if (!actual.HasErrors)
-                throw new InvalidOperationException("Native benchmark signature capability changed; exact Option/None admission requires revalidation.");
-            throw new InvalidOperationException($"Native benchmark signature prerequisite refused: original f002 requires Calor.Runtime.Option<int>/None, not Nullable<int>; actual selected Program.Compile rejected the requested native construct:\n{string.Join("\n", actual.Diagnostics)}");
-        }
         var diagnostics = error.InnerException.GetType().GetProperty("Diagnostics")?.GetValue(error.InnerException) as DiagnosticBag
             ?? throw new InvalidOperationException("Native benchmark parser diagnostic prerequisite unavailable.", error);
         throw new InvalidOperationException($"Native benchmark source parse failed:\n{string.Join("\n", diagnostics)}", error.InnerException);
     }
+    if (task == "sig-return")
+        CheckMissingNone();
 }
 
 static void VerifyNativeBenchmarkTopologyGuards()
@@ -4236,10 +4321,12 @@ static void VerifyNativeBenchmarkTopologyGuards()
     const string source = """
         module GuardOwner GuardOwner
           func First (int:value) → int
+            !
             return (value)
           func Second (int:value) → int
+            !
             return (value)
-          func Local priv (int:value) → int
+          func Local private (int:value) → int
             return (value)
         """;
     ModuleNode Parse(string text)
@@ -4339,6 +4426,30 @@ static void VerifyNativeBenchmarkTopologyGuards()
     Console.WriteLine("Native benchmark topology guard checks passed: 12 parser-backed metadata cases (1 accepted, 11 rejected); 0 benchmark task/behavior credit.");
 }
 
+// The multi-file CLI driver also gives each compile the companion-module type registry; without
+// it the per-file source projection cannot bind an addition next to a cross-module call.
+static void AttachNativeBenchmarkCrossModuleTypes(Calor.Compiler.CompilationOptions settings, string workspace, string[] files)
+{
+    if (files.Length < 2)
+        return;
+    var assembly = typeof(Calor.Compiler.CompilationOptions).Assembly;
+    var registry = assembly.GetType("Calor.Compiler.Effects.CrossModuleTypeRegistry");
+    var build = assembly.GetType("Calor.Compiler.CompilationDriver")?
+        .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+        .SingleOrDefault(method => method.Name == "BuildCrossModuleFunctionMap"
+            && method.GetParameters() is [var sources, var types]
+            && sources.ParameterType == typeof(IReadOnlyList<FileInfo>)
+            && types.IsOut && types.ParameterType.GetElementType() == registry);
+    var property = typeof(Calor.Compiler.CompilationOptions).GetProperty("CrossModuleTypes",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    if (registry == null || build == null || property?.PropertyType != registry)
+        throw new InvalidOperationException("Native benchmark cross-module type registry prerequisite missing.");
+    var arguments = new object?[] { files.Select(file => new FileInfo(Path.Combine(workspace, file))).ToArray(), null };
+    build.Invoke(null, arguments);
+    property.SetValue(settings, arguments[1]
+        ?? throw new InvalidOperationException("Native benchmark cross-module type registry prerequisite missing."));
+}
+
 static Dictionary<string, CrossModuleFunctionTarget> NativeBenchmarkTargets(IEnumerable<ModuleNode> modules)
 {
     var targets = new Dictionary<string, CrossModuleFunctionTarget>(StringComparer.Ordinal);
@@ -4405,6 +4516,7 @@ static (ModuleNode[] Modules, string[] Debug, string[] Off) CompileNativeBenchma
             ElideProvenGuards = false,
             VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
         };
+        AttachNativeBenchmarkCrossModuleTypes(settings, workspace, files);
         var compiled = Calor.Compiler.Program.Compile(source, path, settings);
         if (compiled.HasErrors || compiled.Ast == null)
             throw new InvalidOperationException($"Native benchmark compilation prerequisite failed:\n{string.Join("\n", compiled.Diagnostics)}");
@@ -4495,6 +4607,7 @@ static string VerifyNativeBenchmarkProofs(string task, string workspace, string[
             DeferGeneratedOutputValidation = files.Length > 1,
             VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
         };
+        AttachNativeBenchmarkCrossModuleTypes(settings, workspace, files);
         var compiled = Calor.Compiler.Program.Compile(File.ReadAllText(path), path, settings);
         if (compiled.HasErrors || compiled.Ast == null)
             throw new InvalidOperationException($"Native benchmark proof compilation prerequisite failed:\n{string.Join("\n", compiled.Diagnostics)}");
@@ -4686,8 +4799,19 @@ static void VerifyRefactoringBenchmark(string profile, string workspace)
                 var function = nativeInput.Modules.SelectMany(module => module.Functions)
                     .Single(function => function.Name == method.Identifier.ValueText);
                 var emitter = new CSharpEmitter(ContractMode.Off);
+                // Native preconditions are parameter refinements; each top-level conjunct is one precondition.
+                IEnumerable<string> Conjuncts(ExpressionSyntax expression) => expression switch
+                {
+                    ParenthesizedExpressionSyntax parenthesized => Conjuncts(parenthesized.Expression),
+                    BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression) =>
+                        Conjuncts(binary.Left).Concat(Conjuncts(binary.Right)),
+                    _ => [expression.ToString()]
+                };
                 return label == "Precondition"
-                    ? function.Preconditions.Select(contract => contract.Condition.Accept(emitter)).ToArray()
+                    ? function.Parameters.Where(parameter => parameter.InlineRefinement != null)
+                        .SelectMany(parameter => Conjuncts(SyntaxFactory.ParseExpression(Regex.Replace(
+                            parameter.InlineRefinement!.Predicate.Accept(emitter), @"\b__self__\b", parameter.Name))))
+                        .Concat(function.Preconditions.Select(contract => contract.Condition.Accept(emitter))).ToArray()
                     : function.Postconditions.Select(contract => contract.Condition.Accept(emitter)).ToArray();
             }
             return text.Where(line => line.StartsWith(label + ":", StringComparison.Ordinal))
@@ -5048,6 +5172,12 @@ static void VerifyRefactoringBenchmark(string profile, string workspace)
             {
                 continue;
             }
+            catch (TargetInvocationException error) when (error.InnerException is ArgumentOutOfRangeException refinement
+                && method.GetParameters().Any(parameter => parameter.Name == refinement.ParamName)
+                && refinement.Message.StartsWith($"Violation of inline refinement for parameter '{refinement.ParamName}'", StringComparison.Ordinal))
+            {
+                continue;
+            }
             throw new InvalidOperationException("Native benchmark precondition did not reject an independently invalid entry.");
         }
     }
@@ -5202,9 +5332,9 @@ static void VerifyRefactoring(string profile, string path)
             throw new InvalidOperationException($"Expected exactly one native refactoring function named {target}.");
         var function = matches[0];
         if (function.IsAsync || function.TypeParameters.Count != 0 || function.Output == null
-            || AttributeHelper.ExpandType(function.Output.TypeName) != "INT"
+            || ScalarType(function.Output.TypeName) != "INT"
             || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(parameters)
-            || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+            || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
                 || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
             throw new InvalidOperationException($"Wrong native refactoring signature for {target}.");
         if (pure && function.Effects?.Effects.Values.Any(value => !string.IsNullOrWhiteSpace(value)) == true)
@@ -5219,8 +5349,15 @@ static void VerifyRefactoring(string profile, string path)
     {
         if (function.Preconditions.Count != 0 || function.Parameters.Any(parameter => parameter.InlineRefinement != null))
             throw new InvalidOperationException("SafeMultiply must not declare preconditions.");
+        // The released grammar had a distinct implication operator. Do not
+        // let the current desugaring turn its ordinary-disjunction control positive.
+        var grammar = new DiagnosticBag();
+        _ = new Lexer("->", grammar).TokenizeAll();
+        var desugaredImplication = grammar.Errors.Any(error => error.Code == DiagnosticCode.InvalidSectionOperator);
         if (!function.Postconditions.SelectMany(contract => RecursiveAstWalker.GetAllChildren(contract.Condition)
-            .Prepend(contract.Condition)).Any(node => node is ImplicationExpressionNode))
+            .Prepend(contract.Condition)).Any(node => node is ImplicationExpressionNode
+                || desugaredImplication && node is BinaryOperationNode
+                    { Operator: BinaryOperator.Or, Left: UnaryOperationNode { Operator: UnaryOperator.Not } }))
             throw new InvalidOperationException("SafeMultiply requires native implication postconditions.");
     }
     if (profile == "ref001")
@@ -5250,6 +5387,10 @@ static void VerifyRefactoring(string profile, string path)
     // counterfactual code. This finite supervisor is not an IO sandbox.
     foreach (var invocation in off.DescendantNodes().OfType<InvocationExpressionSyntax>())
     {
+        // Native parameter refinements keep their entry guards with contracts off.
+        if (semantic.GetConstantValue(invocation) is { HasValue: true, Value: string }
+            && invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" })
+            continue;
         if (semantic.GetSymbolInfo(invocation).Symbol is not IMethodSymbol symbol)
             throw new InvalidOperationException("Unresolved refactoring call symbol.");
         if (!symbol.ContainingAssembly.Equals(semanticCompilation.Assembly, SymbolEqualityComparer.Default)
@@ -5257,7 +5398,11 @@ static void VerifyRefactoring(string profile, string path)
             && symbol.ContainingType.ToDisplayString() != "System.Math")
             throw new InvalidOperationException($"Unsupported finite refactoring call {symbol.ContainingType}.{symbol.Name}.");
     }
-    if (off.DescendantNodes().Any(node => node is ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax))
+    if (off.DescendantNodes().Any(node => node is ImplicitObjectCreationExpressionSyntax
+        || node is ObjectCreationExpressionSyntax creation
+            && !(creation.Parent is ThrowStatementSyntax
+                && semantic.GetSymbolInfo(creation).Symbol is IMethodSymbol constructor
+                && constructor.ContainingType.ToDisplayString() == "System.ArgumentOutOfRangeException")))
         throw new InvalidOperationException("Unsupported finite scalar refactoring object construction.");
     MethodInfo Method(Assembly assembly, string target, int count)
     {
@@ -5374,7 +5519,7 @@ static void VerifyDigitConversion(ModuleNode parsed, ModuleNode module, string g
         || AttributeHelper.ExpandType(function.Parameters[0].TypeName) != AttributeHelper.ExpandType("char")
         || function.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None
         || generic?.Identifier.ValueText != "Option" || generic.TypeArgumentList.Arguments.Count != 1
-        || AttributeHelper.ExpandType(generic.TypeArgumentList.Arguments[0].ToString()) != "INT")
+        || ScalarType(generic.TypeArgumentList.Arguments[0].ToString()) != "INT")
         throw new InvalidOperationException("Wrong native Option<int> digit-conversion signature.");
     var (original, trees) = CompileRuntime(generatedCode, warningsAsErrors: true);
     var debug = new CSharpEmitter(ContractMode.Debug) { LineDirectiveFilePath = path }.Emit(module);
@@ -5613,9 +5758,9 @@ static void VerifyEffects(string profile, string path)
     var function = functions[0];
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || function.Output == null
-        || AttributeHelper.ExpandType(function.Output.TypeName) != AttributeHelper.ExpandType(output == typeof(void) ? "void" : "string")
+        || ScalarType(function.Output.TypeName) != ScalarType(output == typeof(void) ? "void" : "string")
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != AttributeHelper.ExpandType("string")
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "STRING"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public effects signature for {name}.");
     var declared = function.Effects?.Effects.TryGetValue("io", out var effects) == true
@@ -5904,7 +6049,8 @@ static void VerifyEffects(string profile, string path)
     }
 }
 
-static (Assembly Assembly, SyntaxTree[] Trees) CompileRuntime(string generatedCode, bool warningsAsErrors = false)
+static (Assembly Assembly, SyntaxTree[] Trees) CompileRuntime(string generatedCode, bool warningsAsErrors = false,
+    string? probeSource = null)
 {
     var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
     SyntaxTree[] trees =
@@ -5912,6 +6058,8 @@ static (Assembly Assembly, SyntaxTree[] Trees) CompileRuntime(string generatedCo
         CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble, parseOptions),
         CSharpSyntaxTree.ParseText(generatedCode, parseOptions)
     ];
+    if (probeSource != null)
+        trees = [.. trees, CSharpSyntaxTree.ParseText(probeSource, parseOptions)];
     var runtime = CSharpCompilation.Create(
         "LogicTaskRuntime", trees, GeneratedCSharpCompiler.References,
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
@@ -5946,7 +6094,7 @@ static void VerifyGeneric(string profile, ModuleNode module, string generatedCod
             || function.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None
             || function.Output?.TypeName != "T")
             throw new InvalidOperationException("Wrong native generic Identity signature.");
-        var owner = assembly.GetType($"{module.Name}.{module.Name}Module")
+        var owner = assembly.GetType(ScalarModuleTypeName(module, function))
             ?? throw new InvalidOperationException("Missing emitted Identity owner.");
         var methods = owner.GetMethods(members).Where(method => method.Name == name).ToArray();
         if (!owner.IsPublic || methods.Length != 1)
@@ -5995,7 +6143,8 @@ static void VerifyGeneric(string profile, ModuleNode module, string generatedCod
                 || (get && method.Output?.TypeName != "T"))
                 throw new InvalidOperationException($"Wrong native {name}.{required} signature.");
         }
-        generic = assembly.GetType($"{module.Name}.{name}`1")
+        var scope = declaration.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
+        generic = assembly.GetType((scope.Length == 0 ? "" : scope + ".") + name + "`1")
             ?? throw new InvalidOperationException($"Missing emitted generic {name}.");
         if (!generic.IsPublic || !generic.IsClass || !generic.IsGenericTypeDefinition
             || generic.GetGenericArguments().Length != 1 || generic.GetGenericArguments()[0].Name != "T")
@@ -6184,7 +6333,7 @@ static void VerifyOop(string profile, ModuleNode module, string generatedCode, s
         if (!condition)
             throw new InvalidOperationException($"{name}: {detail}.");
     }
-    bool Integer(string type) => AttributeHelper.ExpandType(type) == "INT";
+    bool Integer(string type) => ScalarType(type) == "INT";
     bool Parameters(IReadOnlyList<ParameterNode> parameters, string[] names) =>
         parameters.Select(parameter => parameter.Name).SequenceEqual(names)
         && parameters.All(parameter => Integer(parameter.TypeName)
@@ -6199,7 +6348,12 @@ static void VerifyOop(string profile, ModuleNode module, string generatedCode, s
         new CSharpParseOptions(LanguageVersion.Preview));
     Require(SyntaxFactory.AreEquivalent(trees[1].GetRoot(), mapped.GetRoot()),
         "source-mapped native emission differs from independently compiled C#");
-    var type = assembly.GetType($"{module.Name}.{name}")
+    var ownerNamespace = (profile == "oop002"
+        ? module.Interfaces.Where(candidate => candidate.Name == name).Select(candidate => candidate.NamespaceIdentity)
+        : module.Classes.Where(candidate => candidate.Name == name).Select(candidate => candidate.NamespaceIdentity))
+        .Distinct().SingleOrDefault() ?? module.NamespaceIdentity ?? module.Name;
+    string Qualified(string localName) => ownerNamespace.Length == 0 ? localName : $"{ownerNamespace}.{localName}";
+    var type = assembly.GetType(Qualified(name))
         ?? throw new InvalidOperationException($"{name}: missing reflected CLR type.");
     Require(type.IsPublic && !type.IsGenericType, "wrong public reflected CLR identity");
     var caseCount = 0;
@@ -6220,8 +6374,8 @@ static void VerifyOop(string profile, ModuleNode module, string generatedCode, s
             && ReflectedParameters(method.GetParameters(), ["id"])).ToArray();
         Require(methods.Length == 1, "Expected exactly one reflected GetById signature");
         var method = methods[0];
-        var option = assembly.GetType($"{module.Name}.Option`1");
-        var entity = assembly.GetType($"{module.Name}.Entity");
+        var option = assembly.GetType(Qualified("Option`1"));
+        var entity = assembly.GetType(Qualified("Entity"));
         Require(method.IsPublic && method.IsAbstract && !method.IsStatic && !method.IsGenericMethod
             && method.GetMethodBody() == null && ReflectedParameters(method.GetParameters(), ["id"])
             && method.ReturnType.IsConstructedGenericType
@@ -6431,25 +6585,50 @@ static void VerifyEnum(string profile, ModuleNode module, string generatedCode)
             throw new InvalidOperationException($"Native {name}.{memberName} requires an explicit integer assignment.");
     }
 
-    FunctionNode? urgent = null;
+    var enumNamespace = declaration.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
+    var prefix = enumNamespace.Length == 0 ? "" : enumNamespace + ".";
+    string? extensionTypeName = null;
     if (profile == "enum003")
     {
         var extensions = module.EnumExtensions.Where(extension => extension.EnumName == name).ToArray();
-        if (extensions.Length != 1)
+        bool IsEnumReceiver(string typeName) => typeName == name || typeName == prefix + name;
+        var containers = module.Classes.Where(c => c.IsStatic && c.Methods.Any(m => m.Name == "IsUrgent"
+            && m.Parameters.Count > 0 && m.Parameters[0].Modifier == Calor.Compiler.Ast.ParameterModifier.This
+            && IsEnumReceiver(m.Parameters[0].TypeName))).ToArray();
+        if (containers.Length == 0 && extensions.Length == 0)
+            containers = module.Classes.Where(c => c.IsStatic && c.Name == "PriorityExtensions"
+                && (c.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name) == enumNamespace).ToArray();
+        if (extensions.Length + containers.Length != 1)
             throw new InvalidOperationException("Expected exactly one native Priority enum extension.");
-        var methods = extensions[0].Methods.Where(method => method.Name == "IsUrgent").ToArray();
+        if (containers.Length == 1)
+        {
+            var container = containers[0];
+            var scope = container.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
+            extensionTypeName = scope.Length == 0 ? container.Name : scope + "." + container.Name;
+        }
+        else
+            extensionTypeName = prefix + "PriorityExtensions";
+        // v0.29 had a dedicated extension node with an implicit receiver. Current
+        // source declares a static container with an explicit `this` parameter.
+        var methods = extensions.SelectMany(extension => extension.Methods)
+            .Select(f => (f.Name, f.Visibility, f.IsAsync, Arity: f.TypeParameters.Count, f.Output, f.Parameters,
+                Static: true, Receiver: Calor.Compiler.Ast.ParameterModifier.None))
+            .Concat(containers.SelectMany(type => type.Methods)
+                .Select(m => (m.Name, m.Visibility, m.IsAsync, Arity: m.TypeParameters.Count, m.Output, m.Parameters,
+                    Static: m.IsStatic, Receiver: Calor.Compiler.Ast.ParameterModifier.This)))
+            .Where(method => method.Name == "IsUrgent").ToArray();
         if (methods.Length != 1)
             throw new InvalidOperationException("Expected exactly one native IsUrgent method in the Priority extension.");
-        urgent = methods[0];
-        if (urgent.Visibility != Visibility.Public || urgent.IsAsync || urgent.TypeParameters.Count != 0
+        var urgent = methods[0];
+        if (urgent.Visibility != Visibility.Public || !urgent.Static || urgent.IsAsync || urgent.Arity != 0
             || urgent.Output == null || AttributeHelper.ExpandType(urgent.Output.TypeName) != "BOOL"
-            || urgent.Parameters.Count != 1 || urgent.Parameters[0].TypeName != name
-            || urgent.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None)
+            || urgent.Parameters.Count != 1 || !IsEnumReceiver(urgent.Parameters[0].TypeName)
+            || urgent.Parameters[0].Modifier != urgent.Receiver)
             throw new InvalidOperationException("Wrong native public bool IsUrgent(Priority) extension signature.");
     }
 
     var (assembly, _) = CompileRuntime(generatedCode);
-    var type = assembly.GetType($"{module.Name}.{name}")
+    var type = assembly.GetType(prefix + name)
         ?? throw new InvalidOperationException($"Generated CLR enum {name} not found.");
     if (!type.IsEnum || !type.IsPublic || type.Assembly != assembly)
         throw new InvalidOperationException($"Wrong generated public CLR enum identity for {name}.");
@@ -6468,9 +6647,9 @@ static void VerifyEnum(string profile, ModuleNode module, string generatedCode)
             throw new InvalidOperationException($"Wrong explicit CLR value for Color.{memberName}; expected {new[] { 1, 2, 4 }[index]}.");
         values.Add(memberName, value);
     }
-    if (urgent != null)
+    if (extensionTypeName != null)
     {
-        var extension = assembly.GetType($"{module.Name}.PriorityExtensions")
+        var extension = assembly.GetType(extensionTypeName)
             ?? throw new InvalidOperationException("Generated Priority extension class not found.");
         var methods = extension.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => method.Name == "IsUrgent").ToArray();
@@ -6492,7 +6671,7 @@ static void VerifyEnum(string profile, ModuleNode module, string generatedCode)
         }
     }
     Console.WriteLine($"Verification passed: {name}; native public enum and {required.Length} reflected CLR members"
-        + (urgent == null ? "." : "; native/reflected extension and 4 named-value runtime cases."));
+        + (extensionTypeName != null ? "; native/reflected extension and 4 named-value runtime cases." : "."));
 }
 
 static void VerifyCollection(string profile, string path)
@@ -6515,16 +6694,16 @@ static void VerifyCollection(string profile, string path)
     var function = selected[0];
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || function.Output == null
-        || AttributeHelper.ExpandType(function.Output.TypeName) != AttributeHelper.ExpandType(outputType)
+        || ScalarType(function.Output.TypeName) != ScalarType(outputType)
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public signature for {name}.");
     CheckWritingContracts(function, names, outputType);
     var (assembly, trees) = CompileRuntime(compiled.GeneratedCode);
     MethodInfo Target(Assembly runtime)
     {
-        var type = runtime.GetType($"{module.Name}.{module.Name}Module")
+        var type = runtime.GetType(ScalarModuleTypeName(module, function))
             ?? throw new InvalidOperationException("Collection module CLR identity missing.");
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(candidate => candidate.Name == name).ToArray();
@@ -6582,9 +6761,8 @@ static void VerifyCollection(string profile, string path)
     var rewriter = new CollectionRewriter(mappingCompilation.GetSemanticModel(mapped), module, path, probe);
     var instrumented = rewriter.Visit(mapped.GetRoot()) as CompilationUnitSyntax
         ?? throw new InvalidOperationException("Collection native instrumentation failed.");
-    instrumented = instrumented.AddMembers(SyntaxFactory.ParseMemberDeclaration(CollectionRewriter.Probe(probe))
-        ?? throw new InvalidOperationException("Collection probe declaration failed."));
-    var (tracedAssembly, _) = CompileRuntime(instrumented.NormalizeWhitespace().ToFullString());
+    var (tracedAssembly, _) = CompileRuntime(instrumented.NormalizeWhitespace().ToFullString(),
+        probeSource: CollectionRewriter.Probe(probe));
     var traced = Target(tracedAssembly);
     var probeType = tracedAssembly.GetType(probe)
         ?? throw new InvalidOperationException("Collection probe identity missing.");
@@ -6842,8 +7020,9 @@ static void CheckControlFlowCoupling(
     if (!SyntaxFactory.AreEquivalent(original.GetRoot(), mapped.GetRoot()))
         throw new InvalidOperationException("Cannot establish control-flow coupling: source-mapped emission differs from compiled C#.");
     var root = mapped.GetCompilationUnitRoot();
+    var moduleTypeName = ScalarModuleTypeName(module, function);
     var method = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module")
+        .Single(type => type.Identifier.ValueText == moduleTypeName.Split('.').Last())
         .Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == function.Name);
     var marker = new SyntaxAnnotation("control-flow-witness");
     StatementSyntax Match(StatementNode witness)
@@ -6854,6 +7033,8 @@ static void CheckControlFlowCoupling(
                 || witness is DoWhileStatementNode && statement is DoStatementSyntax
                 || witness is IfStatementNode && statement is IfStatementSyntax
                 || function.Name == "GradeToLetter" && witness is ReturnStatementNode && statement is ReturnStatementSyntax
+                || function.Name == "GradeToLetter" && LiteralReturnBranch(witness) && statement is ReturnStatementSyntax
+                    { Expression: ConditionalExpressionSyntax or ParenthesizedExpressionSyntax { Expression: ConditionalExpressionSyntax } }
                 || function.Name == "GradeToLetter" && witness is BindStatementNode && statement is LocalDeclarationStatementSyntax
                 || witness is ForeachStatementNode or DictionaryForeachNode && statement is CommonForEachStatementSyntax)
             && statement.GetFirstToken().LeadingTrivia.Any(trivia =>
@@ -6873,6 +7054,9 @@ static void CheckControlFlowCoupling(
     // into a mapped block with one direct while; no generated names are matched.
     var scopes = matched.SelectMany((statement, index) => statement switch
     {
+        // Current emitters lower an if/else of two literal returns to one
+        // conditional return; it is traced and neutralized like the if.
+        ReturnStatementSyntax when witnesses[index] is IfStatementNode => [(SyntaxNode)statement],
         ReturnStatementSyntax or LocalDeclarationStatementSyntax when function.Name == "GradeToLetter" =>
             NestedExpressions(statement, witnesses[index]).Cast<SyntaxNode>(),
         ForStatementSyntax loop => [loop.Statement],
@@ -6933,7 +7117,7 @@ static void CheckControlFlowCoupling(
             throw new InvalidOperationException($"Cannot establish control-flow coupling: instrumented C# compilation failed:\n{string.Join("\n", emitted.Diagnostics)}");
         return Assembly.Load(stream.ToArray());
     }
-    MethodInfo Target(Assembly assembly) => assembly.GetType($"{module.Name}.{module.Name}Module")
+    MethodInfo Target(Assembly assembly) => assembly.GetType(moduleTypeName)
         ?.GetMethod(function.Name, BindingFlags.Public | BindingFlags.Static)
         ?? throw new InvalidOperationException("Coupling runtime signature missing.");
 
@@ -7056,7 +7240,7 @@ static void CheckControlFlowCoupling(
         ?? throw new InvalidOperationException("Cannot neutralize control-flow witnesses.");
     var neutralizedMethod = neutralized.DescendantNodes().OfType<MethodDeclarationSyntax>()
         .Single(candidate => candidate.Identifier.ValueText == function.Name
-            && candidate.Parent is ClassDeclarationSyntax type && type.Identifier.ValueText == module.Name + "Module");
+            && candidate.Parent is ClassDeclarationSyntax type && type.Identifier.ValueText == moduleTypeName.Split('.').Last());
     var body = neutralizedMethod.Body ?? throw new InvalidOperationException("Coupling method body missing.");
     neutralized = neutralized.ReplaceNode(neutralizedMethod,
         neutralizedMethod.WithBody(body.AddStatements(SyntaxFactory.ParseStatement("return int.MinValue;"))));
@@ -7065,6 +7249,12 @@ static void CheckControlFlowCoupling(
             counterfactual.Invoke(null, test.Inputs.Select(value => (object)value).ToArray()), test.Expected)))
         throw new InvalidOperationException("Control-flow coupling failed: required conditionals do not affect any sampled classification result.");
 }
+
+static bool LiteralReturnBranch(StatementNode statement) => statement is IfStatementNode
+{
+    ElseIfClauses.Count: 0, ThenBody: [ReturnStatementNode { Expression: IntLiteralNode }],
+    ElseBody: [ReturnStatementNode { Expression: IntLiteralNode }]
+};
 
 static ExpressionNode? GradeExpression(StatementNode statement) => statement switch
 {
@@ -7755,8 +7945,6 @@ sealed class LambdaAdmissionRewriter(SemanticModel semantic, ISymbol?[] captures
 sealed class ArithmeticRewriter : CSharpSyntaxRewriter
 {
     private readonly SemanticModel model;
-    private readonly FunctionNode function;
-    private readonly string module;
     private readonly string path;
     private readonly string probe;
     private readonly StatementNode[] native;
@@ -7766,17 +7954,12 @@ sealed class ArithmeticRewriter : CSharpSyntaxRewriter
     public Dictionary<string, SpecialType> Types { get; } = new(StringComparer.Ordinal);
     public Dictionary<int, ExpressionNode> Expressions { get; } = [];
 
-    public ArithmeticRewriter(SemanticModel model, string module, FunctionNode function, string path, string probe)
+    public ArithmeticRewriter(SemanticModel model, MethodDeclarationSyntax method, FunctionNode function, string path, string probe)
     {
         this.model = model;
-        this.function = function;
-        this.module = module;
         this.path = path;
         this.probe = probe;
         native = RecursiveAstWalker.EnumerateStatements(function.Body).ToArray();
-        var method = model.SyntaxTree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>()
-            .Single(candidate => candidate.Identifier.ValueText == function.Name
-                && candidate.Parent is ClassDeclarationSyntax type && type.Identifier.ValueText == module + "Module");
         foreach (var parameter in method.ParameterList.Parameters)
             identities.Add(model.GetDeclaredSymbol(parameter) ?? throw new InvalidOperationException("Arithmetic parameter CLR symbol missing."),
                 "p:" + parameter.Identifier.ValueText);
@@ -7845,9 +8028,6 @@ sealed class ArithmeticRewriter : CSharpSyntaxRewriter
 
     public override SyntaxNode? VisitMethodDeclaration(MethodDeclarationSyntax node)
     {
-        if (node.Identifier.ValueText != function.Name || node.Parent is not ClassDeclarationSyntax type
-            || type.Identifier.ValueText != module + "Module")
-            return node;
         if (node.Body == null)
             throw new InvalidOperationException("Arithmetic selected-public method has no body.");
         var rewritten = (MethodDeclarationSyntax)(base.VisitMethodDeclaration(node)

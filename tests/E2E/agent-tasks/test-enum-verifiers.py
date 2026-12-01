@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Bounded real enum verify.sh controls, with disposable selected-parser inputs."""
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from threading import Lock
 import time
 import unittest
 
@@ -18,59 +20,44 @@ TASKS = {"Status": "01_enum_definition", "Color": "02_enum_explicit_values",
 MEMBERS = {"Status": ["Pending", "InProgress", "Completed"],
            "Color": ["Red = 1", "Green = 2", "Blue = 4"],
            "Priority": ["Low", "Medium", "High", "Critical"]}
-BODY = "§R (|| (== self Priority.High) (== self Priority.Critical))"
-ALTERNATIVE = "§IF (== self Priority.High)\n  §R true\n§IF (== self Priority.Critical)\n  §R true\n§R false"
+BODY = "return self == Priority.High || self == Priority.Critical"
+ALTERNATIVE = "if self == Priority.High\n  return true\nif self == Priority.Critical\n  return true\nreturn false"
 
 
-def source(name, *, members=None, visibility="pub", underlying=None, body=None,
-           signature=None, contracts="", extension="Priority", extra=""):
-    header = f"§EN{{{name}:{visibility}" + (f":{underlying}" if underlying else "") + "}"
-    text = "§M{Enums}\n  " + header + "\n" + "".join(
+def source(name, *, members=None, visibility="public", underlying=None, body=None,
+           signature=None, refinement=None, post=None, row="!", container="PriorityExtensions", extra=""):
+    header = f"enum {name} {visibility}" + (f" {underlying}" if underlying else "")
+    text = "module Enums Enums block\n  " + header + "\n" + "".join(
         "    " + member + "\n" for member in (MEMBERS[name] if members is None else members))
     if name == "Priority" and body is not False:
-        text += f"  §EEXT{{{extension}}}\n    " + (signature or "§F{IsUrgent:pub} (Priority:self) -> bool") + "\n"
-        text += "".join("      " + line + "\n" for line in
-                        (contracts.splitlines() + (BODY if body is None else body).splitlines()))
+        receiver = "this Priority:self" + (f" | ({refinement})" if refinement else "")
+        text += f"  module {container}\n    " + (signature or f"func IsUrgent public ({receiver}) → bool") + "\n"
+        lines = ([row] if row else []) + ([f"=> {post}"] if post else [])
+        text += "".join("      " + line + "\n" for line in lines + (BODY if body is None else body).splitlines())
     return text + extra
 
 
-def historical_syntax(text):
-    """Only temporary inputs gain old IDs and native old parameter refinements."""
-    text = text.replace("§F{IsUrgent:pub} (Priority:self | ", "§F{IsUrgent:pub}\n      §I{Priority:self} | ")
-    if "§I{Priority:self} | " in text:
-        text = text.replace(") -> bool", "\n      §O{bool}", 1)
-    lines = []
-    serial = 0
-    for line in text.splitlines():
-        stripped = line.lstrip()
-        if stripped.startswith(("§M{", "§EN{", "§EEXT{", "§F{", "§CL{")):
-            serial += 1
-            line = line.replace("{", f"{{id{serial}:", 1)
-        elif stripped.startswith("§IF "):
-            serial += 1
-            line = line.replace("§IF ", f"§IF{{if{serial}}} ", 1)
-        lines.append(line)
-    return "\n".join(lines) + "\n"
-
-
 def cases(name):
-    """Both actual selected arms must execute this same acceptance/rejection set."""
+    """Keep the original 63 case outcomes in order; old inputs come from their own revision."""
+    first = MEMBERS[name][0].split()[0]
     result = [(source(name), True, None),
-              (source(name, visibility="priv"), False, None),
-              (source(name).replace(f"§EN{{{name}:", "§EN{Other:"), False, None),
-              ("// " + source(name).replace("\n", " ") + "\n§M{Enums}\n", False,
+              (source(name, visibility="private", body=False), False, "(CS1527)"),
+              (source(name, body=False).replace(f"enum {name} ", "enum Other "), False,
+               f"Expected exactly one native module enum named {name}."),
+              ("// " + source(name).replace("\n", " ") + "\nmodule Enums\n", False,
                "Expected exactly one native module enum"),
-              (source(name, members=[]), False, None)]
-    for index in range(len(MEMBERS[name])):
-        result.append((source(name, members=MEMBERS[name][:index] + MEMBERS[name][index + 1:]), False, None))
+              (source(name, members=[], body=False), False, f"Expected exactly one native {name}.{first} member.")]
+    for index, member in enumerate(MEMBERS[name]):
+        result.append((source(name, members=MEMBERS[name][:index] + MEMBERS[name][index + 1:], body=False),
+                       False, f"Expected exactly one native {name}.{member.split()[0]} member."))
     if name == "Status":
         result += [
             (source(name, members=["Completed = 19", "Pending = -2", "InProgress = 7", "Other = 80"]), True, None),
-            (source(name, underlying="u8"), True, None),
+            (source(name, underlying="byte"), True, None),
         ]
     elif name == "Color":
         result += [(source(name, members=["Red = 0x1", "Green = 2", "Blue = 1 << 2"],
-                          underlying="u8"), True, None)]
+                          underlying="byte"), True, None)]
         for index, member in enumerate(MEMBERS[name]):
             omitted = MEMBERS[name].copy()
             omitted[index] = member.split(" = ")[0]
@@ -79,66 +66,72 @@ def cases(name):
             wrong[index] = member.split(" = ")[0] + " = 3"
             result.append((source(name, members=wrong), False, "Wrong explicit CLR value"))
         result += [(source(name, members=["Red", "Green", "Blue"],
-                           extra="  §EN{Decoy:pub}\n    Red = 1\n    Green = 2\n    Blue = 4\n"),
+                           extra="  enum Decoy public\n    Red = 1\n    Green = 2\n    Blue = 4\n"),
                     False, "requires an explicit integer assignment"),
                    (source(name, members=["Red", "Green", "Blue"]) + "// Red = 1 Green = 2 Blue = 4\n",
                     False, "requires an explicit integer assignment")]
     else:
         result += [
-            (source(name, body=ALTERNATIVE, contracts="§Q true\n§S true"), True, None),
+            (source(name, body=ALTERNATIVE, refinement="true", post="true"), True, None),
             (source(name, members=["Critical = 12", "Low = 9", "Medium = 18", "High = 2", "Other = 90"],
-                    underlying="u8"), True, None),
-            (source(name, signature="§F{IsUrgent:pub} (Priority:value) -> bool",
+                    underlying="byte"), True, None),
+            (source(name, signature="func IsUrgent public (this Priority:value) → bool",
                     body=BODY.replace("self", "value")), True, None),
-            (source(name, contracts="§Q (|| (== self Priority.Low) (|| (== self Priority.Medium) "
-                    "(|| (== self Priority.High) (== self Priority.Critical))))"), True, None),
-            (source(name, signature="§F{IsUrgent:pub} (Priority:self | (== # #)) -> bool"), True, None),
+            (source(name, refinement=" || ".join(f"# == Priority.{member}" for member in MEMBERS[name])), True, None),
+            (source(name, refinement="# == #"), True, None),
             (source(name, body=False), False, "Expected exactly one native Priority enum extension"),
-            (source(name, body=False) + "  §EEXT{Priority}\n", False, "Expected exactly one native IsUrgent"),
-            (source(name).replace("§F{IsUrgent:pub}", "§F{Other:pub}"), False, "Expected exactly one native IsUrgent"),
-            (source(name, signature="§F{IsUrgent:priv} (Priority:self) -> bool"), False, "Wrong native public bool"),
-            (source(name, signature="§F{IsUrgent:pub} (Priority:self) -> i32", body="§R 1"), False, "Wrong native public bool"),
-            (source(name, signature="§F{IsUrgent:pub} (Priority:self, i32:x) -> bool"), False, "Wrong native public bool"),
-            (source(name, signature="§F{IsUrgent:pub} (i32:self) -> bool", body="§R true"), False, None),
-            (source(name, extension="Other", body="§R true",
-                    extra="  §EN{Other:pub}\n    One\n"), False, None),
-            (source(name, body=False) + "  §F{IsUrgent:pub} (Priority:self) -> bool\n    " + BODY + "\n",
+            (source(name, body=False) + "  module PriorityExtensions\n", False, "Expected exactly one native IsUrgent"),
+            (source(name).replace("func IsUrgent", "func Other"), False, "Expected exactly one native IsUrgent"),
+            (source(name, signature="func IsUrgent private (this Priority:self) → bool", row=""), False, "Wrong native public bool"),
+            (source(name, signature="func IsUrgent public (this Priority:self) → int", body="return 1"), False, "Wrong native public bool"),
+            (source(name, signature="func IsUrgent public (this Priority:self, int:x) → bool"), False, "Wrong native public bool"),
+            (source(name, signature="func IsUrgent public (this int:self) → bool", body="return true"), False, "Wrong native public bool"),
+            (source(name, container="OtherExtensions", signature="func IsUrgent public (this Other:self) → bool",
+                    body="return true", extra="  enum Other public\n    One\n"), False, "Expected exactly one native Priority enum extension"),
+            (source(name, body=False) + "  func IsUrgent public (Priority:self) → bool\n    !\n    " + BODY + "\n",
              False, "Expected exactly one native Priority enum extension"),
-            (source(name, body=""), False, None),
-            (source(name, body="§R true"), False, "expected"),
-            (source(name, body="§R false"), False, "expected"),
-            (source(name, body="§R (== self Priority.High)"), False, "expected"),
-            (source(name, body="§R (== self Priority.Critical)"), False, "expected"),
-            (source(name, body="§R (|| (== self Priority.Medium) (== self Priority.High))"), False, "expected"),
-            (source(name, contracts="§Q false"), False, None),
-            (source(name, contracts="§S false"), False, None),
-            (source(name, signature="§F{IsUrgent:pub} (Priority:self | (!= # Priority.Low)) -> bool"),
-             False, None),
+            (source(name, body=""), False, "(CS0161)"),
+            (source(name, body="return true"), False, "IsUrgent(Priority.Low) returned True; expected False."),
+            (source(name, body="return false"), False, "IsUrgent(Priority.High) returned False; expected True."),
+            (source(name, body="return self == Priority.High"), False, "IsUrgent(Priority.Critical) returned False; expected True."),
+            (source(name, body="return self == Priority.Critical"), False, "IsUrgent(Priority.High) returned False; expected True."),
+            (source(name, body="return self == Priority.Medium || self == Priority.High"), False, "IsUrgent(Priority.Medium) returned True; expected False."),
+            (source(name, refinement="false"), False, "Violation of inline refinement for parameter 'self'"),
+            (source(name, post="false"), False, "Postcondition failed: false"),
+            (source(name, refinement="# != Priority.Low"), False, "Violation of inline refinement for parameter 'self'"),
         ]
         for member in ("Low", "Medium", "High", "Critical"):
-            result.append((source(name, contracts=f"§Q (!= self Priority.{member})"), False, None))
+            result.append((source(name, refinement=f"# != Priority.{member}"), False, "Violation of inline refinement for parameter 'self'"))
     return result
 
 
 class EnumVerifierTests(unittest.TestCase):
     entry_points_executed = 0
+    count_lock = Lock()
 
     @classmethod
     def tearDownClass(cls):
         print(f"Executed {cls.entry_points_executed} real enum verify.sh controls.")
 
-    def verify(self, name, text, expected=True, *, env=None, detail=None):
+    def verify(self, name, text, expected=True, *, env=None, detail=None, deadline=None):
         with tempfile.TemporaryDirectory(prefix="calor-enum-control-") as temporary:
             workspace = Path(temporary)
             if text is not None:
-                (workspace / "Enums.calr").write_text(text, encoding="utf-8")
+                (workspace / "Enums.calr").write_bytes(text.encode("utf-8"))
             configuration = dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT))
             configuration.pop("CALOR_LOGIC_TIMEOUT_SECONDS", None)
             configuration.update(env or {})
+            timeout = 135
+            if deadline is not None:
+                timeout = min(timeout, deadline - time.monotonic())
+                if timeout <= 0:
+                    raise RuntimeError("Enum compatibility exceeded its overall deadline.")
+                configuration["CALOR_LOGIC_TIMEOUT_SECONDS"] = str(min(120, timeout))
             result = subprocess.run(
                 [str(HERE / "tasks/enums" / TASKS[name] / "verify.sh"), str(workspace)],
-                env=configuration, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=135)
-            type(self).entry_points_executed += 1
+                env=configuration, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+            with self.count_lock:
+                type(self).entry_points_executed += 1
             self.assertEqual(result.returncode == 0, expected, result.stdout)
             if expected:
                 self.assertIn(f"Verification passed: {name}; native public enum and {len(MEMBERS[name])} reflected CLR members", result.stdout)
@@ -155,26 +148,45 @@ class EnumVerifierTests(unittest.TestCase):
                     self.verify(name, text, expected, detail=detail)
 
     def test_interop_decoys_and_ambiguity(self):
+        def converted(csharp):
+            with tempfile.TemporaryDirectory(prefix="calor-enum-conversion-") as directory:
+                work = Path(directory)
+                (work / "Enums.cs").write_text(csharp, encoding="utf-8")
+                configuration = os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug")
+                cli = COMPILER_ROOT / "src/Calor.Compiler/bin" / configuration / "net10.0/calor.dll"
+                subprocess.run(["dotnet", str(cli), "convert", "Enums.cs", "-o", "Enums.calr", "--validate"],
+                               cwd=work, check=True, timeout=120, stdout=subprocess.PIPE)
+                return (work / "Enums.calr").read_bytes().decode("utf-8")
+
         for name in TASKS:
             members = ", ".join(MEMBERS[name])
-            self.verify(name, f"§M{{Enums}}\n  §CSHARP{{public enum {name} {{ {members} }} }}§/CSHARP\n",
+            self.verify(name, converted(f"public enum {name} {{ {members}\n#if EXTRA\n, Optional\n#endif\n}}\n"),
                         False, detail="Expected exactly one native module enum")
-            self.verify(name, source(name) + source(name).split("\n", 1)[1], False)
-        self.verify("Priority", source("Priority", body=False)
-                    + "  §CSHARP{public static class PriorityExtensions { public static bool IsUrgent(this Priority self) => true; }}§/CSHARP\n",
+            enum = source(name, body=False)
+            self.verify(name, enum + enum.split("\n", 1)[1], False, detail="(CS0101)")
+        header = "public enum Priority { Low, Medium, High, Critical }\npublic static class PriorityExtensions {\n"
+        method = "public static bool IsUrgent(this Priority p) => p == Priority.High || p == Priority.Critical"
+        self.verify("Priority", converted(header + method + ";\n#if EXTRA\n}\npublic static class Other {\n#endif\n}\n"),
                     False, detail="Expected exactly one native Priority enum extension")
-        self.verify("Priority", source("Priority", body=False) + "  §EEXT{Priority}\n"
-                    + "  §CSHARP{public static class ForeignExtensions { public static bool IsUrgent(this Priority self) => true; }}§/CSHARP\n",
+        self.verify("Priority", converted(header + method + "\n#if EXTRA\n || p == Priority.Low\n#endif\n;\n}\n"),
                     False, detail="Expected exactly one native IsUrgent")
-        self.verify("Priority", source("Priority") + "  §EEXT{Priority}\n", False)
+        second = "  module OtherExtensions\n    func IsUrgent public (this Priority:p) → bool\n      !\n      return true\n"
+        self.verify("Priority", source("Priority") + second, False, detail="Expected exactly one native Priority enum extension")
+
+    def test_explicit_receiver_and_clr_namespace(self):
+        self.verify("Priority", source("Priority").replace("module Enums Enums block", "module FileLabel"))
+        self.verify("Priority", source("Priority", container="Urgency"))
+        self.verify("Status", source("Status", visibility="internal"), False, detail="Native enum Status must be public.")
+        self.verify("Priority", source("Priority").replace("this Priority:self", "Priority:self"),
+                    False, detail="Wrong native public bool")
 
     def test_input_runtime_and_selected_prerequisite_failures(self):
         for name in TASKS:
             self.verify(name, None, False, detail="Input missing")
             self.verify(name, "invalid source", False, detail="Calor compilation failed")
-        self.verify("Priority", source("Priority", body='§E{throw}\n§TH STR:"enum runtime failure"'),
-                    False, detail="enum runtime failure")
-        self.verify("Priority", source("Priority", body="§WH true\n  §CN\n§R true"), False,
+        self.verify("Priority", source("Priority", row="! throw", body='throw "enum runtime failure"'),
+                    False, detail="System.Exception: enum runtime failure")
+        self.verify("Priority", source("Priority", body="while true\n  continue\nreturn true"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "10"}, detail="timeout")
         self.verify("Status", source("Status"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "0.001"}, detail="timeout")
@@ -200,25 +212,37 @@ class EnumVerifierTests(unittest.TestCase):
                         env={"CALOR_COMPILER_ROOT": str(arm)}, detail="Selected compiler dependency missing")
 
 
-def run_compatibility(old, current, deadline):
+def run_compatibility(old, current, deadline, archived):
     test = EnumVerifierTests()
+    before = test.entry_points_executed
+    old_cases = {name: [(archived.historical_syntax(text), expected, detail)
+                        for text, expected, detail in archived.cases(name)] for name in TASKS}
+    for name in TASKS:
+        test.assertEqual([ok for _, ok, _ in cases(name)], [ok for _, ok, _ in old_cases[name]])
     for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
-        for name in TASKS:
-            for index, (text, expected, detail) in enumerate(cases(name)):
-                remaining = min(120, deadline - time.monotonic())
-                if remaining <= 0:
-                    raise RuntimeError("Enum compatibility exceeded its overall deadline.")
-                output = test.verify(name, historical_syntax(text) if historical else text, expected,
-                                     env={"CALOR_COMPILER_ROOT": str(root),
-                                          "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining)}, detail=detail)
-                print(f"{arm} {name} {index}: {'passed' if expected else 'rejected'}")
-                if expected and str(root / "src/Calor.Compiler/bin") not in output:
-                    raise RuntimeError("Enum compatibility did not report its selected compiler arm.")
-    test.verify("Status", historical_syntax(source("Status")), False,
-                env={"CALOR_COMPILER_ROOT": str(current)}, detail="Calor compilation failed")
+        batch = [(name, index, case) for name in TASKS
+                 for index, case in enumerate(old_cases[name] if historical else cases(name))]
+        configuration = os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug")
+        image = root.resolve() / "src/Calor.Compiler/bin" / configuration / "net10.0/calor.dll"
+
+        def execute(item):
+            name, index, (text, expected, detail) = item
+            output = test.verify(name, text, expected, env={"CALOR_COMPILER_ROOT": str(root)},
+                                 detail=detail, deadline=deadline)
+            if [line for line in output.splitlines() if line.startswith("Selected compiler:")] != [f"Selected compiler: {image}"]:
+                raise RuntimeError("Enum compatibility did not report its selected compiler arm:\n" + output)
+            return f"{arm} {name} {index}: {'passed' if expected else 'rejected'}"
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            for offset in range(0, len(batch), 2):
+                for verdict in workers.map(execute, batch[offset:offset + 2]):
+                    print(verdict)
+    test.verify("Status", old_cases["Status"][0][0], False,
+                env={"CALOR_COMPILER_ROOT": str(current)}, detail="Calor0006 Legacy section marker", deadline=deadline)
     expected_count = 2 * sum(len(cases(name)) for name in TASKS) + 1
-    if expected_count != 127 or EnumVerifierTests.entry_points_executed != expected_count:
-        raise RuntimeError(f"Expected exactly 127 actual old/current enum controls, got {EnumVerifierTests.entry_points_executed}.")
+    count = test.entry_points_executed - before
+    if expected_count != 127 or count != expected_count:
+        raise RuntimeError(f"Expected exactly 127 actual old/current enum controls, got {count}.")
     print("Compatibility passed: 127 actual old/current enum entry-point controls.")
 
 
