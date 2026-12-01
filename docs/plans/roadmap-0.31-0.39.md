@@ -4,6 +4,8 @@ Proposed 2026-11-30 against `d40e88b82`, the commit that landed the [filed roadm
 
 The fallback below is **proposed for maintainer approval**, not an outreach, spending, or release decision. A new task, a proposed registration, or an unanswered question does not satisfy an entry criterion.
 
+**Evaluation decision, 2026-12-01:** the maintainer selected **D, no paid run ($0)** in [#1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484). The selection is implemented only when the [spend record and registration in #1905](https://github.com/juanmicrosoft/calor/pull/1905) and this plan with its matching table are all on `main`. Option D does not approve the adopter fallback or satisfy the other milestone criteria.
+
 ## 1. Planning rules
 
 1. Name the issue a new item displaces, or state that the change is text-only.
@@ -46,7 +48,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Exit criteria**
 
-- #1605 stage 1 published on 0.30 with a concurrent C# arm on the same pinned model; or, if only the full design is declined, the reduced design registered in #1770 published; or "no paid run authorised" recorded, with the rows that then read "not measured" listed in the spend record of #1770 and in the plan of record (#1765). Stage 2 (delivery variants) and the end-to-end leg do not hold the release; stage 2 must publish, or be recorded on #1605 as not run, before #1823 is decided.
+- #1605 stage 1 published on 0.30 with a concurrent C# arm on the same pinned model; or, if only the full design is declined, the reduced design registered in #1770 published; or "no paid run authorised" recorded, with the rows that then read "not measured" listed in the spend record of #1770 and in the plan of record (#1765). **Selected: option D, no paid run ($0), by the 2026-12-01 maintainer decision.** Only this third form applies; the spend record, registration and matching table below must merge before it is treated as implemented. Stage 2 (delivery variants) and the end-to-end leg do not hold the release; stage 2 must publish, or be recorded on #1605 as not run, before #1823 is decided. This plan does not perform that issue action.
 - Soundness sweep green on a registered 0.30-syntax packet for the 0.31 run count stated in #1783.
 - Evidence ledger published and the README benchmark paragraph corrected (#1774).
 - With the released packages (built by the .NET 10 SDK), on a machine with only the .NET 11 SDK, calor init, calor check and dotnet build of a Calor.Sdk consumer succeed (#1639; may ship earlier as a 0.30.x point release).
@@ -344,7 +346,9 @@ Under the fallback, edges from #1702, #1703 and #1704 into 0.37 require their pi
 
 ### If no paid run is authorised in 0.31
 
-On 2026-12-01 the maintainer [selected option D for #1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484): zero paid runs and a $0 ceiling. The [spend record in #1905](https://github.com/juanmicrosoft/calor/pull/1905) and this table identify what was not measured. An unmeasured result is not a zero, evidence of equivalence, or a reason to change a default. This decision does not adopt the separate adopter fallback below.
+On 2026-12-01 the maintainer [selected option D for #1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484): **no paid run authorised, zero paid runs and a $0 ceiling** per stage and in total. The [spend record in #1905](https://github.com/juanmicrosoft/calor/pull/1905) and this table carry the same rows. An unmeasured item has no result: it is not a zero, a null or negative result, a pass, evidence of equivalence, or a reason to change a default.
+
+No paid run, dispatch, cancellation, fallback, or registration of execution pins is authorised. Thresholds and items 5 to 11 of #1770 are not adopted; no threshold readings are taken. The append-only annex is unchanged. This decision does not adopt the separate adopter fallback below, close any issue, or mark #1766 skipped. Those issue actions require separate maintainer action.
 
 | Row | Reading under option D |
 |---|---|
@@ -363,7 +367,7 @@ On 2026-12-01 the maintainer [selected option D for #1770](https://github.com/ju
 | #1605 | Stage 1, stage 2 and the end-to-end leg not run |
 | #1767 | Not exercised by a paid run; its own body gives its disposition |
 | #1651, #1832 (other agents) | No Claude Code result on 0.30 to compare with |
-| #1766, the arm-A part | Not run under D. This plan does not mark the issue skipped. |
+| #1766, the arm-A part | Not run under D. Marking it skipped on the issue is not done here. |
 
 ## 3. Capability scorecard
 
@@ -377,8 +381,8 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | One command that builds, tests and checks | `calor check` (`Commands/TestCommand.cs:65`) | #1818 (0.32) |
 | Fast warm feedback | Not measured on 0.30; the last latency record, `bench/phase0-agent-native/latency/ml1-003/`, predates it (`CHANGELOG.md:3787`). The index build is about 8–15x its 0.29 cost (`eng/performance-baselines.json`, `performance-suite-seconds.noisePolicy`) | #1738 (0.31), #1818 (0.32), #1836 (0.33) |
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
-| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`) | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
-| Cost per accepted task | Not measured on 0.30; not measured for Rust | #1605 (0.31), #1831 (0.33) |
+| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Delivery variants not measured under option D; default unchanged. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
+| Cost per accepted task | Not measured on 0.30 under option D; pre-0.30 figures stand, labelled as such. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |
 
 ## 4. Adopter fallback
 
