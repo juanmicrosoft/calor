@@ -843,6 +843,7 @@ public sealed class ProjectMigrator
         // Validate: parse and compile the generated Calor to catch false-positive "success"
         var issues = result.Issues.ToList();
         string? generatedCSharp = null;
+        var compilesAsOriginal = false;
         if (result.Success &&
             result.CalorSource != null)
         {
@@ -887,6 +888,8 @@ public sealed class ProjectMigrator
             if (!compileResult.HasErrors)
             {
                 generatedCSharp = compileResult.GeneratedCode;
+                compilesAsOriginal = compileResult.Ast is { } ast
+                    && CodeGen.CSharpEmitter.GetWholeCompilationUnitInterop(ast) != null;
             }
         }
         if (_options.ValidateOutput && result.Success && result.CalorSource != null)
@@ -977,7 +980,8 @@ public sealed class ProjectMigrator
             Metrics = metrics,
             Analysis = analysisResult,
             ConvertedSource = result.CalorSource,
-            GeneratedCSharp = generatedCSharp
+            GeneratedCSharp = generatedCSharp,
+            CompilesAsOriginal = compilesAsOriginal
         };
 
         async Task<CompilationResult> CompileStagedAsync(string source, CompilationOptions options)
@@ -1064,7 +1068,13 @@ public sealed class ProjectMigrator
         var convertedSourcePaths = converted
             .Select(result => Path.GetFullPath(result.SourcePath))
             .ToHashSet(BuildStateCache.GetPathComparer());
-        List<Microsoft.CodeAnalysis.Diagnostic> ComputeErrors(Func<FileMigrationResult, string?> textOf)
+        // #1782: a preserved compilation unit compiles its exact original in the project's
+        // nullable context (`calor compile` and the Calor SDK prefix `#nullable restore`), so
+        // the project check compiles each preserved original the same way. GeneratedCSharp
+        // itself stays the exact original, so the exactness checks still hold.
+        List<Microsoft.CodeAnalysis.Diagnostic> ComputeErrors(
+            Func<FileMigrationResult, string?> textOf,
+            Func<FileMigrationResult, bool> compiledAsOriginal)
             => projectInputs.SelectMany(inputs =>
         {
             var targetSourcePaths = inputs.SourcePaths
@@ -1082,7 +1092,10 @@ public sealed class ProjectMigrator
                 .Where(result => !Path.GetExtension(result.SourcePath)
                     .Equals(".csx", StringComparison.OrdinalIgnoreCase))
                 .Select(result => new CodeGen.GeneratedCSharpSource(
-                    textOf(result)!,
+                    compiledAsOriginal(result)
+                        ? CodeGen.PreservedSourceNullableContext.Restore(
+                            textOf(result)!, inputs.NullableContextOptions, result.SourcePath)
+                        : textOf(result)!,
                     Path.ChangeExtension(result.OutputPath ?? result.SourcePath, ".g.cs"),
                     result.OutputPath))
                 .ToArray();
@@ -1165,7 +1178,7 @@ public sealed class ProjectMigrator
             }
             return diagnostics;
         }).ToList();
-        var errors = ComputeErrors(result => result.GeneratedCSharp);
+        var errors = ComputeErrors(result => result.GeneratedCSharp, result => result.CompilesAsOriginal);
         if (errors.Count > 0)
         {
             if (converted.Any(result => result.NamespaceIndex.HasValue))
@@ -1192,10 +1205,13 @@ public sealed class ProjectMigrator
                     // file, check whether the errors remain when every file is its exact
                     // original. If they do, native output did not cause them, so no file
                     // drops a rung for them; they are reported and every file is written.
-                    var preservedErrors = ComputeErrors(result =>
-                        generations.TryGetValue(Path.GetFullPath(result.OutputPath!), out var original)
-                            ? original.Result.Context.OriginalSource
-                            : result.GeneratedCSharp);
+                    var preservedErrors = ComputeErrors(
+                        result =>
+                            generations.TryGetValue(Path.GetFullPath(result.OutputPath!), out var original)
+                                ? original.Result.Context.OriginalSource
+                                : result.GeneratedCSharp,
+                        result => result.CompilesAsOriginal
+                            || generations.ContainsKey(Path.GetFullPath(result.OutputPath!)));
                     var remaining = preservedErrors.Select(ErrorKey).ToHashSet();
                     if (!errors.All(error => remaining.Contains(ErrorKey(error))))
                         candidates = converted.Where(result =>
@@ -1225,6 +1241,7 @@ public sealed class ProjectMigrator
                     }
                     result.ConvertedSource = preserved.CalorSource;
                     result.GeneratedCSharp = preserved.Context.OriginalSource;
+                    result.CompilesAsOriginal = true;
                     result.Losses = preserved.Losses;
                     result.Issues = preserved.Issues.ToList();
                     result.ConversionPaths = preserved.Paths;
