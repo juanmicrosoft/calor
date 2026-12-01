@@ -321,7 +321,7 @@ class CollectionVerifierTests(unittest.TestCase):
 
 def run_compatibility(old, current, deadline):
     test = CollectionVerifierTests()
-    adapter = load("collection_historical", "test-contract-writing-verifiers.py").historical_syntax
+    adapter = load("collection_historical", "test-logic-old-release.py").historical_syntax
     def old_syntax(text):
         lines = adapter(text).splitlines()
         for index, line in enumerate(lines):

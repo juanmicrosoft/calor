@@ -1102,9 +1102,11 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --contract-writing
 The strict compatibility mode archives unchanged released v0.29.0 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native size/hash
 pins, locked-restores and builds its source, then runs 97 actual old/current
-entry-point controls. Only disposable old-parser strings receive historical IDs
-and the separate input and output declarations required by v0.29; predicates
-and current inputs are unchanged. Missing history, prerequisites, APIs, builds,
+entry-point controls. The 48 old inputs come from the original generator and
+parameter/ID adapter at `20d4666e4ddca2750d409f54f1f9fcf3fd323298`.
+The 48 current inputs use native parameter refinements, not a translation of
+the old source. The final control requires the current lexer to reject the
+original input. Missing history, prerequisites, APIs, builds,
 or controls fail without skips. No current compiler assemblies substitute for
 the released source build. The shared selected-root/configuration/native guards
 and 120-second process/EOF/cancellation cleanup remain unchanged.
@@ -1112,7 +1114,7 @@ All task definitions, original fixtures, TestData, active corpus and historical
 inputs remain byte-unchanged. No provider/model/count API, paid run, push,
 publication, version, ledger, floor, or release/workflow change is involved.
 
-The current suite executes 170 real contract entry points plus eight preserved
+The current suite executes 171 real contract entry points plus eight preserved
 mandatory logic entry points. It includes native alternatives, aliases,
 equivalent/inline predicates, optional-contract restrictions, foreign/lexical
 decoys, missing/private/wrong-signature/stub targets, signed/zero/boundary
@@ -1121,6 +1123,13 @@ dependencies, compilation/runtime failures, and bounded nontermination. Both
 arms include the formerly accepted `n == 46341` return-zero decoy and the native
 unused-formula/helper-precondition/ordinary-loop decoy. A separate mutant-only
 division-by-zero decoy also rejects; failed execution is never coupling success.
+The extra current control checks a helper parameter refinement, which still
+executes when postcondition checks are off. The Gauss probe looks up the
+selected function's actual CLR owner, including the global namespace.
+For `SafeDivide`, one valid argument pair and its mathematical quotient can
+refute a postcondition. No sample can establish validity: if none refutes it,
+the verifier still requires the full solver proof. A solver timeout is not a
+semantic rejection.
 
 ### Current idiom prompts (`idiom-001` and `idiom-002`)
 

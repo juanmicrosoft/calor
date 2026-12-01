@@ -92,6 +92,60 @@ def old_basic_cases(original, name):
     return [(original.historical_syntax(text), ok, detail) for text, ok, detail in cases]
 
 
+def historical_syntax(text):
+    """Keep the original parameter/ID adapter for unmigrated historical callers."""
+    lines = []
+    serial = 0
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("§M{", "§F{", "§L{")):
+            serial += 1
+            line = line.replace("{", f"{{id{serial}:", 1)
+            if stripped.startswith("§F{") and " | " in line:
+                header, parameters = line.split("} (", 1)
+                parameters, output = parameters.rsplit(") -> ", 1)
+                lines.append(header + "}")
+                for parameter in parameters.split(", "):
+                    binding, separator, predicate = parameter.partition(" | ")
+                    lines.append("    §I{" + binding + "}" + (separator + predicate if separator else ""))
+                lines.append("    §O{" + output + "}")
+                continue
+        elif stripped.startswith("§IF "):
+            serial += 1
+            line = line.replace("§IF ", f"§IF{{if{serial}}} ", 1)
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def old_contract_cases(original, profile):
+    _, name, parameters, contracts, _ = original.TASKS[profile]
+    source = original.source
+    cases = [
+        (source(profile), True, None),
+        (source(profile, body=original.ALTERNATIVES[profile], contracts=original.EQUIVALENT[profile],
+                signature=f"§F{{{name}:pub}} ({parameters.replace('i32', 'int')}) -> int"), True, None),
+        (original.inline_source(profile), True, None),
+        (original.inline_source(profile, narrowed=True), False, "Missing/wrong writing preconditions"),
+        (source(profile, contracts=original.WEAK[profile]), False, "writing"),
+        (source(profile, contracts="§Q false\n§S false"), False, "Missing/wrong writing preconditions"),
+        (source(profile, body="§R 1"), False, None),
+        (source(profile, contracts=contracts + "\n§S (> result 0)"), False, "Writing postconditions exclude a required output"),
+    ]
+    if profile == "contract005":
+        cases.extend([
+            (source(profile, body=original.FACTORED_SUM), True, None),
+            (source(profile, contracts=original.STRONG_SUM_POST), True, None),
+            (source(profile, body=original.NAIVE_SUM, overflow="checked"), False, None),
+            (source(profile, body=original.NAIVE_SUM, overflow="unchecked"), False, None),
+            (original.sum_decoy(), False, "Gauss coupling failed"),
+            (original.sum_decoy(runtime_failure=True), False, "Gauss counterfactual runtime failed"),
+            (original.sum_loop_decoy(), False, "Gauss coupling failed"),
+            (source(profile, body="§IF (== n 46341)\n  §R 0\n" + original.NAIVE_SUM), False,
+             "SumToN(46341) returned 0; expected 1073767311"),
+        ])
+    return [(profile, original.historical_syntax(text), ok, reason) for text, ok, reason in cases]
+
+
 def old_generic_cases(original, name):
     # These nine archived negatives specified only an exit status. In particular,
     # v0.29 rejected Identity's null predicate at binding, not at invocation.
@@ -213,7 +267,10 @@ def main():
             return
         if sys.argv[1:] == ["--contract-writing"]:
             contracts = load("contract_controls", HERE / "test-contract-writing-verifiers.py")
-            contracts.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "20d4666e4ddca2750d409f54f1f9fcf3fd323298",
+                                         "test-contract-writing-verifiers.py")
+            archived = [control for profile in original.TASKS for control in old_contract_cases(original, profile)]
+            contracts.run_compatibility(old, current, deadline, archived)
             return
         if sys.argv[1:] == ["--idioms"]:
             idioms = load("idiom_controls", HERE / "test-idiom-verifiers.py")

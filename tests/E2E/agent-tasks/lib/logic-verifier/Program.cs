@@ -1542,7 +1542,21 @@ static void CheckWritingContracts(FunctionNode function, string[] names, string 
     var correct = context.MkAnd(limit, requiredPre, mathematicalOutput);
     Prove(context.MkAnd(correct, context.MkNot(context.MkAnd(entrySafety.Concat(postSafety).ToArray()))),
         "Contract-writing arithmetic is undefined or overflows for required inputs/outputs");
-    Prove(context.MkAnd(correct, context.MkNot(actualPost)), "Writing postconditions exclude a required output");
+    var excluded = context.MkAnd(correct, context.MkNot(actualPost));
+    if (function.Name == "SafeDivide")
+    {
+        // A genuine counterexample can refute the nonlinear formula without
+        // timing out on symbolic division. Samples never establish validity.
+        Expr[] variables = [Integer("a"), Integer("b"), result];
+        foreach (var (inputs, output) in WritingCases(function.Name))
+        {
+            Expr[] values = [Constant(inputs[0]), Constant(inputs[1]), Constant((int)output)];
+            if (excluded.Substitute(variables, values).Simplify().IsTrue)
+                throw new InvalidOperationException($"Writing postconditions exclude a required output: "
+                    + $"SafeDivide({inputs[0]}, {inputs[1]}) = {output}.");
+        }
+    }
+    Prove(excluded, "Writing postconditions exclude a required output");
 }
 
 static void VerifyTypeArithmetic(string profile, string path)
@@ -1903,9 +1917,13 @@ static void CheckGaussFormula(ModuleNode module, SyntaxTree original, FunctionNo
     var mapped = CSharpSyntaxTree.ParseText(
         new CSharpEmitter(ContractMode.Off) { LineDirectiveFilePath = path }.Emit(module), options);
     var root = mapped.GetCompilationUnitRoot();
-    var method = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module")
-        .Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == function.Name);
+    var moduleType = ScalarModuleTypeName(module, function);
+    var mapping = CSharpCompilation.Create("GaussMapping",
+        [CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble, options), mapped],
+        GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    var owner = mapping.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("Gauss mapping CLR owner missing.");
+    var method = owner.Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == function.Name);
     MethodInfo BuildProbe(CompilationUnitSyntax unit)
     {
         var runtime = CSharpCompilation.Create("GaussCoupling_" + Guid.NewGuid().ToString("N"),
@@ -1915,7 +1933,7 @@ static void CheckGaussFormula(ModuleNode module, SyntaxTree original, FunctionNo
         var emitted = runtime.Emit(stream);
         if (!emitted.Success)
             throw new InvalidOperationException($"Gauss probe compilation failed:\n{string.Join("\n", emitted.Diagnostics)}");
-        return Assembly.Load(stream.ToArray()).GetType($"{module.Name}.{module.Name}Module")
+        return Assembly.Load(stream.ToArray()).GetType(moduleType)
             ?.GetMethod(function.Name, BindingFlags.Public | BindingFlags.Static, [typeof(int)])
             ?? throw new InvalidOperationException("Gauss probe signature missing.");
     }
