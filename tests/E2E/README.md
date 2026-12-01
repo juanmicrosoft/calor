@@ -1691,8 +1691,10 @@ The exact `Option<Entity>` spelling is retained. Disposable positive controls
 declare ordinary native `Option<T>` and `Entity` classes; no built-in option
 grammar, runtime feature, nullable substitution, or absence semantics is added.
 Native interfaces have no visibility slot and emit as public interfaces.
-Integer aliases are resolved by the selected public `AttributeHelper.ExpandType`
-API, then checked against actual CLR Int32 signatures. Parameter names
+The verifier resolves the declared namespace, not the file label. It normalizes
+`int` and `System.Int32`, then checks actual CLR Int32 signatures. The five
+integer-alias controls use a namespace distinct from the label; the canonical
+programs use the global namespace. Parameter names
 id/a/b/x/y and field names _count/_x/_y are checked where the prompts specify them.
 
 Add uses a long oracle and 13 independently chosen signed boundary values,
@@ -1726,8 +1728,11 @@ rejection of historical syntax: exactly 107 controls (32 positive, 75 negative).
 It archives unchanged Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that release's own
 native-asset manifest, restores locked dependencies, and builds its own compiler.
-Only disposable old input strings acquire historical IDs and section-form
-parameter refinements. There are no copied-current baselines, skips, empty passes,
+The old-release dispatcher loads the original generator and its historic
+input adapter at `8e970b45f`. All 53 old inputs, their named selectors and
+the final incompatible original are retained. The current controls generate
+native programs directly; the opaque decoys come from `calor convert --validate`.
+There are no copied-current baselines, skips, empty passes,
 timeout-shaped negative successes, or fallback compiler roots. The existing
 120-second entry/process/EOF limit and 600-second historical total remain intact.
 No task.json, fixture, TestData, active .calr subject, corpus membership,

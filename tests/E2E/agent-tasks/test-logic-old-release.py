@@ -120,6 +120,19 @@ def historical_syntax(text):
     return "\n".join(lines) + "\n"
 
 
+def old_oop_cases(oop, original):
+    text = original.source("Calculator")
+    rows = oop.representatives(original.cases, lambda name: original.source(name) +
+                               "  §CSHARP{public class Unrelated { }}§/CSHARP\n", {
+        "missing-input": None,
+        "comment-only-native-decoy": "// " + text.replace("\n", " ") + "\n§M{Domain}\n",
+        "named-module-not-class": text.replace("§CL{Calculator:pub}", "§M{Calculator:pub}").replace("§MT{", "§F{"),
+        "unrelated-owner": text.replace("  §CL{Calculator:pub}", "  §CL{Calculator:pub}\n  §CL{Unrelated:pub}"),
+    })
+    return [(name, category, original.historical_syntax(text) if text is not None else None, ok, detail)
+            for name, category, text, ok, detail in rows]
+
+
 def old_collection_cases(original):
     adapter = original.load("collection_historical", "test-contract-writing-verifiers.py").historical_syntax
 
@@ -477,7 +490,10 @@ def main():
             return
         if sys.argv[1:] == ["--oop"]:
             oop = load("oop_controls", HERE / "test-oop-verifiers.py")
-            oop.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "8e970b45fc5b82c5dfbadace44327d08ee3a6ea3",
+                                         "test-oop-verifiers.py", dependencies=("lib/verify-logic.py",))
+            oop.run_compatibility(old, current, deadline, old_oop_cases(oop, original),
+                                  original.historical_syntax(original.source("Person")))
             return
         if sys.argv[1:] == ["--basic-syntax"]:
             basic = load("basic_controls", HERE / "test-basic-syntax-verifiers.py")

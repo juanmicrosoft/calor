@@ -6227,7 +6227,7 @@ static void VerifyOop(string profile, ModuleNode module, string generatedCode, s
         if (!condition)
             throw new InvalidOperationException($"{name}: {detail}.");
     }
-    bool Integer(string type) => AttributeHelper.ExpandType(type) == "INT";
+    bool Integer(string type) => ScalarType(type) == "INT";
     bool Parameters(IReadOnlyList<ParameterNode> parameters, string[] names) =>
         parameters.Select(parameter => parameter.Name).SequenceEqual(names)
         && parameters.All(parameter => Integer(parameter.TypeName)
@@ -6242,7 +6242,12 @@ static void VerifyOop(string profile, ModuleNode module, string generatedCode, s
         new CSharpParseOptions(LanguageVersion.Preview));
     Require(SyntaxFactory.AreEquivalent(trees[1].GetRoot(), mapped.GetRoot()),
         "source-mapped native emission differs from independently compiled C#");
-    var type = assembly.GetType($"{module.Name}.{name}")
+    var ownerNamespace = (profile == "oop002"
+        ? module.Interfaces.Where(candidate => candidate.Name == name).Select(candidate => candidate.NamespaceIdentity)
+        : module.Classes.Where(candidate => candidate.Name == name).Select(candidate => candidate.NamespaceIdentity))
+        .Distinct().SingleOrDefault() ?? module.NamespaceIdentity ?? module.Name;
+    string Qualified(string localName) => ownerNamespace.Length == 0 ? localName : $"{ownerNamespace}.{localName}";
+    var type = assembly.GetType(Qualified(name))
         ?? throw new InvalidOperationException($"{name}: missing reflected CLR type.");
     Require(type.IsPublic && !type.IsGenericType, "wrong public reflected CLR identity");
     var caseCount = 0;
@@ -6263,8 +6268,8 @@ static void VerifyOop(string profile, ModuleNode module, string generatedCode, s
             && ReflectedParameters(method.GetParameters(), ["id"])).ToArray();
         Require(methods.Length == 1, "Expected exactly one reflected GetById signature");
         var method = methods[0];
-        var option = assembly.GetType($"{module.Name}.Option`1");
-        var entity = assembly.GetType($"{module.Name}.Entity");
+        var option = assembly.GetType(Qualified("Option`1"));
+        var entity = assembly.GetType(Qualified("Entity"));
         Require(method.IsPublic && method.IsAbstract && !method.IsStatic && !method.IsGenericMethod
             && method.GetMethodBody() == null && ReflectedParameters(method.GetParameters(), ["id"])
             && method.ReturnType.IsConstructedGenericType
