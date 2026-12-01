@@ -33,9 +33,10 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 
 `tests/E2E/agent-tasks/test-logic-old-release.py` builds v0.29.0 from
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
-use that release's syntax; they are not current prompts. Keep this control
-separate from the after-only benchmark. To check native solver loading on
-the archived and selected current compiler without a provider, run
+use that release's syntax; they are not current prompts. Its default mode
+compares four scalar tasks using separate old and current sources. Keep this
+compatibility check separate from the after-only benchmark. To check native
+solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
 That mode checks the two solver prerequisites, not the other compatibility
 modes, a task's behavior or a pre-0.30 benchmark score.
@@ -332,7 +333,7 @@ must change successfully completed outputs. Case APIs must agree; all available
 active payload observations must agree. Original and contract-disabled candidates
 must preserve the C# behavior. Source-defined native `Option<T>` plus typed
 module-level `Some`/`None` factories are supported; this is not a claim that
-current Calor restored builtin `§SM`/`§NN`. The archived compiler also exercises
+current Calor restored the built-in Some/None constructors. The archived compiler also exercises
 its genuine builtin constructors. Static generic receiver substitution is not
 used to hide an unsupported current binding path.
 
@@ -427,7 +428,8 @@ including zero; Max runs 121 pairs including ties and integer boundaries.
 These finite runtime oracles are behavioral checks, not a universal proof of
 arbitrary function bodies. Statement and expression implementations both pass.
 Current controls author canonical `module`/`func` programs with infix expressions,
-`requires`, and `=>` postconditions. Integer signatures use `int`, `System.Int32`,
+a public `!` effect row, parameter refinements for entry conditions (for example
+`int:n | (# >= 0 && # <= 5)`), and `=>` postconditions. Integer signatures use `int`, `System.Int32`,
 and mixed spellings for the same CLR `Int32` signature; IsPositive still requires
 a CLR boolean result. The original 103-control oracle, including both statement
 and expression bodies, remains unchanged in scope. Retired section markers and
@@ -517,10 +519,12 @@ validates copied native build prerequisites against the old release's own
 manifest, restores locked packages, and builds the unchanged old compiler source.
 It runs 49 real verifier controls against actual old and current compilers:
 public integer/boolean signatures, statement and expression implementations,
-`int`/`i32` aliases, missing/weakened contracts, wrong signatures and runtime
-results, and current-parser rejection of historical source IDs.
-Historical IDs are used only in temporary old-parser inputs; current inputs
-remain ID-free. Both helpers link exclusively to their selected arm and use the
+integer aliases, missing/weakened postconditions, wrong signatures and runtime
+results, and the current lexer's `Calor0006` rejection of a v0.29 program.
+The old arm uses the 24 inputs rendered by the scalar controls at `d3c3a3dc6`,
+including their historical source IDs. The current arm uses the native programs
+from `test-logic-verifiers.py` without source IDs.
+Both helpers link exclusively to their selected arm and use the
 shared public `AttributeHelper.ExpandType` API; no reflection-based API fallback
 or integration-compiler substitution is used.
 
@@ -970,9 +974,9 @@ arbitrary prose labels unambiguously. Those formats and arbitrary dictionaries a
 claimed as universally verified. Ambiguous native binding/mapping, nested
 instrumented foreach scopes, or failed counterfactual compilation/runtime
 reject explicitly rather than becoming evidence.
-Compilation remains mandatory: the current selected compiler rejects
-`§EACHKV` over a fully-qualified `System.Collections.Generic.Dictionary` type
-with `Calor0202`; the verifier does not bypass that product limitation.
+Compilation remains mandatory. The original key/value iteration control over a
+fully qualified `System.Collections.Generic.Dictionary` received `Calor0202`;
+that observation is not a result for an equivalent 0.30 program.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-remaining-control-flow-verifiers.py
@@ -981,7 +985,7 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --remaining-control-flow
 
 The second command builds actual released v0.29.0 using the same unchanged
 archive/manifest/locked-restore procedure and runs 117 real old/current entries.
-Temporary old controls use the released `§I` parameter-refinement form because
+Temporary old controls use the release's separate parameter declarations because
 v0.29 does not parse predicates inside compact signatures. Predicate bytes and
 domain expectations are unchanged; current controls retain compact signatures.
 The original 49 logic and 67 `cf-001..004` compatibility controls remain separate
@@ -1084,7 +1088,7 @@ The strict compatibility mode archives unchanged released v0.29.0 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native size/hash
 pins, locked-restores and builds its source, then runs 97 actual old/current
 entry-point controls. Only disposable old-parser strings receive historical IDs
-and native `§I{i32:x} | (predicate)` / `§O{i32}` parameter spellings; predicates
+and the separate input and output declarations required by v0.29; predicates
 and current inputs are unchanged. Missing history, prerequisites, APIs, builds,
 or controls fail without skips. No current compiler assemblies substitute for
 the released source build. The shared selected-root/configuration/native guards
@@ -1152,7 +1156,7 @@ The additive strict `--idioms` mode archives unchanged released Git commit
 manifest, locked-restores and builds that source, and links the same helper
 against each actual old/current arm. It executes 81 actual entry-point controls,
 including current-parser rejection of an old-ID input. Only temporary old
-controls receive historical IDs and native `§I` refinements through the existing
+controls receive historical IDs and v0.29 parameter refinements through the existing
 adapter. Missing assets/history/APIs, build failures, skipped/empty controls and
 unknown proof results fail; no copied-current old arm or product API patch exists.
 The runner retains all old modes, its 600-second total bound and the shared
@@ -1304,7 +1308,7 @@ The additive strict `--strings` mode executes 137 actual old/current entrypoint
 controls: 68 against each arm and current rejection of an old-ID input. It uses
 the existing archive of `d82f3ae95175ecd09581c6922701706be72b0ca9`, its own
 native manifest verification, locked restore and unchanged compiler build.
-Only disposable old inputs receive IDs and old native `§I` refinements.
+Only disposable old inputs receive source IDs and v0.29 parameter refinements.
 Both arms exercise genuine positives (including statement, conditional-expression
 and immutable-binding decisions), signature/contract failures and behaviorally
 correct unused-builtin/dead-builder decoys. The tautological `length(s) >= 0`
@@ -1417,7 +1421,7 @@ The additive strict `--collections` mode archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native asset manifest,
 locked-restores and builds that source, and links the same helper to each actual
 old/current compiler arm. It requires exactly **109 actual entrypoints**, with
-old IDs/native `§I` refinements only in disposable historical inputs, and checks
+source IDs and v0.29 parameter refinements only in disposable historical inputs, and checks
 current-parser rejection of an old-ID input. No copied-current arm, skip,
 empty/unknown run, fallback evidence or historical fixture mutation is accepted.
 All previous strict modes and the 600-second total historical deadline remain.
@@ -1569,7 +1573,7 @@ It archives unchanged Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that release's own
 native-asset manifest, restores locked dependencies, and builds its own compiler.
 Only disposable old input strings acquire historical IDs and section-form
-`§I` refinements. There are no copied-current baselines, skips, empty passes,
+parameter refinements. There are no copied-current baselines, skips, empty passes,
 timeout-shaped negative successes, or fallback compiler roots. The existing
 120-second entry/process/EOF limit and 600-second historical total remain intact.
 No task.json, fixture, TestData, active .calr subject, corpus membership,
@@ -1959,7 +1963,7 @@ mutation errors are rejection, not dependence evidence.
 LoadAsync's mapped GetAsync must resolve semantically to the real BCL HttpClient
 in the System.Net.Http assembly, not a same-named or namespace-spoofing class.
 The admitted HTTP fragment uses native local construction or a native private
-readonly HttpClient field initialized with parameterless `§NEW`. Immutable
+readonly HttpClient field initialized with its parameterless constructor. Immutable
 client/address aliases and a constant absolute HTTP(S) GetAsync(string) address
 are supported. The mapped BCL GetAsync call executes with its actual receiver
 and argument evaluation intact. Only validated client construction is changed:
@@ -2162,10 +2166,10 @@ Whole-module native rejection explicitly crosses `LocalFunctionStatementNode`
 boundaries with reference-identity visited-node protection. The general walker
 intentionally treats these nodes as separate-callable leaves; omitting this
 edge could hide raw statements or expressions in an archived native local
-helper. Actual v0.29 entry controls reject `§RAW` statements and `§CS` expressions
+helper. Actual v0.29 entry controls reject raw C# statements and expressions
 inside both one-level and two-level local helpers, including unused helpers.
-Current nested `§F` inputs instead hit its explicit parser retirement error
-(`Calor0100`); those are syntax blockers, not behavioral/raw-scan evidence.
+In the recorded comparison, nested function tags hit a parser retirement error
+(`Calor0100`); that syntax rejection is not evidence that the raw-code scan ran.
 A native nested helper passes with the genuine archived compiler, while a
 native lambda helper passes in both arms. The verifier admits only a resolved
 delegate invocation bound directly to a local lambda initializer. Raw
@@ -2257,7 +2261,7 @@ The original archived source arm bypasses current authoring explicitly and still
 uses the original scoped ID translator and genuine archived compiler. The strict
 139-entry matrix and 120/600-second bounds are unchanged. Archived-source rejection
 on the native arm is a retired-spelling blocker, not proof about ID reconciliation.
-Likewise, a retired `§CS` lambda expression is a syntax rejection; native raw
+Likewise, an old-spelling raw C# lambda expression is a syntax rejection; native raw
 statements still exercise whole-module interoperability rejection.
 
 Two namespace positives and 11 explicit retired-source negatives are additive.
@@ -2379,8 +2383,7 @@ combined type/property patterns. Positive controls include scalar aliases, compl
 tags, all active observations, immutable input/result bindings, an unused match
 beside a genuinely supplying match, and namespace-qualified factory return
 annotations with inferred allocations. In the unchanged archived compiler,
-bare property payload capture
-(`§PPROP §PMATCH{Value} §VAR{v}` with arm result `v`) currently fails with
+bare property payload capture (bind `Value` to `v`, then return `v` from the arm) fails with
 `Calor0200 Undefined variable 'v'`. These prerequisites use the supported native
 forms; no retired carrier grammar or built-in carrier runtime is restored.
 
@@ -2759,8 +2762,8 @@ still refuses 19 literal-ID sidecars; its twentieth entry refuses absent
 its bases have no ID slot. Neither Sync success nor an unchanged local name
 establishes that missing identity.
 
-The native `sig-return` prompt requires actual `Calor.Runtime.Option<i32>` and
-`§NN`, with retained `f002`; it does not request a postcondition. The archived
+The `sig-return` task requires an actual `Calor.Runtime.Option<i32>` and its
+None case, with retained `f002`; it does not request a postcondition. The archived
 positive checks the real runtime struct, exact CLR generic argument and
 `IsNone`, with a successful Some-vs-None supplying-return intervention.
 Current `Nullable<int>` is a different signature and is not substituted.

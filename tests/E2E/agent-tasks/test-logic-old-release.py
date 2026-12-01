@@ -14,6 +14,46 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OLD_COMMIT = "d82f3ae95175ecd09581c6922701706be72b0ca9"
+# Archived v0.29 inputs. The current language retired this syntax (#1736), so the
+# old arm keeps its own explicit sources instead of deriving them from native samples.
+OLD_DECLARATIONS = {
+    "Factorial": (
+        "§F{Factorial:pub} (i32:n) -> i32",
+        "§Q (>= n 0)\n§Q (<= n 5)\n§S (>= result 1)",
+        "§IF (<= n 1)\n  §R 1\n§EI (== n 2)\n  §R 2\n§EI (== n 3)\n  §R 6\n§EI (== n 4)\n  §R 24\n§R 120",
+        "§R (? (<= n 1) 1 (? (== n 2) 2 (? (== n 3) 6 (? (== n 4) 24 120))))",
+    ),
+    "Clamp": (
+        "§F{Clamp:pub} (i32:value, i32:min, i32:max) -> i32",
+        "§Q (<= min max)\n§S (>= result min)\n§S (<= result max)",
+        "§IF (< value min)\n  §R min\n§IF (> value max)\n  §R max\n§R value",
+        "§R (? (< value min) min (? (> value max) max value))",
+    ),
+    "IsPositive": (
+        "§F{IsPositive:pub} (i32:x) -> bool",
+        "§S (== result (> x 0))",
+        "§IF (> x 0)\n  §R true\n§R false",
+        "§R (> x 0)",
+    ),
+    "Max": (
+        "§F{Max:pub} (i32:a, i32:b) -> i32",
+        "§S (>= result a)\n§S (>= result b)\n§S (|| (== result a) (== result b))",
+        "§IF (>= a b)\n  §R a\n§R b",
+        "§R (? (>= a b) a b)",
+    ),
+}
+OLD_WEAK = {
+    "Factorial": "§Q (>= n 0)\n§Q (<= n 5)\n§S (>= result 0)",
+    "Clamp": "§Q (<= min max)\n§S (|| (>= result min) (<= result max))",
+    "IsPositive": "§S (|| (! result) (> x 0))",
+    "Max": "§S (>= result a)\n§S (>= result b)",
+}
+CURRENT_WEAK = {
+    "Factorial": "=> result >= 0",
+    "Clamp": "=> result >= min || result <= max",
+    "IsPositive": "=> !result || x > 0",
+    "Max": "=> result >= a\n=> result >= b",
+}
 
 
 def load(name, path):
@@ -21,6 +61,27 @@ def load(name, path):
     module = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(module)
     return module
+
+
+def old_source(name, *, contracts=None, body=None, signature=None, expression=False):
+    declaration, required, statement, alternative = OLD_DECLARATIONS[name]
+    lines = (required if contracts is None else contracts).splitlines()
+    lines += (body if body is not None else alternative if expression else statement).splitlines()
+    text = "§M{Calculator}\n  " + (signature or declaration) + "\n" + "".join(
+        "    " + line + "\n" for line in lines
+    )
+    # v0.29 required declaration IDs in source.
+    text = text.replace("§M{Calculator}", "§M{m001:Calculator}")
+    for task in OLD_DECLARATIONS:
+        text = text.replace(f"§F{{{task}:", f"§F{{f001:{task}:")
+    numbered = []
+    conditional = 0
+    for line in text.splitlines():
+        if "§IF " in line:
+            conditional += 1
+            line = line.replace("§IF ", f"§IF{{if{conditional}}} ", 1)
+        numbered.append(line)
+    return "\n".join(numbered) + "\n"
 
 
 def main():
@@ -176,65 +237,44 @@ def main():
             return
         test = controls.LogicVerifierTests()
 
-        def syntax(text, historical):
-            if not historical:
-                return text
-            text = text.replace("§M{Calculator}", "§M{m001:Calculator}")
-            for name in controls.TASK_NAMES:
-                text = text.replace(f"§F{{{name}:", f"§F{{f001:{name}:")
-            lines = []
-            conditional = 0
-            for line in text.splitlines():
-                if "§IF " in line:
-                    conditional += 1
-                    line = line.replace("§IF ", f"§IF{{if{conditional}}} ", 1)
-                lines.append(line)
-            return "\n".join(lines) + "\n"
-
-        def execute(root, arm, name, text, expected=True, detail=None):
+        def execute(root, arm, name, text, expected=True, category=None, rejection=None):
             if time.monotonic() >= deadline:
                 raise RuntimeError("Old/new compatibility control exceeded its 600-second deadline.")
             remaining = min(120, deadline - time.monotonic())
             output = test.verify(name, text, expected, env={
                 "CALOR_COMPILER_ROOT": str(root),
+                "CALOR_COMPILER_CONFIGURATION": configuration,
                 "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining),
-            }, detail=detail)
-            verdict = next((line for line in output.splitlines() if " ---> " in line), None)
-            verdict = verdict or next((line for line in output.splitlines() if "Verification passed:" in line
-                            or (detail and detail in line)
-                            or (not detail and ("System.InvalidOperationException:" in line
-                                                or "ContractViolationException:" in line))), output.splitlines()[0])
+            }, rejection=rejection or (controls.native_rejection(name, category) if category else None))
+            verdict = next((line for line in output.splitlines()
+                            if "Verification passed:" in line or "Exception:" in line), output.splitlines()[0])
             print(f"{arm} {name}: {verdict}")
 
-        weak = {
-            "Factorial": "§Q (>= n 0)\n§Q (<= n 5)\n§S (>= result 0)",
-            "Clamp": "§Q (<= min max)\n§S (|| (>= result min) (<= result max))",
-            "IsPositive": "§S (|| (! result) (> x 0))",
-            "Max": "§S (>= result a)\n§S (>= result b)",
-        }
-        for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
+        arms = (
+            ("v0.29", old, old_source, OLD_WEAK, lambda declaration: (
+                declaration.replace("i32", "int"), declaration.replace("i32:", "int:", 1)),
+             lambda declaration: declaration.replace("i32:", "i64:", 1), "§S", "§R false", "§R 1"),
+            ("current", current, controls.source, CURRENT_WEAK, lambda declaration: (
+                declaration, declaration.replace("int:", "System.Int32:", 1)),
+             lambda declaration: declaration.replace("int:", "long:", 1), "=>", "return false", "return 1"),
+        )
+        for arm, root, render, weak, aliases, widen, postcondition, false_body, one_body in arms:
+            declarations = OLD_DECLARATIONS if arm == "v0.29" else controls.DECLARATIONS
             for name in controls.TASK_NAMES:
-                declaration = controls.DECLARATIONS[name][0]
-                for expression, signature in (
-                    (False, declaration.replace("i32", "int")),
-                    (True, declaration.replace("i32:", "int:", 1)),
-                ):
-                    execute(root, arm, name, syntax(controls.source(
-                        name, signature=signature, expression=expression), historical))
-                execute(root, arm, name, syntax(controls.source(
-                    name, signature=declaration.replace("i32:", "i64:", 1),
-                    body="§R false" if name == "IsPositive" else "§R 1"), historical),
-                    False, "Wrong public signature")
-                required = controls.DECLARATIONS[name][1].splitlines()
-                execute(root, arm, name, syntax(controls.source(
-                    name, contracts="\n".join(line for line in required if not line.startswith("§S"))), historical),
-                    False, "Missing/weakened postconditions")
-                execute(root, arm, name, syntax(controls.source(name, contracts=weak[name]), historical),
-                    False, "Missing/weakened postconditions")
-                execute(root, arm, name, syntax(controls.source(
-                    name, body="§R false" if name == "IsPositive" else "§R 1"), historical), False)
-        execute(current, "current rejects old syntax", "Max",
-                syntax(controls.source("Max"), True), False, "Calor compilation failed")
+                declaration, required = declarations[name][:2]
+                for expression, signature in zip((False, True), aliases(declaration)):
+                    execute(root, arm, name, render(name, signature=signature, expression=expression))
+                wrong = false_body if name == "IsPositive" else one_body
+                execute(root, arm, name, render(name, signature=widen(declaration), body=wrong),
+                        False, "signature")
+                execute(root, arm, name, render(name, contracts="\n".join(
+                    line for line in required.splitlines() if not line.startswith(postcondition))),
+                    False, "post")
+                execute(root, arm, name, render(name, contracts=weak[name]), False, "post")
+                execute(root, arm, name, render(name, body=wrong), False, "behavior")
+        execute(current, "current rejects old syntax", "Max", old_source("Max"), False,
+                rejection=r"System\.InvalidOperationException: Calor compilation failed:\n"
+                          r"[^\n]*Calculator\.calr:1:1 Calor0006 Legacy section marker '§M' is removed\.")
         if controls.LogicVerifierTests.entry_points_executed != 49:
             raise RuntimeError("Expected exactly 49 executed compatibility controls.")
         print(f"Compatibility passed: {controls.LogicVerifierTests.entry_points_executed} actual old/current entry-point controls.")

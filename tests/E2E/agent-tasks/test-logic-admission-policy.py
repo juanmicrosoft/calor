@@ -228,7 +228,7 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
 
     def test_native_abi_guard_precedes_body_type_error(self):
         output = self.control().verify("Clamp", DRIVER.source(
-            "Clamp", signature="func Clamp (long:value, int:min, int:max) → int"),
+            "Clamp", signature=DRIVER.signature("Clamp").replace("int:value", "long:value")),
             False, rejection=DRIVER.native_rejection("Clamp", "signature"))
         self.assertNotIn("Calor compilation failed", output)
 
@@ -237,17 +237,17 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
                               rejection=DRIVER.native_rejection("Factorial", "body"))
 
     def test_native_contract_negative(self):
-        self.control().verify("Factorial", DRIVER.source(
-            "Factorial", contracts="requires n >= 0\nrequires n <= 5"),
+        self.control().verify("Factorial", DRIVER.source("Factorial", contracts=""),
             False, rejection=DRIVER.native_rejection("Factorial", "post"))
 
     def test_native_entry_and_required_output_oracles(self):
-        for contracts, category in (
-            (DRIVER.DECLARATIONS["Factorial"][1] + "\nrequires false", "entry"),
-            (DRIVER.DECLARATIONS["Factorial"][1] + "\n=> false", "output"),
+        for text, category in (
+            (DRIVER.source("Factorial", signature=DRIVER.signature(
+                "Factorial", DRIVER.ENTRY["Factorial"][1] + ("false",))), "entry"),
+            (DRIVER.source("Factorial", contracts=DRIVER.DECLARATIONS["Factorial"][1] + "\n=> false"), "output"),
         ):
             with self.subTest(category=category):
-                self.control().verify("Factorial", DRIVER.source("Factorial", contracts=contracts),
+                self.control().verify("Factorial", text,
                                       False, rejection=DRIVER.native_rejection("Factorial", category))
 
     def test_original_wrong_factorial_boundary_uses_independent_oracle(self):
@@ -341,7 +341,7 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
 
     def test_original_deliberate_execution_error(self):
         self.control().verify("Max", DRIVER.source(
-            "Max", body='! throw\nthrow "deliberate runtime failure"'),
+            "Max", effects="! throw", body='throw "deliberate runtime failure"'),
             False, detail="deliberate runtime failure", rejection=DRIVER.native_rejection("Max", "execution"))
 
     def test_original_selected_arm_contrasts(self):
