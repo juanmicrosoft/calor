@@ -19,6 +19,7 @@ pairs/<ID>/              One directory per fixture pair:
   csharp/                Idiomatic C# starting fixture
   calor/                 Idiomatic Calor starting fixture
 pairs/W-00N-<slug>/      PP-W-rows pairs (roadmap v0.16 §4.1) — see the carve-out below
+active-syntax/pairs/<ID>/  0.30 copies of agent-visible pair inputs for `--syntax 0.30` (#1766)
 epochs/<epoch-id>/       Per-epoch pins.json + raw results (created by runs, never edited)
 ```
 
@@ -115,7 +116,8 @@ python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_initiali
 
 Build Release Compiler and Tasks first. Compiler-backed controls execute real init,
 MCP primer reads, strict SDK compilation, and all 11 held-out tests for a **temporary
-current-syntax copy** of `N1-001-string-utils`. They also compare the absent-flag
+copy** of `N1-001-string-utils` carrying its 0.30 mirror sources; the initialized legs
+use `--syntax 0.30` (see below). They also compare the absent-flag
 runner with integration base `89f298e99`. Original pair/canary bytes are never
 rewritten. Null-agent controls are plumbing, not agent outcomes, token-savings
 measurements, or release-gate evidence; no model/budget/publication decision is added.
@@ -154,7 +156,8 @@ CLI image SHA-256/version, rendered project, build output, and compiler build
 state. Explicit-selection preflight and run results carry `armCanaryInput`;
 each run retains the archive. Without these flags, original canary bytes,
 diagnostic classification, prompts, workspace inputs, and result schema stay
-unchanged, including the current compiler's rejection of historical source IDs.
+unchanged, including the current compiler's rejection of the retired syntax
+(`Calor0006`).
 
 The ordinary current known-effect fixture keeps the original forbidden console
 write: `Calor0410` is an error under both current policies. The separate
@@ -166,6 +169,134 @@ plumbing, not an agent outcome, token-savings measurement, or historical replay.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_harness_capture.py -v
+```
+
+### Opt-in 0.30 syntax inputs (`--syntax 0.30`, #1766)
+
+The pairs' Calor starters and references, and both historical canaries, use the
+retired section-tag syntax. A 0.30 compiler rejects them with `Calor0006`
+(retired syntax), so on a 0.30 product the default Calor arm stops at its arm
+canary before any agent runs. `--syntax 0.30` on `run-pair.sh`, `run-epoch.sh`
+and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option every input,
+prompt and result field is byte-identical to before; no existing file under
+`pairs/` or `epochs/`, and neither historical canary, changes.
+
+| Input | Default | `--syntax 0.30` |
+|-------|---------|-----------------|
+| Calor starter | `pairs/<P>/calor/` | `tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/<P>/calor/` (the 0.30 mirror) |
+| Null-agent Calor reference | `pairs/<P>/reference/calor/` | the mirror's `reference/calor/` |
+| Strict arm canary | `templates/calor-arm/permissive-canary.calr` | `templates/calor-arm/active-syntax-canary.calr.txt` |
+| Initialized-arm canary | the inline historical canary | the same 0.30 canary |
+| Spec (**both** arms) | `pairs/<P>/spec.md` | `active-syntax/pairs/<P>/spec.md` if present, else the pair's spec |
+| Calor test/smoke shims | `pairs/<P>/{tests,smoke}/shims/*.calor.cs` | `active-syntax/pairs/<P>/…` if present, else the pair's |
+| `pair.json`, tests, smoke, probe tests, C# starter/reference | pair | pair (unchanged) |
+
+Only `W5A-003-config-echo` needs a 0.30 spec: its line 14 quotes the effect row
+`§E{fs:r}`, which the copy spells `! fs:r`. Both arms get that same copy. No
+shim override exists: the 25 mirrored pairs keep their module namespaces, so the
+pairs' shims bind unchanged (the null epoch below builds and runs every held-out
+and smoke suite through them).
+
+`harness-capture.py active-syntax <pair-dir> <arms-key> <arm> 0.30` resolves and
+admits the inputs. It refuses (exit 3) any syntax but 0.30; an arms key other than
+the ordinary `calor`/`csharp`; a pair directory whose name differs from its id;
+registered, frozen or seeded pairs (all six `W-00N-*` pairs); control-arm or
+fixture-overriding entries; a non-strict Calor config; and a missing, empty or
+symlinked mirror. `run-pair.sh` refuses `--syntax` combined with `--arm-canary`,
+the redesigned `calor-permissive`/`calor-strict` policy arms or PP-W gateway
+bindings (exit 2). All refusals happen before any build or output directory.
+Each `result.json` (and `--canary-only` output) records `activeSyntax`: the
+resolved paths and SHA-256 of the starter, reference, spec and canary.
+
+The 0.30 canary (SHA-256 `4d897f7a9d08abb9d96526c948bb581261cd0c4b2aa87dc2593accd914b586aa`):
+
+```calor-fragment
+module ArmCanary
+  func Run public (Func<int>:callback ! unknown) → int
+    !
+    return callback()
+  func Say public () → void
+    ! cw
+    Console.WriteLine("resolved")
+```
+
+`Run` is declared pure (`!`) but invokes a callback whose effect row is
+`! unknown`. Strict mode makes that `Calor0410` an error; permissive mode only
+warns, so a permissive or wrong product fails the canary. `Say` must resolve
+`Console.WriteLine` to `cw`. If the build reports `Calor0411` (unknown external
+call), the selected .NET SDK is outside the effect manifests' range and the run
+is refused. The issue's suggested candidate (a pure `Quiet` function calling
+`Console.WriteLine`) does not tell the policies apart: a known forbidden effect is
+an error under both, so it was not used.
+
+**SDK note.** Workspaces live under `${TMPDIR:-/tmp}`, outside the repository's
+`global.json`. On a machine whose default SDK is .NET 11, BCL calls resolve as
+unknown and the canary refuses with `Calor0411`. Pin .NET 10 by giving the runs a
+`TMPDIR` that holds a copy of `global.json`:
+
+```bash
+mkdir -p /tmp/p0-run && cp global.json /tmp/p0-run/ && export TMPDIR=/tmp/p0-run
+```
+
+Zero-provider validation (25 pairs × 2 arms, null agent; about 25 minutes):
+
+```bash
+bash bench/phase0-agent-native/run-epoch.sh --epoch active-syntax-030-null --null-agent \
+  --syntax 0.30 --arms "calor csharp" --pairs "N1-001 N1-002 N1-003 N1-005 W1-001 W1-002 \
+  W1-003 W2-001 W2-002 W2-003 W2-004 W2-005 W3-001 W3-002 W3-003 W3-004 W5A-001 W5A-002 \
+  W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003"
+bash bench/phase0-agent-native/check-probe-pair.sh --syntax 0.30 bench/phase0-agent-native/pairs/W5*
+```
+
+`epochs/active-syntax-030-null/` keeps that epoch's `pins.json` and `rollup.json`.
+A null epoch is plumbing evidence only: the reference solution is copied in, so
+it measures no agent outcome or token cost.
+
+`check-probe-pair.sh` also had two pre-existing faults, fixed for both modes. It
+left the template's `__CALOR_PERMISSIVE_EFFECTS__` placeholder unsubstituted, and
+it looked for `error Calor0410`, a format the current CLI no longer prints (it
+prints `<file>:<line>:<col> Calor0410 <message>`). The W5-B starter check now also
+fails on a nonzero compiler exit, not only on the word "error".
+
+### Declarative arm list (`run-epoch.sh --arm-list`, #1766)
+
+`--arm-list <file>` replaces `--arms` with a JSON array. Each entry is a label plus
+that arm's `run-pair.sh` options:
+
+```json
+[
+  {"label": "calor-030", "arm": "calor", "syntax": "0.30"},
+  {"label": "calor-030-init", "arm": "calor", "syntax": "0.30", "initializedWorkspace": true},
+  {"label": "csharp-030", "arm": "csharp", "syntax": "0.30"}
+]
+```
+
+- `label` (unique, `[A-Za-z0-9][A-Za-z0-9._+-]*`) and `arm` (`calor` or `csharp`)
+  are required. The optional keys are `armLabel`, `exemplar`, `armRepoRoot`,
+  `calorDll`, `syntax` (`0.30`) and `initializedWorkspace` (a boolean; only for a
+  `calor` entry without `armLabel`). Any other key is refused.
+- Runs are interleaved: for each pair and each run *k*, every entry runs once, in
+  list order, with `--runs 1 --run-offset k-1`, into
+  `epochs/<id>/arms/<label>/<pair>/run-<k>/`. Model drift or machine load therefore
+  hits every arm alike.
+- `pins.json` lists every entry, with the SHA-256 of any exemplar or Calor DLL it
+  selects. It is written as `pins.pending.json` and renamed after the last run,
+  because `run-pair.sh` refuses an initialized workspace inside a pinned epoch.
+- `rollup.json` groups results by entry label.
+- The list must be valid. `--arms` or `--syntax` given with a list, a missing
+  exemplar file, `--runs` below 1 or an existing epoch directory all exit 2
+  before any run.
+- Every entry that selects a syntax is preflighted for every pair: a pair
+  without 0.30 inputs (for example `W-001`) exits 3, naming each refused pair and
+  arm, before the epoch directory is created. The same preflight covers
+  `run-epoch.sh --syntax 0.30`.
+
+Without `--arm-list` the epoch runs exactly as before. `CALOR_P0_RUN_PAIR` and
+`CALOR_P0_EPOCHS_DIR` replace the `run-pair.sh` path and the `epochs/` root for
+product-free tests; `pins.json` records them when set.
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
 ```
 
 ### Per-run capture (v0.16 W1 — roadmap §3.1, gate 8, #1094)
