@@ -884,7 +884,7 @@
         "linq query"
       ],
       "calorSyntax": "System.Linq.Enumerable.Where(collection, predicate)",
-      "description": "Calor accepts Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> in an empty effect row, including under strict checking. The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. The Positive example is an eager alternative: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.",
+      "description": "Calor accepts Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> in an empty effect row, including under strict checking. The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. Default to a loop for transformations and queries: it measured fewer tokens. The Positive example is eager: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.",
       "programs": [
         "complete_linq"
       ],
