@@ -64,6 +64,11 @@ jobs:
       - name: Test Calor-first guard behavior
         run: bash scripts/check-calor-first-diff-tests.sh
 
+      - name: Check tracked Calor dialects and legacy classifications
+        run: |
+          python3 scripts/test_check_legacy_dialects.py
+          python3 scripts/check_legacy_dialects.py
+
       # §2.2 dogfood utility: its source must stay Calor-only and its generated
       # C# must stay untracked. Cheap and dependency-free, so it sits in the
       # guard job rather than waiting on a build.

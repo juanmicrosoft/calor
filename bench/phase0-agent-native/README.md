@@ -22,6 +22,41 @@ pairs/W-00N-<slug>/      PP-W-rows pairs (roadmap v0.16 §4.1) — see the carve
 epochs/<epoch-id>/       Per-epoch pins.json + raw results (created by runs, never edited)
 ```
 
+## Legacy Calor input inventory
+
+The [registry](../../tests/TestData/ActiveSyntax/inputs.json) distinguishes historical
+inputs from files to use with the current compiler. Keep listed files byte-identical:
+they are **not syntax examples**. Where a copy exists, its path is
+`tests/TestData/ActiveSyntax/<original repository path>`.
+
+| Group (repository-relative; `bench/…` means `bench/phase0-agent-native/`) | Pre-0.30 files | Current copy | Class |
+|---|---:|:---:|---|
+| `bench/…/epochs/`: `e1-rows-parity-001` (40), `guarantees-probe-001` (90), `w5-parity-001` and `w5-parity-002` (40 each) | 210 | yes | `frozen-evidence` |
+| `bench/…/epochs/`: `w-rows-dry-001` (36), `w-rows-dry-002` (18) | 54 | no | `frozen-evidence` |
+| `bench/…/latency/` | 106 | yes | `retained-original` |
+| `bench/…/pairs/`: 25 two-arm pairs | 50 | yes | `legacy-arm-input` |
+| `bench/…/pairs/W-00*`: six PP-W-rows pairs | 52 | no | `pending-1648` |
+| `bench/…/fixtures/d-s1.5/` | 24 | yes | `retained-original` |
+| `bench/…/templates/calor-arm/permissive-canary.calr` | 1 | no | `legacy-arm-input` |
+| `tests/TestData/Benchmarks/` | 226 | yes | `retained-original` |
+| `tests/TestData/EditScripts/` | 60 | yes | `retained-original` |
+| `tests/Calor.Conversion.Tests/Snapshots/` | 48 | yes | `retained-original` |
+| `docs/design/spikes/effect-rows/` | 15 | yes | `frozen-evidence` |
+| `benchmarks/` | 7 | yes | `retained-original` |
+
+Inventory on `d40e88b82`: 853 of 1,823 tracked `.calr` files contain retired markers;
+746 have a registered copy and 107 do not. `originalPaths` also contains 21
+marker-free originals (11 samples and 10 self-tests); they are not historical
+syntax merely because they have copies. The check does not scan `.calr.inc`.
+The 52 `pending-1648` inputs keep that class until #1648 records their disposition.
+
+Run `python3 scripts/check_legacy_dialects.py` from the repository root.
+`legacyDialects[].originalPrefix` selects only paths explicitly named in
+`originalPaths`, not every file in the directory. Groups without copies list
+exact `paths`. Both forms specify a `dialect`, a `class` and a one-line
+`reason`. A `pre-0.30` entry must contain a retired marker; a future frozen
+`0.30` entry must not.
+
 ## Construction rules (from the gates doc — enforced, not aspirational)
 
 1. **Spec first.** `spec.md` and `tests/` are written before either fixture. Fixtures are authored independently, idiomatically per language, from the spec alone.
