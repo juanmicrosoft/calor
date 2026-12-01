@@ -156,12 +156,12 @@ def prerequisite_refusal(error, compiler, detail):
             r"inaccessible\. Image is too small\.(?: Image is too small\.)? \[[^\n]*LogicVerifier\.csproj\]"
         )
         lines = [line.strip() for line in payload.splitlines() if line.strip()]
-        warnings = int(any(re.fullmatch(bad_image, line) for line in lines))
-        if not any(re.fullmatch(diagnostic, line) for line in lines) or any(
-            not (re.fullmatch(diagnostic, line) or re.fullmatch(bad_image, line) or re.fullmatch(
-                rf"Build FAILED\.|{warnings} Warning\(s\)|22 Error\(s\)|Time Elapsed \d{{2}}:\d{{2}}:\d{{2}}\.\d+", line))
-            for line in lines
-        ):
+        errors = {line for line in lines if re.fullmatch(diagnostic, line)}
+        warnings = {line for line in lines if re.fullmatch(bad_image, line)}
+        summary = {"Build FAILED.", f"{len(warnings)} Warning(s)", f"{len(errors)} Error(s)"}
+        if (not errors or any(lines.count(line) != 1 for line in summary)
+                or any(not re.fullmatch(r"Time Elapsed \d{2}:\d{2}:\d{2}\.\d+", line)
+                       for line in set(lines) - errors - warnings - summary)):
             raise error
     else:
         raise error
@@ -266,13 +266,7 @@ class LogicVerifierTests(unittest.TestCase):
                 passed = True
             except RuntimeError as error:
                 passed = False
-                # With unbuffered Python the wrapper's stdout identity precedes
-                # its stderr failure. Keep the identity for the same exact check.
-                header = "Verifier command exited 1:\n"
-                identity_line = f"Selected compiler: {compiler}\n"
-                if str(error).startswith(header + identity_line + "Verification failed: "):
-                    failure = str(error).removeprefix(header + identity_line)
-                    error = RuntimeError(header + failure + ("" if failure.endswith("\n") else "\n") + identity_line)
+                error = ENGINE.ordered_failure(error, f"Selected compiler: {compiler}")
                 if declared == 0.001 and str(error) == (
                     "Verifier command exited 1:\nVerification failed: Verifier timeout: overall deadline expired.\n"
                 ) and time.monotonic() - started >= declared:

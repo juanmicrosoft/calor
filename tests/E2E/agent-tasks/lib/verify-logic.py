@@ -27,6 +27,17 @@ ADVANCED_INFRASTRUCTURE = re.compile(
 )
 
 
+def ordered_failure(error, identity):
+    # Unbuffered stdout puts the wrapper's identity before its stderr diagnostic.
+    # Preserve the line for the same exact identity and duplicate checks.
+    header = "Verifier command exited 1:\n"
+    identity_line = identity + "\n"
+    if str(error).startswith(header + identity_line + "Verification failed: "):
+        failure = str(error).removeprefix(header + identity_line)
+        return RuntimeError(header + failure + ("" if failure.endswith("\n") else "\n") + identity_line)
+    return error
+
+
 def check_advanced_success(output, identity=None):
     identities = [line for line in output.splitlines()
                   if re.search(r"Selected\s+compiler\b", line, re.IGNORECASE)]

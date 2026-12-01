@@ -644,14 +644,15 @@ The four `advanced-001`..`advanced-004` tasks live under
 `MathUtils.calr` functions, not GitHub integrations. Their shell entrypoints
 select `advanced001`..`advanced004` in the shared native/CLR verifier.
 The task JSON and `advanced-calor-project` fixture are not rewritten.
-Current controls independently author canonical programs, including equivalent
-Add/Negate/IsEven scaffold declarations. Archived controls retain their original
-legacy programs and the existing archived-parser syntax adapter. The current
+Current controls append native functions to the task's actual `MathUtils.calr`.
+Their boundary rows are explicit and entry conditions are parameter refinements.
+The four opaque-target controls use validated C# conversion. The old arm loads
+the original generator, syntax adapter and fixture bytes from
+`7aa0180fc52176a83868d93acaf769d2c39e0629`. The current
 candidate entrypoints never translate section markers, prefix expressions, or
-retired scalar type names. Native and archived matrices must retain identical
-category/profile/positive-or-negative sequences; canonical semantic negatives
-also require their actual proof, behavior, or supplying-path diagnostic, not just
-any compilation failure.
+retired scalar type names. `--archived` compares all 108 category, profile and
+verdict entries in order before running 63 on each compiler. Current refusals
+must produce the expected diagnostic, not just a nonzero exit.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-advanced-math-verifiers.py
@@ -672,7 +673,7 @@ read is refused before an unrelated return-type error masks it. This policy
 model neither emits an assembly nor executes candidate code. Unresolved lookalikes
 and property names inside strings are not property-policy evidence. Ordinary
 compilation failures remain compilation failures, with no native admission credit;
-every accepted candidate still requires actual Debug compilation and execution.
+every accepted candidate still compiles and executes with Debug contracts.
 
 The full current and archived matrix commands verify the checkout's complete Z3
 assets against its own committed manifest, restore locked compiler dependencies from the local

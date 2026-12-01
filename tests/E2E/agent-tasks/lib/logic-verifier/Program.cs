@@ -607,6 +607,13 @@ static void VerifyAdvancedMath(string profile, string path)
             {
                 entryRejections++;
             }
+            catch (TargetInvocationException error) when (error.InnerException is ArgumentOutOfRangeException { ParamName: { } param } guard
+                && guard.TargetSite == Target(original)
+                && function.Parameters.Any(parameter => parameter.Name == param && parameter.InlineRefinement != null)
+                && guard.Message.StartsWith($"Violation of inline refinement for parameter '{param}'", StringComparison.Ordinal))
+            {
+                entryRejections++;
+            }
         }
         var nativeNodes = LambdaNodes(parsed).ToArray();
         var nestedLines = nativeNodes.OfType<ConditionalExpressionNode>()

@@ -366,6 +366,19 @@ class LogicAdmissionPolicyTests(unittest.TestCase):
         self.assertEqual(control.counts["prerequisite"], 2)
         self.assertEqual(control.counts["finite"], 0)
 
+    def test_bad_image_summary_matches_distinct_reference_errors(self):
+        diagnostic = ("Program.cs(5,13): error CS0234: The type or namespace name 'Compiler' does not exist "
+                      "in the namespace 'Calor' (are you missing an assembly reference?) [LogicVerifier.csproj]")
+        output = ("Verifier command exited 1:\nVerification failed: Verifier command exited 1:\n"
+                  f"{diagnostic}\nBuild FAILED.\n{diagnostic}\n0 Warning(s)\n1 Error(s)\n")
+        with tempfile.TemporaryDirectory() as directory:
+            compiler = Path(directory) / "calor.dll"
+            compiler.write_bytes(b"not a compiler")
+            self.assertEqual(DRIVER.prerequisite_refusal(RuntimeError(output), compiler, "Verifier command exited"), output)
+            for other in (output.replace("1 Error(s)", "22 Error(s)"), output + "error CS1002: ; expected\n"):
+                with self.assertRaises(RuntimeError):
+                    DRIVER.prerequisite_refusal(RuntimeError(other), compiler, "Verifier command exited")
+
     def test_original_short_budget_is_a_separate_timeout(self):
         control = self.control()
         control.verify("Max", DRIVER.source("Max"), False,
