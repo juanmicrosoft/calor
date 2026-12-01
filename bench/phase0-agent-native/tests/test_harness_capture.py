@@ -959,7 +959,8 @@ class ExplicitCanarySelection(unittest.TestCase):
         original = Path(CANARY).read_bytes()
         result, _ = self.invoke(selected=False)
         self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertIn("error Calor0100", result.stderr)
+        # The original canary is retired syntax; the active product rejects it outright.
+        self.assertIn("error Calor0006", result.stderr)
         self.assertEqual(Path(CANARY).read_bytes(), original)
 
     def test_missing_mismatched_symlink_and_invalid_pins_are_rejected(self):
