@@ -2,6 +2,21 @@
 
 End-to-end tests verifying Calor compilation and generated C# correctness.
 
+**The agent refactoring benchmark is after-only:** it reports task pass/fail
+counts for this checkout's Calor and C# arms, not a result for the pre-0.30
+Calor arm. Its results are excluded from language-advantage claims. Those
+claims require tasks written from a language-neutral specification, one
+verifier for both arms and an analysis registered before the run. The report
+control, `python3 tests/E2E/agent-tasks/test-refactoring-report.py`, does not
+invoke an agent.
+
+Neither arm uses a source-text count of functions, effects or contracts to
+score these refactoring tasks. The separate C# fixture check still counts
+contract comments (`Requires`, `Ensures`, `Precondition`, `Postcondition`,
+`Contract`), XML `requires`/`ensures` tags, contract attributes, and
+`Debug.Assert`/`Trace.Assert`. That check describes fixtures, not task outcomes;
+there is no corresponding Calor structural score.
+
 The ten paired scenarios are also embedded in `calor self-test`. Canonical
 inputs and goldens live in `scenarios/`; synchronize embedded copies explicitly
 with `python3 scripts/sync-self-test-resources.py` and check parity with
