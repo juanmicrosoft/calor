@@ -67,6 +67,8 @@ case "$EDIT_MECHANISM" in raw|mcp-file|mcp-node) ;; *) echo "--edit-mechanism mu
 [[ "$RUNS" =~ ^[1-9][0-9]*$ ]] || { echo "--runs must be a positive integer" >&2; exit 2; }
 
 OUT="$EPOCHS_DIR/$EPOCH"
+# Measured before this epoch writes anything, so its own output is not counted.
+SUITE_DIRTY="$(git -C "$REPO_ROOT" status --porcelain "$SCRIPT_DIR" | wc -l | tr -d ' ')"
 OVERRIDES_JSON="$(jq -n --arg rp "${CALOR_P0_RUN_PAIR:-}" --arg ed "${CALOR_P0_EPOCHS_DIR:-}" \
     '{} + (if $rp != "" then {runPairOverride: $rp} else {} end)
         + (if $ed != "" then {epochsDirOverride: $ed} else {} end)')"
@@ -75,7 +77,7 @@ OVERRIDES_JSON="$(jq -n --arg rp "${CALOR_P0_RUN_PAIR:-}" --arg ed "${CALOR_P0_E
 write_pins() {
 jq -n \
     --arg compiler_commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
-    --arg suite_dirty "$(git -C "$REPO_ROOT" status --porcelain "$SCRIPT_DIR" | wc -l | tr -d ' ')" \
+    --arg suite_dirty "$SUITE_DIRTY" \
     --arg agent_version "$(claude --version 2>/dev/null || echo unavailable)" \
     --arg model "${CLAUDE_MODEL:-default}" \
     --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \

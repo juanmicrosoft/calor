@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BENCH = os.path.dirname(HERE)
@@ -477,6 +478,25 @@ class RunEpochArmListTests(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("requires a new epoch directory", r.stderr)
         self.assertEqual(self.invocations(), [])
+
+    def test_suite_dirty_count_excludes_the_epochs_own_pins(self):
+        self.epochs = os.path.join(HERE, ".p1766-epochs-" + uuid.uuid4().hex)
+        os.mkdir(self.epochs)
+        self.addCleanup(shutil.rmtree, self.epochs)
+
+        def dirty():
+            status = subprocess.run(["git", "-C", BENCH, "status", "--porcelain", BENCH],
+                                    capture_output=True, text=True, check=True).stdout
+            return len(status.splitlines())
+
+        for name, args in (("list", ["--arm-list", self.write_list([{"label": "A", "arm": "calor"}])]),
+                           ("plain", ["--arms", "calor"])):
+            with self.subTest(name=name):
+                before = dirty()
+                r = self.run_epoch("--epoch", name, *args, "--null-agent", "--pairs", "N1-001")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                pins = json.loads(Path(self.epochs, name, "pins.json").read_text(encoding="utf-8"))
+                self.assertEqual(pins["suiteDirtyFiles"], before)
 
     def test_pairs_without_030_inputs_are_refused_before_any_run(self):
         entries = [{"label": "A", "arm": "calor"}, {"label": "B", "arm": "calor", "syntax": "0.30"}]
