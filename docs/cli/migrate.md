@@ -362,6 +362,22 @@ does not replace or relax its build, test, native-conversion or coverage gates.
 The source-directory measurement does not establish that a migration builds.
 Since 0.30 one failed file no longer blocks the others from being written.
 
+**Use `.github/workflows/corpus-report.yml` for project-mode native counts.**
+It runs nightly on `main` or by manual dispatch on a repository branch. It
+restores copies of the three pinned library projects, migrates each `.csproj`,
+and builds the written output first with effect enforcement off and then at
+its default. Both builds keep the project's own nullable and warning settings.
+Neither build status is a count of verified files. Subject tests are not run.
+
+A written file with no losses is native, even if its round trip is unverified.
+A `whole-file-preservation` loss takes precedence over other losses; remaining
+written files with losses are partly preserved. Unwritten inputs stay in the
+denominator. The `project-mode-corpus-reports` artifact retains per-project
+JSON, raw reports, logs and written `.calr` files for 90 days. The summary
+compares measured rows with the nullable-fix baseline; the counts are not
+floors. The separate directory-mode PR check still requires every discovered
+input to be written.
+
 ### Markdown Report
 
 ```bash

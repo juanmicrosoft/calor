@@ -81,6 +81,7 @@ jobs:
           python3 scripts/check_trx.py --self-test
           python3 scripts/test_roundtrip_baselines.py
           python3 scripts/test_default_migrate_report.py
+          python3 scripts/test_corpus_report.py
 
       # #1545, EXC-RELEASE-GAPS-A-YAML: the release-credential check decides on parsed YAML. Its
       # parser is hash-pinned and installed into its own environment; a missing parser fails it.
