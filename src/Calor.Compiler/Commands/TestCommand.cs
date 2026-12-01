@@ -430,7 +430,7 @@ public static class TestCommand
         return files;
     }
 
-    private static string WriteTestProject(string projectDir, List<(string SourcePath, string TargetName)> testFiles)
+    internal static string WriteTestProject(string projectDir, List<(string SourcePath, string TargetName)> testFiles)
     {
         Directory.CreateDirectory(projectDir);
         foreach (var (sourcePath, targetName) in testFiles)
@@ -441,11 +441,11 @@ public static class TestCommand
         // Package versions match the phase0 benchmark harness pins
         // (bench/phase0-agent-native/run-pair.sh) so both execution paths
         // resolve identical test-stack versions from the local NuGet cache.
-        const string csproj = """
+        var csproj = $"""
             <Project Sdk="Microsoft.NET.Sdk">
 
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>{ExecutionWorkspace.TargetFramework}</TargetFramework>
                 <ImplicitUsings>enable</ImplicitUsings>
                 <Nullable>enable</Nullable>
                 <IsPackable>false</IsPackable>

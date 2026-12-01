@@ -454,6 +454,7 @@ public static class ImportCommand
     /// <summary>Lower rank = preferred target framework.</summary>
     private static int TfmRank(string tfm) => tfm.ToLowerInvariant() switch
     {
+        "net11.0" when Environment.Version.Major == 11 => -1,
         "net10.0" => 0,
         "net9.0" => 1,
         "net8.0" => 2,
