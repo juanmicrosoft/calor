@@ -131,6 +131,9 @@ def iteration_metrics(journal, language, mapping, schema, directory):
         raise ValueError(f"unsupported or mixed schemas in one journal: {versions}")
     version = next(iter(versions), schema)
     edited = [r for r in journal if r["edited"]]
+    first_observation = {}
+    for row in journal:
+        first_observation.setdefault(row["src_tree_hash"], row)
     data["firstBuildPassed"] = bool(edited and edited[0]["exit"] == 0)
     failures, hits, fixes = [], Counter(), Counter(total=0, hasFix=0, safe=0)
     unknown, complete_codes, complete_compiler = set(), version == "loop-telemetry/3", True
@@ -166,8 +169,10 @@ def iteration_metrics(journal, language, mapping, schema, directory):
                 if not re.fullmatch(r"[a-zA-Z0-9_-]+", snapshot):
                     raise ValueError(f"{directory}: invalid source snapshot key")
                 log = directory / "build-logs" / (snapshot + ".txt")
-                built = (bool(re.search(r"(?m)^\s*Build succeeded\.\s*$", log.read_text(encoding="utf-8-sig")))
-                         if log.is_file() else row["heldout_pass"] > 0 or row["cmd"] == "build" and row["exit"] == 0)
+                built = row["heldout_pass"] > 0
+                if first_observation[snapshot] is row:
+                    built = (bool(re.search(r"(?m)^\s*Build succeeded\.\s*$", log.read_text(encoding="utf-8-sig")))
+                             if log.is_file() else built or row["cmd"] == "build" and row["exit"] == 0)
                 classes = ["logic"] if built else NA
             failure = {"iteration": i, "codes": sorted(errors), "classes": classes if complete else NA}
             if not complete:

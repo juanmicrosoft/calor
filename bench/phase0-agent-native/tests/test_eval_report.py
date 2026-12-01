@@ -151,6 +151,23 @@ class ArchiveReportTests(unittest.TestCase):
             report, _ = self.report(epoch)
             self.assertEqual(NA, report["arms"]["B"]["summary"]["firstBuildPassRate"])
 
+    def test_return_to_starter_does_not_reuse_its_successful_build_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            epoch = Path(temp) / "epoch"
+            shutil.copytree(FIXTURE / "epoch", epoch)
+            run = epoch / "Beta/B/run-1"
+            journal = run / "journal.jsonl"
+            starter, edited, _ = map(json.loads, journal.read_text().splitlines())
+            repeated = {**starter, "iteration": 2, "exit": 1}
+            starter.update(edited=False, iteration=None)
+            edited["iteration"] = 1
+            journal.write_text("\n".join(map(json.dumps, [starter, edited, repeated])))
+            (run / "build-logs").mkdir()
+            (run / "build-logs" / (starter["src_tree_hash"] + ".txt")).write_text("Build succeeded.\n")
+            report, _ = self.report(epoch)
+            failures = report["arms"]["B"]["pairs"]["Beta"]["runs"][0]["failedIterations"]
+            self.assertEqual(NA, failures[1]["classes"])
+
     def test_labelled_layout_and_invalid_slot_are_not_a_second_language_or_measurement(self):
         with tempfile.TemporaryDirectory() as temp:
             epoch = Path(temp) / "epoch"
