@@ -201,6 +201,36 @@ class ArchiveReportTests(unittest.TestCase):
             self.assertNotEqual(0, run.returncode)
             self.assertIn("reference differs from reviewed bytes", run.stderr)
 
+    def test_archived_reference_checks_every_logical_source_in_mixed_layout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            epoch = Path(temp) / "epoch"
+            shutil.copytree(FIXTURE / "epoch", epoch)
+            directory = epoch / "references/Alpha/csharp"
+            original = directory / "Probe.cs.txt"
+            extra = directory / "Nested/Probe.cs"
+            extra.parent.mkdir()
+            extra.write_text("class Other { string? Name; }\n")
+            run = invoke(epoch)
+            self.assertNotEqual(0, run.returncode)
+            self.assertIn("reference differs from reviewed bytes", run.stderr)
+
+            audit = epoch / "reference-audit.json"
+            reviewed = json.loads(audit.read_text())
+            hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest()
+                      for name, path in (("Probe.cs", original), ("Nested/Probe.cs", extra))}
+            entry = reviewed["pairs"]["Alpha"]
+            entry["digest"]["csharp"] = hashlib.sha256(
+                json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            entry["sites"]["csharp"]["null"].append("Nested/Probe.cs:1")
+            audit.write_text(json.dumps(reviewed))
+            report, _ = self.report(epoch)
+            self.assertEqual(2, report["referenceInventory"]["Alpha"]["csharp"]["null"])
+
+            shutil.copyfile(original, directory / "Probe.cs")
+            run = invoke(epoch)
+            self.assertNotEqual(0, run.returncode)
+            self.assertIn("duplicate archived reference source: Probe.cs", run.stderr)
+
     def test_invalid_slots_cannot_change_a_valid_pairs_reference_opportunities(self):
         pair = "N1-001-string-utils"
         ref = BENCH / "pairs" / pair / "reference/csharp/TextUtils.cs"

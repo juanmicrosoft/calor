@@ -9,11 +9,19 @@ HERE = Path(__file__).resolve().parent
 STRUCTURAL = ("null", "missing case", "resource leak")
 
 
-def sources(directory, suffix):
+def sources(directory, suffix, *, archived=False):
     files = sorted(directory.rglob("*" + suffix))
+    if archived:
+        files.extend(sorted(directory.rglob("*" + suffix + ".txt")))
     if not files:
         raise ValueError(f"{directory}: no {suffix} reference sources")
-    return {p.relative_to(directory).as_posix(): p.read_bytes() for p in files}
+    contents = {}
+    for path in files:
+        name = path.relative_to(directory).as_posix().removesuffix(".txt")
+        if name in contents:
+            raise ValueError(f"{directory}: duplicate archived reference source: {name}")
+        contents[name] = path.read_bytes()
+    return contents
 
 
 def digest(contents):
@@ -34,10 +42,7 @@ def inventory(epoch, rubric, read_json):
         for language, suffix in (("calor", ".calr"), ("csharp", ".cs")):
             if local.is_file():
                 directory = epoch / "references" / pair / language
-                # Fixture and archived copies may be text fixtures rather than
-                # inputs swept by repository-wide .calr corpus checks.
-                content = {p.removesuffix(".txt"): b for p, b in sources(directory, suffix + ".txt").items()} \
-                    if list(directory.rglob("*" + suffix + ".txt")) else sources(directory, suffix)
+                content = sources(directory, suffix, archived=True)
             else:
                 root = mirror if language == "calor" else HERE / "pairs"
                 content = sources(root / pair / "reference" / language, suffix)

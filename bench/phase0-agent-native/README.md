@@ -697,7 +697,10 @@ Do not silently reuse a review after a reference changes. An archived
 set. `reviewedClasses` names exactly the classes reviewed; an empty site list
 for one of those classes means zero. `sites.<language>.<class>` lists
 `filename:line` sites; `digest` hashes the compact sorted JSON map of
-relative source filename to SHA-256. New `--syntax 0.30` runs pin the selected
+relative source filename to SHA-256. Archived references include both ordinary
+`.calr`/`.cs` files and `.calr.txt`/`.cs.txt` fixtures. The report strips the
+fixture suffix and rejects two files with the same resulting relative path.
+New `--syntax 0.30` runs pin the selected
 C# reference as well as the Calor reference. This does not change the starter
 or expose the solution to the agent. Older archives without either a per-run
 pin or an archived reference audit keep `not available` for that arm/pair;
