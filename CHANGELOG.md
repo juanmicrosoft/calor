@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- You can use the `calor` tool and build a `Calor.Sdk` project on a machine with only the .NET 11 SDK. Both packages are still built with .NET 10. The tool uses .NET 10 when both runtimes are installed; `calor run`, `test`, and `check` target the runtime the tool is using. This does not add C# 15 converter support.
+
 ## [0.30.0] - 2026-11-21
 
 Calor 0.30 has one way to write each thing. The `§` section markers are gone: code is
