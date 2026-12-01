@@ -448,7 +448,12 @@ def main():
             return
         if sys.argv[1:] == ["--carrier-patterns"]:
             patterns = load("carrier_pattern_controls", HERE / "test-carrier-pattern-verifiers.py")
-            patterns.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "1620337ff246239b16024c09641e6d90b00584dc",
+                                         "test-carrier-pattern-verifiers.py", dependencies=("lib/verify-logic.py",))
+            archived_cases = [(profile, category, original.historical(text), ok)
+                              for profile, category, text, ok in patterns.representatives(original.controls)]
+            patterns.run_compatibility(old, current, deadline, archived_cases,
+                                       original.historical(original.source("pm004")), original.REJECTIONS)
             return
         if sys.argv[1:] == ["--lambdas-delegates"]:
             lambdas = load("lambda_controls", HERE / "test-lambda-verifiers.py")

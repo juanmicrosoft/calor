@@ -36,7 +36,7 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. The enum,
 basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
-collection, carrier and both control-flow replays use their original generators in Git for the old arm,
+collection, carrier, carrier-pattern and both control-flow replays use their original generators in Git for the old arm,
 not translations of current programs. Their sections below give the commands,
 input counts and limits. Keep these compatibility checks separate from the
 after-only benchmark. To check native
@@ -2553,14 +2553,15 @@ bare property payload capture (bind `Value` to `v`, then return `v` from the arm
 `Calor0200 Undefined variable 'v'`. These prerequisites use the supported native
 forms; no retired carrier grammar or built-in carrier runtime is restored.
 
-The canonical-current bridge renders only these disposable controls into
-word/infix syntax, using the explicitly selected checkout's lexer declaration.
-Unknown or mixed source grammars fail. The archived arm retains its original
-sigils and historical IDs; the mandatory final historical input is also unchanged.
-Current rejection must report source-ID removal or the exact `Calor0006` retired
-module-marker diagnostic, never merely a compilation failure. Canonical controls
-retain all 71 categories and expectations, including distinct property and typed
-patterns. Native `Type binding` and `Type { Member: pattern } binding` now
+The current generator writes native programs directly. The old-release dispatcher
+loads generator `1620337ff` and its historical adapter from Git; neither arm
+translates the other. The 48 historical source texts and the final incompatible
+original are unchanged. The latter must report the original `Calor0006` retired
+module-marker diagnostic. Both arms require the same sequence of profiles,
+categories and verdicts. The false-entry-condition control requires a
+precondition failure on v0.29 and an inline-refinement violation on current.
+The opaque negative uses output from `calor convert --validate`.
+Native `Type binding` and `Type { Member: pattern } binding`
 retain their tested types, captures and member predicates in the AST and emitted
 C#. Both required pattern forms pass the actual selected-root Option and Result
 profiles, including their complete independent case and counterfactual sets.
@@ -2583,7 +2584,7 @@ do not depend on support for the separately required typed/property syntax.
 Carrier reflection follows native declaration namespaces, not the compilation-unit
 label. The trace helper honors emitted file-scoped namespaces. Global-namespace
 functions and qualified `System.Int32`/`System.String` signatures retain exact CLR
-checks. The verifier bridge does not modify any other profile; the separate native
+checks. The separate native
 pattern prerequisite adds native parsing and type-pattern source emission,
 matched-input/member propagation through patterns, and declaration-backed
 generic member typing.
@@ -2624,12 +2625,10 @@ rejection of indented or mixed-prefix extra identities. Explicit prerequisite
 and timeout guards require their exact single declared refusal, not a matching
 substring amid other failures.
 
-The child's complete 71-current/97-strict results precede this final admission
-hardening. Its guard-only follow-up passed five targeted tests with isolated
-synthetic counters and one real positive per profile. Parent integration passed
-the same five guard tests with zero behavioral entrypoints; complete integrated
-current/strict matrices and preservation remain pending. No acceptance credit
-comes from the earlier weaker guard or these synthetic tests.
+Generator tests keep the required typed, property and guarded shapes distinct.
+The scheduler tests check the source selected for each arm, propagate worker
+failure and reject changed selections and expired deadlines. These checks use
+isolated counters and add no behavioral entrypoint credit.
 
 The additive `--carrier-patterns` mode executes **97 actual entrypoints**
 (**48 accepted, 49 rejected**). All positive forms run for both signatures;
