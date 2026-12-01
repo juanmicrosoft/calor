@@ -440,7 +440,9 @@ def main():
             return
         if sys.argv[1:] == ["--async-functions"]:
             asynchronous = load("async_controls", HERE / "test-async-verifiers.py")
-            asynchronous.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "ea4dedcee02b31bdceb24dcdd73665e4ddd7138c",
+                                         "test-async-verifiers.py")
+            asynchronous.run_compatibility(old, current, deadline, original)
             return
         if sys.argv[1:] == ["--effects-system"]:
             effects = load("effects_controls", HERE / "test-effects-verifiers.py")

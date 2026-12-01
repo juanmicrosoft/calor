@@ -2735,12 +2735,12 @@ static void VerifyAsync(string profile, string path)
     }
     bool IntegerTaskOutput(string type)
     {
-        if (AttributeHelper.ExpandType(type) == AttributeHelper.ExpandType("i32"))
+        if (ScalarType(type) == "INT")
             return true;
         var generic = type.IndexOf('<');
         return generic > 0 && type.EndsWith('>')
             && type[..generic] is "Task" or "System.Threading.Tasks.Task"
-            && AttributeHelper.ExpandType(type[(generic + 1)..^1]) == AttributeHelper.ExpandType("i32");
+            && ScalarType(type[(generic + 1)..^1]) == "INT";
     }
     if (!signature || output == null || !IntegerTaskOutput(output.TypeName))
         throw new InvalidOperationException($"Wrong native public async signature for {name}.");
@@ -2753,9 +2753,13 @@ static void VerifyAsync(string profile, string path)
         throw new InvalidOperationException($"Calor compilation failed:\n{string.Join("\n", compilation.Diagnostics)}");
     var (originalAssembly, original) = CompileRuntime(compilation.GeneratedCode);
     var module = compilation.Ast;
+    var classNamespace = http ? parsed.Classes.Single(candidate => candidate.Name == "DataService").NamespaceIdentity
+        ?? module.NamespaceIdentity ?? module.Name : null;
+    var ownerName = http ? (string.IsNullOrEmpty(classNamespace) ? "DataService" : $"{classNamespace}.DataService")
+        : ScalarModuleTypeName(module, (FunctionNode)declaration);
     MethodInfo Method(Assembly assembly)
     {
-        var type = assembly.GetType(http ? $"{module.Name}.DataService" : $"{module.Name}.{module.Name}Module")
+        var type = assembly.GetType(ownerName)
             ?? throw new InvalidOperationException("Generated async type missing.");
         var method = type.GetMethod(name, BindingFlags.Public | (http ? BindingFlags.Instance : BindingFlags.Static),
             Type.EmptyTypes) ?? throw new InvalidOperationException("Generated exact CLR async signature missing.");
@@ -2772,7 +2776,7 @@ static void VerifyAsync(string profile, string path)
         throw new InvalidOperationException("Async mapping differs from independently compiled public emission.");
     var root = mapped.GetCompilationUnitRoot();
     var methodSyntax = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == (http ? "DataService" : module.Name + "Module"))
+        .Single(type => type.Identifier.ValueText == ownerName.Split('.').Last())
         .Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
     var container = (ClassDeclarationSyntax)methodSyntax.Parent!;
     if (container.Members.OfType<ConstructorDeclarationSyntax>().Any(constructor =>
@@ -2809,7 +2813,7 @@ static void VerifyAsync(string profile, string path)
             throw new InvalidOperationException("Ambiguous/missing native async expression mapping.");
         return matches[0];
     }
-    var calls = natives.Where(native => native.Expression is CallExpressionNode)
+    var calls = natives.Where(native => native.Expression is CallExpressionNode or ExpressionCallNode)
         .Select(native => Map(native.Expression, native.Statement)).OfType<InvocationExpressionSyntax>()
         .Where(call => semantic.GetSymbolInfo(call).Symbol is IMethodSymbol symbol
             && (http ? symbol.Name == "GetAsync" && HttpClientType(symbol.ContainingType)
@@ -2823,7 +2827,7 @@ static void VerifyAsync(string profile, string path)
         var helpers = parsed.Functions.Where(function => function.Name == helperName).ToArray();
         if (helpers.Length != 1 || helpers[0].Parameters.Count != 0 || helpers[0].TypeParameters.Count != 0
             || helpers[0].Output == null || !IntegerTaskOutput(helpers[0].Output!.TypeName)
-            || !helpers[0].IsAsync && AttributeHelper.ExpandType(helpers[0].Output!.TypeName) == AttributeHelper.ExpandType("i32")
+            || !helpers[0].IsAsync && ScalarType(helpers[0].Output!.TypeName) == "INT"
             || calls[0].ArgumentList.Arguments.Count != 0)
             throw new InvalidOperationException("Required native auxiliary Task<int> function missing/wrong.");
     }
@@ -3063,8 +3067,7 @@ static void VerifyAsync(string profile, string path)
             if (before == witness.Await)
                 replacement = replacement.WithAdditionalAnnotations(annotation);
             return replacement.WithTriviaFrom(before);
-        }).AddMembers(SyntaxFactory.ParseMemberDeclaration(httpProbeSource)
-            ?? throw new InvalidOperationException("Cannot parse real HTTP instrumentation."));
+        });
         var awaitSyntax = (AwaitExpressionSyntax)controlled.GetAnnotatedNodes(annotation).Single();
         ExpressionSyntax actualTask = awaitSyntax.Expression;
         if (actualTask is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ConfigureAwait" } } configured)
@@ -3075,8 +3078,8 @@ static void VerifyAsync(string profile, string path)
         var trackCalls = counter.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
             invocation.Expression.ToString() == "global::AsyncTaskProbe.Track").ToArray();
         counter = counter.ReplaceNodes(trackCalls, (_, rewritten) => rewritten.ArgumentList.Arguments[0].Expression);
-        var baselineAssembly = CompileRuntime(controlled.ToFullString()).Assembly;
-        var counterAssembly = CompileRuntime(counter.ToFullString()).Assembly;
+        var baselineAssembly = CompileRuntime(controlled.ToFullString(), probeSource: httpProbeSource).Assembly;
+        var counterAssembly = CompileRuntime(counter.ToFullString(), probeSource: httpProbeSource).Assembly;
         int Read(Type probe, string field) => (int)probe.GetField(field)!.GetValue(null)!;
         void Run(Assembly assembly, bool pending, bool faulted, int status, bool neutralized = false)
         {
@@ -3177,9 +3180,8 @@ static void VerifyAsync(string profile, string path)
         if (witnesses.Any(witness => witness.Task == before))
             replacement = SyntaxFactory.ParseExpression($"global::AsyncTaskProbe.Track({replacement})");
         return replacement.WithTriviaFrom(before);
-    }).AddMembers(SyntaxFactory.ParseMemberDeclaration(probeSource)
-        ?? throw new InvalidOperationException("Cannot parse async instrumentation."));
-    var probeAssembly = CompileRuntime(instrumented.ToFullString()).Assembly;
+    });
+    var probeAssembly = CompileRuntime(instrumented.ToFullString(), probeSource: probeSource).Assembly;
     var target = Method(probeAssembly);
     var probe = probeAssembly.GetType("AsyncTaskProbe") ?? throw new InvalidOperationException("Async probe missing.");
     object? instance = null;
@@ -3274,9 +3276,8 @@ static void VerifyAsync(string profile, string path)
             .Where(call => SyntaxFactory.AreEquivalent(call, calls[0])).ToArray();
         counterRoot = counterRoot.ReplaceNodes(mappedCall, (before, _) =>
             SyntaxFactory.ParseExpression(http ? "global::AsyncTaskProbe.NextHttp()" : "global::AsyncTaskProbe.NextInt()")
-                .WithTriviaFrom(before))
-            .AddMembers(SyntaxFactory.ParseMemberDeclaration(probeSource)!);
-        var counterAssembly = CompileRuntime(counterRoot.ToFullString()).Assembly;
+                .WithTriviaFrom(before));
+        var counterAssembly = CompileRuntime(counterRoot.ToFullString(), probeSource: probeSource).Assembly;
         var counter = Method(counterAssembly);
         var counterProbe = counterAssembly.GetType("AsyncTaskProbe")!;
         counterProbe.GetField("IntegerTask")!.SetValue(null, Task.FromResult(103));

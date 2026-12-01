@@ -2109,7 +2109,7 @@ The four `async-001..004` entrypoints use the same selected-root/configuration,
 native-only, bounded test engine as the prior profiles. They check the original
 task prompts, not additional behavior inferred from task titles. Parsed public
 native async declarations and independently compiled CLR `Task<int>` signatures
-with async state machines are both required. Native async `i32`/`int` outputs
+with async state machines are both required. Native async `int`/`System.Int32` outputs
 lower to `Task<int>`; explicit task outputs are also checked. DataService must
 be a public native class with a public instance async LoadAsync. Network-read
 rows on ProcessAsync/BackgroundProcessAsync and the network row on LoadAsync
@@ -2180,7 +2180,10 @@ mode requires exactly 139 selected actual controls: 69 per arm plus current
 rejection of an old-ID input. This bounded matrix retains every required behavior
 and adversarial category, plus all eight real-instance/readonly-field controls;
 redundant alias/signature permutations and supervision
-checks remain in the full current suite. It archives unchanged v0.29 commit
+checks remain in the full current suite. The dispatcher loads the original
+generator and its `historical_syntax` adapter at `ea4dedcee`. It compares
+the 69 ordered profiles and verdicts and retains every original required
+refusal. It archives unchanged v0.29 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that release's own native
 manifest, performs locked restore and builds its own compiler source. Only
 disposable old inputs receive old IDs and explicit native input/output syntax.
@@ -2209,8 +2212,13 @@ finite behavioral rejection.
 
 The integrated async callable-type repair accepts an explicitly typed
 Task<int> local initialized directly from a scalar-output native async function.
-The original current control retains its exact input and now requires native/CLR
-behavioral success instead of the former Calor0202 refusal. The 100/139 control
+The current control requires native/CLR behavioral success instead of the
+former Calor0202 refusal. The four accepted scalar-alias controls use
+`System.Int32` in a namespace distinct from the file label. The other
+canonical controls use the global namespace. The verifier resolves the
+declared CLR owner and recognizes a native receiver call to `HttpClient.GetAsync`.
+Its controlled task probe is a separate syntax tree, so a file-scoped
+namespace cannot change the probe's CLR identity. The 100/139 control
 counts and strict representatives are unchanged.
 On integrated parent `ea4dedcee`, all 100 current controls passed in 416.292
 seconds, followed by all 139 genuine archived old/current controls under the
