@@ -959,7 +959,8 @@ class ExplicitCanarySelection(unittest.TestCase):
         original = Path(CANARY).read_bytes()
         result, _ = self.invoke(selected=False)
         self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertIn("error Calor0100", result.stderr)
+        # The original canary is retired syntax; the active product rejects it outright.
+        self.assertIn("error Calor0006", result.stderr)
         self.assertEqual(Path(CANARY).read_bytes(), original)
 
     def test_missing_mismatched_symlink_and_invalid_pins_are_rejected(self):
@@ -1546,12 +1547,15 @@ class NullAgentEndToEnd(unittest.TestCase):
 
     def test_calor_arm_null_agent_run(self):
         with tempfile.TemporaryDirectory() as tmp:
+            # The runner builds outside the checkout; grade with the same SDK as the product.
+            shutil.copyfile(os.path.join(REPO, "global.json"), os.path.join(tmp, "global.json"))
             pair = os.path.join(tmp, "current-pair")
             shutil.copytree(N1_001, pair)
             use_current_pair_sources(pair)
             output = os.path.join(tmp, "out")
             out = run(["bash", RUN_PAIR, "--pair", pair, "--arm", "calor", "--null-agent",
-                       "--out", output] + selected_canary_args(), timeout=900)
+                       "--out", output] + selected_canary_args(), cwd=REPO,
+                      env=dict(os.environ, TMPDIR=tmp), timeout=900)
             self.assertEqual(out.returncode, 0, out.stderr[-3000:])
             rd = os.path.join(output, "N1-001-string-utils", "calor", "run-1")
             for f in ("transcript.jsonl", "agent-builds.jsonl", "calor-build-state.json", "result.json", "agent.json"):

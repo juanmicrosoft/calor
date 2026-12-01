@@ -1,0 +1,11 @@
+{
+  "compilerCommit": "431322c3112431060b891bbee81ba2247875da00",
+  "suiteDirtyFiles": 0,
+  "agentVersion": "2.1.326 (Claude Code)",
+  "modelPin": "default",
+  "startedAt": "2026-12-01T01:21:19Z",
+  "mode": "--null-agent",
+  "editMechanism": "raw",
+  "telemetrySchema": "loop-telemetry/2",
+  "syntax": "0.30"
+}
