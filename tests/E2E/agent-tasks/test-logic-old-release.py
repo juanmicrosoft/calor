@@ -225,7 +225,11 @@ def main():
             return
         if sys.argv[1:] == ["--strings"]:
             strings = load("string_controls", HERE / "test-string-verifiers.py")
-            strings.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "05a8a6d99b38cb5eacc3fa1b303fbc2bc4244eec",
+                                         "test-string-verifiers.py", dependencies=("test-contract-writing-verifiers.py",))
+            archived = [(profile, original.historical_syntax(text), ok, detail)
+                        for profile in original.TASKS for text, ok, detail in original.cases(profile)]
+            strings.run_compatibility(old, current, deadline, archived)
             return
         if sys.argv[1:] == ["--collections"]:
             collections = load("collection_controls", HERE / "test-collection-verifiers.py")

@@ -427,6 +427,8 @@ static string ScalarType(string type) => AttributeHelper.ExpandType(type) switch
 {
     "System.Int32" => "INT",
     "System.Boolean" => "BOOL",
+    "System.String" => "STRING",
+    "System.Char" => "CHAR",
     var expanded => expanded
 };
 
@@ -3578,16 +3580,17 @@ static void VerifyStrings(string profile, string path)
     var function = functions[0];
     var output = profile switch { "str001" => "i32", "str003" => "char", "str005" => "str", _ => "bool" };
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
-        || function.Output == null || AttributeHelper.ExpandType(function.Output.TypeName) != AttributeHelper.ExpandType(output)
+        || function.Output == null || ScalarType(function.Output.TypeName) != ScalarType(output)
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != AttributeHelper.ExpandType("str")
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "STRING"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public string signature for {name}.");
     CheckStringDomain(function, names, profile == "str003");
     var (assembly, original) = CompileRuntime(compilation.GeneratedCode);
+    var moduleType = ScalarModuleTypeName(module, function);
     MethodInfo Method(Assembly runtime)
     {
-        var type = runtime.GetType($"{module.Name}.{module.Name}Module")
+        var type = runtime.GetType(moduleType)
             ?? throw new InvalidOperationException("Generated string module type missing.");
         var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static, names.Select(_ => typeof(string)).ToArray())
             ?? throw new InvalidOperationException("Generated exact CLR string signature missing.");
@@ -3630,12 +3633,12 @@ static void VerifyStrings(string profile, string path)
     var mapped = CSharpSyntaxTree.ParseText(
         new CSharpEmitter(ContractMode.Off) { LineDirectiveFilePath = path }.Emit(module), options);
     var root = mapped.GetCompilationUnitRoot();
-    var methodSyntax = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module").Members.OfType<MethodDeclarationSyntax>()
-        .Single(method => method.Identifier.ValueText == name);
     var semanticCompilation = CSharpCompilation.Create("StringMapping", [
         CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble, options), mapped],
         GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    var owner = semanticCompilation.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("String mapping CLR owner missing.");
+    var methodSyntax = owner.Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
     var semantic = semanticCompilation.GetSemanticModel(mapped);
     var bindings = RecursiveAstWalker.EnumerateStatements(function.Body).OfType<BindStatementNode>()
         .GroupBy(binding => binding.Name).Where(group => group.Count() == 1)
@@ -3647,7 +3650,7 @@ static void VerifyStrings(string profile, string path)
             .Concat(statement is CallStatementNode ? [statement] : []))
         {
             if (native is not (StringOperationNode or CharOperationNode or StringBuilderOperationNode
-                or FieldAccessNode or ArrayAccessNode or CallExpressionNode or NewExpressionNode or CallStatementNode or ReferenceNode))
+                or FieldAccessNode or ArrayAccessNode or CallExpressionNode or ExpressionCallNode or NewExpressionNode or CallStatementNode or ReferenceNode))
                 continue;
             var emitted = SyntaxFactory.ParseExpression(native.Accept(new CSharpEmitter(ContractMode.Off)).TrimEnd(';'));
             var matches = methodSyntax.DescendantNodes().OfType<ExpressionSyntax>()
@@ -3666,6 +3669,8 @@ static void VerifyStrings(string profile, string path)
             }
             foreach (var expression in matches)
             {
+                if (expression.Parent is InvocationExpressionSyntax callee && callee.Expression == expression)
+                    continue;
                 var symbol = semantic.GetSymbolInfo(expression).Symbol;
                 var kind = symbol switch
                 {
@@ -3755,9 +3760,7 @@ static void VerifyStrings(string profile, string path)
                     ? SyntaxFactory.ParseExpression($"global::StringTaskProbe.Append({member.Expression}, {invocation.ArgumentList.Arguments})")
                     : SyntaxFactory.ParseExpression($"global::StringTaskProbe.Text({member.Expression})");
             });
-        instrumented = instrumented.AddMembers(SyntaxFactory.ParseMemberDeclaration(StringTaskProbe.Source)
-            ?? throw new InvalidOperationException("Cannot parse builder instrumentation."));
-        var probeAssembly = CompileRuntime(instrumented.ToFullString()).Assembly;
+        var probeAssembly = CompileRuntime(instrumented.ToFullString(), probeSource: StringTaskProbe.Source).Assembly;
         var probeMethod = Method(probeAssembly);
         var probeType = probeAssembly.GetType("StringTaskProbe")
             ?? throw new InvalidOperationException("Builder probe type missing.");
@@ -3851,6 +3854,8 @@ static void CheckStringDomain(FunctionNode function, string[] names, bool nonemp
         FieldAccessNode { FieldName: "Length", Target: ReferenceNode reference }
             when lengths.ContainsKey(reference.Name == "#" ? parameter ?? "" : reference.Name)
             => lengths[reference.Name == "#" ? parameter! : reference.Name],
+        FieldAccessNode { FieldName: "Length", Target: SelfRefNode }
+            when parameter != null => lengths[parameter],
         ReferenceNode reference when names.Any(name => reference.Name == name + ".Length")
             => lengths[reference.Name[..^7]],
         _ => throw new InvalidOperationException("Unmodeled string contract operand; no Unicode/nullability proof is inferred.")
@@ -5918,7 +5923,8 @@ static void VerifyEffects(string profile, string path)
     }
 }
 
-static (Assembly Assembly, SyntaxTree[] Trees) CompileRuntime(string generatedCode, bool warningsAsErrors = false)
+static (Assembly Assembly, SyntaxTree[] Trees) CompileRuntime(string generatedCode, bool warningsAsErrors = false,
+    string? probeSource = null)
 {
     var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
     SyntaxTree[] trees =
@@ -5926,6 +5932,8 @@ static (Assembly Assembly, SyntaxTree[] Trees) CompileRuntime(string generatedCo
         CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble, parseOptions),
         CSharpSyntaxTree.ParseText(generatedCode, parseOptions)
     ];
+    if (probeSource != null)
+        trees = [.. trees, CSharpSyntaxTree.ParseText(probeSource, parseOptions)];
     var runtime = CSharpCompilation.Create(
         "LogicTaskRuntime", trees, GeneratedCSharpCompiler.References,
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,

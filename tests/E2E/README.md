@@ -1273,7 +1273,9 @@ and builder method calls, not just one lexical spelling.
 
 The selected native/public AST and reflected public/static CLR method must
 have the exact names, parameter order, string parameters and int/bool/char/string
-return types. Debug public emission is independently compiled and compared
+return types. The file label does not determine the CLR owner: the verifier
+uses the selected function's namespace for both reflection and source mapping.
+An invocation is a witness; its method group is not. Debug public emission is independently compiled and compared
 against selected-public `#line` emission before mapping native witnesses.
 Length, contains, index-zero char access and pattern-`"@"` regex must contribute
 to returned outputs, through data or control dependence. Statement decisions,
@@ -1322,7 +1324,8 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --strings
 ```
 
 The current suite executes six tests and 135 real `verify.sh` controls. It
-checks success counts, equivalent native/BCL forms, exact native/CLR types,
+checks global, file-scoped and block namespaces, equivalent BCL overloads,
+CLR type aliases, exact native/CLR signatures,
 missing and narrowed contracts, builtin-dependent decisions, unused and
 output-independent builtins, dead/different builders, ambiguous mappings,
 counterfactual runtime errors, corrupt native
@@ -1332,7 +1335,11 @@ The additive strict `--strings` mode executes 137 actual old/current entrypoint
 controls: 68 against each arm and current rejection of an old-ID input. It uses
 the existing archive of `d82f3ae95175ecd09581c6922701706be72b0ca9`, its own
 native manifest verification, locked restore and unchanged compiler build.
-Only disposable old inputs receive source IDs and v0.29 parameter refinements.
+The old input generator and its parameter/ID adapter both come from
+`05a8a6d99b38cb5eacc3fa1b303fbc2bc4244eec`. No v0.29 input is derived from
+a current fixture. The runner compares the profile and expected verdict in
+order before executing the two arms. Within each arm at most two independent
+entrypoints run at a time.
 Both arms exercise genuine positives (including statement, conditional-expression
 and immutable-binding decisions), signature/contract failures and behaviorally
 correct unused-builtin/dead-builder decoys. The tautological `length(s) >= 0`
