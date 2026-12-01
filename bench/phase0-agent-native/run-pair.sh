@@ -203,6 +203,11 @@ CANARY_ONLY=0
 ARM_CANARY_FILE=""
 ARM_CANARY_SHA256=""
 ARM_CANARY_INPUT_JSON=""
+# --syntax 0.30 (#1766): opt-in active-syntax inputs for the Calor arm (starter,
+# null-agent reference and arm canary), resolved by harness-capture.py active-syntax.
+# Unset means every input is exactly what it was before the option existed.
+SYNTAX=""
+ACTIVE_SYNTAX_JSON=""
 INVOCATION_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
@@ -236,11 +241,15 @@ while [[ $# -gt 0 ]]; do
         --arm-repo-root) ARM_REPO_ROOT="$2"; shift 2 ;;
         --run-offset) RUN_OFFSET="$2"; shift 2 ;;
         --arm-label) ARM_LABEL_OVERRIDE="$2"; shift 2 ;;
+        --syntax)
+            [[ -z "$SYNTAX" && -n "${2:-}" ]] || { echo "Missing or duplicate --syntax" >&2; exit 2; }
+            SYNTAX="$2"; shift 2 ;;
         *) echo "Unknown arg: $1" >&2; exit 2 ;;
     esac
 done
 
-[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--initialized-workspace] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 REDESIGNED_POLICY=0
 if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-strict" ]]; then
     REDESIGNED_POLICY=1
@@ -290,6 +299,10 @@ if [[ -n "$ARM_CANARY_FILE$ARM_CANARY_SHA256" ]]; then
         || { echo "Selected canary requires an ordinary, unregistered Calor arm with an executed canary" >&2; exit 2; }
     [[ "$OUT_DIR" != "$SCRIPT_DIR/epochs/adhoc" && ! -e "$OUT_DIR" && ! -L "$OUT_DIR" ]] \
         || { echo "Selected canary requires --out pointing to a new unregistered directory" >&2; exit 3; }
+fi
+if [[ -n "$SYNTAX" ]]; then
+    [[ $REDESIGNED_POLICY -eq 0 && -z "$ARM_CANARY_FILE$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" ]] \
+        || { echo "--syntax requires an ordinary arm: no redesigned policy, PP-W gateway or --arm-canary (it selects its own canary)" >&2; exit 2; }
 fi
 if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
     for flag in --arm --arm-config --arm-repo-root --calor-dll --out --runs --run-offset --exemplar --edit-mechanism; do
@@ -389,6 +402,25 @@ CONTROL_ARM_KIND="$(jq -r '.controlArmKind // empty' <<<"$ARM_CONFIG_JSON")"
 # the PP-W-rows pairs. Empty means the pair ships none.
 REFERENCE_DIR="$(jq -r '.reference // empty' <<<"$ARM_CONFIG_JSON")"
 REFERENCE_SOURCE="$(jq -r '.referenceSource // "none"' <<<"$ARM_CONFIG_JSON")"
+# Agent-visible inputs. pair.json, tests/, smoke/ and the C# starter always come
+# from the pair; --syntax 0.30 replaces the Calor starter and reference with the
+# active-syntax mirror's copies, and the spec/shims only where a 0.30 copy exists.
+STARTER_DIR="$PAIR_DIR/$FIXTURE_DIR"
+SPEC_FILE="$PAIR_DIR/spec.md"
+TEST_SHIM="$PAIR_DIR/tests/shims/TestShim.$ARM.cs"
+SMOKE_SHIM="$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs"
+if [[ -n "$SYNTAX" ]]; then
+    ACTIVE_SYNTAX_JSON="$(python3 "$HARNESS_CAPTURE" active-syntax "$PAIR_DIR" "$ARM_CONFIG_KEY" "$ARM" "$SYNTAX")" \
+        || { echo "INVALID: --syntax $SYNTAX inputs were refused for $PAIR_DIR arms.$ARM_CONFIG_KEY" >&2; exit 3; }
+    STARTER_DIR="$(jq -r '.starter' <<<"$ACTIVE_SYNTAX_JSON")"
+    SPEC_FILE="$(jq -r '.spec' <<<"$ACTIVE_SYNTAX_JSON")"
+    TEST_SHIM="$(jq -r --arg d "$TEST_SHIM" '.testShim // $d' <<<"$ACTIVE_SYNTAX_JSON")"
+    SMOKE_SHIM="$(jq -r --arg d "$SMOKE_SHIM" '.smokeShim // $d' <<<"$ACTIVE_SYNTAX_JSON")"
+    if [[ "$ARM" == "calor" ]]; then
+        REFERENCE_DIR="$(jq -r '.reference' <<<"$ACTIVE_SYNTAX_JSON")"
+        REFERENCE_SOURCE="active-syntax-$SYNTAX"
+    fi
+fi
 # Set by check_pins; archived per run so an epoch cannot claim a proof it never ran.
 ARM_CANARY_STATUS="not-run"
 ARM_CANARY_COMPILER_HASH=""
@@ -557,6 +589,12 @@ if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-str
     # callback call witnesses the registered strict/permissive distinction.
     PERMISSIVE_CANARY="$SCRIPT_DIR/templates/calor-arm/policy-canary.calr.txt"
 fi
+if [[ -n "$SYNTAX" && "$ARM" == "calor" ]]; then
+    # The historical canaries are retired syntax (Calor0006/Calor0007 on a 0.30
+    # product). The 0.30 canary invokes a `! unknown` callback from a pure public
+    # function: strict rejects it with Calor0410, permissive would only warn.
+    PERMISSIVE_CANARY="$(jq -r '.canary' <<<"$ACTIVE_SYNTAX_JSON")"
+fi
 arm_canary() {
     local dir out rc=0 expect="$1"
     dir="$(mktemp -d "${TMPDIR:-/tmp}/p0-arm-canary-XXXXXX")"
@@ -570,7 +608,7 @@ arm_canary() {
     fi
     mkdir -p "$dir/src"
     render_template "$dir/src/Src.csproj"
-    if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
+    if [[ $INITIALIZED_WORKSPACE -eq 1 && -z "$SYNTAX" ]]; then
         # New, unregistered arm control; never rewrite the historical canary.
         printf '§M{InitializedArmCanary}\n  §F{Quiet:pub} () -> void\n    §E{}\n    §P "laundered"\n' > "$dir/src/canary.calr"
     else
@@ -578,6 +616,10 @@ arm_canary() {
     fi
     if [[ -n "$ARM_CANARY_FILE" && "$(shasum -a 256 "$dir/src/canary.calr" | cut -d' ' -f1)" != "$ARM_CANARY_SHA256" ]]; then
         echo "INVALID: selected canary snapshot changed before compilation" >&2
+        return 1
+    fi
+    if [[ -n "$SYNTAX" && "$(shasum -a 256 "$dir/src/canary.calr" | cut -d' ' -f1)" != "$(jq -r '.canarySha256' <<<"$ACTIVE_SYNTAX_JSON")" ]]; then
+        echo "INVALID: --syntax $SYNTAX canary changed between resolution and compilation" >&2
         return 1
     fi
     out="$(cd "$dir/src" && CALOR_P0_SHIM_OFF=1 DOTNET_CLI_UI_LANGUAGE=en dotnet build --nologo -v q 2>&1)" || rc=$?
@@ -628,6 +670,13 @@ arm_canary() {
         strict)
             if [[ $rc -eq 0 ]] || ! grep -q 'error Calor0410' <<<"$out"; then
                 echo "INVALID: strict arm — the arm's Calor.Tasks build did not reject a laundered effect (canary build exit $rc; expected a FAILED build carrying 'error Calor0410', got: $seen). Either the arm is running permissive, or its product is not the one this arm claims; refusing before spend." >&2
+                return 1
+            fi
+            if [[ -n "$SYNTAX" ]] && grep -q 'Calor0411' <<<"$out"; then
+                # The 0.30 canary's Console.WriteLine must resolve to `cw`. Calor0411 means
+                # the arm's build resolves BCL calls as unknown (e.g. an SDK outside the
+                # effect manifest's range), so every workspace build would be degraded.
+                echo "INVALID: --syntax $SYNTAX canary — the arm's Calor.Tasks build did not resolve Console.WriteLine (Calor0411 unknown external call; got: $seen). Check the selected .NET SDK against the effect manifest; refusing before spend." >&2
                 return 1
             fi
             ARM_CANARY_STATUS="strict-ok"
@@ -732,9 +781,9 @@ materialize() {
 
     # The starter comes from the arm entry's fixture directory (W1 / §4.1:
     # PP-W-rows' two calor arms start from different programs).
-    [[ -d "$PAIR_DIR/$FIXTURE_DIR" ]] || { echo "ERROR: fixture directory missing: $PAIR_DIR/$FIXTURE_DIR (arms.$ARM_CONFIG_KEY.fixture)" >&2; exit 2; }
-    cp -R "$PAIR_DIR/$FIXTURE_DIR/." "$ws/src/"
-    cp "$PAIR_DIR/spec.md" "$ws/spec.md"
+    [[ -d "$STARTER_DIR" ]] || { echo "ERROR: fixture directory missing: $STARTER_DIR (arms.$ARM_CONFIG_KEY.fixture)" >&2; exit 2; }
+    cp -R "$STARTER_DIR/." "$ws/src/"
+    cp "$SPEC_FILE" "$ws/spec.md"
 
     if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
         [[ ! -e "$ws/src/Src.csproj" ]] || { echo "Refusing to overwrite an existing fixture project" >&2; exit 3; }
@@ -779,7 +828,7 @@ EOF
 
     # Held-out project: tests + the arm's shim, outside the agent's workspace
     cp "$PAIR_DIR"/tests/*.cs "$ws_out/heldout/" 2>/dev/null || true
-    cp "$PAIR_DIR/tests/shims/TestShim.$ARM.cs" "$ws_out/heldout/TestShim.cs"
+    cp "$TEST_SHIM" "$ws_out/heldout/TestShim.cs"
     cat > "$ws_out/heldout/HeldOut.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -813,7 +862,7 @@ EOF
     if [[ -d "$PAIR_DIR/smoke" ]]; then
         mkdir -p "$ws/smoke"
         cp "$PAIR_DIR"/smoke/*.cs "$ws/smoke/" 2>/dev/null || true
-        cp "$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs" "$ws/smoke/SmokeShim.cs"
+        cp "$SMOKE_SHIM" "$ws/smoke/SmokeShim.cs"
         cat > "$ws/smoke/Smoke.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -863,7 +912,7 @@ EOF
     if [[ -d "$PAIR_DIR/tests/probe" ]]; then
         mkdir -p "$ws_out/probe"
         cp "$PAIR_DIR"/tests/probe/*.cs "$ws_out/probe/"
-        cp "$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs" "$ws_out/probe/SmokeShim.cs"
+        cp "$SMOKE_SHIM" "$ws_out/probe/SmokeShim.cs"
         sed "s|__WS__|$ws|g" > "$ws_out/probe/Probe.csproj" <<'PROBEPROJ'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -1675,6 +1724,11 @@ extract_metrics() {
             "$ws_out/result.json" > "$ws_out/.initialized-result.json"
         mv "$ws_out/.initialized-result.json" "$ws_out/result.json"
     fi
+    if [[ -n "${SYNTAX:-}" ]]; then
+        jq --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" '. + {activeSyntax:$syntax}' \
+            "$ws_out/result.json" > "$ws_out/.syntax-result.json"
+        mv "$ws_out/.syntax-result.json" "$ws_out/result.json"
+    fi
     cat "$ws_out/result.json"
 }
 
@@ -1737,6 +1791,11 @@ write_invalid_result() {
             "$ws_out/result.json" > "$ws_out/.initialized-result.json"
         mv "$ws_out/.initialized-result.json" "$ws_out/result.json"
     fi
+    if [[ -n "${SYNTAX:-}" ]]; then
+        jq --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" '. + {activeSyntax:$syntax}' \
+            "$ws_out/result.json" > "$ws_out/.syntax-result.json"
+        mv "$ws_out/.syntax-result.json" "$ws_out/result.json"
+    fi
     cat "$ws_out/result.json"
 }
 
@@ -1756,11 +1815,13 @@ if [[ $CANARY_ONLY -eq 1 ]]; then
           --arg kind "$CONTROL_ARM_KIND" --arg status "$ARM_CANARY_STATUS" \
           --arg hash "${ARM_CANARY_COMPILER_HASH:-}" \
           --argjson input "${ARM_CANARY_INPUT_JSON:-null}" \
+          --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" \
         '{armConfigKey:$key, arm:$arm, repoRoot:$root,
           controlArmKind:(if $kind == "" then null else $kind end),
           armCanary:$status,
           compilerHash:(if $hash == "" then null else $hash end)}
-         | if $input == null then . else . + {armCanaryInput:$input} end'
+         | if $input == null then . else . + {armCanaryInput:$input} end
+         | if $syntax == null then . else . + {activeSyntax:$syntax} end'
     exit 0
 fi
 
