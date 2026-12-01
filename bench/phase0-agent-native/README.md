@@ -64,6 +64,43 @@ compile multisets are frozen in `pairs/ppw-seeded-compiles.json` (regenerate wit
 
 Extends `tests/E2E/agent-tasks/run-agent-tests.sh` (live-agent harness, majority voting). Additions needed (tracked below): pair-manifest support, two-arm dispatch, held-out test execution via the calor-arm template, transcript capture for the `.g.cs` dead-end metric, per-epoch pins.
 
+### Packaged product and path scrub (#1762, first change)
+
+Ordinary runs stage a Release Tasks **publish closure** in a disposable directory
+outside the checkout, using the SDK package's `Sdk/` and `tasks/net10.0/` layout.
+This includes Roslyn and other transitive dependencies, the host Z3 native,
+runtime, and CLI. The CLI must match the compiler in the selected Tasks build.
+The workspace project has no `ProjectReference` and imports only staged targets.
+The canary, wrapper, MCP binding and telemetry compile use the same staged image.
+`isolation.stagedProduct` records the source commit and every staged file's SHA-256.
+
+The PATH shim lives in the workspace, not the output tree. It runs only the
+agent-visible command and notifies a separate local observer. The existing silent
+rebuild, hidden tests and journal logic execute in that trusted process. Responses
+carry only an acknowledgement, never grading output. `feedback_latency_ms` still
+times only the visible command. Observer failure invalidates the run.
+
+After execution the harness scans workspace files (including `obj/` and `bin/`),
+the shim directory, prompt and actual child environment for checkout paths.
+Hits invalidate the run. The child has a disposable home and a minimal environment;
+it does not inherit credentials, shell startup files, global tool PATH entries or
+checkout-specific build overrides. Build servers/shared compilation are disabled
+in that disposable home so no compiler server can escape its lifetime.
+
+This first change reports `isolation.mode: "staged"` and refuses non-null agent
+execution: staging and scrubbing alone are **not a read sandbox**. The second
+change adds the operating-system boundary. `--no-isolation` explicitly retains the
+historical execution path and reports `isolation.mode: "off"`. Historical PP-W
+controls require that explicit flag; this work does not reactivate the collector.
+Existing frozen inputs and epoch records are unchanged. The pre-0.30 arm is not
+validated or authorised here.
+
+Local, zero-provider check (requires Release Compiler and Tasks):
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
+```
+
 ### Opt-in initialized workspace (unregistered plumbing)
 
 `run-pair.sh --initialized-workspace` adds a separate `calor+initialized` arm.
