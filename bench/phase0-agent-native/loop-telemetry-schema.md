@@ -1,4 +1,4 @@
-# Loop telemetry schema v2 (loop plan D4.1)
+# Loop telemetry schema (v2 and v3)
 
 Per-iteration JSONL records for the agent edit–feedback loop, extending the
 existing `journal.jsonl` stream that the `dotnet` PATH shim in `run-pair.sh`
@@ -11,11 +11,14 @@ Conventions follow `docs/plans/agent-native-gates.md` §2: an **iteration** is a
 build-or-test invocation following ≥1 workspace edit; iterations-to-green
 censors at budget+1; censored fractions are reported per arm.
 
+The reader accepts both versions. The current producer still writes `/2`;
+support for reading `/3` does not mean an epoch captured the new fields.
+
 ## Record fields
 
 | Field | Type | Notes |
 |:------|:-----|:------|
-| `schema` | `"loop-telemetry/2"` | discriminator; absent on v1 records |
+| `schema` | `"loop-telemetry/2"` or `"loop-telemetry/3"` | discriminator; absent on v1 records |
 | `ts` | string (ISO-8601 UTC) | invocation start |
 | `pair` | string | pair/task id (`pair.json` `id`) |
 | `arm` | string | full arm label incl. variants (e.g. `calor`, `calor+exemplar`, `calor+mcp-file`) |
@@ -29,7 +32,10 @@ censors at budget+1; censored fractions are reported per arm.
 | `src_tree_hash` | string | content hash of the src tree at this invocation; doubles as the **snapshot reference** — when snapshotting is enabled the tree is archived under `snapshots/<hash>/` for reject-replay (D4.6) |
 | `edit_mechanism` | `"raw"` \| `"mcp-file"` \| `"mcp-node"` \| `"unknown"` | how the edit since the last invocation was made. In the baseline harness (no MCP loop) all edits are `raw`; populated from the arm constraint when one is active, else `unknown` if attribution is impossible |
 | `edit_target_ids` | string[] | declaration IDs whose content changed since the previous invocation (raw-file node attribution: per-file `calor ids index` diff + changed-file mapping). Empty when no `.calr` changed or IDs absent |
-| `diagnostics` | array of `{code, declarationId?}` | compiler diagnostics of this invocation's build, from the envelope (`--format json`); truncated at 50 entries with `diagnostics_truncated: true`. Codes are usually `CalorNNNN` but the schema admits any compiler-style code (e.g. Roslyn `CS####` via convert/roundtrip paths) |
+| `diagnostics` | array of compiler diagnostics | From the Calor `--format json` envelope. Each entry carries `code` and optionally `declarationId`. In `/3` the array is required; each entry also requires `severity` (`error`, `warning`, `info`), `hasFix` (the entry has a `fix` object) and `isSafeToApply` (the fix's flag; false without a fix). Absence of the ID does not imply absence of a diagnostic or fix. |
+| `diagnostics_truncated` | bool | The envelope had more than 50 entries; at most 50 appear in `diagnostics`. |
+| `build_diagnostics` | array of `{code, severity, generated}` | Required in `/3` on both arms. Distinct non-Calor diagnostics from the silent MSBuild rebuild, in log order, capped at 50. `severity` is `error` or `warning`; `generated` means the diagnostic's source file ends in `.g.cs`, not that its message mentions such a file. |
+| `build_diagnostics_truncated` | bool | Required in `/3`; true when more distinct build diagnostics existed than were kept. |
 | `envelope_valid` | bool \| null | whether the build's JSON output validated against envelope schema v1.1; null when the arm doesn't produce envelopes (C# arm) |
 | `apply_verdict` | string \| null | reserved for the WS2 transactional apply path (`applied` \| `rejected`); null in the baseline harness, which has no apply/reject mechanism |
 | `rejected_edit` | object \| null | reserved (D4.6 replay): `{snapshotRef, payloadPath}` for a rejected edit archived under `rejects/`; null in the baseline harness |
@@ -130,3 +136,8 @@ The `mcp-write/1 → /2` bump is likewise additive: `extract_metrics` does not
 filter on the discriminator, so its `mcpWrites` aggregation is unaffected.
 `validate-telemetry.sh` dispatches every record on its `schema` field to the
 matching schema file and rejects unknown discriminators.
+Use `bash validate-telemetry.sh --expect loop-telemetry/3 journal.jsonl` for a
+stream that must contain only `/3`. Omitting `--expect` also accepts archived
+`/2`; it rejects `/3`-only fields on a `/2` record. An archived run without
+build diagnostics or fix flags did not observe them. It is not a run with
+zero build diagnostics or zero fixes.
