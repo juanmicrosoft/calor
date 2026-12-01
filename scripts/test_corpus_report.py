@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Exercise the project report's artifact and exit contracts without restoring the corpus."""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+import corpus_report as report
+
+
+class CorpusReportTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.output = self.root / "reports"
+        subject = self.root / "bench/corpus/MediatR"
+        library = subject / "src/MediatR"
+        library.mkdir(parents=True)
+        (library / "MediatR.csproj").write_text("<Project><PropertyGroup><Nullable>enable</Nullable>"
+                                                "</PropertyGroup></Project>")
+        for name in ("Native", "Member", "Whole", "Unverified"):
+            (library / f"{name}.cs").write_text(f"class {name} {{}}")
+        (subject / "linked.cs").write_text("class Linked {}")
+        (subject / ".git").write_text("not copied")
+        (subject / "global.json").write_text("historical subject SDK")
+        (self.root / "global.json").write_text("{}")
+        for binary in ("src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+                       "src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll"):
+            (self.root / binary).parent.mkdir(parents=True)
+            (self.root / binary).touch()
+        self.messages = []
+        self.restore_exit = self.migrate_exit = 0
+        self.remove_row = self.wrong_head = self.dirty = False
+        self.build_commands = []
+        for module, attribute, replacement in (
+                (report, "ROOT", self.root),
+                (report, "PROJECTS", {"MediatR": report.PROJECTS["MediatR"]}),
+                (report, "git", self.fake_git),
+                (report, "run_logged", self.fake_run)):
+            patcher = patch.object(module, attribute, replacement)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fake_git(self, directory, *args):
+        if args[0] == "status":
+            return " M dirty.cs" if self.dirty else ""
+        if args[-1] == "HEAD" and directory != self.root and self.wrong_head:
+            return "wrong"
+        return "fixture-commit"
+
+    def fake_run(self, command, copy, log):
+        log.write_text("")
+        if "restore" in command:
+            self.assertFalse((copy / ".git").exists())
+            self.assertFalse((copy / "global.json").exists())
+            self.assertTrue((copy / "linked.cs").exists())
+            self.assertIn("-p:NuGetAudit=false", command)
+            return self.restore_exit
+        if "build" in command:
+            self.build_commands.append(command)
+            xml = ET.parse(copy / command[2])
+            self.assertEqual("enable", xml.findtext(".//Nullable"))
+            self.assertEqual(4, len(xml.findall(".//Compile[@Remove]")))
+            self.assertEqual(4, len(xml.findall(".//CalorCompile")))
+            self.assertIsNotNone(xml.find("Import"))
+            log.write_text("Subject.calr(1,1): Calor error Calor0407: missing row\n" +
+                           "\n".join(f"Subject.cs({i},1): error CS0103: missing" for i in range(25)))
+            return 1
+        self.assertEqual(["--framework", "net6.0"], command[-2:])
+        rows = []
+        for name, losses, round_trip in (
+                ("Native", [], "verified"),
+                ("Member", [{"feature": "namespace-topology", "trigger": "fixture"}], "verified"),
+                ("Whole", [{"feature": "whole-file-preservation"}], "verified"),
+                ("Unverified", [], "failed"),
+                ("linked", [], "not-run")):
+            written = name != "linked"
+            source = copy / (f"src/MediatR/{name}.cs" if written else "linked.cs")
+            output = source.with_suffix(".calr") if written else None
+            if written:
+                output.write_text(f"module {name}\n")
+            rows.append({"sourcePath": str(source), "outputPath": str(output) if output else None,
+                         "status": 1 if written else 3, "losses": losses,
+                         "issues": [{"message": s} for s in self.messages] if not written else [],
+                         "conversionPaths": {"outcome": "unverified", "roundTrip": round_trip}
+                         if written else None})
+        raw = Path(command[command.index("--report") + 1])
+        raw.write_text(json.dumps({"command": "migrate", "data": {"summary": {"totalFiles": 5},
+                                   "fileResults": rows[:-1] if self.remove_row else rows}}))
+        return self.migrate_exit
+
+    def run_report(self):
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            code = report.main(["--output", str(self.output)])
+        self.errors = errors.getvalue()
+        return code
+
+    def result(self):
+        return json.loads((self.output / "MediatR.json").read_text())
+
+    def test_partitions_are_independent_of_outcome_and_build(self):
+        self.migrate_exit = 1
+        self.assertEqual(0, self.run_report(), self.errors)
+        data = self.result()
+        self.assertEqual({"total": 5, "native": 2, "partly_preserved": 1,
+                          "whole_file_preserved": 1, "unwritten": 1, "verified": 3}, data["files"])
+        rows = {Path(row["path"]).stem: row for row in data["per_file"]}
+        self.assertEqual("native", rows["Unverified"]["class"])
+        self.assertEqual("failed", rows["Unverified"]["round_trip"])
+        self.assertEqual(["fixture"], rows["Member"]["trigger"])
+        self.assertEqual("unwritten", rows["linked"]["class"])
+        self.assertEqual({}, data["columns"])
+        self.assertEqual("not-run", data["tests"]["status"])
+        for key in ("build", "build_effects_default"):
+            self.assertEqual("failed", data[key]["status"])
+            self.assertEqual(20, len(data[key]["errors"]))
+            self.assertIn("Calor error Calor0407", data[key]["errors"][0])
+        self.assertIn("-p:CalorEnforceEffects=false", self.build_commands[0])
+        self.assertNotIn("-p:CalorEnforceEffects=false", self.build_commands[1])
+        self.assertEqual(4, len(list((self.output / "migrated").rglob("*.calr"))))
+        self.assertIn("#1782 (32a0d1f64)", (self.output / "summary.md").read_text())
+
+    def test_nullable_regression_keeps_report_but_fails_job(self):
+        self.messages = ["Generated output: CS8669: Nullable annotation; Calor1002"]
+        self.assertEqual(1, self.run_report())
+        linked = next(row for row in self.result()["per_file"] if row["class"] == "unwritten")
+        self.assertEqual(["CS8669", "Calor1002"], linked["diagnostic_ids"])
+        self.assertIn("linked.cs: CS8669", self.errors)
+
+    def test_column_errors_do_not_suppress_other_columns_or_artifacts(self):
+        def broken(copy, rows):
+            raise RuntimeError("no measurement")
+
+        def later(copy, rows):
+            path = next(row["path"] for row in rows if row["class"] == "native")
+            return {"module": (copy / path).with_suffix(".calr").read_text().strip()}
+
+        with patch.object(report, "COLUMNS", {"throws": broken, "fails": lambda *_: {"error": "bad"},
+                                             "later": later}):
+            self.assertEqual(1, self.run_report())
+        columns = self.result()["columns"]
+        self.assertIn("no measurement", columns["throws"]["error"])
+        self.assertEqual("bad", columns["fails"]["error"])
+        self.assertEqual("module Native", columns["later"]["module"])
+        self.assertTrue((self.output / "summary.md").is_file())
+
+    def test_invalid_measurements_fail_closed(self):
+        for setting, value, message in (("wrong_head", True, "committed pin"),
+                                        ("dirty", True, "committed pin"),
+                                        ("restore_exit", 1, "restore failed"),
+                                        ("migrate_exit", 2, "crashed"),
+                                        ("remove_row", True, "incomplete")):
+            with self.subTest(setting=setting), patch.object(self, setting, value):
+                self.output = self.root / setting
+                self.assertEqual(1, self.run_report())
+                self.assertIn(message, self.errors)
+                self.assertFalse((self.output / "MediatR.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
