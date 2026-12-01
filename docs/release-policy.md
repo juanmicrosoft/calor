@@ -165,7 +165,7 @@ longer drift apart unnoticed.
 
 ## Soundness sweep gate
 
-**Proposal, not in force.** The [decision record](plans/0.31-toolchain-and-sweep-record.md#green-sweep-run-counts) records the options and approval status. No run of the retired packet qualifies.
+**Adopted 2026-12-01** ([maintainer decision on #1783](https://github.com/juanmicrosoft/calor/issues/1783#issuecomment-7323638624); [options and rationale](plans/0.31-toolchain-and-sweep-record.md#green-sweep-run-counts)). The thresholds below are requirements, not run results. No day counts before the [successor freeze (#1778)](https://github.com/juanmicrosoft/calor/issues/1778) merges; no run of the retired packet qualifies.
 
 | Use | Consecutive green UTC days on `main` |
 |---|---:|
