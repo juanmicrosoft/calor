@@ -115,7 +115,10 @@ public class BenchmarkRegistrationTests
 
     [Fact]
     public void UnregisteredCorpusFileIsAnIncompleteDenominator()
-        => AssertViolation(Validate(Packet(), extraCorpusFile: $"{Corpus}/DomainProblems/NewPair.calr"), "B002");
+    {
+        AssertViolation(Validate(Packet(), extraCorpusFile: $"{Corpus}/DomainProblems/NewPair.calr"), "B002");
+        AssertViolation(Validate(Packet(), extraCorpusFile: $"{Corpus}/DomainProblems/LEGACY-DIALECT.md"), "B002");
+    }
 
     // ------------------------------------------------------------------
 
@@ -127,6 +130,9 @@ public class BenchmarkRegistrationTests
             .Where(f => Path.GetFileName(f) != ".DS_Store")
             .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Concat(extraCorpusFile is null ? [] : [extraCorpusFile])
+            // #1763 added this directory note after the cutoff. It is not a registered
+            // input; every other file (including other Markdown files) still goes to B002.
+            .Where(p => p != Corpus + "/LEGACY-DIALECT.md")
             .ToList();
         byte[]? Read(string path)
         {

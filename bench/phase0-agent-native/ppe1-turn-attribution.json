@@ -11,7 +11,7 @@
     "pooledMeanDifference": "mean(all treatment runs) - mean(all control runs); exact over every within-pair relabelling",
     "medianOverPairsOfPairedMeanDelta": "median over pairs of (mean treatment - mean control); even pair count -> mean of the two middle deltas; Monte Carlo, 100000 label-vector shuffles per metric, seed 4537"
   },
-  "entries": 36,
+  "entries": 37,
   "analyzedEpochs": [
     "e1-rows-parity-001",
     "w5-parity-001",
@@ -21,6 +21,11 @@
   "skippedRunsWithinAnalyzedEpochs": 0,
   "shapeEligibleRunsNotAttributed": 607,
   "skipped": [
+    {
+      "epoch": "LEGACY-DIALECT.md",
+      "reason": "not a directory (driver log or stray file)",
+      "shapeEligibleRuns": 0
+    },
     {
       "epoch": "a15-freeze",
       "reason": "no pins.json (not a harness epoch)",
