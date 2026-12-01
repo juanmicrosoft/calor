@@ -17,6 +17,18 @@ contract comments (`Requires`, `Ensures`, `Precondition`, `Postcondition`,
 `Debug.Assert`/`Trace.Assert`. That check describes fixtures, not task outcomes;
 there is no corresponding Calor structural score.
 
+The six Calor refactoring fixture guides point to the generated primer. Of the
+20 Calor refactoring prompts, 17 describe the original edit in current terms;
+the literal declaration IDs in prose identify the original benchmark targets,
+not IDs to write in source. **Prompt migration is not behavioral acceptance.**
+The live fixtures lack the original persisted identity sidecars required by
+the native verifier. Do not generate replacement IDs and count them as evidence
+of preservation. Three prompts still need a disposition before any agent run:
+`contract-effect` asks to add a console-write row the fixture already declares;
+`rename-shadow` requires an original local identity (`v001`) the fixture never
+had; and `sig-return` requires the original Option/None return type, not a
+nullable `int`. An unchanged fixture or a substituted task does not earn credit.
+
 The ten paired scenarios are also embedded in `calor self-test`. Canonical
 inputs and goldens live in `scenarios/`; synchronize embedded copies explicitly
 with `python3 scripts/sync-self-test-resources.py` and check parity with

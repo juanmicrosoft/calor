@@ -3,7 +3,7 @@
   "name": "Reorder parameters (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-signature-calor",
-  "prompt": "In Signature.calr, reorder the parameters of `CreateRange` (f003) to be (step, start, end) instead of (start, end, step). Also update the caller `CountSteps` (f004) to pass arguments in the new order.\n\nBefore CreateRange:\n§F{f003:CreateRange:pub}\n  §I{i32:start}\n  §I{i32:end}\n  §I{i32:step}\n  ...\n\nAfter CreateRange:\n§F{f003:CreateRange:pub}\n  §I{i32:step}\n  §I{i32:start}\n  §I{i32:end}\n  §O{i32}\n  §Q (> step 0)\n  §Q (<= start end)\n  §R (/ (- end start) step)\n\nUpdate CountSteps to call with new parameter order:\n§R §C{CreateRange}\n    §A 1\n    §A 0\n    §A max\n  §/C\n\nIMPORTANT: Function IDs f003 and f004 must NOT change. Update the precondition order to match new parameter order.",
+  "prompt": "In Signature.calr, reorder the int parameters of CreateRange (f003) to step, start, end. Retain the positive-step and start <= end restrictions on the reordered signature, and still return (end - start) / step. Update CountSteps (f004) to call CreateRange with 1, 0, max in that order. Preserve both identities.",
   "verification": {
     "compilation": {
       "mustSucceed": true
