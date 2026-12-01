@@ -35,9 +35,9 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. The enum,
-basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing
-and both control-flow replays use their original generators in Git for the old
-arm, not translations of current programs. Their sections below give the commands,
+basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
+collection and both control-flow replays use their original generators in Git for the old arm,
+not translations of current programs. Their sections below give the commands,
 input counts and limits. Keep these compatibility checks separate from the
 after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
@@ -1546,14 +1546,13 @@ Large allocations, large-input bodies and arbitrary unsampled behavior remain
 unproven. These checks are not a universal body proof.
 
 Unsupported native mappings, compilation failures, runtime failures, solver
-unknown/timeouts and unsuccessful mutants reject explicitly. The current native
-compiler rejects implicit `List<i32>` to `IList<i32>` assignments/native PUSH on
-that interface (`Calor0202`). A nested
-`Enumerable.ToList(Enumerable.Select(..., native lambda))` spelling also reports
-unknown effects (`Calor0411`/`Calor0410`); it is a failing control, not an accepted
-factory or a skipped proof. The valid List constructor taking the same Select
-sequence is exercised instead. No native-grammar/API or effect-enforcement patch
-works around these limitations. The unchanged collection fixture's initialized
+unknown/timeouts and unsuccessful mutants reject explicitly. A correctly typed
+`Enumerable.ToList(Enumerable.Select(...))` with a pure native callback now
+passes all 21 `HasValue` membership and coupling checks with default effects;
+the earlier unknown-effects result is not the current verdict. The suite also
+exercises a `List<int>` constructor taking the same sequence. Reflection uses
+the selected function's CLR owner, not the file label; the tracing probe is
+compiled outside the candidate's namespace. The unchanged fixture's initialized
 SumList is rejected for lacking the prompt's empty construction/Add sequence;
 its existing native initialized-list block is separately a HasValue positive.
 
@@ -1564,7 +1563,7 @@ python3 tests/E2E/agent-tasks/test-compiler-selection.py
 python3 tests/E2E/agent-tasks/test-logic-verifiers.py TimeoutWrapperTests LogicVerifierTests.test_selected_arm_has_no_parent_fallback LogicVerifierTests.test_shared_compilation_selects_same_arm
 ```
 
-The current suite requires exactly **122 real collection entrypoints**, plus
+The current suite requires exactly **123 real collection entrypoints**, plus
 26 preserved logic/basic/control-flow/enum/contract/idiom profile controls and
 one selected native-only control. It covers exact states, wrong values/keys,
 missing/reordered duplicate Adds, dead/unrelated collections, initialized versus
@@ -1578,8 +1577,12 @@ The additive strict `--collections` mode archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native asset manifest,
 locked-restores and builds that source, and links the same helper to each actual
 old/current compiler arm. It requires exactly **109 actual entrypoints**, with
-source IDs and v0.29 parameter refinements only in disposable historical inputs, and checks
-current-parser rejection of an old-ID input. No copied-current arm, skip,
+54 cases per compiler and one current-parser rejection of an original input.
+The historical generator and parameter adapter are from `f74ea9d341`; the old
+sources retain their original loop and lambda IDs. The four zero-parameter
+tasks retain their historical false preconditions. On current Calor they
+instead reject a postcondition that excludes the required output; there is no
+parameter to refine. No copied-current arm, skip,
 empty/unknown run, fallback evidence or historical fixture mutation is accepted.
 All previous strict modes and the 600-second total historical deadline remain.
 

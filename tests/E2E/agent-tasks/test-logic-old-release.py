@@ -120,6 +120,21 @@ def historical_syntax(text):
     return "\n".join(lines) + "\n"
 
 
+def old_collection_cases(original):
+    adapter = original.load("collection_historical", "test-contract-writing-verifiers.py").historical_syntax
+
+    def released(text):
+        lines = adapter(text).splitlines()
+        for index, line in enumerate(lines):
+            if line.lstrip().startswith("§WH "):
+                lines[index] = line.replace("§WH ", f"§WH{{collectionWhile{index}}} ", 1)
+        return ("\n".join(lines) + "\n").replace("§LAM{", "§LAM{collectionLambda:").replace(
+            "§/LAM", "§/LAM{collectionLambda}")
+
+    return [(name, released(text), ok, reason)
+            for name in original.TASKS for text, ok, reason in original.shared_cases(name)]
+
+
 def old_contract_cases(original, profile):
     _, name, parameters, contracts, _ = original.TASKS[profile]
     source = original.source
@@ -395,7 +410,9 @@ def main():
             return
         if sys.argv[1:] == ["--collections"]:
             collections = load("collection_controls", HERE / "test-collection-verifiers.py")
-            collections.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "f74ea9d341b816e23d2df8be6741e028a8a8ec48",
+                                         "test-collection-verifiers.py", dependencies=("test-contract-writing-verifiers.py",))
+            collections.run_compatibility(old, current, deadline, old_collection_cases(original))
             return
         if sys.argv[1:] == ["--scalar-patterns"]:
             patterns = load("scalar_pattern_controls", HERE / "test-scalar-pattern-verifiers.py")

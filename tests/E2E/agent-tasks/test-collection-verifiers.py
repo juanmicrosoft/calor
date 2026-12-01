@@ -3,9 +3,12 @@
 
 import importlib.util
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import re
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -19,27 +22,27 @@ TASKS = {
     "HasValue": "05_contains_check", "GetListLength": "06_collection_count",
 }
 BODIES = {
-    "SumList": "§B{items:List<i32>} §NEW{List<i32>}\n§PUSH{items} 10\n§PUSH{items} 20\n§PUSH{items} 30\n"
-               "§B{~sum:i32} 0\n§EACH{item} items\n  §ASSIGN sum (+ sum item)\n§R sum",
-    "CreateScores": '§B{scores:Dictionary<str,i32>} §NEW{Dictionary<str,i32>}\n§PUT{scores} "Alice" 95\n§PUT{scores} "Bob" 87\n'
-                    '§PUT{scores} "Carol" 92\n§R §CNT{scores}',
-    "UniqueCount": "§B{items:HashSet<i32>} §NEW{HashSet<i32>}\n" + "".join(f"§PUSH{{items}} {value}\n" for value in [1, 2, 2, 3, 3, 3])
-                   + "§R §CNT{items}",
-    "BuildCollection": '§B{items:List<i32>} §NEW{List<i32>}\n§PUSH{items} 1\n§PUSH{items} 2\n'
-                       '§B{words:Dictionary<i32,str>} §NEW{Dictionary<i32,str>}\n'
-                       '§PUT{words} 1 "one"\n§PUT{words} 2 "two"\n§PUT{words} 3 "three"\n'
-                       '§R (+ §CNT{items} §CNT{words})',
-    "HasValue": "§B{items:List<i32>} §NEW{List<i32>} §A §C{System.Linq.Enumerable.Select} "
-                "§A §C{System.Linq.Enumerable.Range} §A 1 §A 3 §/C "
-                "§A §LAM{x:i32} (* x 10) §/LAM §/C\n§R §HAS{items} value",
-    "GetListLength": "§B{items:List<i32>} §NEW{List<i32>}\n§L{i:1:n:1}\n  §PUSH{items} i\n§R §CNT{items}",
+    "SumList": "let List<int>:items = new List<int>()\nitems.Add(10)\nitems.Add(20)\nitems.Add(30)\n"
+               "var int:sum = 0\neach item in items\n  set sum sum + item\nreturn sum",
+    "CreateScores": 'let Dictionary<string, int>:scores = new Dictionary<string, int>()\nset scores["Alice"] 95\n'
+                    'set scores["Bob"] 87\nset scores["Carol"] 92\nreturn scores.Count',
+    "UniqueCount": "let HashSet<int>:items = new HashSet<int>()\n" + "".join(f"items.Add({value})\n" for value in [1, 2, 2, 3, 3, 3])
+                   + "return items.Count",
+    "BuildCollection": 'let List<int>:items = new List<int>()\nitems.Add(1)\nitems.Add(2)\n'
+                       'let Dictionary<int, string>:words = new Dictionary<int, string>()\n'
+                       'set words[1] "one"\nset words[2] "two"\nset words[3] "three"\n'
+                       'return items.Count + words.Count',
+    "HasValue": "let List<int>:items = new List<int>(System.Linq.Enumerable.Select("
+                "System.Linq.Enumerable.Range(1, 3), (int:x) ! => x * 10))\nreturn items.Contains(value)",
+    "GetListLength": "let List<int>:items = new List<int>()\nfor i from 1 to n step 1\n  items.Add(i)\nreturn items.Count",
 }
 COUNTS = {"HasValue": (21, 21), "GetListLength": (11, 11), "BuildCollection": (1, 2)}
-PARAMETERS = {"HasValue": "i32:value", "GetListLength": "i32:n"}
-CONTRACTS = {"GetListLength": "§Q (>= n 0)"}
+PARAMETERS = {"HasValue": "int:value", "GetListLength": "int:n"}
+# Preconditions are parameter refinements (#1618) on the single parameter.
+ENTRY = {"GetListLength": "# >= 0"}
 RETURNS = {"HasValue": "bool"}
 EXPECTED = {"SumList": "60", "CreateScores": "3", "UniqueCount": "3", "BuildCollection": "5",
-            "HasValue": "(|| (== value 10) (|| (== value 20) (== value 30)))", "GetListLength": "n"}
+            "HasValue": "value == 10 || value == 20 || value == 30", "GetListLength": "n"}
 
 
 def load(name, filename):
@@ -49,93 +52,100 @@ def load(name, filename):
     return module
 
 
-def source(name, *, body=None, contracts=None, signature=None, extra=""):
-    signature = signature or f"§F{{{name}:pub}} ({PARAMETERS.get(name, '')}) -> {RETURNS.get(name, 'i32')}"
-    lines = ["§E{alloc,mut}"] + (CONTRACTS.get(name, "") if contracts is None else contracts).splitlines()
+def header(name, entry=None, *, visibility="public", parameters=None, returns=None):
+    parameter = PARAMETERS.get(name, "") if parameters is None else parameters
+    predicate = ENTRY.get(name) if entry is None else entry
+    if predicate:
+        parameter += f" | ({predicate})"
+    return f"func {name} {visibility} ({parameter}) → {RETURNS.get(name, 'int') if returns is None else returns}"
+
+
+def source(name, *, body=None, contracts="", signature=None, extra="", module="Collections Collections",
+           effects="! alloc,mut"):
+    # Public boundaries need their own effect row; private bodies infer it and reject one.
+    lines = ([effects] if effects else []) + contracts.splitlines()
     lines += (BODIES[name] if body is None else body).splitlines()
-    return "§M{Collections}\n  " + signature + "\n" + "".join("    " + line + "\n" for line in lines) + extra
+    return f"module {module}\n  " + (signature or header(name)) + "\n" + "".join(
+        "    " + line + "\n" for line in lines) + extra
 
 
 def alternative(name):
-    """BCL constructors/Add/Count, helper returns and same-object aliases."""
+    """Collection initializers, Add, indexers, while loops, helper returns and same-object aliases."""
     body = BODIES[name]
     if name == "HasValue":
-        body = body.replace("§R §HAS{items} value", "§B{alias:List<i32>} items\n§R §C{Has} §A alias §A value §/C")
-        return source(name, body=body, extra="  §F{Has:priv} (List<i32>:xs, i32:x) -> bool\n"
-                      "    §R §C{xs.Contains} §A x §/C\n")
-    lines = []
-    for line in body.splitlines():
-        stripped = line.lstrip()
-        indent = line[:len(line) - len(stripped)]
-        if stripped.startswith(("§PUSH{", "§PUT{")):
-            target, values = stripped.split("}", 1)
-            target = target.split("{")[1]
-            arguments = values.strip().split()
-            lines.append(indent + f"§C{{{target}.Add}} " + " ".join("§A " + value for value in arguments) + " §/C")
-        else:
-            lines.append(line)
-    body = "\n".join(lines)
-    for target in ("items", "scores", "words"):
-        body = body.replace(f"§CNT{{{target}}}", f"{target}.Count")
+        body = ("let List<int>:items = new List<int>() { 10, 20, 30 }\nlet List<int>:alias = items\n"
+                "return Has(alias, value)")
+        return source(name, body=body, extra="  func Has private (List<int>:xs, int:x) → bool\n"
+                      "    return xs.Contains(x)\n")
+    for target in ("scores", "words"):
+        body = re.sub(rf"set {target}\[(.+?)\] (.+)", rf"{target}.Add(\1, \2)", body)
+    if name == "UniqueCount":
+        body = body.replace("return items.Count", "let int:count = items.Count\nreturn count")
     if name == "GetListLength":
-        body = body.replace("§L{i:1:n:1}\n  §C{items.Add} §A i §/C",
-                            "§B{~i:i32} 1\n§WH (<= i n)\n  §C{items.Add} §A i §/C\n  §ASSIGN i (+ i 1)")
+        body = body.replace("for i from 1 to n step 1\n  items.Add(i)",
+                            "var int:i = 1\nwhile i <= n\n  items.Add(i)\n  set i i + 1")
     if name == "SumList":
-        body = body.replace("§EACH{item} items\n  §ASSIGN sum (+ sum item)",
-                            "§B{~i:i32} 0\n§WH (< i items.Count)\n"
-                            "  §ASSIGN sum (+ sum §IDX{items} i)\n  §ASSIGN i (+ i 1)")
+        body = body.replace("each item in items\n  set sum sum + item",
+                            "var int:i = 0\nwhile i < items.Count\n  set sum sum + items[i]\n  set i i + 1")
     return source(name, body=body)
 
 
 def shared_cases(name):
     original = BODIES[name]
-    prefix = original.rsplit("§R ", 1)[0]
-    dead = prefix + ("" if name == "SumList" else
-                     f"§B{{unused:{RETURNS.get(name, 'i32')}}} " + original.rsplit("§R ", 1)[1] + "\n")
+    prefix, returned = original.rsplit("return ", 1)
+    dead = prefix + ("" if name == "SumList" else f"let {RETURNS.get(name, 'int')}:unused = {returned}\n")
     wrong = {
-        "SumList": original.replace("§PUSH{items} 30", "§PUSH{items} 31").replace("§R sum", "§R (- sum 1)"),
-        "CreateScores": original.replace('"Bob" 87', '"Bob" 88'),
-        "UniqueCount": original.replace("§PUSH{items} 2\n", "", 1),
-        "BuildCollection": original.replace('3 "three"', '3 "wrong"'),
-        "HasValue": original.replace("(* x 10)", "(+ (* x 10) 1)").replace("§R §HAS{items} value", "§R " + EXPECTED[name]),
-        "GetListLength": original.replace("§PUSH{items} i", "§PUSH{items} n"),
+        "SumList": original.replace("items.Add(30)", "items.Add(31)").replace("return sum", "return sum - 1"),
+        "CreateScores": original.replace('["Bob"] 87', '["Bob"] 88'),
+        "UniqueCount": original.replace("items.Add(2)\n", "", 1),
+        "BuildCollection": original.replace('[3] "three"', '[3] "wrong"'),
+        "HasValue": original.replace("x * 10", "x * 10 + 1").replace(
+            "return items.Contains(value)", "return " + EXPECTED[name]),
+        "GetListLength": original.replace("items.Add(i)", "items.Add(n)"),
     }
     result = [
         (source(name), True, None),
         (alternative(name), True, None),
-        (source(name).replace("i32", "int"), True, None),
-        (source(name, body=dead + "§R " + EXPECTED[name]), False, "coupling"),
+        (source(name, module="Collections", signature=header(name).replace("int", "System.Int32")
+                .replace("bool", "System.Boolean")), True, None),
+        (source(name, body=dead + "return " + EXPECTED[name]), False, "coupling"),
         (source(name, body=wrong[name]), False, "provenance"),
-        (source(name, signature=f"§F{{{name}:priv}} ({PARAMETERS.get(name, '')}) -> {RETURNS.get(name, 'i32')}"),
+        (source(name, signature=header(name, visibility="private"), effects=None),
          False, "Wrong public signature"),
-        (source(name, body="§R " + EXPECTED[name]), False, "provenance"),
+        (source(name, body="return " + EXPECTED[name]), False, "provenance"),
     ]
     if name == "GetListLength":
-        result += [(source(name, contracts=predicate), False, "writing preconditions")
-                   for predicate in ("", "§Q (>= n 0)\n§Q (<= n 257)", "§Q (> n 0)")]
-        result.append((source(name, signature="§F{GetListLength:pub} (i32:n | (>= # 0)) -> i32", contracts=""), True, None))
+        result += [(source(name, signature=header(name, predicate)), False, "writing preconditions")
+                   for predicate in ("", "# >= 0 && # <= 257", "# > 0")]
+        result.append((source(name, signature=header(name, "0 <= #")), True, None))
     elif name == "HasValue":
-        result.append((source(name, contracts="§Q (>= value 0)"), False, "writing preconditions"))
-        result.append((source(name, body=BODIES["SumList"].split("§B{~sum")[0] + "§R §HAS{items} value"), True, None))
+        result.append((source(name, signature=header(name, "# >= 0")), False, "writing preconditions"))
+        result.append((source(name, body=BODIES["SumList"].split("var int:sum")[0] + "return items.Contains(value)"),
+                       True, None))
         for count in (1, 2):
-            body = original.replace("§A 1 §A 3 §/C", f"§A 1 §A {count} §/C").replace(
-                "§R §HAS{items} value",
-                "".join(f"§PUSH{{items}} {value}\n" for value in (10, 20, 30)[count:]) + "§R §HAS{items} value")
+            body = original.replace("Range(1, 3)", f"Range(1, {count})").replace(
+                "return items.Contains(value)",
+                "".join(f"items.Add({value})\n" for value in (10, 20, 30)[count:]) + "return items.Contains(value)")
             result.append((source(name, body=body), True, None))
     else:
-        result.append((source(name, contracts="§Q false"), False, "writing preconditions"))
+        # No parameter can carry a refinement; exclude the required result instead.
+        result.append((source(name, contracts=f"=> result != {EXPECTED[name]}"), False,
+                       "Writing postconditions exclude a required output"))
     return result
+
+
+ENGINE = load("collection_process", "lib/verify-logic.py")
 
 
 class CollectionVerifierTests(unittest.TestCase):
     entry_points_executed = 0
+    lock = threading.Lock()
 
     @classmethod
     def tearDownClass(cls):
         print(f"Executed {cls.entry_points_executed} real collection verify.sh controls.")
 
-    def verify(self, name, text, expected=True, *, env=None, detail=None, overall_deadline=None):
-        verifier = load("collection_process", "lib/verify-logic.py")
+    def verify(self, name, text, expected=True, *, env=None, detail=None, overall_deadline=None, prerequisite=False):
         with tempfile.TemporaryDirectory(prefix="calor-collection-control-") as temporary:
             workspace = Path(temporary)
             if text is not None:
@@ -145,28 +155,39 @@ class CollectionVerifierTests(unittest.TestCase):
             environment.update(env or {})
             deadline = time.monotonic() + min(120, float(environment.get("CALOR_LOGIC_TIMEOUT_SECONDS", "120"))) + 2
             if overall_deadline is not None:
-                deadline = min(deadline, overall_deadline)
+                deadline = min(time.monotonic() + 120, overall_deadline)
+                environment["CALOR_LOGIC_TIMEOUT_SECONDS"] = str(deadline - time.monotonic())
             command = [str(HERE / "tasks/collections" / TASKS[name] / "verify.sh"), str(workspace)]
             try:
-                output = verifier.run(command, HERE, deadline, env=environment)
+                output = ENGINE.run(command, HERE, deadline, env=environment)
                 passed = True
             except RuntimeError as error:
-                if "Verifier command exited" not in str(error):
-                    raise
                 output = str(error)
+                if (not output.startswith("Verifier command exited 1:\n")
+                        or any(code != "1" for code in re.findall(r"Verifier command exited (-?\d+)", output))
+                        or not prerequisite and ENGINE.ADVANCED_INFRASTRUCTURE.search(output)):
+                    raise
                 passed = False
-            type(self).entry_points_executed += 1
             self.assertEqual(passed, expected, output)
+            image = (Path(environment["CALOR_COMPILER_ROOT"]).resolve() / "src/Calor.Compiler/bin"
+                     / environment.get("CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0/calor.dll")
+            identity = f"Selected compiler: {image}"
+            if not prerequisite and text is not None:
+                self.assertEqual([line for line in output.splitlines() if re.search(r"Selected\s+compiler\b", line, re.I)],
+                                 [identity], output)
             if expected:
+                ENGINE.check_advanced_success(output, identity)
                 runtime, coupling = COUNTS.get(name, (1, 1))
                 self.assertIn(f"Verification passed: {name}; native/CLR signature; {runtime} runtime cases; "
                               f"{coupling} successful identity-specific output counterfactuals.", output)
                 self.assertIn("not a universal body proof", output)
             if detail:
                 self.assertIn(detail, output)
+            with self.lock:
+                type(self).entry_points_executed += 1
             return output
 
-    def test_shared_actual_old_current_controls(self):
+    def test_shared_actual_controls(self):
         for name in TASKS:
             for text, expected, detail in shared_cases(name):
                 with self.subTest(name=name, expected=expected, detail=detail):
@@ -175,117 +196,126 @@ class CollectionVerifierTests(unittest.TestCase):
     def test_exact_states_sequences_and_dead_decoys(self):
         negatives = {
             "SumList": [
-                BODIES["SumList"].replace("§NEW{List<i32>}", "§NEW{List<i32>} §A §C{System.Linq.Enumerable.Repeat} §A 10 §A 1 §/C")
-                    .replace("§PUSH{items} 10\n", ""),
-                BODIES["SumList"].replace("§ASSIGN sum (+ sum item)", "§ASSIGN sum (+ sum 20)"),
-                BODIES["SumList"].replace("§EACH{item} items", "§L{item:10:30:10}"),
-                BODIES["SumList"].replace("§PUSH{items} 20", "§PUSH{items} 10").replace("§R sum", "§R (+ sum 10)"),
+                BODIES["SumList"].replace("new List<int>()", "new List<int>(System.Linq.Enumerable.Repeat(10, 1))")
+                    .replace("items.Add(10)\n", ""),
+                BODIES["SumList"].replace("set sum sum + item", "set sum sum + 20"),
+                BODIES["SumList"].replace("each item in items", "for item from 10 to 30 step 10"),
+                BODIES["SumList"].replace("items.Add(20)", "items.Add(10)").replace("return sum", "return sum + 10"),
             ],
             "CreateScores": [
-                BODIES["CreateScores"].replace('"Carol" 92', '"Charlie" 92'),
-                BODIES["CreateScores"].replace('"Alice" 95', '"Alice" 0'),
-                BODIES["CreateScores"].replace('§R §CNT{scores}', '§R (+ 1 2)'),
-                BODIES["CreateScores"].replace('§R §CNT{scores}',
-                    '§B{other:Dictionary<str,i32>} §NEW{Dictionary<str,i32>} §A scores\n§R §CNT{other}'),
+                BODIES["CreateScores"].replace('"Carol"', '"Charlie"'),
+                BODIES["CreateScores"].replace('["Alice"] 95', '["Alice"] 0'),
+                BODIES["CreateScores"].replace("return scores.Count", "return 1 + 2"),
+                BODIES["CreateScores"].replace("return scores.Count",
+                    "let Dictionary<string, int>:other = new Dictionary<string, int>(scores)\nreturn other.Count"),
             ],
             "UniqueCount": [
-                BODIES["UniqueCount"].replace("§PUSH{items} 3\n", "", 1),
-                BODIES["UniqueCount"].replace("§PUSH{items} 1\n§PUSH{items} 2\n",
-                                             "§PUSH{items} 2\n§PUSH{items} 1\n", 1),
-                "§B{items:HashSet<i32>} §NEW{HashSet<i32>} §A §C{System.Linq.Enumerable.Range} §A 1 §A 3 §/C\n§R §CNT{items}",
-                BODIES["UniqueCount"].replace("§R §CNT{items}", "§R (+ 1 2)"),
+                BODIES["UniqueCount"].replace("items.Add(3)\n", "", 1),
+                BODIES["UniqueCount"].replace("items.Add(1)\nitems.Add(2)\n", "items.Add(2)\nitems.Add(1)\n", 1),
+                "let HashSet<int>:items = new HashSet<int>(System.Linq.Enumerable.Range(1, 3))\nreturn items.Count",
+                BODIES["UniqueCount"].replace("return items.Count", "return 1 + 2"),
             ],
             "BuildCollection": [
-                BODIES["BuildCollection"].replace('§R (+ §CNT{items} §CNT{words})', "§R (+ §CNT{items} 3)"),
-                BODIES["BuildCollection"].replace('§R (+ §CNT{items} §CNT{words})', "§R (+ 2 §CNT{words})"),
-                BODIES["BuildCollection"].replace('§PUSH{items} 2', '§PUSH{items} 1'),
-                BODIES["BuildCollection"].replace('2 "two"', '2 "one"'),
+                BODIES["BuildCollection"].replace("return items.Count + words.Count", "return items.Count + 3"),
+                BODIES["BuildCollection"].replace("return items.Count + words.Count", "return 2 + words.Count"),
+                BODIES["BuildCollection"].replace("items.Add(2)", "items.Add(1)"),
+                BODIES["BuildCollection"].replace('[2] "two"', '[2] "one"'),
             ],
             "HasValue": [
-                (BODIES["SumList"].split("§B{~sum")[0] + "§R §HAS{items} value").replace(
-                    "§PUSH{items} 20", "§SETIDX{items} 0 11\n§PUSH{items} 20\n§SETIDX{items} 0 10"),
-                BODIES["HasValue"].replace("§R §HAS{items} value", "§B{unused:bool} §HAS{items} value\n§R " + EXPECTED["HasValue"]),
-                BODIES["HasValue"].replace("§R §HAS{items} value",
-                    "§B{other:List<i32>} §NEW{List<i32>} §A items\n§R " + EXPECTED["HasValue"]),
-                BODIES["HasValue"].replace("§R §HAS{items} value", "§IF (== value INT:-2147483648)\n"
-                    "  §R true\n§R §HAS{items} value"),
+                (BODIES["SumList"].split("var int:sum")[0] + "return items.Contains(value)").replace(
+                    "items.Add(20)", "set items[0] 11\nitems.Add(20)\nset items[0] 10"),
+                BODIES["HasValue"].replace("return items.Contains(value)",
+                    "let bool:unused = items.Contains(value)\nreturn " + EXPECTED["HasValue"]),
+                BODIES["HasValue"].replace("return items.Contains(value)",
+                    "let List<int>:other = new List<int>(items)\nreturn " + EXPECTED["HasValue"]),
+                BODIES["HasValue"].replace("return items.Contains(value)",
+                    "if value == -2147483648\n  return true\nreturn items.Contains(value)"),
             ],
             "GetListLength": [
-                BODIES["GetListLength"].replace("§PUSH{items} i", "§PUSH{items} 1"),
-                "§B{items:List<i32>} §NEW{List<i32>}\n§L{i:1:n:1}\n  §B{unused:i32} i\n§R n",
-                BODIES["GetListLength"].replace("§PUSH{items} i", "§PUSH{items} (+ i 1)"),
-                BODIES["GetListLength"].replace("§R §CNT{items}", "§R n"),
+                BODIES["GetListLength"].replace("items.Add(i)", "items.Add(1)"),
+                "let List<int>:items = new List<int>()\nfor i from 1 to n step 1\n  let int:unused = i\nreturn n",
+                BODIES["GetListLength"].replace("items.Add(i)", "items.Add(i + 1)"),
+                BODIES["GetListLength"].replace("return items.Count", "return n"),
             ],
         }
+        provenance = "Collection provenance failed"
+        coupling = "Collection output coupling failed"
+        reasons = {
+            "SumList": (provenance, coupling, provenance, provenance),
+            "HasValue": (provenance, coupling, provenance, "HasValue(-2147483648) returned True; expected False"),
+        }
         for name, bodies in negatives.items():
-            for body in bodies:
+            for body, reason in zip(bodies, reasons.get(name, (provenance,) * len(bodies)), strict=True):
                 with self.subTest(name=name, body=body):
-                    self.verify(name, source(name, body=body), False)
+                    self.verify(name, source(name, body=body), False, detail=reason)
 
     def test_signatures_optional_guards_failures_and_mapping(self):
         for name in TASKS:
             self.verify(name, None, False, detail="Input missing")
-            self.verify(name, source(name).replace(f"§F{{{name}:", "§F{Decoy:"), False, detail="Expected exactly one")
-            self.verify(name, source(name, contracts=CONTRACTS.get(name, "") + "\n§S false"), False,
-                        detail="postconditions exclude")
-        self.verify("HasValue", source("HasValue", signature="§F{HasValue:pub} (i64:value) -> bool", body="§R false"), False,
+            self.verify(name, source(name).replace(f"func {name} ", "func Decoy "), False, detail="Expected exactly one")
+            self.verify(name, source(name, contracts="=> false"), False, detail="postconditions exclude")
+        self.verify("HasValue", source("HasValue", signature=header("HasValue", parameters="long:value"),
+                                       body="return false"), False, detail="Wrong public signature")
+        self.verify("GetListLength", source("GetListLength", signature=header("GetListLength", returns="long")), False,
                     detail="Wrong public signature")
-        self.verify("GetListLength", source("GetListLength", signature="§F{GetListLength:pub} (i32:n) -> i64"), False,
-                    detail="Wrong public signature")
-        self.verify("GetListLength", source("GetListLength", contracts="§Q (>= n 0)\n§Q (<= n INT:2147483646)"),
+        self.verify("GetListLength", source("GetListLength", signature=header("GetListLength", "# >= 0 && # <= 2147483646")),
                     False, detail="writing preconditions")
-        self.verify("HasValue", source("HasValue", contracts="§Q (!= value INT:2147483647)"), False,
+        self.verify("HasValue", source("HasValue", signature=header("HasValue", "# != 2147483647")), False,
                     detail="writing preconditions")
-        self.verify("GetListLength", source("GetListLength", contracts="§Q (>= n 0)\n§S (== result n)"))
-        self.verify("HasValue", source("HasValue", contracts="§S (== result " + EXPECTED["HasValue"] + ")"))
-        self.verify("SumList", source("SumList", contracts="§S (== result 60)"))
-        self.verify("HasValue", source("HasValue", contracts="§Q (== (+ value 1) (+ value 1))"), False, detail="undefined")
-        self.verify("HasValue", source("HasValue", contracts="§S (== (/ 0 (- value value)) 0)"), False, detail="undefined")
-        self.verify("SumList", source("SumList", body="§R unknown"), False, detail="Calor compilation failed")
-        self.verify("GetListLength", source("GetListLength", body="§WH true\n  §B{unused:i32} 1\n§R 0"),
-                    False, env={"CALOR_LOGIC_TIMEOUT_SECONDS": "4"}, detail="timeout")
+        self.verify("GetListLength", source("GetListLength", contracts="=> result == n"))
+        self.verify("HasValue", source("HasValue", contracts="=> result == (" + EXPECTED["HasValue"] + ")"))
+        self.verify("SumList", source("SumList", contracts="=> result == 60"))
+        self.verify("HasValue", source("HasValue", signature=header("HasValue", "# + 1 == # + 1")), False, detail="undefined")
+        self.verify("HasValue", source("HasValue", contracts="=> 0 / (value - value) == 0"), False, detail="undefined")
+        self.verify("SumList", source("SumList", body="return unknown"), False, detail="Calor compilation failed")
+        self.verify("GetListLength", source("GetListLength", body="while true\n  let int:unused = 1\nreturn 0"),
+                    False, env={"CALOR_LOGIC_TIMEOUT_SECONDS": "4"}, detail="Verifier timeout", prerequisite=True)
 
     def test_native_helpers_aliases_and_successful_counterfactual_oracles(self):
-        empty = "§B{items:List<i32>} §NEW{List<i32>}"
-        extra = "  §F{Empty:priv} () -> List<i32>\n    §E{alloc}\n    §R §NEW{List<i32>}\n"
+        empty = "let List<int>:items = new List<int>()"
+        extra = "  func Empty private () → List<int>\n    return new List<int>()\n"
         self.verify("SumList", source("SumList", body=BODIES["SumList"].replace(
-            empty, "§B{items:List<i32>} §C{Empty} §/C"), extra=extra))
+            empty, "let List<int>:items = Empty()"), extra=extra))
         for name in ("SumList", "GetListLength"):
-            body = BODIES[name].replace(empty, empty + "\n§B{alias:List<i32>} items").replace(
-                "§PUSH{items}", "§PUSH{alias}").replace("§CNT{items}", "§CNT{alias}")
+            body = BODIES[name].replace(empty, empty + "\nlet List<int>:alias = items").replace(
+                "items.Add(", "alias.Add(").replace("items.Count", "alias.Count")
             self.verify(name, source(name, body=body))
-        factory = "§B{items:List<i32>} §C{System.Linq.Enumerable.ToList} §A §C{System.Linq.Enumerable.Range} §A 0 §A 0 §/C §/C"
+        factory = "let List<int>:items = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Range(0, 0))"
         self.verify("SumList", source("SumList", body=BODIES["SumList"].replace(empty, factory)))
-        has_factory = ("§B{items:List<i32>} §C{System.Linq.Enumerable.ToList} §A §C{System.Linq.Enumerable.Select} "
-                       "§A §C{System.Linq.Enumerable.Range} §A 1 §A 3 §/C §A §LAM{x:i32} (* x 10) §/LAM §/C §/C\n"
-                       "§R §HAS{items} value")
-        self.verify("HasValue", source("HasValue", body=has_factory), False, detail="Unknown effects for call")
+        has_factory = ("let List<int>:items = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Select("
+                       "System.Linq.Enumerable.Range(1, 3), (int:x) ! => x * 10))\nreturn items.Contains(value)")
+        # The current compiler resolves this nested factory's effects, so the
+        # correct Select-built list is an accepted factory, not a compiler-limit control.
+        self.verify("HasValue", source("HasValue", body=has_factory, module="Collections Other.Namespace"))
         # These return the right original result and change under a mutation,
         # but still do not compute the independent mutated sum/count.
         self.verify("SumList", source("SumList", body=BODIES["SumList"].replace(
-            "§ASSIGN sum (+ sum item)", "§ASSIGN sum (+ sum (? (== item 10) 10 (? (== item 20) 20 (? (== item 30) 30 1))))")),
+            "set sum sum + item", "set sum sum + (item == 10 ? 10 : (item == 20 ? 20 : (item == 30 ? 30 : 1)))")),
             False, detail="coupling")
         self.verify("UniqueCount", source("UniqueCount", body=BODIES["UniqueCount"].replace(
-            "§R §CNT{items}", "§R (? (== §CNT{items} 3) 3 99)")), False, detail="coupling")
+            "return items.Count", "return items.Count == 3 ? 3 : 99")), False, detail="coupling")
         self.verify("GetListLength", source("GetListLength", body=BODIES["GetListLength"].replace(
-            "§R §CNT{items}", "§R (? (== §CNT{items} n) n 99)")), False, detail="coupling")
+            "return items.Count", "return items.Count == n ? n : 99")), False, detail="coupling")
         # A mutant-only division failure must reject, not count as dependence.
         self.verify("SumList", source("SumList", body=BODIES["SumList"].replace(
-            "§R sum", "§IF (!= sum 60)\n  §R (/ 1 (- sum sum))\n§R sum")), False, detail="counterfactual runtime failed")
+            "return sum", "if sum != 60\n  return 1 / (sum - sum)\nreturn sum")), False, detail="counterfactual runtime failed")
         # Copy constructors independently expose nonempty initial dictionary and
         # list states; the otherwise valid source collection is not the counted one.
         self.verify("CreateScores", source("CreateScores", body=BODIES["CreateScores"].replace(
-            "§R §CNT{scores}", "§B{copy:Dictionary<str,i32>} §NEW{Dictionary<str,i32>} §A scores\n§R §CNT{copy}")),
-            False, detail="provenance")
+            "return scores.Count", "let Dictionary<string, int>:copy = new Dictionary<string, int>(scores)\n"
+            "return copy.Count")), False, detail="provenance")
         self.verify("BuildCollection", source("BuildCollection", body=BODIES["BuildCollection"].replace(
-            "§R (+ §CNT{items} §CNT{words})",
-            "§B{copy:List<i32>} §NEW{List<i32>} §A items\n§R (+ §CNT{copy} §CNT{words})")), False, detail="provenance")
+            "return items.Count + words.Count",
+            "let List<int>:copy = new List<int>(items)\nreturn copy.Count + words.Count")), False, detail="provenance")
+        # The global-namespace module lookup still runs provenance on a wrong body.
+        self.verify("SumList", source("SumList", module="Collections", body=BODIES["SumList"].replace(
+            "items.Add(30)", "items.Add(31)").replace("return sum", "return sum - 1")), False, detail="provenance")
         fixture = (HERE / "fixtures/collections-project/Collections.calr").read_text(encoding="utf-8")
         self.verify("SumList", fixture, False, detail="provenance")
-        # Copy the unchanged fixture's native initialized-list block into a
-        # disposable HasValue control; no new active source or closer spelling.
-        list_block = "\n".join(line[4:] for line in fixture.splitlines()[5:10])
-        self.verify("HasValue", source("HasValue", body=list_block + "\n§R §HAS{numbers} value"))
+        # Copy the unchanged fixture's native initialized-list binding into a
+        # disposable HasValue control; no new active source.
+        list_binding = next(line.strip() for line in fixture.splitlines() if line.strip().startswith("let List<int>:"))
+        self.verify("HasValue", source("HasValue", body=list_binding + "\nreturn numbers.Contains(value)"))
 
     def test_preserved_profiles_and_native_selection(self):
         suites = [
@@ -308,52 +338,42 @@ class CollectionVerifierTests(unittest.TestCase):
                 preserved += 1
         self.assertEqual(preserved, 26)
         print("Executed 26 preserved profile controls.")
-        verifier = load("collection_native", "lib/verify-logic.py")
-        output = verifier.run([sys.executable, str(HERE / "lib/verify-logic.py"), "--check-native"],
+        output = ENGINE.run([sys.executable, str(HERE / "lib/verify-logic.py"), "--check-native"],
                               HERE, time.monotonic() + 120,
                               env=dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT)))
         self.assertIn("Selected native Z3 prerequisite passed: SATISFIABLE.", output)
         print("Executed 1 selected native-only control.")
         self.verify("SumList", source("SumList"), False, env={"CALOR_COMPILER_CONFIGURATION": "../Debug"},
-                    detail="CALOR_COMPILER_CONFIGURATION")
-        self.verify("SumList", source("SumList"), False, env={"CALOR_COMPILER_ROOT": ""}, detail="CALOR_COMPILER_ROOT")
+                    detail="CALOR_COMPILER_CONFIGURATION must be a nonempty directory name", prerequisite=True)
+        self.verify("SumList", source("SumList"), False, env={"CALOR_COMPILER_ROOT": ""},
+                    detail="CALOR_COMPILER_ROOT must name a compiler checkout", prerequisite=True)
 
 
-def run_compatibility(old, current, deadline):
+def run_compatibility(old, current, deadline, archived):
     test = CollectionVerifierTests()
-    adapter = load("collection_historical", "test-logic-old-release.py").historical_syntax
-    def old_syntax(text):
-        lines = adapter(text).splitlines()
-        for index, line in enumerate(lines):
-            if line.lstrip().startswith("§WH "):
-                lines[index] = line.replace("§WH ", f"§WH{{collectionWhile{index}}} ", 1)
-        return ("\n".join(lines) + "\n").replace("§LAM{", "§LAM{collectionLambda:").replace(
-            "§/LAM", "§/LAM{collectionLambda}")
-    initial = CollectionVerifierTests.entry_points_executed
-    for label, root, historical in (("v0.29", old, True), ("current", current, False)):
-        for name in TASKS:
-            for text, expected, detail in shared_cases(name):
-                if time.monotonic() >= deadline:
-                    raise RuntimeError("Collection compatibility exceeded its 600-second total deadline.")
-                test.verify(name, old_syntax(text) if historical else text, expected, detail=detail,
-                            overall_deadline=deadline,
-                            env={"CALOR_COMPILER_ROOT": str(root),
-                                 "CALOR_LOGIC_TIMEOUT_SECONDS": str(min(120, deadline - time.monotonic()))})
-                print(f"{label} {name}: {'accepted' if expected else 'rejected'} actual entrypoint.")
-    test.verify("GetListLength", old_syntax(source("GetListLength")), False, detail="Calor compilation failed",
-                overall_deadline=deadline,
-                env={"CALOR_COMPILER_ROOT": str(current),
-                     "CALOR_LOGIC_TIMEOUT_SECONDS": str(min(120, deadline - time.monotonic()))})
-    expected_count = 2 * sum(len(shared_cases(name)) for name in TASKS) + 1
-    observed = CollectionVerifierTests.entry_points_executed - initial
-    if observed != expected_count or observed != 109:
-        raise RuntimeError(f"Expected exactly 109 nonempty actual old/current collection controls; observed {observed}.")
-    print(f"Compatibility passed: {observed} actual old/current collection entry-point controls.")
+    initial = test.entry_points_executed
+    native = [(name, text, ok, reason) for name in TASKS for text, ok, reason in shared_cases(name)]
+    if len(native) != 54 or [(p, ok) for p, _, ok, _ in native] != [(p, ok) for p, _, ok, _ in archived]:
+        raise RuntimeError("Collection controls changed the original profile/verdict sequence.")
+    for label, root, controls in (("v0.29", old, archived), ("current", current, native)):
+        def execute(control):
+            name, text, ok, reason = control
+            test.verify(name, text, ok, detail=reason, overall_deadline=deadline, env={"CALOR_COMPILER_ROOT": str(root)})
+            return f"{label} {name}: {'accepted' if ok else 'rejected'} actual entrypoint."
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            for verdict in workers.map(execute, controls):
+                print(verdict, flush=True)
+    original = next(text for name, text, ok, _ in archived if name == "GetListLength" and ok)
+    test.verify("GetListLength", original, False, detail="Calor0006 Legacy section marker",
+                overall_deadline=deadline, env={"CALOR_COMPILER_ROOT": str(current)})
+    if test.entry_points_executed - initial != 109:
+        raise RuntimeError("Expected exactly 109 actual old/current collection entrypoints.")
+    print("Compatibility passed: 109 actual old/current collection entry-point controls.")
 
 
 if __name__ == "__main__":
     result = unittest.main(exit=False).result
     if not result.wasSuccessful():
         sys.exit(1)
-    if len(sys.argv) == 1 and CollectionVerifierTests.entry_points_executed != 122:
-        raise RuntimeError(f"Expected exactly 122 current collection entrypoints; observed {CollectionVerifierTests.entry_points_executed}.")
+    if sys.argv[1:] in ([], ["-v"]) and CollectionVerifierTests.entry_points_executed != 123:
+        raise RuntimeError(f"Expected exactly 123 current collection entrypoints; observed {CollectionVerifierTests.entry_points_executed}.")

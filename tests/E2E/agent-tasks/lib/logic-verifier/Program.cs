@@ -6581,16 +6581,16 @@ static void VerifyCollection(string profile, string path)
     var function = selected[0];
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || function.Output == null
-        || AttributeHelper.ExpandType(function.Output.TypeName) != AttributeHelper.ExpandType(outputType)
+        || ScalarType(function.Output.TypeName) != ScalarType(outputType)
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public signature for {name}.");
     CheckWritingContracts(function, names, outputType);
     var (assembly, trees) = CompileRuntime(compiled.GeneratedCode);
     MethodInfo Target(Assembly runtime)
     {
-        var type = runtime.GetType($"{module.Name}.{module.Name}Module")
+        var type = runtime.GetType(ScalarModuleTypeName(module, function))
             ?? throw new InvalidOperationException("Collection module CLR identity missing.");
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(candidate => candidate.Name == name).ToArray();
@@ -6648,9 +6648,8 @@ static void VerifyCollection(string profile, string path)
     var rewriter = new CollectionRewriter(mappingCompilation.GetSemanticModel(mapped), module, path, probe);
     var instrumented = rewriter.Visit(mapped.GetRoot()) as CompilationUnitSyntax
         ?? throw new InvalidOperationException("Collection native instrumentation failed.");
-    instrumented = instrumented.AddMembers(SyntaxFactory.ParseMemberDeclaration(CollectionRewriter.Probe(probe))
-        ?? throw new InvalidOperationException("Collection probe declaration failed."));
-    var (tracedAssembly, _) = CompileRuntime(instrumented.NormalizeWhitespace().ToFullString());
+    var (tracedAssembly, _) = CompileRuntime(instrumented.NormalizeWhitespace().ToFullString(),
+        probeSource: CollectionRewriter.Probe(probe));
     var traced = Target(tracedAssembly);
     var probeType = tracedAssembly.GetType(probe)
         ?? throw new InvalidOperationException("Collection probe identity missing.");
