@@ -232,6 +232,10 @@ class RealFixtureTests(unittest.TestCase):
         notify = text.split("\n  notify:\n", 1)[1]
         self.assertIn("    permissions:\n      issues: write\n\n", notify)
         self.assertIn("GH_TOKEN: ${{ github.token }}", notify)
+        self.assertIn('gh issue list --label "$label" --state open', notify)
+        self.assertIn('--json number,title', notify)
+        self.assertIn('select(.title == "Soundness sweep failing on main")', notify)
+        self.assertNotIn('--limit 1 ', notify)
         self.assertNotIn("secrets.", text)
         for line in text.splitlines():
             if "uses: " in line and "./.github/actions/" not in line:
