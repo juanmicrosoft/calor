@@ -35,8 +35,8 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. `--enums`
-reads the original 63 enum inputs from their verifier revision in Git, rather
-than translating the current inputs back into old syntax. Keep this
+and `--basic-syntax` use their original generators in Git for the old arm
+(63 enum inputs and 24 basic inputs), not translations of current programs. Keep this
 compatibility check separate from the after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
@@ -767,7 +767,8 @@ basic `IsPositive` needs no contracts, while logic `IsPositive` still requires
 its original full contract proofs. Exact parsed public, non-async, non-generic
 signatures and generated public/static CLR signatures are checked. `GetZero`
 has zero parameters and an `Int32` result, not the loop profiles' inferred
-`void`. `int`, `i32`, and mixed aliases use selected-compiler type normalization.
+`void`. Current controls use `int`, `System.Int32`, and mixed spellings; the
+old controls use `i32` and `int`. Each uses the selected compiler's types.
 No new purity, body-shape, formatting, or mandatory contract requirements are
 imposed.
 
@@ -796,9 +797,13 @@ Captured output retains the shared 4096-character cap.
 
 The separate old-release mode archives and builds the actual unchanged
 v0.29.0 tree using the same verified-asset/locked-restore mechanism as the
-existing modes. It executes 49 actual old/current basic entrypoint controls;
-missing prerequisites or errors fail, never skip or substitute a current
-compiler. Current controls additionally exercise basic/logic selector collisions,
+existing modes. It executes 24 inputs per compiler and one current rejection
+of an old input. The original basic fixtures come from `4ecddf8c4`. One
+negative differs by design: v0.29 can put an always-false precondition on
+zero-argument `GetZero`. Current Calor has no parameter to refine there, so
+the current control rejects its return with `=> false`. The three tasks with
+parameters still reject input-excluding refinements. Missing prerequisites
+fail; neither arm substitutes a compiler. Current controls also exercise basic/logic selector collisions,
 optional unrelated/weakened contracts, narrowed guards, signatures, wrong
 behavior, raw effects, runtime errors, and bounded deadlines. This closes only
 four verifier prerequisites, not all agent tasks or release validation.

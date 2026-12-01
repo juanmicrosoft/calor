@@ -63,6 +63,33 @@ def load(name, path):
     return module
 
 
+def original_controls(verifier, directory, deadline, revision, filename):
+    relative = Path("tests/E2E/agent-tasks") / filename
+    fixture = directory / "original-inputs" / relative
+    fixture.parent.mkdir(parents=True, exist_ok=True)
+    fixture.write_text(verifier.run(["git", "show", f"{revision}:{relative.as_posix()}"], ROOT, deadline),
+                       encoding="utf-8")
+    return load("original_controls", fixture)
+
+
+def old_basic_cases(original, name):
+    source = original.source
+    cases = [
+        (source(name), True, None),
+        (source(name, body=original.ALTERNATIVES[name], signature=original.SIGNATURES[name].replace("i32", "int"),
+                contracts="§Q true\n§S true"), True, None),
+        (source(name, body=original.WRONG[name]), False, "Wrong stdout" if name == "PrintNumber" else "expected"),
+        (source(name, signature=original.SIGNATURES[name].replace(":pub", ":priv")), False, "Wrong public signature"),
+        (source(name, contracts="§Q false"), False, "Basic preconditions exclude prompt inputs"),
+    ]
+    if name == "PrintNumber":
+        cases += [(source(name, effect=None, body=""), False, "Declared console-write effect"),
+                  (source(name, body='§P x\n§P "extra"'), False, "Wrong stdout")]
+    if name == "Multiply":
+        cases += [(source(name, overflow=mode), True, None) for mode in ("checked", "unchecked")]
+    return [(original.historical_syntax(text), ok, detail) for text, ok, detail in cases]
+
+
 def old_source(name, *, contracts=None, body=None, signature=None, expression=False):
     declaration, required, statement, alternative = OLD_DECLARATIONS[name]
     lines = (required if contracts is None else contracts).splitlines()
@@ -215,12 +242,9 @@ def main():
             enums = load("enum_controls", HERE / "test-enum-verifiers.py")
             # Only use the case generator from the original verifier revision.
             # Both arms execute today's verifier against their selected compiler.
-            relative = "tests/E2E/agent-tasks/test-enum-verifiers.py"
-            original = f"d6afa267a803f7dc7757f6f2fec5ada5b186bd5b:{relative}"
-            fixture = directory / "enum-inputs" / relative
-            fixture.parent.mkdir(parents=True)
-            fixture.write_text(verifier.run(["git", "show", original], ROOT, deadline), encoding="utf-8")
-            enums.run_compatibility(old, current, deadline, load("original_enum_cases", fixture))
+            original = original_controls(verifier, directory, deadline, "d6afa267a803f7dc7757f6f2fec5ada5b186bd5b",
+                                         "test-enum-verifiers.py")
+            enums.run_compatibility(old, current, deadline, original)
             return
         if sys.argv[1:] == ["--generics"]:
             generics = load("generic_controls", HERE / "test-generic-verifiers.py")
@@ -232,7 +256,9 @@ def main():
             return
         if sys.argv[1:] == ["--basic-syntax"]:
             basic = load("basic_controls", HERE / "test-basic-syntax-verifiers.py")
-            basic.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "4ecddf8c48e191aacfb0b30880e9c01ce3cb408e",
+                                         "test-basic-syntax-verifiers.py")
+            basic.run_compatibility(old, current, deadline, {name: old_basic_cases(original, name) for name in basic.TASK_NAMES})
             return
         if sys.argv[1:] == ["--control-flow"]:
             control_flow = load("control_flow_controls", HERE / "test-control-flow-verifiers.py")
