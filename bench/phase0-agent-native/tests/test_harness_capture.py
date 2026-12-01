@@ -1547,12 +1547,15 @@ class NullAgentEndToEnd(unittest.TestCase):
 
     def test_calor_arm_null_agent_run(self):
         with tempfile.TemporaryDirectory() as tmp:
+            # The runner builds outside the checkout; grade with the same SDK as the product.
+            shutil.copyfile(os.path.join(REPO, "global.json"), os.path.join(tmp, "global.json"))
             pair = os.path.join(tmp, "current-pair")
             shutil.copytree(N1_001, pair)
             use_current_pair_sources(pair)
             output = os.path.join(tmp, "out")
             out = run(["bash", RUN_PAIR, "--pair", pair, "--arm", "calor", "--null-agent",
-                       "--out", output] + selected_canary_args(), timeout=900)
+                       "--out", output] + selected_canary_args(), cwd=REPO,
+                      env=dict(os.environ, TMPDIR=tmp), timeout=900)
             self.assertEqual(out.returncode, 0, out.stderr[-3000:])
             rd = os.path.join(output, "N1-001-string-utils", "calor", "run-1")
             for f in ("transcript.jsonl", "agent-builds.jsonl", "calor-build-state.json", "result.json", "agent.json"):
