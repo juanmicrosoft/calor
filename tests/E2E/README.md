@@ -34,9 +34,10 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `tests/E2E/agent-tasks/test-logic-old-release.py` builds v0.29.0 from
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
-compares four scalar tasks using separate old and current sources. `--enums`
-and `--basic-syntax` use their original generators in Git for the old arm
-(63 enum inputs and 24 basic inputs), not translations of current programs. Keep this
+compares four scalar tasks using separate old and current sources. `--enums`,
+`--basic-syntax`, and `--scalar-patterns` use their original generators in Git
+for the old arm (63 enum, 24 basic and 48 scalar-pattern inputs), not
+translations of current programs. Keep this
 compatibility check separate from the after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
@@ -1453,14 +1454,14 @@ python3 tests/E2E/agent-tasks/test-scalar-pattern-verifiers.py
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --scalar-patterns
 ```
 
-The controls exercise 79 current entrypoints (34 acceptance, 45 rejection).
-The strict historical mode requires 97 actual unchanged released/current
-entrypoints, including current rejection of an old declaration-ID input.
-Both compiler arms execute the same explicit bounded selection, covering every
-task's native behavior and coupling, aliases, contracts, and decisive decoys.
-It archives and builds release `d82f3ae95175ecd09581c6922701706be72b0ca9`
-using that tree's locked dependencies and verified native asset manifest.
-The 600-second total and 120-second entry/process/EOF bounds are unchanged.
+The standalone suite runs 79 current-language entrypoints: 34 accept, 37 reject
+at a behavioral or native-pattern check, four report a duplicate signature and
+four report a missing input. The strict replay runs the same 48 selected case
+indices on each compiler, then requires the current lexer to reject one archived
+input. Only the archived arm uses programs from the original generator at
+`926c24c76`. Both arms run **today's verifier**. It builds v0.29 from
+`d82f3ae95175ecd09581c6922701706be72b0ca9` using the release's locked
+dependencies and verified native asset manifest.
 
 Finite negative admission requires an exact outer exit-1 wrapper and the same
 exact status/format for every nested wrapper, plus the existing failure
@@ -1475,18 +1476,8 @@ do not contribute to the 79/97 real controls.
 The 97-entry strict replay uses two isolated workers per arm, with locked
 accounting and a fresh disposable helper for each actual entry. Both arms remain
 sequential; all 48 representatives per arm and the final old-syntax rejection
-are retained. The shared 600-second deadline is unchanged, and each outer entry
-is additionally capped at 120 seconds. Worker exceptions propagate. Synthetic
-worker tests contribute no real controls. Before this scheduling change, the
-parent current 79-entry suite passed on `8e970b45f` in 476.297 seconds, but the
-sequential strict replay exhausted its total deadline after the archived arm.
-That failed replay is not acceptance evidence.
-The bounded-worker replay subsequently passed all 97 actual old/current
-controls on `5f7062671`, under the unchanged deadline. The archived compiler's
-own manifest was verified and its source build completed with zero warnings or
-errors. Follow-up `926c24c76` only moves a synthetic accounting assertion before
-mock-global restoration; real execution and admission paths are unchanged.
-The four scalar prerequisites are restored, not whole-milestone acceptance.
+are retained. The shared 600-second deadline includes the archived build, and
+each replay entry is capped at 120 seconds. Worker exceptions propagate.
 
 Exact public native and reflected CLR scalar signatures are required. DayName
 and IsSingleDigit require their literal cases and wildcard default in a native
@@ -1495,7 +1486,11 @@ less-than threshold ordering is also supported. DescribeNumber supports native
 expression or statement switches with two executed variable-pattern guards and
 a wildcard default. Guards must reference their actual captured variables.
 Parameter names, integer aliases, immutable input/result aliases, harmless
-additional switches, and optional valid contracts are supported.
+additional switches, and optional valid contracts are supported. The verifier
+uses the native function's CLR namespace to find its emitted class, even if the
+namespace is global or differs from the file label. A dead match beside a match
+that supplies the return value is valid. A dead match beside an equivalent
+conditional return is not: changing that match's input cannot change the result.
 
 Baseline signatures each execute 1,031 signed, boundary and nearby-value cases.
 Other native integer literals add their representable neighbors to the pool.

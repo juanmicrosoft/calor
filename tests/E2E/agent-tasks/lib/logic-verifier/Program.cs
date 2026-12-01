@@ -1991,9 +1991,9 @@ static void VerifyScalarPatterns(string profile, string path)
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || function.Parameters.Count != 1
         || function.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None
-        || AttributeHelper.ExpandType(function.Parameters[0].TypeName) != "INT"
+        || ScalarType(function.Parameters[0].TypeName) != "INT"
         || function.Output == null
-        || AttributeHelper.ExpandType(function.Output.TypeName) != (boolean ? "BOOL" : "INT"))
+        || ScalarType(function.Output.TypeName) != (boolean ? "BOOL" : "INT"))
         throw new InvalidOperationException($"Wrong native public scalar signature for {name}.");
     CheckBasicEntryDomain(function, [function.Parameters[0].Name]);
     var aliases = new HashSet<string>(StringComparer.Ordinal) { function.Parameters[0].Name };
@@ -2022,9 +2022,10 @@ static void VerifyScalarPatterns(string profile, string path)
         }
     }
     var inputs = values.Order().ToArray();
+    var moduleType = ScalarModuleTypeName(module, function);
     MethodInfo Method(Assembly assembly)
     {
-        var type = assembly.GetType($"{module.Name}.{module.Name}Module")
+        var type = assembly.GetType(moduleType)
             ?? throw new InvalidOperationException("Generated pattern module missing.");
         var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static, [typeof(int)])
             ?? throw new InvalidOperationException("Generated exact public pattern signature missing.");
@@ -2048,9 +2049,10 @@ static void VerifyScalarPatterns(string profile, string path)
     var off = CSharpSyntaxTree.ParseText(
         new CSharpEmitter(ContractMode.Off) { LineDirectiveFilePath = path }.Emit(module), options).GetCompilationUnitRoot();
     Behavior(Method(CompileRuntime(off.ToFullString()).Assembly));
-    var declaration = off.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module")
-        .Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
+    var mapping = CSharpCompilation.Create("PatternMapping", [trees[0], off.SyntaxTree], GeneratedCSharpCompiler.References);
+    var owner = mapping.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("Mapped pattern module missing.");
+    var declaration = owner.Members.OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
     bool Default(MatchCaseNode arm) => arm.Pattern is WildcardPatternNode
         && (arm.Guard == null || arm.Guard is BoolLiteralNode { Value: true });
     var accepted = 0;
@@ -2107,10 +2109,10 @@ static void VerifyScalarPatterns(string profile, string path)
             $"internal static class {probeName} {{ public static int Arm = -1; public static object? Value; "
             + "public static T Observe<T>(int arm, T value) { Arm = arm; Value = value; return value; } }")
             ?? throw new InvalidOperationException("Controlled pattern trace declaration failed.");
-        var instrumented = off.ReplaceNode(selected, traced).AddMembers(traceType);
+        var instrumented = off.ReplaceNode(owner, owner.ReplaceNode(selected, traced).AddMembers(traceType));
         var traceAssembly = CompileRuntime(instrumented.ToFullString()).Assembly;
         var traceMethod = Method(traceAssembly);
-        var trace = traceAssembly.GetType(probeName)
+        var trace = traceMethod.DeclaringType?.GetNestedType(probeName, BindingFlags.NonPublic)
             ?? throw new InvalidOperationException("Controlled pattern trace type missing.");
         var armField = trace.GetField("Arm") ?? throw new InvalidOperationException("Pattern arm trace missing.");
         var valueField = trace.GetField("Value") ?? throw new InvalidOperationException("Pattern value trace missing.");

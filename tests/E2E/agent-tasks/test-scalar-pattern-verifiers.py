@@ -19,9 +19,9 @@ spec = importlib.util.spec_from_file_location("pattern_process", HERE / "lib/ver
 PROCESS = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(PROCESS)
 TASKS = {
-    "pm001": ("01_switch_literals", "DayName", "day", "i32"),
-    "pm002": ("02_relational_patterns", "ScoreCategory", "score", "i32"),
-    "pm003": ("03_variable_with_guard", "DescribeNumber", "n", "i32"),
+    "pm001": ("01_switch_literals", "DayName", "day", "int"),
+    "pm002": ("02_relational_patterns", "ScoreCategory", "score", "int"),
+    "pm003": ("03_variable_with_guard", "DescribeNumber", "n", "int"),
     "pm006": ("06_wildcard_default", "IsSingleDigit", "n", "bool"),
 }
 COUNT = 0
@@ -71,25 +71,15 @@ def assert_positive_output(output, environment):
 def source(profile):
     _, name, parameter, result = TASKS[profile]
     if profile == "pm001":
-        arms = [f"§K {day} → {100 if day <= 5 else 200}" for day in range(1, 8)] + ["§K _ → 0"]
+        arms = [f"case {day} → {100 if day <= 5 else 200}" for day in range(1, 8)] + ["case _ → 0"]
     elif profile == "pm002":
-        arms = ["§K §PREL{gte} 90 → 3", "§K §PREL{gte} 70 → 2", "§K §PREL{gte} 50 → 1", "§K _ → 0"]
+        arms = ["case >= 90 → 3", "case >= 70 → 2", "case >= 50 → 1", "case _ → 0"]
     elif profile == "pm003":
-        arms = ["§K §VAR{v} §WHEN (> v 0) → 1", "§K §VAR{v} §WHEN (< v 0) → -1", "§K _ → 0"]
+        arms = ["case var v when v > 0 → 1", "case var v when v < 0 → -1", "case _ → 0"]
     else:
-        arms = [f"§K {digit} → true" for digit in range(10)] + ["§K _ → false"]
-    return (f"§M{{Calculator}}\n  §F{{{name}:pub}} (i32:{parameter}) -> {result}\n"
-            f"    §R §W {parameter}\n" + "".join(f"      {arm}\n" for arm in arms))
-
-
-def historical(text):
-    lines = []
-    for index, line in enumerate(text.splitlines()):
-        if line.lstrip().startswith(("§M{", "§F{", "§CL{", "§MT{")):
-            line = line.replace("{", f"{{p{index}:", 1)
-        line = line.replace("§W ", f"§W{{w{index}}} ")
-        lines.append(line)
-    return "\n".join(lines) + "\n"
+        arms = [f"case {digit} → true" for digit in range(10)] + ["case _ → false"]
+    return (f"module Calculator\n  func {name} public (int:{parameter}) → {result}\n"
+            f"    !\n    return match {parameter}\n" + "".join(f"      {arm}\n" for arm in arms))
 
 
 def execute(profile, text, expected=True, root=ROOT, deadline=None, *, detail=None):
@@ -124,56 +114,57 @@ def execute(profile, text, expected=True, root=ROOT, deadline=None, *, detail=No
         return output
 
 
-def controls():
-    for profile, (_, name, parameter, result) in TASKS.items():
-        text = source(profile)
-        yield profile, text, True
-        yield profile, text.replace("i32:", "int:").replace("-> i32", "-> int"), True
-        yield profile, text.replace(f"i32:{parameter}", "i32:inputValue").replace(f"§W {parameter}", "§W inputValue"), True
-        yield profile, text.replace(f"    §R §W {parameter}", f"    §B{{alias:i32}} {parameter}\n    §R §W alias"), True
-        yield profile, text.replace(f"    §R §W {parameter}", "    §Q true\n    §S true\n" + f"    §R §W {parameter}"), True
-        yield profile, text.replace("§K _ →", "§K _ §WHEN true →"), True
-        binding = text.replace(f"    §R §W {parameter}", f"    §B{{answer:{result}}} §W {parameter}")
-        yield profile, binding + "    §R answer\n", True
-        dead = text.replace(f"    §R §W {parameter}", f"    §B{{ignored:{result}}} §W {parameter}")
-        yield profile, dead + text[text.index("    §R"):], True
-        independent = {
-            "pm001": "(? (&& (>= day 1) (<= day 5)) 100 (? (|| (== day 6) (== day 7)) 200 0))",
-            "pm002": "(? (>= score 90) 3 (? (>= score 70) 2 (? (>= score 50) 1 0)))",
-            "pm003": "(? (> n 0) 1 (? (< n 0) -1 0))",
-            "pm006": "(&& (>= n 0) (<= n 9))",
-        }[profile]
-        yield profile, dead + f"    §R {independent}\n", False
-        yield profile, None, False
-        yield profile, text.replace(name, "WrongTarget"), False
-        yield profile, text.replace(":pub}", ":priv}"), False
-        yield profile, text + text[text.index("  §F"):], False
-        yield profile, text.replace(f"    §R §W {parameter}", f"    §Q (>= {parameter} 0)\n    §R §W {parameter}"), False
-        yield profile, text.replace(f"    §R §W {parameter}", "    §S false\n" + f"    §R §W {parameter}"), False
-        yield profile, text.replace(f"    §R §W {parameter}", "    §Q false\n" + f"    §R §W {parameter}"), False
-        yield profile, f"§M{{Calculator}}\n  §F{{{name}:pub}} (i32:{parameter}) -> {result}\n    §R {'false' if result == 'bool' else '0'}\n", False
-        yield profile, text.replace(f"§W {parameter}", "§W 1"), False
-        if profile == "pm001":
-            yield profile, text.replace("§K 6 → 200", "§K 6 → 100"), False
-        elif profile == "pm002":
-            yield profile, text.replace("§PREL{gte} 90", "§PREL{gt} 90"), False
-            yield profile, (text.replace("§PREL{gte} 90 → 3", "§PREL{lt} 50 → 0")
-                            .replace("§PREL{gte} 70 → 2", "§PREL{lt} 70 → 1")
-                            .replace("§PREL{gte} 50 → 1", "§PREL{lt} 90 → 2")
-                            .replace("§K _ → 0", "§K _ → 3")), True
-        elif profile == "pm003":
-            yield profile, ("§M{Calculator}\n  §F{DescribeNumber:pub} (i32:n) -> i32\n"
-                            "    §W n\n      §K §VAR{v} §WHEN (> v 0)\n        §R 1\n"
-                            "      §K §VAR{v} §WHEN (< v 0)\n        §R -1\n"
-                            "      §K _\n        §R 0\n"), True
-            yield profile, text.replace("> v", "> n").replace("< v", "< n"), False
-            yield profile, (text.replace("(> v 0)", "(&& (== v v) (> n 0))")
-                            .replace("(< v 0)", "(&& (== v v) (< n 0))")), False
-        else:
-            yield profile, text.replace("§K 9 → true", "§K 9 → false"), False
+def controls(profile):
+    _, name, parameter, result = TASKS[profile]
+    text = source(profile)
+    target = f"match {parameter}"
+    head, body = text.split("    return ", 1)
+    param = f"int:{parameter}"
+    uncoupled = "Required native scalar pattern constructs missing or do not supply the output."
+    missing = "Required native input-dependent switch missing."
+    # None means acceptance; every rejection names the gate it must actually reach.
+    yield text, None
+    yield (text.replace("module Calculator", "module FileLabel Calendar.Days")
+           .replace("int:", "System.Int32:").replace("→ int", "→ System.Int32")), None
+    yield text.replace(param, "int:inputValue").replace(target, "match inputValue"), None
+    yield head + f"    let int:alias = {parameter}\n    return " + body.replace(target, "match alias"), None
+    yield head.replace(param, param + " | (true)") + "    => true\n    return " + body, None
+    yield text.replace("case _ →", "case _ when true →"), None
+    yield head + f"    let {result}:answer = " + body + "    return answer\n", None
+    dead = head + f"    let {result}:ignored = " + body
+    yield dead + "    return " + body, None
+    independent = {
+        "pm001": "day >= 1 && day <= 5 ? 100 : (day == 6 || day == 7 ? 200 : 0)",
+        "pm002": "score >= 90 ? 3 : (score >= 70 ? 2 : (score >= 50 ? 1 : 0))",
+        "pm003": "n > 0 ? 1 : (n < 0 ? -1 : 0)",
+        "pm006": "n >= 0 && n <= 9",
+    }[profile]
+    yield dead + f"    return {independent}\n", uncoupled
+    yield None, "Input missing:"
+    yield text.replace(name, "WrongTarget"), f"Expected exactly one native module function named {name}."
+    yield text.replace(" public ", " private ").replace("    !\n", ""), f"Wrong native public scalar signature for {name}."
+    yield text + text[text.index("  func"):], f"Calor0206 Duplicate signature '{name}(INT)'"
+    yield text.replace(param, param + " | (# >= 0)"), "Basic preconditions exclude prompt inputs: SATISFIABLE"
+    yield head + "    => false\n    return " + body, "Postcondition failed: false"
+    yield text.replace(param, param + " | (false)"), "Basic preconditions exclude prompt inputs: SATISFIABLE"
+    yield head + f"    return {'false' if result == 'bool' else '0'}\n", missing
+    yield text.replace(target, "match 1"), missing
+    if profile == "pm001":
+        yield text.replace("case 6 → 200", "case 6 → 100"), "Wrong DayName output for 6."
+    elif profile == "pm002":
+        yield text.replace(">= 90", "> 90"), "Wrong ScoreCategory output for 90."
+        yield (text.replace(">= 90 → 3", "< 50 → 0").replace(">= 70 → 2", "< 70 → 1")
+               .replace(">= 50 → 1", "< 90 → 2").replace("case _ → 0", "case _ → 3")), None
+    elif profile == "pm003":
+        yield (head + "    match n\n      case var v when v > 0\n        return 1\n"
+               "      case var v when v < 0\n        return -1\n      case _\n        return 0\n"), None
+        yield text.replace("when v", "when n"), uncoupled
+        yield text.replace("when v", "when v == v && n"), uncoupled
+    else:
+        yield text.replace("case 9 → true", "case 9 → false"), "Wrong IsSingleDigit output for 9."
 
 
-def run_compatibility(old, current, deadline):
+def run_compatibility(old, current, deadline, old_cases):
     before = COUNT
     selected = {
         "pm001": [0, 1, 2, 3, 5, 6, 7, 8, 11, 13, 17, 18],
@@ -181,25 +172,30 @@ def run_compatibility(old, current, deadline):
         "pm003": [0, 2, 3, 5, 6, 7, 8, 13, 17, 18, 19, 20],
         "pm006": [0, 1, 2, 3, 5, 6, 7, 8, 11, 13, 17, 18],
     }
-    by_profile = {profile: [control for control in controls() if control[0] == profile] for profile in TASKS}
+    by_profile = {profile: list(controls(profile)) for profile in TASKS}
+    for profile, cases in by_profile.items():
+        if [detail is None for _, detail in cases] != [ok for _, ok in old_cases[profile]]:
+            raise AssertionError(f"Original scalar pattern control census changed for {profile}.")
     for label, root in (("v0.29", old), ("current", current)):
-        batch = [by_profile[profile][index] for profile, indices in selected.items() for index in indices]
+        batch = [(profile, index) for profile, indices in selected.items() for index in indices]
         if len(batch) != 48:
             raise AssertionError("Expected exactly 48 independent scalar controls per genuine arm.")
 
         def run_entry(control):
-            profile, text, expected = control
+            profile, index = control
+            text, detail = by_profile[profile][index]
+            if label == "v0.29":
+                text, _ = old_cases[profile][index]
             if time.monotonic() >= deadline:
                 raise RuntimeError("Scalar compatibility exceeded its 600-second deadline.")
-            execute(profile, historical(text) if label == "v0.29" and text is not None else text,
-                    expected, root, deadline)
+            execute(profile, text, detail is None, root, deadline, detail=detail)
 
         # Each entry owns its temporary input and fresh helper; arms remain sequential.
         with ThreadPoolExecutor(max_workers=2) as workers:
             for _ in workers.map(run_entry, batch):
                 pass
         print(f"{label}: real scalar pattern controls passed.")
-    execute("pm001", historical(source("pm001")), False, current, deadline)
+    execute("pm001", old_cases["pm001"][0][0], False, current, deadline, detail="Calor0006 Legacy section marker")
     if COUNT - before != 2 * sum(len(indices) for indices in selected.values()) + 1:
         raise AssertionError("Incomplete scalar old/current control execution.")
     print(f"Compatibility passed: {COUNT - before} actual old/current scalar pattern controls.")
@@ -207,9 +203,10 @@ def run_compatibility(old, current, deadline):
 
 class ScalarPatternVerifierTests(unittest.TestCase):
     def test_real_entrypoint_controls(self):
-        for profile, text, expected in controls():
-            with self.subTest(profile=profile, expected=expected, text=text):
-                execute(profile, text, expected)
+        for profile in TASKS:
+            for index, (text, detail) in enumerate(controls(profile)):
+                with self.subTest(profile=profile, index=index):
+                    execute(profile, text, detail is None, detail=detail)
 
 
 class ScalarAdmissionTests(unittest.TestCase):
@@ -217,9 +214,11 @@ class ScalarAdmissionTests(unittest.TestCase):
         global COUNT
         before = COUNT
         old, current = ROOT / "synthetic-old", ROOT / "synthetic-current"
+        old_cases = {p: [(f"synthetic old {p} {i}", detail is None) for i, (_, detail) in enumerate(controls(p))]
+                     for p in TASKS}
         calls = []
 
-        def admitted(profile, text, expected=True, root=ROOT, deadline=None):
+        def admitted(profile, text, expected=True, root=ROOT, deadline=None, *, detail=None):
             global COUNT
             self.assertIsNotNone(deadline)
             self.assertGreater(deadline, time.monotonic())
@@ -232,7 +231,7 @@ class ScalarAdmissionTests(unittest.TestCase):
             workers = Mock(wraps=ThreadPoolExecutor)
             with patch.dict(globals(), {"execute": admitted, "ThreadPoolExecutor": workers}), \
                     patch("builtins.print"):
-                run_compatibility(old, current, time.monotonic() + 600)
+                run_compatibility(old, current, time.monotonic() + 600, old_cases)
                 self.assertEqual(COUNT, 97)
             self.assertEqual([call.kwargs for call in workers.call_args_list], [{"max_workers": 2}] * 2)
             self.assertEqual(calls, [old] * 48 + [current] * 49)
@@ -241,7 +240,7 @@ class ScalarAdmissionTests(unittest.TestCase):
                 COUNT = 0
                 with self.subTest(failure=failure), patch.dict(globals(), {"execute": Mock(side_effect=failure)}):
                     with self.assertRaises(type(failure)) as refused:
-                        run_compatibility(old, current, time.monotonic() + 600)
+                        run_compatibility(old, current, time.monotonic() + 600, old_cases)
                     self.assertIs(refused.exception, failure)
                     self.assertEqual(COUNT, 0)
         finally:

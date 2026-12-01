@@ -63,13 +63,15 @@ def load(name, path):
     return module
 
 
-def original_controls(verifier, directory, deadline, revision, filename):
-    relative = Path("tests/E2E/agent-tasks") / filename
-    fixture = directory / "original-inputs" / relative
-    fixture.parent.mkdir(parents=True, exist_ok=True)
-    fixture.write_text(verifier.run(["git", "show", f"{revision}:{relative.as_posix()}"], ROOT, deadline),
-                       encoding="utf-8")
-    return load("original_controls", fixture)
+def original_controls(verifier, directory, deadline, revision, filename, *, dependencies=()):
+    relative = Path("tests/E2E/agent-tasks")
+    root = directory / "original-inputs" / relative
+    for path in (*dependencies, filename):
+        fixture = root / path
+        fixture.parent.mkdir(parents=True, exist_ok=True)
+        fixture.write_text(verifier.run(["git", "show", f"{revision}:{(relative / path).as_posix()}"], ROOT, deadline),
+                           encoding="utf-8")
+    return load("original_controls", root / filename)
 
 
 def old_basic_cases(original, name):
@@ -212,7 +214,12 @@ def main():
             return
         if sys.argv[1:] == ["--scalar-patterns"]:
             patterns = load("scalar_pattern_controls", HERE / "test-scalar-pattern-verifiers.py")
-            patterns.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "926c24c7686226eb1095c349950ef5c13471dc5b",
+                                         "test-scalar-pattern-verifiers.py", dependencies=("lib/verify-logic.py",))
+            old_cases = {profile: [] for profile in patterns.TASKS}
+            for profile, text, ok in original.controls():
+                old_cases[profile].append((original.historical(text) if text is not None else None, ok))
+            patterns.run_compatibility(old, current, deadline, old_cases)
             return
         if sys.argv[1:] == ["--type-arithmetic"]:
             arithmetic = load("arithmetic_controls", HERE / "test-type-arithmetic-verifiers.py")
