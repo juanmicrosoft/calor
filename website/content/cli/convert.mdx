@@ -22,6 +22,17 @@ The `convert` command performs bidirectional conversion between C# and Calor:
 
 The conversion direction is automatically detected from the input file extension.
 
+Use `--language-version 15` to parse C# 15. The converter preserves unions,
+closed hierarchies, extension indexers, collection expression arguments, and
+labeled `break`/`continue` as C# rather than claiming native Calor support.
+Nonvirtual static interface members still use the existing interface preservation
+rule; their availability on older runtimes is not a new syntax kind.
+For the preview memory-safety rules, pass `--language-version preview` and
+`--feature updated-memory-safety-rules=true`. This preserves the compilation unit so that
+the safety context does not change. Parsing does not add framework APIs: a
+project targeting .NET 10 still needs the required runtime types to compile a
+preserved union or closed hierarchy.
+
 Preserved C# retains its source text and behavior. Generated files use UTF-8.
 UTF-16/UTF-32 inputs do **not** retain their original encoding or bytes.
 Exact-byte controls cover preserved UTF-8 sources with BOMs, CRLF, and EOF comments.
