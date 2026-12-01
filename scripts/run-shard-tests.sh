@@ -14,9 +14,13 @@
 # A skipped part leaves no TRX, and a masked failure is still a Failed result in it.
 #
 # #1150: the compiler shard runs in FOUR invocations, so each `dotnet test` gets a FRESH test host
-# and no single host accumulates the whole suite. This CAPS THE SYMPTOM; it does not fix the leak
-# (see docs/plans/2026-09-03-issue-1150-kill-rate-measurement.md). The parts come from
-# scripts/compiler-shard-filter.sh, whose final part complements the other three.
+# and no single host accumulates the whole suite. The 0.29 leak sources the native traces found
+# (#1590: repeated Roslyn PE metadata and an inheritance-checker Z3 context) are repaired, and an
+# unsplit run at 19cf228f0 completed that 16,075-case inventory (scripts/compiler-shard-filter.sh,
+# docs/plans/performance-gate-strategy.md). The 0.30 inventory has not been run unsplit: #1590 has
+# posted neither its record (a) nor (b). The split stays as process isolation, defense in depth
+# rather than a leak fix. The parts come from scripts/compiler-shard-filter.sh, whose final part
+# complements the other three.
 #
 # 0.30 (#1730): the historical replays (Category=HistoricalReplay) are a fifth part. Each
 # rebuilds an archived compiler and reruns one test with it, about 2-4 minutes, and they cost
