@@ -66,6 +66,23 @@ public class MetadataEmissionTests
         Assert.Equal(emitted, new CalorEmitter().Emit(reparsed));
     }
 
+    [Fact]
+    public void ModuleDocumentationComment_IsParsedButOmittedFromGeneratedCSharp()
+    {
+        var module = Parse("""
+            /// Billing context. Totals are in cents.
+            module Billing
+              func Value () → int
+                !
+                return 1
+            """);
+
+        var emitted = new CSharpEmitter().Emit(module);
+
+        Assert.Equal("Billing context. Totals are in cents.", module.DocComment);
+        Assert.DoesNotContain("Billing context", emitted);
+    }
+
     [Theory]
     [InlineData("reason", null)]
     [InlineData(null, "4.0.0")]
