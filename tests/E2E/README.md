@@ -34,12 +34,12 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `tests/E2E/agent-tasks/test-logic-old-release.py` builds v0.29.0 from
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
-compares four scalar tasks using separate old and current sources. `--enums`,
-`--basic-syntax`, `--scalar-patterns`, `--generics`, `--type-arithmetic` and `--idioms`
-use their original generators in Git for the old arm (63 enum, 24 basic, 48
-scalar-pattern, 77 generic, 35 arithmetic and 40 idiom inputs), not translations
-of current programs. Keep this
-compatibility check separate from the after-only benchmark. To check native
+compares four scalar tasks using separate old and current sources. The enum,
+basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing
+and both control-flow replays use their original generators in Git for the old
+arm, not translations of current programs. Their sections below give the commands,
+input counts and limits. Keep these compatibility checks separate from the
+after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
 That mode checks the two solver prerequisites, not the other compatibility
@@ -873,11 +873,13 @@ The `cf-001` through `cf-004` entry points under
 fixtures remain unchanged.
 
 The selected compiler's parsed AST must contain the requested native `for`,
-`while`, `do-while`, or complete `if`/`elseif`/`else` construct inside the named
-public module function. The loop functions must declare console-write effects
-on that function. Effects are checked on the parsed declaration before compiler
-passes can synthesize them. Compilation and effect parsing share one immutable
-source string read by the helper. The AST walker accepts nested statement containers,
+`while`, `do-while`, or complete `if`/`else if`/`else` construct inside the named
+public module function. The samples use a counted `for index from 1 to 5 step 1`
+loop, a `while counter > 0` loop, a `do` body closed by `while counter < 3`, and
+an `if`/`else if`/`else` chain. The loop functions must declare console-write
+effects (`! cw`) on that function. Effects are checked on the parsed
+declaration before compiler passes can synthesize them. Compilation and effect
+parsing share one immutable source string read by the helper. The AST walker accepts nested statement containers,
 but does not count constructs in separate local functions or lambda expressions.
 Comments, unrelated functions, and source spellings are not structural evidence.
 
@@ -916,17 +918,58 @@ python3 tests/E2E/agent-tasks/test-control-flow-verifiers.py
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --control-flow
 ```
 
-The compatibility command reuses the unchanged v0.29 source archive, locked
-restore, verified native assets, and bounded build process described above. It
-runs 67 real old/current control-flow entry-point controls, with historical
-source IDs and do-while closer spellings only in temporary old-parser inputs.
-Current controls cover aliases, nesting, misleading comments, missing/private/
-stub functions, wrong signatures, misplaced constructs/effects, complete branch
-requirements, stdout errors, boundary misclassification, generated compilation
-and runtime failures, infinite loops, output limits, timeouts, and missing/corrupt
-selected roots. Both arms also reject dormant/unused construct witnesses while
-retaining nested and assigning implementations. The existing logic suite retains its contract proofs and shared
-escaped-output/cancellation cleanup controls.
+The first command runs 120 real control-flow entry points against the current
+compiler. They cover renamed variables, noncanonical indentation, nesting,
+misleading comments, missing/private/stub functions, wrong signatures,
+misplaced constructs/effects, complete branch requirements, stdout errors,
+boundary misclassification, generated compilation and runtime failures,
+infinite loops, output limits, timeouts, and missing/corrupt selected roots. A
+console write under a pure `!` or `! cr` row fails with the compiler's `Calor0410`
+effect error (a body effect that the declared row does not cover). The
+generated-compilation control divides a constant by zero, which the compiler
+emits and C# rejects with CS0020. The controls also reject dormant/unused
+construct witnesses while retaining nested and assigning implementations. The
+existing logic suite retains its contract proofs and shared escaped-output and
+cancellation cleanup controls.
+
+The second command reuses the v0.29 source archive, locked restore, verified
+native assets, and bounded build process described above. It runs 67 real
+control-flow entry points: 33 per arm plus one check that the current compiler
+rejects an archived input. The 33 old inputs are not translations of current
+programs. The dispatcher reads the original generator
+(`test-control-flow-verifiers.py` at commit
+`cf81fb40a655d1be46ee69779b6935ce283e0545`) with `git show`, loads it from a
+disposable directory, and calls its case generators. The release's source IDs and
+do-while closer spellings therefore come only from that pinned file; only the
+inputs are historical, not the verifier being tested. The 33 current inputs
+come from `compatibility_cases()` in the active script. Before anything runs, the two
+lists must agree position by position on task, verdict, and coupling label. Each
+arm runs two controls at a time inside the shared 600-second deadline, which also
+covers the v0.29 build, and prints its verdicts in a fixed order. The extra
+check runs the first archived accepted `Classify` input on the current compiler
+and requires its `Calor0006` error, the retired section marker.
+
+Every archived input has a current counterpart at the same position, with the
+same task, verdict and coupling label. Most are mechanical respellings: the
+retired section markers become indentation and keywords, and a public pure
+function gains the explicit `!` row. Seven inputs are not, because 0.30 retired
+or tightened what they exercised:
+
+- The accepted plain `Classify` input spells its types with the retired alias
+  `i32`. Its counterpart spells them `int`, like the nested accepted input, so
+  the current arm has no alias-spelled input.
+- Three private-signature inputs (`PrintNumbers`, `Countdown`, `DoWhileDemo`)
+  keep an own `cw` effect row in v0.29. A native private function infers its row
+  and rejects an own row (`Calor0125`), so each counterpart omits it. All three
+  stay rejected with `Wrong public signature`. The private `Classify` input has
+  no row in either arm.
+- Three loop inputs (`PrintNumbers`, `Countdown`, `DoWhileDemo`) declare no
+  effect. Native 0.30 requires a row on every public function (`Calor0124`), so
+  each counterpart declares the pure row `!`. The compiler then rejects the
+  console write with `Calor0410`. The current arm therefore checks that detail,
+  where the archived arm checks none.
+
+The v0.29 arm keeps the original details. No expectation was weakened.
 
 These are structural and finite executable checks, not universal proofs of
 arbitrary control-flow bodies or evidence of agent nonregression. No additional
@@ -959,19 +1002,20 @@ and computed-but-unused nested expressions are not behavior evidence.
 This is complete behavior coverage of the finite valid grade domain, not a
 proof of arbitrary bodies outside it.
 
-`PrintEvenNumbers()` must declare console-write effects, produce exactly
-`2,4,6,8,10` on separate lines, and produce that output inside native `for`
-iterations. At least one AST-mapped inner conditional must take both decisions
-and affect the output under both constant-decision counterfactuals. Inverted
-tests and `continue` guards are supported; dormant or executed unused tests
-plus independent correct printing are rejected. Every expected printed value
+`PrintEvenNumbers()` must declare console-write effects (`! cw`), produce
+exactly `2,4,6,8,10` on separate lines, and produce that output inside native
+`for` iterations. At least one AST-mapped inner conditional must take both
+decisions and affect the output under both constant-decision counterfactuals.
+Inverted tests and `continue` guards are supported; dormant or executed unused
+tests plus independent correct printing are rejected. Every expected printed value
 must disappear under at least one such decision counterfactual; gating just
 one value while independently printing the others is insufficient.
 
-`PrintDictionary(Dictionary<string,int>)` permits any parameter name, normalized
-string/integer aliases, native ordinary or deconstructing foreach, and any pair
-order. Five independent inputs cover empty/singleton/multiple dictionaries,
-changed key/value associations, zero, negatives, and both signed integer limits.
+`PrintDictionary(Dictionary<string,int>)` permits any parameter name, an
+unqualified or fully qualified dictionary type, native ordinary or
+deconstructing `each` iteration, and any pair order. Five independent inputs
+cover empty/singleton/multiple dictionaries, changed key/value associations,
+zero, negatives, and both signed integer limits.
 The oracle retains independent input copies even if the function mutates its
 argument. Instrumented native iterations must visit each actual input pair once
 and print that pair during its own iteration. An unrelated/dormant foreach or
@@ -989,8 +1033,16 @@ arbitrary prose labels unambiguously. Those formats and arbitrary dictionaries a
 claimed as universally verified. Ambiguous native binding/mapping, nested
 instrumented foreach scopes, or failed counterfactual compilation/runtime
 reject explicitly rather than becoming evidence.
-Compilation remains mandatory. The original key/value iteration control over a
-fully qualified `System.Collections.Generic.Dictionary` received `Calor0202`;
+Compilation remains mandatory. The current selected compiler accepts native
+`each key, value in items` over a fully qualified
+`System.Collections.Generic.Dictionary<string,int>` parameter, so that sample is
+a positive control. Reading `pair.Key` and `pair.Value` from a single-variable
+`each` fails the compiler's `Calor0410` effect check: the compiler reports the
+getter calls as unknown effects (`Calor0411`), and the function does not declare
+`unknown`. The verifier does not bypass that product limitation. Likewise, a
+console write under a pure `!` or `! cr` row fails with `Calor0410` before the
+verifier's declared-effect check. The original key/value iteration control over
+a fully qualified `System.Collections.Generic.Dictionary` received `Calor0202`;
 that observation is not a result for an equivalent 0.30 program.
 
 ```bash
@@ -998,14 +1050,79 @@ python3 tests/E2E/agent-tasks/test-remaining-control-flow-verifiers.py
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --remaining-control-flow
 ```
 
-The second command builds actual released v0.29.0 using the same unchanged
-archive/manifest/locked-restore procedure and runs 117 real old/current entries.
-Temporary old controls use the release's separate parameter declarations because
-v0.29 does not parse predicates inside compact signatures. Predicate bytes and
-domain expectations are unchanged; current controls retain compact signatures.
+The first command runs 161 real `cf-005..008` entry points against the current
+compiler. The second builds actual released v0.29.0 with the same archive,
+manifest, and locked-restore procedure described above. It runs 117 real
+entry-point controls: 58 per arm plus one check that the current compiler
+rejects an archived `PrintDictionary` input with `Calor compilation failed`.
+The 58 old inputs are not translations of current programs. The dispatcher reads
+the original generator (`test-remaining-control-flow-verifiers.py` at commit
+`51543fb1c8e74295795a5820cb9a5f37d5fc1466`) with `git show` and loads it from a
+disposable directory. That generator imports the `cf-001..004` generator, so the
+dispatcher also places the pinned control-flow original
+(`cf81fb40a655d1be46ee69779b6935ce283e0545`) beside it. Only the inputs are
+historical, not the verifier being tested. The 58 current inputs come from
+`compatibility_cases()` in the active script. Before anything runs, the two lists
+must agree position by position on task, verdict, and time limit. Each arm runs
+two controls at a time inside the shared 600-second deadline, which also covers
+the v0.29 build, and prints its verdicts in a fixed order. The three
+`PrintEvenNumbers` failure controls keep their limits (8, 120, and 120 seconds)
+and their `timeout`, `runtime failure`, and `Generated C# failed compilation`
+details.
+
+Every archived input has a current counterpart at the same position, with the
+same task, verdict and time limit. Most are mechanical respellings: the retired
+markers for sections, loops, branches, `continue`, `throw` and key/value
+iteration map directly onto indentation and 0.30 keywords, and a public pure
+function gains the explicit `!` row. These inputs are not respellings, because
+0.30 retired or tightened what they exercised:
+
+- Archived inputs spell types with the retired aliases `i32` and `str`. The
+  archived second accepted input per task swaps them for the C# keywords. The
+  current first accepted input uses the keywords, and the second uses
+  `System.Int32` for `Max` and `GradeToLetter` and the fully qualified
+  `System.Collections.Generic.Dictionary<string,int>` for `PrintDictionary`, so
+  each task still has two distinct spellings. `PrintEvenNumbers` has no
+  parameters to respell.
+- Fourteen archived inputs (13 for `GradeToLetter`, 1 for `Max`) state a
+  predicate as a separate precondition line. Native 0.30 has no separate
+  precondition clause, so each counterpart states the same predicate as an
+  inline parameter refinement, for example `(int:grade | (# >= 0 && # <= 100))`.
+  Three more `GradeToLetter` inputs are written as inline refinements in the
+  pinned generator. Its `historical_syntax` function rewrites them into the
+  released form, a separate parameter declaration, because v0.29 cannot parse a
+  predicate inside a compact signature. The dispatcher stops if that rewrite does
+  not happen.
+- The archived `Max` input that adds the precondition `a > b` has the
+  counterpart `func Max (int:a, int:b | (a > #)) → int`. Control-flow `Max`
+  admits no parameter refinement, so the verifier rejects it at the signature
+  check with `Wrong public signature`, one step before the entry-domain proof.
+  The verdict (rejected) is unchanged.
+- Two private-signature inputs (`PrintEvenNumbers`, `PrintDictionary`) keep an
+  own `cw` effect row in v0.29. A native private function infers its row and
+  rejects an own row (`Calor0125`), so each counterpart omits it. Both stay
+  rejected with `Wrong public signature`. The private `Max` and `GradeToLetter`
+  inputs have no row in either arm.
+- One `PrintDictionary` wrong-output input calls `items.Clear()` under `cw`.
+  v0.29 accepts that call. Native 0.30 requires the `mut` effect for it
+  (`Calor0410` otherwise), so the counterpart declares `cw,mut` and is still
+  rejected by the output check (`Wrong dictionary output`).
+- The generated-compilation failure called `Console.WriteLine` with two integer
+  arguments, which C# rejects. The counterpart divides a constant by zero, which
+  the compiler emits and C# rejects with CS0020, so the detail stays
+  `Generated C# failed compilation`.
+
+For 31 of the 58 cases the current arm checks an explicit failure detail where
+the archived arm checked none: 7 `Missing/wrong preconditions`, 6
+`Calor compilation failed`, 5 `Wrong public signature`, 5
+`Control-flow coupling failed`, 4 `Input missing`, 2
+`Wrong dictionary output`, 1 `expected`, and 1 `Wrong stdout`. The v0.29 arm
+keeps the original details. No expectation was weakened.
+
 The original 49 logic and 67 `cf-001..004` compatibility controls remain separate
 and unchanged. No task definitions, original fixtures, active corpus subjects,
-compiler product code, or release state are changed.
+compiler product code, or release state are changed. Missing assets, history,
+APIs, builds, or controls fail rather than skip or substitute a current compiler.
 
 ### Contract-writing prompts (`contract-001` through `contract-005`)
 

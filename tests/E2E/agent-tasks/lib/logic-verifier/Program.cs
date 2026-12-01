@@ -6908,8 +6908,9 @@ static void CheckControlFlowCoupling(
     if (!SyntaxFactory.AreEquivalent(original.GetRoot(), mapped.GetRoot()))
         throw new InvalidOperationException("Cannot establish control-flow coupling: source-mapped emission differs from compiled C#.");
     var root = mapped.GetCompilationUnitRoot();
+    var moduleTypeName = ScalarModuleTypeName(module, function);
     var method = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-        .Single(type => type.Identifier.ValueText == module.Name + "Module")
+        .Single(type => type.Identifier.ValueText == moduleTypeName.Split('.').Last())
         .Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == function.Name);
     var marker = new SyntaxAnnotation("control-flow-witness");
     StatementSyntax Match(StatementNode witness)
@@ -6920,6 +6921,8 @@ static void CheckControlFlowCoupling(
                 || witness is DoWhileStatementNode && statement is DoStatementSyntax
                 || witness is IfStatementNode && statement is IfStatementSyntax
                 || function.Name == "GradeToLetter" && witness is ReturnStatementNode && statement is ReturnStatementSyntax
+                || function.Name == "GradeToLetter" && LiteralReturnBranch(witness) && statement is ReturnStatementSyntax
+                    { Expression: ConditionalExpressionSyntax or ParenthesizedExpressionSyntax { Expression: ConditionalExpressionSyntax } }
                 || function.Name == "GradeToLetter" && witness is BindStatementNode && statement is LocalDeclarationStatementSyntax
                 || witness is ForeachStatementNode or DictionaryForeachNode && statement is CommonForEachStatementSyntax)
             && statement.GetFirstToken().LeadingTrivia.Any(trivia =>
@@ -6939,6 +6942,9 @@ static void CheckControlFlowCoupling(
     // into a mapped block with one direct while; no generated names are matched.
     var scopes = matched.SelectMany((statement, index) => statement switch
     {
+        // Current emitters lower an if/else of two literal returns to one
+        // conditional return; it is traced and neutralized like the if.
+        ReturnStatementSyntax when witnesses[index] is IfStatementNode => [(SyntaxNode)statement],
         ReturnStatementSyntax or LocalDeclarationStatementSyntax when function.Name == "GradeToLetter" =>
             NestedExpressions(statement, witnesses[index]).Cast<SyntaxNode>(),
         ForStatementSyntax loop => [loop.Statement],
@@ -6999,7 +7005,7 @@ static void CheckControlFlowCoupling(
             throw new InvalidOperationException($"Cannot establish control-flow coupling: instrumented C# compilation failed:\n{string.Join("\n", emitted.Diagnostics)}");
         return Assembly.Load(stream.ToArray());
     }
-    MethodInfo Target(Assembly assembly) => assembly.GetType($"{module.Name}.{module.Name}Module")
+    MethodInfo Target(Assembly assembly) => assembly.GetType(moduleTypeName)
         ?.GetMethod(function.Name, BindingFlags.Public | BindingFlags.Static)
         ?? throw new InvalidOperationException("Coupling runtime signature missing.");
 
@@ -7122,7 +7128,7 @@ static void CheckControlFlowCoupling(
         ?? throw new InvalidOperationException("Cannot neutralize control-flow witnesses.");
     var neutralizedMethod = neutralized.DescendantNodes().OfType<MethodDeclarationSyntax>()
         .Single(candidate => candidate.Identifier.ValueText == function.Name
-            && candidate.Parent is ClassDeclarationSyntax type && type.Identifier.ValueText == module.Name + "Module");
+            && candidate.Parent is ClassDeclarationSyntax type && type.Identifier.ValueText == moduleTypeName.Split('.').Last());
     var body = neutralizedMethod.Body ?? throw new InvalidOperationException("Coupling method body missing.");
     neutralized = neutralized.ReplaceNode(neutralizedMethod,
         neutralizedMethod.WithBody(body.AddStatements(SyntaxFactory.ParseStatement("return int.MinValue;"))));
@@ -7131,6 +7137,12 @@ static void CheckControlFlowCoupling(
             counterfactual.Invoke(null, test.Inputs.Select(value => (object)value).ToArray()), test.Expected)))
         throw new InvalidOperationException("Control-flow coupling failed: required conditionals do not affect any sampled classification result.");
 }
+
+static bool LiteralReturnBranch(StatementNode statement) => statement is IfStatementNode
+{
+    ElseIfClauses.Count: 0, ThenBody: [ReturnStatementNode { Expression: IntLiteralNode }],
+    ElseBody: [ReturnStatementNode { Expression: IntLiteralNode }]
+};
 
 static ExpressionNode? GradeExpression(StatementNode statement) => statement switch
 {

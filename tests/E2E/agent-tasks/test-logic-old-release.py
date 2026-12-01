@@ -14,6 +14,9 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OLD_COMMIT = "d82f3ae95175ecd09581c6922701706be72b0ca9"
+# Commits whose control-flow verifiers still generate the original v0.29 inputs.
+CONTROL_FLOW_REVISION = "cf81fb40a655d1be46ee69779b6935ce283e0545"
+REMAINING_CONTROL_FLOW_REVISION = "51543fb1c8e74295795a5820cb9a5f37d5fc1466"
 # Archived v0.29 inputs. The current language retired this syntax (#1736), so the
 # old arm keeps its own explicit sources instead of deriving them from native samples.
 OLD_DECLARATIONS = {
@@ -159,6 +162,108 @@ def old_generic_cases(original, name):
     }
     return [(original.historical_syntax(text), ok, detail if ok or detail is not None else reasons[name][index])
             for index, (text, ok, detail) in enumerate(original.cases(name))]
+
+
+def old_control_flow_cases(original):
+    """The 33 archived cf-001..004 inputs, in the order of `compatibility_cases()` in the active script.
+
+    Each entry is (task, text, expected, detail, coupling label).
+    """
+    source, bodies, signatures = original.source, original.BODIES, original.SIGNATURES
+    cases = []
+    for name in original.TASK_NAMES:
+        classify = name == "Classify"
+        cases += [
+            (name, source(name), True, None, None),
+            (name, source(name, nested=True).replace("i32", "int"), True, None, None),
+            (name, source(name, signature=signatures[name].replace(":pub", ":priv")), False,
+             "Wrong public signature", None),
+            (name, source(name, body="§R 1" if classify else ""), False, "Required native control flow", None),
+            (name, source(name, body=bodies[name].replace("§R -1", "§R 1") if classify
+                          else bodies[name] + '\n§P "extra"'), False, "expected" if classify else "Wrong stdout", None),
+        ]
+        if classify:
+            cases.append((name, source(name, body="§IF (== x INT:-2147483648)\n  §R 0\n" + bodies[name]),
+                          False, "expected", None))
+        else:
+            cases.append((name, source(name, effect=None), False, None, None))
+    for name, coupling in original.COUPLING_CASES.items():
+        cases += [(name, source(name, body=body), False, "Control-flow coupling failed", label)
+                  for label, body in coupling]
+    cases.append(("Classify", source("Classify", body=original.ASSIGNING_CLASSIFY), True, None, None))
+    return [(name, original.historical_syntax(text), ok, detail, label) for name, text, ok, detail, label in cases]
+
+
+def old_remaining_cases(original):
+    """The 58 archived cf-005..008 inputs, in the order of `compatibility_cases()` in the active script.
+
+    Each entry is (task, text, expected, detail, timeout). The timeout caps the verifier for the three
+    PrintEvenNumbers failure controls at the end and is None for every other entry.
+    """
+    source, bodies, signatures = original.source, original.BODIES, original.SIGNATURES
+    cases = []
+    for name in original.TASK_NAMES:
+        wrong_signature = (signatures[name].replace("i32", "i64", 1) if name != "PrintEvenNumbers"
+                           else "§F{PrintEvenNumbers:pub} (i32:extra) -> void")
+        texts = [(source(name), True), (source(name).replace("i32", "int").replace("str,", "string,"), True),
+                 (source(name, signature=signatures[name].replace(":pub", ":priv")), False),
+                 (source(name, body="§R 0" if name in ("Max", "GradeToLetter") else ""), False),
+                 (None, False), ("", False), (source(name, signature=wrong_signature), False)]
+        if name == "Max":
+            texts += [(source(name, body="§R (? (> a b) a b)"), True),
+                      (source(name, contracts="§Q (> a b)"), False)]
+        elif name == "GradeToLetter":
+            inline = "§F{GradeToLetter:pub} (i32:grade | (&& (>= # 0) (<= # 100))) -> i32"
+            texts += [(source(name, contracts="§Q (&& (<= 0 grade) (>= 100 grade))"), True),
+                      (source(name, contracts="§Q (> grade 0)\n§Q (<= grade 100)"), False),
+                      (source(name, body="§IF true\n  §IF false\n    §R 0\n" + original.GRADE_INDEPENDENT), False),
+                      (source(name, body="§R " + original.GRADE_EXPRESSION), True),
+                      (source(name, body=bodies[name].replace("(>= grade 90)", "(> grade 90)")), False),
+                      (source(name, signature=inline, contracts=""), True),
+                      (source(name, signature=inline.replace("(>= # 0)", "(> # 0)"), contracts=""), False),
+                      (source(name, signature=inline.replace("(<= # 100)", "(<= # 101)"), contracts=""), False)]
+            texts += [(source(name, contracts=contracts), False) for contracts in (
+                "", "§Q false", "§Q (>= grade 0)", original.CONTRACTS + "\n§Q (! (== grade 37))")]
+        elif name == "PrintEvenNumbers":
+            texts += [(source(name, effect=None), False),
+                      (source(name, body="§L{number:2:10:2}\n  §IF true\n    §P number"), False),
+                      (source(name, body=bodies[name] + "\n§P 12"), False),
+                      (source(name, body="§L{number:1:10:1}\n  §IF (== (% number 2) 1)\n    §CN\n  §P number"), True),
+                      (source(name, body=bodies[name].replace("§P number", "§B{unused:i32} number")
+                              + "\n§P 2\n§P 4\n§P 6\n§P 8\n§P 10"), False),
+                      (source(name, body='§L{number:1:10:1}\n  §IF (== number 2)\n    §P number\n'
+                              '  §C{Console.Write} §A (? (&& (== (% number 2) 0) (! (== number 2))) (+ number "\\n") "") §/C'),
+                       False)]
+        else:
+            helper = (
+                "  §F{PrintActual:pub} (Dictionary<str,i32>:dictionary) -> void\n"
+                "    §E{cw}\n    §EACHKV{k:v} dictionary\n      §P k\n      §P v\n"
+            )
+            texts += [(source(name).replace("items", "lookup"), True),
+                      (source(name, body='§EACHKV{k:v} items\n  §P (+ (+ k ": ") v)'), True),
+                      (source(name, body='§EACHKV{k:v} items\n  §P (+ (+ (+ "Key: " k) ", Value: ") v)'), True),
+                      (source(name, effect=None), False),
+                      (source(name, body="§EACHKV{k:v} items\n  §P k\n  §P 0"), False),
+                      (source(name, body="§C{items.Clear} §/C\n" + bodies[name]), False),
+                      (source(name, body="§EACHKV{k:v} items\n  §B{unused:i32} v\n§C{PrintActual} §A items §/C")
+                       + helper, False)]
+        cases += [(name, text, expected, None, None) for text, expected in texts]
+    cases += [("PrintEvenNumbers", source("PrintEvenNumbers", body=body, effect=effect), False, detail, timeout)
+              for body, effect, timeout, detail in (
+                  ("§WH true\n  §CN\n" + bodies["PrintEvenNumbers"], "cw", "8", "timeout"),
+                  (bodies["PrintEvenNumbers"] + '\n§TH STR:"runtime failure"', "cw,throw", "120", "runtime failure"),
+                  (bodies["PrintEvenNumbers"] + "\n§C{Console.WriteLine} §A 1 §A 2 §/C", "cw", "120",
+                   "Generated C# failed compilation"))]
+    cases = [(name, original.historical_syntax(text) if text is not None else None, ok, detail, timeout)
+             for name, text, ok, detail, timeout in cases]
+    # The archived suite tested this rewrite directly: the released parser needs separate parameter declarations.
+    for lower, upper in ((">=", 100), (">", 100), (">=", 101)):
+        predicate = f"(&& ({lower} # 0) (<= # {upper}))"
+        released = original.historical_syntax(source(
+            "GradeToLetter", signature=f"§F{{GradeToLetter:pub}} (i32:grade | {predicate}) -> i32", contracts=""))
+        if f"    §I{{i32:grade}} | {predicate}\n    §O{{i32}}\n" not in released or " (i32:grade | " in released:
+            raise RuntimeError(f"Archived Grade refinement kept its compact form: {predicate}")
+    return cases
 
 
 def old_source(name, *, contracts=None, body=None, signature=None, expression=False):
@@ -356,11 +461,17 @@ def main():
             return
         if sys.argv[1:] == ["--control-flow"]:
             control_flow = load("control_flow_controls", HERE / "test-control-flow-verifiers.py")
-            control_flow.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, CONTROL_FLOW_REVISION,
+                                         "test-control-flow-verifiers.py")
+            control_flow.run_compatibility(old, current, deadline, old_control_flow_cases(original))
             return
         if sys.argv[1:] == ["--remaining-control-flow"]:
             remaining = load("remaining_cf_controls", HERE / "test-remaining-control-flow-verifiers.py")
-            remaining.run_compatibility(old, current, deadline)
+            # The archived remaining-profile generator loads the archived control-flow generator from its own
+            # directory, so both revisions must sit side by side in the temporary input tree.
+            original = original_controls(verifier, directory, deadline, REMAINING_CONTROL_FLOW_REVISION,
+                                         "test-remaining-control-flow-verifiers.py", dependencies=("test-control-flow-verifiers.py",))
+            remaining.run_compatibility(old, current, deadline, old_remaining_cases(original))
             return
         test = controls.LogicVerifierTests()
 
