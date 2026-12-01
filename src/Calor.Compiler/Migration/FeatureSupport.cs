@@ -886,6 +886,48 @@ public static class FeatureSupport
             Description = "File-local classes, structs, interfaces, enums, and delegates are preserved whole as counted C# interop so file-only accessibility remains exact",
             Workaround = "Keep the declaration as exact C# interop"
         },
+        ["union"] = new FeatureInfo
+        {
+            Name = "union",
+            Support = SupportLevel.NotSupported,
+            Description = "C# 15 union declarations are preserved as C#, not converted to Calor types",
+            Workaround = "Keep the union declaration as C# interop"
+        },
+        ["closed-hierarchy"] = new FeatureInfo
+        {
+            Name = "closed-hierarchy",
+            Support = SupportLevel.NotSupported,
+            Description = "C# 15 closed classes and records retain their derivation restrictions in preserved C#",
+            Workaround = "Keep the closed declaration as C# interop"
+        },
+        ["collection-expression-arguments"] = new FeatureInfo
+        {
+            Name = "collection-expression-arguments",
+            Support = SupportLevel.NotSupported,
+            Description = "C# 15 collection expressions with constructor arguments retain the with element in preserved C#",
+            Workaround = "Keep the enclosing member or statement as C# interop"
+        },
+        ["extension-indexer"] = new FeatureInfo
+        {
+            Name = "extension-indexer",
+            Support = SupportLevel.NotSupported,
+            Description = "C# 15 extension indexers are preserved with their extension receiver",
+            Workaround = "Keep the extension block as C# interop"
+        },
+        ["labeled-loop-jump"] = new FeatureInfo
+        {
+            Name = "labeled-loop-jump",
+            Support = SupportLevel.NotSupported,
+            Description = "C# 15 labeled break and continue retain their target in preserved C#",
+            Workaround = "Keep the enclosing member or top-level statement as C# interop"
+        },
+        ["updated-memory-safety"] = new FeatureInfo
+        {
+            Name = "updated-memory-safety",
+            Support = SupportLevel.NotSupported,
+            Description = "Preview safe modifiers and unsafe expressions retain their lexical safety context in preserved C#",
+            Workaround = "Keep the source as C# interop and enable updated-memory-safety-rules in the consuming compiler"
+        },
         ["utf8-string-literal"] = new FeatureInfo
         {
             Name = "utf8-string-literal",
@@ -1378,7 +1420,7 @@ public static class FeatureSupport
             "unsupported-compound-assignment", "unsupported-initializer",
             "unsupported-pattern-operator", "unsupported-prefix-operator",
             "unsupported-slice-subpattern", "unsupported-switch-label", "untyped-block-lambda",
-            "whole-file-preservation"
+            "whole-file-preservation", "updated-memory-safety"
         };
 
     private static readonly IReadOnlySet<string> SyntaxDerivedPreservationReasons =
@@ -1444,7 +1486,7 @@ public static class FeatureSupport
         string? requiredFeature;
         if (originalGuardNode is RecordDeclarationSyntax record
             && featureName is "record-struct" or "file-scoped-type" or "record-partial"
-                or "unsafe" or "record-positional-parameter-metadata")
+                or "unsafe" or "record-positional-parameter-metadata" or "closed-hierarchy")
         {
             if (record.Parent is TypeDeclarationSyntax)
                 return new(PreservationDecisionKind.InsufficientContext,
@@ -1497,7 +1539,10 @@ public static class FeatureSupport
             {
                 InterfaceDeclarationSyntax declaration =>
                     SyntaxCapabilityClassifier.FindUnsupportedInterface(declaration)?.FeatureName,
-                BaseTypeDeclarationSyntax declaration when featureName is "file-scoped-type" or "ref-struct" =>
+                UnionDeclarationSyntax when featureName == "union" => "union",
+                ExtensionBlockDeclarationSyntax extension when featureName == "extension-indexer" =>
+                    SyntaxCapabilityClassifier.FindFirst(extension)?.FeatureName,
+                BaseTypeDeclarationSyntax declaration when featureName is "file-scoped-type" or "ref-struct" or "closed-hierarchy" =>
                     SyntaxCapabilityClassifier.FindDeclaredTypeModifier(declaration)?.FeatureName,
                 DelegateDeclarationSyntax declaration =>
                     SyntaxCapabilityClassifier.FindFirst(declaration)?.FeatureName,
@@ -1530,6 +1575,8 @@ public static class FeatureSupport
 
     internal static string? GetRecordHeaderPreservationFeature(RecordDeclarationSyntax node)
     {
+        if (node.Modifiers.Any(SyntaxKind.ClosedKeyword))
+            return "closed-hierarchy";
         if (node.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword))
             return "record-struct";
         if (node.Modifiers.Any(SyntaxKind.FileKeyword))
@@ -1599,6 +1646,11 @@ public static class FeatureSupport
                 "await-foreach",
                 "await-using",
                 "using-declaration",
+                "union",
+                "closed-hierarchy",
+                "collection-expression-arguments",
+                "extension-indexer",
+                "labeled-loop-jump",
                 "standalone-block",
                 "ref-struct",
                 "file-scoped-type",
@@ -1626,6 +1678,18 @@ public static class FeatureSupport
             {
                 switch (current)
                 {
+                    case UnionDeclarationSyntax:
+                        Add(detections, current, "union");
+                        break;
+                    case WithElementSyntax:
+                        Add(detections, current, "collection-expression-arguments");
+                        break;
+                    case ExtensionBlockDeclarationSyntax extension when extension.Members.Any(m => m is IndexerDeclarationSyntax):
+                        Add(detections, current, "extension-indexer");
+                        break;
+                    case BreakStatementSyntax { Name: not null } or ContinueStatementSyntax { Name: not null }:
+                        Add(detections, current, "labeled-loop-jump");
+                        break;
                     case MakeRefExpressionSyntax or RefValueExpressionSyntax or RefTypeExpressionSyntax:
                         Add(detections, current, "typed-reference");
                         break;
@@ -1734,6 +1798,8 @@ public static class FeatureSupport
         {
             if (declaration.Modifiers.Any(SyntaxKind.FileKeyword))
                 Add(detections, declaration, "file-scoped-type");
+            if (declaration.Modifiers.Any(SyntaxKind.ClosedKeyword))
+                Add(detections, declaration, "closed-hierarchy");
             if (declaration is StructDeclarationSyntax
                 && declaration.Modifiers.Any(SyntaxKind.RefKeyword))
             {
