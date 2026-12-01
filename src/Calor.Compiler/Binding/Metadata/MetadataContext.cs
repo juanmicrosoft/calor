@@ -564,14 +564,19 @@ internal sealed class MetadataContext : IDisposable
     /// </summary>
     private static void VerifyFrameworkVersionInRange(MetadataReferenceManifest manifest)
     {
-        var (min, max) = ParseSdkVersionRange(manifest.SdkVersionRange);
         var observed = ExtractFrameworkVersion(RuntimeInformation.FrameworkDescription);
         if (observed is null)
         {
             throw new InvalidOperationException(
                 $"Could not parse the running framework version from " +
-                $"'{RuntimeInformation.FrameworkDescription}'. Metadata binding requires .NET 10+.");
+                $"'{RuntimeInformation.FrameworkDescription}'. Metadata binding requires .NET 10 or .NET 11.");
         }
+        VerifyFrameworkVersionInRange(manifest, observed);
+    }
+
+    internal static void VerifyFrameworkVersionInRange(MetadataReferenceManifest manifest, Version observed)
+    {
+        var (min, max) = ParseSdkVersionRange(manifest.SdkVersionRange);
         if (observed < min || observed > max)
         {
             throw new InvalidOperationException(

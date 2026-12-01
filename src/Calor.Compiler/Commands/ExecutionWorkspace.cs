@@ -18,7 +18,7 @@ internal static class ExecutionWorkspace
 {
     internal const string DotnetMissingMessage =
         "Error: the 'dotnet' CLI was not found on PATH. " +
-        "The .NET SDK (10.0 or later) is required to execute Calor programs. " +
+        "The .NET 10 or .NET 11 SDK is required to execute Calor programs. " +
         "Install it from https://dotnet.microsoft.com/download and ensure 'dotnet' is on PATH.";
 
     /// <summary>Default per-child-process timeout in seconds (overridable via --timeout).</summary>
@@ -26,6 +26,8 @@ internal static class ExecutionWorkspace
 
     /// <summary>Exit code used when a child process exceeds the timeout.</summary>
     internal const int TimeoutExitCode = 2;
+
+    internal static string TargetFramework => $"net{Environment.Version.Major}.0";
 
     internal sealed record CompiledUnit(string FileName, string GeneratedCode);
 
@@ -325,7 +327,7 @@ internal static class ExecutionWorkspace
 
               <PropertyGroup>
                 <OutputType>{(executable ? "Exe" : "Library")}</OutputType>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>{TargetFramework}</TargetFramework>
                 <ImplicitUsings>disable</ImplicitUsings>
                 <Nullable>enable</Nullable>
                 <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
