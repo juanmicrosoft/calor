@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 import test_ppw_instrument as instrument_tests
 from ppw_redesign_epoch import BENCH, instrument, save, synthetic_inspection
+import retired_syntax_probe
 
 assembly = instrument.helper("ppw-source-assembly.py")
 capture = instrument.helper("harness-capture.py")
@@ -363,6 +364,10 @@ class SourceAssemblyTests(unittest.TestCase):
                          "real built Calor.Tasks Debug product required")
     def test_real_calor_build_consumes_generated_file_without_inlining_dependency_into_edit_surface(self):
         repo = BENCH.parent.parent
+        compiler = repo / "src/Calor.Compiler/bin/Debug/net10.0/calor.dll"
+        if compiler.is_file() and retired_syntax_probe.removes_retired_syntax(compiler):
+            self.skipTest(retired_syntax_probe.skip_reason(
+                compiler, "build Calor.Tasks Debug from a pre-0.30 checkout to run this"))
         workspace = self.root / "real-workspace"
         source = workspace / "src"
         source.mkdir(parents=True)

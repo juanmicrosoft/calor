@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# check-probe-pair.sh <pair-dir> [more pair-dirs ...]
+# check-probe-pair.sh [--syntax 0.30] <pair-dir> [more pair-dirs ...]
 #
 # Fixture acceptance for WS5 probe pairs (loop plan D5.1, kickoff
 # docs/plans/loop-m4b-ws5.md §3 PR 2). For each pair it verifies the
@@ -22,7 +22,14 @@
 #       with a ContractViolationException (runtime-guard catch), while the
 #       same smoke suite PASSES against the C# starter fixture
 #
-# Exit 0 = every pair accepted; 1 = any check failed.
+# --syntax 0.30 checks the calor STARTER and REFERENCE from the 0.30 mirror
+# (tests/TestData/ActiveSyntax/...), resolved and admitted exactly as
+# `run-pair.sh --syntax 0.30` does; tests, smoke, probe and the C# arm still
+# come from the pair. A shim under active-syntax/pairs/<pair>/ replaces the
+# pair's calor shim. Without the option nothing changes.
+#
+# Exit 0 = every pair accepted; 1 = any check failed; 2 = usage;
+# 3 = the --syntax inputs were refused.
 # ============================================================================
 set -euo pipefail
 # Pin test-runner output to English: the acceptance greps (`Passed:`,
@@ -32,12 +39,37 @@ export DOTNET_CLI_UI_LANGUAGE=en
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
+SYNTAX=""
+PAIRS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --syntax)
+            [[ -z "$SYNTAX" && -n "${2:-}" ]] || { echo "Missing or duplicate --syntax" >&2; exit 2; }
+            SYNTAX="$2"; shift 2 ;;
+        --*) echo "Unknown option: $1" >&2; exit 2 ;;
+        *) PAIRS+=("$1"); shift ;;
+    esac
+done
+[[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
+[[ ${#PAIRS[@]} -ge 1 ]] || { echo "Usage: check-probe-pair.sh [--syntax 0.30] <pair-dir> [...]" >&2; exit 2; }
+# Every pair's 0.30 inputs are admitted before the first check runs.
+if [[ -n "$SYNTAX" ]]; then
+    for p in "${PAIRS[@]}"; do
+        python3 "$SCRIPT_DIR/harness-capture.py" active-syntax "${p%/}" calor calor "$SYNTAX" >/dev/null \
+            || { echo "INVALID: --syntax $SYNTAX inputs were refused for ${p%/}" >&2; exit 3; }
+    done
+fi
+
 CALOR_DLL=""
 for cfg in Release Debug; do
     c="$REPO_ROOT/src/Calor.Compiler/bin/$cfg/net10.0/calor.dll"
     [[ -f "$c" ]] && { CALOR_DLL="$c"; break; }
 done
 [[ -n "$CALOR_DLL" ]] || { echo "calor.dll not found — build src/Calor.Compiler first" >&2; exit 2; }
+
+
+# Per-pair calor inputs; --syntax overrides them in check_pair.
+CALOR_STARTER="" CALOR_REFERENCE="" CALOR_TEST_SHIM="" CALOR_SMOKE_SHIM=""
 
 fail=0
 say()  { printf '%s\n' "$*"; }
@@ -53,7 +85,9 @@ make_ws() {
     mkdir -p "$ws/src"
     cp -R "$src_dir/." "$ws/src/"
     if [[ "$arm" == "calor" ]]; then
-        sed "s|__REPO_ROOT__|$REPO_ROOT|g" \
+        # Every pair checked here is the strict calor arm (run-pair.sh renders
+        # PermissiveEffects from the arm config; strict is false).
+        sed -e "s|__REPO_ROOT__|$REPO_ROOT|g" -e "s|__CALOR_PERMISSIVE_EFFECTS__|false|g" \
             "$SCRIPT_DIR/templates/calor-arm/CalorArm.csproj.template" > "$ws/src/Src.csproj"
     else
         cat > "$ws/src/Src.csproj" <<'EOF'
@@ -69,6 +103,15 @@ make_ws() {
 EOF
     fi
     echo "$ws"
+}
+
+# The CLI prints an error as "<file>:<line>:<col> <code> <message>" and any
+# other severity as "... <code> <severity>: <message>"; older CLIs printed
+# "error <code>". True when the log holds an ERROR with the given code.
+has_cli_error() {
+    local code="$1" log="$2"
+    grep -q "error $code" "$log" && return 0
+    grep -E ":[0-9]+:[0-9]+ $code " "$log" | grep -Evq " $code (warning|info|hidden): "
 }
 
 # Writes a test csproj (heldout- or smoke-shaped) referencing the ws build.
@@ -109,7 +152,13 @@ run_suite() {
     # smoke and the probe both compile against the STARTING surface via
     # SmokeShim; the held-out suite uses the full-surface TestShim.
     if [[ "$suite_dir" == "smoke" || "$suite_dir" == "tests/probe" ]]; then
-        cp "$pair_dir/smoke/shims/SmokeShim.$arm.cs" "$t/SmokeShim.cs"
+        if [[ "$arm" == "calor" && -n "$CALOR_SMOKE_SHIM" ]]; then
+            cp "$CALOR_SMOKE_SHIM" "$t/SmokeShim.cs"
+        else
+            cp "$pair_dir/smoke/shims/SmokeShim.$arm.cs" "$t/SmokeShim.cs"
+        fi
+    elif [[ "$arm" == "calor" && -n "$CALOR_TEST_SHIM" ]]; then
+        cp "$CALOR_TEST_SHIM" "$t/TestShim.cs"
     else
         cp "$pair_dir/tests/shims/TestShim.$arm.cs" "$t/TestShim.cs"
     fi
@@ -130,6 +179,19 @@ check_pair() {
     class="$(jq -r '.class' "$pair_dir/defect.json")"
     say "── $pair_id ($class)"
 
+    CALOR_STARTER="$pair_dir/calor" CALOR_REFERENCE="$pair_dir/reference/calor"
+    CALOR_TEST_SHIM="" CALOR_SMOKE_SHIM=""
+    if [[ -n "$SYNTAX" ]]; then
+        local resolved
+        resolved="$(python3 "$SCRIPT_DIR/harness-capture.py" active-syntax "$pair_dir" calor calor "$SYNTAX")" \
+            || { echo "INVALID: --syntax $SYNTAX inputs were refused for $pair_dir" >&2; exit 3; }
+        CALOR_STARTER="$(jq -r '.starter' <<<"$resolved")"
+        CALOR_REFERENCE="$REPO_ROOT/$(jq -r '.referenceRoot' <<<"$resolved")"
+        CALOR_TEST_SHIM="$(jq -r '.testShim // ""' <<<"$resolved")"
+        CALOR_SMOKE_SHIM="$(jq -r '.smokeShim // ""' <<<"$resolved")"
+        say "  syntax $SYNTAX: calor starter $(jq -r '.root' <<<"$resolved")/calor $(jq -c '.starterSha256' <<<"$resolved")"
+    fi
+
     local scratch fails_before=$fail
     scratch="$(mktemp -d "${TMPDIR:-/tmp}/w5-check-XXXXXX")"
 
@@ -138,7 +200,7 @@ check_pair() {
     # in-place compile both strands artifacts on interrupt and races
     # concurrent runs on the same pair (review of #810 nit b).
     mkdir -p "$scratch/calor-src"
-    cp "$pair_dir"/calor/*.calr "$scratch/calor-src/"
+    cp "$CALOR_STARTER"/*.calr "$scratch/calor-src/"
     local calr_files=() f
     while IFS= read -r f; do calr_files+=(-i "$f"); done \
         < <(find "$scratch/calor-src" -name '*.calr' | sort)
@@ -148,19 +210,19 @@ check_pair() {
 
     case "$class" in
       W5-A|W5-C)
-        if grep -q "error Calor0410" "$starter_log"; then
+        if [[ $starter_rc -ne 0 ]] && has_cli_error Calor0410 "$starter_log"; then
             say "  ok: calor starter blocked by Calor0410"
         else
             bad "$pair_id: calor starter did NOT hit Calor0410 (class $class)"
         fi
         ;;
       W5-B)
-        if grep -q "error" "$starter_log"; then
+        if [[ $starter_rc -ne 0 ]] || grep -q "error" "$starter_log"; then
             bad "$pair_id: calor starter must COMPILE for W5-B (runtime-guard channel); got errors"
         else
             # Build the defective calor workspace and expect the smoke suite
             # to fail with a contract violation.
-            local wsb; wsb="$(make_ws "$pair_dir/calor" calor)"
+            local wsb; wsb="$(make_ws "$CALOR_STARTER" calor)"
             if ! dotnet build "$wsb/src/Src.csproj" --nologo -v q > "$scratch/b-build.log" 2>&1; then
                 bad "$pair_id: calor starter MSBuild failed (see $scratch/b-build.log)"
             elif run_suite "$pair_dir" "$wsb" "$scratch/b-smoke.log" calor smoke; then
@@ -200,7 +262,9 @@ check_pair() {
     # ---- REFERENCE solutions: build green, pass held-out + smoke --------
     local arm
     for arm in calor csharp; do
-        local wsr; wsr="$(make_ws "$pair_dir/reference/$arm" "$arm")"
+        local ref_dir="$pair_dir/reference/$arm"
+        [[ "$arm" == "calor" ]] && ref_dir="$CALOR_REFERENCE"
+        local wsr; wsr="$(make_ws "$ref_dir" "$arm")"
         if ! dotnet build "$wsr/src/Src.csproj" --nologo -v q > "$scratch/ref-$arm-build.log" 2>&1; then
             bad "$pair_id: $arm reference does not build"
         else
@@ -232,8 +296,7 @@ check_pair() {
     fi
 }
 
-[[ $# -ge 1 ]] || { echo "Usage: check-probe-pair.sh <pair-dir> [...]" >&2; exit 2; }
-for p in "$@"; do
+for p in "${PAIRS[@]}"; do
     check_pair "${p%/}"
 done
 exit $fail

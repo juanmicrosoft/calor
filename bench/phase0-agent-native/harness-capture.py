@@ -90,6 +90,17 @@ Subcommands (each prints one JSON document to stdout; exit codes below):
         epoch's pins.json, never a script default. Exit 3 when the field is
         missing, empty, non-unique, or names a pair outside `suite`.
 
+    active-syntax <pair-dir> <arm-config-key> <arm> <syntax> [--repo-root DIR]
+        Admission and path resolution for run-pair.sh / check-probe-pair.sh
+        `--syntax 0.30` (#1766). Only syntax "0.30" and the ordinary strict
+        `arms.calor` / `arms.csharp` entries are admitted, and the pair
+        directory name must equal its id. Prints {syntax, pair, arm, root,
+        starter, starterSha256, reference, referenceRoot, referenceSha256, spec,
+        specSource, specSha256, canary, canarySha256, testShim, smokeShim}: the
+        calor starter and reference come from the active-syntax mirror, the
+        spec and shims from bench/phase0-agent-native/active-syntax/pairs/<pair>/
+        when present. A refusal is one line on stderr, exit 3.
+
     self-test
         Runs the module's own examples; exit 0 on success.
 
@@ -131,6 +142,16 @@ STRICT_CONFIG = {
 PRE_ROWS_KIND = "pre-rows"
 ADMITTED_CONTROL_ARM_KINDS = (PRE_ROWS_KIND, "permissive")
 PAIR_CONFIG_REJECT_EXIT = 3
+
+# --syntax 0.30 (#1766 part A): opt-in active-syntax inputs. The Calor starter
+# and null-agent reference come from the compiler's active-syntax mirror; the
+# 0.30-only non-.calr inputs (spec copies, shims) live outside both pairs/ and
+# the mirror, whose file set must equal the originals'.
+ACTIVE_SYNTAX_VERSION = "0.30"
+HARNESS_REPO_ROOT = Path(__file__).resolve().parents[2]
+ACTIVE_SYNTAX_MIRROR = Path("tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs")
+ACTIVE_SYNTAX_INPUTS = Path("bench/phase0-agent-native/active-syntax/pairs")
+ACTIVE_SYNTAX_CANARY = Path("bench/phase0-agent-native/templates/calor-arm/active-syntax-canary.calr.txt")
 
 
 # ---------------------------------------------------------------------------
@@ -524,6 +545,109 @@ def select_canary(source, expected_hash, output, repo_root, compiler, timeout):
     (out / "input.json").write_text(
         json.dumps(identity, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return identity
+
+
+def _sha256_file(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("active-syntax input must be a regular, non-symlink file: %s" % path)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _sha256_tree(root):
+    files = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ValueError("active-syntax input must not contain links: %s" % path)
+        if path.is_file():
+            files[path.relative_to(root).as_posix()] = _sha256_file(path)
+    if not files:
+        raise ValueError("active-syntax input directory is empty: %s" % root)
+    return files
+
+
+def _repo_relative(path, root):
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def resolve_active_syntax(pair_dir, key, arm, syntax, repo_root=None):
+    """Admit and resolve the opt-in `--syntax 0.30` inputs for one arm.
+
+    The mirror is keyed on the pair directory's name, which must equal the pair
+    id. Only the ordinary `arms.calor` / `arms.csharp` entries are admitted;
+    registered/frozen, redesigned, control and fixture-overriding entries are
+    refused. pair.json, tests/, shims, smoke/ and the C# starter still come from
+    the pair; a spec or shim override applies only when the 0.30 input exists.
+    """
+    if syntax != ACTIVE_SYNTAX_VERSION:
+        raise ValueError("--syntax accepts only %s" % ACTIVE_SYNTAX_VERSION)
+    if arm not in ("calor", "csharp") or key != arm:
+        raise ValueError("--syntax requires the ordinary arms.%s entry (got arms.%s)" % (arm, key))
+    root = Path(repo_root).resolve() if repo_root else HARNESS_REPO_ROOT
+    pair_path = Path(pair_dir).resolve()
+    pair = json.loads((pair_path / "pair.json").read_text(encoding="utf-8"))
+    name = pair_path.name
+    if pair.get("id") != name:
+        raise ValueError("--syntax requires the pair directory name to equal its id (%r != %r)"
+                         % (name, pair.get("id")))
+    unregistered_input_admission(pair, None, "--syntax")
+    entry = pair.get("arms", {}).get(key)
+    if not isinstance(entry, dict):
+        raise ValueError("pair has no arms.%s entry" % key)
+    if entry.get("fixture", arm) != arm or "controlArmKind" in entry:
+        raise ValueError("--syntax requires the arm's own starter, not a control or fixture override")
+    if arm == "calor" and entry.get("config") != STRICT_CONFIG:
+        raise ValueError("--syntax requires the strict calor arm config")
+    mirror = root / ACTIVE_SYNTAX_MIRROR / name
+    mirror_starter, mirror_reference = mirror / "calor", mirror / "reference" / "calor"
+    if not mirror_starter.is_dir() or not mirror_reference.is_dir():
+        raise ValueError("no %s mirror for pair %s under %s"
+                         % (ACTIVE_SYNTAX_VERSION, name, ACTIVE_SYNTAX_MIRROR.as_posix()))
+    inputs = root / ACTIVE_SYNTAX_INPUTS / name
+    spec = inputs / "spec.md"
+    spec_source = "active-syntax"
+    if not spec.exists():
+        spec, spec_source = pair_path / "spec.md", "pair"
+    starter = mirror_starter if arm == "calor" else pair_path / arm
+    if not starter.is_dir():
+        raise ValueError("starter directory missing: %s" % starter)
+    result = {
+        "syntax": ACTIVE_SYNTAX_VERSION,
+        "pair": name,
+        "arm": arm,
+        "root": _repo_relative(mirror if arm == "calor" else pair_path, root),
+        "starter": str(starter),
+        "starterSha256": _sha256_tree(starter),
+        "reference": None,
+        "referenceRoot": None,
+        "referenceSha256": None,
+        "spec": str(spec),
+        "specSource": spec_source,
+        "specSha256": _sha256_file(spec),
+        "canary": None,
+        "canarySha256": None,
+        "testShim": None,
+        "smokeShim": None,
+    }
+    if arm == "calor":
+        canary = root / ACTIVE_SYNTAX_CANARY
+        result.update({
+            # run-pair.sh applies "$PAIR_DIR/$REFERENCE_DIR"; `..` resolves physically.
+            "reference": os.path.relpath(mirror_reference, pair_path),
+            "referenceRoot": _repo_relative(mirror_reference, root),
+            "referenceSha256": _sha256_tree(mirror_reference),
+            "canary": str(canary),
+            "canarySha256": _sha256_file(canary),
+        })
+        for field, rel in (("testShim", "tests/shims/TestShim.calor.cs"),
+                           ("smokeShim", "smoke/shims/SmokeShim.calor.cs")):
+            shim = inputs / rel
+            if shim.exists():
+                _sha256_file(shim)
+                result[field] = str(shim)
+    return result
 
 
 def _initialized_command(command, cwd, env, timeout, input_text=None):
@@ -1071,8 +1195,22 @@ def main(argv=None):
     for name in ("source", "sha256", "output", "repo_root", "compiler"):
         p.add_argument(name)
     p.add_argument("--timeout", type=float, default=120)
+    p = sub.add_parser("active-syntax")
+    for name in ("pair_dir", "key", "arm", "syntax"):
+        p.add_argument(name)
+    p.add_argument("--repo-root")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
+    if args.cmd == "active-syntax":
+        try:
+            result = resolve_active_syntax(args.pair_dir, args.key, args.arm, args.syntax,
+                                           args.repo_root)
+        except (OSError, ValueError) as exc:
+            sys.stderr.write("invalid --syntax input: %s\n" % exc)
+            return 3
+        json.dump(result, sys.stdout, sort_keys=True)
+        sys.stdout.write("\n")
+        return 0
     if args.cmd in ("canary-admission", "select-canary"):
         try:
             if args.cmd == "canary-admission":
