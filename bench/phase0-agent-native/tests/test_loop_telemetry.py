@@ -17,6 +17,7 @@ PAIR = BENCH / "pairs/N1-001-string-utils"
 CLI = REPO / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
 TASKS = REPO / "src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll"
 PRODUCT = CLI.is_file() and TASKS.is_file()
+ISOLATED_PRODUCT = PRODUCT and sys.platform == "darwin" and os.access("/usr/bin/sandbox-exec", os.X_OK)
 
 
 def archived_record():
@@ -164,8 +165,11 @@ class ObserverIntegrationTests(unittest.TestCase):
         result, = directory.rglob("result.json")
         run = result.parent
         meta = json.loads(result.read_text())
-        self.assertFalse(meta["invalid"])
+        self.assertFalse(meta["invalid"], meta.get("isolation"))
         self.assertTrue(meta["taskSuccess"])
+        if ISOLATED_PRODUCT:
+            self.assertEqual(meta["isolation"]["mode"], "seatbelt")
+            self.assertIs(meta["isolation"]["canary"]["ok"], True)
         rows = [json.loads(line) for line in (run / "journal.jsonl").read_text().splitlines()]
         self.assertTrue(rows)
         self.assertTrue(all(row["schema"] == "loop-telemetry/3" for row in rows))
@@ -199,7 +203,7 @@ class ObserverIntegrationTests(unittest.TestCase):
 
     def stub_run(self, language, filename, reference, first_edit):
         self.stub.write_text(
-            "#!" + sys.executable + "\n"
+            "#!" + str(Path(sys.executable).resolve()) + "\n"
             "import json,pathlib,subprocess,sys\n"
             "if sys.argv[1:] == ['--version']: print('offline-control'); sys.exit(0)\n"
             "root=pathlib.Path.cwd(); file=root/" + repr(filename) + "\n"
@@ -213,7 +217,8 @@ class ObserverIntegrationTests(unittest.TestCase):
             "print(json.dumps({'type':'result','subtype':'success','localControl':True,"
             "'before':before,'after':sidecars(),'usage':{'input_tokens':0,'output_tokens':0}}))\n")
         out = self.root / "control"
-        self.invoke("run-pair.sh", "--no-isolation", "--syntax", "0.30", "--arm", language,
+        mode = [] if ISOLATED_PRODUCT else ["--no-isolation"]
+        self.invoke("run-pair.sh", *mode, "--syntax", "0.30", "--arm", language,
                     "--pair", PAIR, "--out", out)
         return self.read_run(out, language)
 
