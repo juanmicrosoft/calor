@@ -651,7 +651,8 @@ Markdown table for each arm/pair, or an error if the archive cannot be read.
 The report does not invoke an agent, compile or test code, or change the archive.
 Both the ordinary `pair/arm/run-N` layout and the interleaved `arms/<label>/...`
 layout are supported. Group by configuration label, not by language. Report
-invalid slots separately; never include them in numerators or denominators.
+invalid slots separately; they do not supply reference evidence or enter
+numerators or denominators.
 
 Inputs are `result.json`, `journal.jsonl`, `transcript.jsonl`, `agent-builds.jsonl`
 and, where available, `initialization.json` and the observer's `build-logs/`.
@@ -696,8 +697,11 @@ Do not silently reuse a review after a reference changes. An archived
 set. `reviewedClasses` names exactly the classes reviewed; an empty site list
 for one of those classes means zero. `sites.<language>.<class>` lists
 `filename:line` sites; `digest` hashes the compact sorted JSON map of
-relative source filename to SHA-256. A collection without reference provenance
-does not inherit these counts merely because an old pair has the same name.
+relative source filename to SHA-256. New `--syntax 0.30` runs pin the selected
+C# reference as well as the Calor reference. This does not change the starter
+or expose the solution to the agent. Older archives without either a per-run
+pin or an archived reference audit keep `not available` for that arm/pair;
+a matching pair name is not evidence that the source was the same.
 
 No evaluation thresholds are supplied by the report. With no `--thresholds FILE`,
 an unsigned proposal, or a no-run decision, the outcome is **threshold not

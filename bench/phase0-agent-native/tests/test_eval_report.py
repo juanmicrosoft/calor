@@ -1,4 +1,5 @@
 """Reporting is offline. The synthetic thresholds below are not an evaluation registration."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -199,6 +200,35 @@ class ArchiveReportTests(unittest.TestCase):
             run = invoke(epoch)
             self.assertNotEqual(0, run.returncode)
             self.assertIn("reference differs from reviewed bytes", run.stderr)
+
+    def test_invalid_slots_cannot_change_a_valid_pairs_reference_opportunities(self):
+        pair = "N1-001-string-utils"
+        ref = BENCH / "pairs" / pair / "reference/csharp/TextUtils.cs"
+        hashes = {ref.name: hashlib.sha256(ref.read_bytes()).hexdigest()}
+        with tempfile.TemporaryDirectory() as temp:
+            epoch = Path(temp)
+
+            def slot(name, number, invalid, **extra):
+                path = epoch / name / "csharp" / f"run-{number}" / "result.json"
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps(dict(pair=name, arm="csharp", run=number, invalid=invalid, **extra)))
+                return path
+
+            valid = slot(pair, 1, False, activeSyntax={"arm": "csharp", "referenceSha256": hashes})
+            before, _ = self.report(epoch)
+            self.assertEqual({"null": 0, "missing case": 0, "resource leak": 0},
+                             before["arms"]["csharp"]["pairs"][pair]["opportunities"])
+            slot(pair, 2, True)
+            slot("unmeasured-pair", 1, True)
+            after, md = self.report(epoch)
+            self.assertEqual(before["arms"], after["arms"])
+            self.assertEqual([pair, "unmeasured-pair"], [r["pair"] for r in after["invalidRuns"]])
+            self.assertIn("unmeasured-pair", md)
+
+            result = json.loads(valid.read_text())
+            result["activeSyntax"]["referenceSha256"] = {ref.name: "wrong"}
+            valid.write_text(json.dumps(result))
+            self.assertIn("archived reference hash mismatch", invoke(epoch).stderr)
 
 
 if __name__ == "__main__":

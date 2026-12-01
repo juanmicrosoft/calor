@@ -369,22 +369,22 @@ def report(epoch, thresholds=None):
     for path in paths:
         result = read_json(path)
         pair, label, language = arm_identity(epoch, path, result, pins)
-        arm = arms.setdefault(label, {"language": language, "pairs": {}})
-        if language != arm["language"]:
-            raise ValueError(f"{label}: one label identifies two languages")
         slot = (label, pair, result["run"])
         if slot in seen:
             raise ValueError(f"{path}: duplicate evaluation slot {slot}")
         seen.add(slot)
+        if result["invalid"]:
+            invalid.append({"pair": pair, "arm": label, "run": result["run"]})
+            continue
+        arm = arms.setdefault(label, {"language": language, "pairs": {}})
+        if language != arm["language"]:
+            raise ValueError(f"{label}: one label identifies two languages")
         group = arm["pairs"].setdefault(pair, {"runs": [], "referenceMatched": True})
         ref = refs.get(pair, {}).get(language)
         archived_hashes = (result.get("activeSyntax") or {}).get("referenceSha256")
         if ref and archived_hashes is not None and ref["fileHashes"] != archived_hashes:
             raise ValueError(f"{path}: archived reference hash mismatch")
         group["referenceMatched"] &= bool(ref and (archived_hashes or (epoch / "reference-audit.json").is_file()))
-        if result["invalid"]:
-            invalid.append({"pair": pair, "arm": label, "run": result["run"]})
-            continue
         map_path = epoch / "test-classes" / (pair + ".json")
         escape_map = class_map(map_path) if map_path.is_file() else None
         metrics = run_metrics(path, result, language, mapping, escape_map, pins.get("telemetrySchema"), rubric)
@@ -404,6 +404,13 @@ def report(epoch, thresholds=None):
 
 
 def markdown(report_data):
+    if report_data["invalidRuns"]:
+        yield "## Invalid slots (excluded)"
+        yield "| Arm | Pair | Run |"
+        yield "|---|---|---:|"
+        for slot in report_data["invalidRuns"]:
+            yield "| {} | {} | {} |".format(*(str(slot[k]).replace("|", "&#124;") for k in ("arm", "pair", "run")))
+        yield ""
     for label, arm in report_data["arms"].items():
         yield f"## {label}"
         yield "| Arm metric | Value |"
