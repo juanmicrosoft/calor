@@ -40,7 +40,7 @@ The server registers **19 tools**. Discover their current input schemas with
 | `calor_analyze` | `action`: `security`, `assess`, `minimize` |
 | `calor_convert` | `mode`: `convert`, `validate`, `roundtrip`, `assess` |
 | `calor_batch` | `action`: `convert`, `analyze`, `compile`; conversion `mode`: `standard`, `interop` |
-| `calor_help` | `action`: `syntax`, `features`, `error`, `example` |
+| `calor_help` | `action`: `syntax`, `features`, `error`, `example`, `primer` |
 | `calor_navigate` | `action`: `definition`, `references`, `find`, `info`, `scope` |
 | `calor_structure` | `action`: `outline`, `callgraph`, `impact` |
 | `calor_query` | Project-index `facet`: `callers`, `callees`, `impact`, `effects` |
@@ -192,6 +192,8 @@ Unknown topics and known topics without a canonical executable example return
 `found: false` and an empty `examples` array. Use `action=features` for conversion
 capabilities; preserved C# is not native authoring syntax.
 `query=overview` and `query=reference` return prose in `sections`.
+`{"action":"primer"}` needs no query and returns the same plain text as the
+`calor://primer` resource and the standalone `calor primer` command.
 
 | Resource | Content |
 |:---------|:--------|

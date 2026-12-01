@@ -1,0 +1,43 @@
+name: Project-mode corpus report
+
+on:
+  schedule:
+    - cron: '15 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    if: github.repository == 'juanmicrosoft/calor'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            8.0.x
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Restore and build Calor
+        run: |
+          dotnet restore
+          dotnet build -c Release --no-restore
+      - name: Measure default project-mode migration
+        run: python3 scripts/corpus_report.py --output corpus-reports
+      - name: Publish measured and baseline rows
+        if: ${{ !cancelled() && hashFiles('corpus-reports/summary.md') != '' }}
+        run: cat corpus-reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: project-mode-corpus-reports
+          path: corpus-reports/
+          if-no-files-found: error
+          retention-days: 90
