@@ -221,7 +221,7 @@ class IdiomVerifierTests(unittest.TestCase):
         flow_test = flow.ControlFlowVerifierTests()
         for name in ("Status", "Priority"):
             enum_test.verify(name, enums.source(name))
-        enum_test.verify("Priority", enums.source("Priority", body="§R true"), False)
+        enum_test.verify("Priority", enums.source("Priority", body="return true"), False, detail="expected")
         flow_test.verify("PrintNumbers", flow.source("PrintNumbers"))
         flow_test.verify("PrintNumbers", flow.source("PrintNumbers", body="§P 1\n§P 2\n§P 3\n§P 4\n§P 5"),
                          False, detail="Required native control flow")

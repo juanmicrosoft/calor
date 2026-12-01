@@ -34,7 +34,9 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `tests/E2E/agent-tasks/test-logic-old-release.py` builds v0.29.0 from
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
-compares four scalar tasks using separate old and current sources. Keep this
+compares four scalar tasks using separate old and current sources. `--enums`
+reads the original 63 enum inputs from their verifier revision in Git, rather
+than translating the current inputs back into old syntax. Keep this
 compatibility check separate from the after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
@@ -823,7 +825,9 @@ in that assembly. `Color` requires a native explicit assignment on each of
 `Priority` impose no numeric assignments, member ordering, underlying type,
 or exclusion of additional members.
 
-`Priority.IsUrgent` must belong to the native `Priority` enum extension.
+In current Calor, `IsUrgent` is a native function in a named module with an
+explicit `this Priority` receiver. The module name is not prescribed. The
+v0.29 verifier reads the historical enum extension node and its implicit receiver.
 Reflection requires a public, nongeneric static boolean extension method
 with one value parameter of the actual CLR `Priority` type. Parameter names
 and body constructs are not prescribed. All four required named inputs execute
@@ -835,12 +839,15 @@ execution errors fail explicitly.
 The actual-old mode archives unchanged v0.29.0 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its native prerequisites,
 and uses locked restore/build through the existing 600-second runner. It runs
-127 real old/current entrypoint controls, including current-parser rejection
-of historical IDs. Old IDs and native old refinement syntax appear only in
-temporary inputs. Missing assets, history, APIs, builds, or controls fail rather
+63 controls per arm and one current-parser rejection of a historical input:
+127 actual entry points. The old case generator comes from its original commit
+`d6afa267a803f7dc7757f6f2fec5ada5b186bd5b`; only the inputs are historical,
+not the verifier being tested. Missing assets, history, APIs, builds, or controls fail rather
 than skip or substitute a current compiler.
 
-Current controls also cover interop/comment/unrelated decoys, duplicate and
+Current controls convert conditional C# declarations with the selected CLI to
+exercise opaque enums, classes and methods without hand-authoring passthrough.
+They also cover comment/unrelated decoys, duplicate and
 missing declarations, explicit assignment omissions and wrong values,
 private/wrong signatures, wrong urgency for each named input, narrowed guards,
 runtime errors, infinite loops, deadlines, and selected native-asset failures.

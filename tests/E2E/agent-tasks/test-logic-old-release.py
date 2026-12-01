@@ -213,7 +213,14 @@ def main():
             return
         if sys.argv[1:] == ["--enums"]:
             enums = load("enum_controls", HERE / "test-enum-verifiers.py")
-            enums.run_compatibility(old, current, deadline)
+            # Only use the case generator from the original verifier revision.
+            # Both arms execute today's verifier against their selected compiler.
+            relative = "tests/E2E/agent-tasks/test-enum-verifiers.py"
+            original = f"d6afa267a803f7dc7757f6f2fec5ada5b186bd5b:{relative}"
+            fixture = directory / "enum-inputs" / relative
+            fixture.parent.mkdir(parents=True)
+            fixture.write_text(verifier.run(["git", "show", original], ROOT, deadline), encoding="utf-8")
+            enums.run_compatibility(old, current, deadline, load("original_enum_cases", fixture))
             return
         if sys.argv[1:] == ["--generics"]:
             generics = load("generic_controls", HERE / "test-generic-verifiers.py")

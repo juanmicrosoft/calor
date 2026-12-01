@@ -6431,25 +6431,50 @@ static void VerifyEnum(string profile, ModuleNode module, string generatedCode)
             throw new InvalidOperationException($"Native {name}.{memberName} requires an explicit integer assignment.");
     }
 
-    FunctionNode? urgent = null;
+    var enumNamespace = declaration.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
+    var prefix = enumNamespace.Length == 0 ? "" : enumNamespace + ".";
+    string? extensionTypeName = null;
     if (profile == "enum003")
     {
         var extensions = module.EnumExtensions.Where(extension => extension.EnumName == name).ToArray();
-        if (extensions.Length != 1)
+        bool IsEnumReceiver(string typeName) => typeName == name || typeName == prefix + name;
+        var containers = module.Classes.Where(c => c.IsStatic && c.Methods.Any(m => m.Name == "IsUrgent"
+            && m.Parameters.Count > 0 && m.Parameters[0].Modifier == Calor.Compiler.Ast.ParameterModifier.This
+            && IsEnumReceiver(m.Parameters[0].TypeName))).ToArray();
+        if (containers.Length == 0 && extensions.Length == 0)
+            containers = module.Classes.Where(c => c.IsStatic && c.Name == "PriorityExtensions"
+                && (c.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name) == enumNamespace).ToArray();
+        if (extensions.Length + containers.Length != 1)
             throw new InvalidOperationException("Expected exactly one native Priority enum extension.");
-        var methods = extensions[0].Methods.Where(method => method.Name == "IsUrgent").ToArray();
+        if (containers.Length == 1)
+        {
+            var container = containers[0];
+            var scope = container.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
+            extensionTypeName = scope.Length == 0 ? container.Name : scope + "." + container.Name;
+        }
+        else
+            extensionTypeName = prefix + "PriorityExtensions";
+        // v0.29 had a dedicated extension node with an implicit receiver. Current
+        // source declares a static container with an explicit `this` parameter.
+        var methods = extensions.SelectMany(extension => extension.Methods)
+            .Select(f => (f.Name, f.Visibility, f.IsAsync, Arity: f.TypeParameters.Count, f.Output, f.Parameters,
+                Static: true, Receiver: Calor.Compiler.Ast.ParameterModifier.None))
+            .Concat(containers.SelectMany(type => type.Methods)
+                .Select(m => (m.Name, m.Visibility, m.IsAsync, Arity: m.TypeParameters.Count, m.Output, m.Parameters,
+                    Static: m.IsStatic, Receiver: Calor.Compiler.Ast.ParameterModifier.This)))
+            .Where(method => method.Name == "IsUrgent").ToArray();
         if (methods.Length != 1)
             throw new InvalidOperationException("Expected exactly one native IsUrgent method in the Priority extension.");
-        urgent = methods[0];
-        if (urgent.Visibility != Visibility.Public || urgent.IsAsync || urgent.TypeParameters.Count != 0
+        var urgent = methods[0];
+        if (urgent.Visibility != Visibility.Public || !urgent.Static || urgent.IsAsync || urgent.Arity != 0
             || urgent.Output == null || AttributeHelper.ExpandType(urgent.Output.TypeName) != "BOOL"
-            || urgent.Parameters.Count != 1 || urgent.Parameters[0].TypeName != name
-            || urgent.Parameters[0].Modifier != Calor.Compiler.Ast.ParameterModifier.None)
+            || urgent.Parameters.Count != 1 || !IsEnumReceiver(urgent.Parameters[0].TypeName)
+            || urgent.Parameters[0].Modifier != urgent.Receiver)
             throw new InvalidOperationException("Wrong native public bool IsUrgent(Priority) extension signature.");
     }
 
     var (assembly, _) = CompileRuntime(generatedCode);
-    var type = assembly.GetType($"{module.Name}.{name}")
+    var type = assembly.GetType(prefix + name)
         ?? throw new InvalidOperationException($"Generated CLR enum {name} not found.");
     if (!type.IsEnum || !type.IsPublic || type.Assembly != assembly)
         throw new InvalidOperationException($"Wrong generated public CLR enum identity for {name}.");
@@ -6468,9 +6493,9 @@ static void VerifyEnum(string profile, ModuleNode module, string generatedCode)
             throw new InvalidOperationException($"Wrong explicit CLR value for Color.{memberName}; expected {new[] { 1, 2, 4 }[index]}.");
         values.Add(memberName, value);
     }
-    if (urgent != null)
+    if (extensionTypeName != null)
     {
-        var extension = assembly.GetType($"{module.Name}.PriorityExtensions")
+        var extension = assembly.GetType(extensionTypeName)
             ?? throw new InvalidOperationException("Generated Priority extension class not found.");
         var methods = extension.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => method.Name == "IsUrgent").ToArray();
@@ -6492,7 +6517,7 @@ static void VerifyEnum(string profile, ModuleNode module, string generatedCode)
         }
     }
     Console.WriteLine($"Verification passed: {name}; native public enum and {required.Length} reflected CLR members"
-        + (urgent == null ? "." : "; native/reflected extension and 4 named-value runtime cases."));
+        + (extensionTypeName != null ? "; native/reflected extension and 4 named-value runtime cases." : "."));
 }
 
 static void VerifyCollection(string profile, string path)
