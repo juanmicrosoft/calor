@@ -182,8 +182,9 @@ The harness legs convert one file at a time and build with
 `TreatWarningsAsErrors=false`. *Project mode* is `calor migrate <file.csproj>`: it
 checks all generated C# together against the project's references, `Nullable` and
 `TreatWarningsAsErrors`, then writes a `.calr` beside each source file. This check
-runs project mode on each subject and builds the result. It is done by hand
-(#1779 automates it), in a throwaway copy; no submodule is edited.
+runs project mode on each subject and builds the result. The scheduled
+`corpus-report.yml` workflow runs `scripts/corpus_report.py` in throwaway
+copies; no submodule is edited. The manual recipe below measures the same path.
 
 In the report's `data.fileResults`, a *native* file is a written file with an
 empty `losses` list, a *whole-file preserved* file has a `whole-file-preservation`
