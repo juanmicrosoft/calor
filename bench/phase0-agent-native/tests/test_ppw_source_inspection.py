@@ -9,6 +9,7 @@ from unittest.mock import patch
 import uuid
 
 from ppw_redesign_epoch import BENCH, instrument
+import retired_syntax_probe
 
 inspection = instrument.helper("ppw-source-inspection.py")
 
@@ -21,6 +22,9 @@ class NativeSourceInspectionTests(unittest.TestCase):
             str(BENCH.parent.parent / "src/Calor.Compiler/bin/Debug/net10.0/calor.dll")))
         if not shutil.which("dotnet") or not cls.compiler.is_file():
             raise unittest.SkipTest("a built compiler and .NET are required for native AST controls")
+        if retired_syntax_probe.removes_retired_syntax(cls.compiler):
+            raise unittest.SkipTest(retired_syntax_probe.skip_reason(
+                cls.compiler, "set PPW_INSPECTION_TEST_COMPILER to a pre-0.30 calor.dll to run these"))
 
     def setUp(self):
         self.root = BENCH / "tests" / (".instrument-test-" + uuid.uuid4().hex)

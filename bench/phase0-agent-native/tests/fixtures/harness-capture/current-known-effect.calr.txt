@@ -1,4 +1,4 @@
-§M{PermissiveCanary}
-  §F{Quiet:pub} () -> void
-    §E{}
-    §P "laundered"
+module PermissiveCanary
+  func Quiet public () → void
+    !
+    Console.WriteLine("laundered")

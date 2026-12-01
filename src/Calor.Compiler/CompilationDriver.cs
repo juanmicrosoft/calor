@@ -600,6 +600,10 @@ internal static class CompilationDriver
             .Select(options => options.IncludeImplicitSystemUsing).Distinct().ToList();
         if (systemProfiles.Count > 1)
             throw new ArgumentException("Files in one compilation must use the same implicit System context.");
+        var nullableProfiles = compilationOptions.Values
+            .Select(options => options.ProjectNullableContext).Distinct().ToList();
+        if (nullableProfiles.Count > 1)
+            throw new ArgumentException("Files in one compilation must use the same nullable context.");
 
         foreach (var file in sources)
         {
@@ -777,6 +781,7 @@ internal static class CompilationDriver
                     {
                         ReferencePaths = references,
                         IncludeImplicitSystemUsing = systemProfiles.Single(),
+                        NullableContextOptions = nullableProfiles.Single(),
                         AllowUnsafe = compilationOptions.Values.All(options => options.AllowUnsafeCode)
                     })
                 : null;
