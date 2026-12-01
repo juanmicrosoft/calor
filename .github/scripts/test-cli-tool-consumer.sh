@@ -23,6 +23,8 @@
 # Env:
 #   CALOR_CLI_VERSION   override the version to pack/install (default: Directory.Build.props)
 #   CALOR_EXPECTED_RID  require the runner RID to match (CI pins this per matrix leg)
+#   CALOR_PACKAGE_FEED  consume an already packed tool instead of packing
+#   CALOR_CONSUMER_TFM  exercise init/build/check with an isolated global install for this TFM
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,7 +67,11 @@ esac
 NATIVE_ENTRY="tools/net10.0/any/runtimes/$RID/native/$NATIVE_NAME"
 
 echo "== 1. pack calor -> local feed =="
-dotnet pack "$REPO_ROOT/src/Calor.Compiler/Calor.Compiler.csproj" -c Release -o "$FEED" -p:Version="$VERSION"
+if [ -n "${CALOR_PACKAGE_FEED:-}" ]; then
+  cp "$CALOR_PACKAGE_FEED/calor.$VERSION.nupkg" "$FEED/"
+else
+  dotnet pack "$REPO_ROOT/src/Calor.Compiler/Calor.Compiler.csproj" -c Release -o "$FEED" -p:Version="$VERSION"
+fi
 
 NUPKG="$FEED/calor.$VERSION.nupkg"
 if [ ! -f "$NUPKG" ]; then
@@ -106,7 +112,7 @@ export NUGET_PACKAGES="$WORK/packages"   # cold cache: the install must come fro
 # package on another configured feed could win and the Z3 bytes checked above
 # would not be the bytes installed. The feed path is relative to the config
 # file ($WORK), so no POSIX path reaches native NuGet on Windows.
-cat >"$WORK/nuget.config" <<NUGETCONFIG
+cat >"$WORK/install.config" <<NUGETCONFIG
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
@@ -115,10 +121,21 @@ cat >"$WORK/nuget.config" <<NUGETCONFIG
   </packageSources>
 </configuration>
 NUGETCONFIG
+install_location=(--tool-path "$TOOLDIR")
+if [ -n "${CALOR_CONSUMER_TFM:-}" ]; then
+  export HOME="$WORK/home"
+  export DOTNET_CLI_HOME="$HOME"
+  # A reused build node can try to open shared memory under this HOME after cleanup.
+  export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
+  TOOLDIR="$HOME/.dotnet/tools"
+  mkdir -p "$HOME"
+  export PATH="$TOOLDIR:$PATH"
+  install_location=(--global)
+fi
 dotnet tool install calor \
   --version "$VERSION" \
-  --configfile "$WORK/nuget.config" \
-  --tool-path "$TOOLDIR"
+  --configfile "$WORK/install.config" \
+  "${install_location[@]}"
 
 INSTALLED_NATIVE="$TOOLDIR/.store/calor/$VERSION/calor/$VERSION/$NATIVE_ENTRY"
 if ! unzip -p "$NUPKG" "$NATIVE_ENTRY" | cmp -s - "$INSTALLED_NATIVE"; then
@@ -179,6 +196,44 @@ if [ "$SKIPPED" -ne 0 ]; then
   exit 1
 fi
 echo "OK: solver verdict on a clean install — Proven $PROVEN, Skipped $SKIPPED"
+
+if [ -n "${CALOR_CONSUMER_TFM:-}" ]; then
+  (
+    cd "$CONSUMER"
+    cp "$REPO_ROOT/tests/SdkConsumer/metadata-probe.calr.txt" input.calr
+    status=0
+    "$TOOL" -i input.calr --no-type-check --no-cache --format json >probe.json || status=$?
+    if [ "$status" -ne 1 ] || ! jq -e 'any(.diagnostics[]; .code == "Calor0272")' probe.json; then
+      cat probe.json >&2
+      exit 1
+    fi
+
+    dotnet new classlib -n Library -f "$CALOR_CONSUMER_TFM" --no-restore
+    cd Library
+    cat >math.calr <<'CALOR'
+module MathUtil MathUtil block
+  func Identity public (int:x) → int
+    !
+    => (result == x)
+    return x
+CALOR
+    "$TOOL" init --project Library.csproj
+    dotnet build
+    test -f "bin/Debug/$CALOR_CONSUMER_TFM/Calor.Runtime.dll"
+    mkdir tests
+    cat >tests/IdentityTests.cs <<'CS'
+using Xunit;
+public class IdentityTests
+{
+    [Fact] public void Identity() => Assert.Equal(5, MathUtil.MathUtilModule.Identity(5));
+}
+CS
+    "$TOOL" check . --format json >check.json || { cat check.json >&2; exit 1; }
+    jq -e '.success and .testsRun == 1 and .contractsChecked == 1 and
+      ([.stages[].name] | sort == ["build","compile","test","verify"]) and
+      all(.stages[]; .status == "passed")' check.json
+  )
+fi
 
 echo "== 5. degradation oracle: the RID whose native we do not ship =="
 # Reproduce an osx-x64 consumer's state: the tool is installed, and there is no
