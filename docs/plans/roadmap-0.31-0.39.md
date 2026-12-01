@@ -344,20 +344,26 @@ Under the fallback, edges from #1702, #1703 and #1704 into 0.37 require their pi
 
 ### If no paid run is authorised in 0.31
 
-This table applies **only** after a dated #1770 record explicitly declines a paid run. The same list belongs in the spend record. Leaving the decision open does not apply the table.
+On 2026-12-01 the maintainer [selected option D for #1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484): zero paid runs and a $0 ceiling. The [spend record in #1905](https://github.com/juanmicrosoft/calor/pull/1905) and this table identify what was not measured. An unmeasured result is not a zero, evidence of equivalence, or a reason to change a default. This decision does not adopt the separate adopter fallback below.
 
-| Row | Reading under an explicit no-run decision |
+| Row | Reading under option D |
 |---|---|
-| Scorecard: cost per accepted task | Not measured on 0.30; earlier results retain their syntax and scope. |
-| Scorecard: a reference the agent already knows | Delivery variants not measured. |
-| #1605 | Stage 1, stage 2 and the end-to-end leg not run. |
-| #1767; arm A of #1766 | Delivery harness not exercised in a paid run; follow #1767's disposition. Skip the arm-A part of #1766. |
-| #1645 steps 1, 4 and 5; #1788; #1790 | Agent-hit input not measured. Follow each issue's missing-result branch. |
-| #1785; #1800 | C#-habit count and defect-class base rates not measured. The base-rate hold in rule 3 applies. |
-| #1823; #1824 | Not measured; default unchanged. |
-| #1816 part B; #1816 and #1832 cost recomputation | Nothing to re-run; no 0.30 cost to recompute. |
-| #1802 part 2 | No 0.30 agent-run report. |
-| #1651; #1832 | No Claude Code result on 0.30 for the other agents to compare against. |
+| #1645 steps 1, 4 and 5 | Not measured: no agent-hit list from #1605 |
+| #1790 | Not measured: the branch its body gives for a missing #1605 result |
+| #1788 | Agent-hit input not measured: the branch its body gives for a missing #1605 result |
+| #1785, its #1605 input (C#-habit count, item 9) | Not measured |
+| #1800, its #1605 input (base rates, item 8) | Not measured; the hold branch applies |
+| #1823 (delivery rule, item 10) | Not-run branch: "not measured, default unchanged" |
+| #1824 (MCP rule, item 11) | Not-run branch: "not measured, default unchanged" |
+| #1816 Part B (the #1645 re-run) | Nothing to re-run |
+| #1802 part 2 | No agent-run report on 0.30 |
+| #1816 and #1832, cost recomputation | No 0.30 cost to recompute from |
+| Scorecard: "Cost per accepted task" | Not measured on 0.30; pre-0.30 figures stand, labelled as such |
+| Scorecard: "A reference the agent already knows" | Delivery variants not measured |
+| #1605 | Stage 1, stage 2 and the end-to-end leg not run |
+| #1767 | Not exercised by a paid run; its own body gives its disposition |
+| #1651, #1832 (other agents) | No Claude Code result on 0.30 to compare with |
+| #1766, the arm-A part | Not run under D. This plan does not mark the issue skipped. |
 
 ## 3. Capability scorecard
 
