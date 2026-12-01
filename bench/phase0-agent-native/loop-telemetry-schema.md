@@ -40,6 +40,24 @@ support for reading `/3` does not mean an epoch captured the new fields.
 | `apply_verdict` | string \| null | reserved for the WS2 transactional apply path (`applied` \| `rejected`); null in the baseline harness, which has no apply/reject mechanism |
 | `rejected_edit` | object \| null | reserved (D4.6 replay): `{snapshotRef, payloadPath}` for a rejected edit archived under `rejects/`; null in the baseline harness |
 
+`python3 observer-diagnostics.py envelope <file>` reads the saved Calor JSON;
+`build-log <file>` reads the saved silent rebuild. They do not invoke a compiler
+or write to a workspace. A malformed envelope or fix reports `envelope_valid:
+false`, not an observed zero fix rate. In the build log, repeating a diagnostic
+in MSBuild's summary does not count it twice. Two distinct source locations with
+the same code, severity and generated flag still count as two observations.
+
+**Declaration IDs on 0.30.** A copy that *starts* without a sidecar does not
+necessarily produce a diagnostic without an ID. On `59bbb9a38`, compiling
+`active-syntax-canary.calr.txt` as `Canary.calr` with `--format json` created
+`.calor/ids.json` beside the copy. Its `Calor0410` carried the `Run` ID in
+that sidecar. A second fresh directory produced a different `Run` ID for
+identical bytes. All six `Calor0410` entries in the `active-syntax-030-null`
+journals had an ID. Preserve an ID the compiler reports; do not infer one
+when absent or join IDs from separately initialized copies as if they were
+the same declaration. Such a join needs a shared, retained observer-side
+identity store, not a write to the agent's source directory.
+
 ## Field semantics that matter for the metrics
 
 - **M-L3 (diagnostic actionability)** joins `diagnostics[].declarationId` of
