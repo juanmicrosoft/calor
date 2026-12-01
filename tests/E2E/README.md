@@ -36,9 +36,10 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. The enum,
 basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
-collection, carrier, carrier-pattern, async, OOP, lambda and both control-flow
-replays use their original generators in Git for the old arm, not translations
-of current programs. Their sections below give the commands,
+collection, carrier, carrier-pattern, async, OOP, lambda, refactoring and both
+control-flow replays use their original generators in Git for the old arm, not
+translations of current programs. The paired refactoring benchmark separately
+checks the independent C# and native comparisons. Their sections below give the commands,
 input counts and limits. Keep these compatibility checks separate from the
 after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
@@ -2822,10 +2823,14 @@ profiles** and **18 native profiles with behavior controls**. Two original Calor
 requirements remain explicitly unadmitted: missing `v001` provenance and the
 retired `Option<i32>`/None signature. Default current-native controls and native
 compatibility use the actual `CALOR_COMPILER_ROOT` selection, never an implicit
-interim source build. The separate interim commands use generator
+interim source build. With selected source
+`e5a2b69b1714a7818b84d62a0de6e696e1a646be`, all 11 tests passed, including
+200 native behavior controls (36 accepted, 164 rejected) and 167 independent
+C# controls (40 accepted, 127 rejected). The separate interim commands use generator
 `df1aeeda87ac8aff8f66a66ad311e9ee07f4f3a9` and compiler
-`260f086936198c112b1cf0f4d4b053771809513a`. None of these commands runs an
-agent or scores the original starting fixtures.
+`260f086936198c112b1cf0f4d4b053771809513a`. The explicit interim full-native
+run also passed its 200 controls. None of these commands runs an agent or scores
+the original starting fixtures.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-refactoring-benchmark-verifiers.py
@@ -2924,8 +2929,8 @@ that every contract is proven. Predicate comparison is a signed-32-bit
 abstraction; checked arithmetic's definedness is not a universal proof claim.
 Native inline controls additionally check intermediate checked-overflow
 exceptions. Invalid entry cases must throw a `ContractViolationException` of
-kind `Requires`, or the compiler-generated inline-refinement
-`ArgumentOutOfRangeException` naming a parameter of the selected method.
+kind `Requires`, or an `ArgumentOutOfRangeException` with the inline-refinement
+message prefix and a parameter name from the selected method.
 Native equivalents reverse comparison operands and use supplying locals, rather
 than merely changing whitespace.
 
