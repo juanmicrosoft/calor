@@ -228,7 +228,7 @@ public sealed class CsprojInitializer
                 new XAttribute("Directories", "$(CalorOutputDirectory)")),
             new XElement("Exec",
                 new XAttribute("Command",
-                    @"""$(CalorCompilerPath)"" --input ""%(CalorCompile.FullPath)"" --output ""$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs"" $(_CalorSystemContextOption)")));
+                    @"""$(CalorCompilerPath)"" --input ""%(CalorCompile.FullPath)"" --output ""$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs"" $(_CalorSystemContextOption) --nullable ""$(Nullable)""")));
 
         root.Add(compileTarget);
 
@@ -350,7 +350,7 @@ public sealed class CsprojInitializer
                     Outputs="@(CalorCompile->'$(CalorOutputDirectory)%(RecursiveDir)%(Filename).g.cs')"
                     Condition="'@(CalorCompile)' != ''">
               <MakeDir Directories="$(CalorOutputDirectory)" />
-              <Exec Command="&quot;$(CalorCompilerPath)&quot; --input &quot;%(CalorCompile.FullPath)&quot; --output &quot;$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs&quot; $(_CalorSystemContextOption)" />
+              <Exec Command="&quot;$(CalorCompilerPath)&quot; --input &quot;%(CalorCompile.FullPath)&quot; --output &quot;$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs&quot; $(_CalorSystemContextOption) --nullable &quot;$(Nullable)&quot;" />
             </Target>
 
             <!-- Include generated files in compilation -->
