@@ -18,6 +18,7 @@ public class CodexInitializer : IAiInitializer
     private const string TomlSectionEnd = "# END CalorC MCP SECTION";
 
     public string AgentName => "OpenAI Codex";
+    internal bool InlinePrimer { get; init; }
 
     public async Task<InitResult> InitializeAsync(string targetDirectory, bool force)
     {
@@ -29,9 +30,8 @@ public class CodexInitializer : IAiInitializer
         {
             // Create or update AGENTS.md from template with section-aware handling
             var agentsMdPath = Path.Combine(targetDirectory, "AGENTS.md");
-            var template = EmbeddedResourceHelper.ReadTemplate("AGENTS.md.template");
             var version = EmbeddedResourceHelper.GetVersion();
-            var calorSection = template.Replace("{{VERSION}}", version);
+            var calorSection = EmbeddedResourceHelper.AgentSection("AGENTS.md.template", version, InlinePrimer);
 
             var agentsMdResult = await UpdateAgentsMdAsync(agentsMdPath, calorSection);
             if (agentsMdResult == AgentsMdUpdateResult.Created)
@@ -124,9 +124,7 @@ public class CodexInitializer : IAiInitializer
         if (startIdx >= 0 && endIdx > startIdx)
         {
             // Replace existing section
-            var before = existingContent[..startIdx];
-            var after = existingContent[(endIdx + SectionEnd.Length)..];
-            newContent = before + calorSection + after;
+            newContent = EmbeddedResourceHelper.ReplaceAgentSection(existingContent, startIdx, endIdx + SectionEnd.Length, calorSection);
         }
         else
         {

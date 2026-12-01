@@ -57,6 +57,9 @@ public static class ExemplarCompileChecker
         var programs = root["programs"]!.AsArray().Select(p => p!).ToDictionary(p => Text(p, "id"), StringComparer.Ordinal);
         if (constructs.Count == 0 || programs.Count == 0)
             throw new InvalidDataException("Teaching source must contain constructs and complete examples.");
+        var starterId = Text(root, "starterProgram");
+        if (!programs.TryGetValue(starterId, out var starter))
+            throw new InvalidDataException($"Unknown starter teaching program '{starterId}'.");
         foreach (var (id, program) in programs)
             if (!StartsWithModule(Text(program, "calor").Split('\n')))
                 throw new InvalidDataException($"Teaching program '{id}' must declare a complete module.");
@@ -148,6 +151,7 @@ public static class ExemplarCompileChecker
             }),
             ["src/Calor.Compiler/Resources/Teaching/Generated/server-instructions.md"] = instructions,
             ["src/Calor.Compiler/Resources/Teaching/Generated/overview.md"] = Text(root, "overview"),
+            ["src/Calor.Compiler/Resources/Teaching/Generated/starter.calr.txt"] = Text(starter, "calor").TrimEnd('\r', '\n') + "\n",
             ["docs/syntax-reference/current-language.md"] =
                 "---\nlayout: default\ntitle: Current language reference\nparent: Syntax Reference\n"
                 + "nav_order: 0\npermalink: /syntax-reference/current-language/\n---\n\n" + referenceText,

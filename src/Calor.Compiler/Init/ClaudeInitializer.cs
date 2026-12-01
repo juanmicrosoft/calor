@@ -43,6 +43,7 @@ public class ClaudeInitializer : IAiInitializer
     }
 
     public string AgentName => "Claude Code";
+    internal bool InlinePrimer { get; init; }
 
     /// <summary>
     /// For testing: allows injecting a custom path for ~/.claude.json
@@ -63,9 +64,8 @@ public class ClaudeInitializer : IAiInitializer
 
             // Create or update CLAUDE.md from template with section-aware handling
             var claudeMdPath = Path.Combine(effectiveDir, "CLAUDE.md");
-            var template = EmbeddedResourceHelper.ReadTemplate("CLAUDE.md.template");
             var version = EmbeddedResourceHelper.GetVersion();
-            var calorSection = template.Replace("{{VERSION}}", version);
+            var calorSection = EmbeddedResourceHelper.AgentSection("CLAUDE.md.template", version, InlinePrimer);
 
             var claudeMdResult = await UpdateClaudeMdAsync(claudeMdPath, calorSection);
             if (claudeMdResult == ClaudeMdUpdateResult.Created)
@@ -166,9 +166,7 @@ public class ClaudeInitializer : IAiInitializer
         string newContent;
         if (startIdx >= 0 && endIdx > startIdx)
         {
-            var before = existingContent[..startIdx];
-            var after = existingContent[(endIdx + SectionEnd.Length)..];
-            newContent = before + calorSection + after;
+            newContent = EmbeddedResourceHelper.ReplaceAgentSection(existingContent, startIdx, endIdx + SectionEnd.Length, calorSection);
         }
         else
         {

@@ -1,5 +1,7 @@
 using Calor.Compiler.Init;
+using Calor.Compiler.Mcp;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Calor.Compiler.Tests;
 
@@ -7,9 +9,11 @@ public class InitCommandTests : IDisposable
 {
     private readonly string _testDirectory;
     private readonly string _claudeJsonPath;
+    private readonly ITestOutputHelper _output;
 
-    public InitCommandTests()
+    public InitCommandTests(ITestOutputHelper output)
     {
+        _output = output;
         _testDirectory = Path.Combine(Path.GetTempPath(), $"calor-init-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_testDirectory);
         _claudeJsonPath = Path.Combine(_testDirectory, ".claude.json");
@@ -17,6 +21,102 @@ public class InitCommandTests : IDisposable
 
     private ClaudeInitializer CreateInitializer() =>
         new() { ClaudeJsonPathOverride = _claudeJsonPath };
+
+    [Theory]
+    [InlineData("claude", "CLAUDE.md")]
+    [InlineData("codex", "AGENTS.md")]
+    [InlineData("gemini", "GEMINI.md")]
+    [InlineData("github", ".github/copilot-instructions.md")]
+    public async Task PrimerDelivery_RoundTripsExactDefaultAndPreservesUserText(string agent, string file)
+    {
+        async Task Initialize(IAiInitializer initializer, bool force)
+        {
+            if (initializer is ClaudeInitializer claude)
+                claude.ClaudeJsonPathOverride = _claudeJsonPath;
+            var result = await initializer.InitializeAsync(_testDirectory, force);
+            Assert.True(result.Success, string.Join("\n", result.Messages));
+        }
+
+        await Initialize(AiInitializerFactory.Create(agent), false);
+        var path = Path.Combine(_testDirectory, file);
+        var pointer = EmbeddedResourceHelper.ReadTemplate(Path.GetFileName(file) + ".template")
+            .Replace("{{VERSION}}", EmbeddedResourceHelper.GetVersion());
+        Assert.Equal(pointer, await File.ReadAllTextAsync(path));
+        await File.WriteAllTextAsync(path, "User header\n" + pointer + "\nUser footer\n");
+
+        await Initialize(AiInitializerFactory.Create(agent, inlinePrimer: true), true);
+        var contents = await File.ReadAllTextAsync(path);
+        var section = contents["User header\n".Length..^"\nUser footer\n".Length];
+        var primer = McpMessageHandler.GetPrimerContentPublic();
+        Assert.Equal(2, section.Split(primer, StringSplitOptions.None).Length);
+        Assert.StartsWith("<!-- BEGIN CalorC SECTION", section);
+        Assert.EndsWith("<!-- END CalorC SECTION -->\n", section);
+        Assert.DoesNotContain("Read `calor://primer`", section);
+        var inlineCount = ProxyTokenizer.Count(section);
+        var pointerCount = ProxyTokenizer.Count(pointer);
+        var primerCount = ProxyTokenizer.Count(primer);
+        _output.WriteLine($"{agent}: pointer {pointerCount}; inline {inlineCount}; primer {primerCount}");
+        Assert.True(inlineCount <= pointerCount + primerCount + 50);
+
+        await Initialize(AiInitializerFactory.Create(agent, inlinePrimer: false), true);
+        Assert.Equal("User header\n" + pointer + "\nUser footer\n", await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public void Init_StarterUsesSelectedProjectAndOnlyReplacesOnForce()
+    {
+        var project = CreateStarterProject("Library");
+        var starter = Path.Combine(Path.GetDirectoryName(project)!, "Branching.calr");
+        RunSuccessfulInit("--project", project, "--ai", "github");
+        Assert.False(File.Exists(starter));
+        RunSuccessfulInit("--project", project, "--ai", "github", "--primer", "inline", "--starter");
+        var instructions = Path.Combine(_testDirectory, ".github", "copilot-instructions.md");
+        Assert.Contains(McpMessageHandler.GetPrimerContentPublic(), File.ReadAllText(instructions));
+        var source = File.ReadAllText(starter);
+        Assert.StartsWith("module Branching\n", source);
+        var compiled = Program.Compile(source, starter, new CompilationOptions());
+        Assert.False(compiled.HasErrors, string.Join("\n", compiled.Diagnostics));
+
+        File.WriteAllText(starter, "user-owned\n");
+        Assert.Contains("Left unchanged", RunSuccessfulInit("--project", project, "--starter"));
+        Assert.Equal("user-owned\n", File.ReadAllText(starter));
+        RunSuccessfulInit("--project", project, "--starter", "--force", "--ai", "github", "--primer", "pointer");
+        Assert.Equal(source, File.ReadAllText(starter));
+        Assert.DoesNotContain(McpMessageHandler.GetPrimerContentPublic(), File.ReadAllText(instructions));
+    }
+
+    [Fact]
+    public void Init_StarterUsesOnlyFirstConfiguredSolutionProject()
+    {
+        CreateStarterProject("Second");
+        CreateStarterProject("First");
+        File.WriteAllText(Path.Combine(_testDirectory, "Example.slnx"), """
+            <Solution>
+              <Project Path="Missing/Missing.csproj" />
+              <Project Path="Second/Second.csproj" />
+              <Project Path="First/First.csproj" />
+            </Solution>
+            """);
+        RunSuccessfulInit("--solution", "Example.slnx");
+        RunSuccessfulInit("--solution", "Example.slnx", "--starter");
+        Assert.Equal(Path.Combine(_testDirectory, "Second", "Branching.calr"),
+            Assert.Single(Directory.GetFiles(_testDirectory, "*.calr", SearchOption.AllDirectories)));
+    }
+
+    private string CreateStarterProject(string name)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_testDirectory, name));
+        var project = Path.Combine(directory.FullName, name + ".csproj");
+        File.WriteAllText(project, """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>""");
+        return project;
+    }
+
+    private string RunSuccessfulInit(params string[] args)
+    {
+        var (code, stdout, stderr) = CliTestHarness.RunCli(_testDirectory, ["init", .. args]);
+        Assert.True(code == 0, stdout + stderr);
+        return stdout;
+    }
 
     [Theory]
     [InlineData("codex", new[] { "AGENTS.md", ".codex/config.toml", ".codex/hooks.json" })]
