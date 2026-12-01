@@ -434,7 +434,9 @@ def main():
             return
         if sys.argv[1:] == ["--carriers"]:
             carriers = load("carrier_controls", HERE / "test-carrier-verifiers.py")
-            carriers.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "8041c032e2ad68534b007550912a1822afec5a94",
+                                         "test-carrier-verifiers.py")
+            carriers.run_compatibility(old, current, deadline, original)
             return
         if sys.argv[1:] == ["--async-functions"]:
             asynchronous = load("async_controls", HERE / "test-async-verifiers.py")

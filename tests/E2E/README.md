@@ -36,7 +36,7 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. The enum,
 basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
-collection and both control-flow replays use their original generators in Git for the old arm,
+collection, carrier and both control-flow replays use their original generators in Git for the old arm,
 not translations of current programs. Their sections below give the commands,
 input counts and limits. Keep these compatibility checks separate from the
 after-only benchmark. To check native
@@ -2065,19 +2065,26 @@ The current suite requires exactly **137 real verify.sh entrypoints**, plus
 native fields/properties, accessor-only payloads, complementary-only tags,
 conflicting/decoy members, wrong cases and payloads, exact errors, signed
 division, boundary corruption, restrictive pre/postconditions, wrong signatures,
-missing/invalid/raw/duplicate source, retired constructors, missing/corrupt/
-foreign compiler/native assets and bounded nontermination/output. The four
-canonical current constructor controls reject with `Calor0006`; no retired
-`SM`/`NN`/`OK`/`ERR` lexer, parser or runtime support is restored.
+missing/invalid/raw/duplicate source, undeclared constructors, missing/corrupt/
+foreign compiler/native assets and bounded nontermination/output. Native controls
+use a file label distinct from the CLR namespace and also exercise global
+declarations with `System.Int32` and `System.String` signatures. The raw decoy
+comes from validated C# conversion. Calls to undeclared `Some`, `None`, `Ok` or
+`Err` are rejected; these functions are not built into current Calor.
 
 The additive strict `--carriers` mode requires exactly **116 representative
 actual old/current entrypoints**. It archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that tree's own native asset
-manifest, locked-restores and builds its own source. Both real arms execute
-portable native auxiliary positives and negative controls; four historical
-native constructor positives remain positive on the old arm and reject on the
-current arm. No current-assembly substitution, skip, empty run or fixture
-mutation counts as compatibility.
+manifest, locked-restores and builds its own source. The old arm's 58 inputs
+come from the original generator and ID adapter at `8041c032e`. The current
+arm runs the corresponding native cases. `GetNothing()` and `AlwaysFail()`
+cannot refine a nonexistent parameter: v0.29 keeps its false entry condition,
+while current Calor rejects a postcondition requiring Some or Ok. Each arm also
+runs the four original constructor controls: they pass on v0.29 and the current
+compiler rejects the original inputs at `Calor0006`. At most two entries run
+concurrently under the original 600-second total and 120-second per-entry caps.
+No current-assembly substitution, skip, empty run or fixture mutation counts
+as compatibility.
 
 Carrier selection also checks the selected checkout's managed/native Z3 output
 against its own pinned manifest. It snapshots the top-level managed/native

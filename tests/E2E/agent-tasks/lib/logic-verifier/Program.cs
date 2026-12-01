@@ -4034,27 +4034,28 @@ static void VerifyCarrier(string profile, ModuleNode module, string generatedCod
     if (functions.Length != 1)
         throw new InvalidOperationException($"Expected exactly one native {name} function.");
     var function = functions[0];
+    var namespaceName = function.NamespaceIdentity ?? module.NamespaceIdentity ?? module.Name;
     var output = function.Output == null ? null : SyntaxFactory.ParseTypeName(function.Output.TypeName);
     var genericOutput = output switch
     {
         GenericNameSyntax generic => generic,
         QualifiedNameSyntax { Right: GenericNameSyntax generic } qualified
-            when qualified.Left.ToString() == module.Name || qualified.Left.ToString() == "Calor.Runtime" => generic,
+            when qualified.Left.ToString() == namespaceName || qualified.Left.ToString() == "Calor.Runtime" => generic,
         _ => null
     };
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None)
         || genericOutput == null || genericOutput.Identifier.ValueText != carrierName
-        || !genericOutput.TypeArgumentList.Arguments.Select(argument => AttributeHelper.ExpandType(argument.ToString()))
+        || !genericOutput.TypeArgumentList.Arguments.Select(argument => ScalarType(argument.ToString()))
             .SequenceEqual(option ? new[] { "INT" } : new[] { "INT", "STRING" }))
         throw new InvalidOperationException($"Wrong native public carrier signature for {name}.");
 
     var (assembly, _) = CompileRuntime(generatedCode, warningsAsErrors: true);
     const BindingFlags members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
         | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-    var owner = assembly.GetType($"{module.Name}.{module.Name}Module")
+    var owner = assembly.GetType(ScalarModuleTypeName(module, function))
         ?? throw new InvalidOperationException("Missing emitted carrier function owner.");
     var methods = owner.GetMethods(members).Where(method => method.Name == name).ToArray();
     if (!owner.IsPublic || methods.Length != 1)
@@ -4073,7 +4074,7 @@ static void VerifyCarrier(string profile, ModuleNode module, string generatedCod
         var native = module.Classes.Where(candidate => candidate.Name == carrierName).ToArray();
         if (native.Length != 1 || native[0].Visibility != Visibility.Public || native[0].IsStatic
             || native[0].TypeParameters.Count != arguments.Length || !definition.IsPublic
-            || definition.FullName != $"{module.Name}.{carrierName}`{arguments.Length}")
+            || definition.Namespace != owner.Namespace)
             throw new InvalidOperationException("Missing exact native auxiliary generic carrier declaration.");
     }
     else if (definition.Namespace != "Calor.Runtime"
