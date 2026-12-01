@@ -466,6 +466,7 @@ print(json.dumps({"type":"result","result":"API error" if os.environ["SYNTHETIC_
                    SYNTHETIC_BUDGET_SUPPORT="1" if budget_support else "0",
                    CALOR_P0_SKIP_ARM_CANARY="0")
         argv = instrument.pair_command(task, instrument.ARMS[arm], compiler, output, run - 1)
+        argv += ["--no-isolation"]
         if spending_ticket is not None:
             argv += ["--ppw-spend-ticket", str(spending_ticket)]
         if gateway:

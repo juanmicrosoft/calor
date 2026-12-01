@@ -182,6 +182,8 @@ STAGED_PRODUCT=""
 STAGED_PRODUCT_JSON=null
 OBSERVER_PID=""
 ISOLATION_JSON=null
+ISOLATION_CANARY_JSON=null
+AGENT_CONFIG_DIR=""
 INITIALIZED_WORKSPACE=0
 ITERATION_BUDGET=10
 TIMEOUT_SECS=600
@@ -232,6 +234,7 @@ while [[ $# -gt 0 ]]; do
         --out) OUT_DIR="$2"; shift 2 ;;
         --null-agent) NULL_AGENT=1; shift ;;
         --no-isolation) ISOLATION=0; shift ;;
+        --agent-config-dir) AGENT_CONFIG_DIR="$2"; shift 2 ;;
         --initialized-workspace)
             [[ $INITIALIZED_WORKSPACE -eq 0 ]] || { echo "Duplicate --initialized-workspace" >&2; exit 2; }
             INITIALIZED_WORKSPACE=1; shift ;;
@@ -255,7 +258,12 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 \
+      && ( "$(uname -s)" != Darwin || ! -x /usr/bin/sandbox-exec ) ]]; then
+    echo "Supported read-isolation platform: macOS (sandbox-exec). Use --no-isolation explicitly or --null-agent." >&2
+    exit 3
+fi
+[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
 [[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 REDESIGNED_POLICY=0
 if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-strict" ]]; then
@@ -1291,13 +1299,16 @@ start_observer() {
     [[ -s "$out/.observer/port" ]] || { echo "Observer startup timed out" >&2; exit 3; }
     python3 "$ARM_ISOLATION" shim "$shim" "$(command -v dotnet)" \
         "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")"
+    [[ "$ARM" == "calor" ]] || rm -f "$shim/calor"
     python3 "$ARM_ISOLATION" environment "$ws" "$shim" > "$out/agent-environment.json"
 }
 
 visible_build() {
     local ws="$1" out="$2" shim="$3"
     if [[ $ISOLATION -eq 1 ]]; then
-        (cd "$ws/src" && python3 "$ARM_ISOLATION" exec "$out/agent-environment.json" \
+        local sandbox_args=()
+        [[ ! -f "$out/sandbox.sb" ]] || sandbox_args=(--sandbox-output "$out")
+        (cd "$ws/src" && python3 "$ARM_ISOLATION" exec ${sandbox_args[@]+"${sandbox_args[@]}"} "$out/agent-environment.json" \
             -- "$shim/dotnet" build --nologo -v q)
     else
         (cd "$ws/src" && PATH="$shim:$PATH" dotnet build --nologo -v q)
@@ -1305,22 +1316,33 @@ visible_build() {
 }
 
 check_isolation() {
-    local ws="$1" out="$2" shim="$3" scrub='{"hits":[],"skipped":true}' reason="" mode=off
+    local ws="$1" out="$2" shim="$3" scrub='{"hits":[],"skipped":true}' reason="" mode=off attempts='[]' denials
     if [[ $ISOLATION -eq 1 ]]; then
-        mode=staged
+        mode=null-agent
+        [[ ! -f "$out/sandbox.sb" ]] || mode=seatbelt
         scrub="$(python3 "$ARM_ISOLATION" scrub "$ws" "$shim" "$out/prompt.txt" \
             "$out/agent-environment.json" "$REPO_ROOT" "$ARM_REPO_ROOT")" || return 2
         [[ "$(jq '.hits | length' <<<"$scrub")" == 0 ]] || reason=checkout-path
-        [[ ! -s "$out/.observer/errors" ]] || reason=observer-failed
+        [[ ! -s "$out/.observer/errors" && ! -f "$shim/observation-failed" ]] || reason=observer-failed
         if [[ "$ARM" == calor && -s "$out/calor-build-state.json" && -n "$ARM_CANARY_COMPILER_HASH" ]]; then
             [[ "$(jq -r '.compilerHash' "$out/calor-build-state.json")" == "$ARM_CANARY_COMPILER_HASH" ]] \
                 || reason=compiler-hash
         fi
     fi
+    attempts="$(python3 "$ARM_ISOLATION" attempts "$out")" || { attempts='[]'; reason=outside-attempt-log; }
+    if jq -e 'any(.[]; .failed == false)' <<<"$attempts" >/dev/null; then
+        reason=outside-read
+    fi
+    denials="$(python3 "$ARM_ISOLATION" denials "$out")" || \
+        denials='{"status":"unavailable","reason":"denial-log command failed","entries":[]}'
     ISOLATION_JSON="$(jq -n --arg mode "$mode" --arg platform "$(uname -s)" \
         --argjson staged "$STAGED_PRODUCT_JSON" --argjson scrub "$scrub" --arg reason "$reason" \
+        --argjson canary "$ISOLATION_CANARY_JSON" --argjson attempts "$attempts" --argjson denials "$denials" \
         '{mode:$mode,platform:$platform,stagedProduct:$staged,pathScrub:$scrub,
-          canary:null,outsideAttempts:[],invalidReason:(if $reason=="" then null else $reason end)}')"
+          platformDecision:"macOS is a pre-decision assumption; #1770 is unsigned",
+          canary:$canary,outsideAttempts:$attempts,sandboxDenials:$denials,
+          deniedAttempts:([$attempts[] | select(.failed==true)] | length),
+          invalidReason:(if $reason=="" then null else $reason end)}')"
     printf '%s\n' "$ISOLATION_JSON" > "$out/isolation.json"
 }
 
@@ -1421,6 +1443,15 @@ run_agent() {
         prompt+=$'\n\n'"Edit-mechanism constraint (mcp-file): direct Edit/Write of .calr files is blocked in this workspace by policy. Modify .calr sources exclusively through the calor MCP file tools; other files and commands are unaffected."
     fi
     printf '%s\n' "$prompt" > "$ws_out/prompt.txt"
+    if [[ $ISOLATION -eq 1 ]]; then
+        local prelaunch_scrub
+        prelaunch_scrub="$(python3 "$ARM_ISOLATION" scrub "$ws" "$shim_dir" "$ws_out/prompt.txt" \
+            "$ws_out/agent-environment.json" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        if [[ "$(jq '.hits | length' <<<"$prelaunch_scrub")" != 0 ]]; then
+            echo "Checkout path found before agent launch; refusing the run." >&2
+            exit 3
+        fi
+    fi
 
     if [[ $NULL_AGENT -eq 1 ]]; then
         # First build the starter as shipped (observed, through the shim) so
@@ -1459,10 +1490,6 @@ run_agent() {
         fi
         return 0
     fi
-    if [[ $ISOLATION -eq 1 ]]; then
-        echo "Staging alone is not a read boundary; agent execution awaits OS isolation." >&2
-        exit 3
-    fi
 
     # Portable process timeout, NOT a provider spending guarantee: an in-flight
     # request or remote descendant may still accrue cost after local termination.
@@ -1488,6 +1515,7 @@ run_agent() {
     # calor server, never user-level MCP config.
     local mcp_args=()
     [[ -f "$ws_out/mcp-config.json" ]] && mcp_args=(--mcp-config "$ws_out/mcp-config.json" --strict-mcp-config)
+    [[ ! -f "$ws/mcp-config.json" ]] || mcp_args=(--mcp-config "$ws/mcp-config.json" --strict-mcp-config)
 
     # bash 3.2 (macOS's /bin/bash) treats "${arr[@]}" on an EMPTY array as an unbound
     # variable under `set -u`, so the two invocations below must expand through the
@@ -1511,6 +1539,10 @@ run_agent() {
     local claude_args=(--print --verbose --output-format stream-json --forward-subagent-text --dangerously-skip-permissions)
     local client_command="claude"
     local client_prefix=()
+    if [[ $ISOLATION -eq 1 ]]; then
+        client_command="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
+        client_prefix=(python3 "$ARM_ISOLATION" launch "$ws_out/agent-environment.json" "$ws_out" --)
+    fi
     if [[ -n "$PPW_GATEWAY_CLIENT" ]]; then
         client_command="$PPW_GATEWAY_CLIENT"
         client_prefix=(python3 "$SCRIPT_DIR/ppw-gateway-client.py" --exec-client
@@ -1919,6 +1951,10 @@ wipe_ws_out() {
 
 # ---------------------------------------------------------------------------
 check_pins
+if [[ $ISOLATION -eq 1 && "$ARM" == "calor" && ! "$ARM_CANARY_COMPILER_HASH" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Isolated Calor runs require the arm canary's compilerHash; skipped/unattested canaries are refused." >&2
+    exit 3
+fi
 
 # --canary-only stops here: check_pins has just proven this arm (or refused it), and the
 # hash below is this arm's compiler as its own product reports it.
@@ -1988,6 +2024,18 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         else
             write_shim "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
         fi
+        prepare_args=()
+        [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
+        [[ $NULL_AGENT -eq 1 ]] || prepare_args+=(--client "$(command -v claude)")
+        [[ -z "$AGENT_CONFIG_DIR" ]] || prepare_args+=(--config "$AGENT_CONFIG_DIR")
+        python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
+            --root "$REPO_ROOT" --root "$ARM_REPO_ROOT" ${prepare_args[@]+"${prepare_args[@]}"} \
+            || exit 3
+        ISOLATION_CANARY_JSON='{"ok":null,"status":"off","checks":[]}'
+        if [[ $ISOLATION -eq 1 ]]; then
+            ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \
+                "$WS_OUT" "$STAGED_PRODUCT" "$PAIR_DIR" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        fi
         if [[ $REDESIGNED_POLICY -eq 1 ]]; then
             python3 "$HARNESS_CAPTURE" policy-snapshot "$WS" > "$WS_OUT/policy-before.json"
         fi
@@ -2003,6 +2051,10 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         fi
         run_agent "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
         stop_observer
+        if [[ $ISOLATION -eq 1 ]]; then
+            [[ ! -f "$WS/mcp-writes.jsonl" ]] || cp "$WS/mcp-writes.jsonl" "$WS_OUT/mcp-writes.jsonl"
+            [[ ! -d "$WS/rejects" ]] || cp -R "$WS/rejects" "$WS_OUT/rejects"
+        fi
 
         # #1094: the agent's declared-done build state, before anything
         # below rebuilds the workspace.

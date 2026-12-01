@@ -615,7 +615,9 @@ class CanaryRefusals(unittest.TestCase):
         os.makedirs(d, exist_ok=True)
         path = os.path.join(d, "dotnet")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write("#!/usr/bin/env bash\ncat <<'CANARY'\n%s\nCANARY\nexit %d\n" % (stdout_text, rc))
+            fh.write("#!/usr/bin/env bash\n"
+                     "if [[ \"${1:-}\" == --version ]]; then echo 10.0.100; exit 0; fi\n"
+                     "cat <<'CANARY'\n%s\nCANARY\nexit %d\n" % (stdout_text, rc))
         os.chmod(path, 0o755)
         return d
 

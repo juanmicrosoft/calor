@@ -64,14 +64,15 @@ compile multisets are frozen in `pairs/ppw-seeded-compiles.json` (regenerate wit
 
 Extends `tests/E2E/agent-tasks/run-agent-tests.sh` (live-agent harness, majority voting). Additions needed (tracked below): pair-manifest support, two-arm dispatch, held-out test execution via the calor-arm template, transcript capture for the `.g.cs` dead-end metric, per-epoch pins.
 
-### Packaged product and path scrub (#1762, first change)
+### Ordinary-arm isolation (#1762)
 
 Ordinary runs stage a Release Tasks **publish closure** in a disposable directory
 outside the checkout, using the SDK package's `Sdk/` and `tasks/net10.0/` layout.
 This includes Roslyn and other transitive dependencies, the host Z3 native,
 runtime, and CLI. The CLI must match the compiler in the selected Tasks build.
 The workspace project has no `ProjectReference` and imports only staged targets.
-The canary, wrapper, MCP binding and telemetry compile use the same staged image.
+The Calor canary, wrapper, MCP binding and telemetry compile use the same staged
+image. The C# arm has no `calor` wrapper.
 `isolation.stagedProduct` records the source commit and every staged file's SHA-256.
 
 The PATH shim lives in the workspace, not the output tree. It runs only the
@@ -87,15 +88,63 @@ it does not inherit credentials, shell startup files, global tool PATH entries o
 checkout-specific build overrides. Build servers/shared compilation are disabled
 in that disposable home so no compiler server can escape its lifetime.
 
-This first change reports `isolation.mode: "staged"` and refuses non-null agent
-execution: staging and scrubbing alone are **not a read sandbox**. The second
-change adds the operating-system boundary. `--no-isolation` explicitly retains the
-historical execution path and reports `isolation.mode: "off"`. Historical PP-W
-controls require that explicit flag; this work does not reactivate the collector.
-Existing frozen inputs and epoch records are unchanged. The pre-0.30 arm is not
-validated or authorised here.
+**Platform assumption, not a decision:** macOS with `sandbox-exec` (Seatbelt) is
+the pre-decision implementation permitted by #1762. #1770 is unsigned. There is
+**no Linux read-isolation mechanism**. Live runs on unsupported platforms exit 3
+before invoking a client unless `--no-isolation` is explicit. Null agents still
+run there, reporting `mode: "null-agent"` and an unexecuted canary, not a claim
+of OS isolation. On macOS, both live processes and null-agent visible builds use
+Seatbelt and report `mode: "seatbelt"`.
 
-Local, zero-provider check (requires Release Compiler and Tasks):
+The read allow-list contains the workspace, staged product, selected .NET
+installation, NuGet package cache, Python/tool executable and native-library
+dependencies, and OS runtime directories. Literal ancestor metadata and the
+root directory are readable for dynamic-loader traversal, but ancestor contents
+are not recursively granted. Checkouts, the hidden output directory and global
+`.dotnet/tools` are explicitly denied. Other home contents are denied by default.
+Client installation access is limited to the resolved executable; script clients
+can use the allowed Python/Node runtimes. `--agent-config-dir <directory>` permits
+a **dedicated** client configuration/credential directory and sets
+`CLAUDE_CONFIG_DIR`. The harness neither copies credentials nor grants the whole
+home, and tests use no credentials. Extra client dependencies or configuration
+requirements must be validated before any real run; a real provider client has
+not been exercised by these controls. Writes are limited to the workspace.
+Network access is not restricted.
+
+Before each attempt the same wrapper must read the workspace specification and
+staged targets and fail to read existing files in `reference/`, the active-syntax
+mirror, an archived epoch, `heldout/`, and the arm checkout. A no-op wrapper fails
+this canary with exit 3. The workspace pins the SDK that `dotnet --version` actually
+selected there, so the sandbox need not read an external `global.json`. The
+canary also confirms that SDK version inside the boundary. For reproducible
+local controls, put the repository's `global.json` in a dedicated `TMPDIR` parent;
+do not change the operator's SDK configuration.
+
+Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
+`outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
+commands are joined to their stream `tool_result`, including failed/unknown
+outcomes. A successful outside call invalidates the run as `outside-read` and
+uses the existing capped retry loop, even with isolation off. Denied attempts are
+counted without invalidating the run. Paths use `$WORKSPACE`, `$OUTPUT`,
+`$CHECKOUTN` and `$HOME` aliases in the read log; no file contents or credentials
+are logged. Seatbelt denials are selected by a unique per-attempt tag, not a
+machine-wide log dump. OS logging can be unavailable/rate-limited; its status is
+explicit. Transcript parsing sees literal names, not dynamically assembled
+shell paths, and an ambiguous failed multi-path call has an unknown per-path
+outcome. This is not a complete syscall audit.
+
+`--no-isolation` explicitly retains the historical execution path and reports
+`mode: "off"` with a skipped scrub/canary. Historical PP-W controls require that
+flag; this work does not reactivate the collector. Frozen inputs and epoch
+records are unchanged. The pre-0.30 arm is not validated or authorised here.
+The observer is trusted grading infrastructure for ordinary coding-task
+fixtures, not a hostile-code execution service: it executes the existing
+build/hidden-test protocol outside the client's process tree. It returns no test
+output. Observation/transport failures invalidate rather than fabricate an
+iteration, and owned observer/client process groups are terminated at teardown.
+
+Local, zero-provider checks (product-backed cases require Release Compiler and
+Tasks; sandbox-specific cases skip off macOS):
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
@@ -116,8 +165,8 @@ SDK/Tasks build pin. The adapter imports the selected arm's SDK after init's inl
 targets and disables its duplicate generated-C# inclusion target. This preserves
 effect enforcement, held-out tests, and `compilerHash` capture; it is not an evaluation
 of an unmodified global-tool build. The new arm has a separate current-syntax strict
-canary. Without the flag, the original template, canary, prompt, and result schema
-remain unchanged.
+canary. With `--no-isolation`, the historical template and bindings remain
+available for comparison; ordinary runs now use the staged binding above.
 
 Use an ordinary strict `calor`/`raw`, non-probe pair and an explicit **new**
 unregistered `--out` directory. Frozen/seeded/registered pairs, pinned epoch
@@ -191,10 +240,10 @@ Missing, empty, symlinked, or hash-mismatched input fails before admission.
 `arm-canary/` archives the selected bytes, input SHA-256, selected root/commit,
 CLI image SHA-256/version, rendered project, build output, and compiler build
 state. Explicit-selection preflight and run results carry `armCanaryInput`;
-each run retains the archive. Without these flags, original canary bytes,
-diagnostic classification, prompts, workspace inputs, and result schema stay
-unchanged, including the current compiler's rejection of the retired syntax
-(`Calor0006`).
+each run retains the archive. Without these flags, original canary bytes and
+diagnostic classification stay unchanged, including the current compiler's
+rejection of the retired syntax (`Calor0006`). Isolation independently changes
+the product binding and adds the `isolation` result record described above.
 
 The ordinary current known-effect fixture keeps the original forbidden console
 write: `Calor0410` is an error under both current policies. The separate
@@ -214,9 +263,11 @@ The pairs' Calor starters and references, and both historical canaries, use the
 retired section-tag syntax. A 0.30 compiler rejects them with `Calor0006`
 (retired syntax), so on a 0.30 product the default Calor arm stops at its arm
 canary before any agent runs. `--syntax 0.30` on `run-pair.sh`, `run-epoch.sh`
-and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option every input,
-prompt and result field is byte-identical to before; no existing file under
-`pairs/` or `epochs/`, and neither historical canary, changes.
+and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option, syntax
+selection leaves the existing source and prompt content unchanged. Isolation
+independently changes workspace product bindings and adds result metadata.
+No existing file under `pairs/` or `epochs/`, and neither historical canary,
+changes.
 
 | Input | Default | `--syntax 0.30` |
 |-------|---------|-----------------|
