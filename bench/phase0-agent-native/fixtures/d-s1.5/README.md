@@ -1,5 +1,9 @@
 # D-S1.5 fixture registry — PP-S4's instrument
 
+The registered pre-0.30 `.calr` files are `retained-original`. Keep them
+byte-identical; they are not syntax examples. Current copies are under
+`tests/TestData/ActiveSyntax/bench/phase0-agent-native/fixtures/d-s1.5/`.
+
 Registered at **A-1.5.7** (`docs/plans/agent-native-gates.md`): *"a blocker with no measurement
 path is unfalsifiable."* Carried out of Call S as explicit debt ("the first `SupportLevel`
 promotion re-arms PP-S4 with no CI to enforce it") and discharged by roadmap v0.13 §2.5 gate 6.
