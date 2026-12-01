@@ -47,8 +47,8 @@ public sealed class HelpTool : McpToolBase
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["syntax", "features", "error", "example"],
-                    "description": "syntax=closest complete canonical examples (at most two), features=conversion support, error=explain diagnostic, example=existing example catalog",
+                    "enum": ["syntax", "features", "error", "example", "primer"],
+                    "description": "syntax=closest complete canonical examples (at most two), features=conversion support, error=explain diagnostic, example=existing example catalog, primer=syntax primer",
                     "default": "syntax"
                 },
                 "query": {
@@ -92,8 +92,9 @@ public sealed class HelpTool : McpToolBase
             "features" => HandleFeatures(arguments),
             "error" => HandleError(arguments),
             "example" => HandleExample(arguments),
+            "primer" => Task.FromResult(McpToolResult.Text(McpMessageHandler.GetPrimerContentPublic())),
             _ => Task.FromResult(McpToolResult.Error(
-                $"Unknown action '{action}'. Valid actions: syntax, features, error, example"))
+                $"Unknown action '{action}'. Valid actions: syntax, features, error, example, primer"))
         };
     }
 
