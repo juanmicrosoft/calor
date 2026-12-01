@@ -205,7 +205,7 @@ static void Verify(string profile, string path)
             || candidate.Parameters.Any(parameter => (dictionary
                     ? !IsDictionaryType(parameter.TypeName) : ScalarType(parameter.TypeName) != "INT")
                 || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None
-                || !basic && !contractWriting && !idiom && name != "GradeToLetter" && parameter.InlineRefinement != null))
+                || !scalarLogic && !basic && !contractWriting && !idiom && name != "GradeToLetter" && parameter.InlineRefinement != null))
             throw new InvalidOperationException($"Wrong public signature for {name}.");
         return candidate;
     }
