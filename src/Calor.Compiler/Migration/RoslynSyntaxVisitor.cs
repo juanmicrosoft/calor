@@ -218,6 +218,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             _wholeCompilationUnitReason =
                 "Compilation unit preserved because conditional top-level statements are not structurally modeled";
         }
+        else if (UsesUpdatedMemorySafetyRules(root))
+        {
+            _wholeCompilationUnitFeature = "updated-memory-safety";
+            _wholeCompilationUnitReason =
+                "Preview memory-safety rules depend on the original lexical safety context";
+        }
         if (_wholeCompilationUnitFeature != null)
         {
             // R9: a whole-unit boundary keeps the file as written, every #if branch included,
@@ -2444,6 +2450,22 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 branchItems);
     }
 
+    private bool UsesUpdatedMemorySafetyRules(CompilationUnitSyntax root)
+    {
+        // Recognize Roslyn's preview syntax only to preserve it, never to lower it.
+#pragma warning disable RSEXPERIMENTAL006
+        return _parseOptions.Features.ContainsKey("updated-memory-safety-rules")
+            || root.DescendantTokens().Any(token => token.IsKind(SyntaxKind.SafeKeyword)
+                || token.IsKind(SyntaxKind.UnsafeKeyword) && token.Parent is UnsafeExpressionSyntax);
+#pragma warning restore RSEXPERIMENTAL006
+    }
+
+    public override void VisitUnionDeclaration(UnionDeclarationSyntax node)
+    {
+        if (_insideConditionalModuleRecovery || !_conditionalTypeDeclarationStarts.Contains(node.SpanStart))
+            AddModuleInteropBlock(CreateInteropBlock(node, "union", InteropMemberKind.Class));
+    }
+
     public override void VisitClassDeclaration(ClassDeclarationSyntax node)
     {
         if (!_insideConditionalModuleRecovery
@@ -2471,7 +2493,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
         var unsupported =
             SyntaxCapabilityClassifier.FindDeclaredTypeModifier(node);
-        if (unsupported?.FeatureName == "file-scoped-type")
+        if (unsupported != null)
         {
             AddModuleInteropBlock(CreateInteropBlock(
                 node,
@@ -2775,7 +2797,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     {
         var unsupported =
             SyntaxCapabilityClassifier.FindDeclaredTypeModifier(node);
-        if (unsupported?.FeatureName == "file-scoped-type")
+        if (unsupported != null)
             throw EscalateExpression(node, unsupported.FeatureName);
         if (node.Modifiers.Any(SyntaxKind.UnsafeKeyword))
             throw EscalateExpression(node, "unsafe");
@@ -6728,6 +6750,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 {
                     switch (member)
                     {
+                        case UnionDeclarationSyntax union:
+                            VisitUnionDeclaration(union);
+                            break;
                         case ClassDeclarationSyntax or RecordDeclarationSyntax or StructDeclarationSyntax:
                             // Save and restore state
                             var savedClasses = _classes.ToList();
@@ -6780,6 +6805,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     {
                         switch (member)
                         {
+                            case UnionDeclarationSyntax union:
+                                VisitUnionDeclaration(union);
+                                break;
                             case ClassDeclarationSyntax or RecordDeclarationSyntax or StructDeclarationSyntax:
                                 var savedClasses2 = _classes.ToList();
                                 _classes.Clear();
@@ -7346,6 +7374,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private ContinueStatementNode ConvertContinueStatement(ContinueStatementSyntax node)
     {
+        if (node.Name != null)
+            throw EscalateExpression(node, "labeled-loop-jump", preserveMember: true);
         _context.RecordFeatureUsage("continue");
         _context.IncrementConverted();
         return new ContinueStatementNode(GetTextSpan(node));
@@ -7353,6 +7383,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private BreakStatementNode ConvertBreakStatement(BreakStatementSyntax node)
     {
+        if (node.Name != null)
+            throw EscalateExpression(node, "labeled-loop-jump", preserveMember: true);
         _context.RecordFeatureUsage("break");
         _context.IncrementConverted();
         return new BreakStatementNode(GetTextSpan(node));
@@ -10587,7 +10619,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 // #1632: a section's statements form one scope, so a statement hoisted while
                 // converting one of them lands right before it, inside the section.
                 var body = ConvertStatementList(section.Statements
-                    .Where(s => !(s is BreakStatementSyntax)));
+                    .Where(s => s is not BreakStatementSyntax { Name: null }));
 
                 cases.Add(new MatchCaseNode(GetTextSpan(section), pattern, guard: null, body));
             }
@@ -11977,6 +12009,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private ExpressionNode ConvertCollectionExpression(CollectionExpressionSyntax collection)
     {
+        if (collection.Elements.Any(element => element is WithElementSyntax))
+            throw EscalateExpression(collection, "collection-expression-arguments");
         if (ContainsInitializerCreation(collection))
             return PreserveInitializerContainer(collection, "collection-expression");
         if (_semanticModel?.GetTypeInfo(collection).ConvertedType is not IArrayTypeSymbol

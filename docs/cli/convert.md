@@ -25,6 +25,13 @@ The `convert` command performs bidirectional conversion between C# and Calor:
 
 The conversion direction is automatically detected from the input file extension.
 
+With `--language-version 15`, unions and closed hierarchies parse but remain
+preserved C#. A .NET 10 reference pack does not supply their required metadata.
+Collection expression arguments, extension indexers, and labeled loop jumps
+are also preserved, not lowered to native Calor. Use `--language-version preview`
+and `--feature updated-memory-safety-rules=true` for preview memory-safety
+syntax. That opt-in preserves the original compilation unit.
+
 Preserved C# retains its source text and behavior. Generated files use UTF-8.
 UTF-16/UTF-32 inputs therefore do **not** retain their original encoding or bytes.
 Exact-byte controls cover preserved UTF-8 sources, including BOMs, CRLF, and EOF comments.
@@ -179,7 +186,7 @@ calor convert MyService.cs --benchmark
 | `--define` | — | — | Add a conditional-compilation symbol. Repeat or provide multiple values. |
 | `--configuration` | — | — | Configuration recorded in conversion metadata. |
 | `--framework` | — | — | Target framework recorded in conversion metadata. |
-| `--language-version` | — | `preview` | C# language version used by Roslyn. |
+| `--language-version` | — | `preview` | C# language version used by Roslyn; `15` selects C# 15. |
 | `--documentation-mode` | — | `parse` | Roslyn documentation mode: `none`, `parse`, or `diagnose`. |
 | `--source-kind` | — | `regular` | Roslyn source kind: `regular` or `script`. Script units use whole-unit passthrough, including `#r` and `#load`. |
 | `--feature` | — | — | Roslyn parse feature in `key=value` form. Repeat for multiple features. |
