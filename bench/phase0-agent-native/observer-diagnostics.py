@@ -2,7 +2,11 @@
 """Project a compiler envelope or silent MSBuild log into loop-telemetry/3 fields."""
 import argparse
 import json
+import os
+from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 
 LIMIT = 50
@@ -64,16 +68,98 @@ def build_log(stream):
     return {"build_diagnostics": entries, "build_diagnostics_truncated": False}
 
 
+def sources(directory):
+    for root, dirs, files in os.walk(directory):
+        dirs[:] = sorted(d for d in dirs if d not in ("bin", "obj", ".calor") and not (Path(root) / d).is_symlink())
+        for name in sorted(files):
+            path = Path(root) / name
+            if name.endswith(".calr") and not path.is_symlink():
+                yield path.relative_to(directory)
+
+
+def observe_calor(args):
+    # Both CLI operations use the same persistent, observer-owned source paths.
+    # Independent temporary copies can assign different IDs to the same declaration.
+    work = args.output / ".envelope-src"
+    previous = args.output / ".prev-src"
+    work.mkdir(exist_ok=True)
+    if not (work / "Directory.Build.props").exists():
+        # A run archive can be inside another Calor project. Its sidecar must
+        # never enroll our copies, even when the first input is in a subfolder.
+        (work / "Directory.Build.props").write_text("<Project />\n", encoding="utf-8")
+    if args.assembled:
+        assembled = args.source / "obj/ppw-source/Program.calr"
+        inputs = {Path("Program.calr"): assembled} if assembled.is_file() else {}
+    else:
+        inputs = {rel: args.source / rel for rel in sources(args.source)}
+    for directory in (work, previous):
+        for stale in set(sources(directory)) - inputs.keys():
+            (directory / stale).unlink()
+    for rel, source in inputs.items():
+        (work / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, work / rel)
+
+    dest = args.output / "envelopes" / (args.snapshot + ".json")
+    dest.parent.mkdir(exist_ok=True)
+    cli = [args.dotnet, args.compiler]
+    current = args.output / ".last-envelope.json"
+    if args.edited or not dest.exists() or not current.exists():
+        with current.open("w", encoding="utf-8") as raw, (args.output / ".envelope.err").open("w") as err:
+            if inputs:
+                options = [opt for rel in inputs for opt in ("--input", str(work / rel))]
+                options += ["--enforce-effects", "--contract-mode", "debug", "--no-telemetry", "--format", "json"]
+                if args.permissive:
+                    options.append("--permissive-effects")
+                if args.verify:
+                    options.append("--verify")
+                # A nonzero compiler exit can carry a valid diagnostic envelope.
+                subprocess.run([*cli, *options], cwd=work, stdout=raw, stderr=err, check=False)
+        if not dest.exists():
+            shutil.copyfile(current, dest)
+    with current.open(encoding="utf-8-sig") as raw:
+        fields = envelope(raw)
+    ids = set()
+    for rel in inputs:
+        cur, prev = work / rel, previous / rel
+        if args.edited and not args.assembled and (not prev.is_file() or prev.read_bytes() != cur.read_bytes()):
+            index = args.output / ".ids-index.json"
+            with (args.output / ".ids-index.log").open("w") as log:
+                result = subprocess.run([*cli, "ids", "index", str(cur), "-o", str(index)],
+                                        cwd=work, stdout=log, stderr=subprocess.STDOUT, check=False)
+            # Invalid syntax can prevent indexing; it cannot provide attribution.
+            if result.returncode == 0:
+                targets = subprocess.check_output([sys.executable, str(Path(__file__).with_name("telemetry-helpers.py")),
+                                                   "edit-targets", str(prev) if prev.exists() else "-", str(cur), str(index)])
+                ids.update(json.loads(targets))
+        prev.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cur, prev)
+    return {**fields, "edit_target_ids": sorted(ids)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("format", choices=("envelope", "build-log"))
-    parser.add_argument("path")
+    commands = parser.add_subparsers(dest="format", required=True)
+    for name in ("envelope", "build-log"):
+        commands.add_parser(name).add_argument("path")
+    capture = commands.add_parser("observe-calor")
+    capture.add_argument("source", type=Path)
+    capture.add_argument("output", type=Path)
+    capture.add_argument("snapshot")
+    capture.add_argument("dotnet")
+    capture.add_argument("compiler")
+    for name in ("edited", "assembled", "permissive", "verify"):
+        capture.add_argument("--" + name, action="store_true")
     args = parser.parse_args()
     try:
-        with open(args.path, encoding="utf-8-sig") as stream:
-            result = envelope(stream) if args.format == "envelope" else build_log(stream)
-    except (OSError, UnicodeError) as error:
-        parser.exit(1, f"{args.path}: {error}\n")
+        if args.format == "observe-calor":
+            if not re.fullmatch(r"[a-f0-9]{40}", args.snapshot):
+                parser.error("invalid source tree hash")
+            result = observe_calor(args)
+        else:
+            with open(args.path, encoding="utf-8-sig") as stream:
+                result = envelope(stream) if args.format == "envelope" else build_log(stream)
+    except (OSError, UnicodeError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{args.format}: {error}\n")
     json.dump(result, sys.stdout)
     print()
 

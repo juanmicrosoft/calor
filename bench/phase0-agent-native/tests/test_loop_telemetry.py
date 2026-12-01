@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,6 +12,11 @@ BENCH = Path(__file__).resolve().parents[1]
 VALIDATE = BENCH / "validate-telemetry.sh"
 ARCHIVE = BENCH / "epochs/ws5-probe-001/W5A-001-report-audit/calor/run-1/journal.jsonl"
 FIXTURES = BENCH / "tests/fixtures/harness-capture"
+REPO = BENCH.parents[1]
+PAIR = BENCH / "pairs/N1-001-string-utils"
+CLI = REPO / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+TASKS = REPO / "src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll"
+PRODUCT = CLI.is_file() and TASKS.is_file()
 
 
 def archived_record():
@@ -130,6 +137,103 @@ class ObserverDiagnosticTests(unittest.TestCase):
             path.write_text(json.dumps(source), encoding="utf-8")
             self.assertEqual(encode("envelope", path),
                              {"envelope_valid": False, "diagnostics": [], "diagnostics_truncated": False})
+
+
+@unittest.skipUnless(shutil.which("dotnet") and shutil.which("jq"), ".NET SDK and jq required")
+class ObserverIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        shutil.copyfile(REPO / "global.json", self.root / "global.json")
+        self.stub = self.root / "claude"
+        self.stub.write_text("#!/bin/sh\n[ \"$1\" = --version ] || exit 99\necho offline-control\n")
+        self.stub.chmod(0o755)
+        self.env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"],
+                        TMPDIR=str(self.root), CALOR_TELEMETRY_OPTOUT="1", CALOR_P0_SKIP_ARM_CANARY="0",
+                        CALOR_P0_EPOCHS_DIR=str(self.root / "epochs"))
+        self.assertEqual(shutil.which("claude", path=self.env["PATH"]), str(self.stub))
+        self.env.pop("CALOR_P0_RUN_PAIR", None)
+
+    def invoke(self, script, *args):
+        run = subprocess.run(["bash", str(BENCH / script), *map(str, args)], cwd=REPO, env=self.env,
+                             capture_output=True, text=True, timeout=360)
+        self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
+
+    def read_run(self, directory, language):
+        result, = directory.rglob("result.json")
+        run = result.parent
+        meta = json.loads(result.read_text())
+        self.assertFalse(meta["invalid"])
+        self.assertTrue(meta["taskSuccess"])
+        rows = [json.loads(line) for line in (run / "journal.jsonl").read_text().splitlines()]
+        self.assertTrue(rows)
+        self.assertTrue(all(row["schema"] == "loop-telemetry/3" for row in rows))
+        validated = validate(rows, "--expect", "loop-telemetry/3")
+        self.assertEqual(validated.returncode, 0, validated.stdout + validated.stderr)
+        hashes = {row["src_tree_hash"] for row in rows}
+        self.assertEqual({f"{h}.txt" for h in hashes}, {p.name for p in (run / "build-logs").iterdir()})
+        if language == "calor":
+            self.assertEqual({f"{h}.json" for h in hashes}, {p.name for p in (run / "envelopes").iterdir()})
+            self.assertTrue(all(row["envelope_valid"] is True for row in rows))
+            self.assertIs(meta["envelopeValidAll"], True)
+        else:
+            self.assertFalse((run / "envelopes").exists())
+            self.assertTrue(all(row["envelope_valid"] is None and not row["diagnostics"] for row in rows))
+            self.assertIsNone(meta["envelopeValidAll"])
+        self.assertIsInstance(meta["meanFeedbackLatencyMs"], int)
+        return run, rows
+
+    @unittest.skipUnless(PRODUCT, "Release compiler and Tasks required")
+    def test_labelled_null_epoch_uses_v3_and_retains_each_source_receipt(self):
+        arms = self.root / "arms.json"
+        arms.write_text(json.dumps([{"arm": "calor", "label": "primer", "syntax": "0.30",
+                                     "exemplar": str(REPO / "src/Calor.Compiler/Resources/agent-syntax-exemplar.md")}]))
+        self.invoke("run-epoch.sh", "--null-agent", "--arm-list", arms, "--pairs", "N1-001", "--epoch", "local-null")
+        epoch = self.root / "epochs/local-null"
+        self.assertEqual(json.loads((epoch / "pins.json").read_text())["telemetrySchema"], "loop-telemetry/3")
+        _, rows = self.read_run(epoch, "calor")
+        self.assertEqual([row["arm"] for row in rows], ["calor+exemplar"] * 2)
+        self.assertEqual([row["edited"] for row in rows], [False, True])
+        self.assertTrue(rows[1]["edit_target_ids"])
+
+    def stub_run(self, language, filename, reference, first_edit):
+        self.stub.write_text(
+            "#!" + sys.executable + "\n"
+            "import json,pathlib,subprocess,sys\n"
+            "if sys.argv[1:] == ['--version']: print('offline-control'); sys.exit(0)\n"
+            "root=pathlib.Path.cwd(); file=root/" + repr(filename) + "\n"
+            "def sidecars(): return sorted(p.relative_to(root).as_posix() for p in root.rglob('.calor'))\n"
+            "before=sidecars()\n"
+            "def build(): return subprocess.run(['dotnet','build','--nologo','-v','q'],"
+            "stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT).returncode\n"
+            + first_edit + "\n"
+            "file.write_text(" + repr(reference.read_text()) + ")\n"
+            "if build(): sys.exit(22)\n"
+            "print(json.dumps({'type':'result','subtype':'success','localControl':True,"
+            "'before':before,'after':sidecars(),'usage':{'input_tokens':0,'output_tokens':0}}))\n")
+        out = self.root / "control"
+        self.invoke("run-pair.sh", "--no-isolation", "--syntax", "0.30", "--arm", language,
+                    "--pair", PAIR, "--out", out)
+        return self.read_run(out, language)
+
+    def test_csharp_fail_fix_observes_only_the_failing_build_diagnostic(self):
+        run, rows = self.stub_run("csharp", "TextUtils.cs", PAIR / "reference/csharp/TextUtils.cs",
+                                  "file.write_text('#error OfflineControl\\n')\nif build()==0: sys.exit(21)")
+        self.assertTrue(json.loads((run / "agent.json").read_text())["localControl"])
+        self.assertEqual([row["iteration"] for row in rows], [1, 2])
+        self.assertNotEqual(rows[0]["exit"], 0)
+        self.assertEqual(rows[0]["build_diagnostics"], [{"code": "CS1029", "severity": "error", "generated": False}])
+        self.assertEqual((rows[1]["exit"], rows[1]["build_diagnostics"]), (0, []))
+
+    @unittest.skipUnless(PRODUCT, "Release compiler and Tasks required")
+    def test_attributed_calor_edit_leaves_live_workspace_without_an_identity_sidecar(self):
+        reference = REPO / "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs" / PAIR.name / "reference/calor"
+        run, rows = self.stub_run("calor", "TextUtils.calr", reference / "TextUtils.calr", "")
+        self.assertTrue(rows[0]["edit_target_ids"])
+        live = json.loads((run / "agent.json").read_text())
+        self.assertTrue(live["localControl"])
+        self.assertEqual((live["before"], live["after"]), ([], []))
 
 
 if __name__ == "__main__":

@@ -11,8 +11,9 @@ Conventions follow `docs/plans/agent-native-gates.md` §2: an **iteration** is a
 build-or-test invocation following ≥1 workspace edit; iterations-to-green
 censors at budget+1; censored fractions are reported per arm.
 
-The reader accepts both versions. The current producer still writes `/2`;
-support for reading `/3` does not mean an epoch captured the new fields.
+The ordinary producer writes `/3`; the reader also accepts archived `/2`.
+The separate paused PP-W gateway observer still writes `/2`. Read the record's
+discriminator, not today's producer version, when interpreting an archive.
 
 ## Record fields
 
@@ -47,7 +48,20 @@ false`, not an observed zero fix rate. In the build log, repeating a diagnostic
 in MSBuild's summary does not count it twice. Two distinct source locations with
 the same code, severity and generated flag still count as two observations.
 
-**Declaration IDs on 0.30.** A copy that *starts* without a sidecar does not
+For each distinct `src_tree_hash`, `build-logs/<hash>.txt` retains the first
+silent rebuild on both arms; repeated rebuilds still supply diagnostics from
+their own invocation. On Calor, `envelopes/<hash>.json` retains the first raw
+compiler stdout for that state, including malformed output (empty when there
+were no inputs). Consecutive unchanged builds reuse the latest envelope. A
+revisited state is recompiled: deleting and reintroducing a declaration can
+change its identity even when its source bytes match. Receipts keyed by hash
+are evidence for the **first** observation only; the journal carries each
+observation's own fields. C# has no compiler envelope. The full arm
+label stays on the record, but language, not label, selects these observations.
+
+**Declaration IDs on 0.30.** The observer compiles and indexes the same
+observer-owned source paths, retaining their identity store across edits.
+Neither operation is run on the agent's source files. A copy that *starts* without a sidecar does not
 necessarily produce a diagnostic without an ID. On `59bbb9a38`, compiling
 `active-syntax-canary.calr.txt` as `Canary.calr` with `--format json` created
 `.calor/ids.json` beside the copy. Its `Calor0410` carried the `Run` ID in

@@ -110,7 +110,7 @@ jq -n \
     --arg mech "$EDIT_MECHANISM" \
     '{compilerCommit:$compiler_commit, suiteDirtyFiles:($suite_dirty|tonumber),
       agentVersion:$agent_version, modelPin:$model, startedAt:$date, mode:$null,
-      editMechanism:$mech, telemetrySchema:"loop-telemetry/2"}'
+      editMechanism:$mech, telemetrySchema:"loop-telemetry/3"}'
 }
 
 selected_pairs() {
