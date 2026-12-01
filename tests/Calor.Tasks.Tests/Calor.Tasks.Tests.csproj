@@ -2,6 +2,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\EditScriptCorpus.cs" Link="Shared\EditScriptCorpus.cs" />
     <Compile Include="..\Shared\BindingReceivingCases.cs" Link="Shared\BindingReceivingCases.cs" />
+    <Compile Include="..\Shared\PreservedSourceNullableFixture.cs" Link="Shared\PreservedSourceNullableFixture.cs" />
     <Compile Include="..\Calor.Compiler.Tests\CliTestHarness.cs" Link="Cli\CliTestHarness.cs" />
     <Compile Include="..\Calor.Compiler.Tests\ActiveSyntaxInputs.cs" Link="Cli\ActiveSyntaxInputs.cs" />
     <Compile Include="..\Calor.Compiler.Tests\Binding\BindingRoutingCliTests.cs" Link="Cli\BindingRoutingCliTests.cs" />

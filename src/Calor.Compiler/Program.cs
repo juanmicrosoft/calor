@@ -95,6 +95,20 @@ public class Program
             Description = "Validate standalone, without the default System-only project import"
         };
 
+        var nullableOption = new Option<string>("--nullable")
+        {
+            Description = "The project's Nullable value (enable, warnings, annotations or disable; empty means disable). " +
+                          "Whole-file preserved C# compiles in this context",
+            DefaultValueFactory = _ => ""
+        };
+        nullableOption.Validators.Add(result =>
+        {
+            if (!PreservedSourceNullableContext.TryParseProjectValue(result.GetValueOrDefault<string>(), out _))
+            {
+                result.AddError("--nullable must be enable, warnings, annotations, disable or empty");
+            }
+        });
+
         var strictEffectsOption = new Option<bool>("--strict-effects")
         {
             Description = "Promote unknown external call warnings (Calor0411) to errors",
@@ -218,6 +232,7 @@ public class Program
             noTypeCheckOption,
             transpileOnlyOption,
             noImplicitSystemOption,
+            nullableOption,
             strictEffectsOption,
             permissiveEffectsOption,
             contractModeOption,
@@ -309,6 +324,8 @@ public class Program
             if (noStrictBindInference) strictBindInference = false;
             var experimental = parseResult.GetValue(experimentalOption) ?? Array.Empty<string>();
             var format = parseResult.GetValue(formatOption) ?? "text";
+            PreservedSourceNullableContext.TryParseProjectValue(
+                parseResult.GetValue(nullableOption), out var projectNullableContext);
 
             telemetry?.TrackEvent("CompileOptions", new Dictionary<string, string>
             {
@@ -329,7 +346,7 @@ public class Program
 
             try
             {
-                exitCode = await CompileAsync(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimental, strictBindInference, format, elideProvenGuards, elisionFlagGiven, !parseResult.GetValue(noImplicitSystemOption));
+                exitCode = await CompileAsync(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimental, strictBindInference, format, elideProvenGuards, elisionFlagGiven, !parseResult.GetValue(noImplicitSystemOption), projectNullableContext);
             }
             catch (Exception ex)
             {
@@ -410,10 +427,10 @@ public class Program
         return result;
     }
 
-    private static Task<int> CompileAsync(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings = false, string[]? experimentalFlags = null, bool strictBindInference = true, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true)
-        => Task.FromResult(CompileCore(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimentalFlags, strictBindInference, format, elideProvenGuards, elisionFlagGiven, includeImplicitSystemUsing));
+    private static Task<int> CompileAsync(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings = false, string[]? experimentalFlags = null, bool strictBindInference = true, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable)
+        => Task.FromResult(CompileCore(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimentalFlags, strictBindInference, format, elideProvenGuards, elisionFlagGiven, includeImplicitSystemUsing, projectNullableContext));
 
-    private static int CompileCore(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings, string[]? experimentalFlags, bool strictBindInference, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true)
+    private static int CompileCore(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings, string[]? experimentalFlags, bool strictBindInference, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable)
     {
         // Structured diagnostic output (--format json|sarif): diagnostics are
         // aggregated across files and serialized once through the shared
@@ -533,7 +550,8 @@ public class Program
                             elideProvenGuards,
                             references.Select(reference =>
                                 $"{reference.FullName}:{Incremental.BuildStateCache.ComputeFileHash(reference.FullName)}"),
-                            includeImplicitSystemUsing),
+                            includeImplicitSystemUsing,
+                            projectNullableContext),
                         ClearFirst: clearCache,
                         OutputPathFor: file => Path.ChangeExtension(file.FullName, ".g.cs"));
                 }
@@ -566,6 +584,7 @@ public class Program
                         EnableTypeChecking = enableTypeChecking,
                         UnsafeTranspileOnly = transpileOnly,
                         IncludeImplicitSystemUsing = includeImplicitSystemUsing,
+                        ProjectNullableContext = projectNullableContext,
                         ReferencedAssemblyPaths = references
                             .Select(reference => reference.FullName)
                             .ToList(),
@@ -708,7 +727,9 @@ public class Program
         string[]? experimentalFlags,
         bool elideProvenGuards = true,
         IEnumerable<string>? referenceDescriptors = null,
-        bool includeImplicitSystemUsing = true)
+        bool includeImplicitSystemUsing = true,
+        Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext =
+            Microsoft.CodeAnalysis.NullableContextOptions.Disable)
     {
         var experimental = experimentalFlags == null
             ? ""
@@ -719,6 +740,7 @@ public class Program
         return $"strictApi:{strictApi}|requireDocs:{requireDocs}|enforceEffects:{enforceEffects}" +
                $"|enableTypeChecking:{enableTypeChecking}" +
                $"|implicitSystem:{includeImplicitSystemUsing}" +
+               $"|nullable:{projectNullableContext}" +
                $"|strictEffects:{strictEffects}|permissiveEffects:{permissiveEffects}" +
                $"|contractMode:{contractMode.ToLowerInvariant()}|verify:{verify}" +
                $"|elideProvenGuards:{elideProvenGuards}" +
@@ -1260,7 +1282,9 @@ public class Program
             diagnostics,
             options.ObligationPolicy)
         {
-            ElideProvenGuards = options.ElideProvenGuards
+            ElideProvenGuards = options.ElideProvenGuards,
+            ProjectNullableContext = options.ProjectNullableContext,
+            PreservedSourcePath = filePath
         };
         emitter.CrossModuleFunctionModules = options.CrossModuleFunctionModules;
         if (options.EmitLineDirectives && !string.IsNullOrEmpty(filePath))
@@ -1289,7 +1313,8 @@ public class Program
                 {
                     ReferencePaths = options.ReferencedAssemblyPaths,
                     IncludeImplicitSystemUsing = options.IncludeImplicitSystemUsing,
-                    AllowUnsafe = options.AllowUnsafeCode
+                    AllowUnsafe = options.AllowUnsafeCode,
+                    NullableContextOptions = options.ProjectNullableContext
                 });
             AddGeneratedOutputDiagnostics(validation, diagnostics, generatedPath);
         }
@@ -1475,6 +1500,13 @@ public sealed class CompilationOptions
     /// standalone; project-facing commands explicitly enable this context.
     /// </summary>
     public bool IncludeImplicitSystemUsing { get; init; }
+
+    /// <summary>
+    /// The project's <c>Nullable</c> setting (#1782). A whole-file preserved original is
+    /// compiled in this context, and generated-C# validation uses it. Low-level callers
+    /// default to disable, the context Roslyn gives a generated file.
+    /// </summary>
+    public Microsoft.CodeAnalysis.NullableContextOptions ProjectNullableContext { get; init; }
 
     /// <summary>
     /// Explicitly emit C# without Roslyn validation. This mode is unsafe and must

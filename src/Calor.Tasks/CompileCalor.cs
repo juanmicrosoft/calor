@@ -819,7 +819,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                     ExperimentalFlags = Calor.Compiler.ExperimentalFlags.Parse(ExperimentalFlags),
                     VerifyContracts = Verify,
                     ElideProvenGuards = ElideProvenGuards,
-                    ContractMode = CompileContractMode
+                    ContractMode = CompileContractMode,
+                    ProjectNullableContext = ParseNullableContextOptions(Nullable)
                 };
                 compileOptions.DeferGeneratedOutputValidation = true;
                 compileOptions.CrossModuleFunctionModules = crossModuleMap;
