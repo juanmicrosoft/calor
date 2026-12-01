@@ -643,6 +643,71 @@ awaiting `ppw-analyze.py`.
 
 `ppe1-margin-derivation.py` gained `--population {w5-parity-002,e1-rows-parity-001,pooled}`, `--sims`, `--boot`, `--seed`, `--grid {frozen,extended}` (adds 1.15/1.20) and `--half-width`; the defaults reproduce the committed `ppe1-margin-derivation.txt` byte for byte, and `ppw-margin-derivation.txt` is the PP-W-rows run (`--population e1-rows-parity-001 --sims 3000 --seed 4537 --grid extended`).
 
+## Archive evaluation report
+
+`python3 eval-report.py epochs/ws5-probe-001 >report.json 2>report.md`
+reads one epoch. Standard output is one JSON document; standard error contains a
+Markdown table for each arm/pair, or an error if the archive cannot be read.
+The report does not invoke an agent, compile or test code, or change the archive.
+Both the ordinary `pair/arm/run-N` layout and the interleaved `arms/<label>/...`
+layout are supported. Group by configuration label, not by language. Report
+invalid slots separately; never include them in numerators or denominators.
+
+Inputs are `result.json`, `journal.jsonl`, `transcript.jsonl`, `agent-builds.jsonl`
+and, where available, `initialization.json` and the observer's `build-logs/`.
+`final-src/` is the declared-done source, **not** a reference solution or a
+history of edits. Do not infer failed-test names, diagnostic severity, proposed
+fixes or tool attempts from that final snapshot. An absent observation is **not
+available**, not zero. A missing journal is different from a present empty one.
+July `/2` journals can answer first-build questions but cannot supply `/3` fix
+flags or non-Calor build diagnostics.
+
+### First-build pass rate
+
+The numerator is valid runs whose **first journal record with `edited: true`**
+has agent-visible `exit == 0`, whatever the invocation (`build`, `test`, `run`,
+or a journaled `check`). The denominator is all valid runs, including runs
+with a journal but no edited invocation. **First-try green** is a separate
+rate: `iterationsToGreen == 1` means the hidden suite passed after the first
+edit. An agent-visible build can pass while a hidden test still fails.
+
+### Evaluation columns
+
+| Column | Counting rule |
+|---|---|
+| Failed iterations | Count only edited invocations with `heldout_fail > 0`. Count each distinct **error** class in the compiler and silent-build arrays once per iteration. A successful build followed by a hidden failure, with no error diagnostic, is `logic`. An unobserved, invalid or truncated diagnostic stream is not evidence that the defect is logic. |
+| Failure classes | `diagnostic-classes.json` maps exact codes to unknown or removed syntax, type error, null, missing case, resource leak, effect, contract, logic or unclassified. List observed unmapped codes even if capture was incomplete; `diagnosticCodesComplete` distinguishes that list from a complete inventory. |
+| Removed-form attempts | Count each Write or Edit to `.calr` whose **new** text contains `§` or an `Option`/`Result` construction (`<`, `(` or `.`). Count attempts even if blocked or not followed by a build. Old text removed by an Edit does not count. |
+| Escaped defects | Use the names in `heldoutFinal.failedTests` from the final hidden-test log. An optional `test-classes/<pair>.json` in the archive maps a name to its class. No map: `logic`; name absent from a supplied map: `unclassified`. A non-building final state or incomplete list has no complete named count. |
+| Static opportunities | Review each language's reference separately. Count each nullable-typed value declaration, each match/switch on a non-bool value, and each local owning an `IDisposable` or `using` resource. Count a `using` binding once, not again as a disposable local. A namespace import, boolean test and ternary `?` do not qualify. Use the evaluated language's count once per **pair**; never double it for the other language or multiply it by repetitions. |
+| Class outcomes | Among valid agent runs on pairs with an opportunity, a run is an event if it has at least one failed iteration **or** named escape of the class. Count the run once. Read the opportunity/run minimums and event cutoffs from registration item 8: insufficient ⇒ `not measurable`; otherwise `above threshold`, `below threshold` or `held` per the cutoffs. Missing evidence cannot manufacture a below-threshold result. |
+| C# habits | The denominator is valid runs on pairs whose Calor reference uses the form; report eligible pairs as well. A run counts once if an accepted `.calr` edit wrote the registered spelling and its following failed iteration has a registered error code. Report event-bearing runs **and pairs**. Apply item 9's minimums and threshold, not the general diagnostic class table. Unmatched transcript/journal invocations cannot establish attribution. |
+| Generated-code dead ends | For Calor runs, count a Write/Edit attempt on `.g.cs`, blocked **or not** (broader than the original [gate definition](../../docs/plans/agent-native-gates.md)). Separately count consecutive compiles with identical error sets (code + message without source paths/coordinates), a repeated `.g.cs` error, and no intervening `.calr` edit. For a runtime exception, the next action must also name the generated stack frame. Report both component rates and the union; do not sum overlapping runs. |
+| Calor0006 and repeat rates | Count edited iterations containing `Calor0006` per run. Per arm/code, among runs that hit it, report the share hitting it in at least two iterations and mean hit iterations. Duplicate sites in the same iteration count once for this measure, not for fix coverage. |
+| Turns before first build | Distinct top-level assistant message IDs strictly before the first build, test or Calor invocation. Exclude its own message and subagent messages. No transcript or first invocation: not available. |
+| Fix coverage | Among observed Calor diagnostic **entries** on edited invocations, report the share with a fix and with a safe fix. Include warnings and info. Build diagnostics do not carry fix flags. This is descriptive, not a target. |
+| Blocked test writes | Count Write calls on `.cs` in test directories or with Test(s)/Spec(s) filename suffixes. An initialized arm needs a matching failed tool result with the product's `BLOCKED: Cannot create C# file` refusal. On other arms the blocked count is `not observable`; report attempted writes, not confirmed file creations. |
+
+`referenceInventory` reports both reference solutions for each of the 25 translated
+pairs, separately from any epoch reading. `eval-reference-audit.json` identifies
+the reviewed source sets: all three structural counts are zero for these bytes.
+Do not silently reuse a review after a reference changes. An archived
+`reference-audit.json` with `references/<pair>/<language>/` can supply another
+set. `reviewedClasses` names exactly the classes reviewed; an empty site list
+for one of those classes means zero. `sites.<language>.<class>` lists
+`filename:line` sites; `digest` hashes the compact sorted JSON map of
+relative source filename to SHA-256. A collection without reference provenance
+does not inherit these counts merely because an old pair has the same name.
+
+No evaluation thresholds are supplied by the report. With no `--thresholds FILE`,
+an unsigned proposal, or a no-run decision, the outcome is **threshold not
+registered**. An in-force registration supplies the exact `armLabel` for items
+8 and 9 and each form's `referencePattern`, `editPattern` and `codes` in
+`items.9.rubric`. Labels and thresholds are never inferred from results.
+`tests/fixtures/eval-report/thresholds.fixture.json` is calibration data: it
+works only against an epoch explicitly marked `synthetic`. Null agents are
+reference solutions, not observations of agent behavior.
+
 ## Status / what remains before the baseline
 
 - [x] Category registry pre-registered (`categories.json`)

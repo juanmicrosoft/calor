@@ -1,0 +1,1 @@
+{"pair":"Alpha","arm":"B","armConfigKey":"calor","run":1,"invalid":false,"nullAgent":false,"iterationsToGreen":11,"finalBuild":{"ok":true},"escapedBugs":1,"heldoutFinal":{"source":"log","failedTests":["NullGuard"]}}
