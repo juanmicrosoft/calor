@@ -99,6 +99,27 @@ public class VerificationPerformanceTests
         }
     }
 
+    /// <summary>
+    /// Starts a timed window on a collected heap (#1749). Each smoke test builds its fixture
+    /// (source, AST or bound module) just before timing, so without this the fixture is still in
+    /// gen0 and any GC that lands in the window must mark and promote it; whether one lands
+    /// depends on the heap earlier tests left. That, not the measured code, failed
+    /// DataflowAnalysis_ComplexCFG (33.0, 36.7 and 60.9 ms against 25 ms; runs 45392243487 and
+    /// 45393281973) and Binding_SmallModule (21.39 and 21.38 ms against 20 ms; runs 45391218889
+    /// and 46494652800). Locally, about a third of uncollected windows
+    /// contained a gen0-gen2 collection and reached 9-36 ms (medians 2-6 ms); after a full
+    /// collection no single-shot window contained one, and maxima fell to 2-7 ms apart from one
+    /// GC-free 40 ms outlier on a heavily loaded host. Allocation regressions stay gated by
+    /// DeterministicPerformanceTests.
+    /// </summary>
+    private static Stopwatch StartTimedWindow()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        return Stopwatch.StartNew();
+    }
+
     private static long MeasureMemory(Func<BoundModule> action)
     {
         GC.Collect();
@@ -122,7 +143,7 @@ public class VerificationPerformanceTests
     {
         var source = SyntheticCodeGenerator.Generate(functions: 10, statementsPerFunction: 50);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var diagnostics = new DiagnosticBag();
         var lexer = new Lexer(source, diagnostics);
         var tokens = lexer.TokenizeAllForParser();
@@ -142,7 +163,7 @@ public class VerificationPerformanceTests
     {
         var source = SyntheticCodeGenerator.Generate(functions: 50, statementsPerFunction: 100);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var diagnostics = new DiagnosticBag();
         var lexer = new Lexer(source, diagnostics);
         var tokens = lexer.TokenizeAllForParser();
@@ -162,7 +183,7 @@ public class VerificationPerformanceTests
     {
         var source = SyntheticCodeGenerator.Generate(functions: 200, statementsPerFunction: 200);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var diagnostics = new DiagnosticBag();
         var lexer = new Lexer(source, diagnostics);
         var tokens = lexer.TokenizeAllForParser();
@@ -193,7 +214,7 @@ public class VerificationPerformanceTests
         var ast = parser.Parse();
         Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics.Select(d => d.Message)));
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var binder = new Binder(diagnostics);
         var module = binder.Bind(ast);
         sw.Stop();
@@ -216,7 +237,7 @@ public class VerificationPerformanceTests
         var ast = parser.Parse();
         Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics.Select(d => d.Message)));
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var binder = new Binder(diagnostics);
         var module = binder.Bind(ast);
         sw.Stop();
@@ -283,7 +304,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         RunFullAnalysis(module);
         sw.Stop();
 
@@ -300,7 +321,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         RunFullAnalysis(module);
         sw.Stop();
 
@@ -317,7 +338,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         RunFullAnalysis(module);
         sw.Stop();
 
@@ -339,7 +360,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var taintDiagnostics = new DiagnosticBag();
         var runner = new TaintAnalysisRunner(taintDiagnostics, TaintAnalysisOptions.Default);
         runner.Analyze(module);
@@ -359,7 +380,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         var taintDiagnostics = new DiagnosticBag();
         var runner = new TaintAnalysisRunner(taintDiagnostics, TaintAnalysisOptions.Default);
         runner.Analyze(module);
@@ -383,7 +404,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         // Build CFGs for all functions (dataflow analysis foundation)
         foreach (var func in module.Functions)
         {
@@ -406,7 +427,7 @@ public class VerificationPerformanceTests
 
         var module = RequireParsedAndBound(source);
 
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         // Build CFGs for all functions with nested loops
         foreach (var func in module.Functions)
         {
@@ -496,7 +517,7 @@ public class VerificationPerformanceTests
             var source = SyntheticCodeGenerator.Generate(functions: funcCount, statementsPerFunction: 50);
             var module = RequireParsedAndBound(source);
 
-            var sw = Stopwatch.StartNew();
+            var sw = StartTimedWindow();
             RunFullAnalysis(module);
             sw.Stop();
 
@@ -522,7 +543,7 @@ public class VerificationPerformanceTests
             var source = SyntheticCodeGenerator.Generate(functions: 20, statementsPerFunction: stmtCount);
             var module = RequireParsedAndBound(source);
 
-            var sw = Stopwatch.StartNew();
+            var sw = StartTimedWindow();
             RunFullAnalysis(module);
             sw.Stop();
 
@@ -559,7 +580,7 @@ module Test Test block
         var func = module.Functions.First();
 
         _ = ControlFlowGraph.Build(func);
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         for (var i = 0; i < 100; i++)
         {
             var cfg = ControlFlowGraph.Build(func);
@@ -586,7 +607,7 @@ module Test Test block
         var func = module.Functions.First();
 
         _ = ControlFlowGraph.Build(func);
-        var sw = Stopwatch.StartNew();
+        var sw = StartTimedWindow();
         for (var i = 0; i < 100; i++)
         {
             var cfg = ControlFlowGraph.Build(func);

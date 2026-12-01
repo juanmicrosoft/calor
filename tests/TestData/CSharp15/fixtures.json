@@ -1,0 +1,91 @@
+{
+  "addedKinds": ["ClosedKeyword", "SafeKeyword", "UnionDeclaration", "UnionKeyword", "UnsafeExpression", "WithElement"],
+  "fixtures": {
+    "union": {
+      "source": "// preserve this comment\r\npublic union Scalar(int, string);\r\n",
+      "kinds": ["UnionDeclaration", "UnionKeyword"],
+      "boundary": "UnionDeclaration",
+      "preserved": "union",
+      "net10Errors": ["CS0518", "CS0656"]
+    },
+    "nested-union": {
+      "source": "public class Container { public union Scalar(int, string); public int Count => 1; }",
+      "kinds": ["UnionDeclaration", "UnionKeyword"],
+      "boundary": "UnionDeclaration",
+      "preserved": "union",
+      "net10Errors": ["CS0518", "CS0656"]
+    },
+    "closed-class": {
+      "source": "public closed class Item { }\npublic sealed class Book : Item { }\n",
+      "kinds": ["ClosedKeyword"],
+      "boundary": "ClassDeclaration",
+      "preserved": "closed-hierarchy",
+      "net10Errors": ["CS0656"]
+    },
+    "closed-record": {
+      "source": "public closed record Shape;\npublic sealed record Disk : Shape;\n",
+      "kinds": ["ClosedKeyword"],
+      "boundary": "RecordDeclaration",
+      "preserved": "closed-hierarchy",
+      "net10Errors": ["CS0656"]
+    },
+    "collection-arguments": {
+      "source": "public class C { public System.Collections.Generic.List<int> Items() => [with(capacity: 3), 9]; }",
+      "kinds": ["WithElement"],
+      "boundary": "MethodDeclaration",
+      "preserved": "collection-expression-arguments",
+      "net10Errors": []
+    },
+    "extension-indexer": {
+      "source": "public static class TextAccess { extension(string text) { public char this[System.Index i] => text[i]; } }",
+      "kinds": ["ExtensionBlockDeclaration", "IndexerDeclaration"],
+      "boundary": "ExtensionBlockDeclaration",
+      "preserved": "extension-indexer",
+      "net10Errors": []
+    },
+    "labeled-break": {
+      "source": "public class Loops { public void Walk(bool again) { outer: while (again) { for (;;) { break outer; } } } }",
+      "kinds": ["BreakStatement"],
+      "boundary": "MethodDeclaration",
+      "preserved": "labeled-loop-jump",
+      "net10Errors": []
+    },
+    "record-switch-break-to-loop": {
+      "source": "public record Navigator { public int Walk(int n) { outer: while (n > 0) { switch (n) { case 1: break outer; } n--; } return n; } }",
+      "kinds": ["BreakStatement", "SwitchStatement"],
+      "boundary": "RecordDeclaration",
+      "preserved": "labeled-loop-jump",
+      "net10Errors": []
+    },
+    "labeled-continue": {
+      "source": "public class Loops { public void Walk(bool again) { outer: while (again) { for (;;) { continue outer; } } } }",
+      "kinds": ["ContinueStatement"],
+      "boundary": "MethodDeclaration",
+      "preserved": "labeled-loop-jump",
+      "net10Errors": []
+    },
+    "nonvirtual-static-interface-member": {
+      "source": "public interface IScale { public static int Twice(int x) => 2 * x; }",
+      "kinds": ["InterfaceDeclaration", "StaticKeyword"],
+      "boundary": "InterfaceDeclaration",
+      "preserved": "interface-method-semantics",
+      "net10Errors": []
+    },
+    "preview-unsafe-expression": {
+      "source": "public class S { public int Value() => unsafe(1 + 2); }",
+      "kinds": ["UnsafeExpression"],
+      "boundary": "CompilationUnit",
+      "preserved": "updated-memory-safety",
+      "previewMemorySafety": true,
+      "net10Errors": []
+    },
+    "preview-safe-field": {
+      "source": "[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)] public struct Slot { [System.Runtime.InteropServices.FieldOffset(0)] public safe int Value; }",
+      "kinds": ["SafeKeyword"],
+      "boundary": "CompilationUnit",
+      "preserved": "updated-memory-safety",
+      "previewMemorySafety": true,
+      "net10Errors": []
+    }
+  }
+}

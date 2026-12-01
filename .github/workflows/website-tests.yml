@@ -3,10 +3,10 @@ name: Website regressions
 on:
   pull_request:
     branches: [main, 'release/**']
-    paths: ['website/**', 'src/**', 'scripts/**', 'CHANGELOG.md', 'Directory.*', 'global.json', 'NuGet.Config', '.github/workflows/website-tests.yml']
+    paths: ['website/**', 'src/**', 'scripts/**', 'README.md', 'docs/benchmarking/**', 'CHANGELOG.md', 'Directory.*', 'global.json', 'NuGet.Config', '.github/workflows/website-tests.yml']
   push:
     branches: ['release/**']
-    paths: ['website/**', 'src/**', 'scripts/**', 'CHANGELOG.md', 'Directory.*', 'global.json', 'NuGet.Config', '.github/workflows/website-tests.yml']
+    paths: ['website/**', 'src/**', 'scripts/**', 'README.md', 'docs/benchmarking/**', 'CHANGELOG.md', 'Directory.*', 'global.json', 'NuGet.Config', '.github/workflows/website-tests.yml']
 
 permissions:
   contents: read
