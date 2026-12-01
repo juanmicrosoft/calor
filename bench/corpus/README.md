@@ -176,6 +176,143 @@ explaining the regression or corpus change with supporting evidence; update
 `ProjectConfigs.cs` too if its limits change. The JSON's `_update_workflow`
 metadata keeps these instructions machine-readable without invalid JSON comments.
 
+## Project-mode migrate check (#1782)
+
+The harness legs convert one file at a time and build with
+`TreatWarningsAsErrors=false`. *Project mode* is `calor migrate <file.csproj>`: it
+checks all generated C# together against the project's references, `Nullable` and
+`TreatWarningsAsErrors`, then writes a `.calr` beside each source file. This check
+runs project mode on each subject and builds the result. It is done by hand
+(#1779 automates it), in a throwaway copy; no submodule is edited.
+
+In the report's `data.fileResults`, a *native* file is a written file with an
+empty `losses` list, a *whole-file preserved* file has a `whole-file-preservation`
+loss, and a *partly preserved* file has other losses only. A file kept as one
+whole C# compilation unit for another reason (`namespace-topology`,
+`conditional-declaration-header`) is partly preserved by this definition, though
+its generated C# is also the original text. *Verified* means
+`conversionPaths.roundTrip` is `verified`.
+
+### Recipe
+
+```bash
+git submodule update --init --recursive
+dotnet build -c Release src/Calor.Compiler/Calor.Compiler.csproj
+dotnet build -c Release src/Calor.Tasks/Calor.Tasks.csproj
+repo=$PWD; work=$(mktemp -d)
+rsync -a --exclude .git --exclude global.json bench/corpus/MediatR/ "$work/MediatR/"
+cd "$work/MediatR"
+dotnet restore src/MediatR/MediatR.csproj -p:NuGetAudit=false
+dotnet "$repo/src/Calor.Compiler/bin/Release/net10.0/calor.dll" migrate \
+  src/MediatR/MediatR.csproj --report report.json --framework net6.0
+```
+
+| Subject (directory) | Library project | Migrate option | Declared frameworks |
+|---|---|---|---|
+| MediatR (`MediatR`) | `src/MediatR/MediatR.csproj` | `--framework net6.0` | `netstandard2.0;net6.0` |
+| Serilog (`serilog`) | `src/Serilog/Serilog.csproj` | `--framework net10.0` | `net10.0;net9.0;net8.0;net6.0;netstandard2.0` (plus `net471;net462` on Windows) |
+| FluentValidation (`FluentValidation`) | `src/FluentValidation/FluentValidation.csproj` | none | `net8.0` |
+
+Each subject uses its newest declared framework. Without `--framework`, a
+multi-targeted library preserves configuration-sensitive files exactly, which
+lowers the native count. To build the result, add this before the library
+project's closing `</Project>`, with one `Compile Remove`/`CalorCompile` pair per
+written file (paths relative to the project directory), as
+`ImplicitSystemContextTests` does:
+
+```xml
+<PropertyGroup>
+  <CalorTasksAssembly>$repo/src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll</CalorTasksAssembly>
+  <CalorSdkImportRuntime>false</CalorSdkImportRuntime>
+</PropertyGroup>
+<ItemGroup>
+  <Compile Remove="Mediator.cs" />
+  <CalorCompile Include="Mediator.calr" />
+</ItemGroup>
+<Import Project="$repo/src/Calor.Sdk/Sdk/Sdk.targets" />
+```
+
+Then build twice, with effect enforcement off (as the migrator checks converted
+Calor) and at its default. Pass `-f` with the migrate framework, if any, and leave
+`Nullable` and `TreatWarningsAsErrors` as the subject sets them:
+
+```bash
+dotnet build src/MediatR/MediatR.csproj -f net6.0 -p:NuGetAudit=false \
+  -p:CalorEnforceEffects=false -nodeReuse:false -p:UseSharedCompilation=false
+dotnet build src/MediatR/MediatR.csproj -f net6.0 -p:NuGetAudit=false \
+  -nodeReuse:false -p:UseSharedCompilation=false
+```
+
+The subjects set: MediatR `Nullable=enable` and `TreatWarningsAsErrors=true`;
+Serilog both through its `Directory.Build.props`; FluentValidation
+`TreatWarningsAsErrors=true` with `Nullable` unset. No error id in the baseline
+below appears in a subject's `NoWarn` or `WarningsNotAsErrors`.
+
+### Baseline (2026-11-30)
+
+Subjects at the pinned commits above (MediatR `fb3090267`, serilog `0597ddfbd`,
+FluentValidation `71b3c60cb`), built with the .NET 10.0.404 SDK. *Before* is Calor
+`38379dbb2`; *after* is `32a0d1f64`, the original #1782 implementation on that
+base. The standalone review on roadmap base `d40e88b82` checks the regression
+fixtures and docs; these corpus runs were not repeated on that base. Written is
+discovered minus one file outside the project directory for MediatR (the NuGet
+contentFiles item `IsExternalInit.cs`) and FluentValidation (the linked
+`src/CommonAssemblyInfo.cs`). Project mode skips `GlobalUsings.cs` and
+`AssemblyInfo.cs` by default, so it discovers 110 Serilog files where the harness
+counts 112.
+
+| Subject | Calor | Discovered | Written | Native | Partly preserved | Whole-file preserved | Verified | Build (effects off / default) |
+|---|---|---|---|---|---|---|---|---|
+| MediatR | before | 33 | 32 | 20 | 8 | 4 | 0 | exit 1 / exit 1 |
+| MediatR | after | 33 | 32 | 20 | 12 | 0 | 32 | exit 1 / exit 1 |
+| Serilog | before | 110 | 110 | 66 | 27 | 17 | 0 | exit 1 / exit 1 |
+| Serilog | after | 110 | 110 | 66 | 31 | 13 | 110 | exit 1 / exit 1 |
+| FluentValidation | before | 140 | 139 | 61 | 77 | 1 | 139 | exit 0 / exit 0 |
+| FluentValidation | after | 140 | 139 | 61 | 77 | 1 | 139 | exit 0 / exit 0 |
+
+- **Before.** Every written MediatR and Serilog file carried a
+  `roundtrip-csharp-validation` issue naming CS8669, and every `roundTrip` was
+  `failed`. Native files were not dropped: CS8669 alone marked every file
+  unverified. The effects-off builds reported CS8669 at 6 lines in 4 MediatR files
+  and 146 lines in 15 Serilog files.
+- **After.** No report issue and no build line names CS8669, and no subject reports
+  a `project-validation` issue. Native counts are unchanged, and no file newly
+  falls to whole-file preservation. Eight compilation-unit passthroughs moved from
+  whole-file to partly preserved: before, each reported CS8669 in its own text and
+  fell back. They are MediatR `Mediator`, `RequestExceptionActionProcessorBehavior`,
+  `RequestExceptionProcessorBehavior` and `StreamRequestHandlerWrapper`
+  (`namespace-topology`), and Serilog `Logger`, `BatchingSink`,
+  `DisposingAggregateSink` (`conditional-declaration-header`) and `Guard`
+  (`namespace-topology`).
+- Serilog's 13 whole-file files: `CustomDefaultMethodImplementationAttribute`,
+  `PropertiesInlineArray` and `ByteMemoryScalarConversionPolicy`
+  (`unsupported-construct`); the other 10 are `round-trip-failure`. The
+  first-pass issues of five of them (`ByReferenceStringComparer`,
+  `JsonValueFormatter`, `KeyValuePairSettings`, `MessageTemplateCache`,
+  `ReusableStringWriter`) list CS0108, CS0266, CS1027, CS8600 and CS8603, errors
+  in their native C# that made them fall back; all five ids were present before.
+  FluentValidation's `ChildRulesContainer` falls back on CS8618 both times.
+- **Remaining build errors** (identical before and after apart from CS8669, up to
+  generated declaration-ID suffixes; none
+  located in a whole-file preserved file; owned by #1647). MediatR, effects off:
+  `Calor1002`/CS1061 in `MediatrServiceConfiguration` (4 lines), CS0103 in
+  `ServiceCollectionExtensions` (3), CS0234 in both (1 each), and `Calor0407` in
+  `RequestPostProcessorBehavior` and `RequestPreProcessorBehavior`; at the default
+  add `Calor0410` (1 file) and CS0246 (1 line). Serilog, effects off:
+  `Calor1002`/CS0246 at 51 lines in 9 files (the `.calr` or `.g.cs` of `ILogger`
+  and six `Configuration/` types), plus `Calor0407` in `LoggerSinkConfiguration`;
+  at the default, `Calor0410` (81 files), `Calor0422` (59 files), `Calor0407`
+  (1 file) and CS0246 at 16 lines in `GlobalUsings.cs`.
+- **#1746** (hand run 2026-11-20, Calor `606dae6f2`) reported MediatR and Serilog
+  entirely whole-file preserved, so 0 native, because of CS8669, and gave
+  FluentValidation token ratios only (0.972 overall, 0.859 on native files), no
+  file counts. At `38379dbb2` the native files were already kept.
+
+The harness default leg's native floors (`blocking_floors.default` in
+`eng/roundtrip-baselines.json`: MediatR 5 of 32, Serilog 10 of 112) are an
+expectation here, not a threshold, because that leg converts single files
+without project references. Project mode exceeds both: 20 of 32 and 66 of 110.
+
 ## Member-level differential oracle (#1587)
 
 Both harness legs catch a behavior change only when the subject's own tests
