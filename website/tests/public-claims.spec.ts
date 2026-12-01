@@ -360,6 +360,61 @@ test('agent-first workflow keeps manual reference and bounded provider guidance'
   }
 });
 
+const evidenceLedgerPath = 'docs/benchmarking/evidence-ledger.md';
+
+function checkReadmeClaims(readme: string) {
+  const text = readme.replace(/\s+/g, ' ');
+  expect(text).not.toMatch(/measurable advantages|tradeoff pays off/i);
+  expect(text).toContain('do not establish a language, coding-agent productivity, correctness, or safety advantage');
+  expect(readme).toMatch(/\[[^\]]+\]\(docs\/benchmarking\/evidence-ledger\.md\)/);
+}
+
+async function checkEvidenceRecords(ledger: string) {
+  const table = ledger.split(/\r?\n/).filter(line => line.startsWith('|'));
+  const cells = (line: string) => line.slice(1, -1).split('|').map(cell => cell.trim());
+  const headers = cells(table[0]);
+  const recordColumn = headers.indexOf('Record (repository path and lines)');
+  expect(recordColumn).toBeGreaterThanOrEqual(0);
+  const rows = table.slice(2);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    const fields = cells(row);
+    expect(fields, row).toHaveLength(headers.length);
+    for (const citation of fields[recordColumn].split('; ')) {
+      const match = /^`([\w./-]+):([1-9]\d*)(?:-([1-9]\d*))?`$/.exec(citation);
+      if (!match) throw new Error(`Invalid record citation: ${citation}`);
+      const [, path, start, end = start] = match;
+      expect(path.split('/'), citation).not.toContain('..');
+      expect(path, citation).not.toMatch(/^\//);
+      const source = await readFile(`../${path}`, 'utf8');
+      expect(+end, citation).toBeGreaterThanOrEqual(+start);
+      expect(+end, citation).toBeLessThanOrEqual(source.trimEnd().split('\n').length);
+    }
+  }
+}
+
+test('README evidence claims link to a ledger with verifiable records', async () => {
+  checkReadmeClaims(await readFile('../README.md', 'utf8'));
+  await checkEvidenceRecords(await readFile(`../${evidenceLedgerPath}`, 'utf8'));
+});
+
+test('evidence guard rejects the old README claims even with the disclaimer and link', async () => {
+  const readme = await readFile('../README.md', 'utf8');
+  for (const claim of ['Calor shows measurable advantages in AI agent comprehension, error detection, edit precision, and refactoring stability.',
+    'This tradeoff pays off when:']) {
+    expect(() => checkReadmeClaims(`${readme}\n${claim}`)).toThrow();
+  }
+});
+
+test('evidence guard rejects a missing source even beside a valid citation', async () => {
+  const broken = [
+    '| Result | Record (repository path and lines) |',
+    '|---|---|',
+    '| Example | `README.md:1`; `docs/benchmarking/missing-record.md:1` |',
+  ].join('\n');
+  await expect(checkEvidenceRecords(broken)).rejects.toThrow(/ENOENT.*missing-record\.md/);
+});
+
 test('current version and explicitly historical result provenance cannot silently drift', async () => {
   await expect(readFile('public/data/dashboard.html', 'utf8')).rejects.toThrow();
   await expect(readFile('public/data/dashboard.json', 'utf8')).rejects.toThrow();

@@ -84,24 +84,20 @@ module Math
     return a + b
 ```
 
-The design bet is that this tradeoff pays off when:
-- Agents need to **reason** about code behavior
-- Agents need to **detect** contract violations
-- Agents need to **edit** specific code elements precisely
-- Code correctness matters more than brevity
-
 ### Evidence and its limits
 
-That bet is a hypothesis. No experiment has yet shown that coding agents work
-better, faster, or more safely in Calor than in C#.
+In a July 2026 experiment with the pre-0.30 syntax, agents fixed 9 of 9 seeded
+defects in Calor fixtures versus 4 of 9 in conventional C# fixtures. The C#
+arm did not have executable specifications. This shows a catch-rate advantage
+on those fixtures, not on naturally occurring bugs or production applications.
 
-The published static benchmark was recorded on 2026-09-15 for v0.22.0, before the
-0.30 syntax. It runs deterministic calculators over 217 source pairs, with no LLM
-in the loop, and the pairs are not all behaviorally equivalent. Its scores do not
-establish a language, agent-productivity, correctness, or safety advantage. An
-end-to-end agent study has not been completed.
-
-[See what has been measured and what has not →](https://calor.dev/docs/benchmarking/)
+Writing new Calor took more agent iterations than C# when last measured in
+July 2026: 2.38 versus 1.00 on two tasks, or 1.62 with a Calor syntax sheet.
+As of 2026-11-30, no agent measurement of the 0.30 syntax has been published.
+The [static benchmark](docs/benchmarking/results.md) runs no agent. Its outputs
+do not establish a language, coding-agent productivity, correctness, or safety advantage.
+The [evidence ledger](docs/benchmarking/evidence-ledger.md) links each result to
+its experiment and explains what it can support.
 
 ## Quick Start
 
