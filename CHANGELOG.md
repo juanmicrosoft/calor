@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Preserved C# now compiles in the project's nullable context (#1782). The build compiles generated C# from `*.g.cs` files, and the C# compiler treats those as generated code with nullable annotations off. So every `?` in a whole-file preserved original reported CS8669, project-mode `calor migrate` marked every file unverified, and a build with `TreatWarningsAsErrors` failed. The compiled text of such a file now starts with `#nullable restore`; the `.calr` file is unchanged. In project-mode migration of MediatR and Serilog, all 32 and all 110 written files are now verified (none were before), and the builds report no CS8669. Both builds still fail on other errors, tracked in #1647. Not covered: under `<Nullable>warnings</Nullable>` a `?` reports CS8669 instead of CS8632, and projects set up by an earlier `calor init` need `calor init --force` to pass the new `--nullable` option.
+
 ## [0.30.0] - 2026-11-21
 
 Calor 0.30 has one way to write each thing. The `§` section markers are gone: code is
