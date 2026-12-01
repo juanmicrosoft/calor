@@ -5,22 +5,39 @@
   "governingEntry": {
     "document": "docs/plans/agent-native-gates.md",
     "entry": null,
-    "rule": "Proposed draft. No annex entry exists yet. When the maintainer signs a design, the new A-1.N entry becomes the registration, cites this file's SHA-256 as then committed, and governs where the two differ."
+    "rule": "Option D registers no paid design. This record adds no A-1.N entry, and the append-only annex is unchanged. #1770 still lists a design entry stating the option; it is not written here."
   },
   "decision": {
-    "proposedOption": "D",
-    "proposedOptionName": "No paid run",
-    "date": "2026-11-30",
-    "status": "proposed-unsigned",
-    "selectedOption": null,
-    "maintainerSignature": null,
-    "inForce": false,
-    "statusNote": "No maintainer has selected option A, B, C or D, and none has signed. There is currently no authority to spend; that is not a decision not to run. Option D is proposed because it is the only branch that needs no spend authority. Items 5 to 11 are the plan's recommendations from #1770, unconfirmed. Nothing here meets a 0.31 exit criterion or changes the scope of any downstream issue.",
+    "selectedOption": "D",
+    "selectedOptionName": "No paid run",
+    "date": "2026-12-01",
+    "status": "declined-no-paid-run",
+    "statusLine": "Declined: 2026-12-01 — no paid run authorised",
+    "maintainerSignature": {
+      "by": "juanmicrosoft",
+      "role": "maintainer",
+      "date": "2026-12-01",
+      "form": "dated maintainer decision comment on #1770",
+      "url": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484"
+    },
+    "inForce": true,
+    "spendCeilingUsd": 0,
+    "paidRunsAuthorised": 0,
+    "thresholdsInForce": false,
+    "evidence": "None. This decision records no evidence about the unmeasured evaluation items; a row that reads not measured has no result.",
+    "notAuthorised": [
+      "paid run",
+      "dispatch",
+      "cancellation",
+      "fallback",
+      "registration of execution pins"
+    ],
+    "implementationCondition": "Not treated as implemented until this file, the spend record, and the plan of record docs/plans/roadmap-0.31-0.39.md (#1765) carrying option D and the same not-measured rows are all merged.",
     "spendRecord": "docs/plans/0.31-evaluation-spend-authorisation.md",
     "writtenBeforeAnyPaidRun": true
   },
   "notRecorded": {
-    "reason": "No option is selected and no paid run exists, so no per-stage sub-entry records these values.",
+    "reason": "Option D: no paid run exists, and the decision authorises no registration of execution pins.",
     "fields": {
       "evaluationCommit": null,
       "agentClientVersion": null,
@@ -30,10 +47,11 @@
       "readSandbox": null
     }
   },
+  "itemsStatus": "Not adopted. Option D was selected on 2026-12-01, so items 5 to 11 never come into force and no reading is taken under them. The #1770 recommendations are kept for reference only.",
   "items": {
     "5": {
       "name": "Measures",
-      "valueSource": "as recommended in #1770; not confirmed by a maintainer; proposed, not in force",
+      "valueSource": "recommended in #1770; not adopted (option D)",
       "perPairAndArm": [
         "mean iterations-to-green (never-green runs count 11)",
         "mean total_cost_usd",
@@ -63,7 +81,7 @@
     },
     "6": {
       "name": "Close rule",
-      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
       "comparison": "arm B / C#",
       "pool": "two penalised pairs",
       "thresholds": {
@@ -78,7 +96,7 @@
     },
     "7": {
       "name": "Before/after readings",
-      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
       "comparisons": [
         "B / A",
         "B' / A",
@@ -101,7 +119,7 @@
     },
     "8": {
       "name": "Defect-class base rates",
-      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
       "classes": [
         "null",
         "missing case",
@@ -129,7 +147,7 @@
     },
     "9": {
       "name": "C#-habit threshold (wrong-form error count of #1785)",
-      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
       "forms": [
         "var",
         "header =>",
@@ -144,11 +162,11 @@
         "minPairs": 2
       },
       "notMeasurableBelowRuns": 20,
-      "rubric": "not committed: no run is registered"
+      "rubric": "not committed: option D registers no run"
     },
     "10": {
       "name": "Delivery rule (stage 2)",
-      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
       "comparison": "pointer / inlined",
       "inlinedBecomesDefaultIf": {
         "primerReadBeforeFirstCalrEditShareBelow": 0.9,
@@ -168,7 +186,7 @@
     },
     "11": {
       "name": "MCP rule (stage 2)",
-      "valueSource": "as recommended in #1770; planning judgement with no measurement behind it; proposed, not in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
       "comparison": "inlined with MCP server / CLI only",
       "measure": "costUsd per run",
       "reportedBeside": [
