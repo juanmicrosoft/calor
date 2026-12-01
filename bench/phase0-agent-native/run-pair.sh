@@ -258,13 +258,13 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 \
       && ( "$(uname -s)" != Darwin || ! -x /usr/bin/sandbox-exec ) ]]; then
     echo "Supported read-isolation platform: macOS (sandbox-exec). Use --no-isolation explicitly or --null-agent." >&2
     exit 3
 fi
-[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
-[[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 REDESIGNED_POLICY=0
 if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-strict" ]]; then
     REDESIGNED_POLICY=1
