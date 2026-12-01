@@ -1550,9 +1550,9 @@ static void VerifyTypeArithmetic(string profile, string path)
         throw new InvalidOperationException($"Expected exactly one module function named {name}.");
     var function = functions[0];
     if (function.Visibility != Visibility.Public || function.IsAsync || function.TypeParameters.Count != 0
-        || function.Output == null || AttributeHelper.ExpandType(function.Output.TypeName) != "INT"
+        || function.Output == null || ScalarType(function.Output.TypeName) != "INT"
         || !function.Parameters.Select(parameter => parameter.Name).SequenceEqual(names)
-        || function.Parameters.Any(parameter => AttributeHelper.ExpandType(parameter.TypeName) != "INT"
+        || function.Parameters.Any(parameter => ScalarType(parameter.TypeName) != "INT"
             || parameter.Modifier != Calor.Compiler.Ast.ParameterModifier.None))
         throw new InvalidOperationException($"Wrong public signature for {name}.");
     var pending = new Stack<AstNode>();
@@ -1568,9 +1568,10 @@ static void VerifyTypeArithmetic(string profile, string path)
         }
     CheckWritingContracts(function, names, "i32");
     var (assembly, trees) = CompileRuntime(compiled.GeneratedCode);
+    var moduleType = ScalarModuleTypeName(module, function);
     MethodInfo Target(Assembly runtime)
     {
-        var type = runtime.GetType($"{module.Name}.{module.Name}Module")
+        var type = runtime.GetType(moduleType)
             ?? throw new InvalidOperationException("Arithmetic module CLR identity missing.");
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(candidate => candidate.Name == name).ToArray();
@@ -1620,15 +1621,19 @@ static void VerifyTypeArithmetic(string profile, string path)
     var mappingCompilation = CSharpCompilation.Create("ArithmeticMapping",
         [trees[0], mapped], GeneratedCSharpCompiler.References,
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    var owner = mappingCompilation.GetTypeByMetadataName(moduleType)?.DeclaringSyntaxReferences.Single().GetSyntax()
+        as ClassDeclarationSyntax ?? throw new InvalidOperationException("Mapped arithmetic module missing.");
+    var method = owner.Members.OfType<MethodDeclarationSyntax>().Single(candidate => candidate.Identifier.ValueText == name);
     var probe = "__CalorArithmetic_" + Guid.NewGuid().ToString("N");
-    var rewriter = new ArithmeticRewriter(mappingCompilation.GetSemanticModel(mapped), module.Name, function, path, probe);
-    var instrumented = rewriter.Visit(mapped.GetRoot()) as CompilationUnitSyntax
+    var rewriter = new ArithmeticRewriter(mappingCompilation.GetSemanticModel(mapped), method, function, path, probe);
+    var rewritten = rewriter.Visit(method) as MethodDeclarationSyntax
         ?? throw new InvalidOperationException("Arithmetic instrumentation failed.");
-    instrumented = instrumented.AddMembers(SyntaxFactory.ParseMemberDeclaration(ArithmeticRewriter.Probe(probe))
-        ?? throw new InvalidOperationException("Arithmetic probe declaration failed."));
+    var probeDeclaration = SyntaxFactory.ParseMemberDeclaration(ArithmeticRewriter.Probe(probe))
+        ?? throw new InvalidOperationException("Arithmetic probe declaration failed.");
+    var instrumented = mapped.GetRoot().ReplaceNode(owner, owner.ReplaceNode(method, rewritten).AddMembers(probeDeclaration));
     var tracedAssembly = CompileRuntime(instrumented.NormalizeWhitespace().ToFullString()).Assembly;
     var traced = Target(tracedAssembly);
-    var probeType = tracedAssembly.GetType(probe) ?? throw new InvalidOperationException("Arithmetic probe identity missing.");
+    var probeType = traced.DeclaringType?.GetNestedType(probe) ?? throw new InvalidOperationException("Arithmetic probe identity missing.");
     var records = probeType.GetField("Records")?.GetValue(null) as List<(string Key, bool Initial, long Value, int[] Reads, int Site)>
         ?? throw new InvalidOperationException("Arithmetic trace records missing.");
     var reset = probeType.GetMethod("Reset") ?? throw new InvalidOperationException("Arithmetic probe reset missing.");
@@ -7783,8 +7788,6 @@ sealed class LambdaAdmissionRewriter(SemanticModel semantic, ISymbol?[] captures
 sealed class ArithmeticRewriter : CSharpSyntaxRewriter
 {
     private readonly SemanticModel model;
-    private readonly FunctionNode function;
-    private readonly string module;
     private readonly string path;
     private readonly string probe;
     private readonly StatementNode[] native;
@@ -7794,17 +7797,12 @@ sealed class ArithmeticRewriter : CSharpSyntaxRewriter
     public Dictionary<string, SpecialType> Types { get; } = new(StringComparer.Ordinal);
     public Dictionary<int, ExpressionNode> Expressions { get; } = [];
 
-    public ArithmeticRewriter(SemanticModel model, string module, FunctionNode function, string path, string probe)
+    public ArithmeticRewriter(SemanticModel model, MethodDeclarationSyntax method, FunctionNode function, string path, string probe)
     {
         this.model = model;
-        this.function = function;
-        this.module = module;
         this.path = path;
         this.probe = probe;
         native = RecursiveAstWalker.EnumerateStatements(function.Body).ToArray();
-        var method = model.SyntaxTree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>()
-            .Single(candidate => candidate.Identifier.ValueText == function.Name
-                && candidate.Parent is ClassDeclarationSyntax type && type.Identifier.ValueText == module + "Module");
         foreach (var parameter in method.ParameterList.Parameters)
             identities.Add(model.GetDeclaredSymbol(parameter) ?? throw new InvalidOperationException("Arithmetic parameter CLR symbol missing."),
                 "p:" + parameter.Identifier.ValueText);
@@ -7873,9 +7871,6 @@ sealed class ArithmeticRewriter : CSharpSyntaxRewriter
 
     public override SyntaxNode? VisitMethodDeclaration(MethodDeclarationSyntax node)
     {
-        if (node.Identifier.ValueText != function.Name || node.Parent is not ClassDeclarationSyntax type
-            || type.Identifier.ValueText != module + "Module")
-            return node;
         if (node.Body == null)
             throw new InvalidOperationException("Arithmetic selected-public method has no body.");
         var rewritten = (MethodDeclarationSyntax)(base.VisitMethodDeclaration(node)

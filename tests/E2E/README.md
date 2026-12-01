@@ -35,9 +35,9 @@ nullable `int`. An unchanged fixture or a substituted task does not earn credit.
 `d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
 use that release's syntax; they are not current prompts. Its default mode
 compares four scalar tasks using separate old and current sources. `--enums`,
-`--basic-syntax`, `--scalar-patterns` and `--generics` use their original generators
-in Git for the old arm (63 enum, 24 basic, 48 scalar-pattern and 77 generic inputs), not
-translations of current programs. Keep this
+`--basic-syntax`, `--scalar-patterns`, `--generics` and `--type-arithmetic` use their original
+generators in Git for the old arm (63 enum, 24 basic, 48 scalar-pattern, 77 generic and
+35 arithmetic inputs), not translations of current programs. Keep this
 compatibility check separate from the after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
 `python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
@@ -1724,6 +1724,9 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --type-arithmetic
 The current suite requires exactly **59 real arithmetic entrypoints**
 (19 accepted, 40 rejected), including the unchanged basic fixture plus added
 disposable functions, missing inputs and root/configuration selection controls.
+The native programs cover the global namespace, a file-scoped `Arithmetic.Model`
+namespace independent of the file label, and the fixture's block namespace.
+Reflection and arithmetic tracing select the same generated owner.
 Python independently checks case uniqueness, representability and exact counts.
 All controls are Python strings or outside-repository temporary inputs.
 
@@ -1732,7 +1735,9 @@ The additive strict historical mode archives unchanged actual v0.29 commit
 locked-restores and source-builds it, then links this same test-only helper to
 each selected old/current arm. It requires exactly **71 real entrypoints**
 (22 accepted, 49 rejected), including current rejection of an old-ID input.
-Historical IDs appear only in disposable adapted inputs. The existing
+The 35 old inputs come from the original case generator and its own ID adapter
+at `9b22c424f1155962ed40e8c9ad227168210989dd`; current inputs use native
+bindings, assignments and refinements. The existing
 120-second per-entry/process/EOF bounds, 600-second historical total bound,
 process cleanup, native-only measured admission and all prior dispatch/proofs
 remain unchanged, including all 65,536 SumToN inputs/output-only mutants,
@@ -1747,7 +1752,7 @@ compiles the actual candidate source, and executes its complete original,
 contract-disabled, instrumented and applicable counterfactual cases. No
 compiler/body evidence is cached, substituted or shared across entrypoints.
 
-ComputeWithTemp retains `int` aliases with checked unrolled bindings, genuinely
+ComputeWithTemp retains an alternative Int32 spelling with checked unrolled bindings, genuinely
 widened algebra, long declarations with narrow initializer evaluation, unchecked
 narrow arithmetic, mutable and assigned-product aliases, overwritten/gated
 write-version decoys, admissible entry/output contracts, unused bindings beside
@@ -1763,10 +1768,10 @@ All accepted entries retain exact native/CLR signatures, independent signed
 oracles and complete 266 zero-binding or 51 +1-update counterfactual checks.
 
 Only redundant permutations are omitted from strict replay, and all remain
-in the unchanged full current suite: ComputeWithTemp's canonical `i32` positive
-(`int` positive retained), immutable alias (mutable/assigned aliases retained),
+in the full current suite: ComputeWithTemp's canonical `int` positive
+(`System.Int32` retained; v0.29 used `i32` and `int`), immutable alias (mutable/assigned aliases retained),
 direct conditional decoy (overwritten/gated alias retained), and binding-free
-return (unused/unreachable binding decoys retained). Accumulate omits `int`,
+return (unused/unreachable binding decoys retained). Accumulate omits the second Int32 spelling,
 unchecked and tautological-contract permutations (covered by ComputeWithTemp);
 its zero-weight and binding-free returns (other output/state decoys retained);
 and its admissible/narrowed refinements, narrowed precondition, excluded output,

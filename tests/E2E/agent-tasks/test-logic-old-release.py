@@ -238,7 +238,12 @@ def main():
             return
         if sys.argv[1:] == ["--type-arithmetic"]:
             arithmetic = load("arithmetic_controls", HERE / "test-type-arithmetic-verifiers.py")
-            arithmetic.run_compatibility(old, current, deadline)
+            original = original_controls(verifier, directory, deadline, "9b22c424f1155962ed40e8c9ad227168210989dd",
+                                         "test-type-arithmetic-verifiers.py", dependencies=("test-contract-writing-verifiers.py",))
+            adapt = original.load("arithmetic_historical", "test-contract-writing-verifiers.py").historical_syntax
+            archived = {name: [(category, adapt(text), ok, "Calor0200" if category == "foreign-contract-reference" else detail)
+                               for category, text, ok, detail in original.compatibility_cases(name)] for name in arithmetic.TASKS}
+            arithmetic.run_compatibility(old, current, deadline, archived)
             return
         if sys.argv[1:] == ["--carriers"]:
             carriers = load("carrier_controls", HERE / "test-carrier-verifiers.py")

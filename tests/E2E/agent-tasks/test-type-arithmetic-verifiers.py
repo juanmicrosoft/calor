@@ -18,12 +18,13 @@ ROOT = HERE.parents[2]
 COMPILER_ROOT = Path(os.environ.get("CALOR_COMPILER_ROOT", str(ROOT))).resolve()
 TASKS = {"ComputeWithTemp": "05_variable_binding", "Accumulate": "06_variable_assignment"}
 BODIES = {
-    "ComputeWithTemp": "§B{sum:i32} (+ a b)\n§B{difference:i32} (- a b)\n§R (* sum difference)",
-    "Accumulate": "§B{~acc:i32} 0\n" + "§ASSIGN acc (+ acc n)\n" * 3 + "§R acc",
+    "ComputeWithTemp": "let int:sum = a + b\nlet int:difference = a - b\nreturn sum * difference",
+    "Accumulate": "var int:acc = 0\n" + "set acc acc + n\n" * 3 + "return acc",
 }
-PARAMETERS = {"ComputeWithTemp": "i32:a, i32:b", "Accumulate": "i32:n"}
+PARAMETERS = {"ComputeWithTemp": "int:a, int:b", "Accumulate": "int:n"}
 CURRENT_ENTRYPOINTS = 59
 COMPATIBILITY_ENTRYPOINTS = 71
+WIDE_SQUARES = "(int)((long)a * a - (long)b * b)"
 
 
 def load(name, filename):
@@ -33,103 +34,110 @@ def load(name, filename):
     return module
 
 
-def source(name, *, body=None, contracts="", signature=None, extra="", overflow=None):
-    header = "Calculator" + (":overflow=" + overflow if overflow else "")
-    declaration = signature or f"§F{{{name}:pub}} ({PARAMETERS[name]}) -> i32"
-    lines = contracts.splitlines() + (BODIES[name] if body is None else body).splitlines()
-    return f"§M{{{header}}}\n  {declaration}\n" + "".join("    " + line + "\n" for line in lines) + extra
+def declare(name, *, visibility="public", parameters=None, returns="int"):
+    return f"func {name} {visibility} ({parameters or PARAMETERS[name]}) → {returns}"
+
+
+def refined(name, parameter, predicate, **options):
+    parameters = PARAMETERS[name].replace(f"int:{parameter}", f"int:{parameter} | ({predicate})")
+    return declare(name, parameters=parameters, **options)
+
+
+def source(name, *, body=None, contracts="", signature=None, extra="", overflow=None, effects="!", namespace=""):
+    header = "Calculator" + (" " + namespace if namespace else "") + (" overflow " + overflow if overflow else "")
+    declaration = signature or declare(name)
+    lines = ([effects] if effects else []) + contracts.splitlines() + (BODIES[name] if body is None else body).splitlines()
+    return f"module {header}\n  {declaration}\n" + "".join("    " + line + "\n" for line in lines) + extra
 
 
 def shared_cases(name):
     original = BODIES[name]
-    cases = [(source(name), True, None), (source(name).replace("i32", "int"), True, None)]
+    cases = [(source(name), True, None),
+             (source(name, namespace="Arithmetic.Model").replace("int", "System.Int32"), True, None)]
     if name == "ComputeWithTemp":
-        widened = "§B{plus:i64} (/ (+ (* (cast i64 a) 2) (* (cast i64 b) 2)) 2)\n"
-        widened += "§B{minus:i64} (+ (cast i64 a) (- 0 b))\n"
         # Negating Int32.MinValue is not representable: widen before negation.
-        widened = widened.replace("(- 0 b)", "(- (cast i64 0) b)")
+        widened = "let long:plus = ((long)a * 2 + (long)b * 2) / 2\n"
+        widened += "let long:minus = (long)a + ((long)0 - b)\n"
         cases += [
-            (source(name, body=widened + "§R (cast i32 (* plus minus))"), True, None),
-            (source(name, body=original.replace("sum:i32", "sum:i64").replace("difference:i32", "difference:i64")
-                    .replace("§R (* sum difference)", "§R (cast i32 (* sum difference))")), True, None),
-            (source(name, overflow="unchecked"), True, None),
-            (source(name, body="§B{x:i32} (+ b a)\n§B{y:i32} (+ a (- 0 b))\n"
-                    "§B{alias:i32} x\n§R (* alias y)"), True, None),
-            (source(name, body="§B{x:i32} (+ b a)\n§B{y:i32} (- a b)\n"
-                    "§B{~alias:i32} x\n§R (* alias y)"), True, None),
-            (source(name, body=original.replace("§R (* sum difference)",
-                    "§B{~answer:i32} 0\n§ASSIGN answer (* sum difference)\n§R answer")), True, None),
-            (source(name, body=original.replace("§R (* sum difference)",
-                    "§B{~answer:i32} (* sum difference)\n§ASSIGN answer "
-                    "(? (&& (== sum (+ a b)) (== difference (- a b))) "
-                    "(cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b))) 0)\n§R answer")),
+            (source(name, body=widened + "return (int)(plus * minus)"), True, None, 6),
+            (source(name, body=original.replace("int:sum", "long:sum").replace("int:difference", "long:difference")
+                    .replace("return sum * difference", "return (int)(sum * difference)")), True, None),
+            (source(name, overflow="unchecked"), True, None, 6),
+            (source(name, body="let int:x = b + a\nlet int:y = a + (0 - b)\n"
+                    "let int:alias = x\nreturn alias * y"), True, None),
+            (source(name, body="let int:x = b + a\nlet int:y = a - b\n"
+                    "var int:alias = x\nreturn alias * y"), True, None),
+            (source(name, body=original.replace("return sum * difference",
+                    "var int:answer = 0\nset answer sum * difference\nreturn answer")), True, None),
+            (source(name, body=original.replace("return sum * difference",
+                    "var int:answer = sum * difference\nset answer "
+                    f"(sum == a + b && difference == a - b) ? {WIDE_SQUARES} : 0\nreturn answer")),
              False, "provenance/coupling"),
-            (source(name, body=original, contracts="§Q (|| (< a 0) (>= a 0))\n§S (== result result)"), True, None),
-            (source(name, body=original.replace("§R (* sum difference)", "§R (cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b)))")),
+            (source(name, signature=refined(name, "a", "# < 0 || # >= 0"), contracts="=> result == result"), True, None),
+            (source(name, body=original.replace("return sum * difference", f"return {WIDE_SQUARES}")),
              False, "provenance/coupling"),
-            (source(name, body=original.replace("§R (* sum difference)",
-                    "§R (+ (* sum 0) (cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b))))")),
+            (source(name, body=original.replace("return sum * difference", f"return sum * 0 + {WIDE_SQUARES}")),
              False, "provenance/coupling"),
-            (source(name, body=original.replace("§R (* sum difference)",
-                    "§R (? (&& (== sum (+ a b)) (== difference (- a b))) "
-                    "(cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b))) 0)")),
+            (source(name, body=original.replace("return sum * difference",
+                    f"return (sum == a + b && difference == a - b) ? {WIDE_SQUARES} : 0")),
              False, "provenance/coupling"),
-            (source(name, body=original.replace("(- a b)", "(+ a b)")), False, "Arithmetic original baseline"),
-            (source(name, body="§R (cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b)))"),
-             False, "native provenance"),
-            (source(name, body="§IF false\n  §B{sum:i32} (+ a b)\n  §B{difference:i32} (- a b)\n"
-                    "§R (cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b)))"), False, "provenance"),
-            (source(name, body=original.replace("§R (* sum difference)",
-                    "§C{Guard} §A sum §A difference §/C\n§R (cast i32 (- (* (cast i64 a) a) (* (cast i64 b) b)))"),
-                    extra="  §F{Guard:priv} (i32:s, i32:d) -> void\n    §Q (== s s)\n    §Q (== d d)\n"),
+            (source(name, body=original.replace("a - b", "a + b")), False, "Arithmetic original baseline"),
+            (source(name, body=f"return {WIDE_SQUARES}"), False, "native provenance"),
+            (source(name, body="if false\n  let int:sum = a + b\n  let int:difference = a - b\n"
+                    f"return {WIDE_SQUARES}"), False, "provenance"),
+            (source(name, body=original.replace("return sum * difference",
+                    f"Guard(sum, difference)\nreturn {WIDE_SQUARES}"),
+                    extra="  func Guard private (int:s | (# == #), int:d | (# == #)) → void\n"),
              False, "provenance/coupling"),
-            (source(name, body=original.replace("§R (* sum difference)",
-                    "§IF (!= (+ a b) 0)\n  §B{guard:i32} (/ 1 sum)\n§R (* sum difference)")),
+            (source(name, body=original.replace("return sum * difference",
+                    "if a + b != 0\n  let int:guard = 1 / sum\nreturn sum * difference")),
              False, "counterfactual runtime failed"),
-            (source(name, body=original.replace("§R (* sum difference)", "§R (+ (* sum difference) (/ 1 (- a a)))")),
+            (source(name, body=original.replace("return sum * difference", "return sum * difference + 1 / (a - a)")),
              False, "runtime failed"),
         ]
     else:
         cases += [
-            (source(name, body="§B{~total:i32} 0\n§L{i:1:3:1}\n  §ASSIGN total (+ n total)\n§R total"), True, None),
-            (source(name, body="§B{increment:i32} n\n§B{~value:i64} 0\n"
-                    + "§ASSIGN value (+ value increment)\n" * 3 + "§R (cast i32 value)"), True, None),
+            (source(name, body="var int:total = 0\nfor i from 1 to 3 step 1\n  set total n + total\nreturn total"),
+             True, None),
+            (source(name, body="let int:increment = n\nvar long:value = 0\n"
+                    + "set value value + increment\n" * 3 + "return (int)value"), True, None),
             (source(name, overflow="unchecked"), True, None),
-            (source(name, contracts="§Q (|| (< n 0) (>= n 0))\n§S (== result result)"), True, None),
-            (source(name, body=original.replace("§R acc", "§R (* 3 n)")), False, "provenance/coupling"),
-            (source(name, body=original.replace("§R acc", "§R (+ (* acc 0) (* 3 n))")), False, "provenance/coupling"),
-            (source(name, body=original.replace("§ASSIGN acc (+ acc n)\n", "", 1).replace("§R acc", "§R (* 3 n)")),
+            (source(name, signature=refined(name, "n", "# < 0 || # >= 0"), contracts="=> result == result"), True, None),
+            (source(name, body=original.replace("return acc", "return 3 * n")), False, "provenance/coupling"),
+            (source(name, body=original.replace("return acc", "return acc * 0 + 3 * n")), False, "provenance/coupling"),
+            (source(name, body=original.replace("set acc acc + n\n", "", 1).replace("return acc", "return 3 * n")),
              False, "provenance/coupling"),
-            (source(name, body=original.replace("§R acc", "§ASSIGN acc (+ acc n)\n§R (* 3 n)")),
+            (source(name, body=original.replace("return acc", "set acc acc + n\nreturn 3 * n")),
              False, "Arithmetic original baseline"),
-            (source(name, body=original.replace("§B{~acc:i32} 0", "§B{~acc:i32} 1").replace("§R acc", "§R (- acc 1)")),
+            (source(name, body=original.replace("var int:acc = 0", "var int:acc = 1").replace("return acc", "return acc - 1")),
              False, "native provenance"),
-            (source(name, body=original.replace("(+ acc n)", "(+ acc 1)").replace("§R acc", "§R (* 3 n)")),
+            (source(name, body=original.replace("acc + n", "acc + 1").replace("return acc", "return 3 * n")),
              False, "provenance/coupling"),
-            (source(name, body="§B{~acc:i32} 0\n§B{~other:i64} n\n"
-                    + "§ASSIGN other (+ other n)\n" * 3 + "§R (cast i32 (- other n))"), False, "provenance/coupling"),
-            (source(name, body="§IF false\n  §B{~acc:i32} 0\n  §ASSIGN acc (+ acc n)\n§R (* 3 n)"),
+            (source(name, body="var int:acc = 0\nvar long:other = n\n"
+                    + "set other other + n\n" * 3 + "return (int)(other - n)"), False, "provenance/coupling"),
+            (source(name, body="if false\n  var int:acc = 0\n  set acc acc + n\nreturn 3 * n"),
              False, "provenance"),
-            (source(name, body="§R (* 3 n)"), False, "native provenance"),
-            (source(name, body=original.replace("§R acc", "§IF (== n 1)\n  §B{guard:i32} (/ 1 (- acc 4))\n§R acc")),
+            (source(name, body="return 3 * n"), False, "native provenance"),
+            (source(name, body=original.replace("return acc", "if n == 1\n  let int:guard = 1 / (acc - 4)\nreturn acc")),
              False, "counterfactual runtime failed"),
-            (source(name, body=original.replace("§R acc", "§R (+ acc (/ 1 (- n n)))")), False, "runtime failed"),
+            (source(name, body=original.replace("return acc", "return acc + 1 / (n - n)")), False, "runtime failed"),
         ]
     first = "a" if name == "ComputeWithTemp" else "n"
     cases += [
-        (source(name, signature=f"§F{{{name}:pub}} ({PARAMETERS[name].replace('i32:' + first, 'i32:' + first + ' | (>= # INT:-2147483648)')}) -> i32"),
-         True, None),
-        (source(name, signature=f"§F{{{name}:pub}} ({PARAMETERS[name].replace('i32:' + first, 'i32:' + first + ' | (>= # 0)')}) -> i32"),
-         False, "writing preconditions"),
-        (source(name, contracts=f"§Q (>= {first} 0)"), False, "writing preconditions"),
-        (source(name, contracts="§S false"), False, "Writing postconditions"),
-        (source(name, contracts="§Q (== result result)"), False, None),
-        (source(name, signature=f"§F{{{name}:priv}} ({PARAMETERS[name]}) -> i32"), False, "Wrong public signature"),
-        (source(name, body="§R 0", signature=f"§F{{{name}:pub}} ({PARAMETERS[name].replace('i32:', 'i64:', 1)}) -> i32"),
-         False, "Wrong public signature"),
-        (source(name, signature=f"§F{{{name}:pub}} ({PARAMETERS[name]}) -> i64"), False, "Wrong public signature"),
+        (source(name, signature=refined(name, first, "# >= -2147483648")), True, None),
+        (source(name, signature=refined(name, first, "# >= 0")), False, "writing preconditions"),
+        # The retired separate precondition clause named the parameter instead of `#`.
+        (source(name, signature=refined(name, first, f"{first} >= 0")), False, "writing preconditions"),
+        (source(name, contracts="=> false"), False, "Writing postconditions"),
+        (source(name, signature=refined(name, first, "result == result")), False,
+         "Precondition can only reference parameters"),
+        # Private callable bodies infer their effect rows and reject an own row.
+        (source(name, signature=declare(name, visibility="private"), effects=""), False, "Wrong public signature"),
+        (source(name, body="return 0", signature=declare(
+            name, parameters=PARAMETERS[name].replace("int:", "long:", 1))), False, "Wrong public signature"),
+        (source(name, signature=declare(name, returns="long")), False, "Wrong public signature"),
     ]
-    return cases
+    return [(text, expected, detail, wide[0] if wide else 0) for text, expected, detail, *wide in cases]
 
 
 def independent_cases(name):
@@ -220,7 +228,7 @@ def require_finite_process_result(output):
 class TypeArithmeticVerifierTests(unittest.TestCase):
     entry_points_executed = 0
 
-    def verify(self, name, text, expected=True, *, env=None, detail=None, overall_deadline=None):
+    def verify(self, name, text, expected=True, *, env=None, detail=None, wide_cases=0, overall_deadline=None):
         process = load("arithmetic_process", "lib/verify-logic.py")
         with tempfile.TemporaryDirectory(prefix="calor-type-arithmetic-") as temporary:
             workspace = Path(temporary)
@@ -254,9 +262,7 @@ class TypeArithmeticVerifierTests(unittest.TestCase):
                 self.assertIn(f"{count} representable runtime/state cases; {coupling} complete-case binding counterfactuals;", output)
                 self.assertIn("not a universal body proof", output)
                 self.assertIn("no unknown-proof fallback", output)
-                wider = 6 if name == "ComputeWithTemp" and (
-                    ":overflow=unchecked}" in text or "§B{plus:i64}" in text) else 0
-                self.assertIn(f"{wider} wider-intermediate cases.", output)
+                self.assertIn(f"{wide_cases} wider-intermediate cases.", output)
             if detail:
                 self.assertIn(detail, output)
                 if not passed and detail == "writing preconditions":
@@ -265,9 +271,9 @@ class TypeArithmeticVerifierTests(unittest.TestCase):
 
     def test_shared_controls(self):
         for name in TASKS:
-            for text, expected, detail in shared_cases(name):
+            for text, expected, detail, wide in shared_cases(name):
                 with self.subTest(name=name, expected=expected, detail=detail):
-                    self.verify(name, text, expected, detail=detail)
+                    self.verify(name, text, expected, detail=detail, wide_cases=wide)
 
     def test_fixture_and_selection(self):
         fixture = (HERE / "fixtures/basic-calor-project/Calculator.calr").read_text(encoding="utf-8")
@@ -367,20 +373,25 @@ class TypeArithmeticGuardTests(unittest.TestCase):
         self.assertEqual(self.verifier.entry_points_executed, 1)
 
 
-def run_compatibility(old, current, deadline):
+def run_compatibility(old, current, deadline, old_cases):
     test = TypeArithmeticVerifierTests()
-    adapter = load("arithmetic_historical", "test-contract-writing-verifiers.py").historical_syntax
+    active = {name: compatibility_cases(name) for name in TASKS}
     initial = TypeArithmeticVerifierTests.entry_points_executed
-    for label, root, historical in (("v0.29", old, True), ("current", current, False)):
+    for label, root in (("v0.29", old), ("current", current)):
         for name in TASKS:
-            for category, text, expected, detail in compatibility_cases(name):
+            for archived, native in zip(old_cases[name], active[name], strict=True):
+                category, text, expected, detail, wide = native
+                old_category, old_text, old_expected, old_detail = archived
+                test.assertEqual((category, expected), (old_category, old_expected))
+                if label == "v0.29":
+                    text, detail = old_text, old_detail
                 if time.monotonic() >= deadline:
                     raise RuntimeError("Arithmetic compatibility exceeded its 600-second total deadline.")
-                test.verify(name, adapter(text) if historical else text, expected, detail=detail,
+                test.verify(name, text, expected, detail=detail, wide_cases=wide,
                             overall_deadline=deadline, env={"CALOR_COMPILER_ROOT": str(root),
                             "CALOR_LOGIC_TIMEOUT_SECONDS": str(min(120, deadline - time.monotonic()))})
                 print(f"{label} {name} [{category}]: {'accepted' if expected else 'rejected'} actual entrypoint.")
-    test.verify("Accumulate", adapter(source("Accumulate")), False, detail="Calor compilation failed",
+    test.verify("Accumulate", old_cases["Accumulate"][0][1], False, detail="Calor0006 Legacy section marker",
                 overall_deadline=deadline, env={"CALOR_COMPILER_ROOT": str(current),
                 "CALOR_LOGIC_TIMEOUT_SECONDS": str(min(120, deadline - time.monotonic()))})
     observed = TypeArithmeticVerifierTests.entry_points_executed - initial
@@ -394,7 +405,7 @@ if __name__ == "__main__":
     result = unittest.main(exit=False).result
     if not result.wasSuccessful():
         sys.exit(1)
-    if len(sys.argv) == 1:
+    if sys.argv[1:] in ([], ["-v"]):
         expected_count = sum(len(shared_cases(name)) for name in TASKS) + 7
         if expected_count != CURRENT_ENTRYPOINTS or TypeArithmeticVerifierTests.entry_points_executed != CURRENT_ENTRYPOINTS:
             raise RuntimeError(f"Expected {CURRENT_ENTRYPOINTS} actual current arithmetic entrypoints; "
