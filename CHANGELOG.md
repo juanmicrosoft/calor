@@ -351,12 +351,22 @@ no substitute tokenizer or estimated result is reported here.
 
 ### Test and CI health
 
-- **`dotnet build` recompiles every Calor file after any edit.** Since each file's
-  content became part of the cross-module fingerprint, the MSBuild task can no
-  longer prove that an unedited file is unaffected. Results are correct; builds are
-  less incremental than in 0.29. `calor build` still skips files it can prove
-  independent, but only modules without a namespace header. Restoring incremental
-  MSBuild builds is tracked as follow-up work.
+- **Correction (2026-12-01): `dotnet build` is incremental again.** The entry
+  quoted below describes the build before the #1732 fix and was stale when
+  0.30.0 shipped; see "Fixed" above. The MSBuild task makes the same skip
+  decision as `calor --cache` and `calor watch`, and modules with a namespace
+  header can be skipped. Still less incremental than 0.29: after an edit to
+  another file, a file is skipped only if its generated C# names nothing
+  another module declares, no other module declares a class or an interface,
+  and no module holds preserved C#. So a caller is recompiled after any edit
+  to any file, and a derived class after any edit to its base class. Results
+  are correct. Original text follows.
+  > **`dotnet build` recompiles every Calor file after any edit.** Since each file's
+  > content became part of the cross-module fingerprint, the MSBuild task can no
+  > longer prove that an unedited file is unaffected. Results are correct; builds are
+  > less incremental than in 0.29. `calor build` still skips files it can prove
+  > independent, but only modules without a namespace header. Restoring incremental
+  > MSBuild builds is tracked as follow-up work.
 - **The null-dereference benchmark seeds its bugs on a user class.** Since 0.30,
   dereferencing a `string?` without a check is the hard error `Calor0274`, which
   stops compilation before bug-pattern analysis runs. The benchmark keeps its 3
