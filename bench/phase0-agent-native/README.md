@@ -711,6 +711,10 @@ an unsigned proposal, or a no-run decision, the outcome is **threshold not
 registered**. An in-force registration supplies the exact `armLabel` for items
 8 and 9 and each form's `referencePattern`, `editPattern` and `codes` in
 `items.9.rubric`. Labels and thresholds are never inferred from results.
+The reporter refuses an active `items.9.attributionContract`: matching an
+edit pattern and an error code in the same iteration does not prove that the
+diagnostic refers to the changed source. An inactive registration still yields
+no threshold readings. Omit `--thresholds` to report descriptive metrics alone.
 `tests/fixtures/eval-report/thresholds.fixture.json` is calibration data: it
 works only against an epoch explicitly marked `synthetic`. Null agents are
 reference solutions, not observations of agent behavior.

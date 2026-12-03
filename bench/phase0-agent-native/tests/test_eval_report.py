@@ -101,6 +101,27 @@ class ArchiveReportTests(unittest.TestCase):
         self.assertNotEqual(0, disallowed.returncode)
         self.assertIn("only be used on synthetic archives", disallowed.stderr)
 
+    def test_contextual_attribution_contract_is_not_scored_as_code_coincidence(self):
+        registration = json.loads((FIXTURE / "thresholds.fixture.json").read_text())
+        registration.update(schema="calor-eval-registration/1", governingEntry={"entry": "test"},
+                            decision={"inForce": False, "maintainerSignature": "fixture", "selectedOption": "B"})
+        registration["items"]["9"]["attributionContract"] = {
+            "candidatePatternsAreSufficient": False,
+            "requirements": ["Attribute the diagnostic to the changed source span."],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "registration.json"
+            path.write_text(json.dumps(registration))
+            draft, _ = self.report(FIXTURE / "epoch", "--thresholds", path)
+            self.assertEqual("threshold not registered", draft["arms"]["B"]["habitOutcomes"])
+
+            registration["decision"]["inForce"] = True
+            path.write_text(json.dumps(registration))
+            active = invoke(FIXTURE / "epoch", "--thresholds", path)
+            self.assertNotEqual(0, active.returncode)
+            self.assertIn("unsupported item 9 attributionContract", active.stderr)
+            self.assertEqual("", active.stdout)
+
     def test_runtime_requires_next_action_on_repeated_generated_frame(self):
         with tempfile.TemporaryDirectory() as temp:
             epoch = Path(temp) / "epoch"

@@ -256,6 +256,9 @@ def policies(path, pins):
     else:
         raise ValueError("unrecognized evaluation registration")
     items = registration["items"]
+    if "attributionContract" in items["9"]:
+        raise ValueError("unsupported item 9 attributionContract: edit text and error codes "
+                         "do not establish the diagnostic's location in the changed source")
     for item in ("8", "9"):
         if not isinstance(items[item].get("armLabel"), str) or not items[item]["armLabel"]:
             raise ValueError(f"item {item} needs the exact registered armLabel")
