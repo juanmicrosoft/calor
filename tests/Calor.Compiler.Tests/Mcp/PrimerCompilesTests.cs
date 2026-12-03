@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Calor.Compiler;
 using Calor.Compiler.Effects;
 using Calor.Compiler.Mcp;
@@ -15,6 +16,42 @@ namespace Calor.Compiler.Tests.Mcp;
 /// </summary>
 public class PrimerCompilesTests
 {
+    [Fact]
+    public async Task Primer_ResourceHelpActionAndStandaloneCliReturnIdenticalText()
+    {
+        var handler = new McpMessageHandler(verbose: false);
+        var resource = await handler.HandleRequestAsync(new JsonRpcRequest
+        {
+            Id = JsonSerializer.SerializeToElement(1),
+            Method = "resources/read",
+            Params = JsonSerializer.SerializeToElement(new { uri = "calor://primer" })
+        });
+        var text = Assert.Single(Assert.IsType<McpResourceReadResult>(resource?.Result).Contents).Text;
+        Assert.False(string.IsNullOrWhiteSpace(text));
+
+        var tool = await handler.HandleRequestAsync(new JsonRpcRequest
+        {
+            Id = JsonSerializer.SerializeToElement(2),
+            Method = "tools/call",
+            Params = JsonSerializer.SerializeToElement(new { name = "calor_help", arguments = new { action = "primer" } })
+        });
+        var result = Assert.IsType<McpToolResult>(tool?.Result);
+        Assert.False(result.IsError);
+        Assert.Equal(text, Assert.Single(result.Content).Text);
+
+        var empty = Directory.CreateTempSubdirectory("calor-primer-");
+        try
+        {
+            var (exit, stdout, stderr) = CliTestHarness.RunCli(empty.FullName, "primer");
+            Assert.True(exit == 0, stderr);
+            Assert.Equal(text, stdout);
+        }
+        finally
+        {
+            empty.Delete(recursive: true);
+        }
+    }
+
     /// <summary>
     /// Extracts each complete module from the primer. A module begins at a column-0
     /// <c>module Name</c> line and includes every following blank or indented line; it ends at

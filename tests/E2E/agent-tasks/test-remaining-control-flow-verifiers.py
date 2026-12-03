@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Real cf-005..008 controls. Finite behavior checks are not universal proofs."""
 
-import importlib.util
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import runpy
 import shutil
-import subprocess
 import sys
 import tempfile
+from threading import Lock
 import time
 import unittest
 
 
 HERE = Path(__file__).resolve().parent
+run_control = runpy.run_path(str(HERE / "test-control-flow-verifiers.py"))["run_control"]
 ROOT = HERE.parents[2]
 COMPILER_ROOT = Path(os.environ.get("CALOR_COMPILER_ROOT", str(ROOT))).resolve()
 TASK_NAMES = {
@@ -21,86 +23,65 @@ TASK_NAMES = {
 }
 FILES = {"Max": "Calculator.calr", "GradeToLetter": "Calculator.calr",
          "PrintEvenNumbers": "Effects.calr", "PrintDictionary": "Collections.calr"}
+GRADE_DOMAIN = "# >= 0 && # <= 100"
 SIGNATURES = {
-    "Max": "§F{Max:pub} (i32:a, i32:b) -> i32",
-    "GradeToLetter": "§F{GradeToLetter:pub} (i32:grade) -> i32",
-    "PrintEvenNumbers": "§F{PrintEvenNumbers:pub} () -> void",
-    "PrintDictionary": "§F{PrintDictionary:pub} (Dictionary<str,i32>:items) -> void",
+    "Max": "func Max (int:a, int:b) → int",
+    "GradeToLetter": f"func GradeToLetter (int:grade | ({GRADE_DOMAIN})) → int",
+    "PrintEvenNumbers": "func PrintEvenNumbers () → void",
+    "PrintDictionary": "func PrintDictionary (Dictionary<string,int>:items) → void",
 }
-GRADE_EXPRESSION = "(? (>= grade 90) 4 (? (>= grade 80) 3 (? (>= grade 70) 2 (? (>= grade 60) 1 0))))"
-GRADE_INDEPENDENT = "§R §C{Math.Clamp} §A (- (/ grade 10) 5) §A 0 §A 4 §/C"
+GRADE_EXPRESSION = "grade >= 90 ? 4 : (grade >= 80 ? 3 : (grade >= 70 ? 2 : (grade >= 60 ? 1 : 0)))"
+GRADE_INDEPENDENT = "return Math.Clamp(grade / 10 - 5, 0, 4)"
+EVEN_CONSTANTS = "".join(f"Console.WriteLine({value})\n" for value in (2, 4, 6, 8, 10)).rstrip()
+GENERATED_CSHARP_FAILURE = "let int:failure = 1 / 0"
+# An else body holding only an if is not native, so nesting lives in each then branch.
 BODIES = {
-    "Max": "§IF (>= a b)\n  §R a\n§EL\n  §R b",
+    "Max": "if a >= b\n  return a\nelse\n  return b",
     "GradeToLetter": (
-        "§IF (>= grade 90)\n  §R 4\n§EL\n"
-        "  §IF (>= grade 80)\n    §R 3\n  §EL\n"
-        "    §IF (>= grade 70)\n      §R 2\n    §EL\n"
-        "      §IF (>= grade 60)\n        §R 1\n      §EL\n        §R 0"
+        "if grade < 90\n  if grade < 80\n    if grade < 70\n      if grade < 60\n        return 0\n"
+        "      else\n        return 1\n    else\n      return 2\n  else\n    return 3\nelse\n  return 4"
     ),
-    "PrintEvenNumbers": "§L{number:1:10:1}\n  §IF (== (% number 2) 0)\n    §P number",
-    "PrintDictionary": "§EACHKV{key:value} items\n  §P key\n  §P value",
+    "PrintEvenNumbers": "for number from 1 to 10 step 1\n  if number % 2 == 0\n    Console.WriteLine(number)",
+    "PrintDictionary": "each key, value in items\n  Console.WriteLine(key)\n  Console.WriteLine(value)",
 }
-CONTRACTS = "§Q (>= grade 0)\n§Q (<= grade 100)"
+PRINT_ACTUAL = (
+    "  func PrintActual (Dictionary<string,int>:dictionary) → void\n"
+    "    ! cw\n    each k, v in dictionary\n      Console.WriteLine(k)\n      Console.WriteLine(v)\n"
+)
 
 
-def source(name, body=None, signature=None, contracts=None, effect="cw"):
-    lines = []
-    if name == "GradeToLetter":
-        lines.extend((CONTRACTS if contracts is None else contracts).splitlines())
-    elif contracts:
-        lines.extend(contracts.splitlines())
-    if name.startswith("Print") and effect is not None:
-        lines.append(f"§E{{{effect}}}")
+def grade_signature(predicate):
+    """GradeToLetter with a refinement predicate on grade, or no refinement for None."""
+    refinement = "" if predicate is None else f" | ({predicate})"
+    return f"func GradeToLetter (int:grade{refinement}) → int"
+
+
+def indent(body):
+    return "  " + body.replace("\n", "\n  ")
+
+
+def source(name, body=None, signature=None, contracts=None, effect=None):
+    """effect=None keeps the task row (`! cw`, or pure `!`); False omits it. contracts are header lines."""
+    if effect is None:
+        effect = "cw" if name.startswith("Print") else ""
+    lines = [] if effect is False else ["!" + (f" {effect}" if effect else "")]
+    lines.extend((contracts or "").splitlines())
     lines.extend((BODIES[name] if body is None else body).splitlines())
     module = FILES[name].removesuffix(".calr")
-    return f"§M{{{module}}}\n  {signature or SIGNATURES[name]}\n" + "".join(
+    return f"module {module}\n  {signature or SIGNATURES[name]}\n" + "".join(
         "    " + line + "\n" for line in lines
     )
 
 
-def historical_syntax(text):
-    specification = importlib.util.spec_from_file_location("cf_controls", HERE / "test-control-flow-verifiers.py")
-    previous = importlib.util.module_from_spec(specification)
-    specification.loader.exec_module(previous)
-    text = previous.historical_syntax(text)
-    # Old foreach parsers require an ID position, including deconstructing foreach.
-    serial = 0
-    lines = []
-    for line in text.splitlines():
-        if line.lstrip().startswith("§F{") and " (i32:grade | " in line:
-            declaration, refinement = line.split(" (i32:grade | ", 1)
-            predicate, output = refinement.rsplit(") -> ", 1)
-            if output != "i32":
-                raise ValueError("Unexpected historical Grade refinement signature.")
-            indent = " " * (len(line) - len(line.lstrip()) + 2)
-            lines.extend((declaration, f"{indent}§I{{i32:grade}} | {predicate}",
-                          f"{indent}§O{{i32}}"))
-            continue
-        if line.lstrip().startswith(("§EACHKV{", "§EACH{")):
-            serial += 1
-            line = line.replace("{", f"{{e{serial:03d}:", 1)
-        lines.append(line)
-    return "\n".join(lines) + "\n"
-
-
-class HistoricalSyntaxTests(unittest.TestCase):
-    def test_grade_refinement_uses_released_native_parameter_form(self):
-        for lower, upper in ((">=", 100), (">", 100), (">=", 101)):
-            predicate = f"(&& ({lower} # 0) (<= # {upper}))"
-            compact = f"§F{{GradeToLetter:pub}} (i32:grade | {predicate}) -> i32"
-            native = historical_syntax(source("GradeToLetter", signature=compact, contracts=""))
-            self.assertIn(f"    §I{{i32:grade}} | {predicate}\n    §O{{i32}}\n", native)
-            self.assertNotIn(" (i32:grade | ", native)
-
-
 class RemainingControlFlowTests(unittest.TestCase):
     entry_points_executed = 0
+    count_lock = Lock()
 
     @classmethod
     def tearDownClass(cls):
         print(f"Executed {cls.entry_points_executed} real cf-005..008 verify.sh controls.")
 
-    def verify(self, name, text, expected=True, *, env=None, detail=None):
+    def verify(self, name, text, expected=True, *, env=None, detail=None, deadline=None, prerequisite=False):
         with tempfile.TemporaryDirectory(prefix="calor-remaining-cf-") as temporary:
             workspace = Path(temporary)
             if text is not None:
@@ -108,202 +89,206 @@ class RemainingControlFlowTests(unittest.TestCase):
             configuration = dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT))
             configuration.pop("CALOR_LOGIC_TIMEOUT_SECONDS", None)
             configuration.update(env or {})
-            result = subprocess.run(
+            output = run_control(
                 [str(HERE / "tasks/control-flow" / TASK_NAMES[name] / "verify.sh"), str(workspace)],
-                env=configuration, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=135,
-            )
-            type(self).entry_points_executed += 1
-            self.assertEqual(result.returncode == 0, expected, result.stdout)
+                configuration, expected, has_input=text is not None, deadline=deadline, detail=detail, prerequisite=prerequisite)
             if expected:
-                self.assertIn(f"Verification passed: {name};", result.stdout)
+                self.assertIn(f"Verification passed: {name};", output)
                 self.assertIn({"Max": "121 runtime cases.", "GradeToLetter": "101 runtime cases.",
-                               "PrintEvenNumbers": "exact stdout.", "PrintDictionary": "5 dictionary cases."}[name],
-                              result.stdout)
-            if detail:
-                self.assertIn(detail, result.stdout)
-            return result.stdout
+                               "PrintEvenNumbers": "exact stdout.", "PrintDictionary": "5 dictionary cases."}[name], output)
+            with self.count_lock:
+                type(self).entry_points_executed += 1
+            return output
 
     def test_equivalent_native_implementations_and_signatures(self):
         for name in TASK_NAMES:
             self.verify(name, source(name))
-            self.verify(name, "// harmless formatting\n" + source(name).replace("i32", "int").replace("str,", "string,"))
-        self.verify("Max", source("Max", body="§R (? (> a b) a b)"))
-        self.verify("Max", source("Max", body="§R §C{Math.Max} §A a §A b §/C"))
-        self.verify("Max", source("Max", contracts="§S (>= result a)\n§S (>= result b)"))
-        self.verify("GradeToLetter", source("GradeToLetter", contracts="§Q (&& (<= 0 grade) (>= 100 grade))"))
-        self.verify("GradeToLetter", source("GradeToLetter", body=f"§R {GRADE_EXPRESSION}"))
-        self.verify("GradeToLetter", source("GradeToLetter", body=f"§B{{category:i32}} {GRADE_EXPRESSION}\n§R category"))
+            self.verify(name, "// harmless formatting\n" + source(name).replace(f"func {name} ", f"func {name} public "))
+        self.verify("Max", source("Max", body="return a > b ? a : b"))
+        self.verify("Max", source("Max", body="return Math.Max(a, b)"))
+        self.verify("Max", source("Max", contracts="=> result >= a\n=> result >= b"))
+        self.verify("GradeToLetter", source("GradeToLetter", body=f"return {GRADE_EXPRESSION}"))
+        self.verify("GradeToLetter", source("GradeToLetter", body=f"let int:category = {GRADE_EXPRESSION}\nreturn category"))
         self.verify("GradeToLetter", source("GradeToLetter", body=(
-            "§B{~category:int} 0\n§IF (>= grade 60)\n  §IF (>= grade 90)\n    §ASSIGN category 4\n"
-            "  §EI (>= grade 80)\n    §ASSIGN category 3\n  §EI (>= grade 70)\n    §ASSIGN category 2\n"
-            "  §EL\n    §ASSIGN category 1\n§R category")))
+            "var int:category = 0\nif grade >= 60\n  if grade >= 90\n    set category 4\n"
+            "  else if grade >= 80\n    set category 3\n  else if grade >= 70\n    set category 2\n"
+            "  else\n    set category 1\nreturn category")))
+        self.verify("GradeToLetter", source("GradeToLetter", body=(
+            "if grade >= 90\n  return 4\nelse\n  if grade >= 80\n    return 3\n"
+            "  return grade >= 70 ? 2 : (grade >= 60 ? 1 : 0)")))
         self.verify("PrintEvenNumbers", source("PrintEvenNumbers", effect="cw,cr").replace(
-            "§P number", "§C{Console.WriteLine} §A number §/C"))
+            "Console.WriteLine(number)", "System.Console.WriteLine(number)"))
         self.verify("PrintEvenNumbers", source("PrintEvenNumbers", body=(
-            "§L{number:1:10:1}\n  §IF (! (== (% number 2) 0))\n    §CN\n  §P number")))
+            "for number from 1 to 10 step 1\n  if !(number % 2 == 0)\n    continue\n  Console.WriteLine(number)")))
         self.verify("PrintEvenNumbers", source("PrintEvenNumbers", body=(
-            "§L{number:1:10:1}\n  §IF (== (% number 2) 1)\n    §B{unused:i32} number\n  §EL\n    §P number")))
+            "for number from 1 to 10 step 1\n  if number % 2 == 1\n    let int:unused = number\n"
+            "  else\n    Console.WriteLine(number)")))
         self.verify("PrintDictionary", source("PrintDictionary").replace("items", "lookup"))
         self.verify("PrintDictionary", source("PrintDictionary", signature=SIGNATURES["PrintDictionary"].replace(
-            "Dictionary<str,i32>", "System.Collections.Generic.Dictionary<string,int>")), False,
-                    detail="Calor compilation failed")
-        self.verify("PrintDictionary", source("PrintDictionary", body="§EACH{pair} items\n  §P pair.Key\n  §P pair.Value"))
-        self.verify("PrintDictionary", source("PrintDictionary", body='§EACHKV{k:v} items\n  §P (+ (+ k ": ") v)'))
-        self.verify("PrintDictionary", source("PrintDictionary", body='§EACHKV{k:v} items\n  §P (+ (+ v " = ") k)'))
+            "Dictionary<string,int>", "System.Collections.Generic.Dictionary<string,int>")))
+        self.verify("PrintDictionary", source("PrintDictionary", body='each k, v in items\n  Console.WriteLine(k + ": " + v)'))
+        self.verify("PrintDictionary", source("PrintDictionary", body='each k, v in items\n  Console.WriteLine(v + " = " + k)'))
         self.verify("PrintDictionary", source("PrintDictionary", body=(
-            '§EACHKV{k:v} items\n  §P (+ (+ (+ "Key: " k) ", Value: ") v)')))
+            'each k, v in items\n  Console.WriteLine("Key: " + k + ", Value: " + v)')))
         self.verify("PrintDictionary", source("PrintDictionary", body=(
-            '§EACHKV{k:v} §C{Enumerable.Reverse} §A items §/C\n  §P (+ (+ k ", ") v)')))
+            'each k, v in Enumerable.Reverse(items)\n  Console.WriteLine(k + ", " + v)')))
 
     def test_missing_private_comment_only_wrong_signatures(self):
         for name in TASK_NAMES:
-            self.verify(name, source(name).replace(f"§F{{{name}:", "§F{Unrelated:"), False)
-            self.verify(name, "// " + " ".join(source(name).splitlines()) + "\n§M{Empty}\n", False)
-            self.verify(name, source(name, signature=SIGNATURES[name].replace(":pub", ":priv")), False,
-                        detail="Wrong public signature")
-            self.verify(name, source(name, signature=SIGNATURES[name].replace("-> i32", "-> i64")
-                                     if name in ("Max", "GradeToLetter") else SIGNATURES[name].replace("-> void", "-> i32"),
-                                     body="§R 0"), False)
-        self.verify("Max", source("Max", signature=SIGNATURES["Max"].replace("i32:a", "i64:a")), False)
-        self.verify("Max", source("Max").replace(":a", ":x").replace(" a ", " x ").replace("§R a", "§R x"), False)
-        self.verify("GradeToLetter", source("GradeToLetter").replace("grade", "mark"), False)
-        self.verify("PrintEvenNumbers", source("PrintEvenNumbers", signature="§F{PrintEvenNumbers:pub} (i32:x) -> void"), False)
-        for generic in ("Dictionary<str,i64>", "Dictionary<i32,i32>", "List<i32>"):
+            self.verify(name, source(name).replace(f"func {name} ", "func Unrelated "), False,
+                        detail="Expected exactly one")
+            self.verify(name, "// " + " ".join(source(name).splitlines()) + "\nmodule Empty\n", False,
+                        detail="Expected exactly one")
+            self.verify(name, source(name, signature=SIGNATURES[name].replace(f"func {name} ", f"func {name} private "),
+                                     effect=False), False, detail="Wrong public signature")
+            self.verify(name, source(name, signature=SIGNATURES[name].replace("→ int", "→ long")
+                                     if name in ("Max", "GradeToLetter") else SIGNATURES[name].replace("→ void", "→ int"),
+                                     body="return 0"), False, detail="Wrong public signature")
+        self.verify("Max", source("Max", signature=SIGNATURES["Max"].replace("int:a", "long:a")), False,
+                    detail="Calor0202")
+        self.verify("Max", source("Max").replace("int:a", "int:x").replace("a >= b", "x >= b").replace(
+            "return a\n", "return x\n"), False, detail="Wrong public signature")
+        self.verify("GradeToLetter", source("GradeToLetter").replace("grade", "mark"), False,
+                    detail="Wrong public signature")
+        self.verify("PrintEvenNumbers", source("PrintEvenNumbers", signature="func PrintEvenNumbers (int:x) → void"), False,
+                    detail="Wrong public signature")
+        for generic in ("Dictionary<string,long>", "Dictionary<int,int>", "List<int>"):
+            # A list has no key/value pairs, so its variant iterates single items to reach the signature check.
             self.verify("PrintDictionary", source("PrintDictionary", signature=SIGNATURES["PrintDictionary"].replace(
-                "Dictionary<str,i32>", generic)), False)
+                "Dictionary<string,int>", generic), body="each item in items\n  Console.WriteLine(item)"
+                if generic.startswith("List") else None), False, detail="Wrong public signature")
 
-    def test_grade_domain_contracts_and_all_boundaries(self):
-        for contracts in ("", "§Q (>= grade 0)", "§Q (<= grade 100)", "§Q true", "§Q false",
-                          "§Q (&& (> grade 0) (<= grade 100))", "§Q (&& (>= grade 0) (< grade 100))",
-                          "§Q (&& (>= grade -1) (<= grade 101))", CONTRACTS + "\n§Q (! (== grade 37))",
-                          CONTRACTS + "\n§S false"):
-            self.verify("GradeToLetter", source("GradeToLetter", contracts=contracts), False)
+    def test_grade_domain_refinements_and_all_boundaries(self):
+        for predicate in (None, "# >= 0", "# <= 100", "true", "false", "# > 0 && # <= 100", "# >= 0 && # < 100",
+                          "# >= -1 && # <= 101", GRADE_DOMAIN + " && # != 37"):
+            self.verify("GradeToLetter", source("GradeToLetter", signature=grade_signature(predicate)), False,
+                        detail="Missing/wrong preconditions")
+        self.verify("GradeToLetter", source("GradeToLetter", contracts="=> false"), False,
+                    detail="Postconditions exclude a required output")
         for threshold in (60, 70, 80, 90):
             self.verify("GradeToLetter", source("GradeToLetter", body=BODIES["GradeToLetter"].replace(
-                f"(>= grade {threshold})", f"(> grade {threshold})")), False, detail="expected")
+                f"grade < {threshold}", f"grade <= {threshold}")), False, detail="expected")
         for grade in (0, 59, 60, 69, 70, 79, 80, 89, 90, 100):
             self.verify("GradeToLetter", source("GradeToLetter", body=(
-                f"§IF (== grade {grade})\n  §R 99\n" + BODIES["GradeToLetter"])), False, detail="expected")
+                f"if grade == {grade}\n  return 99\n" + BODIES["GradeToLetter"])), False, detail="expected")
 
     def test_max_signed_boundaries_and_distinct_logic_profile(self):
-        for body in ("§R a", "§R b", "§R (- 0 a)", "§R 0"):
-            self.verify("Max", source("Max", body=body), False)
-        for contracts in ("§Q (> a b)", "§Q false", "§S false"):
-            self.verify("Max", source("Max", contracts=contracts), False)
+        for body in ("return a", "return b", "return 0 - a", "return 0"):
+            # Negating int.MinValue overflows before a wrong result can be compared.
+            self.verify("Max", source("Max", body=body), False,
+                        detail="TargetInvocationException" if body == "return 0 - a" else "expected")
+        # Control-flow Max admits no parameter refinement, so a narrowing precondition changes its public signature.
+        for signature, contracts, detail in (
+                ("func Max (int:a, int:b | (a > #)) → int", None, "Wrong public signature"),
+                ("func Max (int:a | (false), int:b) → int", None, "Wrong public signature"),
+                (None, "=> false", "Postconditions exclude a required output")):
+            self.verify("Max", source("Max", signature=signature, contracts=contracts), False, detail=detail)
         for value in (-2147483648, -1, 0, 1, 2147483647):
-            self.verify("Max", source("Max", body=f"§IF (== a INT:{value})\n  §R 42\n" + BODIES["Max"]),
+            self.verify("Max", source("Max", body=f"if a == {value}\n  return 42\n" + BODIES["Max"]),
                         False, detail="expected")
         with tempfile.TemporaryDirectory(prefix="calor-distinct-max-") as temporary:
             (Path(temporary) / "Calculator.calr").write_text(source("Max"), encoding="utf-8")
-            result = subprocess.run([str(HERE / "tasks/logic-implementation/04_max/verify.sh"), temporary],
-                                    env=dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT)),
-                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=135)
-            self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertIn("Missing/weakened postconditions", result.stdout)
+            run_control([str(HERE / "tasks/logic-implementation/04_max/verify.sh"), temporary],
+                        dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT)), False,
+                        has_input=True, detail="Missing/weakened postconditions")
 
-    def test_equivalent_inline_grade_domains(self):
-        signature = "§F{GradeToLetter:pub} (i32:grade | (&& (>= # 0) (<= # 100))) -> i32"
-        self.verify("GradeToLetter", source("GradeToLetter", signature=signature, contracts=""))
-        lower_bound = "§F{GradeToLetter:pub} (i32:grade | (>= # 0)) -> i32"
-        self.verify("GradeToLetter", source("GradeToLetter", signature=lower_bound, contracts="§Q (<= grade 100)"))
-        for predicate in ("(&& (> # 0) (<= # 100))", "(&& (>= # -1) (<= # 101))", "false"):
-            invalid = f"§F{{GradeToLetter:pub}} (i32:grade | {predicate}) -> i32"
-            self.verify("GradeToLetter", source("GradeToLetter", signature=invalid, contracts=""), False,
-                        detail="Missing/wrong preconditions")
+    def test_equivalent_grade_refinements(self):
+        for predicate in ("0 <= # && # <= 100", "# <= 100 && # >= 0", "!(# < 0 || # > 100)"):
+            self.verify("GradeToLetter", source("GradeToLetter", signature=grade_signature(predicate)))
 
     def test_native_constructs_effects_and_coupling(self):
         for name in ("GradeToLetter", "PrintEvenNumbers", "PrintDictionary"):
             independent = GRADE_INDEPENDENT if name == "GradeToLetter" else (
-                "§P 2\n§P 4\n§P 6\n§P 8\n§P 10" if name == "PrintEvenNumbers"
-                else "§C{Console.Write} §A STR:\"\" §/C")
+                EVEN_CONSTANTS if name == "PrintEvenNumbers" else 'Console.Write("")')
             unrelated = source(name).splitlines()[1:]
-            unrelated[0] = unrelated[0].replace(f"§F{{{name}:", "§F{Other:")
+            unrelated[0] = unrelated[0].replace(f"func {name} ", "func Other ")
             self.verify(name, source(name, body=independent) + "\n".join(unrelated) + "\n", False,
                         detail="Required native control flow")
             self.verify(name, source(name, body="// " + " ".join(BODIES[name].splitlines()) + "\n" + independent),
                         False, detail="Required native control flow")
             if name.startswith("Print"):
-                self.verify(name, source(name, effect=None), False)
-                self.verify(name, source(name, effect="cr"), False)
-        self.verify("GradeToLetter", source("GradeToLetter", body=GRADE_INDEPENDENT), False)
+                self.verify(name, source(name, effect=False), False, detail="Calor compilation failed")
+                # The compiler's effect check (Calor0410) rejects these console writes before the verifier.
+                for effect in ("", "cr"):
+                    self.verify(name, source(name, effect=effect), False,
+                                detail=f"Calor0410 Function '{name}' uses effect 'cw' but does not declare it")
+        self.verify("GradeToLetter", source("GradeToLetter", body=GRADE_INDEPENDENT), False,
+                    detail="Required native control flow")
         for body in (
-            "§IF false\n  " + BODIES["GradeToLetter"].replace("\n", "\n  ") + "\n" + GRADE_INDEPENDENT,
-            "§IF true\n  §IF (>= grade 60)\n    §B{unused:i32} 1\n" + GRADE_INDEPENDENT,
-            f"§B{{unused:i32}} {GRADE_EXPRESSION}\n" + GRADE_INDEPENDENT,
-            GRADE_INDEPENDENT.replace("§R ", "§B{actual:i32} ", 1) + f"\n§R (? true actual {GRADE_EXPRESSION})",
+            "if false\n" + indent(BODIES["GradeToLetter"]) + "\n" + GRADE_INDEPENDENT,
+            "if true\n  if false\n    return 0\n" + GRADE_INDEPENDENT,
+            "if true\n  if grade >= 60\n    let int:unused = 1\n" + GRADE_INDEPENDENT,
+            f"let int:unused = {GRADE_EXPRESSION}\n" + GRADE_INDEPENDENT,
+            GRADE_INDEPENDENT.replace("return ", "let int:actual = ", 1) + f"\nreturn true ? actual : ({GRADE_EXPRESSION})",
         ):
             self.verify("GradeToLetter", source("GradeToLetter", body=body), False,
                         detail="Control-flow coupling failed")
         for body in (
-            "§IF false\n  " + BODIES["PrintEvenNumbers"].replace("\n", "\n  ") + "\n§P 2\n§P 4\n§P 6\n§P 8\n§P 10",
-            BODIES["PrintEvenNumbers"].replace("§P number", "§B{unused:i32} number") + "\n§P 2\n§P 4\n§P 6\n§P 8\n§P 10",
-            "§L{number:1:10:1}\n  §IF false\n    §P number\n  §IF (== (% number 2) 0)\n    §B{unused:i32} number\n"
-            "  §C{Console.Write} §A (? (== (% number 2) 0) (+ number \"\\n\") \"\") §/C",
-            "§L{number:2:10:2}\n  §IF true\n    §P number",
-            "§L{number:1:10:1}\n  §IF (== number 2)\n    §P number\n"
-            '  §C{Console.Write} §A (? (&& (== (% number 2) 0) (! (== number 2))) (+ number "\\n") "") §/C',
+            "if false\n" + indent(BODIES["PrintEvenNumbers"]) + "\n" + EVEN_CONSTANTS,
+            BODIES["PrintEvenNumbers"].replace("Console.WriteLine(number)", "let int:unused = number") + "\n" + EVEN_CONSTANTS,
+            "for number from 1 to 10 step 1\n  if false\n    Console.WriteLine(number)\n  if number % 2 == 0\n"
+            '    let int:unused = number\n  Console.Write(number % 2 == 0 ? number + "\\n" : "")',
+            "for number from 2 to 10 step 2\n  if true\n    Console.WriteLine(number)",
+            "for number from 1 to 10 step 1\n  if number == 2\n    Console.WriteLine(number)\n"
+            '  Console.Write(number % 2 == 0 && !(number == 2) ? number + "\\n" : "")',
         ):
             self.verify("PrintEvenNumbers", source("PrintEvenNumbers", body=body), False,
                         detail="Control-flow coupling failed")
         self.verify("PrintEvenNumbers", source("PrintEvenNumbers", body=BODIES["PrintEvenNumbers"].replace(
-            "§L{number:1:10:1}", "§B{~number:i32} 1\n§WH (<= number 10)") + "\n  §ASSIGN number (+ number 1)"),
+            "for number from 1 to 10 step 1", "var int:number = 1\nwhile number <= 10") + "\n  set number number + 1"),
                     False, detail="Required native control flow")
-        self.verify("PrintDictionary", source("PrintDictionary", body="§IF false\n  " + BODIES["PrintDictionary"].replace(
-            "\n", "\n  ")), False)
+        self.verify("PrintDictionary", source("PrintDictionary", body="if false\n" + indent(BODIES["PrintDictionary"])),
+                    False, detail="Wrong dictionary output")
         for body in (
-            "§EACHKV{k:v} items\n  §B{unused:i32} v\n§P items",
-            '§EACHKV{k:v} items\n  §IF false\n    §P k\n    §P v',
+            "each k, v in items\n  let int:unused = v\nConsole.WriteLine(items)",
+            "each k, v in items\n  if false\n    Console.WriteLine(k)\n    Console.WriteLine(v)",
         ):
-            self.verify("PrintDictionary", source("PrintDictionary", body=body), False)
-        helper = (
-            "  §F{PrintActual:pub} (Dictionary<str,i32>:dictionary) -> void\n"
-            "    §E{cw}\n    §EACHKV{k:v} dictionary\n      §P k\n      §P v\n"
-        )
+            self.verify("PrintDictionary", source("PrintDictionary", body=body), False, detail="Wrong dictionary output")
         self.verify("PrintDictionary", source("PrintDictionary", body=(
-            "§EACHKV{k:v} items\n  §B{unused:i32} v\n"
-            "§C{PrintActual} §A items §/C")) + helper, False, detail="Control-flow coupling failed")
-        self.verify("PrintDictionary", source("PrintDictionary", body=(
-            "§EACHKV{k:v} §C{Enumerable.Take} §A items §A 1 §/C\n"
-            "  §C{PrintActual} §A items §/C")) + helper, False,
+            "each k, v in items\n  let int:unused = v\nPrintActual(items)")) + PRINT_ACTUAL, False,
                     detail="Control-flow coupling failed")
         self.verify("PrintDictionary", source("PrintDictionary", body=(
-            "§C{items.Clear} §/C\n" + BODIES["PrintDictionary"])), False)
+            "each k, v in Enumerable.Take(items, 1)\n  PrintActual(items)")) + PRINT_ACTUAL, False,
+                    detail="Control-flow coupling failed")
+        self.verify("PrintDictionary", source("PrintDictionary", effect="cw,mut", body=(
+            "items.Clear()\n" + BODIES["PrintDictionary"])), False, detail="Wrong dictionary output")
 
     def test_exact_even_output_and_dictionary_pairing(self):
         for body in (
-            BODIES["PrintEvenNumbers"].replace(":1:10:1", ":1:8:1"),
-            BODIES["PrintEvenNumbers"].replace(":1:10:1", ":0:10:1"),
-            BODIES["PrintEvenNumbers"].replace("(== (% number 2) 0)", "(== (% number 2) 1)"),
-            BODIES["PrintEvenNumbers"].replace("§P number", "§P 2"),
-            BODIES["PrintEvenNumbers"] + '\n§P "extra"',
+            BODIES["PrintEvenNumbers"].replace("from 1 to 10", "from 1 to 8"),
+            BODIES["PrintEvenNumbers"].replace("from 1 to 10", "from 0 to 10"),
+            BODIES["PrintEvenNumbers"].replace("number % 2 == 0", "number % 2 == 1"),
+            BODIES["PrintEvenNumbers"].replace("Console.WriteLine(number)", "Console.WriteLine(2)"),
+            BODIES["PrintEvenNumbers"] + '\nConsole.WriteLine("extra")',
         ):
             self.verify("PrintEvenNumbers", source("PrintEvenNumbers", body=body), False, detail="Wrong stdout")
         for body in (
-            "§EACHKV{k:v} items\n  §P k",
-            "§EACHKV{k:v} items\n  §P v",
-            "§EACHKV{k:v} items\n  §P k\n  §P 0",
-            "§EACHKV{k:v} items\n  §P k\n  §P v\n  §P k\n  §P v",
-            '§EACHKV{k:v} items\n  §P k\n  §P v\n§P "extra"',
-            "§EACHKV{k:v} items\n  §IF (! (== v INT:-2147483648))\n    §P k\n    §P v",
-            "§EACHKV{k:v} items\n  §P k\n  §P (- 0 v)",
-            '§EACHKV{k:v} items\n  §P (+ k "solo")\n  §P v',
+            "each k, v in items\n  Console.WriteLine(k)",
+            "each k, v in items\n  Console.WriteLine(v)",
+            "each k, v in items\n  Console.WriteLine(k)\n  Console.WriteLine(0)",
+            "each k, v in items\n  Console.WriteLine(k)\n  Console.WriteLine(v)\n  Console.WriteLine(k)\n"
+            "  Console.WriteLine(v)",
+            'each k, v in items\n  Console.WriteLine(k)\n  Console.WriteLine(v)\nConsole.WriteLine("extra")',
+            "each k, v in items\n  if !(v == -2147483648)\n    Console.WriteLine(k)\n    Console.WriteLine(v)",
+            "each k, v in items\n  Console.WriteLine(k)\n  Console.WriteLine(0 - v)",
+            'each k, v in items\n  Console.WriteLine(k + "solo")\n  Console.WriteLine(v)',
         ):
             self.verify("PrintDictionary", source("PrintDictionary", body=body), False, detail="Wrong dictionary output")
 
     def test_invalid_inputs_compilation_runtime_and_timeout(self):
         for name in TASK_NAMES:
             self.verify(name, None, False, detail="Input missing")
-            self.verify(name, "", False)
+            self.verify(name, "", False, detail="Calor compilation failed")
             self.verify(name, "invalid source", False, detail="Calor compilation failed")
-            self.verify(name, source(name, body="§WH true\n  §CN\n" + BODIES[name]), False,
-                        env={"CALOR_LOGIC_TIMEOUT_SECONDS": "8"}, detail="timeout")
+            self.verify(name, source(name, body="while true\n  continue\n" + BODIES[name]), False,
+                        env={"CALOR_LOGIC_TIMEOUT_SECONDS": "8"}, detail="Verifier timeout", prerequisite=True)
         self.verify("PrintEvenNumbers", source("PrintEvenNumbers", body=BODIES["PrintEvenNumbers"]
-                                              + "\n§C{Console.WriteLine} §A 1 §A 2 §/C"), False,
+                                              + "\n" + GENERATED_CSHARP_FAILURE), False,
                     detail="Generated C# failed compilation")
         self.verify("PrintEvenNumbers", source("PrintEvenNumbers", effect="cw,throw",
-                                              body=BODIES["PrintEvenNumbers"] + '\n§TH STR:"runtime failure"'),
+                                              body=BODIES["PrintEvenNumbers"] + '\nthrow "runtime failure"'),
                     False, detail="runtime failure")
-        self.verify("PrintDictionary", source("PrintDictionary", body="§EACHKV{k:v} items\n  §WH true\n    §P k"),
+        self.verify("PrintDictionary", source("PrintDictionary", body="each k, v in items\n  while true\n    Console.WriteLine(k)"),
                     False, detail="Excessive stdout")
 
     def test_selected_root_configuration_no_fallback(self):
@@ -312,98 +297,154 @@ class RemainingControlFlowTests(unittest.TestCase):
             relative = Path("src/Calor.Compiler/bin") / os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0"
             for name in TASK_NAMES:
                 self.verify(name, source(name), False, env={"CALOR_COMPILER_ROOT": str(root)},
-                            detail="Selected compiler dependency missing")
+                            detail="Selected compiler dependency missing", prerequisite=True)
             shutil.copytree(COMPILER_ROOT / relative, root / relative)
             self.verify("PrintDictionary", source("PrintDictionary"), env={"CALOR_COMPILER_ROOT": str(root)})
             self.verify("Max", source("Max"), False, env={"CALOR_COMPILER_ROOT": ""},
-                        detail="not an empty path")
+                        detail="not an empty path", prerequisite=True)
             for configuration in ("", "../Debug", "Debug/../../other"):
                 self.verify("PrintDictionary", source("PrintDictionary"), False, env={
                     "CALOR_COMPILER_ROOT": str(root), "CALOR_COMPILER_CONFIGURATION": configuration,
-                }, detail="within the selected compiler root")
+                }, detail="within the selected compiler root", prerequisite=True)
             self.verify("Max", source("Max"), False, env={"CALOR_COMPILER_ROOT": str(root),
-                                                        "CALOR_COMPILER_CONFIGURATION": "Absent"})
+                                                        "CALOR_COMPILER_CONFIGURATION": "Absent"},
+                        detail="Selected compiler dependency missing", prerequisite=True)
             native = {"darwin": "libz3.dylib", "linux": "libz3.so", "win32": "libz3.dll"}[sys.platform]
             (root / relative / native).unlink()
             self.verify("PrintDictionary", source("PrintDictionary"), False, env={"CALOR_COMPILER_ROOT": str(root)},
-                        detail="Selected compiler dependency missing")
+                        detail="Selected compiler dependency missing", prerequisite=True)
             (root / relative / native).write_bytes(b"invalid native asset")
-            self.verify("PrintDictionary", source("PrintDictionary"), False, env={"CALOR_COMPILER_ROOT": str(root)})
+            output = self.verify("PrintDictionary", source("PrintDictionary"), False, env={"CALOR_COMPILER_ROOT": str(root)},
+                                 detail="Exception:", prerequisite=True)
+            self.assertRegex(output, r"System\.(?:DllNotFound|BadImageFormat)Exception:")
             (root / relative / "calor.dll").write_bytes(b"invalid assembly")
-            self.verify("GradeToLetter", source("GradeToLetter"), False, env={"CALOR_COMPILER_ROOT": str(root)})
+            self.verify("GradeToLetter", source("GradeToLetter"), False, env={"CALOR_COMPILER_ROOT": str(root)},
+                        detail="MSB3246", prerequisite=True)
 
 
-def run_compatibility(old, current, deadline):
+def compatibility_cases():
+    """Native counterparts of the archived v0.29 compatibility inputs, in execution order.
+
+    Each entry is (name, text, expected, detail, timeout). The timeout caps the verifier for the three
+    PrintEvenNumbers failure controls and is None for every other entry.
+    """
+    spelled = {
+        "Max": "func Max (System.Int32:a, System.Int32:b) → System.Int32",
+        "GradeToLetter": f"func GradeToLetter (System.Int32:grade | ({GRADE_DOMAIN})) → System.Int32",
+        "PrintEvenNumbers": SIGNATURES["PrintEvenNumbers"],
+        "PrintDictionary": SIGNATURES["PrintDictionary"].replace(
+            "Dictionary<string,int>", "System.Collections.Generic.Dictionary<string,int>"),
+    }
+    wrong = {
+        "Max": SIGNATURES["Max"].replace("int:a", "long:a"),
+        "GradeToLetter": SIGNATURES["GradeToLetter"].replace("int:grade", "long:grade"),
+        "PrintEvenNumbers": "func PrintEvenNumbers (int:extra) → void",
+        "PrintDictionary": SIGNATURES["PrintDictionary"].replace("Dictionary<string,int>", "Dictionary<string,long>"),
+    }
+    extras = {
+        "Max": [
+            (source("Max", body="return a > b ? a : b"), True, None),
+            (source("Max", signature="func Max (int:a, int:b | (a > #)) → int"), False, "Wrong public signature"),
+        ],
+        "GradeToLetter": [
+            (source("GradeToLetter", signature=grade_signature("0 <= # && # <= 100")), True, None),
+            (source("GradeToLetter", signature=grade_signature("# > 0 && # <= 100")), False,
+             "Missing/wrong preconditions"),
+            (source("GradeToLetter", body="if true\n  if false\n    return 0\n" + GRADE_INDEPENDENT), False,
+             "Control-flow coupling failed"),
+            (source("GradeToLetter", body=f"return {GRADE_EXPRESSION}"), True, None),
+            (source("GradeToLetter", body=BODIES["GradeToLetter"].replace("grade < 90", "grade <= 90")), False,
+             "expected"),
+            (source("GradeToLetter", signature=grade_signature(GRADE_DOMAIN)), True, None),
+            (source("GradeToLetter", signature=grade_signature("# > 0 && # <= 100")), False,
+             "Missing/wrong preconditions"),
+            (source("GradeToLetter", signature=grade_signature("# >= 0 && # <= 101")), False,
+             "Missing/wrong preconditions"),
+        ] + [(source("GradeToLetter", signature=grade_signature(predicate)), False, "Missing/wrong preconditions")
+             for predicate in (None, "false", "# >= 0", GRADE_DOMAIN + " && # != 37")],
+        "PrintEvenNumbers": [
+            (source("PrintEvenNumbers", effect=False), False, "Calor compilation failed"),
+            (source("PrintEvenNumbers", body="for number from 2 to 10 step 2\n  if true\n    Console.WriteLine(number)"),
+             False, "Control-flow coupling failed"),
+            (source("PrintEvenNumbers", body=BODIES["PrintEvenNumbers"] + "\nConsole.WriteLine(12)"), False,
+             "Wrong stdout"),
+            (source("PrintEvenNumbers", body=(
+                "for number from 1 to 10 step 1\n  if number % 2 == 1\n    continue\n  Console.WriteLine(number)")),
+             True, None),
+            (source("PrintEvenNumbers", body=BODIES["PrintEvenNumbers"].replace(
+                "Console.WriteLine(number)", "let int:unused = number") + "\n" + EVEN_CONSTANTS), False,
+             "Control-flow coupling failed"),
+            (source("PrintEvenNumbers", body=(
+                "for number from 1 to 10 step 1\n  if number == 2\n    Console.WriteLine(number)\n"
+                '  Console.Write(number % 2 == 0 && !(number == 2) ? number + "\\n" : "")')), False,
+             "Control-flow coupling failed"),
+        ],
+        "PrintDictionary": [
+            (source("PrintDictionary").replace("items", "lookup"), True, None),
+            (source("PrintDictionary", body='each k, v in items\n  Console.WriteLine(k + ": " + v)'), True, None),
+            (source("PrintDictionary", body=(
+                'each k, v in items\n  Console.WriteLine("Key: " + k + ", Value: " + v)')), True, None),
+            (source("PrintDictionary", effect=False), False, "Calor compilation failed"),
+            (source("PrintDictionary", body="each k, v in items\n  Console.WriteLine(k)\n  Console.WriteLine(0)"),
+             False, "Wrong dictionary output"),
+            (source("PrintDictionary", effect="cw,mut", body="items.Clear()\n" + BODIES["PrintDictionary"]), False,
+             "Wrong dictionary output"),
+            (source("PrintDictionary", body="each k, v in items\n  let int:unused = v\nPrintActual(items)")
+             + PRINT_ACTUAL, False, "Control-flow coupling failed"),
+        ],
+    }
+    cases = []
+    for name in TASK_NAMES:
+        common = [
+            (source(name), True, None),
+            (source(name, signature=spelled[name]), True, None),
+            (source(name, signature=SIGNATURES[name].replace(f"func {name} ", f"func {name} private "), effect=False),
+             False, "Wrong public signature"),
+            (source(name, body="return 0" if name in ("Max", "GradeToLetter") else ""), False, None),
+            (None, False, "Input missing"),
+            ("", False, "Calor compilation failed"),
+            (source(name, signature=wrong[name]), False, None),
+        ]
+        cases += [(name, text, expected, detail, None) for text, expected, detail in common + extras[name]]
+    cases += [("PrintEvenNumbers", source("PrintEvenNumbers", body=body, effect=effect), False, detail, timeout)
+              for body, effect, timeout, detail in (
+                  ("while true\n  continue\n" + BODIES["PrintEvenNumbers"], "cw", "8", "timeout"),
+                  (BODIES["PrintEvenNumbers"] + '\nthrow "runtime failure"', "cw,throw", "120", "runtime failure"),
+                  (BODIES["PrintEvenNumbers"] + "\n" + GENERATED_CSHARP_FAILURE, "cw", "120",
+                   "Generated C# failed compilation"))]
+    return cases
+
+
+def run_arm(test, arm, root, cases, deadline):
+    def execute(case):
+        name, text, expected, detail, timeout = case
+        env = {"CALOR_COMPILER_ROOT": str(root)}
+        if timeout is not None:
+            env["CALOR_LOGIC_TIMEOUT_SECONDS"] = timeout
+        test.verify(name, text, expected, env=env, detail="Verifier timeout" if detail == "timeout" else detail,
+                    deadline=deadline, prerequisite=detail == "timeout")
+        return None if timeout is not None else f"{arm} {name}: {'accepted' if expected else 'rejected'}"
+
+    # Two controls at a time keep all 117 inside the shared 600-second deadline; output stays in order.
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        for offset in range(0, len(cases), 2):
+            for verdict in workers.map(execute, cases[offset:offset + 2]):
+                if verdict:
+                    print(verdict)
+
+
+def run_compatibility(old, current, deadline, old_cases):
+    """Run archived v0.29 inputs on `old` and their native counterparts on `current`; 117 controls."""
     test = RemainingControlFlowTests()
     before = RemainingControlFlowTests.entry_points_executed
-    for root, historical in ((old, True), (current, False)):
-        for name in TASK_NAMES:
-            cases = [(source(name), True), (source(name).replace("i32", "int").replace("str,", "string,"), True),
-                     (source(name, signature=SIGNATURES[name].replace(":pub", ":priv")), False),
-                     (source(name, body="§R 0" if name in ("Max", "GradeToLetter") else ""), False)]
-            wrong_signature = (SIGNATURES[name].replace("i32", "i64", 1) if name != "PrintEvenNumbers"
-                               else "§F{PrintEvenNumbers:pub} (i32:extra) -> void")
-            cases += [(None, False), ("", False), (source(name, signature=wrong_signature), False)]
-            if name == "Max":
-                cases += [(source(name, body="§R (? (> a b) a b)"), True),
-                          (source(name, contracts="§Q (> a b)"), False)]
-            elif name == "GradeToLetter":
-                inline = "§F{GradeToLetter:pub} (i32:grade | (&& (>= # 0) (<= # 100))) -> i32"
-                cases += [(source(name, contracts="§Q (&& (<= 0 grade) (>= 100 grade))"), True),
-                          (source(name, contracts="§Q (> grade 0)\n§Q (<= grade 100)"), False),
-                          (source(name, body="§IF true\n  §IF false\n    §R 0\n" + GRADE_INDEPENDENT), False),
-                          (source(name, body="§R " + GRADE_EXPRESSION), True),
-                          (source(name, body=BODIES[name].replace("(>= grade 90)", "(> grade 90)")), False)]
-                cases += [(source(name, signature=inline, contracts=""), True),
-                          (source(name, signature=inline.replace("(>= # 0)", "(> # 0)"), contracts=""), False),
-                          (source(name, signature=inline.replace("(<= # 100)", "(<= # 101)"), contracts=""), False)]
-                cases += [(source(name, contracts=contracts), False) for contracts in (
-                    "", "§Q false", "§Q (>= grade 0)", CONTRACTS + "\n§Q (! (== grade 37))")]
-            elif name == "PrintEvenNumbers":
-                cases += [(source(name, effect=None), False),
-                          (source(name, body="§L{number:2:10:2}\n  §IF true\n    §P number"), False),
-                          (source(name, body=BODIES[name] + "\n§P 12"), False),
-                          (source(name, body="§L{number:1:10:1}\n  §IF (== (% number 2) 1)\n    §CN\n  §P number"), True),
-                          (source(name, body=BODIES[name].replace("§P number", "§B{unused:i32} number")
-                                  + "\n§P 2\n§P 4\n§P 6\n§P 8\n§P 10"), False),
-                          (source(name, body='§L{number:1:10:1}\n  §IF (== number 2)\n    §P number\n'
-                                  '  §C{Console.Write} §A (? (&& (== (% number 2) 0) (! (== number 2))) (+ number "\\n") "") §/C'), False)]
-            else:
-                cases += [(source(name).replace("items", "lookup"), True),
-                          (source(name, body='§EACHKV{k:v} items\n  §P (+ (+ k ": ") v)'), True),
-                          (source(name, body='§EACHKV{k:v} items\n  §P (+ (+ (+ "Key: " k) ", Value: ") v)'), True),
-                          (source(name, effect=None), False),
-                          (source(name, body="§EACHKV{k:v} items\n  §P k\n  §P 0"), False),
-                          (source(name, body="§C{items.Clear} §/C\n" + BODIES[name]), False)]
-                helper = (
-                    "  §F{PrintActual:pub} (Dictionary<str,i32>:dictionary) -> void\n"
-                    "    §E{cw}\n    §EACHKV{k:v} dictionary\n      §P k\n      §P v\n"
-                )
-                cases += [(source(name, body="§EACHKV{k:v} items\n  §B{unused:i32} v\n"
-                                  "§C{PrintActual} §A items §/C") + helper, False)]
-            for text, expected in cases:
-                remaining = min(120, deadline - time.monotonic())
-                if remaining <= 0:
-                    raise RuntimeError("Remaining control-flow compatibility deadline expired.")
-                test.verify(name, historical_syntax(text) if historical and text is not None else text, expected, env={
-                    "CALOR_COMPILER_ROOT": str(root), "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining),
-                })
-                print(f"{'v0.29' if historical else 'current'} {name}: {'accepted' if expected else 'rejected'}")
-        for body, effect, timeout, detail in (
-            ("§WH true\n  §CN\n" + BODIES["PrintEvenNumbers"], "cw", "8", "timeout"),
-            (BODIES["PrintEvenNumbers"] + '\n§TH STR:"runtime failure"', "cw,throw", "120", "runtime failure"),
-            (BODIES["PrintEvenNumbers"] + "\n§C{Console.WriteLine} §A 1 §A 2 §/C", "cw", "120",
-             "Generated C# failed compilation"),
-        ):
-            text = source("PrintEvenNumbers", body=body, effect=effect)
-            remaining = min(float(timeout), deadline - time.monotonic())
-            if remaining <= 0:
-                raise RuntimeError("Remaining control-flow compatibility deadline expired.")
-            test.verify("PrintEvenNumbers", historical_syntax(text) if historical else text, False, env={
-                "CALOR_COMPILER_ROOT": str(root), "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining),
-            }, detail=detail)
-    test.verify("PrintDictionary", historical_syntax(source("PrintDictionary")), False,
-                env={"CALOR_COMPILER_ROOT": str(current)}, detail="Calor compilation failed")
+    current_cases = compatibility_cases()
+    test.assertEqual([(name, expected, timeout) for name, _, expected, _, timeout in old_cases],
+                     [(name, expected, timeout) for name, _, expected, _, timeout in current_cases])
+    run_arm(test, "v0.29", old, old_cases, deadline)
+    run_arm(test, "current", current, current_cases, deadline)
+    archived = next(text for name, text, *_ in old_cases if name == "PrintDictionary")
+    test.verify("PrintDictionary", archived, False, env={"CALOR_COMPILER_ROOT": str(current)},
+                detail="Calor0006 Legacy section marker", deadline=deadline)
     count = RemainingControlFlowTests.entry_points_executed - before
     if count != 117:
         raise RuntimeError(f"Expected 117 remaining control-flow compatibility entries, executed {count}.")
@@ -411,4 +452,8 @@ def run_compatibility(old, current, deadline):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    result = unittest.main(exit=False).result
+    if not result.wasSuccessful():
+        sys.exit(1)
+    if sys.argv[1:] in ([], ["-v"]) and RemainingControlFlowTests.entry_points_executed != 161:
+        raise SystemExit("Expected exactly 161 current remaining-control-flow entrypoints.")

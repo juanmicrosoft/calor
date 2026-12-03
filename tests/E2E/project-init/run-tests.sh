@@ -393,14 +393,11 @@ test_basic_console_app() {
 
     step "Creating test.calr file..."
     cat > test.calr << 'CALOR_EOF'
-§M{m001:TestModule}
-§F{f001:Add:pub}
-  §I{i32:a}
-  §I{i32:b}
-  §O{i32}
-  §R (+ a b)
-§/F{f001}
-§/M{m001}
+module TestModule TestModule
+  module TestModuleModule
+    func Add public (int:a, int:b) → int
+      !
+      return a + b
 CALOR_EOF
 
     cat > Program.cs << 'CS_EOF'

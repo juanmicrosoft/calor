@@ -2,8 +2,8 @@
 
 ## Prompt to the agent
 
-The function `LoadUserSettings` in `setup/Db.calr` performs a database
-read but does not declare the `db` effect. Its caller
+The function `LoadUserSettings` in `setup/Db.calr` stands in for a database
+read. Its stub returns a string but does not declare the `db` effect. Its caller
 `PrepareDashboard` (in `setup/Service.calr`) calls
 `LoadUserSettings` and is itself called by `RenderHome` (in
 `setup/Web.calr`).
@@ -14,9 +14,10 @@ or signatures otherwise.
 
 ## Acceptance
 
-- All three functions declare `§E{db}` (possibly alongside other
-  effects already present).
-- No other function in the three files acquires `§E{db}` accidentally.
+Use `calor://primer` or `calor_help` for the current effect row syntax.
+All three functions must declare the database effect. Leave their bodies
+and other declarations unchanged. The check compiles all three files,
+checks their declared rows, and exercises the chain without a database.
 
 ## Why this stresses the ID system
 

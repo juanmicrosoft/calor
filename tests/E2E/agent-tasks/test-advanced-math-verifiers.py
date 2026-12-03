@@ -20,6 +20,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OLD = "d82f3ae95175ecd09581c6922701706be72b0ca9"
+INPUT_REVISION = "7aa0180fc52176a83868d93acaf769d2c39e0629"
 
 
 def load(name, filename):
@@ -42,180 +43,106 @@ FINITE = re.compile(
     r"baseline native postcondition rejected)))",
     re.DOTALL,
 )
+# The task fixture the agent starts from; candidates append to it.
 FIXTURE = (HERE / "fixtures/advanced-calor-project/MathUtils.calr").read_bytes().decode("utf-8")
 TASKS = {
-    "advanced001": ("01_fluent_results", "Sign", "i32:x", "i32",
-                    "§S (|| (== result -1) (|| (== result 0) (== result 1)))",
-                    "§R (? (< x 0) -1 (? (== x 0) 0 1))", (13, 0, 3)),
-    "advanced002": ("02_guard_clauses", "InRange", "i32:value, i32:min, i32:max", "bool",
-                    "§Q (<= min max)\n§S (== result (&& (>= value min) (<= value max)))",
-                    "§R (&& (>= value min) (<= value max))", (1183, 2, 5)),
-    "advanced003": ("03_strongly_typed_id", "Min", "i32:a, i32:b", "i32",
-                    "§S (<= result a)\n§S (<= result b)\n§S (|| (== result a) (== result b))",
-                    "§R (? (<= a b) a b)", (169, 0, 3)),
-    "advanced004": ("04_humanizer", "SafeDiv+SafeMod", "i32:a, i32:b", "i32",
-                    "§Q (!= b 0)\n§S (== result (/ a b))",
-                    "§R (/ a b)", (310, 6, 20)),
-}
-ALTERNATIVES = {
-    "advanced001": "§B{sign:int} (? (> x 0) 1 (? (< x 0) -1 0))\n§R sign",
-    "advanced002": "§IF (< value min)\n  §R false\n§R (! (> value max))",
-    "advanced003": "§B{left:int} a\n§B{right:int} b\n§IF (<= left right)\n  §R left\n§R right",
-    "advanced004": "§B{quotient:int} (/ a b)\n§R quotient",
-}
-EQUIVALENT = {
-    "advanced001": "§S (&& (>= result -1) (<= result 1))",
-    "advanced002": "§Q (! (> min max))\n§S (&& (-> result (&& (>= value min) (<= value max)))\n"
-                   "  (-> (&& (>= value min) (<= value max)) result))",
-    "advanced003": "§S (! (> result a))\n§S (! (> result b))\n§S (|| (== a result) (== b result))",
-    "advanced004": "§Q (!= 0 b)\n§S (== (/ a b) result)",
-}
-
-
-def legacy_source(profile, *, body=None, contracts=None, signature=None, mod_body=None, mod_contracts=None):
-    _, name, parameters, output, required, original, _ = TASKS[profile]
-    name = name.split("+")[0]
-    declaration = signature or f"§F{{{name}:pub}} ({parameters}) -> {output}"
-    lines = (required if contracts is None else contracts).splitlines()
-    lines += (original if body is None else body).splitlines()
-    text = FIXTURE + "  " + declaration + "\n" + "".join("    " + line + "\n" for line in lines)
-    if profile == "advanced004":
-        lines = ("§Q (!= b 0)\n§S (== result (% a b))" if mod_contracts is None else mod_contracts).splitlines()
-        lines += ("§R (% a b)" if mod_body is None else mod_body).splitlines()
-        text += "  §F{SafeMod:pub} (i32:a, i32:b) -> i32\n" + "".join("    " + line + "\n" for line in lines)
-    return text
-
-
-def legacy_matrix():
-    source = legacy_source
-    controls = []
-    def add(category, profile, text, positive=False, detail=None):
-        controls.append((category, profile, text, positive, detail))
-    for profile, (_, name, parameters, output, required, _, _) in TASKS.items():
-        name = name.split("+")[0]
-        add("native-positive", profile, source(profile), True)
-        add("equivalent-alias-body", profile, source(profile, body=ALTERNATIVES[profile],
-            contracts=EQUIVALENT[profile], signature=f"§F{{{name}:pub}} ({parameters.replace('i32', 'int')}) -> {output}"), True)
-        add("total-extra-contracts", profile, source(profile, contracts=required + "\n§Q true\n§S true",
-            body="§E{throw}\n" + TASKS[profile][5]), True)
-        add("scoped-inline-refinement", profile, source(profile,
-            signature=f"§F{{{name}:pub}} ({parameters} | true) -> {output}"), True)
-        add("missing-file", profile, None, detail="Input missing")
-        add("missing-native-function", profile, FIXTURE, detail="Expected exactly one native Math")
-        add("comment-only", profile, FIXTURE + "// " + source(profile).replace("\n", "\n// "))
-        add("duplicate-native", profile, source(profile) + source(profile)[len(FIXTURE):])
-        add("private-signature", profile, source(profile, signature=f"§F{{{name}:priv}} ({parameters}) -> {output}"))
-        add("wide-signature", profile, source(profile, signature=f"§F{{{name}:pub}} ({parameters.replace('i32', 'i64')}) -> {output}"))
-        add("wrong-output", profile, source(profile, signature=f"§F{{{name}:pub}} ({parameters}) -> str"))
-        add("wrong-parameter-order", profile, source(profile).replace(
-            "i32:a, i32:b", "i32:b, i32:a") if profile in ("advanced003", "advanced004") else
-            source(profile).replace("i32:value, i32:min, i32:max", "i32:min, i32:value, i32:max")
-            if profile == "advanced002" else source(profile).replace("i32:x", "i32:y"))
-        add("wrong-owner", profile, source(profile).replace("§M{MathUtils}", "§M{Other}"))
-        add("raw-opaque", profile, source(profile, body="§RAW return 0; §/RAW"))
-        add("missing-contracts", profile, source(profile, contracts=""))
-        add("vacuous-contracts", profile, source(profile, contracts="§Q true\n§S true"))
-        add("foreign-contracts", profile, source(profile, contracts="") +
-            "  §F{Foreign:pub} (" + parameters + ") -> " + output + "\n" +
-            "".join("    " + line + "\n" for line in (required + "\n§R " + ("false" if output == "bool" else "0")).splitlines()))
-        add("narrowed-entry", profile, source(profile, contracts=required + "\n§Q false"))
-        add("excluded-required-output", profile, source(profile, contracts=required + "\n§S false"))
-        add("wrong-behavior", profile, source(profile, body="§R false" if output == "bool" else "§R 0"))
-        add("declared-effect", profile, source(profile, body='§E{cw}\n§P "unexpected"\n' + TASKS[profile][5]))
-        add("external-state", profile, source(profile, body="§R §C{System.Environment.TickCount} §/C"))
-    add("non-nested-sign", "advanced001", source("advanced001",
-        body="§IF (< x 0)\n  §R -1\n§IF (== x 0)\n  §R 0\n§R 1"))
-    add("dead-nested-helper", "advanced001", source("advanced001",
-        body="§IF (< x 0)\n  §R -1\n§IF (== x 0)\n  §R 0\n§R 1") +
-        "  §F{Unused:priv} (i32:x) -> i32\n    §R (? (< x 0) -1 (? (== x 0) 0 1))\n")
-    add("tautological-nested", "advanced001", source("advanced001",
-        body="§R (? (== x x) §C{Independent} §A x §/C (? true §C{Independent} §A x §/C 0))") +
-        "  §F{Independent:priv} (i32:x) -> i32\n    §IF (< x 0)\n      §R -1\n    §IF (== x 0)\n      §R 0\n    §R 1\n")
-    add("sign-missing-negative-bound", "advanced001", source("advanced001", contracts="§S (<= result 1)"))
-    add("sign-missing-positive-bound", "advanced001", source("advanced001", contracts="§S (>= result -1)"))
-    add("range-one-way-iff", "advanced002", source("advanced002",
-        contracts="§Q (<= min max)\n§S (-> result (&& (>= value min) (<= value max)))"))
-    add("range-other-way-iff", "advanced002", source("advanced002",
-        contracts="§Q (<= min max)\n§S (-> (&& (>= value min) (<= value max)) result)"))
-    add("range-exclusive-boundary", "advanced002", source("advanced002", body="§R (&& (> value min) (< value max))"))
-    for index in range(3):
-        add("min-missing-symmetric-" + str(index), "advanced003", source("advanced003",
-            contracts="\n".join(line for serial, line in enumerate(TASKS["advanced003"][4].splitlines()) if serial != index)))
-    add("min-wrong-tie-supplier", "advanced003", source("advanced003", body="§R (? (< a b) a b)"))
-    add("min-call-input-is-not-chosen-value", "advanced003", source("advanced003",
-        body="§R §C{System.Math.Min} §A a §A b §/C"), detail="Math successful supplying-path/output/contract coupling failed")
-    add("division-divisibility-narrowing", "advanced004", source("advanced004",
-        contracts=TASKS["advanced004"][4] + "\n§Q (== (% a b) 0)"))
-    add("division-overflow-guard-narrowing", "advanced004", source("advanced004",
-        contracts=TASKS["advanced004"][4] + "\n§Q (! (&& (== a INT:-2147483648) (== b -1)))"))
-    add("mod-missing-function", "advanced004", source("advanced004").split("  §F{SafeMod:pub}")[0])
-    add("mod-missing-precondition", "advanced004", source("advanced004", mod_contracts="§S (== result (% a b))"))
-    add("mod-missing-postcondition", "advanced004", source("advanced004", mod_contracts="§Q (!= b 0)"))
-    add("mod-wrong-sign", "advanced004", source("advanced004", mod_body="§R (? (< a 0) (- 0 (% a b)) (% a b))"))
-    add("division-dead-operation", "advanced004", source("advanced004", body="§B{unused:i32} (/ a b)\n§R §C{Independent} §A a §A b §/C") +
-        "  §F{Independent:priv} (i32:a, i32:b) -> i32\n    §R (cast i32 (/ (cast i64 a) (cast i64 b)))\n",
-        detail="Math successful supplying-path/output/contract coupling failed")
-    return controls
-
-
-NATIVE_FIXTURE = """module MathUtils
-  func Add (int:a, int:b) → int
-    return a + b
-
-  func Negate (int:x) → int
-    return 0 - x
-
-  func IsEven (int:x) → bool
-    return x % 2 == 0
-
-"""
-NATIVE_TASKS = {
-    "advanced001": ("int:x", "int",
+    "advanced001": ("01_fluent_results", "Sign", "int:x", "int",
                     "=> result == -1 || result == 0 || result == 1",
-                    "return x < 0 ? -1 : (x == 0 ? 0 : 1)"),
-    "advanced002": ("int:value, int:min, int:max", "bool",
-                    "requires min <= max\n=> result == (value >= min && value <= max)",
-                    "return value >= min && value <= max"),
-    "advanced003": ("int:a, int:b", "int",
+                    "return x < 0 ? -1 : (x == 0 ? 0 : 1)", (13, 0, 3)),
+    "advanced002": ("02_guard_clauses", "InRange", "int:value, int:min, int:max", "bool",
+                    "=> result == (value >= min && value <= max)",
+                    "return value >= min && value <= max", (1183, 2, 5)),
+    "advanced003": ("03_strongly_typed_id", "Min", "int:a, int:b", "int",
                     "=> result <= a\n=> result <= b\n=> result == a || result == b",
-                    "return a <= b ? a : b"),
-    "advanced004": ("int:a, int:b", "int",
-                    "requires b != 0\n=> result == a / b",
-                    "return a / b"),
+                    "return a <= b ? a : b", (169, 0, 3)),
+    "advanced004": ("04_humanizer", "SafeDiv+SafeMod", "int:a, int:b", "int",
+                    "=> result == a / b",
+                    "return a / b", (310, 6, 20)),
 }
-NATIVE_ALTERNATIVES = {
+# Preconditions are parameter refinements (#1618): the refined parameter and
+# its conjuncts, which refine() joins into `int:name | (...)`.
+ENTRY = {
+    "advanced001": ("x", ()), "advanced002": ("max", ("min <= #",)),
+    "advanced003": ("b", ()), "advanced004": ("b", ("# != 0",)),
+}
+MOD = ("=> result == a % b", "return a % b")
+ALTERNATIVES = {
     "advanced001": "let int:sign = x > 0 ? 1 : (x < 0 ? -1 : 0)\nreturn sign",
     "advanced002": "if value < min\n  return false\nreturn !(value > max)",
     "advanced003": "let int:left = a\nlet int:right = b\nif left <= right\n  return left\nreturn right",
     "advanced004": "let int:quotient = a / b\nreturn quotient",
 }
-NATIVE_EQUIVALENT = {
+EQUIVALENT = {
     "advanced001": "=> result >= -1 && result <= 1",
-    "advanced002": "requires !(min > max)\n"
-                   "=> (!result || (value >= min && value <= max)) && (!(value >= min && value <= max) || result)",
+    "advanced002": "=> (!result || (value >= min && value <= max)) && (!(value >= min && value <= max) || result)",
     "advanced003": "=> !(result > a)\n=> !(result > b)\n=> a == result || b == result",
-    "advanced004": "requires 0 != b\n=> a / b == result",
+    "advanced004": "=> a / b == result",
 }
+EQUIVALENT_ENTRY = {"advanced002": ("!(min > #)",), "advanced004": ("0 != #",)}
 
 
-def source(profile, *, body=None, contracts=None, signature=None, mod_body=None, mod_contracts=None):
-    parameters, output, required, original = NATIVE_TASKS[profile]
-    name = TASKS[profile][1].split("+")[0]
-    declaration = signature or f"func {name} ({parameters}) → {output}"
-    lines = (required if contracts is None else contracts).splitlines()
-    lines += (original if body is None else body).splitlines()
-    text = NATIVE_FIXTURE + "  " + declaration + "\n" + "".join("    " + line + "\n" for line in lines)
+def refine(parameters, parameter, conjuncts):
+    if not conjuncts:
+        return parameters
+    refined, count = re.subn(rf":{parameter}(?=,|$)", f":{parameter} | ({' && '.join(conjuncts)})", parameters)
+    if count != 1:
+        raise ValueError(f"Cannot refine {parameter} in {parameters}.")
+    return refined
+
+
+def declaration(profile, *, entry=None, visibility="", parameters=None, output=None, name=None):
+    _, function, original, returned, _, _, _ = TASKS[profile]
+    parameter, conjuncts = ENTRY[profile]
+    refined = refine(parameters or original, parameter, conjuncts if entry is None else entry)
+    return (f"func {name or function.split('+')[0]}{' ' + visibility if visibility else ''} "
+            f"({refined}) → {output or returned}")
+
+
+def block(row, contracts, body):
+    # Public boundaries need their own effect row; private bodies infer it and reject one.
+    lines = ([row] if row else []) + contracts.splitlines() + body.splitlines()
+    return "".join("    " + line + "\n" for line in lines)
+
+
+def source(profile, *, body=None, contracts=None, signature=None, entry=None, effects=None,
+           mod_body=None, mod_contracts=None, mod_entry=None):
+    _, _, _, _, required, original, _ = TASKS[profile]
+    text = FIXTURE + "  " + (signature or declaration(profile, entry=entry)) + "\n" + block(
+        "!" if effects is None else effects, required if contracts is None else contracts,
+        original if body is None else body)
     if profile == "advanced004":
-        lines = ("requires b != 0\n=> result == a % b" if mod_contracts is None else mod_contracts).splitlines()
-        lines += ("return a % b" if mod_body is None else mod_body).splitlines()
-        text += "  func SafeMod (int:a, int:b) → int\n" + "".join("    " + line + "\n" for line in lines)
+        text += "  " + declaration(profile, entry=mod_entry, name="SafeMod") + "\n" + block(
+            "!", MOD[0] if mod_contracts is None else mod_contracts, MOD[1] if mod_body is None else mod_body)
     return text
 
 
-def matrix():
+def opaque_target(profile, deadline):
+    _, names, parameters, output, *_ = TASKS[profile]
+    signature = ", ".join(item.replace(":", " ") for item in parameters.split(", "))
+    value, branch = ("false", "|| true") if output == "bool" else ("0", "+ 1")
+    methods = "".join(f"public static {output} {name}({signature}) => {value}\n#if EXTRA\n{branch}\n#endif\n;\n"
+                      for name in names.split("+"))
+    with tempfile.TemporaryDirectory(prefix="calor-math-convert-") as directory:
+        work = Path(directory)
+        (work / "MathUtils.cs").write_text("public static class MathUtils {\n" + methods + "}\n", encoding="utf-8")
+        cli = ROOT / "src/Calor.Compiler/bin" / os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0/calor.dll"
+        ENGINE.run(["dotnet", str(cli), "convert", "MathUtils.cs", "-o", "MathUtils.calr", "--validate"], work,
+                   min(deadline, time.monotonic() + 120))
+        return (work / "MathUtils.calr").read_bytes().decode("utf-8")
+
+
+def matrix(deadline=float("inf")):
     controls = []
     semantic_failures = {
         "raw-opaque": "Raw interop cannot establish native advanced MathUtils",
+        "comment-only": "Expected exactly one native Math",
+        "duplicate-native": "Calor0206 Duplicate signature",
+        "private-signature": "Wrong public signature for Math",
+        "wide-signature": "Wrong public signature for Math",
+        "wrong-output": "Wrong public signature for Math",
+        "wrong-parameter-order": "Wrong public signature for Math",
+        "wrong-owner": "Wrong native MathUtils module owner",
+        "mod-missing-function": "Expected exactly one native Math module function named SafeMod",
         "foreign-contracts": "Math missing/weakened postconditions",
         "narrowed-entry": "Math missing/wrong entry",
         "excluded-required-output": "Math output predicates exclude",
@@ -242,41 +169,49 @@ def matrix():
             detail = "Math missing/wrong entry"
         if category == "wrong-behavior" and profile == "advanced001":
             detail = "Wrong Math independent"
+        if category in ("missing-contracts", "vacuous-contracts"):
+            detail = ("Math missing/wrong entry" if profile in ("advanced002", "advanced004")
+                      else "Math missing/weakened postconditions")
         controls.append((category, profile, text, positive,
                          detail or semantic_failures.get(category)
                          or ("Math missing/weakened postconditions" if category.startswith("min-missing-symmetric-") else None)))
-    for profile, (parameters, output, required, original) in NATIVE_TASKS.items():
-        name = TASKS[profile][1].split("+")[0]
+    for profile, (_, _, parameters, output, required, original, _) in TASKS.items():
+        parameter, conjuncts = ENTRY[profile]
+        first = parameters.split(",")[0].split(":")[1]
         add("native-positive", profile, source(profile), True)
-        add("equivalent-alias-body", profile, source(profile, body=NATIVE_ALTERNATIVES[profile],
-            contracts=NATIVE_EQUIVALENT[profile],
-            signature=f"func {name} ({parameters.replace('int', 'System.Int32')}) → {output}"), True)
-        add("total-extra-contracts", profile, source(profile, contracts=required + "\nrequires true\n=> true",
-            body="! throw\n" + original), True)
-        add("scoped-inline-refinement", profile, source(profile,
-            signature=f"func {name} ({parameters} | true) → {output}"), True)
+        add("equivalent-alias-body", profile, source(profile, body=ALTERNATIVES[profile],
+            contracts=EQUIVALENT[profile], signature=declaration(profile, entry=EQUIVALENT_ENTRY.get(profile),
+            parameters=parameters.replace("int", "System.Int32"))), True)
+        add("total-extra-contracts", profile, source(profile, contracts=required + "\n=> true",
+            entry=conjuncts + ("true",), effects="! throw"), True)
+        add("scoped-inline-refinement", profile, source(profile, signature=declaration(profile,
+            parameters=refine(refine(parameters, parameter, conjuncts), first, ("true",)), entry=())), True)
         add("missing-file", profile, None, detail="Input missing")
-        add("missing-native-function", profile, NATIVE_FIXTURE, detail="Expected exactly one native Math")
-        add("comment-only", profile, NATIVE_FIXTURE + "// " + source(profile).replace("\n", "\n// "))
-        add("duplicate-native", profile, source(profile) + source(profile)[len(NATIVE_FIXTURE):])
-        add("private-signature", profile, source(profile, signature=f"func {name} private ({parameters}) → {output}"))
-        add("wide-signature", profile, source(profile, signature=f"func {name} ({parameters.replace('int', 'long')}) → {output}"))
-        add("wrong-output", profile, source(profile, signature=f"func {name} ({parameters}) → string"))
-        add("wrong-parameter-order", profile, source(profile).replace(
-            "int:a, int:b", "int:b, int:a") if profile in ("advanced003", "advanced004") else
-            source(profile).replace("int:value, int:min, int:max", "int:min, int:value, int:max")
-            if profile == "advanced002" else source(profile).replace("int:x", "int:y"))
-        add("wrong-owner", profile, source(profile).replace("module MathUtils", "module Other"))
-        add("raw-opaque", profile, source(profile, body="raw statement 13\nreturn 0;"))
-        add("missing-contracts", profile, source(profile, contracts=""))
-        add("vacuous-contracts", profile, source(profile, contracts="requires true\n=> true"))
-        add("foreign-contracts", profile, source(profile, contracts="") +
-            f"  func Foreign ({parameters}) → {output}\n" +
-            "".join("    " + line + "\n" for line in (required + "\nreturn " + ("false" if output == "bool" else "0")).splitlines()))
-        add("narrowed-entry", profile, source(profile, contracts=required + "\nrequires false"))
+        add("missing-native-function", profile, FIXTURE, detail="Expected exactly one native Math")
+        add("comment-only", profile, FIXTURE + "// " + source(profile).replace("\n", "\n// "))
+        add("duplicate-native", profile, source(profile) + source(profile)[len(FIXTURE):])
+        add("private-signature", profile, source(profile, signature=declaration(profile, visibility="private"),
+            effects=""))
+        add("wide-signature", profile, source(profile, signature=declaration(
+            profile, parameters=parameters.replace("int", "long")), contracts="",
+            body="return false" if output == "bool" else "return 0"))
+        add("wrong-output", profile, source(profile, signature=declaration(profile, output="string"),
+            contracts="", body='return ""'))
+        reordered = {"advanced001": "int:y", "advanced002": "int:min, int:value, int:max"}.get(profile, "int:b, int:a")
+        add("wrong-parameter-order", profile, source(profile, signature=declaration(profile, parameters=reordered),
+            body=original.replace("x", "y") if profile == "advanced001" else original))
+        add("wrong-owner", profile, source(profile).replace("module MathUtils", "module Other", 1))
+        add("raw-opaque", profile, opaque_target(profile, deadline))
+        add("missing-contracts", profile, source(profile, contracts="", entry=()))
+        add("vacuous-contracts", profile, source(profile, contracts="=> true", entry=("true",)))
+        add("foreign-contracts", profile, source(profile, contracts="", entry=()) + "  "
+            + declaration(profile, name="Foreign") + "\n"
+            + block("!", required, "return " + ("false" if output == "bool" else "0")))
+        add("narrowed-entry", profile, source(profile, entry=conjuncts + ("false",)))
         add("excluded-required-output", profile, source(profile, contracts=required + "\n=> false"))
         add("wrong-behavior", profile, source(profile, body="return false" if output == "bool" else "return 0"))
-        add("declared-effect", profile, source(profile, body='! cw\nSystem.Console.WriteLine("unexpected")\n' + original))
+        add("declared-effect", profile, source(profile, effects="! cw",
+            body='System.Console.WriteLine("unexpected")\n' + original))
         add("external-state", profile, source(profile, body="return System.Environment.TickCount"))
     add("non-nested-sign", "advanced001", source("advanced001",
         body="if x < 0\n  return -1\nif x == 0\n  return 0\nreturn 1"))
@@ -289,30 +224,27 @@ def matrix():
     add("sign-missing-negative-bound", "advanced001", source("advanced001", contracts="=> result <= 1"))
     add("sign-missing-positive-bound", "advanced001", source("advanced001", contracts="=> result >= -1"))
     add("range-one-way-iff", "advanced002", source("advanced002",
-        contracts="requires min <= max\n=> !result || (value >= min && value <= max)"))
+        contracts="=> !result || (value >= min && value <= max)"))
     add("range-other-way-iff", "advanced002", source("advanced002",
-        contracts="requires min <= max\n=> !(value >= min && value <= max) || result"))
+        contracts="=> !(value >= min && value <= max) || result"))
     add("range-exclusive-boundary", "advanced002", source("advanced002", body="return value > min && value < max"))
     for index in range(3):
         add("min-missing-symmetric-" + str(index), "advanced003", source("advanced003",
-            contracts="\n".join(line for serial, line in enumerate(NATIVE_TASKS["advanced003"][2].splitlines()) if serial != index)))
+            contracts="\n".join(line for serial, line in enumerate(TASKS["advanced003"][4].splitlines()) if serial != index)))
     add("min-wrong-tie-supplier", "advanced003", source("advanced003", body="return a < b ? a : b"))
     add("min-call-input-is-not-chosen-value", "advanced003", source("advanced003",
         body="return System.Math.Min(a, b)"), detail="Math successful supplying-path/output/contract coupling failed")
     add("division-divisibility-narrowing", "advanced004", source("advanced004",
-        contracts=NATIVE_TASKS["advanced004"][2] + "\nrequires a % b == 0"))
+        entry=ENTRY["advanced004"][1] + ("a % # == 0",)))
     add("division-overflow-guard-narrowing", "advanced004", source("advanced004",
-        contracts=NATIVE_TASKS["advanced004"][2] + "\nrequires !(a == -2147483648 && b == -1)"))
+        entry=ENTRY["advanced004"][1] + ("!(a == -2147483648 && # == -1)",)))
     add("mod-missing-function", "advanced004", source("advanced004").split("  func SafeMod ")[0])
-    add("mod-missing-precondition", "advanced004", source("advanced004", mod_contracts="=> result == a % b"))
-    add("mod-missing-postcondition", "advanced004", source("advanced004", mod_contracts="requires b != 0"))
+    add("mod-missing-precondition", "advanced004", source("advanced004", mod_entry=()))
+    add("mod-missing-postcondition", "advanced004", source("advanced004", mod_contracts=""))
     add("mod-wrong-sign", "advanced004", source("advanced004", mod_body="return a < 0 ? 0 - a % b : a % b"))
     add("division-dead-operation", "advanced004", source("advanced004", body="let int:unused = a / b\nreturn Independent(a, b)") +
         "  func Independent private (int:a, int:b) → int\n    return (int)((long)a / (long)b)\n",
         detail="Math successful supplying-path/output/contract coupling failed")
-    if [(item[0], item[1], item[3]) for item in controls] != [
-            (item[0], item[1], item[3]) for item in legacy_matrix()]:
-        raise RuntimeError("Canonical Math controls changed the original category/profile/expectation census.")
     return controls
 
 
@@ -331,12 +263,14 @@ class MathTests(unittest.TestCase):
             end = min(deadline or float("inf"), time.monotonic() + (declared_timeout or 120))
             environment = dict(os.environ, CALOR_COMPILER_ROOT=str(root.resolve()),
                                CALOR_LOGIC_TIMEOUT_SECONDS=str(min(120, end - time.monotonic())))
+            identity = f"Selected compiler: {root.resolve() / 'src/Calor.Compiler/bin' / environment.get('CALOR_COMPILER_CONFIGURATION', 'Debug') / 'net10.0/calor.dll'}"
             command = [str(HERE / "tasks/github-projects" / TASKS[profile][0] / "verify.sh"), str(workspace)]
             try:
                 output = ENGINE.run(command, HERE, end, env=environment)
                 passed = True
             except RuntimeError as error:
-                output = SHARED.classify(error, timeout_seconds=declared_timeout, commands=(command[0], "dotnet"))
+                output = SHARED.classify(ENGINE.ordered_failure(error, identity), timeout_seconds=declared_timeout,
+                                         commands=(command[0], "dotnet"))
                 if declared_timeout is None:
                     payload = output.removeprefix("Verifier command exited 1:\n")
                     while payload.startswith("Verification failed: Verifier command exited 1:\n"):
@@ -345,10 +279,9 @@ class MathTests(unittest.TestCase):
                     if not FINITE.match(payload):
                         raise RuntimeError("Math unknown finite diagnostic; not admission evidence:\n" + output) from error
                 passed = False
-            identity = f"Selected compiler: {root.resolve() / 'src/Calor.Compiler/bin' / environment.get('CALOR_COMPILER_CONFIGURATION', 'Debug') / 'net10.0/calor.dll'}"
             identities = [line for line in output.splitlines() if re.search(r"Selected\s+compiler\b", line, re.IGNORECASE)]
-            if identities and identities != [identity]:
-                raise RuntimeError("Math noncanonical or duplicated selected compiler identity.")
+            if identities != [identity] and (identities or text is not None and declared_timeout is None):
+                raise RuntimeError("Missing, noncanonical or duplicated math compiler identity.")
             self.assertEqual(passed, positive, output)
             if positive:
                 ENGINE.check_advanced_success(output, identity)
@@ -380,7 +313,7 @@ class MathTests(unittest.TestCase):
                         future.result()
                         print(f"current {profile} {category}: {'passed' if positive else 'finite rejected'}", flush=True)
         wanted = [108, 16, 92, 0, 0]
-        self.assertEqual([len(matrix()), sum(item[3] for item in matrix()), sum(not item[3] for item in matrix()), 0, 0], wanted)
+        self.assertEqual([len(controls), sum(item[3] for item in controls), sum(not item[3] for item in controls), 0, 0], wanted)
         self.assertEqual([after - prior for after, prior in zip(self.totals, before)], wanted)
         self.assertGreater(wanted[1], 0)
         self.assertGreater(wanted[2], 0)
@@ -460,21 +393,32 @@ def archived():
         for relative in ("src/Calor.Compiler/z3", "src/Calor.Compiler/runtimes"):
             shutil.copytree(ROOT / relative, old / relative)
         build(old, deadline)
+        relative = HERE.relative_to(ROOT)
+        files = [Path(__file__).name, "test-advanced-contract-verifiers.py", "test-contract-writing-verifiers.py",
+                 "lib/verify-logic.py", "fixtures/advanced-calor-project/MathUtils.calr"]
+        ENGINE.run(["git", "archive", "--format=tar", f"--output={archive}", INPUT_REVISION,
+                    *((relative / file).as_posix() for file in files)], ROOT, deadline)
+        with tarfile.open(archive) as stream:
+            stream.extractall(directory / "inputs", filter="data")
+        original = load("original_math_controls", directory / "inputs" / relative / files[0])
+        current_cases, old_cases = matrix(deadline), original.legacy_matrix()
+        if [(c, p, ok) for c, p, _, ok, _ in current_cases] != [(c, p, ok) for c, p, _, ok, _ in old_cases]:
+            raise RuntimeError("Math category/profile/verdict sequence differs from the original 108 controls.")
         test = MathTests()
         before = test.totals.copy()
         shared = {"missing-file", "missing-native-function", "comment-only", "duplicate-native", "private-signature",
                   "wide-signature", "wrong-output", "wrong-parameter-order", "wrong-owner", "raw-opaque",
                   "foreign-contracts", "declared-effect", "external-state", "missing-contracts", "vacuous-contracts"}
-        strict = [item for item in matrix() if item[0] not in shared or item[1] == "advanced001"]
-        if (len(strict) != 63 or {item[0] for item in strict} != {item[0] for item in matrix()}
+        strict = [item for item in current_cases if item[0] not in shared or item[1] == "advanced001"]
+        if (len(strict) != 63 or {item[0] for item in strict} != {item[0] for item in current_cases}
                 or sum(item[3] for item in strict) != 16):
             raise RuntimeError("Math compatibility lost a distinct positive variant or adversarial category.")
         for arm, root, historical in (("v0.29", old, True), ("current", ROOT, False)):
-            candidates = [item for item in (legacy_matrix() if historical else matrix())
+            candidates = [item for item in (old_cases if historical else current_cases)
                           if item[0] not in shared or item[1] == "advanced001"]
             def execute(item):
                 category, profile, text, positive, detail = item
-                adapted = SHARED.historical_syntax(text) if historical and text is not None else text
+                adapted = original.SHARED.historical_syntax(text) if historical and text is not None else text
                 test.verify(profile, adapted, positive, root=root, deadline=deadline, detail=detail)
                 return f"{arm} {profile} {category}: {'passed' if positive else 'finite rejected'}"
             with ThreadPoolExecutor(max_workers=2) as workers:

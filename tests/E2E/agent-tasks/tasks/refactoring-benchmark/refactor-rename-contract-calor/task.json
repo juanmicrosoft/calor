@@ -3,7 +3,7 @@
   "name": "Rename with contract references (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-rename-calor",
-  "prompt": "In Rename.calr, rename the parameter `num` in the `ValidatedOp` function (f002) to `value`. This parameter is referenced in multiple contracts. Update ALL occurrences:\n- Parameter declaration: \u00a7I{i32:num} -> \u00a7I{i32:value}\n- First precondition: \u00a7Q (>= num 0) -> \u00a7Q (>= value 0)\n- Second precondition: \u00a7Q (<= num max) -> \u00a7Q (<= value max)\n- Return expression: \u00a7R num -> \u00a7R value\n\nIMPORTANT: The function ID f002 must NOT change. The postcondition \u00a7S (<= result max) doesn't reference num, so it stays unchanged.",
+  "prompt": "In Rename.calr, rename num to value in ValidatedOp (f002). Update the signature, both input restrictions (value >= 0 and value <= max), and the returned parameter. Keep its identity and leave the postcondition result <= max unchanged.",
   "verification": {
     "compilation": {
       "mustSucceed": true

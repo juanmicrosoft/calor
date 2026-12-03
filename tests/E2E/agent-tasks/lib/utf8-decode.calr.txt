@@ -1,0 +1,28 @@
+  func Decode private (byte[]:bytes) → string
+    var string:text = ""
+    var int:i = 0
+    while i < bytes.Length
+      let int:first = (int)bytes[i]
+      set i i + 1
+      var int:scalar = first
+      var int:count = 0
+      if first >= 240
+        set scalar first % 8
+        set count 3
+      else if first >= 224
+        set scalar first % 16
+        set count 2
+      else if first >= 192
+        set scalar first % 32
+        set count 1
+      while count > 0
+        set scalar scalar * 64 + (int)bytes[i] % 64
+        set i i + 1
+        set count count - 1
+      if scalar > 65535
+        set scalar scalar - 65536
+        set text text + (char)(55296 + scalar / 1024)
+        set text text + (char)(56320 + scalar % 1024)
+      else
+        set text text + (char)scalar
+    return text
