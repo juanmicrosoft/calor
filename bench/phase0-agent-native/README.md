@@ -88,8 +88,9 @@ it does not inherit credentials, shell startup files, global tool PATH entries o
 checkout-specific build overrides. Build servers/shared compilation are disabled
 in that disposable home so no compiler server can escape its lifetime.
 
-**Platform assumption, not a decision:** macOS with `sandbox-exec` (Seatbelt) is
-the pre-decision implementation permitted by #1762. #1770 is unsigned. There is
+macOS with `sandbox-exec` (Seatbelt) is the implemented platform. The dated
+December 3 decision on #1770 selects it for Stage 1; that decision does not
+replace the required merged registration and execution prerequisites. There is
 **no Linux read-isolation mechanism**. Live runs on unsupported platforms exit 3
 before invoking a client unless `--no-isolation` is explicit. Null agents still
 run there, reporting `mode: "null-agent"` and an unexecuted canary, not a claim
@@ -136,7 +137,7 @@ outcome. This is not a complete syscall audit.
 `--no-isolation` explicitly retains the historical execution path and reports
 `mode: "off"` with a skipped scrub/canary. Historical PP-W controls require that
 flag; this work does not reactivate the collector. Frozen inputs and epoch
-records are unchanged. The pre-0.30 arm is not validated or authorised here.
+records are unchanged.
 The observer is trusted grading infrastructure for ordinary coding-task
 fixtures, not a hostile-code execution service: it executes the existing
 build/hidden-test protocol outside the client's process tree. It returns no test
@@ -149,6 +150,23 @@ Tasks; sandbox-specific cases skip off macOS):
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
 ```
+
+The v0.29.0 product (`d82f3ae95175ecd09581c6922701706be72b0ca9`) has a separate
+product-backed control. Supply a built checkout in `CALOR_P0_ARM_A_ROOT`:
+
+```bash
+CALOR_P0_ARM_A_ROOT=/path/to/built-v0.29.0 \
+  python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
+```
+
+It checks the selected product's strict canary and an isolated `N1-003-csv-row`
+null run using the original syntax, with all 20 hidden tests passing. Explicit
+`--calor-dll` must belong to `--arm-repo-root` and match its Tasks compiler;
+without the override, isolated runs discover the CLI in that selected root, not
+the harness checkout. The staged targets and assemblies retain their selected
+product hashes. Both checkouts remain forbidden and are included in path
+scrubbing. This is implementation compatibility evidence only, not the
+registered multi-pair preflight or evidence of agent performance.
 
 ### Opt-in initialized workspace (unregistered plumbing)
 
@@ -361,8 +379,8 @@ that arm's `run-pair.sh` options:
 
 - `label` (unique, `[A-Za-z0-9][A-Za-z0-9._+-]*`) and `arm` (`calor` or `csharp`)
   are required. The optional keys are `armLabel`, `exemplar`, `armRepoRoot`,
-  `calorDll`, `syntax` (`0.30`) and `initializedWorkspace` (a boolean; only for a
-  `calor` entry without `armLabel`). Any other key is refused.
+  `calorDll`, `agentConfigDir`, `syntax` (`0.30`) and `initializedWorkspace`
+  (a boolean; only for a `calor` entry without `armLabel`). Any other key is refused.
 - Runs are interleaved: for each pair and each run *k*, every entry runs once, in
   list order, with `--runs 1 --run-offset k-1`, into
   `epochs/<id>/arms/<label>/<pair>/run-<k>/`. Model drift or machine load therefore
@@ -374,6 +392,10 @@ that arm's `run-pair.sh` options:
 - The list must be valid. `--arms` or `--syntax` given with a list, a missing
   exemplar file, `--runs` below 1 or an existing epoch directory all exit 2
   before any run.
+- `agentConfigDir` forwards `--agent-config-dir` for that entry only. It must
+  name an existing dedicated directory; the pair runner retains its isolation
+  checks. Pins record the path, never credential/configuration contents or their
+  hashes. Omitting it keeps the clean disposable home, not the operator's login.
 - Every entry that selects a syntax is preflighted for every pair: a pair
   without 0.30 inputs (for example `W-001`) exits 3, naming each refused pair and
   arm, before the epoch directory is created. The same preflight covers
@@ -385,6 +407,51 @@ product-free tests; `pins.json` records them when set.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
+```
+
+### Stage-1 cost-stop controls (live admission blocked)
+
+`run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
+Stage-1 **API-price-equivalent telemetry** limits. These numbers do not establish
+actual charges, grant permission to run, or enable any paid-usage fallback.
+Configure the complete registered pair/arm set explicitly.
+
+**This is not a live-ready Stage-1 launcher.** Guarded mode refuses non-null
+runs with exit 3 before invoking a client or creating an epoch, even with a
+test runner override. Subscription-only billing and credits-OFF admission are
+not implemented; neither authentication status, a subscription label nor cost
+telemetry establishes that admission. Only `--null-agent` controls are enabled.
+Provider-free tests override the runner with a local stub that supplies synthetic
+archived estimates. An ordinary null run has no estimate and must stop rather
+than fabricate zero. Forwarding `agentConfigDir` does not bypass this gate or
+attest authentication.
+
+The guarded driver runs round-first: every cell completes run 1, then every cell
+completes run 2, before any run 3. After exactly two valid runs per cell, it projects
+the configured total as `sum(first two estimates per cell) * runsPerCell / 2`.
+A projection above $800 stops before the next invocation. Independently, a
+completed run estimate above $20 stops, and cumulative estimates at or above
+$720 (90% of $800) stop while cells remain incomplete. Equality at $20 or at an
+$800 projection does not trigger those strict limits.
+
+Each estimate must be a finite, nonnegative JSON number in that run's archived
+`agent.json.total_cost_usd`. Missing, malformed, duplicate or invalid cost fields
+stop with exit 4; there is no zero fallback. Invalid runs and runner failures
+also stop. Guarded invocations use `run-pair.sh --no-invalid-retries` so an
+automatic replacement cannot discard an attempt's estimate or run before the
+guard inspects it. Ordinary invocations retain their existing retry behavior.
+
+`cost-guard.json` records estimates, the two-run projection and any stop reason.
+Incomplete cost totals are null. A stopped epoch keeps `pins.pending.json` and
+does not publish completed pins or a rollup. No automatic resume or top-up is
+implemented. Without the flag, scheduling and cost handling remain unchanged.
+These are between-run stops, not an in-flight limit or a check of the client's
+billing mode. Null-agent envelopes have no cost estimate, so they cannot prove
+these gates by substituting zero; provider-free tests use explicit synthetic
+archived estimates and are control evidence only.
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_epoch_cost_guard.py -v
 ```
 
 ### Per-run capture (v0.16 W1 — roadmap §3.1, gate 8, #1094)

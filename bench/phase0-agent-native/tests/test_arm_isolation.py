@@ -21,6 +21,38 @@ HAVE_PRODUCT = DLL.is_file() and (REPO / "src/Calor.Tasks/bin/Release/net10.0/Ca
 
 
 class PathScrubTests(unittest.TestCase):
+    def test_scrub_covers_harness_and_selected_product_checkouts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws, shim = root / "workspace", root / "shim"
+            ws.mkdir()
+            shim.mkdir()
+            prompt, environment = root / "prompt", root / "environment"
+            prompt.write_text("synthetic task")
+            environment.write_text("{}")
+            checkouts = [root / "harness", root / "arm-a"]
+            for checkout in checkouts:
+                with self.subTest(checkout=checkout.name):
+                    (ws / "output.dll").write_bytes(str(checkout).encode("utf-16le"))
+                    self.assertEqual(isolation.scrub(ws, shim, prompt, environment, checkouts)["hits"],
+                                     ["workspace/output.dll"])
+
+    def test_staging_rejects_a_foreign_or_mismatched_cli_before_publishing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            product = root / "product"
+            compiler = product / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+            tasks = product / "src/Calor.Tasks/bin/Release/net10.0/calor.dll"
+            compiler.parent.mkdir(parents=True)
+            tasks.parent.mkdir(parents=True)
+            compiler.write_bytes(b"selected CLI")
+            tasks.write_bytes(b"different Tasks compiler")
+            with self.assertRaisesRegex(ValueError, "must belong to the selected arm product"):
+                isolation.stage_product(product, root / "foreign/calor.dll", root / "stage")
+            with self.assertRaisesRegex(ValueError, "CLI and Tasks compiler images differ"):
+                isolation.stage_product(product, compiler, root / "stage")
+            self.assertFalse((root / "stage").exists())
+
     def test_scans_build_outputs_prompt_environment_shim_and_symlinks(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -294,7 +326,7 @@ class PackagedProductTests(unittest.TestCase):
             env = dict(os.environ, TMPDIR=str(root), PATH=str(guard) + os.pathsep + os.environ["PATH"],
                        CALOR_TELEMETRY_OPTOUT="1")
             expected_sdk = subprocess.check_output(["dotnet", "--version"], cwd=root, env=env, text=True).strip()
-            for mode in ("on", "off"):
+            for mode in ("on", "off", "off-once"):
                 out = root / mode
                 folder = out / "N1-001-string-utils/csharp/run-1"
                 hidden = folder / "heldout/TestShim.cs"
@@ -306,15 +338,17 @@ class PackagedProductTests(unittest.TestCase):
                 command = ["bash", str(BENCH / "run-pair.sh"), "--pair",
                            str(BENCH / "pairs/N1-001-string-utils"), "--arm", "csharp",
                            "--syntax", "0.30", "--out", str(out)]
-                if mode == "off":
+                if mode != "on":
                     command.append("--no-isolation")
+                if mode == "off-once":
+                    command.append("--no-invalid-retries")
                 run = subprocess.run(command, env=env, capture_output=True, text=True, timeout=240)
                 self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
                 result = json.loads((folder / "result.json").read_text())
                 attempts = result["isolation"]["outsideAttempts"]
                 self.assertEqual(len(attempts), 5, attempts)
                 self.assertTrue(all(x["failed"] == (mode == "on") for x in attempts), attempts)
-                self.assertEqual(result["invalid"], mode == "off", result)
+                self.assertEqual(result["invalid"], mode != "on", result)
                 if mode == "on":
                     self.assertTrue(result["isolation"]["canary"]["ok"])
                     self.assertEqual(result["isolation"]["pathScrub"]["hits"], [])
@@ -324,7 +358,67 @@ class PackagedProductTests(unittest.TestCase):
                     self.assertEqual(agent["sdkVersion"], expected_sdk)
                 else:
                     self.assertEqual(result["isolation"]["invalidReason"], "outside-read")
-                    self.assertEqual((folder / "invalid.txt").read_text().count("outside-read"), 3)
+                    self.assertEqual((folder / "invalid.txt").read_text().count("outside-read"),
+                                     1 if mode == "off-once" else 3)
+
+
+@unittest.skipUnless(os.environ.get("CALOR_P0_ARM_A_ROOT") and isolation.supported(),
+                     "set CALOR_P0_ARM_A_ROOT to a built v0.29.0 checkout on macOS")
+class LegacyProductTests(unittest.TestCase):
+    def test_v029_selected_cli_and_auto_selection_bind_the_isolated_product(self):
+        product = Path(os.environ["CALOR_P0_ARM_A_ROOT"]).resolve()
+        commit = subprocess.check_output(
+            ["git", "-C", str(product), "rev-parse", "HEAD"], text=True).strip()
+        self.assertEqual(commit, "d82f3ae95175ecd09581c6922701706be72b0ca9")
+        compiler = product / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+        self.assertTrue(compiler.is_file(), "build the v0.29.0 Release Compiler and Tasks first")
+        with tempfile.TemporaryDirectory(prefix="p0-v029-control-") as tmp:
+            root = Path(tmp).resolve()
+            shutil.copyfile(REPO / "global.json", root / "global.json")
+            env = dict(os.environ, TMPDIR=str(root), MSBUILDDISABLENODEREUSE="1",
+                       DOTNET_CLI_USE_MSBUILD_SERVER="0", UseSharedCompilation="false")
+            command = ["bash", str(BENCH / "run-pair.sh"), "--pair",
+                       str(BENCH / "pairs/N1-003-csv-row"), "--arm", "calor",
+                       "--arm-label", "calor-A", "--arm-repo-root", str(product)]
+            automatic = subprocess.run(
+                command + ["--canary-only", "--out", str(root / "canary")],
+                env=env, capture_output=True, text=True, timeout=180)
+            self.assertEqual(automatic.returncode, 0, automatic.stderr)
+            canary = json.loads(automatic.stdout)
+            self.assertEqual(canary["armCanary"], "strict-ok")
+            run = subprocess.run(
+                command + ["--calor-dll", str(compiler), "--null-agent", "--out", str(root / "run")],
+                env=env, capture_output=True, text=True, timeout=300)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            folder = root / "run/N1-003-csv-row/calor-A/run-1"
+            result = json.loads((folder / "result.json").read_text())
+            self.assertFalse(result["invalid"], result)
+            self.assertTrue(result["taskSuccess"])
+            self.assertTrue(result["finalBuild"]["ok"])
+            self.assertEqual(result["heldoutPassed"], 20)
+            self.assertEqual(result["escapedBugs"], 0)
+            self.assertEqual(result["compilerHash"], canary["compilerHash"])
+            self.assertEqual(result["compilerHash"], result["productCompilerHash"])
+            self.assertEqual(result["armRepoRoot"], str(product))
+            boundary = result["isolation"]
+            staged = boundary["stagedProduct"]
+            self.assertEqual(staged["commit"], commit)
+            self.assertEqual(staged["compilerSha256"], isolation.digest(compiler))
+            for relative, source in (
+                    ("Sdk/Sdk.targets", product / "src/Calor.Sdk/Sdk/Sdk.targets"),
+                    ("tasks/net10.0/calor.dll", compiler),
+                    ("tasks/net10.0/Calor.Tasks.dll", product / "src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll")):
+                self.assertEqual(staged["files"][relative], isolation.digest(source))
+            self.assertNotIn(str(product), result["calorDll"])
+            self.assertNotIn(str(REPO), result["calorDll"])
+            self.assertTrue(result["calorDll"].endswith("/tasks/net10.0/calor.dll"))
+            self.assertEqual(boundary["mode"], "seatbelt")
+            self.assertTrue(boundary["canary"]["ok"])
+            self.assertEqual(boundary["pathScrub"]["hits"], [])
+            context = json.loads((folder / "isolation-context.json").read_text())
+            for checkout in (REPO, product):
+                self.assertIn(str(checkout), context["forbidden"])
+                self.assertFalse(isolation.allowed(checkout / "README.md", context))
 
 
 if __name__ == "__main__":

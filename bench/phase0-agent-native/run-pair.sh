@@ -234,6 +234,7 @@ while [[ $# -gt 0 ]]; do
         --out) OUT_DIR="$2"; shift 2 ;;
         --null-agent) NULL_AGENT=1; shift ;;
         --no-isolation) ISOLATION=0; shift ;;
+        --no-invalid-retries) MAX_INVALID_RETRIES=0; shift ;;
         --agent-config-dir) AGENT_CONFIG_DIR="$2"; shift 2 ;;
         --initialized-workspace)
             [[ $INITIALIZED_WORKSPACE -eq 0 ]] || { echo "Duplicate --initialized-workspace" >&2; exit 2; }
@@ -497,7 +498,7 @@ if [[ -n "$CALOR_DLL_OVERRIDE" ]]; then
 else
     for cli_cfg in Release Debug; do
         cli_root="$REPO_ROOT"
-        [[ $INITIALIZED_WORKSPACE -eq 0 && -z "$ARM_CANARY_FILE" ]] || cli_root="$ARM_REPO_ROOT"
+        [[ $ISOLATION -eq 0 && $INITIALIZED_WORKSPACE -eq 0 && -z "$ARM_CANARY_FILE" ]] || cli_root="$ARM_REPO_ROOT"
         if [[ -f "$cli_root/src/Calor.Compiler/bin/$cli_cfg/net10.0/calor.dll" ]]; then
             CALOR_CLI_DLL="$cli_root/src/Calor.Compiler/bin/$cli_cfg/net10.0/calor.dll"
             break
@@ -1339,7 +1340,7 @@ check_isolation() {
         --argjson staged "$STAGED_PRODUCT_JSON" --argjson scrub "$scrub" --arg reason "$reason" \
         --argjson canary "$ISOLATION_CANARY_JSON" --argjson attempts "$attempts" --argjson denials "$denials" \
         '{mode:$mode,platform:$platform,stagedProduct:$staged,pathScrub:$scrub,
-          platformDecision:"macOS is a pre-decision assumption; #1770 is unsigned",
+          platformDecision:"macOS implementation; run registration and authorisation are external",
           canary:$canary,outsideAttempts:$attempts,sandboxDenials:$denials,
           deniedAttempts:([$attempts[] | select(.failed==true)] | length),
           invalidReason:(if $reason=="" then null else $reason end)}')"
