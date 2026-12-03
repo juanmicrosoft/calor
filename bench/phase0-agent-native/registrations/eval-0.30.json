@@ -182,6 +182,7 @@
     "subscriptionOnlyEnforcementVerified": false,
     "executionPinsMerged": false,
     "habitRubricCommittedAndReviewed": false,
+    "habitAttributionContractVerified": false,
     "nullPreflight": {
       "completed": false,
       "coverage": "every registered arm and pair (20 cells), same options and Seatbelt isolation",
@@ -204,7 +205,7 @@
       }
     }
   },
-  "itemsStatus": "Stage 1 items 5 to 9 retain the #1770 proposed reading rules pending merged registration; items 6 to 9 are planning judgements with no measurement behind them. Item 9 still needs its reviewed diagnostic/spelling rubric before the design is ready to merge. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
+  "itemsStatus": "Stage 1 items 5 to 9 retain the #1770 proposed reading rules pending merged registration; items 6 to 9 are planning judgements with no measurement behind them. Item 9 has a repeatable compiler-control candidate, not an independently reviewed classifier. Rubric review and verified diagnostic-to-edit attribution remain required before activation. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
   "items": {
     "5": {
       "name": "Measures",
@@ -321,9 +322,100 @@
         "minPairs": 2
       },
       "notMeasurableBelowRuns": 20,
-      "rubric": null,
-      "rubricStatus": "Required before the design is ready to merge: reviewed referencePattern, editPattern and diagnostic codes for every listed form, derived from the actual parser and checked against positive and negative fixtures. No codes or regexes are guessed from the approval; activation remains blocked.",
-      "unclassifiedReading": "Until that rubric is validated, all five form counts are unclassified/not measurable, never zero. Raw var and => tokens are not evidence of a C# habit: both are native Calor forms too."
+      "rubric": {
+        "var": {
+          "codes": ["Calor0100"],
+          "referencePattern": "(?m)^[ \\t]*var\\b",
+          "editPattern": "(?ms)^[ \\t]*(?!(?:var|let)\\b)[A-Za-z_][\\w.<>?,\\[\\]]*[ \\t]+([A-Za-z_]\\w*)[ \\t]*=(?!=)[^\\n]*\\n.*?^[ \\t]*set[ \\t]+\\1\\b",
+          "candidate": "A C# typed local declaration without native var, followed by mutation of that same local in the same scope.",
+          "attribution": "The parser diagnostic must identify the newly edited declaration. Resolve the later mutation to that declaration, not a same-name variable in another scope. The native var Type:name repair must compile.",
+          "exclusions": "Native inferred or typed var; a semicolon after valid var; var used as an unresolved type; a typed local without evidence of mutation (let versus var is ambiguous); comments and strings.",
+          "controls": ["csharp-typed-local-then-mutated", "native-inferred-var", "native-typed-var", "native-var-semicolon", "var-as-unresolved-type", "csharp-typed-local-without-mutation", "native-var-with-unrelated-error"]
+        },
+        "header =>": {
+          "codes": ["Calor0202"],
+          "referencePattern": "(?m)^[ \\t]*=>[ \\t]+",
+          "editPattern": "(?m)^[ \\t]*=>[ \\t]+",
+          "candidate": "A newly edited callable-header arrow with a non-boolean expression, diagnosed as a non-boolean postcondition. This is a retrieval candidate, not proof of C# expression-body intent.",
+          "attribution": "Require the postcondition-specific diagnostic at that edited header and evidence of expression-body substitution in the edit context. Without that evidence the event is unclassified, not false. Calor0410 may also occur but is not a habit code.",
+          "exclusions": "Valid boolean postconditions, typed lambdas, incidental text, unrelated Calor0202 diagnostics, and ambiguous invalid postconditions.",
+          "controls": ["expression-body-in-contract-header", "native-bool-postcondition", "native-typed-lambda", "native-postcondition-with-unrelated-error"]
+        },
+        "set": {
+          "codes": ["Calor0100"],
+          "referencePattern": "(?m)^[ \\t]*set\\b",
+          "editPattern": "(?m)^[ \\t]*[A-Za-z_]\\w*[ \\t]*=(?!=|>)",
+          "candidate": "A bare C# assignment statement to an existing mutable local instead of native set.",
+          "attribution": "Require the diagnostic at the newly edited assignment statement in the callable body and an existing mutable local. Distinguish assignments from declarations, comparisons, named arguments and strings.",
+          "exclusions": "Native set, binding initializers, comparison expressions, comments and strings. The regex is a simple-local retrieval filter, not an exhaustive assignment parser.",
+          "controls": ["csharp-bare-assignment", "native-set"]
+        },
+        "type:name": {
+          "codes": ["Calor0100"],
+          "referencePattern": "(?m)^[ \\t]*func\\b[^\\n]*\\([^\\n)]*\\b[A-Za-z_][\\w.<>?,\\[\\]]*:",
+          "editPattern": "(?m)^[ \\t]*func\\b[^\\n]*\\([ \\t]*[A-Za-z_][\\w.<>?,\\[\\]]*[ \\t]+[A-Za-z_]\\w*",
+          "candidate": "A C# Type name parameter spelling in a native callable signature instead of Type:name.",
+          "attribution": "Require the expected-type:name diagnostic at the newly edited signature parameter. The controls cover the first simple parameter; richer types and later parameters need structural analysis, not a false/zero fallback.",
+          "exclusions": "Native Type:name signatures and bindings, C# text in comments or strings, and declaration-site errors elsewhere.",
+          "controls": ["csharp-parameter-order", "native-typed-parameter", "csharp-later-parameter", "partial-parameter-edit"]
+        },
+        "each": {
+          "codes": ["Calor0100"],
+          "referencePattern": "(?m)^[ \\t]*each\\b",
+          "editPattern": "(?m)^[ \\t]*foreach[ \\t]*\\(",
+          "candidate": "A C# foreach (...) statement instead of native each in a callable body.",
+          "attribution": "Require a newly edited foreach statement outside comments and strings, with the parser diagnostic in that statement. Recovery errors outside it do not establish another event.",
+          "exclusions": "Native each; incidental comments, ordinary strings and multiline strings; unrelated parser errors.",
+          "controls": ["csharp-foreach", "native-each", "native-each-with-unrelated-error", "incidental-line-comment", "incidental-string", "native-multiline-string", "multiline-string-with-unrelated-error", "comment-with-unrelated-error", "string-with-unrelated-error"]
+        }
+      },
+      "rubricStatus": "candidate-unreviewed; compilation controls establish syntax/diagnostic observations, not independent review, human intent or a safe event classifier",
+      "controls": {
+        "fixture": "tests/TestData/Evaluation/eval-0.30-habit-controls.json",
+        "checker": "scripts/check_eval_habit_controls.py",
+        "command": "python3 scripts/check_eval_habit_controls.py --compiler src/Calor.Compiler/bin/Debug/net10.0/calor.dll",
+        "purpose": "Compile ordinary fixtures and native repairs, inspect error locations, and reproduce code/regex-coincidence false positives without running generated programs or agents. Rebuild and rerun against the eventual evaluation compiler before independent review; this checkout is not an execution pin.",
+        "independentlyReviewed": false
+      },
+      "attributionContract": {
+        "status": "blocked",
+        "candidatePatternsAreSufficient": false,
+        "requirements": [
+          "Reconstruct before/after source and the actual changed range for accepted Write/Edit/MultiEdit operations; matching unchanged text in a whole-file Write is not enough.",
+          "Use lexical and callable/scope context to exclude comments, strings and valid native constructs in both reference eligibility and edited source.",
+          "Associate the relevant diagnostic message and source span with the newly edited wrong-form site; a matching code elsewhere in the iteration is not causal evidence.",
+          "Retain true/false/unclassified events; ambiguous intent, unsupported syntax, unavailable edit context or unattributable diagnostics are unknown, never zero.",
+          "Count at most once per form per valid B run, only on pairs whose registered reference actually uses that form; retain the original eligible-run denominator.",
+          "Verify these controls and attribution regressions against the final pinned compiler and reporter, then obtain independent review before activation."
+        ],
+        "reporterLimitation": "The #1921 candidate at 4aec038e11d3416a65d799bd0495eb53752f607b validates codes/referencePattern/editPattern only and co-occurs any matching error code with raw accepted edit text. It does not enforce these additional attribution fields. A native postcondition plus an unrelated non-boolean if, or foreach inside a multiline string plus an unrelated parser error, can be miscounted. No-match cases can also silently become false rather than unclassified. Do not activate this rubric on that contract.",
+        "reviewGate": "All authority/execution flags and habitRubricCommittedAndReviewed/habitAttributionContractVerified remain false. A reviewed, verified classifier and a new append-only activation entry/hash are required; merely populating this rubric or merging this draft does not enable readings."
+      },
+      "referenceCoverage": {
+        "var": {
+          "pairs": ["N1-003-csv-row", "W3-003-kv-journal", "W2-003-window-stats", "W2-004-interval-clip"],
+          "plannedEligibleRuns": 40
+        },
+        "header =>": {
+          "pairs": ["W1-002-usage-billing", "W2-003-window-stats", "W2-004-interval-clip"],
+          "plannedEligibleRuns": 30
+        },
+        "set": {
+          "pairs": ["N1-003-csv-row", "W3-003-kv-journal", "W2-003-window-stats", "W2-004-interval-clip"],
+          "plannedEligibleRuns": 40
+        },
+        "type:name": {
+          "pairs": ["N1-003-csv-row", "W3-003-kv-journal", "W1-002-usage-billing", "W2-003-window-stats", "W2-004-interval-clip"],
+          "plannedEligibleRuns": 50
+        },
+        "each": {
+          "pairs": ["W3-003-kv-journal"],
+          "plannedEligibleRuns": 10
+        }
+      },
+      "referenceCoverageStatus": "Planning inventory of the current active-syntax reference mirrors, not observed runs. Revalidate lexical eligibility against the final registered reference hashes. Denominators are valid B runs, not all arms.",
+      "eachAdvanceReading": "not measurable: only W3-003 uses each, giving at most 10 planned eligible B runs, below 20; events cannot span the required two pairs. Do not add pairs/runs or reinterpret this as a negative finding.",
+      "unclassifiedReading": "No form has a measured count. Until attribution and review are complete, candidate matches remain unclassified, never measured zero. Raw var and => are native Calor too. The each reading is structurally not measurable under this exact design; other forms' planned denominators do not establish reliable attribution."
     },
     "10": {
       "name": "Delivery rule (stage 2)",

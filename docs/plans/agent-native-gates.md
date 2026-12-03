@@ -359,11 +359,11 @@ supersedes the 2026-12-01 D/no-run decision for this scope only. The new dated
 
 **Machine-readable copy and precedence.**
 `bench/phase0-agent-native/registrations/eval-0.30.json`, schema `calor-eval-registration/1`,
-whole-file SHA-256 **`d116b51f8f5f9dabcc83588f563a1515d31d5131ac846b9b674b6caec1b4f5e5`**
+whole-file SHA-256 **`eed257807df14e7c85594b775e535f45fc3726c763903e5ee632bb94f65667d7`**
 (UTF-8 file bytes including the final newline). This entry governs if the copy differs.
 The hash covers the design, billing controls and all items 5 to 11, including the explicitly
 inactive Stage 2 rules. No other registry or earlier epoch is amended. A later change to
-the copy, including activation flags or a completed rubric, requires a new dated entry
+the copy, including activation flags or a reviewed rubric, requires a new dated entry
 citing its new hash; do not edit this entry after it merges.
 
 **Items 1 to 4: arms, pairs, count and pins.** The 20 cells are the Cartesian product of:
@@ -418,16 +418,34 @@ Not measurable and held retain the dependent work's hold, not a drop or a zero b
 Item 9 concerns a failed B iteration that wrote a C# spelling instead of `var`, header
 `=>`, `set`, `type:name`, or `each`. A spelling change becomes admissible at events in at
 least 20% and five valid B runs, on at least two pairs whose references use the form;
-fewer than 20 eligible runs reads not measurable. **The reviewed reference/edit patterns
-and diagnostic-code rubric for these five forms remain missing. This draft is not ready
-to merge as a complete design until that rubric is committed and reviewed.** Do not
-invent or infer it from the maintainer's approval, or confuse it with the compiler's
-separate wrong-form diagnostic class. Until validated, all five form counts remain
-unclassified/not measurable, never zero. Raw `var` and `=>` tokens are native Calor too,
-not habit events by themselves. Derive the eventual rubric's diagnostics from the actual
-parser and check positive and negative fixtures before activation.
-Items 6 to 9 are planning judgements with no
-measurement behind them. No threshold reading is currently in force.
+fewer than 20 eligible runs reads not measurable. **The registration now contains an
+unreviewed candidate for all five forms, with ordinary compiler-control fixtures, not a
+validated event classifier.** `scripts/check_eval_habit_controls.py` compiles the 26 inputs
+in `tests/TestData/Evaluation/eval-0.30-habit-controls.json` and their native repairs without
+executing generated programs or agents. Candidate codes are `Calor0100` for wrong local,
+assignment, parameter and loop syntax, and header-specific `Calor0202` for a non-boolean
+postcondition. Codes alone are not evidence. Raw `var` and `=>` are native Calor too;
+an invalid postcondition's expression-body intent remains unclassified without edit
+context, as does a typed local without evidence distinguishing mutable `var` from `let`.
+
+The current active-syntax reference inventory gives planned eligible B-run denominators
+of **40 (`var`), 30 (header `=>`), 40 (`set`), 50 (`type:name`), 10 (`each`)**.
+These are not observed runs and must be revalidated against final reference hashes.
+Only `W3-003-kv-journal` uses `each`: it cannot meet the 20-run or two-pair rule in this
+design, so its advance reading is **not measurable**, never zero or a negative finding.
+
+**Attribution remains blocked.** #1921's candidate reporter at
+`4aec038e11d3416a65d799bd0495eb53752f607b` only co-occurs codes and raw-edit regex matches,
+ignoring the registration's additional context/attribution requirements. The controls
+include a valid postcondition plus an unrelated `Calor0202`, and a `foreach` line inside
+a multiline string plus an unrelated `Calor0100`; neither is a habit event. Partial edits
+and later parameters also expose retrieval misses that must not become false/zero events.
+Require reconstructed source/changed ranges, lexical and scope context, diagnostic
+message/span attribution, and tri-state uncertainty before enabling the rubric.
+Independent review is not claimed. `habitRubricCommittedAndReviewed` and
+`habitAttributionContractVerified` remain false; no form has a measured count.
+Items 6 to 9 are planning judgements with no measurement behind them.
+No threshold reading is currently in force.
 
 **Items 10 to 13: exclusions and limits.** Stage 2 is not run: delivery and MCP rules
 (items 10/11) are not adopted and read **not measured, default unchanged**. Their values
@@ -468,7 +486,8 @@ false`, `thresholdsInForce: false` and `executionAllowed: false`; the reporter t
 must not take threshold readings from it. **A-1.13.1 is the required dated activation
 entry:** record the merged prerequisites, exact execution pins and preflight evidence,
 and cite the new registration hash that explicitly activates `inForce` and
-`thresholdsInForce` after the reviewed rubric is complete, before any live run.
+`thresholdsInForce` after the rubric is independently reviewed and its attribution
+contract is verified against the final pinned compiler/reporter, before any live run.
 Merging this draft alone never silently activates the file. The #1901 roadmap must
 select B; approval does not substitute for publishing Stage 1 results.
 
