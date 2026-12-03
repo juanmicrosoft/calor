@@ -73,7 +73,7 @@
         "binding": "--arm-repo-root and --calor-dll from the same pinned checkout; primer via --exemplar"
       },
       {
-        "label": "B'",
+        "label": "B-prime",
         "displayName": "B′",
         "language": "calor",
         "compiler": "the pinned 0.30 evaluation commit",
@@ -83,12 +83,13 @@
       {
         "label": "B",
         "language": "calor",
-        "compiler": "the same pinned 0.30 evaluation commit as B'",
+        "compiler": "the same pinned 0.30 evaluation commit as B-prime",
         "primer": "shipped 0.30 primer",
-        "starters": "translated 0.30 starters, identical to arm B'"
+        "starters": "translated 0.30 starters, identical to arm B-prime"
       },
       {
-        "label": "C#",
+        "label": "csharp",
+        "displayName": "C#",
         "language": "csharp",
         "primer": "none",
         "starters": "C# starters for the same tasks"
@@ -215,7 +216,7 @@
         "output tokens",
         "num_turns"
       ],
-      "ratioTo": "C# arm",
+      "ratioTo": "csharp",
       "pooling": {
         "statistic": "median of per-pair ratios",
         "pools": [
@@ -238,7 +239,7 @@
     "6": {
       "name": "Close rule",
       "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
-      "comparison": "arm B / C#",
+      "comparison": "B / csharp",
       "pool": "two penalised pairs",
       "thresholds": {
         "iterationsToGreen": 1.3,
@@ -255,8 +256,8 @@
       "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
       "comparisons": [
         "B / A",
-        "B' / A",
-        "B / B'"
+        "B-prime / A",
+        "B / B-prime"
       ],
       "measures": [
         "iterationsToGreen",

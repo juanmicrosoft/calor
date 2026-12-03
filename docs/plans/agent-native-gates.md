@@ -359,7 +359,7 @@ supersedes the 2026-12-01 D/no-run decision for this scope only. The new dated
 
 **Machine-readable copy and precedence.**
 `bench/phase0-agent-native/registrations/eval-0.30.json`, schema `calor-eval-registration/1`,
-whole-file SHA-256 **`8587c0a2b299e954a1ad3f298587c127af2f41c697d031e64e86894447c73588`**
+whole-file SHA-256 **`d116b51f8f5f9dabcc83588f563a1515d31d5131ac846b9b674b6caec1b4f5e5`**
 (UTF-8 file bytes including the final newline). This entry governs if the copy differs.
 The hash covers the design, billing controls and all items 5 to 11, including the explicitly
 inactive Stage 2 rules. No other registry or earlier epoch is amended. A later change to
@@ -371,10 +371,13 @@ citing its new hash; do not edit this entry after it merges.
 - **A:** `v0.29.0`, commit `d82f3ae95175ecd09581c6922701706be72b0ca9`, with its release
   primer and original pre-0.30 starters. `--arm-repo-root` and `--calor-dll` must name
   the same pinned checkout; `--exemplar` supplies that primer.
-- **B′** (machine label `B'`): the pinned 0.30 evaluation compiler, A's primer mechanically
+- **B′** (machine label `B-prime`): the pinned 0.30 evaluation compiler, A's primer mechanically
   translated to 0.30, and the translated starters.
 - **B:** the same 0.30 compiler and starters as B′, with the shipped 0.30 primer.
-- **C#:** concurrent C# comparator, no primer, C# starters for the same tasks.
+- **C#** (machine label `csharp`): concurrent C# comparator, no primer, C# starters for the same tasks.
+
+Use `A`, `B-prime`, `B`, `csharp` in arm lists, epoch paths and report references;
+B′ and C# remain display names, not executable labels.
 
 The five pairs are `N1-003-csv-row`, `W3-003-kv-journal`, `W1-002-usage-billing`,
 `W2-003-window-stats`, and `W2-004-interval-clip`; the first two form the penalised pool.
@@ -398,9 +401,9 @@ Intervals are 90% percentile bootstrap intervals over runs within each pair/arm,
 resamples, with the seed recorded at report time. Costs are API-price-equivalent telemetry,
 not actual subscription charges. These are not the section 6.1 proof-point gates.
 
-Item 6 compares B/C# over the penalised pool: iterations margin 1.3, cost margin 1.5.
+Item 6 compares machine labels `B / csharp` over the penalised pool: iterations margin 1.3, cost margin 1.5.
 Both upper bounds below their margins reads closed; either lower bound above its margin
-reads open; otherwise not resolved. Item 7 compares B/A, B′/A and B/B′, per pair and
+reads open; otherwise not resolved. Item 7 compares `B / A`, `B-prime / A` and `B / B-prime`, per pair and
 pooled, for iterations and cost: lower bound above 1.0 is regression, upper bound below
 1.0 is improvement, otherwise no difference resolved. None of those before/after
 readings holds the release.
