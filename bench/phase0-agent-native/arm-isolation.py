@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Ordinary pair-runner isolation. No provider, registration or spending policy."""
+"""Ordinary pair isolation and attested subscription-client admission."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import functools
 import hashlib
 import http.server
@@ -12,6 +14,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -297,7 +300,7 @@ def policy(context):
     return "\n".join(rules) + "\n"
 
 
-def prepare(workspace, output, product, roots, client=None, config=None, isolated=True):
+def prepare(workspace, output, product, roots, client=None, config=None, isolated=True, deny_roots=()):
     ws, out = Path(workspace).resolve(), Path(output).resolve()
     roots = [str(Path(p).resolve()) for p in roots]
     if isolated and (checkout_ancestor(ws) or (product and checkout_ancestor(product))
@@ -332,7 +335,8 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
         # selector, without making that external selector readable to the agent.
         (ws / "global.json").write_text(json.dumps({
             "sdk": {"version": sdk, "rollForward": "disable"}}), encoding="utf-8")
-    forbidden = [*roots, str(out), str((Path.home() / ".dotnet/tools").resolve())]
+    forbidden = [*roots, str(out), str((Path.home() / ".dotnet/tools").resolve()),
+                 *(str(Path(root).resolve()) for root in deny_roots)]
     context = {
         "workspace": str(ws), "trees": sorted(set(trees)), "files": sorted(set(files)),
         "forbidden": forbidden, "logTag": "p0-isolation-" + uuid.uuid4().hex,
@@ -360,20 +364,272 @@ def terminate_group(process):
     process.wait(timeout=5)
 
 
-def launch(environment, output, argv):
+STAGE1_MODEL = "claude-opus-5-5"
+TOKEN_FD_ENV = "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"
+
+
+def strict_json(text):
+    def unique(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError("duplicate JSON field")
+            result[key] = value
+        return result
+    return json.loads(text, object_pairs_hook=unique)
+
+
+def valid_client_version(version):
+    return isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+(?: \([A-Za-z0-9 ._-]+\))?", version)
+
+
+def subscription_environment(env, context):
+    forbidden_prefixes = ("ANTHROPIC_", "CLAUDE_CODE_USE_", "AWS_", "GOOGLE_", "AZURE_",
+                          "BEDROCK_", "VERTEX_", "OPENAI_")
+    forbidden_names = {TOKEN_FD_ENV, "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_REMOTE",
+                       "CLAUDE_CONFIG_DIR", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"}
+    if any(key.upper().startswith(forbidden_prefixes) or key.upper() in forbidden_names
+           or "BASE_URL" in key.upper() or "PROVIDER" in key.upper() for key in env):
+        raise ValueError("subscription admission rejects provider, credential, proxy or remote environment overrides")
+    if env.get("CLAUDE_MODEL") != STAGE1_MODEL:
+        raise ValueError("subscription admission requires the exact Stage-1 model")
+    if env.get("HOME") != str(Path(context["workspace"]) / ".agent-home"):
+        raise ValueError("subscription admission requires a fresh workspace home")
+    if not context["isolated"]:
+        raise ValueError("subscription admission requires read isolation")
+
+
+def read_oauth_token(path, context):
+    path = Path(path).absolute()
+    if (path.is_symlink() or checkout_ancestor(path)
+            or any(contained(path, root) for root in
+                   [context["workspace"], *context["forbidden"], *context["trees"]])
+            or str(path.resolve()) in context["files"]):
+        raise ValueError("OAuth token file must be outside every checkout, output and readable tree, and not a symlink")
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        metadata = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid()
+                or stat.S_IMODE(metadata.st_mode) != 0o600 or metadata.st_nlink != 1):
+            raise ValueError("OAuth token file must be a single-link regular file owned by this uid with mode 0600")
+        token = stream.read(4099)
+    if len(token) > 4098:
+        raise ValueError("OAuth token file exceeds the single-line size limit")
+    if token.endswith(b"\r\n"):
+        token = token[:-2]
+    elif token.endswith(b"\n"):
+        token = token[:-1]
+    if not token or len(token) > 4096 or any(byte <= 32 or byte >= 127 for byte in token):
+        raise ValueError("OAuth token file must contain one nonempty ASCII token line of at most 4096 bytes")
+    return token, {"path": str(path.resolve()), "mode": "0600"}
+
+
+@contextmanager
+def client_process(environment, output, argv, oauth_token_file=None, capture=False):
     if not supported():
         raise ValueError("supported read-isolation platform: macOS (sandbox-exec)")
+    env = strict_json(Path(environment).read_text())
+    context = strict_json((Path(output) / "isolation-context.json").read_text())
+    if not isinstance(env, dict) or not isinstance(context, dict):
+        raise ValueError("client environment and isolation context must be JSON objects")
+    token, token_metadata, read_end = None, None, None
+    try:
+        if oauth_token_file:
+            subscription_environment(env, context)
+            token, token_metadata = read_oauth_token(oauth_token_file, context)
+            read_end, write_end = os.pipe()
+            try:
+                # Bound the write to an atomic pipe write before starting the reader.
+                if len(token) > os.fpathconf(write_end, "PC_PIPE_BUF"):
+                    raise ValueError("OAuth token exceeds the inherited pipe's atomic-write limit")
+                if os.write(write_end, token) != len(token):
+                    raise ValueError("OAuth token pipe write was incomplete")
+            finally:
+                os.close(write_end)
+            env[TOKEN_FD_ENV] = str(read_end)
+        command = sandbox_command(output)
+        if read_end is not None:
+            # /dev/fd opens need a literal read grant; no directory or token-file access.
+            profile = (Path(output) / "sandbox.sb").read_text()
+            profile += '(allow file-read* (literal "/dev/fd/%d"))\n' % read_end
+            command = ["/usr/bin/sandbox-exec", "-p", profile]
+        process = subprocess.Popen(
+            command + argv, env=env, start_new_session=True,
+            cwd=context["workspace"] if oauth_token_file or capture else None,
+            pass_fds=(read_end,) if read_end is not None else (),
+            stdout=subprocess.PIPE if capture or token else None,
+            stderr=subprocess.PIPE if capture or token else None)
+    finally:
+        if read_end is not None:
+            os.close(read_end)
+    try:
+        yield process, token, token_metadata
+    finally:
+        terminate_group(process)
+
+
+def copy_redacted(source, destination, token):
+    pending = b""
+    while chunk := source.read1(65536):
+        pending += chunk
+        while (position := pending.find(token)) >= 0:
+            destination.write(pending[:position] + b"[REDACTED]")
+            pending = pending[position + len(token):]
+        keep = len(token) - 1
+        if len(pending) > keep:
+            destination.write(pending[:len(pending) - keep])
+            pending = pending[len(pending) - keep:]
+        destination.flush()
+    destination.write(pending)
+    destination.flush()
+
+
+def launch(environment, output, argv, oauth_token_file=None):
     def interrupted(number, _frame):
         raise SystemExit(128 + number)
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
-    process = subprocess.Popen(sandbox_command(output) + argv,
-                               env=json.loads(Path(environment).read_text()), start_new_session=True)
-    try:
-        code = process.wait()
-    finally:
-        terminate_group(process)
+    with client_process(environment, output, argv, oauth_token_file) as (process, token, _):
+        if token:
+            with ThreadPoolExecutor(max_workers=2) as streams:
+                copies = [streams.submit(copy_redacted, process.stdout, sys.stdout.buffer, token),
+                          streams.submit(copy_redacted, process.stderr, sys.stderr.buffer, token)]
+                try:
+                    code = process.wait()
+                finally:
+                    terminate_group(process)
+                for copy in copies:
+                    copy.result()
+        else:
+            code = process.wait()
     return code if code >= 0 else 128 - code
+
+
+def billing_admission(version):
+    return {"method": "oauth_token_fd", "subscription": "maintainer-attested Max",
+            "creditsOff": "maintainer-attested", "cliVersion": version}
+
+
+def admit(environment, output, client, oauth_token_file):
+    out = Path(output)
+    record = {"admitted": False}
+    try:
+        with client_process(environment, out, [client, "auth", "status", "--json"],
+                            oauth_token_file, capture=True) as (process, _, token_metadata):
+            stdout, _ = process.communicate(timeout=30)
+            try:
+                status = strict_json(stdout)
+            except (ValueError, UnicodeError):
+                raise ValueError("client auth status is not valid JSON") from None
+            if not isinstance(status, dict) or status.get("loggedIn") is not True:
+                raise ValueError("client auth status is not logged in")
+            if status.get("authMethod") != "oauth_token" or "apiKeySource" in status:
+                raise ValueError("client auth status is not OAuth-token-only authentication")
+            if status.get("apiProvider") != "firstParty":
+                raise ValueError("client auth status is not first-party")
+            if process.returncode != 0:
+                raise ValueError("client auth status command failed")
+        with client_process(environment, out, [client, "--version"], capture=True) as (process, _, _):
+            stdout, _ = process.communicate(timeout=30)
+            version = stdout.decode("ascii").strip()
+            if process.returncode or not valid_client_version(version):
+                raise ValueError("client version could not be established")
+        record.update({
+            "admitted": True, "billingAdmission": billing_admission(version),
+            "authStatus": {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"},
+            "tokenFile": token_metadata, "tokenValidatedByAuthStatus": False,
+            "limitation": "Subscription and credits-OFF are maintainer attestations, not machine-verified billing guarantees.",
+        })
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        record["reason"] = (str(error) if isinstance(error, ValueError) and not isinstance(error, UnicodeError)
+                            else "client-admission-process-failed")
+        raise ValueError(record["reason"]) from None
+    finally:
+        (out / "client-admission.json").write_text(json.dumps(record) + "\n")
+    return record
+
+
+class BillingStop(ValueError):
+    pass
+
+
+def billing_check(output, model, pins=None):
+    out = Path(output)
+    transcripts = list(out.rglob("transcript.jsonl"))
+    record = {"ok": False, "model": model, "rateLimitObservation": "unobserved",
+              "rateLimitEvents": 0, "initEvents": 0}
+    destination = out / "billing-check.json"
+    try:
+        if model != STAGE1_MODEL or len(transcripts) != 1:
+            raise BillingStop("missing-or-ambiguous-billing-transcript")
+        transcript = transcripts[0]
+        destination = transcript.with_name("billing-check.json")
+        admission = strict_json(transcript.with_name("client-admission.json").read_text())
+        billing = admission.get("billingAdmission", {})
+        version = billing.get("cliVersion")
+        if (admission.get("admitted") is not True or not valid_client_version(version)
+                or billing != billing_admission(version)
+                or admission.get("authStatus") != {
+                    "loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"}):
+            raise BillingStop("missing-or-invalid-client-admission")
+        if pins:
+            path = Path(pins)
+            data = strict_json(path.read_text())
+            if "billingAdmission" in data and data["billingAdmission"] != billing:
+                raise BillingStop("client-admission-changed-within-epoch")
+            data["billingAdmission"] = billing
+            data["agentVersion"] = version
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(data, indent=2) + "\n")
+            temporary.replace(path)
+        with transcript.open() as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                event = strict_json(line)
+                if not isinstance(event, dict):
+                    raise BillingStop("malformed-billing-event")
+                if re.search(r"usage_limit_reached|model_requires_usage_credits|authentication_error|"
+                             r"oauth_token_expired|invalid_api_key", json.dumps(event)):
+                    raise BillingStop("quota-or-auth-refusal")
+                if (event.get("type") == "error" or event.get("type") == "result" and
+                        (event.get("is_error") is True or str(event.get("subtype", "")).startswith("error"))):
+                    raise BillingStop("client-error-pauses-study")
+                if (event.get("type") == "system" and event.get("subtype") == "init"
+                        and event.get("parent_tool_use_id") is None):
+                    record["initEvents"] += 1
+                    if event.get("apiKeySource") != "none":
+                        raise BillingStop("init-api-key-source-not-none")
+                    if event.get("model") != model:
+                        raise BillingStop("init-model-mismatch")
+                if event.get("type") == "rate_limit_event":
+                    record["rateLimitObservation"] = "observed"
+                    record["rateLimitEvents"] += 1
+                    info = event.get("rate_limit_info")
+                    if not isinstance(info, dict):
+                        raise BillingStop("malformed-rate-limit-event")
+                    for key in ("isUsingOverage", "overageInUse", "overageEnabled"):
+                        if key in info and type(info[key]) is not bool:
+                            raise BillingStop("malformed-overage-status")
+                        if info.get(key) is True:
+                            raise BillingStop("paid-overage-enabled-or-in-use")
+                    if info.get("overageStatus") in ("allowed", "allowed_warning"):
+                        raise BillingStop("paid-overage-available")
+                    if info.get("status") == "rejected":
+                        raise BillingStop("subscription-quota-rejected")
+                    if any(info.get(key) not in (None, "allowed", "allowed_warning", "rejected")
+                           for key in ("status", "overageStatus")):
+                        raise BillingStop("unknown-rate-limit-status")
+        if not record["initEvents"]:
+            raise BillingStop("missing-init-billing-event")
+        record["ok"] = True
+    except (ValueError, OSError, AttributeError) as error:
+        reason = str(error) if isinstance(error, BillingStop) else "missing-or-invalid-billing-data"
+        record["reason"] = reason
+        raise BillingStop(reason) from None
+    finally:
+        destination.write_text(json.dumps(record) + "\n")
+    return record
 
 
 def canary(output, forbidden_files, product):
@@ -577,13 +833,27 @@ def main():
     p.add_argument("--sandbox-output")
     p.add_argument("argv", nargs=argparse.REMAINDER)
     p = sub.add_parser("launch")
+    p.add_argument("--oauth-token-file")
     p.add_argument("environment")
     p.add_argument("output")
     p.add_argument("argv", nargs=argparse.REMAINDER)
+    p = sub.add_parser("admit")
+    p.add_argument("--oauth-token-file", required=True)
+    p.add_argument("environment")
+    p.add_argument("output")
+    p.add_argument("client")
+    p = sub.add_parser("token-file")
+    p.add_argument("path")
+    p.add_argument("excluded_roots", nargs="+")
+    p = sub.add_parser("billing-check")
+    p.add_argument("output")
+    p.add_argument("model")
+    p.add_argument("--pins")
     p = sub.add_parser("prepare")
     for key in ("workspace", "output", "product"):
         p.add_argument(key)
     p.add_argument("--root", action="append", required=True)
+    p.add_argument("--deny-root", action="append", default=[])
     p.add_argument("--client")
     p.add_argument("--config")
     p.add_argument("--off", action="store_true")
@@ -614,10 +884,17 @@ def main():
         os.execvpe(argv[0], argv, json.loads(Path(args.environment).read_text()))
     elif args.command == "launch":
         argv = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
-        sys.exit(launch(args.environment, args.output, argv))
+        sys.exit(launch(args.environment, args.output, argv, args.oauth_token_file))
+    elif args.command == "admit":
+        admit(args.environment, args.output, args.client, args.oauth_token_file)
+    elif args.command == "token-file":
+        read_oauth_token(args.path, {"workspace": args.excluded_roots[0], "trees": [], "files": [],
+                                    "forbidden": args.excluded_roots})
+    elif args.command == "billing-check":
+        billing_check(args.output, args.model, args.pins)
     elif args.command == "prepare":
         prepare(args.workspace, args.output, args.product, args.root,
-                args.client, args.config, not args.off)
+                args.client, args.config, not args.off, args.deny_root)
     elif args.command == "canary":
         pair, repo = Path(args.pair), Path(args.repo)
         files = {
@@ -640,6 +917,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except BillingStop as error:
+        print("billing STOP: " + str(error), file=sys.stderr)
+        sys.exit(4)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print("isolation: " + str(error), file=sys.stderr)
         sys.exit(3)

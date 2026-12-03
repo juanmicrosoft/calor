@@ -184,6 +184,7 @@ OBSERVER_PID=""
 ISOLATION_JSON=null
 ISOLATION_CANARY_JSON=null
 AGENT_CONFIG_DIR=""
+OAUTH_TOKEN_FILE=""
 INITIALIZED_WORKSPACE=0
 ITERATION_BUDGET=10
 TIMEOUT_SECS=600
@@ -236,6 +237,9 @@ while [[ $# -gt 0 ]]; do
         --no-isolation) ISOLATION=0; shift ;;
         --no-invalid-retries) MAX_INVALID_RETRIES=0; shift ;;
         --agent-config-dir) AGENT_CONFIG_DIR="$2"; shift 2 ;;
+        --oauth-token-file)
+            [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
+            OAUTH_TOKEN_FILE="$2"; shift 2 ;;
         --initialized-workspace)
             [[ $INITIALIZED_WORKSPACE -eq 0 ]] || { echo "Duplicate --initialized-workspace" >&2; exit 2; }
             INITIALIZED_WORKSPACE=1; shift ;;
@@ -271,6 +275,13 @@ if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-str
     REDESIGNED_POLICY=1
     # One attempted run per registered slot. Historical callers retain their
     # old retry policy, but the redesign must not silently buy replacement data.
+    MAX_INVALID_RETRIES=0
+fi
+if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+    [[ $NULL_AGENT -eq 0 && $ISOLATION -eq 1 && $CANARY_ONLY -eq 0 && $REDESIGNED_POLICY -eq 0 \
+       && "$RUNS" == "1" && "${CLAUDE_MODEL:-}" == "claude-opus-5-5" \
+       && -z "$AGENT_CONFIG_DIR$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" ]] \
+        || { echo "OAuth admission requires one isolated ordinary non-null run, the exact Stage-1 model and a fresh client home." >&2; exit 3; }
     MAX_INVALID_RETRIES=0
 fi
 if [[ -n "$PPW_SPEND_TICKET" ]]; then
@@ -1542,7 +1553,10 @@ run_agent() {
     local client_prefix=()
     if [[ $ISOLATION -eq 1 ]]; then
         client_command="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
-        client_prefix=(python3 "$ARM_ISOLATION" launch "$ws_out/agent-environment.json" "$ws_out" --)
+        local oauth_args=()
+        [[ -z "$OAUTH_TOKEN_FILE" ]] || oauth_args=(--oauth-token-file "$OAUTH_TOKEN_FILE")
+        client_prefix=(python3 "$ARM_ISOLATION" launch ${oauth_args[@]+"${oauth_args[@]}"} \
+            "$ws_out/agent-environment.json" "$ws_out" --)
     fi
     if [[ -n "$PPW_GATEWAY_CLIENT" ]]; then
         client_command="$PPW_GATEWAY_CLIENT"
@@ -2029,6 +2043,7 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
         [[ $NULL_AGENT -eq 1 ]] || prepare_args+=(--client "$(command -v claude)")
         [[ -z "$AGENT_CONFIG_DIR" ]] || prepare_args+=(--config "$AGENT_CONFIG_DIR")
+        [[ -z "$OAUTH_TOKEN_FILE" ]] || prepare_args+=(--deny-root "$OUT_DIR")
         python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
             --root "$REPO_ROOT" --root "$ARM_REPO_ROOT" ${prepare_args[@]+"${prepare_args[@]}"} \
             || exit 3
@@ -2036,6 +2051,11 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         if [[ $ISOLATION -eq 1 ]]; then
             ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \
                 "$WS_OUT" "$STAGED_PRODUCT" "$PAIR_DIR" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        fi
+        if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+            admission_client="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
+            python3 "$ARM_ISOLATION" admit --oauth-token-file "$OAUTH_TOKEN_FILE" \
+                "$WS_OUT/agent-environment.json" "$WS_OUT" "$admission_client" || exit 3
         fi
         if [[ $REDESIGNED_POLICY -eq 1 ]]; then
             python3 "$HARNESS_CAPTURE" policy-snapshot "$WS" > "$WS_OUT/policy-before.json"
@@ -2052,6 +2072,9 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         fi
         run_agent "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
         stop_observer
+        if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+            python3 "$ARM_ISOLATION" billing-check "$WS_OUT" "$CLAUDE_MODEL" || exit 4
+        fi
         if [[ $ISOLATION -eq 1 ]]; then
             [[ ! -f "$WS/mcp-writes.jsonl" ]] || cp "$WS/mcp-writes.jsonl" "$WS_OUT/mcp-writes.jsonl"
             [[ ! -d "$WS/rejects" ]] || cp -R "$WS/rejects" "$WS_OUT/rejects"

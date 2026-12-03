@@ -110,7 +110,9 @@ a **dedicated** client configuration/credential directory and sets
 home, and tests use no credentials. Extra client dependencies or configuration
 requirements must be validated before any real run; a real provider client has
 not been exercised by these controls. Writes are limited to the workspace.
-Network access is not restricted.
+Network access is not restricted. Guarded Stage-1 OAuth runs instead use a fresh
+configuration home and the inherited-token route documented below; they reject
+`agentConfigDir`.
 
 Before each attempt the same wrapper must read the workspace specification and
 staged targets and fail to read existing files in `reference/`, the active-syntax
@@ -409,22 +411,70 @@ product-free tests; `pins.json` records them when set.
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
 ```
 
-### Stage-1 cost-stop controls (live admission blocked)
+### Stage-1 cost-stop controls and subscription admission
 
 `run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
 Stage-1 **API-price-equivalent telemetry** limits. These numbers do not establish
 actual charges, grant permission to run, or enable any paid-usage fallback.
 Configure the complete registered pair/arm set explicitly.
 
-**This is not a live-ready Stage-1 launcher.** Guarded mode refuses non-null
-runs with exit 3 before invoking a client or creating an epoch, even with a
-test runner override. Subscription-only billing and credits-OFF admission are
-not implemented; neither authentication status, a subscription label nor cost
-telemetry establishes that admission. Only `--null-agent` controls are enabled.
-Provider-free tests override the runner with a local stub that supplies synthetic
-archived estimates. An ordinary null run has no estimate and must stop rather
-than fabricate zero. Forwarding `agentConfigDir` does not bypass this gate or
-attest authentication.
+Non-null guarded runs require `CLAUDE_MODEL=claude-opus-5-5` and
+`--oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"`.
+Missing prerequisites exit 3. This route relies on the maintainer's **Max
+subscription and paid usage credits OFF attestations**, not machine verification
+of either billing condition. It rejects a shared `agentConfigDir` and keychain
+authentication: the isolated environment has a fresh per-run `.agent-home/.claude`.
+
+The maintainer prepares the token locally, outside the harness:
+
+```bash
+umask 077
+mkdir -p "$HOME/.config/calor-eval-031"
+claude setup-token
+```
+
+Save only the generated long-lived token as one line in
+`~/.config/calor-eval-031/claude-oauth-token`, with mode exactly `0600`.
+Use a local editor; never put the token in chat, shell arguments, an environment
+variable, a repository or a run archive. Do not redirect the entire interactive
+`setup-token` output into the file. The file must be owned by the current uid,
+regular, single-link and not a symlink. It must be outside every checkout,
+epoch/output directory, workspace and readable tree. Token lines are ASCII and
+bounded by 4096 bytes and the pipe's atomic-write limit.
+
+`arm-isolation.py admit --oauth-token-file PATH ENVIRONMENT OUTPUT CLIENT`
+checks `claude auth status --json` inside Seatbelt with cwd set to the workspace.
+It requires exit 0, `loggedIn:true`, `authMethod:"oauth_token"`,
+`apiProvider:"firstParty"` and no `apiKeySource` field. Provider/backend,
+base-URL, proxy, ambient credential and `CLAUDE_CODE_REMOTE` overrides in the
+agent environment are refused. Authentication and the agent launch each receive
+a **fresh pipe**: only its read FD is inherited, through
+`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`; the write end is closed before launch.
+The policy adds only the literal `/dev/fd/N` read permission for that pipe, never
+the token file or `/dev/fd` directory. Reading consumes the pipe through EOF.
+The saved environment does not contain the FD or token, and launcher stdout and
+stderr redact any exact token echo before they reach archives.
+
+`client-admission.json` records the checked auth fields, CLI version, token
+file path and mode, **not its contents or hash**. `auth status` does not validate
+the token and does not report a subscription type for this route. Pins therefore
+record `billingAdmission` with `method:"oauth_token_fd"`,
+`subscription:"maintainer-attested Max"`, `creditsOff:"maintainer-attested"` and
+`cliVersion`; neither a first-party auth status nor these pins prove billing.
+Admission is an implementation control, not registered preflight or evaluation
+evidence. The tests use a fake client and dummy token, never a provider.
+
+After every non-null guarded run, `billing-check.json` must pass before the cost
+guard records a result. The transcript must contain a top-level `system/init`
+with `apiKeySource:"none"` and the exact pinned model. Side-call models in
+`modelUsage` are allowed. Paid-overage-in-use/enabled flags, overage status
+`allowed`/`allowed_warning`, rejected subscription quota, auth errors,
+`usage_limit_reached` or `model_requires_usage_credits` stop with exit 4.
+Missing or mismatched init and malformed billing data also stop. An absent
+`rate_limit_event` is recorded as **unobserved**, never as subscription proof.
+A quota/auth/billing failure pauses the study with pending pins; there is no
+retry, provider switch or billing-source fallback. Costs in an interrupted
+epoch remain partial, even if the last cost record predates the billing stop.
 
 The guarded driver runs round-first: every cell completes run 1, then every cell
 completes run 2, before any run 3. After exactly two valid runs per cell, it projects
@@ -445,13 +495,14 @@ guard inspects it. Ordinary invocations retain their existing retry behavior.
 Incomplete cost totals are null. A stopped epoch keeps `pins.pending.json` and
 does not publish completed pins or a rollup. No automatic resume or top-up is
 implemented. Without the flag, scheduling and cost handling remain unchanged.
-These are between-run stops, not an in-flight limit or a check of the client's
-billing mode. Null-agent envelopes have no cost estimate, so they cannot prove
+These are between-run stops, not an in-flight limit or machine verification of
+credits OFF. Null-agent envelopes have no cost estimate, so they cannot prove
 these gates by substituting zero; provider-free tests use explicit synthetic
 archived estimates and are control evidence only.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_epoch_cost_guard.py -v
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_subscription_admission.py -v
 ```
 
 ### Per-run capture (v0.16 W1 — roadmap §3.1, gate 8, #1094)

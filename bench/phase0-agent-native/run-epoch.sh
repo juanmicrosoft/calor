@@ -7,6 +7,7 @@
 #                  [--arms "csharp calor"] [--syntax 0.30] [--edit-mechanism raw]
 #   ./run-epoch.sh --epoch <id> --arm-list <arms.json> [--runs N] [--null-agent] [--pairs ...]
 #                  [--stage1-cost-guards]
+#                  [--oauth-token-file /private/dedicated/token]
 #
 # --syntax 0.30 passes `run-pair.sh --syntax 0.30` to every run (#1766): the
 # Calor arm takes its starter, null-agent reference and arm canary from the
@@ -44,6 +45,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 EPOCH=""; RUNS=1; NULL_FLAG=""; PAIR_FILTER=""; EDIT_MECHANISM="raw"; ARMS="csharp calor"
 ARMS_SET=0; SYNTAX=""; ARM_LIST=""
 STAGE1_COST_GUARDS=0
+OAUTH_TOKEN_FILE=""
 RUN_PAIR="${CALOR_P0_RUN_PAIR:-$SCRIPT_DIR/run-pair.sh}"
 EPOCHS_DIR="${CALOR_P0_EPOCHS_DIR:-$SCRIPT_DIR/epochs}"
 while [[ $# -gt 0 ]]; do
@@ -52,6 +54,9 @@ while [[ $# -gt 0 ]]; do
         --runs) RUNS="$2"; shift 2 ;;
         --null-agent) NULL_FLAG="--null-agent"; shift ;;
         --stage1-cost-guards) STAGE1_COST_GUARDS=1; shift ;;
+        --oauth-token-file)
+            [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
+            OAUTH_TOKEN_FILE="$2"; shift 2 ;;
         --pairs) PAIR_FILTER="$2"; shift 2 ;;
         --edit-mechanism) EDIT_MECHANISM="$2"; shift 2 ;;
         --arms) ARMS="$2"; ARMS_SET=1; shift 2 ;;
@@ -73,7 +78,10 @@ if [[ $STAGE1_COST_GUARDS -eq 1 && ( -z "$ARM_LIST" || $RUNS -lt 2 ) ]]; then
     exit 2
 fi
 if [[ $STAGE1_COST_GUARDS -eq 1 && -z "$NULL_FLAG" ]]; then
-    echo "Stage-1 live admission is unavailable: subscription-only billing and credits-OFF admission are not implemented. Only --null-agent controls are enabled." >&2
+    [[ -n "$OAUTH_TOKEN_FILE" && "${CLAUDE_MODEL:-}" == "claude-opus-5-5" ]] \
+        || { echo "Stage-1 live admission requires --oauth-token-file and exact CLAUDE_MODEL=claude-opus-5-5." >&2; exit 3; }
+elif [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+    echo "--oauth-token-file requires guarded non-null Stage-1 execution." >&2
     exit 3
 fi
 
@@ -86,10 +94,16 @@ OVERRIDES_JSON="$(jq -n --arg rp "${CALOR_P0_RUN_PAIR:-}" --arg ed "${CALOR_P0_E
 
 # Pins (gates doc §1)
 write_pins() {
+local agent_version
+if [[ $STAGE1_COST_GUARDS -eq 1 && -z "$NULL_FLAG" ]]; then
+    agent_version="pending-in-sandbox-admission"
+else
+    agent_version="$(claude --version 2>/dev/null || echo unavailable)"
+fi
 jq -n \
     --arg compiler_commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
     --arg suite_dirty "$SUITE_DIRTY" \
-    --arg agent_version "$(claude --version 2>/dev/null || echo unavailable)" \
+    --arg agent_version "$agent_version" \
     --arg model "${CLAUDE_MODEL:-default}" \
     --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg null "${NULL_FLAG:-live}" \
@@ -172,6 +186,8 @@ if [[ -n "$ARM_LIST" ]]; then
     for (( i=0; i<n_entries; i++ )); do
         entry="$(jq -c --argjson i "$i" '.[$i]' "$ARM_LIST")"
         config="$(jq -r '.agentConfigDir // ""' <<<"$entry")"
+        [[ -z "$OAUTH_TOKEN_FILE" || -z "$config" ]] \
+            || { echo "Stage-1 OAuth admission requires a fresh client home, not agentConfigDir." >&2; exit 3; }
         [[ -z "$config" || -d "$config" ]] \
             || { echo "--arm-list entry $i: agentConfigDir must name an existing directory" >&2; exit 2; }
         hashes="{}"
@@ -184,6 +200,13 @@ if [[ -n "$ARM_LIST" ]]; then
         done
         entries_json="$(jq -c --argjson e "$entry" --argjson h "$hashes" '. + [$e + $h]' <<<"$entries_json")"
     done
+
+    if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+        token_roots=("$REPO_ROOT" "$EPOCHS_DIR")
+        while IFS= read -r -d '' root; do token_roots+=("$root"); done < <(
+            jq -j '.[] | select(has("armRepoRoot")) | .armRepoRoot + "\u0000"' "$ARM_LIST")
+        python3 "$SCRIPT_DIR/arm-isolation.py" token-file "$OAUTH_TOKEN_FILE" "${token_roots[@]}"
+    fi
 
     mkdir -p "$OUT/arms"
     write_pins | jq --argjson entries "$entries_json" --argjson o "$OVERRIDES_JSON" \
@@ -217,6 +240,7 @@ if [[ -n "$ARM_LIST" ]]; then
               (if .initializedWorkspace == true then "--initialized-workspace" else empty end)
             ] | map(. + "\u0000") | join("")' "$ARM_LIST")
         [[ $STAGE1_COST_GUARDS -eq 0 ]] || entry_args+=(--no-invalid-retries)
+        [[ -z "$OAUTH_TOKEN_FILE" ]] || entry_args+=(--oauth-token-file "$OAUTH_TOKEN_FILE")
         echo "=== $pair_id / $label / run $k ==="
         slot="$OUT/arms/$label/$pair_id/run-$k"
         "$RUN_PAIR" --pair "$pair_dir" --arm "$arm" --runs 1 --run-offset "$((k - 1))" \
@@ -226,6 +250,11 @@ if [[ -n "$ARM_LIST" ]]; then
             | jq -c --unbuffered --arg label "$label" \
                 '{label: $label, pair, arm, run, taskSuccess, escapedBugs, iterationsToGreen, censored}' || rc=$?
         if [[ $STAGE1_COST_GUARDS -eq 1 ]]; then
+            if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+                [[ $rc -ne 3 ]] || return 3
+                python3 "$SCRIPT_DIR/arm-isolation.py" billing-check "$slot" "$CLAUDE_MODEL" \
+                    --pins "$OUT/pins.pending.json"
+            fi
             python3 "$SCRIPT_DIR/epoch-cost-guard.py" record "$OUT/cost-guard.json" \
                 "$slot" "$pair_id" "$label" "$k" "$rc"
         fi

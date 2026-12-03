@@ -347,6 +347,11 @@ if [[ -n "${STUB_COST_SEQUENCE:-}" ]]; then
 elif [[ -n "${STUB_COST_JSON:-}" ]]; then
     printf '%s\n' "$STUB_COST_JSON" > "$d/agent.json"
 fi
+if [[ -n "${STUB_BILLING_EVENTS:-}" ]]; then
+    jq -c '.[]' "$STUB_BILLING_EVENTS" > "$d/transcript.jsonl"
+    printf '%s\n' "$STUB_ADMISSION_JSON" > "$d/client-admission.json"
+fi
+exit "${STUB_RUN_EXIT:-0}"
 """
 
 
@@ -536,15 +541,83 @@ class RunEpochArmListTests(unittest.TestCase):
         self.assertEqual(pins["mode"], "--null-agent")
         self.assertEqual([item["runs"] for item in json.loads((root / "rollup.json").read_text())], [6, 6])
 
-    def test_guarded_live_admission_is_refused_even_with_a_runner_override(self):
+    def test_guarded_live_admission_requires_a_token_file_and_the_exact_model(self):
         entries = [{"label": "A", "arm": "calor"}]
-        result = self.run_epoch("--epoch", "live", "--arm-list", self.write_list(entries),
-                                "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
-                                env_extra={"STUB_COST_JSON": '{"total_cost_usd":0}'})
-        self.assertEqual(result.returncode, 3, result.stderr)
-        self.assertIn("subscription-only billing and credits-OFF admission are not implemented", result.stderr)
+        for token_args, model in (([], "claude-opus-5-5"),
+                                  (["--oauth-token-file", "/not-read"], "default")):
+            result = self.run_epoch("--epoch", "live", "--arm-list", self.write_list(entries),
+                                    "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
+                                    *token_args, env_extra={"CLAUDE_MODEL": model})
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("requires --oauth-token-file and exact CLAUDE_MODEL", result.stderr)
         self.assertEqual(self.invocations(), [])
         self.assertFalse(Path(self.epochs).exists())
+
+    def test_billing_refusals_stop_before_cost_recording_or_another_invocation(self):
+        init = {"type": "system", "subtype": "init", "apiKeySource": "none", "model": "claude-opus-5-5"}
+        cases = {
+            "missing-init": [],
+            "model-mismatch": [{**init, "model": "claude-haiku"}],
+            "api-key": [{**init, "apiKeySource": "environment"}],
+            "using-overage": [init, {"type": "rate_limit_event", "rate_limit_info": {"isUsingOverage": True}}],
+            "overage-in-use": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageInUse": True}}],
+            "overage-enabled": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageEnabled": True}}],
+            "overage-allowed": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageStatus": "allowed"}}],
+            "overage-warning": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageStatus": "allowed_warning"}}],
+            "rejected": [init, {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}}],
+            "quota": [init, {"type": "assistant", "apiError": "usage_limit_reached"}],
+            "credits-required": [init, {"type": "assistant", "apiError": "model_requires_usage_credits"}],
+            "auth": [init, {"type": "assistant", "apiError": {"code": "authentication_error"}}],
+        }
+        token = Path(self.tmp, "dummy-token")
+        token.write_text("synthetic-non-credential\n")
+        token.chmod(0o600)
+        events = Path(self.tmp, "events.json")
+        admission = {
+            "admitted": True,
+            "authStatus": {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"},
+            "billingAdmission": {"method": "oauth_token_fd", "subscription": "maintainer-attested Max",
+                                 "creditsOff": "maintainer-attested", "cliVersion": "2.1.326 (local stub)"},
+        }
+        entries = [{"label": "A", "arm": "calor"}]
+        for epoch, rows in cases.items():
+            with self.subTest(epoch=epoch):
+                events.write_text(json.dumps(rows))
+                before = len(self.invocations())
+                result = self.run_epoch(
+                    "--epoch", epoch, "--arm-list", self.write_list(entries), "--runs", "10",
+                    "--pairs", "N1-001", "--stage1-cost-guards", "--oauth-token-file", str(token),
+                    env_extra={"CLAUDE_MODEL": "claude-opus-5-5",
+                               "STUB_BILLING_EVENTS": str(events), "STUB_ADMISSION_JSON": json.dumps(admission),
+                               "STUB_COST_JSON": '{"total_cost_usd":1}'})
+                self.assertEqual(result.returncode, 4, result.stderr)
+                self.assertIn("billing STOP", result.stderr)
+                self.assertEqual(len(self.invocations()), before + 1)
+                call = self.invocations()[-1]
+                self.assertEqual(call[call.index("--oauth-token-file") + 1], str(token))
+                state = json.loads(Path(self.epochs, epoch, "cost-guard.json").read_text())
+                self.assertEqual(state["records"], [])
+                self.assertTrue(Path(self.epochs, epoch, "pins.pending.json").exists())
+                self.assertFalse(Path(self.epochs, epoch, "pins.json").exists())
+                self.assertFalse(Path(self.epochs, epoch, "rollup.json").exists())
+
+    def test_oauth_admission_rejects_reused_config_and_preserves_exit_3(self):
+        token = Path(self.tmp, "dummy-token")
+        token.write_text("synthetic-non-credential\n")
+        token.chmod(0o600)
+        entries = [{"label": "A", "arm": "calor", "agentConfigDir": self.tmp}]
+        arguments = ["--epoch", "auth", "--arm-list", self.write_list(entries),
+                     "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
+                     "--oauth-token-file", str(token)]
+        result = self.run_epoch(*arguments, env_extra={"CLAUDE_MODEL": "claude-opus-5-5"})
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("fresh client home", result.stderr)
+        self.assertEqual(self.invocations(), [])
+        self.write_list([{"label": "A", "arm": "calor"}])
+        result = self.run_epoch(*arguments, env_extra={"CLAUDE_MODEL": "claude-opus-5-5", "STUB_RUN_EXIT": "3"})
+        self.assertEqual(result.returncode, 3)
+        self.assertEqual(len(self.invocations()), 1)
+        self.assertEqual(json.loads(Path(self.epochs, "auth/cost-guard.json").read_text())["records"], [])
 
     def test_cost_guard_requires_a_full_two_run_arm_list_plan(self):
         entries = [{"label": "A", "arm": "calor"}]
