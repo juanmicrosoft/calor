@@ -4,7 +4,7 @@ Proposed 2026-11-30 against `d40e88b82`, the commit that landed the [filed roadm
 
 The fallback below is **proposed for maintainer approval**, not an outreach, spending, or release decision. A new task, a proposed registration, or an unanswered question does not satisfy an entry criterion.
 
-**Evaluation decision, 2026-12-01:** the maintainer selected **D, no paid run ($0)** in [#1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484). The selection is implemented only when the [spend record and registration in #1905](https://github.com/juanmicrosoft/calor/pull/1905) and this plan with its matching table are all on `main`. Option D does not approve the adopter fallback or satisfy the other milestone criteria.
+**Evaluation decision, 2026-12-03:** the maintainer selected **option B** in [#1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334), superseding the [2026-12-01 option-D/no-run decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484). It authorises **#1605 Stage 1 only**: four arms (A, B′, B, C#), five registered pairs, 10 valid runs per cell, 200 valid runs in total, on `claude-opus-5-5` under macOS Seatbelt isolation, on subscription quota only. Stage 2 is not run and stays unmeasured. The decision is an authorisation only. The design, registration and spend record are not executable, and no run counts as evidence, until a later dated activation entry is merged with every prerequisite listed in [Evaluation status in 0.31](#evaluation-status-in-031). The first 0.31 exit criterion is met only after that activation and after the registered run has completed. An incomplete or aborted run does not meet it. Option B does not approve the adopter fallback or satisfy the other milestone criteria.
 
 ## 1. Planning rules
 
@@ -48,7 +48,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Exit criteria**
 
-- #1605 stage 1 published on 0.30 with a concurrent C# arm on the same pinned model; or, if only the full design is declined, the reduced design registered in #1770 published; or "no paid run authorised" recorded, with the rows that then read "not measured" listed in the spend record of #1770 and in the plan of record (#1765). **Selected: option D, no paid run ($0), by the 2026-12-01 maintainer decision.** Only this third form applies; the spend record, registration and matching table below must merge before it is treated as implemented. Stage 2 (delivery variants) and the end-to-end leg do not hold the release; stage 2 must publish, or be recorded on #1605 as not run, before #1823 is decided. This plan does not perform that issue action.
+- #1605 stage 1 published on 0.30 with a concurrent C# arm on the same pinned model; or, if only the full design is declined, the reduced design registered in #1770 published; or "no paid run authorised" recorded, with the rows that then read "not measured" listed in the spend record of #1770 and in the plan of record (#1765). **Selected: the first form, as option B (Stage 1 only), by the 2026-12-03 maintainer decision on #1770, which supersedes the 2026-12-01 option-D/no-run selection.** That means four arms (A, B′, B, C#) on five registered pairs, 10 valid runs per cell, 200 valid runs in total, on `claude-opus-5-5` under macOS Seatbelt isolation, on subscription quota only (zero API-billed runs). The 2026-12-03 decision is an authorisation only. The criterion is met only when the later dated activation entry and the other prerequisites listed in [Evaluation status in 0.31](#evaluation-status-in-031) are merged **and** the registered run has completed every cell and published. An incomplete or aborted run does not meet it. The other two forms apply only if a later dated maintainer decision on #1770 selects them. Stage 2 (delivery variants) is not run and unmeasured, and the end-to-end leg is not authorised; neither holds the release. Stage 2 must be recorded on #1605 as not run before #1823 is decided. This plan does not perform that issue action.
 - Soundness sweep green on a registered 0.30-syntax packet for the 0.31 run count stated in #1783.
 - Evidence ledger published and the README benchmark paragraph corrected (#1774).
 - With the released packages (built by the .NET 10 SDK), on a machine with only the .NET 11 SDK, calor init, calor check and dotnet build of a Calor.Sdk consumer succeed (#1639; may ship earlier as a 0.30.x point release).
@@ -59,7 +59,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Entry criteria**
 
-- The first 0.31 exit criterion is met in one of its three forms (stage 1 published, the reduced design published, or "no paid run authorised" recorded with its not-measured rows).
+- The first 0.31 exit criterion is met as option B defines it: the later dated activation entry and its prerequisites are merged, and the registered #1605 Stage 1 run has completed every cell and published. An incomplete or aborted run does not meet it.
 - Soundness sweep green on the 0.30 packet for the 0.31 run count.
 - The #1782 baseline is recorded, and the corpus report job (#1779) is running before #1802, #1784 and #1800 start.
 
@@ -71,7 +71,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 - Seeded-defect replication with three conditions published on the post-rewrite commit, or the maintainer's decline recorded; if a collection is authorised but unpublished at release, the edition declaration is deferred (#1805) and this criterion is recorded as carried to 0.33.
 - Agents may create test files through the sanctioned path: the write-hook exemption, and the rule text in whichever of the agent file and the MCP server instructions the #1823 record leaves carrying the rules (#1809).
 - Unknown-effect share reported per corpus project (the corpus part of #1802; its agent-run table may follow).
-- calor init delivery default decided (#1823).
+- calor init delivery default decided (#1823), after #1605 Stage 2 is recorded as not run (#1823 then takes its not-run branch).
 - #1647 closed.
 
 ### 0.33
@@ -163,8 +163,8 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 ### Milestone edges
 
-- 0.31 → 0.32: the first 0.31 exit criterion met in one of its three forms: #1605 stage 1 published on 0.30 against a concurrent C# arm on the same pinned model (an arm is one side of a comparison: the same tasks done in one language under one setup); or the reduced design registered in #1770 published; or "no paid run authorised" recorded with its not-measured rows (the table at the end of this section). Soundness sweep green on the registered 0.30 packet for the 0.31 run count (#1783). The #1782 baseline recorded, and the corpus report job (#1779) running before #1802, #1784 and #1800 start.
-- #1605 stage 2 → #1823 (the `calor init` delivery default): stage 2 published, or recorded on #1605 as not run. Stage 2 and the end-to-end leg do not hold the 0.31 release.
+- 0.31 → 0.32: the first 0.31 exit criterion met as option B defines it: #1605 Stage 1 published on 0.30 against a concurrent C# arm on the same pinned model, `claude-opus-5-5` (an arm is one side of a comparison: the same tasks done in one language under one setup), with all 20 cells (four arms on five pairs) at 10 valid runs. An incomplete or aborted run does not satisfy this edge, and results and registration count as evidence only once the later dated activation entry and the other prerequisites in [Evaluation status in 0.31](#evaluation-status-in-031) are merged. Soundness sweep green on the registered 0.30 packet for the 0.31 run count (#1783). The #1782 baseline recorded, and the corpus report job (#1779) running before #1802, #1784 and #1800 start.
+- #1605 Stage 2 → #1823 (the `calor init` delivery default): Stage 2 is not run under option B, so it must be recorded on #1605 as not run before #1823 is decided; #1823 then takes its not-run branch ("not measured, default unchanged"). Stage 2 and the end-to-end leg do not hold the 0.31 release.
 - 0.32 → 0.33: edition declared or its deferral recorded (#1805); #1823 decided.
 - 0.32 → 0.34: #1647 closed.
 - 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; 0.36 is entered only on recorded consent.
@@ -344,30 +344,41 @@ One line per cross-milestone `depends_on` reference in the [filed registry](road
 
 Under the fallback, edges from #1702, #1703 and #1704 into 0.37 require their pilot-independent parts on `main`. For #1697, #1701, #1706 and #1707 the fallback scope replaces pilot findings; a held issue need not close.
 
-### If no paid run is authorised in 0.31
+### Evaluation status in 0.31
 
-On 2026-12-01 the maintainer [selected option D for #1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484): **no paid run authorised, zero paid runs and a $0 ceiling** per stage and in total. The [spend record in #1905](https://github.com/juanmicrosoft/calor/pull/1905) and this table carry the same rows. An unmeasured item has no result: it is not a zero, a null or negative result, a pass, evidence of equivalence, or a reason to change a default.
+On 2026-12-03 the maintainer [selected option B for #1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334), superseding the [2026-12-01 option-D/no-run decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484). Option D no longer applies, and no row below reads "no paid run authorised". The spend record and registration, owned by [#1905](https://github.com/juanmicrosoft/calor/pull/1905), must carry these readings; where any record differs, the dated #1770 comment governs.
 
-No paid run, dispatch, cancellation, fallback, or registration of execution pins is authorised. Thresholds and items 5 to 11 of #1770 are not adopted; no threshold readings are taken. The append-only annex is unchanged. This decision does not adopt the separate adopter fallback below, close any issue, or mark #1766 skipped. Those issue actions require separate maintainer action.
+- **Authorised.** #1605 Stage 1 only: four arms (A, B′, B, C#), five registered pairs, 10 valid runs per cell (20 cells, 200 valid runs). One pinned model, `claude-opus-5-5`. macOS with Seatbelt isolation. Subscription quota only: zero API-billed runs, and usage credits are never enabled or used, not even as a fallback.
+- **Not authorised.** Stage 2 (the delivery variants and the MCP comparison), the end-to-end leg, the #1645 re-run (#1816 Part B), any API-billed run, and any run beyond the 200 valid runs. Stage 2 is not run and stays unmeasured.
+- **Ceiling.** The $800 Stage 1 ceiling is API-price-equivalent telemetry (each run's `total_cost_usd`). It is not actual spend and not permission to incur $800 in charges.
+- **Stops.** Stop when realised telemetry reaches 90% of the ceiling ($720) with cells still incomplete; when the registered two-run cost projection (the first two valid runs of every cell, extrapolated to 10) exceeds the ceiling; or when any individual run's estimate exceeds $20. Pause on an authentication failure or a subscription usage limit, and do not enable paid usage credits. Continuing after a stop needs a new dated maintainer entry.
+- **Authorisation only; not executable or evidence yet.** The 2026-12-03 choice authorises a run. It does not make the design or registration executable. Until a later dated activation entry is merged (#1905 plans it as `A-1.13.1`; the number follows whatever merges), the revised Annex A design, the registration and the spend record are not executable, and no Opus 5.5 run is evaluation evidence. That entry comes only after all of these are done: the rubric is complete; the harness and billing guards are merged; the exact execution pins are merged; the full no-provider null preflight passes; and the mandatory harness and telemetry changes are merged. #1770 also requires that no live epoch has a `pins.json` `startedAt` earlier than the design-entry merge or the spend-record date. The registration is not effective evidence until the registered run has completed.
+- **Incomplete or aborted runs.** A run that hits a stop trigger, is paused and not finished, or ends with any cell under 10 valid runs does not satisfy the first 0.31 exit criterion. Incomplete runs do not satisfy the gate, and the rows below that wait for Stage 1 then stay unmeasured.
 
-| Row | Reading under option D |
+An unmeasured item has no result: it is not a zero, a null or negative result, a pass, evidence of equivalence, or a reason to change a default.
+
+This plan does not dispatch a run, change Annex A (the revised design entry is a separate append-only change with its own `A-1.N`), adopt the separate adopter fallback below, or mark #1766 skipped. Under option B, #1770 closes #1767 and #1824 as not planned with the record linked, and Stage 2 is recorded as not run on #1605. Those are issue actions that require separate maintainer action.
+
+*Waits for Stage 1* means the reading is taken only from the completed, published Stage 1 run, once the activation entry and the other prerequisites above are merged. Until then, and if the run is incomplete or aborted, the row reads "not measured" and the branch its body gives for a missing #1605 result applies.
+
+| Row | Reading under option B |
 |---|---|
-| #1645 steps 1, 4 and 5 | Not measured: no agent-hit list from #1605 |
-| #1790 | Not measured: the branch its body gives for a missing #1605 result |
-| #1788 | Agent-hit input not measured: the branch its body gives for a missing #1605 result |
-| #1785, its #1605 input (C#-habit count, item 9) | Not measured |
-| #1800, its #1605 input (base rates, item 8) | Not measured; the hold branch applies |
-| #1823 (delivery rule, item 10) | Not-run branch: "not measured, default unchanged" |
-| #1824 (MCP rule, item 11) | Not-run branch: "not measured, default unchanged" |
-| #1816 Part B (the #1645 re-run) | Nothing to re-run |
-| #1802 part 2 | No agent-run report on 0.30 |
-| #1816 and #1832, cost recomputation | No 0.30 cost to recompute from |
-| Scorecard: "Cost per accepted task" | Not measured on 0.30; pre-0.30 figures stand, labelled as such |
-| Scorecard: "A reference the agent already knows" | Delivery variants not measured |
-| #1605 | Stage 1, stage 2 and the end-to-end leg not run |
-| #1767 | Not exercised by a paid run; its own body gives its disposition |
-| #1651, #1832 (other agents) | No Claude Code result on 0.30 to compare with |
-| #1766, the arm-A part | Not run under D. Marking it skipped on the issue is not done here. |
+| #1605 | Stage 1 authorised, not yet run. Stage 2 and the end-to-end leg not run. |
+| #1645 steps 1, 4 and 5 | Waits for Stage 1 |
+| #1790 | Waits for Stage 1 |
+| #1788 | Waits for Stage 1 (agent-hit input) |
+| #1785, its #1605 input (C#-habit count, item 9) | Waits for Stage 1 |
+| #1800, its #1605 input (base rates, item 8) | Waits for Stage 1. The hold branch is expected: #1770 item 8 reads all three classes "not measurable" on five pairs. |
+| #1802 part 2 | Waits for Stage 1 |
+| #1816 and #1832, cost recomputation | Waits for Stage 1. Figures are API-price-equivalent telemetry, not spend. |
+| #1651, #1832 (other agents) | Waits for Stage 1. A Claude Code result on 0.30 exists only after a completed run. |
+| Scorecard: "Cost per accepted task" | Waits for Stage 1. Until then, not measured on 0.30; pre-0.30 figures stand, labelled as such. |
+| #1766, the arm-A part | Runs under option B, because arm A is in Stage 1. |
+| #1816 Part B (the #1645 re-run) | Not authorised by the 2026-12-03 decision |
+| #1823 (delivery rule, item 10) | Stage 2, not run: "not measured, default unchanged". Recorded not run before #1823 is decided. |
+| #1824 (MCP rule, item 11) | Stage 2, not run: "not measured, default unchanged" |
+| Scorecard: "A reference the agent already knows" | Stage 2, not run: delivery variants not measured |
+| #1767 | Stage 2 only, not exercised. Closing it as not planned is an issue action, not done here. |
 
 ## 3. Capability scorecard
 
@@ -381,8 +392,8 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | One command that builds, tests and checks | `calor check` (`Commands/TestCommand.cs:65`) | #1818 (0.32) |
 | Fast warm feedback | Not measured on 0.30; the last latency record, `bench/phase0-agent-native/latency/ml1-003/`, predates it (`CHANGELOG.md:3787`). The index build is about 8–15x its 0.29 cost (`eng/performance-baselines.json`, `performance-suite-seconds.noisePolicy`) | #1738 (0.31), #1818 (0.32), #1836 (0.33) |
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
-| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Delivery variants not measured under option D; default unchanged. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
-| Cost per accepted task | Not measured on 0.30 under option D; pre-0.30 figures stand, labelled as such. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |
+| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
+| Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |
 
 ## 4. Adopter fallback
 
@@ -413,7 +424,7 @@ Rules that hold under either option:
 - Early application: if #1777 records a decline in 0.31, the table applies from that date, held issues link the #1777 record until the #1833 record exists, and the choice between F1 and F2 waits for the replication. If #1777 carries only its default line ("not decided, treated as decline until changed"), no outreach happens and the issues this table holds are held from that date, but "demand unproven" is not written and nothing is closed, narrowed or re-scoped (the 0.34 cut and F1/F2 included) until an explicit decline or #1833.
 - Lifting the hold: only a later dated maintainer entry in the #1833 record that names a consenting external maintainer lifts it, and 0.36 is then entered at the next milestone close. Creator self-evaluation, AI review and the maintainer's own projects do not lift it.
 
-The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, and delivery of the pilot-independent parts of #1702–#1704 in 0.37 require recorded maintainer approval. Approval of this plan does not itself decline outreach, select F1/F2, or authorise a paid run.
+The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, and delivery of the pilot-independent parts of #1702–#1704 in 0.37 require recorded maintainer approval. Approval of this plan does not itself decline outreach or select F1/F2. Stage 1 rests only on the dated 2026-12-03 decision on #1770, and approval of this plan authorises no other paid run.
 
 ### Checkpoint log
 
