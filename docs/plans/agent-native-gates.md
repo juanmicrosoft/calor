@@ -99,7 +99,10 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.12 (additive A-1.12, 2026-08-27 — registers **PP-W-rows**, the 0.16
+**Annex version: A-1.13 (additive A-1.13, 2026-12-03 — proposed option-B Stage 1 design:
+200 valid subscription-quota runs on `claude-opus-5-5`, macOS Seatbelt, $0 actual billing,
+$800 API-price-equivalent telemetry cap; not effective before merged prerequisites;
+additive A-1.12, 2026-08-27 — registers **PP-W-rows**, the 0.16
 rows-benefit probe, under the §A.2 key **`PP-W6`** (one proof point, two spellings — the guard's
 ASCII `PP-<LETTERS><DIGITS>` rule cannot key a row on the string `PP-W-rows`): six callback-heavy
 pairs with per-arm starters frozen by blob SHA, three blind cells with a floor of two, an
@@ -345,6 +348,126 @@ disclosures in the A-1.5 entry below.
 ### A.3 Annex revision log
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
+
+**A-1.13 — proposed 0.30 evaluation, option B: Stage 1 only, subscription quota only (2026-12-03).**
+Additive planning registration for #1770/#1605, not a proof-point gate or a result.
+No A.2 row is added. Every prior frozen entry, row and table header remains byte-identical.
+Authority: the [2026-12-03 maintainer decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334)
+supersedes the 2026-12-01 D/no-run decision for this scope only. The new dated
+[spend record](0.31-evaluation-spend-authorisation.md) preserves the old decline as history.
+**This is a draft design, not an effective execution registration before merge.**
+
+**Machine-readable copy and precedence.**
+`bench/phase0-agent-native/registrations/eval-0.30.json`, schema `calor-eval-registration/1`,
+whole-file SHA-256 **`8587c0a2b299e954a1ad3f298587c127af2f41c697d031e64e86894447c73588`**
+(UTF-8 file bytes including the final newline). This entry governs if the copy differs.
+The hash covers the design, billing controls and all items 5 to 11, including the explicitly
+inactive Stage 2 rules. No other registry or earlier epoch is amended. A later change to
+the copy, including activation flags or a completed rubric, requires a new dated entry
+citing its new hash; do not edit this entry after it merges.
+
+**Items 1 to 4: arms, pairs, count and pins.** The 20 cells are the Cartesian product of:
+
+- **A:** `v0.29.0`, commit `d82f3ae95175ecd09581c6922701706be72b0ca9`, with its release
+  primer and original pre-0.30 starters. `--arm-repo-root` and `--calor-dll` must name
+  the same pinned checkout; `--exemplar` supplies that primer.
+- **B′** (machine label `B'`): the pinned 0.30 evaluation compiler, A's primer mechanically
+  translated to 0.30, and the translated starters.
+- **B:** the same 0.30 compiler and starters as B′, with the shipped 0.30 primer.
+- **C#:** concurrent C# comparator, no primer, C# starters for the same tasks.
+
+The five pairs are `N1-003-csv-row`, `W3-003-kv-journal`, `W1-002-usage-billing`,
+`W2-003-window-stats`, and `W2-004-interval-clip`; the first two form the penalised pool.
+Ten valid runs per cell means **200 target valid runs**. An invalid slot gets at most two
+retries under #1770; all attempt costs count. No extra cell, top-up or additional epoch is
+approved. Arms interleave within one epoch on one machine.
+
+All arms explicitly request **`claude-opus-5-5`** through `CLAUDE_MODEL`; the reported model
+must match, with no `default`, alias or fallback. Platform: **macOS**; read isolation:
+**Seatbelt (`sandbox-exec`)**, with passing isolation canaries. The 0.30 compiler commit
+must contain #1766, #1762, #1764, #1772, #1745 and #1771; no Stage 1 prerequisite is waived.
+Its exact hash, agent client version, and SHA-256 of the pre-0.30, translated and shipped
+primers remain unrecorded in this draft. #1605 records them in A-1.13.1 before activation;
+the draft's checkout hash is not an execution pin.
+
+**Items 5 to 9: proposed Stage 1 readings.** Item 5 reports per-pair/arm mean
+iterations-to-green (never-green = 11), `total_cost_usd`, uncached/cache-write/cache-read
+input tokens, output tokens and `num_turns`. Ratios use the concurrent C# arm; pools are
+the median of per-pair ratios over the two penalised pairs and over all five pairs.
+Intervals are 90% percentile bootstrap intervals over runs within each pair/arm, 10,000
+resamples, with the seed recorded at report time. Costs are API-price-equivalent telemetry,
+not actual subscription charges. These are not the section 6.1 proof-point gates.
+
+Item 6 compares B/C# over the penalised pool: iterations margin 1.3, cost margin 1.5.
+Both upper bounds below their margins reads closed; either lower bound above its margin
+reads open; otherwise not resolved. Item 7 compares B/A, B′/A and B/B′, per pair and
+pooled, for iterations and cost: lower bound above 1.0 is regression, upper bound below
+1.0 is improvement, otherwise no difference resolved. None of those before/after
+readings holds the release.
+
+Item 8 counts distinct B runs with null, missing-case or resource-leak failed iterations
+or escaped defects. Fewer than five static opportunities or 30 valid runs on pairs with
+opportunities is not measurable; at least five event runs and at least 10% is above
+threshold; at least 30 runs and at most one event run is below threshold; the gap is held.
+The advance reading on this pair set remains **not measurable for all three classes**.
+Not measurable and held retain the dependent work's hold, not a drop or a zero base rate.
+
+Item 9 concerns a failed B iteration that wrote a C# spelling instead of `var`, header
+`=>`, `set`, `type:name`, or `each`. A spelling change becomes admissible at events in at
+least 20% and five valid B runs, on at least two pairs whose references use the form;
+fewer than 20 eligible runs reads not measurable. **The reviewed reference/edit patterns
+and diagnostic-code rubric for these five forms remain missing. This draft is not ready
+to merge as a complete design until that rubric is committed and reviewed.** Do not
+invent or infer it from the maintainer's approval, or confuse it with the compiler's
+separate wrong-form diagnostic class. Until validated, all five form counts remain
+unclassified/not measurable, never zero. Raw `var` and `=>` tokens are native Calor too,
+not habit events by themselves. Derive the eventual rubric's diagnostics from the actual
+parser and check positive and negative fixtures before activation.
+Items 6 to 9 are planning judgements with no
+measurement behind them. No threshold reading is currently in force.
+
+**Items 10 to 13: exclusions and limits.** Stage 2 is not run: delivery and MCP rules
+(items 10/11) are not adopted and read **not measured, default unchanged**. Their values
+in the JSON are reference-only. Stage 1 loads no agent template or MCP server, reads only
+its registered primer, and retains the generated-C# write block. Limits: five fixture
+pairs, one agent, one model; the three parity pairs were at the C# floor in July. No
+cross-epoch or old-model comparison is made. The #1736 end-to-end leg, #1645 re-run,
+another epoch, issue cancellation and adopter fallback are not authorised here.
+
+**Decision 2: subscription authorization, telemetry cap and aborts.** Additional actual
+spend ceiling **$0**; API-billed runs **0**. Only verified existing subscription quota may
+be used. Reject API credentials, unverified billing routes, usage credits, extra usage,
+and provider/model fallback. Authentication failure or subscription limits pause the
+run; unverified subscription-only operation refuses start/resume. Do not enable paid
+usage to recover. Resumption requires quota, the same verified subscription route and
+model, and all other gates still satisfied.
+
+The Stage 1 and total cap is **$800 API-price-equivalent telemetry**; Stage 2 cap is $0.
+Use pinned-model `agent.json` / `total_cost_usd`, not hand pricing or an actual-billing
+claim. Count all attempts and evaluate after every interleaved round. Stop when:
+(a) after two valid runs in every cell, the sum of each cell's two-run mean times ten
+exceeds $800; (b) telemetry reaches $720 (90%) with any cell incomplete; (c) an arm or
+isolation canary fails, a cell has more than two invalid slots after retries, or A's
+`compilerHash` equals B's. (d) Pause and inspect if any individual run estimate exceeds
+$20. Missing, negative or non-finite cost telemetry or a wrong model also pauses the
+run. Repairs still count against the cap. A lower n for every cell after (a), or any
+top-up, requires a new dated entry before tabulating outcomes; otherwise record the
+stage not run. No automatic cost, model or billing fallback is allowed.
+
+**Preflight and explicit activation.** The design, hash-matched registration, spend record,
+execution pins, mandatory harness/telemetry changes and successful null-preflight
+evidence must be merged before any live run or evaluation evidence. Subscription-only
+checks must actually enforce this policy; this prose is not proof of enforcement.
+Every registered arm/pair (20 cells) needs a `--null-agent` pass with identical options
+and Seatbelt isolation, every `taskSuccess: true`, recorded in `<epoch>-null` before
+live collection. No such pass is asserted here. The JSON deliberately has `inForce:
+false`, `thresholdsInForce: false` and `executionAllowed: false`; the reporter therefore
+must not take threshold readings from it. **A-1.13.1 is the required dated activation
+entry:** record the merged prerequisites, exact execution pins and preflight evidence,
+and cite the new registration hash that explicitly activates `inForce` and
+`thresholdsInForce` after the reviewed rubric is complete, before any live run.
+Merging this draft alone never silently activates the file. The #1901 roadmap must
+select B; approval does not substitute for publishing Stage 1 results.
 
 **A-1.12 — the 0.16 rows-benefit proof point registers (2026-08-27); the entry-gate freeze event
 for the row family.** Additive: adds the **PP-W6 / PP-W-rows** row to §A.2 and alters no frozen

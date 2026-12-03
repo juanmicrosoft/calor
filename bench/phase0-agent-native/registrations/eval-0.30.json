@@ -4,55 +4,210 @@
   "issue": "https://github.com/juanmicrosoft/calor/issues/1770",
   "governingEntry": {
     "document": "docs/plans/agent-native-gates.md",
-    "entry": null,
-    "rule": "Option D registers no paid design. This record adds no A-1.N entry, and the append-only annex is unchanged. #1770 still lists a design entry stating the option; it is not written here."
+    "entry": "A-1.13",
+    "status": "proposed-not-merged",
+    "rule": "The additive A-1.13 design entry governs and cites the SHA-256 of this entire file. Existing annex entries and rows remain immutable. No execution or threshold reading is enabled by this draft; later changes require a new annex entry and an updated file hash."
   },
   "decision": {
-    "selectedOption": "D",
-    "selectedOptionName": "No paid run",
-    "date": "2026-12-01",
-    "status": "declined-no-paid-run",
-    "statusLine": "Declined: 2026-12-01 — no paid run authorised",
+    "selectedOption": "B",
+    "selectedOptionName": "Stage 1 only, subscription quota only",
+    "date": "2026-12-03",
+    "status": "approved-scope-pending-registration",
+    "statusLine": "Approved scope: 2026-12-03 — Stage 1 only; subscription quota only; not effective before merged prerequisites",
     "maintainerSignature": {
       "by": "juanmicrosoft",
       "role": "maintainer",
-      "date": "2026-12-01",
+      "date": "2026-12-03",
       "form": "dated maintainer decision comment on #1770",
-      "url": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484"
+      "url": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334"
     },
-    "inForce": true,
+    "supersedes": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484",
+    "inForce": false,
     "spendCeilingUsd": 0,
     "paidRunsAuthorised": 0,
+    "apiBilledRunsAuthorised": 0,
+    "subscriptionValidRunsApproved": 200,
+    "runsExecutableNow": 0,
+    "telemetryCostCeilingUsd": 800,
     "thresholdsInForce": false,
-    "evidence": "None. This decision records no evidence about the unmeasured evaluation items; a row that reads not measured has no result.",
+    "evidence": "None. Approval is not a measurement; Stage 1 is pending and Stage 2 remains unmeasured. Opus 5.5 runs are not evaluation evidence until all registered prerequisites are merged and satisfied.",
     "notAuthorised": [
-      "paid run",
-      "dispatch",
+      "API-billed run",
+      "usage credits or extra usage",
+      "billing, provider or model fallback",
+      "Stage 2",
+      "end-to-end leg",
+      "the #1645 re-run or an additional epoch",
+      "live run or dispatch under this draft",
       "cancellation",
-      "fallback",
-      "registration of execution pins"
+      "adopter fallback",
+      "merge or auto-merge"
     ],
-    "implementationCondition": "Not treated as implemented until this file, the spend record, and the plan of record docs/plans/roadmap-0.31-0.39.md (#1765) carrying option D and the same not-measured rows are all merged.",
+    "implementationCondition": "No execution or evidence before the revised A-1.13 design, this registration and hash, spend record, exact execution pins, successful null preflight and mandatory harness/telemetry changes are merged. The #1901 roadmap must reflect B. Missing or unverifiable prerequisites fail closed; this draft's inForce and thresholdsInForce remain false.",
     "spendRecord": "docs/plans/0.31-evaluation-spend-authorisation.md",
     "planOfRecord": "docs/plans/roadmap-0.31-0.39.md",
     "writtenBeforeAnyPaidRun": true
   },
+  "decisionHistory": [
+    {
+      "selectedOption": "D",
+      "date": "2026-12-01",
+      "status": "superseded-by-2026-12-03-option-B",
+      "spendCeilingUsd": 0,
+      "paidRunsAuthorised": 0,
+      "thresholdsInForce": false,
+      "maintainerDecision": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484",
+      "evidence": "None. The historical decline and its not-measured rows are retained in the spend record, not treated as findings."
+    }
+  ],
+  "design": {
+    "stage": 1,
+    "arms": [
+      {
+        "label": "A",
+        "language": "calor",
+        "compilerTag": "v0.29.0",
+        "compilerCommit": "d82f3ae95175ecd09581c6922701706be72b0ca9",
+        "primer": "that release's primer",
+        "starters": "original pre-0.30 starters",
+        "binding": "--arm-repo-root and --calor-dll from the same pinned checkout; primer via --exemplar"
+      },
+      {
+        "label": "B'",
+        "displayName": "B′",
+        "language": "calor",
+        "compiler": "the pinned 0.30 evaluation commit",
+        "primer": "arm A's primer mechanically translated to 0.30",
+        "starters": "translated 0.30 starters, identical to arm B"
+      },
+      {
+        "label": "B",
+        "language": "calor",
+        "compiler": "the same pinned 0.30 evaluation commit as B'",
+        "primer": "shipped 0.30 primer",
+        "starters": "translated 0.30 starters, identical to arm B'"
+      },
+      {
+        "label": "C#",
+        "language": "csharp",
+        "primer": "none",
+        "starters": "C# starters for the same tasks"
+      }
+    ],
+    "pairs": [
+      "N1-003-csv-row",
+      "W3-003-kv-journal",
+      "W1-002-usage-billing",
+      "W2-003-window-stats",
+      "W2-004-interval-clip"
+    ],
+    "penalisedPairs": [
+      "N1-003-csv-row",
+      "W3-003-kv-journal"
+    ],
+    "validRunsPerCell": 10,
+    "cells": 20,
+    "targetValidRuns": 200,
+    "maxInvalidRetriesPerSlot": 2,
+    "schedule": "interleave all arms within one epoch on one machine; no cross-epoch comparison",
+    "modelId": "claude-opus-5-5",
+    "modelEnvironmentVariable": "CLAUDE_MODEL",
+    "requireExactRequestedAndReportedModel": true,
+    "platform": "macOS",
+    "readSandbox": "Seatbelt",
+    "sandboxLauncher": "sandbox-exec",
+    "agentTemplateLoaded": false,
+    "mcpServerLoaded": false,
+    "requireGeneratedCSharpWriteBlock": true,
+    "evaluationCommitMustContain": [
+      "#1766",
+      "#1762",
+      "#1764",
+      "#1772",
+      "#1745",
+      "#1771"
+    ],
+    "stage2": {
+      "authorised": false,
+      "runs": 0,
+      "reading": "not measured, default unchanged"
+    },
+    "endToEndLegAuthorised": false
+  },
+  "subscriptionPolicy": {
+    "mode": "subscription-quota-only",
+    "actualSpendCeilingUsd": 0,
+    "apiBillingAllowed": false,
+    "usageCreditsAllowed": false,
+    "extraUsageAllowed": false,
+    "billingFallbackAllowed": false,
+    "providerFallbackAllowed": false,
+    "modelFallbackAllowed": false,
+    "requireVerifiedSubscriptionAuthentication": true,
+    "rejectApiCredentialsAndUnverifiedRoutes": true,
+    "onAuthenticationFailure": "pause; no API credential or provider fallback",
+    "onSubscriptionLimit": "pause; no usage credits, extra usage or automatic paid retry",
+    "onUnverifiableBillingMode": "refuse to start or resume",
+    "resumeCondition": "same subscription-only route and exact model verified again, quota available, all other gates still satisfied"
+  },
+  "costControls": {
+    "unit": "API-price-equivalent USD telemetry, not actual charges",
+    "source": "agent.json total_cost_usd for the pinned model; never reprice by hand or substitute zero for missing telemetry",
+    "stage1CeilingUsd": 800,
+    "stage2CeilingUsd": 0,
+    "totalCeilingUsd": 800,
+    "includeAllAttempts": true,
+    "evaluateAfterEveryInterleavedRound": true,
+    "projection": {
+      "afterValidRunsPerCell": 2,
+      "formula": "sum over all 20 cells of (mean total_cost_usd of first two valid runs in cell * 10)",
+      "stopIfProjectedUsdExceeds": 800,
+      "onStop": "stop; any smaller n must be newly recorded for all cells before outcome tabulation, or the stage is recorded not run"
+    },
+    "incompleteCellsStopAtUsd": 720,
+    "incompleteCellsStopFraction": 0.9,
+    "pauseIfIndividualRunEstimateExceedsUsd": 20,
+    "onMissingOrInvalidTelemetry": "pause; no success-shaped fallback",
+    "onCanaryFailure": "stop and repair; all attempt costs remain counted",
+    "onControlCompilerEqualsTreatmentCompiler": "stop and repair",
+    "maxInvalidSlotsPerCellAfterRetries": 2,
+    "topUpRequiresNewDatedEntry": true
+  },
+  "activationRequirements": {
+    "executionAllowed": false,
+    "designAndRegistrationMerged": false,
+    "spendRecordMerged": false,
+    "harnessAndTelemetryChangesMerged": false,
+    "subscriptionOnlyEnforcementVerified": false,
+    "executionPinsMerged": false,
+    "habitRubricCommittedAndReviewed": false,
+    "nullPreflight": {
+      "completed": false,
+      "coverage": "every registered arm and pair (20 cells), same options and Seatbelt isolation",
+      "agent": "--null-agent",
+      "requiredTaskSuccess": true,
+      "resultLocation": "<epoch>-null",
+      "mustBeRecordedBeforeLiveRun": true
+    },
+    "rule": "Require affirmative evidence for every prerequisite; missing, null or false blocks execution. A-1.13.1 must record execution pins and preflight evidence before activation; any changed registration hash requires a new append-only entry. Do not silently flip inForce on merge."
+  },
   "notRecorded": {
-    "reason": "Option D: no paid run exists, and the decision authorises no registration of execution pins.",
+    "reason": "Execution pins are not fabricated from the draft checkout. #1605 records these exact values and preflight evidence in A-1.13.1 before activation.",
     "fields": {
       "evaluationCommit": null,
       "agentClientVersion": null,
-      "primerSha256": null,
-      "modelId": null,
-      "platform": null,
-      "readSandbox": null
+      "primerSha256": {
+        "pre030": null,
+        "translated030": null,
+        "shipped030": null
+      }
     }
   },
-  "itemsStatus": "Not adopted. Option D was selected on 2026-12-01, so items 5 to 11 never come into force and no reading is taken under them. The #1770 recommendations are kept for reference only.",
+  "itemsStatus": "Stage 1 items 5 to 9 retain the #1770 proposed reading rules pending merged registration; items 6 to 9 are planning judgements with no measurement behind them. Item 9 still needs its reviewed diagnostic/spelling rubric before the design is ready to merge. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
   "items": {
     "5": {
       "name": "Measures",
-      "valueSource": "recommended in #1770; not adopted (option D)",
+      "valueSource": "recommended in #1770; proposed for Stage 1, not yet in force",
       "perPairAndArm": [
         "mean iterations-to-green (never-green runs count 11)",
         "mean total_cost_usd",
@@ -78,11 +233,11 @@
         "calor check following an edit",
         "MCP calor_compile call following an edit"
       ],
-      "note": "Planning rules, not gates under section 6.1 of agent-native-gates.md."
+      "note": "Planning rules, not gates under section 6.1 of agent-native-gates.md. Cost is API-price-equivalent telemetry, not billed subscription spend. Stage 2 iteration events are reference-only and unused under B."
     },
     "6": {
       "name": "Close rule",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
       "comparison": "arm B / C#",
       "pool": "two penalised pairs",
       "thresholds": {
@@ -97,7 +252,7 @@
     },
     "7": {
       "name": "Before/after readings",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
       "comparisons": [
         "B / A",
         "B' / A",
@@ -120,13 +275,14 @@
     },
     "8": {
       "name": "Defect-class base rates",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
       "classes": [
         "null",
         "missing case",
         "resource leak"
       ],
       "arm": "0.30 Calor arm (arm B)",
+      "armLabel": "B",
       "event": "run with at least one failed iteration or escaped defect of the class",
       "outcomes": {
         "notMeasurable": {
@@ -148,7 +304,7 @@
     },
     "9": {
       "name": "C#-habit threshold (wrong-form error count of #1785)",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
       "forms": [
         "var",
         "header =>",
@@ -157,17 +313,20 @@
         "each"
       ],
       "arm": "arm B",
+      "armLabel": "B",
       "admissible": {
         "minRunShare": 0.2,
         "minRuns": 5,
         "minPairs": 2
       },
       "notMeasurableBelowRuns": 20,
-      "rubric": "not committed: option D registers no run"
+      "rubric": null,
+      "rubricStatus": "Required before the design is ready to merge: reviewed referencePattern, editPattern and diagnostic codes for every listed form, derived from the actual parser and checked against positive and negative fixtures. No codes or regexes are guessed from the approval; activation remains blocked.",
+      "unclassifiedReading": "Until that rubric is validated, all five form counts are unclassified/not measurable, never zero. Raw var and => tokens are not evidence of a C# habit: both are native Calor forms too."
     },
     "10": {
       "name": "Delivery rule (stage 2)",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option B excludes Stage 2)",
       "comparison": "pointer / inlined",
       "inlinedBecomesDefaultIf": {
         "primerReadBeforeFirstCalrEditShareBelow": 0.9,
@@ -187,7 +346,7 @@
     },
     "11": {
       "name": "MCP rule (stage 2)",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option D)",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; not adopted (option B excludes Stage 2)",
       "comparison": "inlined with MCP server / CLI only",
       "measure": "costUsd per run",
       "reportedBeside": [
