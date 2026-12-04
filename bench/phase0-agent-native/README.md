@@ -64,6 +64,112 @@ compile multisets are frozen in `pairs/ppw-seeded-compiles.json` (regenerate wit
 
 Extends `tests/E2E/agent-tasks/run-agent-tests.sh` (live-agent harness, majority voting). Additions needed (tracked below): pair-manifest support, two-arm dispatch, held-out test execution via the calor-arm template, transcript capture for the `.g.cs` dead-end metric, per-epoch pins.
 
+### Ordinary-arm isolation (#1762)
+
+Ordinary runs stage a Release Tasks **publish closure** in a disposable directory
+outside the checkout, using the SDK package's `Sdk/` and `tasks/net10.0/` layout.
+This includes Roslyn and other transitive dependencies, the host Z3 native,
+runtime, and CLI. The CLI must match the compiler in the selected Tasks build.
+The workspace project has no `ProjectReference` and imports only staged targets.
+The Calor canary, wrapper, MCP binding and telemetry compile use the same staged
+image. The C# arm has no `calor` wrapper.
+`isolation.stagedProduct` records the source commit and every staged file's SHA-256.
+
+The PATH shim lives in the workspace, not the output tree. It runs only the
+agent-visible command and notifies a separate local observer. The existing silent
+rebuild, hidden tests and journal logic execute in that trusted process. Responses
+carry only an acknowledgement, never grading output. `feedback_latency_ms` still
+times only the visible command. Observer failure invalidates the run.
+
+After execution the harness scans workspace files (including `obj/` and `bin/`),
+the shim directory, prompt and actual child environment for checkout paths.
+Hits invalidate the run. The child has a disposable home and a minimal environment;
+it does not inherit credentials, shell startup files, global tool PATH entries or
+checkout-specific build overrides. Build servers/shared compilation are disabled
+in that disposable home so no compiler server can escape its lifetime.
+
+macOS with `sandbox-exec` (Seatbelt) is the implemented platform. The dated
+December 3 decision on #1770 selects it for Stage 1; that decision does not
+replace the required merged registration and execution prerequisites. There is
+**no Linux read-isolation mechanism**. Live runs on unsupported platforms exit 3
+before invoking a client unless `--no-isolation` is explicit. Null agents still
+run there, reporting `mode: "null-agent"` and an unexecuted canary, not a claim
+of OS isolation. On macOS, both live processes and null-agent visible builds use
+Seatbelt and report `mode: "seatbelt"`.
+
+The read allow-list contains the workspace, staged product, selected .NET
+installation, NuGet package cache, Python/tool executable and native-library
+dependencies, and OS runtime directories. Literal ancestor metadata and the
+root directory are readable for dynamic-loader traversal, but ancestor contents
+are not recursively granted. Checkouts, the hidden output directory and global
+`.dotnet/tools` are explicitly denied. Other home contents are denied by default.
+Client installation access is limited to the resolved executable; script clients
+can use the allowed Python/Node runtimes. `--agent-config-dir <directory>` permits
+a **dedicated** client configuration/credential directory and sets
+`CLAUDE_CONFIG_DIR`. The harness neither copies credentials nor grants the whole
+home, and tests use no credentials. Extra client dependencies or configuration
+requirements must be validated before any real run; a real provider client has
+not been exercised by these controls. Writes are limited to the workspace.
+Network access is not restricted. Guarded Stage-1 OAuth runs instead use a fresh
+configuration home and the inherited-token route documented below; they reject
+`agentConfigDir`.
+
+Before each attempt the same wrapper must read the workspace specification and
+staged targets and fail to read existing files in `reference/`, the active-syntax
+mirror, an archived epoch, `heldout/`, and the arm checkout. A no-op wrapper fails
+this canary with exit 3. The workspace pins the SDK that `dotnet --version` actually
+selected there, so the sandbox need not read an external `global.json`. The
+canary also confirms that SDK version inside the boundary. For reproducible
+local controls, put the repository's `global.json` in a dedicated `TMPDIR` parent;
+do not change the operator's SDK configuration.
+
+Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
+`outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
+commands are joined to their stream `tool_result`, including failed/unknown
+outcomes. A successful outside call invalidates the run as `outside-read` and
+uses the existing capped retry loop, even with isolation off. Denied attempts are
+counted without invalidating the run. Paths use `$WORKSPACE`, `$OUTPUT`,
+`$CHECKOUTN` and `$HOME` aliases in the read log; no file contents or credentials
+are logged. Seatbelt denials are selected by a unique per-attempt tag, not a
+machine-wide log dump. OS logging can be unavailable/rate-limited; its status is
+explicit. Transcript parsing sees literal names, not dynamically assembled
+shell paths, and an ambiguous failed multi-path call has an unknown per-path
+outcome. This is not a complete syscall audit.
+
+`--no-isolation` explicitly retains the historical execution path and reports
+`mode: "off"` with a skipped scrub/canary. Historical PP-W controls require that
+flag; this work does not reactivate the collector. Frozen inputs and epoch
+records are unchanged.
+The observer is trusted grading infrastructure for ordinary coding-task
+fixtures, not a hostile-code execution service: it executes the existing
+build/hidden-test protocol outside the client's process tree. It returns no test
+output. Observation/transport failures invalidate rather than fabricate an
+iteration, and owned observer/client process groups are terminated at teardown.
+
+Local, zero-provider checks (product-backed cases require Release Compiler and
+Tasks; sandbox-specific cases skip off macOS):
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
+```
+
+The v0.29.0 product (`d82f3ae95175ecd09581c6922701706be72b0ca9`) has a separate
+product-backed control. Supply a built checkout in `CALOR_P0_ARM_A_ROOT`:
+
+```bash
+CALOR_P0_ARM_A_ROOT=/path/to/built-v0.29.0 \
+  python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
+```
+
+It checks the selected product's strict canary and an isolated `N1-003-csv-row`
+null run using the original syntax, with all 20 hidden tests passing. Explicit
+`--calor-dll` must belong to `--arm-repo-root` and match its Tasks compiler;
+without the override, isolated runs discover the CLI in that selected root, not
+the harness checkout. The staged targets and assemblies retain their selected
+product hashes. Both checkouts remain forbidden and are included in path
+scrubbing. This is implementation compatibility evidence only, not the
+registered multi-pair preflight or evidence of agent performance.
+
 ### Opt-in initialized workspace (unregistered plumbing)
 
 `run-pair.sh --initialized-workspace` adds a separate `calor+initialized` arm.
@@ -79,8 +185,8 @@ SDK/Tasks build pin. The adapter imports the selected arm's SDK after init's inl
 targets and disables its duplicate generated-C# inclusion target. This preserves
 effect enforcement, held-out tests, and `compilerHash` capture; it is not an evaluation
 of an unmodified global-tool build. The new arm has a separate current-syntax strict
-canary. Without the flag, the original template, canary, prompt, and result schema
-remain unchanged.
+canary. With `--no-isolation`, the historical template and bindings remain
+available for comparison; ordinary runs now use the staged binding above.
 
 Use an ordinary strict `calor`/`raw`, non-probe pair and an explicit **new**
 unregistered `--out` directory. Frozen/seeded/registered pairs, pinned epoch
@@ -154,10 +260,10 @@ Missing, empty, symlinked, or hash-mismatched input fails before admission.
 `arm-canary/` archives the selected bytes, input SHA-256, selected root/commit,
 CLI image SHA-256/version, rendered project, build output, and compiler build
 state. Explicit-selection preflight and run results carry `armCanaryInput`;
-each run retains the archive. Without these flags, original canary bytes,
-diagnostic classification, prompts, workspace inputs, and result schema stay
-unchanged, including the current compiler's rejection of the retired syntax
-(`Calor0006`).
+each run retains the archive. Without these flags, original canary bytes and
+diagnostic classification stay unchanged, including the current compiler's
+rejection of the retired syntax (`Calor0006`). Isolation independently changes
+the product binding and adds the `isolation` result record described above.
 
 The ordinary current known-effect fixture keeps the original forbidden console
 write: `Calor0410` is an error under both current policies. The separate
@@ -177,9 +283,11 @@ The pairs' Calor starters and references, and both historical canaries, use the
 retired section-tag syntax. A 0.30 compiler rejects them with `Calor0006`
 (retired syntax), so on a 0.30 product the default Calor arm stops at its arm
 canary before any agent runs. `--syntax 0.30` on `run-pair.sh`, `run-epoch.sh`
-and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option every input,
-prompt and result field is byte-identical to before; no existing file under
-`pairs/` or `epochs/`, and neither historical canary, changes.
+and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option, syntax
+selection leaves the existing source and prompt content unchanged. Isolation
+independently changes workspace product bindings and adds result metadata.
+No existing file under `pairs/` or `epochs/`, and neither historical canary,
+changes.
 
 | Input | Default | `--syntax 0.30` |
 |-------|---------|-----------------|
@@ -273,8 +381,8 @@ that arm's `run-pair.sh` options:
 
 - `label` (unique, `[A-Za-z0-9][A-Za-z0-9._+-]*`) and `arm` (`calor` or `csharp`)
   are required. The optional keys are `armLabel`, `exemplar`, `armRepoRoot`,
-  `calorDll`, `syntax` (`0.30`) and `initializedWorkspace` (a boolean; only for a
-  `calor` entry without `armLabel`). Any other key is refused.
+  `calorDll`, `agentConfigDir`, `syntax` (`0.30`) and `initializedWorkspace`
+  (a boolean; only for a `calor` entry without `armLabel`). Any other key is refused.
 - Runs are interleaved: for each pair and each run *k*, every entry runs once, in
   list order, with `--runs 1 --run-offset k-1`, into
   `epochs/<id>/arms/<label>/<pair>/run-<k>/`. Model drift or machine load therefore
@@ -286,6 +394,10 @@ that arm's `run-pair.sh` options:
 - The list must be valid. `--arms` or `--syntax` given with a list, a missing
   exemplar file, `--runs` below 1 or an existing epoch directory all exit 2
   before any run.
+- `agentConfigDir` forwards `--agent-config-dir` for that entry only. It must
+  name an existing dedicated directory; the pair runner retains its isolation
+  checks. Pins record the path, never credential/configuration contents or their
+  hashes. Omitting it keeps the clean disposable home, not the operator's login.
 - Every entry that selects a syntax is preflighted for every pair: a pair
   without 0.30 inputs (for example `W-001`) exits 3, naming each refused pair and
   arm, before the epoch directory is created. The same preflight covers
@@ -297,6 +409,100 @@ product-free tests; `pins.json` records them when set.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
+```
+
+### Stage-1 cost-stop controls and subscription admission
+
+`run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
+Stage-1 **API-price-equivalent telemetry** limits. These numbers do not establish
+actual charges, grant permission to run, or enable any paid-usage fallback.
+Configure the complete registered pair/arm set explicitly.
+
+Non-null guarded runs require `CLAUDE_MODEL=claude-opus-5-5` and
+`--oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"`.
+Missing prerequisites exit 3. This route relies on the maintainer's **Max
+subscription and paid usage credits OFF attestations**, not machine verification
+of either billing condition. It rejects a shared `agentConfigDir` and keychain
+authentication: the isolated environment has a fresh per-run `.agent-home/.claude`.
+
+The maintainer prepares the token locally, outside the harness:
+
+```bash
+umask 077
+mkdir -p "$HOME/.config/calor-eval-031"
+claude setup-token
+```
+
+Save only the generated long-lived token as one line in
+`~/.config/calor-eval-031/claude-oauth-token`, with mode exactly `0600`.
+Use a local editor; never put the token in chat, shell arguments, an environment
+variable, a repository or a run archive. Do not redirect the entire interactive
+`setup-token` output into the file. The file must be owned by the current uid,
+regular, single-link and not a symlink. It must be outside every checkout,
+epoch/output directory, workspace and readable tree. Token lines are ASCII and
+bounded by 4096 bytes and the pipe's atomic-write limit.
+
+`arm-isolation.py admit --oauth-token-file PATH ENVIRONMENT OUTPUT CLIENT`
+checks `claude auth status --json` inside Seatbelt with cwd set to the workspace.
+It requires exit 0, `loggedIn:true`, `authMethod:"oauth_token"`,
+`apiProvider:"firstParty"` and no `apiKeySource` field. Provider/backend,
+base-URL, proxy, ambient credential and `CLAUDE_CODE_REMOTE` overrides in the
+agent environment are refused. Authentication and the agent launch each receive
+a **fresh pipe**: only its read FD is inherited, through
+`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`; the write end is closed before launch.
+The policy adds only the literal `/dev/fd/N` read permission for that pipe, never
+the token file or `/dev/fd` directory. Reading consumes the pipe through EOF.
+The saved environment does not contain the FD or token, and launcher stdout and
+stderr redact any exact token echo before they reach archives.
+
+`client-admission.json` records the checked auth fields, CLI version, token
+file path and mode, **not its contents or hash**. `auth status` does not validate
+the token and does not report a subscription type for this route. Pins therefore
+record `billingAdmission` with `method:"oauth_token_fd"`,
+`subscription:"maintainer-attested Max"`, `creditsOff:"maintainer-attested"` and
+`cliVersion`; neither a first-party auth status nor these pins prove billing.
+Admission is an implementation control, not registered preflight or evaluation
+evidence. The tests use a fake client and dummy token, never a provider.
+
+After every non-null guarded run, `billing-check.json` must pass before the cost
+guard records a result. The transcript must contain a top-level `system/init`
+with `apiKeySource:"none"` and the exact pinned model. Side-call models in
+`modelUsage` are allowed. Paid-overage-in-use/enabled flags, overage status
+`allowed`/`allowed_warning`, rejected subscription quota, auth errors,
+`usage_limit_reached` or `model_requires_usage_credits` stop with exit 4.
+Missing or mismatched init and malformed billing data also stop. An absent
+`rate_limit_event` is recorded as **unobserved**, never as subscription proof.
+A quota/auth/billing failure pauses the study with pending pins; there is no
+retry, provider switch or billing-source fallback. Costs in an interrupted
+epoch remain partial, even if the last cost record predates the billing stop.
+
+The guarded driver runs round-first: every cell completes run 1, then every cell
+completes run 2, before any run 3. After exactly two valid runs per cell, it projects
+the configured total as `sum(first two estimates per cell) * runsPerCell / 2`.
+A projection above $800 stops before the next invocation. Independently, a
+completed run estimate above $20 stops, and cumulative estimates at or above
+$720 (90% of $800) stop while cells remain incomplete. Equality at $20 or at an
+$800 projection does not trigger those strict limits.
+
+Each estimate must be a finite, nonnegative JSON number in that run's archived
+`agent.json.total_cost_usd`. Missing, malformed, duplicate or invalid cost fields
+stop with exit 4; there is no zero fallback. Invalid runs and runner failures
+also stop. Guarded invocations use `run-pair.sh --no-invalid-retries` so an
+automatic replacement cannot discard an attempt's estimate or run before the
+guard inspects it. Ordinary invocations retain their existing retry behavior.
+
+`cost-guard.json` records estimates, the two-run projection and any stop reason.
+Incomplete cost totals are null. A stopped epoch keeps `pins.pending.json` and
+does not publish completed pins or a rollup. No automatic resume or top-up is
+implemented. Without the flag, scheduling and cost handling remain unchanged.
+These are between-run stops, not an in-flight limit or machine verification of
+credits OFF. Null-agent envelopes have no cost estimate, so they cannot prove
+these gates by substituting zero; provider-free tests use explicit synthetic
+archived estimates and are control evidence only.
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_epoch_cost_guard.py -v
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_subscription_admission.py -v
 ```
 
 ### Per-run capture (v0.16 W1 — roadmap §3.1, gate 8, #1094)

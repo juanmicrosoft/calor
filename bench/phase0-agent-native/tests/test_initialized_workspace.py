@@ -379,7 +379,7 @@ class CompilerBackedTests(unittest.TestCase):
         self.assertEqual(shutil.which("claude", path=env["PATH"]), str(executable))
         command = ["bash", str(RUNNER), "--pair", str(pair), "--arm", "calor",
                    "--initialized-workspace", "--syntax", "0.30", "--out", str(output),
-                   "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
+                   "--arm-repo-root", str(REPO), "--calor-dll", str(DLL), "--no-isolation"]
         run = subprocess.run(command, capture_output=True, text=True, env=env, timeout=180)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         boundary = json.loads(capture.read_text())
@@ -457,9 +457,6 @@ class CompilerBackedTests(unittest.TestCase):
             ["git", "show", BASE + ":bench/phase0-agent-native/run-pair.sh"],
             capture_output=True, text=True, check=True).stdout
         (old_bench / "run-pair.sh").write_text(baseline_script)
-        self.assertEqual(
-            re.search(r"^run_agent\(\) \{.*?^\}", baseline_script, re.S | re.M).group(),
-            re.search(r"^run_agent\(\) \{.*?^\}", RUNNER.read_text(), re.S | re.M).group())
         results = {}
         sources = {}
         for mode in ("base", "default", "initialized"):
@@ -469,6 +466,8 @@ class CompilerBackedTests(unittest.TestCase):
             command = ["bash", str(script), "--pair", str(pair), "--arm", "calor",
                        "--null-agent", "--out", str(output), "--arm-repo-root", str(REPO),
                        "--calor-dll", str(DLL)]
+            if mode != "base":
+                command.append("--no-isolation")
             if initialized:
                 # The retired inline initialized canary is unchanged; the option
                 # replaces it with the 0.30 canary on the 0.30 product.
@@ -515,6 +514,8 @@ class CompilerBackedTests(unittest.TestCase):
             command = ["bash", str(script), "--pair", str(PAIR), "--arm", "calor",
                        "--null-agent", "--out", str(self.root / "historical-null"),
                        "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
+            if script == RUNNER:
+                command.append("--no-isolation")
             run = subprocess.run(command, capture_output=True, text=True,
                                  env=dict(env, CALOR_P0_SKIP_ARM_CANARY="0"), timeout=30)
             self.assertEqual(run.returncode, 3, run.stdout + run.stderr)
