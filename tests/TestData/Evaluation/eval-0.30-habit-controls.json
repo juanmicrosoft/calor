@@ -1,5 +1,6 @@
 {
   "schema": "calor-habit-controls/1",
+  "purpose": "Manual inspection of the unreviewed A-1.13 candidate, not a CI gate or final-classifier conformance suite; A-1.13.1 records the reviewed rubric and any reclassifications.",
   "controls": [
     {
       "id": "native-inferred-var",

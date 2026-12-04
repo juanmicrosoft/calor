@@ -99,9 +99,9 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.13 (additive A-1.13, 2026-12-03 — proposed option-B Stage 1 design:
+**Annex version: A-1.13 (additive A-1.13, 2026-12-03 — registered option-B Stage 1 design:
 200 valid subscription-quota runs on `claude-opus-5-5`, macOS Seatbelt, $0 actual billing,
-$800 API-price-equivalent telemetry cap; not effective before merged prerequisites;
+$800 API-price-equivalent telemetry cap; execution and thresholds inactive pending A-1.13.1;
 additive A-1.12, 2026-08-27 — registers **PP-W-rows**, the 0.16
 rows-benefit probe, under the §A.2 key **`PP-W6`** (one proof point, two spellings — the guard's
 ASCII `PP-<LETTERS><DIGITS>` rule cannot key a row on the string `PP-W-rows`): six callback-heavy
@@ -349,22 +349,25 @@ disclosures in the A-1.5 entry below.
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
 
-**A-1.13 — proposed 0.30 evaluation, option B: Stage 1 only, subscription quota only (2026-12-03).**
+**A-1.13 — registered 0.30 evaluation design, option B: Stage 1 only, subscription quota only (2026-12-03).**
 Additive planning registration for #1770/#1605, not a proof-point gate or a result.
 No A.2 row is added. Every prior frozen entry, row and table header remains byte-identical.
 Authority: the [2026-12-03 maintainer decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334)
 supersedes the 2026-12-01 D/no-run decision for this scope only. The new dated
 [spend record](0.31-evaluation-spend-authorisation.md) preserves the old decline as history.
-**This is a draft design, not an effective execution registration before merge.**
+**This is a registered design entry with `inForce`, `thresholdsInForce` and
+`executionAllowed` false; activation is reserved exclusively for A-1.13.1.**
+Merging this entry registers arm A and satisfies the design-entry prerequisite for
+#1766 parts B and C, without activating evaluation collection or waiving any prerequisite.
 
 **Machine-readable copy and precedence.**
 `bench/phase0-agent-native/registrations/eval-0.30.json`, schema `calor-eval-registration/1`,
-whole-file SHA-256 **`eed257807df14e7c85594b775e535f45fc3726c763903e5ee632bb94f65667d7`**
+whole-file SHA-256 **`0b6207ce7cd0decfb036b69de84a653045bef1e84f6362f1852b9eb1c6756b9a`**
 (UTF-8 file bytes including the final newline). This entry governs if the copy differs.
 The hash covers the design, billing controls and all items 5 to 11, including the explicitly
 inactive Stage 2 rules. No other registry or earlier epoch is amended. A later change to
 the copy, including activation flags or a reviewed rubric, requires a new dated entry
-citing its new hash; do not edit this entry after it merges.
+citing its new hash; this entry is immutable once merged.
 
 **Items 1 to 4: arms, pairs, count and pins.** The 20 cells are the Cartesian product of:
 
@@ -390,10 +393,10 @@ must match, with no `default`, alias or fallback. Platform: **macOS**; read isol
 **Seatbelt (`sandbox-exec`)**, with passing isolation canaries. The 0.30 compiler commit
 must contain #1766, #1762, #1764, #1772, #1745 and #1771; no Stage 1 prerequisite is waived.
 Its exact hash, agent client version, and SHA-256 of the pre-0.30, translated and shipped
-primers remain unrecorded in this draft. #1605 records them in A-1.13.1 before activation;
-the draft's checkout hash is not an execution pin.
+primers remain unrecorded in this design entry. #1605 records them in A-1.13.1 before activation;
+the design-registration checkout hash is not an execution pin.
 
-**Items 5 to 9: proposed Stage 1 readings.** Item 5 reports per-pair/arm mean
+**Items 5 to 9: registered, inactive Stage 1 readings.** Item 5 reports per-pair/arm mean
 iterations-to-green (never-green = 11), `total_cost_usd`, uncached/cache-write/cache-read
 input tokens, output tokens and `num_turns`. Ratios use the concurrent C# arm; pools are
 the median of per-pair ratios over the two penalised pairs and over all five pairs.
@@ -420,13 +423,17 @@ Item 9 concerns a failed B iteration that wrote a C# spelling instead of `var`, 
 least 20% and five valid B runs, on at least two pairs whose references use the form;
 fewer than 20 eligible runs reads not measurable. **The registration now contains an
 unreviewed candidate for all five forms, with ordinary compiler-control fixtures, not a
-validated event classifier.** `scripts/check_eval_habit_controls.py` compiles the 26 inputs
+validated event classifier.** The manually invoked `scripts/check_eval_habit_controls.py` compiles the 26 inputs
 in `tests/TestData/Evaluation/eval-0.30-habit-controls.json` and their native repairs without
 executing generated programs or agents. Candidate codes are `Calor0100` for wrong local,
 assignment, parameter and loop syntax, and header-specific `Calor0202` for a non-boolean
 postcondition. Codes alone are not evidence. Raw `var` and `=>` are native Calor too;
 an invalid postcondition's expression-body intent remains unclassified without edit
 context, as does a typed local without evidence distinguishing mutable `var` from `let`.
+This helper is not a CI gate or the final classifier's conformance suite.
+A-1.13.1 records the reviewed rubric and any candidate reclassifications, including
+`csharp-later-parameter` and `partial-parameter-edit` (unclassified here; True in the
+separate classifier under review, which is not imported by this entry).
 
 The current active-syntax reference inventory gives planned eligible B-run denominators
 of **40 (`var`), 30 (header `=>`), 40 (`set`), 50 (`type:name`), 10 (`each`)**.
@@ -488,7 +495,7 @@ entry:** record the merged prerequisites, exact execution pins and preflight evi
 and cite the new registration hash that explicitly activates `inForce` and
 `thresholdsInForce` after the rubric is independently reviewed and its attribution
 contract is verified against the final pinned compiler/reporter, before any live run.
-Merging this draft alone never silently activates the file. The #1901 roadmap must
+Merging this design entry alone never silently activates the file. The #1901 roadmap must
 select B; approval does not substitute for publishing Stage 1 results.
 
 **A-1.12 — the 0.16 rows-benefit proof point registers (2026-08-27); the entry-gate freeze event

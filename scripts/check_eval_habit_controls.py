@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Compile item-9 controls without executing generated programs or an agent."""
+"""Manually inspect item-9 candidate controls without running programs or agents.
+
+This is not a CI gate or the reviewed classifier's conformance suite.
+"""
 
 import argparse
 import json

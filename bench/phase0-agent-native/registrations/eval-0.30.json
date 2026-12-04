@@ -5,15 +5,15 @@
   "governingEntry": {
     "document": "docs/plans/agent-native-gates.md",
     "entry": "A-1.13",
-    "status": "proposed-not-merged",
-    "rule": "The additive A-1.13 design entry governs and cites the SHA-256 of this entire file. Existing annex entries and rows remain immutable. No execution or threshold reading is enabled by this draft; later changes require a new annex entry and an updated file hash."
+    "status": "registered-design-inactive",
+    "rule": "The additive A-1.13 entry registers the design, including arm A, and governs with the SHA-256 of this entire file. Existing annex entries and rows remain immutable. No execution or threshold reading is enabled by this registration; activation is reserved for A-1.13.1, and later changes require a new annex entry and an updated file hash."
   },
   "decision": {
     "selectedOption": "B",
     "selectedOptionName": "Stage 1 only, subscription quota only",
     "date": "2026-12-03",
-    "status": "approved-scope-pending-registration",
-    "statusLine": "Approved scope: 2026-12-03 — Stage 1 only; subscription quota only; not effective before merged prerequisites",
+    "status": "registered-design-pending-activation",
+    "statusLine": "Registered design: 2026-12-03 — Stage 1 only; subscription quota only; execution and thresholds inactive pending A-1.13.1",
     "maintainerSignature": {
       "by": "juanmicrosoft",
       "role": "maintainer",
@@ -38,12 +38,12 @@
       "Stage 2",
       "end-to-end leg",
       "the #1645 re-run or an additional epoch",
-      "live run or dispatch under this draft",
+      "live run or dispatch under this inactive registration",
       "cancellation",
       "adopter fallback",
       "merge or auto-merge"
     ],
-    "implementationCondition": "No execution or evidence before the revised A-1.13 design, this registration and hash, spend record, exact execution pins, successful null preflight and mandatory harness/telemetry changes are merged. The #1901 roadmap must reflect B. Missing or unverifiable prerequisites fail closed; this draft's inForce and thresholdsInForce remain false.",
+    "implementationCondition": "No execution or evidence before the revised A-1.13 design, this registration and hash, spend record, exact execution pins, successful null preflight and mandatory harness/telemetry changes are merged. The #1901 roadmap must reflect B. Missing or unverifiable prerequisites fail closed; this registration's inForce and thresholdsInForce remain false until activation through A-1.13.1.",
     "spendRecord": "docs/plans/0.31-evaluation-spend-authorisation.md",
     "planOfRecord": "docs/plans/roadmap-0.31-0.39.md",
     "writtenBeforeAnyPaidRun": true
@@ -194,7 +194,7 @@
     "rule": "Require affirmative evidence for every prerequisite; missing, null or false blocks execution. A-1.13.1 must record execution pins and preflight evidence before activation; any changed registration hash requires a new append-only entry. Do not silently flip inForce on merge."
   },
   "notRecorded": {
-    "reason": "Execution pins are not fabricated from the draft checkout. #1605 records these exact values and preflight evidence in A-1.13.1 before activation.",
+    "reason": "Execution pins are not fabricated from the design-registration checkout. #1605 records these exact values and preflight evidence in A-1.13.1 before activation.",
     "fields": {
       "evaluationCommit": null,
       "agentClientVersion": null,
@@ -205,11 +205,11 @@
       }
     }
   },
-  "itemsStatus": "Stage 1 items 5 to 9 retain the #1770 proposed reading rules pending merged registration; items 6 to 9 are planning judgements with no measurement behind them. Item 9 has a repeatable compiler-control candidate, not an independently reviewed classifier. Rubric review and verified diagnostic-to-edit attribution remain required before activation. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
+  "itemsStatus": "Stage 1 items 5 to 9 register the #1770 reading rules, inactive pending A-1.13.1; items 6 to 9 are planning judgements with no measurement behind them. Item 9 has a repeatable compiler-control candidate, not an independently reviewed classifier. Rubric review and verified diagnostic-to-edit attribution remain required before activation. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
   "items": {
     "5": {
       "name": "Measures",
-      "valueSource": "recommended in #1770; proposed for Stage 1, not yet in force",
+      "valueSource": "recommended in #1770; registered for Stage 1, not yet in force",
       "perPairAndArm": [
         "mean iterations-to-green (never-green runs count 11)",
         "mean total_cost_usd",
@@ -239,7 +239,7 @@
     },
     "6": {
       "name": "Close rule",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; registered for Stage 1, not yet in force",
       "comparison": "B / csharp",
       "pool": "two penalised pairs",
       "thresholds": {
@@ -254,7 +254,7 @@
     },
     "7": {
       "name": "Before/after readings",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; registered for Stage 1, not yet in force",
       "comparisons": [
         "B / A",
         "B-prime / A",
@@ -277,7 +277,7 @@
     },
     "8": {
       "name": "Defect-class base rates",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; registered for Stage 1, not yet in force",
       "classes": [
         "null",
         "missing case",
@@ -306,7 +306,7 @@
     },
     "9": {
       "name": "C#-habit threshold (wrong-form error count of #1785)",
-      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; proposed for Stage 1, not yet in force",
+      "valueSource": "recommended in #1770; planning judgement with no measurement behind it; registered for Stage 1, not yet in force",
       "forms": [
         "var",
         "header =>",
@@ -370,11 +370,12 @@
         }
       },
       "rubricStatus": "candidate-unreviewed; compilation controls establish syntax/diagnostic observations, not independent review, human intent or a safe event classifier",
+      "activationRubricRecord": "A-1.13.1 records the reviewed rubric and any candidate reclassifications, including csharp-later-parameter and partial-parameter-edit (unclassified here; True in the separate classifier under review, which is not imported by this entry).",
       "controls": {
         "fixture": "tests/TestData/Evaluation/eval-0.30-habit-controls.json",
         "checker": "scripts/check_eval_habit_controls.py",
         "command": "python3 scripts/check_eval_habit_controls.py --compiler src/Calor.Compiler/bin/Debug/net10.0/calor.dll",
-        "purpose": "Compile ordinary fixtures and native repairs, inspect error locations, and reproduce code/regex-coincidence false positives without running generated programs or agents. Rebuild and rerun against the eventual evaluation compiler before independent review; this checkout is not an execution pin.",
+        "purpose": "Manual candidate inspection, not a CI gate or final-classifier conformance suite: compile ordinary fixtures and native repairs, inspect error locations, and reproduce code/regex-coincidence false positives without running generated programs or agents. Rebuild and rerun against the eventual evaluation compiler before independent review; this checkout is not an execution pin.",
         "independentlyReviewed": false
       },
       "attributionContract": {
@@ -389,7 +390,7 @@
           "Verify these controls and attribution regressions against the final pinned compiler and reporter, then obtain independent review before activation."
         ],
         "reporterLimitation": "The #1921 candidate at 4aec038e11d3416a65d799bd0495eb53752f607b validates codes/referencePattern/editPattern only and co-occurs any matching error code with raw accepted edit text. It does not enforce these additional attribution fields. A native postcondition plus an unrelated non-boolean if, or foreach inside a multiline string plus an unrelated parser error, can be miscounted. No-match cases can also silently become false rather than unclassified. Do not activate this rubric on that contract.",
-        "reviewGate": "All authority/execution flags and habitRubricCommittedAndReviewed/habitAttributionContractVerified remain false. A reviewed, verified classifier and a new append-only activation entry/hash are required; merely populating this rubric or merging this draft does not enable readings."
+        "reviewGate": "All authority/execution flags and habitRubricCommittedAndReviewed/habitAttributionContractVerified remain false. A reviewed, verified classifier and the append-only A-1.13.1 activation entry/hash are required; merely populating this rubric or merging this design entry does not enable readings."
       },
       "referenceCoverage": {
         "var": {
