@@ -185,7 +185,7 @@ def classify_control(control, repair=recorded_repair):
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(59, len(CONTROLS))
+        self.assertEqual(72, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
@@ -243,6 +243,40 @@ class ControlTests(ArchiveTestCase):
         # The H2 diagnostic is the postcondition code at the edited arrow, so only intent is missing.
         self.assertIn(("Calor0202", 5, 7), {(d["code"], d["line"], d["column"])
                                             for d in CONTROLS["interface-postcondition-operator-edit"]["diagnostics"]})
+
+    def test_second_activation_review_probes(self):
+        """Pre-activation probes of bf5bcdae7, whose classifier settled each var/set outcome below as False."""
+        MASKED = "masked by an earlier compiler phase"
+        cases = {
+            # HIGH: C# type order behind a native binding keyword declares no local the classifier resolves.
+            "csharp-typed-var-binding": {"var": NA, "set": NA},
+            "csharp-typed-let-binding": {"var": NA, "set": NA},
+            "csharp-typed-var-without-initializer": {"var": NA, "set": NA},
+            # MEDIUM: assignments and update operators embedded in keyword, foreach and set statements.
+            "foreach-compound-assignment": {"var": NA, "set": NA, "each": True},
+            "if-embedded-increment": {"var": NA, "set": NA},
+            "while-embedded-decrement": {"var": NA, "set": NA},
+            "set-postfix-increment": {"var": NA, "set": NA},
+            # The same class: assignments nested in parentheses, `>>=`, and an increment in a C# initializer.
+            "while-parenthesised-assignment": {"var": NA, "set": NA},
+            "if-parenthesised-assignment": {"var": NA, "set": NA},
+            "call-argument-assignment": {"var": NA, "set": NA},
+            "if-embedded-shift-assignment": {"var": NA, "set": NA},
+            "csharp-local-increment-initializer": {"var": NA, "set": NA},
+        }
+        for name, outcomes in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False) | outcomes, control["expected"])
+                self.assertTrue(all(d["code"] == "Calor0100" for d in control["diagnostics"]))
+                _, records = classify_control(control)
+                # bf5bcdae7 already left the increment initializer's var unknown as an ambiguous site.
+                changed = ("set",) if name == "csharp-local-increment-initializer" else ("var", "set")
+                for form in changed:
+                    self.assertIn(MASKED, next(r for r in records if r["form"] == form)["reason"])
+        # A native verbatim binding stays modeled, so an unrelated parser error leaves it a measured negative.
+        self.assertEqual(dict.fromkeys(FORMS, False),
+                         CONTROLS["verbatim-binding-with-unrelated-parser-error"]["expected"])
 
     def test_known_reporter_failures(self):
         cases = {
@@ -525,6 +559,21 @@ class LexicalTests(unittest.TestCase):
         self.assertEqual({"this": False, "get": True, "set": True}, {h: heads[h] for h in ("this", "get", "set")})
         lambda_field = "module M\n  class C\n    field Func<int, int>:f = x => x + 1\n"
         self.assertEqual([], [s for s in habit.analyze(lambda_field)["sites"] if s["form"] == "header =>"])
+
+    def test_hidden_mutations_are_unmodeled(self):
+        # Native statements and C# forms a var, set or each site already models.
+        modeled = ["var int:@base = x", "set @base @base + 1", "set y y - -1", "set y y + 1",
+                  "let P:p = new P() { X = 1 }", "let P:q = p with { X = 2 }", "System.Console.WriteLine(x)",
+                  "foreach (var v in xs)", "int k = 3", "k = k + 1"]
+        hidden = ["var int y = x", "let int y", "if (x > 0) y++;", "while (y > 0) y--;", "set y++",
+                  "while ((y = y - 1) > 0)", "F(y = 3)", "if (y > 0) y >>= 1;", "if (c) y += 1;",
+                  "foreach (var v in xs) total += v;", "int k = x++;", "k = j = 0", "return y--"]
+        text = "module M\n  func F (int:x) → int\n    !\n" + "".join(f"    {s}\n" for s in modeled + hidden)
+        model = habit.analyze(text)
+        unmodeled = {text[st["start"]:st["end"]].strip(): habit._unmodeled_mutation(model, k)
+                     for k, st in enumerate(model["statements"]) if st["role"] == "body"}
+        self.assertEqual(dict.fromkeys(modeled, False) | dict.fromkeys(hidden, True),
+                         {s: unmodeled[s] for s in modeled + hidden})
 
     def test_changed_range_is_the_diff_not_the_write(self):
         intervals, points = habit.changes("module M\n  func F (int x) → int\n", "module M\n  func F (int x) → long\n")

@@ -86,8 +86,15 @@ Limitations (each named with the direction it can bias a count):
   and possibly masked or carrying an error, never false. This covers a second
   statement after a top-level ``;`` (which the line's native head hides), an
   identifier-headed statement that is not a label, invocation or object
-  creation (``int y;``), a keyword statement with a stray ``=``, and a C#
-  ``for (...)`` header (see ``_unmodeled_mutation``).
+  creation (``int y;``), a ``var``/``let`` in C# type order (``var int y = x``,
+  ``let int y``), an assignment (including ``op=`` and ``<<=``/``>>=``) or
+  ``++``/``--`` embedded after a keyword, ``foreach``/``if`` header or ``set``
+  head, an assignment inside parentheses (``while ((y = y - 1) > 0)``,
+  ``F(y = 3)``), and a C# ``for (...)`` header (see ``_unmodeled_mutation``).
+  Such a statement can host a real var or set habit, so leaving it unknown can
+  undercount. An ``=`` inside braces or brackets (object initializers,
+  ``with`` expressions, attribute arguments) and callable default values stay
+  native.
 - A header arrow without evidence of a replaced body is ambiguous: unknown
   when it carries the postcondition error or is possibly masked. This covers
   interface members, abstract/extern/partial declarations, newly written
@@ -173,7 +180,8 @@ CLAUSE_WORD = re.compile(r"(?<![\w.@])(?:" + "|".join(sorted(KEYWORDS - EXPRESSI
 QUANTIFIER = re.compile(r"(?<![\w.@])(?:forall|exists)(?!\w)")
 HEAD = re.compile(r"=>|!|[A-Za-z_]\w*|\S")
 TYPE = r"[A-Za-z_][\w.]*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?:\?|\*|\[[,\s]*\])*"
-IDENT = r"[A-Za-z_]\w*"
+# `@` marks a verbatim identifier (`let int:@base = x`).
+IDENT = r"@?[A-Za-z_]\w*"
 TARGET = r"[A-Za-z_][\w.]*(?:\[[^\]]*\])?"
 OP = r"(?:[-+*/%&|^]|<<|>>|\?\?)"
 BINDING = re.compile(r"^(var|let)\s+(?:([^=]+?):)?(" + IDENT + r")\s*(?:=|;|$)")
@@ -199,6 +207,11 @@ EQUALITY_OPERATOR = re.compile(r"==|!=")
 RELATIONAL_OPERATOR = re.compile(r"<=|>=|(?<=\s)[<>](?=\s)")
 PATTERN_OPERATOR = re.compile(r"(?<![\w.])(?:is|as)(?!\w)")
 ASSIGNMENT_SHAPED = re.compile(r"(?<![=!<>])=(?![=>])")
+SHIFT_ASSIGNMENT = re.compile(r"(?:<<|>>)=(?![=>])")
+# Calor has no update operators: the lexer reads `--` as a removed operator and
+# `++` as two operand-less pluses, so outside strings and comments either one
+# is a C# increment or decrement.
+UPDATE_OPERATOR = re.compile(r"\+\+|--")
 # Native statements whose first top-level `=` is their own initializer.
 INITIALIZED_HEADS = frozenset({"let", "var", "using", "fixed"})
 # Parser.ParseStatement accepts an identifier-, `@`-, `this`-, `base`- or
@@ -760,34 +773,79 @@ def analyze(text):
     return {"masked": masked, "statements": stmts, "unsupported": unsupported, "sites": sites, "has_body": has_body}
 
 
+def _assignments(text):
+    """The number of assignment operators (`=`, `op=`, `<<=`, `>>=`) in ``text``."""
+    return len(ASSIGNMENT_SHAPED.findall(text)) + len(SHIFT_ASSIGNMENT.findall(text))
+
+
+def _parenthesised_assignment(text):
+    """``text`` nests an assignment only in parentheses (`while ((line = r.ReadLine()) != null)`, `F(y += 1)`).
+
+    Native `=` inside brackets belongs to an object or anonymous-object
+    initializer, a with-expression or an attribute's named argument, which sit
+    in braces or square brackets; named call arguments use `:`.
+    """
+    stack, parenthesised = [], []
+    for ch in text:
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in ")]}" and stack:
+            stack.pop()
+        parenthesised.append(bool(stack) and "[" not in stack and "{" not in stack)
+    return any(parenthesised[match.start()]
+               for pattern in (ASSIGNMENT_SHAPED, SHIFT_ASSIGNMENT) for match in pattern.finditer(text))
+
+
 def _unmodeled_mutation(model, index):
     """A statement that may hide a C# declaration or assignment no var/set site models.
 
-    In a callable body: a top-level `;` followed by more text (`var int:y = x;
-    y = y + 1`, whose second statement the line's native head hides); an
-    uncovered identifier-, `this`-, `base`-, `new`- or paren-headed statement
-    the parser cannot accept as a label, invocation or object creation (`int
-    y;`, `int:y = 5`); a keyword statement with a stray top-level `=` (`set y =
-    5`, beyond a native initializer's own); and a C# `for (...)` header.
-    Elsewhere, an uncovered non-keyword statement with an assignment `=`.
+    In a callable body:
+    - a top-level `;` followed by more text (`var int:y = x; y = y + 1`, whose
+      second statement the line's native head hides);
+    - a `var` or `let` binding in C# type order (`var int y = x`, `let int y`),
+      which declares no local this classifier resolves;
+    - a C# increment or decrement other than a set site's own (`if (x > 0)
+      y++;`, `set y++`, `F(y--)`);
+    - an assignment nested only in parentheses (`while ((line = r.ReadLine())
+      != null)`);
+    - a C# `for (...)` header;
+    - a keyword statement with a stray top-level assignment, including `op=`
+      and `<<=`/`>>=` (`set y = 5`, `if (c) y += 1;`, beyond a native
+      initializer's own);
+    - a var or set site's statement with a second assignment (`y = z = 0`);
+    - any other identifier-, `this`-, `base`-, `new`- or paren-headed statement
+      the parser cannot accept as a label, invocation or object creation (`int
+      y;`, `int:y = 5`, `foreach (var v in xs) total += v;`).
+    Elsewhere, a non-keyword statement no var or set site covers with an
+    assignment `=`.
     """
     st = model["statements"][index]
     if st["bad"]:
         return False
-    head, flat = st["head"], _flatten(st["text"])
+    text, head = st["text"], st["head"]
+    flat = _flatten(text)
     covered = {s["form"] for s in model["sites"] if s["stmt"] == index}
     if st["role"] != "body":
-        return head not in KEYWORDS and not covered & {"var", "set"} and bool(ASSIGNMENT_SHAPED.search(st["text"]))
+        return head not in KEYWORDS and not covered & {"var", "set"} and bool(ASSIGNMENT_SHAPED.search(text))
     if re.search(r";\s*\S", flat):
         return True
-    if covered:
-        return False
+    if head in ("var", "let") and not BINDING.match(text):
+        return True
+    anchored = "set" in covered and bool(POSTFIX.match(text) or PREFIX.match(text))
+    if len(UPDATE_OPERATOR.findall(text)) > anchored:
+        return True
+    if not st["callable"] and _parenthesised_assignment(text):
+        return True
     if head == "for":
-        return not FOR.match(st["text"])
+        return not FOR.match(text)
     if head in KEYWORDS and head not in EXPRESSION_HEADS:
-        return len(ASSIGNMENT_SHAPED.findall(flat)) > (1 if head in INITIALIZED_HEADS else 0)
+        return _assignments(flat) > (1 if head in INITIALIZED_HEADS else 0)
+    if covered & {"var", "set"}:
+        local = LOCAL.match(text)
+        own = bool(local and local[3].startswith("=")) or bool(ASSIGN.match(text))
+        return _assignments(flat) > own
     if head == "new":
-        return bool(ASSIGNMENT_SHAPED.search(flat))
+        return bool(_assignments(flat))
     statement = flat.removesuffix(";").strip()
     if LABEL.fullmatch(statement):
         return False
