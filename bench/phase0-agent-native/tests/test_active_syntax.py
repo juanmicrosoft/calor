@@ -101,6 +101,10 @@ class ActiveSyntaxResolverTests(unittest.TestCase):
                 self.assertEqual(os.path.realpath(s["starter"]),
                                  os.path.realpath(os.path.join(pair_dir, "csharp")))
                 self.assertIsNone(s["reference"])
+                reference = Path(pair_dir, "reference", "csharp")
+                self.assertEqual(s["referenceSha256"], {
+                    p.relative_to(reference).as_posix(): sha256(p) for p in reference.rglob("*.cs")
+                })
                 self.assertIsNone(s["canary"])
                 self.assertEqual((c["spec"], c["specSha256"]), (s["spec"], s["specSha256"]))
                 self.assertEqual(c["specSource"], "active-syntax" if name == "W5A-003-config-echo" else "pair")

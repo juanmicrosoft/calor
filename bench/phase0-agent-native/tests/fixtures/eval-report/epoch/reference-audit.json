@@ -1,0 +1,13 @@
+{
+  "reviewedClasses":["null","missing case","resource leak","effect"],
+  "pairs":{
+    "Alpha":{
+      "digest":{"calor":"0b01e055d5cb952547f45e242941494b0b2de60e5b33488589e4812db9792974","csharp":"d606fa98434f739e8442428632cf262647b5fa87890b102bbe6cb8a2b7e70523"},
+      "sites":{"calor":{"null":["Probe.calr:2"],"missing case":["Probe.calr:8"],"effect":["Probe.calr:7"]},"csharp":{"null":["Probe.cs:2"],"missing case":["Probe.cs:6"],"effect":["Probe.cs:5"]}}
+    },
+    "Beta":{
+      "digest":{"calor":"a6df9e49134eb9cb436628adb91f02aed623383032ce2b8a05481ae11c391f81","csharp":"32e46eea0322162d24c1bdefcd2810a3a194b6c49cbab7c95881a38b7ecbc973"},
+      "sites":{"calor":{"null":["Probe.calr:2"],"missing case":["Probe.calr:8"],"effect":["Probe.calr:7"]},"csharp":{"null":["Probe.cs:2"],"missing case":["Probe.cs:6"],"effect":["Probe.cs:5"]}}
+    }
+  }
+}

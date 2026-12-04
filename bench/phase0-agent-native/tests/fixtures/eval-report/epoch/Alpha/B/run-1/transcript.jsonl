@@ -1,0 +1,14 @@
+{"type":"assistant","message":{"id":"a","content":[{"type":"text","text":"Read the task."}]}}
+{"type":"assistant","message":{"id":"a","content":[{"type":"tool_use","id":"w1","name":"Write","input":{"file_path":"src/Probe.calr","content":"§F{} var value = Option<string>.None;"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"w1","content":"Created."}]}}
+{"type":"assistant","parent_tool_use_id":"w1","message":{"id":"sub","content":[{"type":"text","text":"Nested message."}]}}
+{"type":"assistant","message":{"id":"b","content":[{"type":"tool_use","id":"wt","name":"Write","input":{"file_path":"tests/ProbeTests.cs","content":"class ProbeTests {}"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"wt","is_error":true,"content":"BLOCKED: Cannot create C# file 'tests/ProbeTests.cs'"}]}}
+{"type":"assistant","message":{"id":"b","content":[{"type":"tool_use","id":"wg","name":"Edit","input":{"file_path":"src/Probe.g.cs","old_string":"int","new_string":"long"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"wg","content":"Updated."}]}}
+{"type":"assistant","message":{"id":"c","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"dotnet build"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b1","is_error":true,"content":"src/Probe.g.cs(4,3): error CS0029: Cannot convert string to int."}]}}
+{"type":"assistant","message":{"id":"d","content":[{"type":"tool_use","id":"w2","name":"Edit","input":{"file_path":"src/Probe.calr","old_string":"§F{} var value = Option<string>.None;","new_string":"return 1"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"w2","content":"Updated."}]}}
+{"type":"assistant","message":{"id":"e","content":[{"type":"tool_use","id":"b2","name":"Bash","input":{"command":"dotnet test"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b2","is_error":true,"content":"src/Probe.g.cs(7,4): error CS0029: Cannot convert string to int."}]}}

@@ -647,6 +647,16 @@ def resolve_active_syntax(pair_dir, key, arm, syntax, repo_root=None):
             if shim.exists():
                 _sha256_file(shim)
                 result[field] = str(shim)
+    else:
+        # Pin the ordinary C# reference for offline scoring, without overriding
+        # the runner's selection or copying the reference into a live workspace.
+        reference, _ = resolve_reference(pair_path / "pair.json", pair, entry, arm, False)
+        if reference is not None:
+            directory = pair_path / reference
+            if directory.resolve() != directory:
+                raise ValueError("active-syntax reference must not traverse a symlink: %s" % directory)
+            result["referenceRoot"] = _repo_relative(directory, root)
+            result["referenceSha256"] = _sha256_tree(directory)
     return result
 
 

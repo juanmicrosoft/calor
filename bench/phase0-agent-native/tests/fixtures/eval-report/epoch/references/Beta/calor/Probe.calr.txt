@@ -1,0 +1,11 @@
+module Beta
+  func Count public (int?:value, int:kind) → int
+    ! cw
+    var int:total = 0
+    each c in "blue"
+      set total (total + 1)
+    System.Console.WriteLine(total)
+    match kind
+      case 0
+        return 0
+    return total
