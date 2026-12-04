@@ -448,10 +448,12 @@ the active-syntax mirror. Two candidate reclassifications are recorded: under `t
 the inspection fixture leaves them unclassified. `each` stays not measurable by design.
 
 **Disclosures.** (1) Every "independent review" in this chain, including four rounds on
-#1927 and REVIEWNOTE, was by separate AI review agents; no human review is claimed. (2) The
-#1901 roadmap text selects B, but #1901 is an unmerged draft awaiting unrelated maintainer
-decisions. (3) The merged admission route is verified with fake clients and dummy tokens.
-The Max subscription and paid-usage-credits OFF are maintainer attestations recorded per
+#1927 and the review of this activation (#1932, which rechecked every pin against
+`68c347c9f`, the structural registration diff and the raw null-preflight results and
+found no High or Medium issue), was by separate AI review agents; no human review is
+claimed. (2) The #1901 roadmap text selects B, but #1901 is an unmerged draft awaiting
+unrelated maintainer decisions. (3) The merged admission route is verified with fake
+clients and dummy tokens. The Max subscription and paid-usage-credits OFF are maintainer attestations recorded per
 run, not machine-verified billing facts; no live run may start before the maintainer
 records them. (4) `run-epoch.sh` records but does not enforce the agent client version; a
 different recorded `agentVersion` invalidates the epoch. (5) This entry's commit changes
