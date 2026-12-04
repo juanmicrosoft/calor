@@ -326,7 +326,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --pair) pair="$2"; shift 2 ;; --arm) arm="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --run-offset) off="$2"; shift 2 ;;
-        --null-agent|--initialized-workspace) shift ;;
+        --null-agent|--initialized-workspace|--no-invalid-retries) shift ;;
         *) shift 2 ;;
     esac
 done
@@ -340,8 +340,18 @@ echo "$pinned" >> "$STUB_PINNED"
 id="$(jq -r .id "$pair/pair.json")"; run=$((off + 1)); d="$out/$id/$arm/run-$run"; mkdir -p "$d"
 success=true; [[ "${STUB_FAIL_LABEL:-}" != "" && "$out" == *"/arms/$STUB_FAIL_LABEL/"* ]] && success=false
 jq -n --arg p "$id" --arg a "$arm" --argjson r "$run" --argjson s "$success" \
-    '{pair:$p, arm:$a, run:$r, taskSuccess:$s, escapedBugs:0, iterationsToGreen:0, censored:false}' \
+    '{pair:$p, arm:$a, run:$r, taskSuccess:$s, invalid:false, escapedBugs:0, iterationsToGreen:0, censored:false}' \
     | tee "$d/result.json"
+if [[ -n "${STUB_COST_SEQUENCE:-}" ]]; then
+    jq --argjson run "$off" '.[$run]' "$STUB_COST_SEQUENCE" > "$d/agent.json"
+elif [[ -n "${STUB_COST_JSON:-}" ]]; then
+    printf '%s\n' "$STUB_COST_JSON" > "$d/agent.json"
+fi
+if [[ -n "${STUB_BILLING_EVENTS:-}" ]]; then
+    jq -c '.[]' "$STUB_BILLING_EVENTS" > "$d/transcript.jsonl"
+    printf '%s\n' "$STUB_ADMISSION_JSON" > "$d/client-admission.json"
+fi
+exit "${STUB_RUN_EXIT:-0}"
 """
 
 
@@ -356,13 +366,19 @@ class RunEpochArmListTests(unittest.TestCase):
         self.epochs = os.path.join(self.tmp, "epochs")
         self.exemplar = os.path.join(self.tmp, "primer.md")
         Path(self.exemplar).write_text("primer\n", encoding="utf-8")
+        self.client_bin = Path(self.tmp, "client-bin")
+        self.client_bin.mkdir()
+        client = self.client_bin / "claude"
+        client.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 99\necho local-version-stub\n')
+        client.chmod(0o755)
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
     def run_epoch(self, *args, env_extra=None):
         env = dict(os.environ, CALOR_P0_RUN_PAIR=self.stub, CALOR_P0_EPOCHS_DIR=self.epochs,
-                   STUB_LOG=self.log, STUB_PINNED=self.pinned)
+                   STUB_LOG=self.log, STUB_PINNED=self.pinned,
+                   PATH=str(self.client_bin) + os.pathsep + os.environ["PATH"])
         env.update(env_extra or {})
         return subprocess.run(["bash", RUN_EPOCH, *args], capture_output=True, text=True,
                               env=env, stdin=subprocess.DEVNULL, timeout=300)
@@ -433,6 +449,184 @@ class RunEpochArmListTests(unittest.TestCase):
         rollup = json.loads(Path(self.epochs, "e2", "rollup.json").read_text(encoding="utf-8"))
         self.assertEqual({g["label"]: g["successRate"] for g in rollup}, {"ok": 1, "bad": 0})
 
+    def test_dedicated_config_is_forwarded_per_entry_without_reading_its_contents(self):
+        config = Path(self.tmp, "dedicated config")
+        config.mkdir()
+        (config / "local-fixture.txt").write_text("synthetic-content-must-not-be-archived")
+        entries = [{"label": "configured", "arm": "calor", "agentConfigDir": str(config)},
+                   {"label": "default", "arm": "csharp"}]
+        result = self.run_epoch("--epoch", "config", "--arm-list", self.write_list(entries),
+                                "--null-agent", "--pairs", "N1-001")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        configured, default = self.invocations()
+        self.assertEqual(configured[configured.index("--agent-config-dir") + 1], str(config))
+        self.assertNotIn("--agent-config-dir", default)
+        pins = Path(self.epochs, "config/pins.json").read_text()
+        self.assertEqual(json.loads(pins)["armList"], entries)
+        self.assertNotIn("synthetic-content-must-not-be-archived", pins)
+
+    def test_cost_projection_stops_after_two_complete_rounds_before_any_third_run(self):
+        entries = [{"label": label, "arm": "calor"} for label in ("A", "B")]
+        result = self.run_epoch("--epoch", "projection", "--arm-list", self.write_list(entries),
+                                "--runs", "100", "--pairs", "N1-001 W5A-003",
+                                "--stage1-cost-guards", "--null-agent",
+                                env_extra={"STUB_COST_JSON": '{"total_cost_usd":3}'})
+        self.assertEqual(result.returncode, 4, result.stderr)
+        self.assertIn("two-run-projection-exceeds-800", result.stderr)
+        calls = self.invocations()
+        self.assertEqual(len(calls), 8)
+        self.assertEqual([call[call.index("--run-offset") + 1] for call in calls],
+                         ["0"] * 4 + ["1"] * 4)
+        for call in calls:
+            self.assertIn("--no-invalid-retries", call)
+        state = json.loads(Path(self.epochs, "projection/cost-guard.json").read_text())
+        self.assertEqual(state["estimatedTotalUsd"], "24")
+        self.assertEqual(state["projectionUsd"], "1200")
+        self.assertFalse(Path(self.epochs, "projection/pins.json").exists())
+        self.assertFalse(Path(self.epochs, "projection/rollup.json").exists())
+
+    def test_cost_data_or_single_run_limit_stop_before_the_next_invocation(self):
+        entries = [{"label": "A", "arm": "calor"}]
+        for epoch, report, reason in (
+                ("missing", "", "missing-or-invalid-cost-data"),
+                ("invalid", '{"total_cost_usd":false}', "missing-or-invalid-cost-data"),
+                ("expensive", '{"total_cost_usd":20.01}', "single-run-estimate-exceeds-20")):
+            with self.subTest(epoch=epoch):
+                before = len(self.invocations())
+                result = self.run_epoch("--epoch", epoch, "--arm-list", self.write_list(entries),
+                                        "--runs", "10", "--pairs", "N1-001",
+                                        "--stage1-cost-guards", "--null-agent",
+                                        env_extra={"STUB_COST_JSON": report})
+                self.assertEqual(result.returncode, 4, result.stderr)
+                self.assertIn(reason, result.stderr)
+                self.assertEqual(len(self.invocations()), before + 1)
+
+    def test_cost_90_percent_stop_keeps_pending_pins_and_never_runs_the_next_slot(self):
+        reports = Path(self.tmp, "synthetic-estimates.json")
+        reports.write_text(json.dumps([{"total_cost_usd": cost} for cost in [0, 0] + [20] * 38]))
+        entries = [{"label": "A", "arm": "calor"}]
+        result = self.run_epoch("--epoch", "ninety", "--arm-list", self.write_list(entries),
+                                "--runs", "40", "--pairs", "N1-001", "--stage1-cost-guards", "--null-agent",
+                                env_extra={"STUB_COST_SEQUENCE": str(reports)})
+        self.assertEqual(result.returncode, 4, result.stderr)
+        self.assertIn("estimated-total-reached-90-percent", result.stderr)
+        self.assertEqual(len(self.invocations()), 38)
+        state = json.loads(Path(self.epochs, "ninety/cost-guard.json").read_text())
+        self.assertEqual(state["estimatedTotalUsd"], "720")
+        self.assertEqual(state["projectionUsd"], "0")
+        self.assertTrue(Path(self.epochs, "ninety/pins.pending.json").exists())
+        self.assertFalse(Path(self.epochs, "ninety/pins.json").exists())
+        self.assertFalse(Path(self.epochs, "ninety/rollup.json").exists())
+
+    def test_guarded_completion_promotes_pins_only_after_all_round_major_slots(self):
+        entries = [{"label": "A", "arm": "calor"}, {"label": "csharp", "arm": "csharp"}]
+        result = self.run_epoch("--epoch", "complete", "--arm-list", self.write_list(entries),
+                                "--runs", "3", "--pairs", "N1-001 W5A-003", "--stage1-cost-guards", "--null-agent",
+                                env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.invocations()
+        self.assertEqual(len(calls), 12)
+        self.assertEqual([call[call.index("--run-offset") + 1] for call in calls],
+                         ["0"] * 4 + ["1"] * 4 + ["2"] * 4)
+        root = Path(self.epochs, "complete")
+        state = json.loads((root / "cost-guard.json").read_text())
+        self.assertEqual(state["estimatedTotalUsd"], "12")
+        self.assertEqual(state["projectionUsd"], "12")
+        self.assertFalse(state["stopped"])
+        self.assertEqual(set(Path(self.pinned).read_text().split()), {"0"})
+        self.assertFalse((root / "pins.pending.json").exists())
+        pins = json.loads((root / "pins.json").read_text())
+        self.assertEqual(pins["executionOrder"], "round-pair-arm")
+        self.assertEqual(pins["invalidRetries"], 0)
+        self.assertEqual(pins["mode"], "--null-agent")
+        self.assertEqual([item["runs"] for item in json.loads((root / "rollup.json").read_text())], [6, 6])
+
+    def test_guarded_live_admission_requires_a_token_file_and_the_exact_model(self):
+        entries = [{"label": "A", "arm": "calor"}]
+        for token_args, model in (([], "claude-opus-5-5"),
+                                  (["--oauth-token-file", "/not-read"], "default")):
+            result = self.run_epoch("--epoch", "live", "--arm-list", self.write_list(entries),
+                                    "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
+                                    *token_args, env_extra={"CLAUDE_MODEL": model})
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("requires --oauth-token-file and exact CLAUDE_MODEL", result.stderr)
+        self.assertEqual(self.invocations(), [])
+        self.assertFalse(Path(self.epochs).exists())
+
+    def test_billing_refusals_stop_before_cost_recording_or_another_invocation(self):
+        init = {"type": "system", "subtype": "init", "apiKeySource": "none", "model": "claude-opus-5-5"}
+        cases = {
+            "missing-init": [],
+            "model-mismatch": [{**init, "model": "claude-haiku"}],
+            "api-key": [{**init, "apiKeySource": "environment"}],
+            "using-overage": [init, {"type": "rate_limit_event", "rate_limit_info": {"isUsingOverage": True}}],
+            "overage-in-use": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageInUse": True}}],
+            "overage-enabled": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageEnabled": True}}],
+            "overage-allowed": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageStatus": "allowed"}}],
+            "overage-warning": [init, {"type": "rate_limit_event", "rate_limit_info": {"overageStatus": "allowed_warning"}}],
+            "rejected": [init, {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}}],
+            "quota": [init, {"type": "assistant", "apiError": "usage_limit_reached"}],
+            "credits-required": [init, {"type": "assistant", "apiError": "model_requires_usage_credits"}],
+            "auth": [init, {"type": "assistant", "apiError": {"code": "authentication_error"}}],
+        }
+        token = Path(self.tmp, "dummy-token")
+        token.write_text("synthetic-non-credential\n")
+        token.chmod(0o600)
+        events = Path(self.tmp, "events.json")
+        admission = {
+            "admitted": True,
+            "authStatus": {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"},
+            "billingAdmission": {"method": "oauth_token_fd", "subscription": "maintainer-attested Max",
+                                 "creditsOff": "maintainer-attested", "cliVersion": "2.1.326 (local stub)"},
+        }
+        entries = [{"label": "A", "arm": "calor"}]
+        for epoch, rows in cases.items():
+            with self.subTest(epoch=epoch):
+                events.write_text(json.dumps(rows))
+                before = len(self.invocations())
+                result = self.run_epoch(
+                    "--epoch", epoch, "--arm-list", self.write_list(entries), "--runs", "10",
+                    "--pairs", "N1-001", "--stage1-cost-guards", "--oauth-token-file", str(token),
+                    env_extra={"CLAUDE_MODEL": "claude-opus-5-5",
+                               "STUB_BILLING_EVENTS": str(events), "STUB_ADMISSION_JSON": json.dumps(admission),
+                               "STUB_COST_JSON": '{"total_cost_usd":1}'})
+                self.assertEqual(result.returncode, 4, result.stderr)
+                self.assertIn("billing STOP", result.stderr)
+                self.assertEqual(len(self.invocations()), before + 1)
+                call = self.invocations()[-1]
+                self.assertEqual(call[call.index("--oauth-token-file") + 1], str(token))
+                state = json.loads(Path(self.epochs, epoch, "cost-guard.json").read_text())
+                self.assertEqual(state["records"], [])
+                self.assertTrue(Path(self.epochs, epoch, "pins.pending.json").exists())
+                self.assertFalse(Path(self.epochs, epoch, "pins.json").exists())
+                self.assertFalse(Path(self.epochs, epoch, "rollup.json").exists())
+
+    def test_oauth_admission_rejects_reused_config_and_preserves_exit_3(self):
+        token = Path(self.tmp, "dummy-token")
+        token.write_text("synthetic-non-credential\n")
+        token.chmod(0o600)
+        entries = [{"label": "A", "arm": "calor", "agentConfigDir": self.tmp}]
+        arguments = ["--epoch", "auth", "--arm-list", self.write_list(entries),
+                     "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
+                     "--oauth-token-file", str(token)]
+        result = self.run_epoch(*arguments, env_extra={"CLAUDE_MODEL": "claude-opus-5-5"})
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("fresh client home", result.stderr)
+        self.assertEqual(self.invocations(), [])
+        self.write_list([{"label": "A", "arm": "calor"}])
+        result = self.run_epoch(*arguments, env_extra={"CLAUDE_MODEL": "claude-opus-5-5", "STUB_RUN_EXIT": "3"})
+        self.assertEqual(result.returncode, 3)
+        self.assertEqual(len(self.invocations()), 1)
+        self.assertEqual(json.loads(Path(self.epochs, "auth/cost-guard.json").read_text())["records"], [])
+
+    def test_cost_guard_requires_a_full_two_run_arm_list_plan(self):
+        entries = [{"label": "A", "arm": "calor"}]
+        for arguments in (["--runs", "10"],
+                          ["--arm-list", self.write_list(entries), "--runs", "1"]):
+            result = self.run_epoch("--epoch", "bad-cost", "--stage1-cost-guards", *arguments)
+            self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(self.invocations(), [])
+
     def test_invalid_lists_are_refused_before_any_run(self):
         good = [{"label": "A", "arm": "calor"}]
         cases = {
@@ -450,6 +644,10 @@ class RunEpochArmListTests(unittest.TestCase):
             "initialized with armLabel": [{"label": "A", "arm": "calor", "armLabel": "x",
                                            "initializedWorkspace": True}],
             "missing exemplar file": [{"label": "A", "arm": "calor", "exemplar": "/nonexistent/primer.md"}],
+            "empty config": [{"label": "A", "arm": "calor", "agentConfigDir": ""}],
+            "non-string config": [{"label": "A", "arm": "calor", "agentConfigDir": False}],
+            "missing config": [{"label": "A", "arm": "calor", "agentConfigDir": "/nonexistent/config"}],
+            "config file": [{"label": "A", "arm": "calor", "agentConfigDir": self.exemplar}],
         }
         for label, entries in cases.items():
             with self.subTest(case=label):

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <CalorOutputDirectory>$(MSBuildThisFileDirectory)obj/calor/</CalorOutputDirectory>
+    <CalorEnforceEffects>true</CalorEnforceEffects>
+    <CalorPermissiveEffects>__CALOR_PERMISSIVE_EFFECTS__</CalorPermissiveEffects>
+    <CalorSkipRuntimeReference>true</CalorSkipRuntimeReference>
+    <CalorVerify Condition="'$(CALOR_P0_VERIFY_GATE)' != ''">true</CalorVerify>
+  </PropertyGroup>
+  <ItemGroup>
+    <CalorCompile Include="**/*.calr" />
+  </ItemGroup>
+  <Import Project="__STAGED_PRODUCT__/Sdk/Sdk.targets" />
+</Project>

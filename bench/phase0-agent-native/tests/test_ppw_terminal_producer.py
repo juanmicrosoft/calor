@@ -13,7 +13,7 @@ class TerminalProducerTests(Fixture):
     def invoke(self, raw=None, exit_code=0, gateway_mode=True):
         source = (BENCH / "run-pair.sh").read_text(encoding="utf-8")
         functions = []
-        for name in ("detect_invalid_run", "write_invalid_result"):
+        for name in ("detect_invalid_run", "write_invalid_result", "append_isolation"):
             start = source.index(name + "() {")
             end = source.index("\n}\n", start) + 3
             functions.append(source[start:end])
@@ -44,6 +44,7 @@ class TerminalProducerTests(Fixture):
             "ARM_CANARY_STATUS": "SYNTHETIC", "ARM_CANARY_COMPILER_HASH": "1" * 64,
             "ARM_CANARY_FILE": "", "ARM_CANARY_INPUT_JSON": "", "INITIALIZED_WORKSPACE": "0",
             "REFERENCE_DIR": "", "REFERENCE_SOURCE": "SYNTHETIC",
+            "ISOLATION_JSON": "null", "isolation_reason": "",
             "AGENT_RC": str(exit_code), "PYTHONDONTWRITEBYTECODE": "1",
         })
         script = "\n".join(functions) + """

@@ -6,6 +6,8 @@
 #   ./run-epoch.sh --epoch dry-run-001 --runs 3 [--null-agent] [--pairs "W3-001 N1-002"]
 #                  [--arms "csharp calor"] [--syntax 0.30] [--edit-mechanism raw]
 #   ./run-epoch.sh --epoch <id> --arm-list <arms.json> [--runs N] [--null-agent] [--pairs ...]
+#                  [--stage1-cost-guards]
+#                  [--oauth-token-file /private/dedicated/token]
 #
 # --syntax 0.30 passes `run-pair.sh --syntax 0.30` to every run (#1766): the
 # Calor arm takes its starter, null-agent reference and arm canary from the
@@ -16,7 +18,7 @@
 # label plus the run-pair.sh options of that arm:
 #   [{"label": "B", "arm": "calor", "syntax": "0.30", "exemplar": "primer.md",
 #     "armLabel": "calor-B", "armRepoRoot": "/src/calor", "calorDll": "...",
-#     "initializedWorkspace": false}, ...]
+#     "agentConfigDir": "/dedicated/client-config", "initializedWorkspace": false}, ...]
 # Only `label` (unique, [A-Za-z0-9._+-]) and `arm` (calor|csharp) are required;
 # unknown keys are refused, and the syntax is per entry (--syntax and --arms are
 # refused with a list). For every pair and every run k it runs each entry once,
@@ -33,8 +35,8 @@
 #
 # An epoch is one gate's complete paired run (gates doc §0.1). pins.json
 # records model IDs, agent-tool version, compiler commit, and suite state.
-# Live (non-null) epochs consume agent API spend — get explicit authorization
-# before running one.
+# Live (non-null) epochs may consume provider quota or incur charges — get
+# explicit authorization before running one.
 # ============================================================================
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,6 +44,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 EPOCH=""; RUNS=1; NULL_FLAG=""; PAIR_FILTER=""; EDIT_MECHANISM="raw"; ARMS="csharp calor"
 ARMS_SET=0; SYNTAX=""; ARM_LIST=""
+STAGE1_COST_GUARDS=0
+OAUTH_TOKEN_FILE=""
 RUN_PAIR="${CALOR_P0_RUN_PAIR:-$SCRIPT_DIR/run-pair.sh}"
 EPOCHS_DIR="${CALOR_P0_EPOCHS_DIR:-$SCRIPT_DIR/epochs}"
 while [[ $# -gt 0 ]]; do
@@ -49,6 +53,10 @@ while [[ $# -gt 0 ]]; do
         --epoch) EPOCH="$2"; shift 2 ;;
         --runs) RUNS="$2"; shift 2 ;;
         --null-agent) NULL_FLAG="--null-agent"; shift ;;
+        --stage1-cost-guards) STAGE1_COST_GUARDS=1; shift ;;
+        --oauth-token-file)
+            [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
+            OAUTH_TOKEN_FILE="$2"; shift 2 ;;
         --pairs) PAIR_FILTER="$2"; shift 2 ;;
         --edit-mechanism) EDIT_MECHANISM="$2"; shift 2 ;;
         --arms) ARMS="$2"; ARMS_SET=1; shift 2 ;;
@@ -65,6 +73,17 @@ done
 case "$EDIT_MECHANISM" in raw|mcp-file|mcp-node) ;; *) echo "--edit-mechanism must be raw|mcp-file|mcp-node" >&2; exit 2 ;; esac
 [[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 [[ "$RUNS" =~ ^[1-9][0-9]*$ ]] || { echo "--runs must be a positive integer" >&2; exit 2; }
+if [[ $STAGE1_COST_GUARDS -eq 1 && ( -z "$ARM_LIST" || $RUNS -lt 2 ) ]]; then
+    echo "--stage1-cost-guards requires --arm-list and at least two runs per cell" >&2
+    exit 2
+fi
+if [[ $STAGE1_COST_GUARDS -eq 1 && -z "$NULL_FLAG" ]]; then
+    [[ -n "$OAUTH_TOKEN_FILE" && "${CLAUDE_MODEL:-}" == "claude-opus-5-5" ]] \
+        || { echo "Stage-1 live admission requires --oauth-token-file and exact CLAUDE_MODEL=claude-opus-5-5." >&2; exit 3; }
+elif [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+    echo "--oauth-token-file requires guarded non-null Stage-1 execution." >&2
+    exit 3
+fi
 
 OUT="$EPOCHS_DIR/$EPOCH"
 # Measured before this epoch writes anything, so its own output is not counted.
@@ -75,10 +94,16 @@ OVERRIDES_JSON="$(jq -n --arg rp "${CALOR_P0_RUN_PAIR:-}" --arg ed "${CALOR_P0_E
 
 # Pins (gates doc §1)
 write_pins() {
+local agent_version
+if [[ $STAGE1_COST_GUARDS -eq 1 && -z "$NULL_FLAG" ]]; then
+    agent_version="pending-in-sandbox-admission"
+else
+    agent_version="$(claude --version 2>/dev/null || echo unavailable)"
+fi
 jq -n \
     --arg compiler_commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
     --arg suite_dirty "$SUITE_DIRTY" \
-    --arg agent_version "$(claude --version 2>/dev/null || echo unavailable)" \
+    --arg agent_version "$agent_version" \
     --arg model "${CLAUDE_MODEL:-default}" \
     --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg null "${NULL_FLAG:-live}" \
@@ -119,7 +144,7 @@ if [[ -n "$ARM_LIST" ]]; then
         || { echo "--arm-list replaces --arms and --syntax: set arm and syntax per entry" >&2; exit 2; }
     [[ -f "$ARM_LIST" ]] || { echo "--arm-list file not found: $ARM_LIST" >&2; exit 2; }
     problems="$(jq -r '
-        def keys_ok: ["label","arm","armLabel","exemplar","armRepoRoot","calorDll","syntax","initializedWorkspace"];
+        def keys_ok: ["label","arm","armLabel","exemplar","armRepoRoot","calorDll","syntax","initializedWorkspace","agentConfigDir"];
         if type != "array" or length == 0 then "the arm list must be a non-empty JSON array"
         else
           (to_entries[] | .key as $i | .value |
@@ -129,7 +154,7 @@ if [[ -n "$ARM_LIST" ]]; then
               (if (.label | type) != "string" or (.label | test("^[A-Za-z0-9][A-Za-z0-9._+-]*$") | not)
                then "entry \($i): label must match [A-Za-z0-9][A-Za-z0-9._+-]*" else empty end),
               (if .arm != "calor" and .arm != "csharp" then "entry \($i): arm must be calor or csharp" else empty end),
-              ((["armLabel","exemplar","armRepoRoot","calorDll","syntax"][]) as $k
+              ((["armLabel","exemplar","armRepoRoot","calorDll","syntax","agentConfigDir"][]) as $k
                 | select(has($k) and ((.[$k] | type) != "string" or .[$k] == ""))
                 | "entry \($i): \($k) must be a non-empty string"),
               (if has("syntax") and .syntax != "0.30" then "entry \($i): syntax accepts only 0.30" else empty end),
@@ -160,6 +185,11 @@ if [[ -n "$ARM_LIST" ]]; then
     entries_json="[]"
     for (( i=0; i<n_entries; i++ )); do
         entry="$(jq -c --argjson i "$i" '.[$i]' "$ARM_LIST")"
+        config="$(jq -r '.agentConfigDir // ""' <<<"$entry")"
+        [[ -z "$OAUTH_TOKEN_FILE" || -z "$config" ]] \
+            || { echo "Stage-1 OAuth admission requires a fresh client home, not agentConfigDir." >&2; exit 3; }
+        [[ -z "$config" || -d "$config" ]] \
+            || { echo "--arm-list entry $i: agentConfigDir must name an existing directory" >&2; exit 2; }
         hashes="{}"
         for key in exemplar calorDll; do
             file="$(jq -r --arg k "$key" '.[$k] // ""' <<<"$entry")"
@@ -171,36 +201,79 @@ if [[ -n "$ARM_LIST" ]]; then
         entries_json="$(jq -c --argjson e "$entry" --argjson h "$hashes" '. + [$e + $h]' <<<"$entries_json")"
     done
 
+    if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+        token_roots=("$REPO_ROOT" "$EPOCHS_DIR")
+        while IFS= read -r -d '' root; do token_roots+=("$root"); done < <(
+            jq -j '.[] | select(has("armRepoRoot")) | .armRepoRoot + "\u0000"' "$ARM_LIST")
+        python3 "$SCRIPT_DIR/arm-isolation.py" token-file "$OAUTH_TOKEN_FILE" "${token_roots[@]}"
+    fi
+
     mkdir -p "$OUT/arms"
     write_pins | jq --argjson entries "$entries_json" --argjson o "$OVERRIDES_JSON" \
-        '. + {armList: $entries} + $o' > "$OUT/pins.pending.json"
+        --argjson guarded "$STAGE1_COST_GUARDS" \
+        '. + {armList: $entries} + $o
+         | if $guarded == 1 then . + {costGuards:"stage1-api-price-equivalent",
+             executionOrder:"round-pair-arm", invalidRetries:0} else . end' > "$OUT/pins.pending.json"
 
-    for pair_dir in ${pair_dirs[@]+"${pair_dirs[@]}"}; do
+    if [[ $STAGE1_COST_GUARDS -eq 1 ]]; then
+        pair_ids=()
+        for pair_dir in ${pair_dirs[@]+"${pair_dirs[@]}"}; do
+            pair_ids+=("$(jq -r .id "$pair_dir/pair.json")")
+        done
+        python3 "$SCRIPT_DIR/epoch-cost-guard.py" init "$OUT/cost-guard.json" \
+            "$OUT/pins.pending.json" "$RUNS" ${pair_ids[@]+"${pair_ids[@]}"}
+    fi
+
+    run_entry() {
+        local pair_dir="$1" k="$2" i="$3" pair_id label arm entry_args=() rc=0 slot
         pair_id="$(jq -r .id "$pair_dir/pair.json")"
+        label="$(jq -r --argjson i "$i" '.[$i].label' "$ARM_LIST")"
+        arm="$(jq -r --argjson i "$i" '.[$i].arm' "$ARM_LIST")"
+        while IFS= read -r -d '' a; do entry_args+=("$a"); done < <(jq -j --argjson i "$i" '
+            .[$i] | [
+              (if has("armLabel") then "--arm-label", .armLabel else empty end),
+              (if has("exemplar") then "--exemplar", .exemplar else empty end),
+              (if has("armRepoRoot") then "--arm-repo-root", .armRepoRoot else empty end),
+              (if has("calorDll") then "--calor-dll", .calorDll else empty end),
+              (if has("agentConfigDir") then "--agent-config-dir", .agentConfigDir else empty end),
+              (if has("syntax") then "--syntax", .syntax else empty end),
+              (if .initializedWorkspace == true then "--initialized-workspace" else empty end)
+            ] | map(. + "\u0000") | join("")' "$ARM_LIST")
+        [[ $STAGE1_COST_GUARDS -eq 0 ]] || entry_args+=(--no-invalid-retries)
+        [[ -z "$OAUTH_TOKEN_FILE" ]] || entry_args+=(--oauth-token-file "$OAUTH_TOKEN_FILE")
+        echo "=== $pair_id / $label / run $k ==="
+        slot="$OUT/arms/$label/$pair_id/run-$k"
+        "$RUN_PAIR" --pair "$pair_dir" --arm "$arm" --runs 1 --run-offset "$((k - 1))" \
+            --edit-mechanism "$EDIT_MECHANISM" \
+            ${entry_args[@]+"${entry_args[@]}"} \
+            $NULL_FLAG --out "$slot" \
+            | jq -c --unbuffered --arg label "$label" \
+                '{label: $label, pair, arm, run, taskSuccess, escapedBugs, iterationsToGreen, censored}' || rc=$?
+        if [[ $STAGE1_COST_GUARDS -eq 1 ]]; then
+            if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+                [[ $rc -ne 3 ]] || return 3
+                python3 "$SCRIPT_DIR/arm-isolation.py" billing-check "$slot" "$CLAUDE_MODEL" \
+                    --pins "$OUT/pins.pending.json"
+            fi
+            python3 "$SCRIPT_DIR/epoch-cost-guard.py" record "$OUT/cost-guard.json" \
+                "$slot" "$pair_id" "$label" "$k" "$rc"
+        fi
+        return "$rc"
+    }
+
+    if [[ $STAGE1_COST_GUARDS -eq 1 ]]; then
         for (( k=1; k<=RUNS; k++ )); do
-            for (( i=0; i<n_entries; i++ )); do
-                label="$(jq -r --argjson i "$i" '.[$i].label' "$ARM_LIST")"
-                arm="$(jq -r --argjson i "$i" '.[$i].arm' "$ARM_LIST")"
-                entry_args=()
-                while IFS= read -r -d '' a; do entry_args+=("$a"); done < <(jq -j --argjson i "$i" '
-                    .[$i] | [
-                      (if has("armLabel") then "--arm-label", .armLabel else empty end),
-                      (if has("exemplar") then "--exemplar", .exemplar else empty end),
-                      (if has("armRepoRoot") then "--arm-repo-root", .armRepoRoot else empty end),
-                      (if has("calorDll") then "--calor-dll", .calorDll else empty end),
-                      (if has("syntax") then "--syntax", .syntax else empty end),
-                      (if .initializedWorkspace == true then "--initialized-workspace" else empty end)
-                    ] | map(. + "\u0000") | join("")' "$ARM_LIST")
-                echo "=== $pair_id / $label / run $k ==="
-                "$RUN_PAIR" --pair "$pair_dir" --arm "$arm" --runs 1 --run-offset "$((k - 1))" \
-                    --edit-mechanism "$EDIT_MECHANISM" \
-                    ${entry_args[@]+"${entry_args[@]}"} \
-                    $NULL_FLAG --out "$OUT/arms/$label/$pair_id/run-$k" \
-                    | jq -c --unbuffered --arg label "$label" \
-                        '{label: $label, pair, arm, run, taskSuccess, escapedBugs, iterationsToGreen, censored}'
+            for pair_dir in ${pair_dirs[@]+"${pair_dirs[@]}"}; do
+                for (( i=0; i<n_entries; i++ )); do run_entry "$pair_dir" "$k" "$i"; done
             done
         done
-    done
+    else
+        for pair_dir in ${pair_dirs[@]+"${pair_dirs[@]}"}; do
+            for (( k=1; k<=RUNS; k++ )); do
+                for (( i=0; i<n_entries; i++ )); do run_entry "$pair_dir" "$k" "$i"; done
+            done
+        done
+    fi
 
     mv "$OUT/pins.pending.json" "$OUT/pins.json"
     results=()
