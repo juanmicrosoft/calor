@@ -93,6 +93,12 @@ def source_edit(tool, args):
     return path, text
 
 
+def aligned_checks(calls, journal):
+    """Transcript check calls and whether they match the loop journal one-to-one."""
+    checks = [(idx, call) for idx, call in enumerate(calls) if call[3] and call[3] != "calor"]
+    return checks, journal is not None and [c[3] for _, c in checks] == [r["cmd"] for r in journal]
+
+
 def trace_metrics(events, builds, journal, language, initialized, rubric):
     keys = ("turnsBeforeFirstBuild", "removedFormAttempts", "generatedWriteAttempts", "wastedGenerated",
             "generatedDeadEnd", "attemptedTestWrites", "blockedTestWrites", "habitEvents")
@@ -100,8 +106,7 @@ def trace_metrics(events, builds, journal, language, initialized, rubric):
         return dict.fromkeys(keys, NA) | {"blockedTestWrites": NA if initialized else "not observable"}
     calls, results, turns = timeline(events)
     archived = {r["toolUseId"]: r for r in builds or []}
-    checks = [(idx, call) for idx, call in enumerate(calls) if call[3] and call[3] != "calor"]
-    aligned = journal is not None and [c[3] for _, c in checks] == [r["cmd"] for r in journal]
+    checks, aligned = aligned_checks(calls, journal)
     removed = writes = attempts = blocked = 0
     blocked_unknown = False
     for tid, tool, args, _ in calls:

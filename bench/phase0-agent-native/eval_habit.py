@@ -1,0 +1,970 @@
+"""Attribute item-9 old-habit forms to newly edited Calor source sites.
+
+``eval_trace.trace_metrics`` co-occurs a matching error code with raw edit
+text. That rule cannot satisfy the item-9 ``attributionContract``; this module
+implements it instead:
+
+1. Before/after source comes from content-addressed snapshots the observer
+   archives per source tree hash (``source-snapshots/<hash>.json`` plus
+   ``sources/<sha256>``). Accepted Write/Edit/MultiEdit operations between two
+   checks must replay exactly from the before snapshot to the after snapshot.
+   Only the changed character ranges of that diff can host a new site, so
+   unchanged text in a whole-file Write is never evidence.
+2. A lexical mask blanks comments, strings (including multi-line strings and
+   interpolation holes), char literals, ``pp`` conditions and raw frames. A
+   statement, callable and scope model then separates valid native constructs
+   from candidate sites in both edited source and reference eligibility.
+3. An event is true only when a form-specific error (code and message from the
+   archived compiler envelope) has its span inside a newly edited candidate
+   site. A matching code elsewhere is not evidence.
+4. Ambiguous sites, unsupported syntax, unavailable edit context, untrusted
+   telemetry and unmappable diagnostics are ``not available``, never false.
+
+Outcomes are implementation controls. Readings stay inactive until the
+registration's review gate (``gate``) passes.
+"""
+import bisect
+import difflib
+import hashlib
+import io
+import json
+import re
+
+from eval_trace import NA, _observer, aligned_checks, timeline
+
+
+SNAPSHOT_SCHEMA = "source-snapshot/1"
+TELEMETRY_SCHEMA = "loop-telemetry/3"
+CONTRACT_REQUIREMENTS = (
+    "Reconstruct before/after source and the actual changed range for accepted Write/Edit/MultiEdit operations; "
+    "matching unchanged text in a whole-file Write is not enough.",
+    "Use lexical and callable/scope context to exclude comments, strings and valid native constructs in both "
+    "reference eligibility and edited source.",
+    "Associate the relevant diagnostic message and source span with the newly edited wrong-form site; a matching "
+    "code elsewhere in the iteration is not causal evidence.",
+    "Retain true/false/unclassified events; ambiguous intent, unsupported syntax, unavailable edit context or "
+    "unattributable diagnostics are unknown, never zero.",
+    "Count at most once per form per valid B run, only on pairs whose registered reference actually uses that form; "
+    "retain the original eligible-run denominator.",
+    "Verify these controls and attribution regressions against the final pinned compiler and reporter, then obtain "
+    "independent review before activation.",
+)
+FORMS = ("var", "header =>", "set", "type:name", "each")
+FORM_CODES = {"var": ("Calor0100",), "header =>": ("Calor0202",), "set": ("Calor0100",),
+              "type:name": ("Calor0100",), "each": ("Calor0100",)}
+# Calor0202 is the generic type-mismatch code; only the postcondition message
+# can concern a header arrow. Calor0410 (effects) is never a habit code.
+RELEVANT = {"header =>": re.compile(r"Postcondition must be a boolean expression")}
+_PARSE = re.compile(r"Expected statement but found|native expression statement must be")
+EVIDENCE = {"var": _PARSE, "set": _PARSE, "type:name": re.compile(r"Expected a type:name parameter"),
+            "header =>": RELEVANT["header =>"], "each": re.compile(r"")}
+
+KEYWORDS = frozenset("""
+    module semver class record interface func let var return set if else for from to step each in do while
+    break continue goto yield match case using extends implements where new this base try catch finally throw
+    when await with enum event delegate ctor property op pp field out get init requires invariant assume
+    proof unsafe fixed lock raw true false
+""".split())
+HEADER_HEADS = frozenset({"where", "in", "out", "!", "requires", "=>", "assume"})
+HEAD = re.compile(r"=>|!|[A-Za-z_]\w*|\S")
+TYPE = r"[A-Za-z_][\w.]*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?:\?|\*|\[[,\s]*\])*"
+IDENT = r"[A-Za-z_]\w*"
+TARGET = r"[A-Za-z_][\w.]*(?:\[[^\]]*\])?"
+OP = r"(?:[-+*/%&|^]|<<|>>|\?\?)"
+BINDING = re.compile(r"^(var|let)\s+(?:([^=]+?):)?(" + IDENT + r")\s*(?:=|;|$)")
+EACH = re.compile(r"^each\s+(?:[^=]*?:)?\s*(" + IDENT + r")\s+in\b")
+FOR = re.compile(r"^for\s+(" + IDENT + r")\s+from\b")
+LOCAL = re.compile(r"^(" + TYPE + r")\s+(" + IDENT + r")\s*=(?![=>])")
+ASSIGN = re.compile(r"^(" + TARGET + r")\s*(" + OP + r")?=(?![=>])")
+POSTFIX = re.compile(r"^(" + TARGET + r")\s*(?:\+\+|--)")
+PREFIX = re.compile(r"^(?:\+\+|--)\s*(" + TARGET + r")")
+SET = re.compile(r"^set\s+(" + IDENT + r")\b")
+CSHARP_PARAM = re.compile(r"^(?:(?:ref|out|in|params|this)\s+)?(" + TYPE + r")\s+(" + IDENT + r")(?:\s*=.*)?$", re.S)
+VAR_TYPE = re.compile(r"(?<![\w.])var\s*:")
+FOREACH = re.compile(r"(?<![\w.])foreach\b")
+BOOLISH = re.compile(r"==|!=|<=|>=|<|>|&&|\|\||\btrue\b|\bfalse\b|!")
+ASSIGNMENT_SHAPED = re.compile(r"(?<![=!<>])=(?![=>])")
+HEX40 = re.compile(r"[0-9a-f]{40}")
+HEX64 = re.compile(r"[0-9a-f]{64}")
+REPLACE_LIMIT = 4000
+
+
+# ---------------------------------------------------------------- lexical mask
+
+def _line_head(text, i):
+    k = i - 1
+    while k >= 0 and text[k] in " \t":
+        k -= 1
+    return k < 0 or text[k] == "\n"
+
+
+def _utf8_len(ch):
+    code = ord(ch)
+    return 1 if code < 0x80 else 2 if code < 0x800 else 3 if code < 0x10000 else 4
+
+
+def _skip_quoted(text, j, quote):
+    n = len(text)
+    while j < n:
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == quote:
+            return j + 1
+        else:
+            j += 1
+    return None
+
+
+def _hole(text, j):
+    """Index after the ``}`` closing an interpolation hole that starts at j."""
+    n, depth = len(text), 1
+    while j < n:
+        ch = text[j]
+        if ch in "\"'":
+            j = _skip_quoted(text, j + 1, ch)
+            if j is None:
+                return None
+            continue
+        if text.startswith("//", j):
+            while j < n and text[j] not in "\r\n":
+                j += 1
+            continue
+        if text.startswith("/*", j):
+            end = text.find("*/", j + 2)
+            if end < 0:
+                return None
+            j = end + 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
+    return None
+
+
+def _string(text, i):
+    n = len(text)
+    quotes = 3 if text.startswith('"""', i) else 1
+    j = i + quotes
+    if quotes == 3:
+        if j < n and text[j] == "\r":
+            j += 1
+        if j < n and text[j] == "\n":
+            j += 1
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "$" and j + 1 < n and text[j + 1] == "{":
+            j = _hole(text, j + 2)
+            if j is None:
+                return None
+            continue
+        if ch == '"' and text.startswith('"' * quotes, j):
+            j += quotes
+            if text.startswith("u8", j) and not (j + 2 < n and (text[j + 2].isalnum() or text[j + 2] == "_")):
+                j += 2
+            return j
+        j += 1
+    return None
+
+
+def _raw_end(text, i):
+    """End of the raw frame whose ``raw`` keyword ends at i, or None."""
+    n = len(text)
+    j = i
+    while j < n and text[j] in " \t":
+        j += 1
+    marker = j
+    while j < n and not text[j].isspace():
+        j += 1
+    if j == marker:
+        return None
+    while j < n and text[j] in " \t":
+        j += 1
+    digits = j
+    while j < n and text[j].isdigit():
+        j += 1
+    if j == digits:
+        return None
+    length = int(text[digits:j])
+    while j < n and text[j] in " \t":
+        j += 1
+    if text.startswith("\r\n", j):
+        j += 2
+    elif j < n and text[j] in "\r\n":
+        j += 1
+    else:
+        return None
+    counted = 0
+    while counted < length:
+        if j >= n:
+            return None
+        counted += _utf8_len(text[j])
+        j += 1
+    if counted != length:
+        return None
+    if j < n and text[j] not in "\r\n" and not (j > 0 and text[j - 1] in "\r\n"):
+        return None
+    return j
+
+
+def mask(text):
+    """Blank comments, strings, char literals, pp conditions and raw frames.
+
+    Returns ``(masked, unsupported, inside)``. ``masked`` has the same length as
+    ``text`` and keeps every CR/LF. ``unsupported`` lists half-open intervals
+    this scanner does not model. ``inside`` holds line-start offsets that lie
+    within a blanked multi-line token, so they never start a statement.
+    """
+    n = len(text)
+    if re.search(r"\r(?!\n)", text):
+        return re.sub(r"[^\r\n]", " ", text), [(0, n)], set()
+    out = list(text)
+    unsupported, inside = [], set()
+
+    def blank(a, b):
+        for k in range(a, b):
+            if out[k] == "\n":
+                if k + 1 < b:
+                    inside.add(k + 1)
+            elif out[k] != "\r":
+                out[k] = " "
+
+    i = 0
+    while i < n:
+        ch = text[i]
+        if text.startswith("//", i):
+            j = i
+            while j < n and text[j] not in "\r\n":
+                j += 1
+            blank(i, j)
+            i = j
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            j = n if end < 0 else end + 2
+            blank(i, j)
+            unsupported.append((i, j))
+            i = j
+        elif ch == '"':
+            j = _string(text, i)
+            if j is None:
+                blank(i, n)
+                unsupported.append((i, n))
+                i = n
+            else:
+                blank(i, j)
+                i = j
+        elif ch == "'":
+            j = i + 1
+            closed = None
+            while j < n and text[j] not in "\r\n":
+                if text[j] == "\\" and j + 1 < n and text[j + 1] not in "\r\n":
+                    j += 2
+                elif text[j] == "'":
+                    closed = j + 1
+                    break
+                else:
+                    j += 1
+            if closed is None:
+                blank(i, j)
+                unsupported.append((i, j))
+                i = j
+            else:
+                blank(i, closed)
+                i = closed
+        elif ch in "$@":
+            i += 1
+        elif ch.isalpha() or ch == "_":
+            j = i
+            while j < n:
+                c = text[j]
+                if c.isalnum() or c == "_":
+                    j += 1
+                elif c == "." and not text.startswith("..", j) and text[i:j] not in ("this", "base"):
+                    j += 1
+                else:
+                    break
+            word = text[i:j]
+            if word == "pp" and _line_head(text, i):
+                k = j
+                while k < n and text[k] not in "\r\n":
+                    k += 1
+                blank(j, k)
+                i = k
+            elif word == "raw" and _line_head(text, i) and (j >= n or text[j] in " \t\r\n"):
+                end = _raw_end(text, j)
+                if end is None:
+                    blank(j, n)
+                    unsupported.append((i, n))
+                    i = n
+                else:
+                    blank(j, end)
+                    unsupported.append((i, end))
+                    i = end
+            else:
+                i = j
+        else:
+            i += 1
+    return "".join(out), unsupported, inside
+
+
+# ------------------------------------------------------- statements and scope
+
+def _statements(masked, inside):
+    stmts, current, depth, pos = [], None, 0, 0
+    for raw_line in masked.split("\n"):
+        start = pos
+        pos += len(raw_line) + 1
+        line = raw_line[:-1] if raw_line.endswith("\r") else raw_line
+        if depth == 0 and start not in inside and line.strip():
+            body = line.lstrip(" \t")
+            indent = line[:len(line) - len(body)]
+            current = {"start": start + len(indent), "end": start + len(line.rstrip()), "indent": len(indent),
+                       "lines": 1, "bad": "\t" in indent}
+            stmts.append(current)
+        elif current is not None:
+            current["lines"] += 1
+            if line.strip():
+                current["end"] = start + len(line.rstrip())
+        for ch in line:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+                if depth < 0:
+                    depth = 0
+                    if current is not None:
+                        current["bad"] = True
+    if depth and current is not None:
+        current["bad"] = True
+    for st in stmts:
+        st["text"] = masked[st["start"]:st["end"]]
+        if st["lines"] > 1 and "{" in st["text"]:
+            st["bad"] = True
+        st["head"] = HEAD.match(st["text"]).group()
+    return stmts
+
+
+def _signature(text, base):
+    """Parameters of a callable statement: [(start, end, piece)] in file offsets."""
+    depth, opened = 0, None
+    for k, ch in enumerate(text):
+        if ch == "(" and depth == 0:
+            opened = k
+            break
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+    if opened is None:
+        return []
+    depth, closed = 0, None
+    for k in range(opened, len(text)):
+        if text[k] in "([":
+            depth += 1
+        elif text[k] in ")]":
+            depth -= 1
+            if depth == 0:
+                closed = k
+                break
+    if closed is None:
+        return []
+    pieces, start, depth, angle, refined = [], opened + 1, 0, 0, False
+    for k in range(opened + 1, closed + 1):
+        ch = text[k]
+        if k == closed or (ch == "," and depth == 0 and angle == 0):
+            raw = text[start:k]
+            piece = raw.strip()
+            if piece:
+                lead = len(raw) - len(raw.lstrip())
+                pieces.append((base + start + lead, base + start + lead + len(piece), piece))
+            start, angle, refined = k + 1, 0, False
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and not refined:
+            if ch == "<":
+                angle += 1
+            elif ch == ">" and text[k - 1] not in "-=" and angle:
+                angle -= 1
+            elif ch == "|" and not angle:
+                refined = True
+    return pieces
+
+
+def _native_colon(piece):
+    depth = 0
+    for k, ch in enumerate(piece):
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}" or (ch == ">" and k and piece[k - 1] not in "-="):
+            depth = max(0, depth - 1)
+        elif depth == 0 and ch in "|=":
+            return None
+        elif depth == 0 and ch == ":":
+            return k
+    return None
+
+
+def analyze(text):
+    """Lexical, statement, callable and site model of one Calor file."""
+    masked, unsupported, inside = mask(text)
+    stmts = _statements(masked, inside)
+    stack = []
+    for index, st in enumerate(stmts):
+        while stack and stmts[stack[-1]]["indent"] >= st["indent"]:
+            stack.pop()
+        st["parent"] = stack[-1] if stack else None
+        stack.append(index)
+        if st["bad"]:
+            unsupported.append((st["start"], st["end"]))
+    for index, st in enumerate(stmts):
+        parent = stmts[st["parent"]]["head"] if st["parent"] is not None else None
+        st["callable"] = st["head"] in ("func", "ctor", "op") or (st["head"] in ("get", "set", "init")
+                                                                and parent == "property")
+    children = {}
+    for index, st in enumerate(stmts):
+        children.setdefault(st["parent"], []).append(index)
+    header = set()
+    for index, st in enumerate(stmts):
+        if st["callable"]:
+            for child in children.get(index, []):
+                if stmts[child]["head"] not in HEADER_HEADS:
+                    break
+                header.add(child)
+    for index, st in enumerate(stmts):
+        st["owner"], st["role"] = None, None
+        node = index
+        while stmts[node]["parent"] is not None:
+            parent = stmts[node]["parent"]
+            if stmts[parent]["callable"]:
+                st["owner"] = parent
+                st["role"] = "header" if node in header else "body"
+                break
+            node = parent
+        if st["callable"] and st["owner"] is None:
+            st["role"] = None
+    has_body = {st["owner"] for st in stmts if st["role"] == "body"}
+
+    for index, st in enumerate(stmts):
+        st["decls"], st["params"] = [], []
+        text = st["text"]
+        if st["bad"]:
+            continue
+        if st["role"] == "body":
+            if match := BINDING.match(text):
+                st["decls"].append((match[3], match[1]))
+            elif match := EACH.match(text):
+                st["decls"].append((match[1], "loop"))
+            elif match := FOR.match(text):
+                st["decls"].append((match[1], "loop"))
+            elif st["head"] not in KEYWORDS and (match := LOCAL.match(text)):
+                st["decls"].append((match[2], "local"))
+        if st["head"] in ("func", "ctor", "op"):
+            for start, end, piece in _signature(text, st["start"]):
+                colon = _native_colon(piece)
+                if colon is not None:
+                    name = re.match(r"\s*(" + IDENT + ")", piece[colon + 1:])
+                    st["params"].append((start, end, piece, name[1] if name else None, True))
+                elif (match := CSHARP_PARAM.match(piece)) and re.match(IDENT, match[1])[0] not in KEYWORDS:
+                    st["params"].append((start, end, piece, match[2], False))
+                else:
+                    st["params"].append((start, end, piece, None, None))
+
+    def resolve(name, at):
+        owner = stmts[at]["owner"]
+        if owner is None:
+            return None
+        low = stmts[at]["indent"]
+        for j in range(at - 1, owner, -1):
+            st = stmts[j]
+            if st["owner"] == owner and st["role"] == "body":
+                for decl, kind in st["decls"]:
+                    if decl == name and (st["indent"] < low if kind == "loop" else st["indent"] <= low):
+                        return j, kind
+            low = min(low, st["indent"])
+        for *_, param, native in stmts[owner]["params"]:
+            if param == name and native is not None:
+                return owner, "param"
+        return None
+
+    def mutated(name):
+        for k, st in enumerate(stmts):
+            if st["bad"] or st["role"] != "body":
+                continue
+            for pattern in (SET, ASSIGN, POSTFIX, PREFIX):
+                match = pattern.match(st["text"])
+                if match and match[1] == name:
+                    yield k
+
+    sites = []
+
+    def site(form, kind, start, end, stmt):
+        sites.append({"form": form, "kind": kind, "start": start, "end": end, "stmt": stmt})
+
+    for index, st in enumerate(stmts):
+        if st["bad"]:
+            continue
+        text, head = st["text"], st["head"]
+        if head in ("func", "ctor", "op"):
+            for start, end, piece, _, native in st["params"]:
+                if native is False:
+                    site("type:name", "candidate", start, end, index)
+                elif native is None:
+                    site("type:name", "ambiguous", start, end, index)
+                for match in VAR_TYPE.finditer(piece):
+                    site("var", "vartype", start + match.start(), start + match.end(), index)
+        if head in ("let", "var", "each"):
+            for match in VAR_TYPE.finditer(text):
+                site("var", "vartype", st["start"] + match.start(), st["start"] + match.end(), index)
+        if head == "foreach" and st["role"] == "body" and re.match(r"foreach\s*\(", text):
+            opened, depth, end = text.index("("), 0, len(text)
+            for k in range(opened, len(text)):
+                if text[k] in "([":
+                    depth += 1
+                elif text[k] in ")]":
+                    depth -= 1
+                    if depth == 0:
+                        end = k + 1
+                        break
+            site("each", "candidate", st["start"], st["start"] + end, index)
+        elif FOREACH.search(text):
+            site("each", "ambiguous", st["start"], st["end"], index)
+        if st["role"] == "body" and head not in KEYWORDS:
+            if match := LOCAL.match(text):
+                name = match[2]
+                kind = "candidate" if any(resolve(name, k) == (index, "local") for k in mutated(name) if k > index) \
+                    else "ambiguous"
+                site("var", kind, st["start"], st["end"], index)
+            elif match := ASSIGN.match(text):
+                simple = match[2] is None and re.fullmatch(IDENT, match[1])
+                target = resolve(match[1], index) if simple else None
+                kind = "candidate" if target and target[1] in ("var", "local") else "ambiguous"
+                site("set", kind, st["start"], st["end"], index)
+            elif POSTFIX.match(text) or PREFIX.match(text):
+                site("set", "ambiguous", st["start"], st["end"], index)
+        if st["role"] == "header" and head == "=>":
+            expression = text[2:]
+            kind = "candidate" if not BOOLISH.search(expression) and st["owner"] not in has_body else "ambiguous"
+            site("header =>", kind, st["start"], st["end"], index)
+    return {"masked": masked, "statements": stmts, "unsupported": unsupported, "sites": sites}
+
+
+def reference_forms(text_by_file, forms):
+    """Forms a reference solution uses natively, by structure rather than by regex."""
+    found = set()
+    for text in text_by_file.values():
+        model = analyze(text.removeprefix("\ufeff"))
+        for st in model["statements"]:
+            if st["bad"]:
+                continue
+            if st["role"] == "body" and not st["callable"]:
+                if st["head"] in ("var", "set", "each"):
+                    found.add(st["head"])
+            if st["role"] == "header" and st["head"] == "=>":
+                found.add("header =>")
+            if any(native for *_, native in st["params"]):
+                found.add("type:name")
+    return [form for form in forms if form in found]
+
+
+# ------------------------------------------------------------ change and spans
+
+def changes(before, after):
+    """Changed half-open intervals and deletion points, in ``after`` offsets."""
+    if before is None:
+        return [(0, len(after))], []
+    a, b = before.splitlines(keepends=True), after.splitlines(keepends=True)
+    a_off, b_off = [0], [0]
+    for line in a:
+        a_off.append(a_off[-1] + len(line))
+    for line in b:
+        b_off.append(b_off[-1] + len(line))
+    intervals, points = [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        base = b_off[j1]
+        old, new = before[a_off[i1]:a_off[i2]], after[base:b_off[j2]]
+        if tag == "delete":
+            points.append(base)
+        elif tag == "insert" or len(old) + len(new) > REPLACE_LIMIT:
+            intervals.append((base, base + len(new)))
+        else:
+            for t, _, _, y1, y2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+                if t == "delete":
+                    points.append(base + y1)
+                elif t != "equal":
+                    intervals.append((base + y1, base + y2))
+    return intervals, points
+
+
+def _touched(span, edits):
+    start, end = span
+    intervals, points = edits
+    return any(x < end and y > start for x, y in intervals) or any(start < p < end for p in points)
+
+
+def _line_starts(text):
+    return [0] + [k + 1 for k, ch in enumerate(text) if ch == "\n"]
+
+
+def _offset(text, starts, line, column):
+    if isinstance(line, bool) or isinstance(column, bool) or not isinstance(line, int) or not isinstance(column, int):
+        return None
+    if line < 1 or column < 1:
+        return None
+    if line > len(starts) + 1:
+        return None
+    if line == len(starts) + 1:
+        return len(text)
+    start = starts[line - 1]
+    stop = starts[line] - 1 if line < len(starts) else len(text)
+    content = text[start:stop].removesuffix("\r")
+    units, k = column - 1, 0
+    while k < len(content) and units > 0:
+        units -= 2 if ord(content[k]) > 0xFFFF else 1
+        k += 1
+    return start + k
+
+
+def _position(starts, offset):
+    line = bisect.bisect_right(starts, offset)
+    return line, offset - starts[line - 1] + 1
+
+
+def _relevant(diagnostic, form):
+    pattern = RELEVANT.get(form)
+    return (diagnostic["severity"] == "error" and diagnostic["code"] in FORM_CODES[form]
+            and (pattern is None or bool(pattern.search(diagnostic["message"]))))
+
+
+# -------------------------------------------------------------- classification
+
+def _map(diagnostics, after, roots):
+    mapped = []
+    for raw in diagnostics:
+        if not isinstance(raw, dict):
+            continue
+        message = raw.get("message") if isinstance(raw.get("message"), str) else ""
+        entry = {"code": raw.get("code"), "severity": raw.get("severity"), "message": message,
+                 "file": None, "offset": None}
+        location = raw.get("location")
+        if isinstance(location, dict) and isinstance(location.get("file"), str):
+            path = location["file"].replace("\\", "/")
+            rel = path
+            for root in roots:
+                if isinstance(root, str) and root and path.startswith(root.rstrip("/") + "/"):
+                    rel = path[len(root.rstrip("/")) + 1:]
+                    break
+            if rel in after:
+                text = after[rel]
+                offset = _offset(text, _line_starts(text), location.get("line"), location.get("column"))
+                if offset is not None:
+                    entry.update(file=rel, offset=offset, line=location["line"], column=location["column"])
+        mapped.append(entry)
+    return mapped
+
+
+def _record(form, outcome, reason, **extra):
+    return {"form": form, "outcome": outcome, "reason": reason, **extra}
+
+
+def classify_source(before_files, after_files, diagnostics, forms, roots, edit_context_ok=True):
+    """Tri-state outcome per form for one check, plus the evidence records."""
+    before = {rel: text.removeprefix("\ufeff") for rel, text in before_files.items()}
+    after = {rel: text.removeprefix("\ufeff") for rel, text in after_files.items()}
+    mapped = _map(diagnostics, after, roots)
+    errors = [d for d in mapped if d["severity"] == "error"]
+    outcomes, records = {}, []
+    if not edit_context_ok:
+        for form in forms:
+            if any(_relevant(d, form) for d in errors) or (form == "var" and errors):
+                outcomes[form] = NA
+                records.append(_record(form, NA, "edit context unavailable"))
+            else:
+                outcomes[form] = False
+                records.append(_record(form, False, "no relevant error"))
+        return outcomes, records
+
+    models, edits, starts = {}, {}, {}
+    for rel, text in after.items():
+        models[rel] = analyze(text)
+        edits[rel] = changes(before.get(rel), text)
+        starts[rel] = _line_starts(text)
+
+    def where(rel, offset):
+        line, column = _position(starts[rel], offset)
+        return {"file": rel, "line": line, "column": column}
+
+    def evidence(d):
+        return {"code": d["code"], "message": d["message"], "file": d["file"], "line": d.get("line"),
+                "column": d.get("column")}
+
+    def within(d, rel, start, end):
+        return d["file"] == rel and start <= d["offset"] <= end
+
+    new_sites = [(rel, s) for rel, model in models.items() for s in model["sites"]
+                 if _touched((s["start"], s["end"]), edits[rel])]
+    for form in forms:
+        relevant = [d for d in errors if _relevant(d, form)]
+        sites = [(rel, s) for rel, s in new_sites if s["form"] == form]
+
+        def decide(outcome, reason, **extra):
+            outcomes[form] = outcome
+            records.append(_record(form, outcome, reason, **extra))
+
+        if form == "var":
+            hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "vartype" for d in errors
+                        if (st := models[rel]["statements"][s["stmt"]]) and d["file"] == rel
+                        and st["start"] <= d["offset"] <= st["end"]), None)
+            if hit:
+                decide(NA, "var used as a type in a newly edited binding with an error",
+                       site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
+                continue
+        if not relevant:
+            decide(False, "no relevant error")
+            continue
+        hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "candidate" for d in relevant
+                    if d["file"] is not None and within(d, rel, s["start"], s["end"])
+                    and EVIDENCE[form].search(d["message"])), None)
+        if hit:
+            decide(True, "form diagnostic on a newly edited candidate site",
+                   site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
+            continue
+        candidate = next(((rel, s) for rel, s in sites if s["kind"] == "candidate"), None)
+        if candidate:
+            decide(NA, "newly edited candidate site without its form diagnostic in span",
+                   site=where(candidate[0], candidate[1]["start"]))
+            continue
+        hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "ambiguous" for d in relevant
+                    if d["file"] is not None and within(d, rel, s["start"], s["end"])), None)
+        if hit:
+            decide(NA, "relevant error on a newly edited ambiguous site",
+                   site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
+            continue
+        hit = None
+        for d in relevant:
+            if d["file"] is None:
+                continue
+            model = models[d["file"]]
+            for index, st in enumerate(model["statements"]):
+                if not (st["start"] <= d["offset"] <= st["end"]) or not _touched((st["start"], st["end"]),
+                                                                                    edits[d["file"]]):
+                    continue
+                if form in ("var", "set"):
+                    covered = any(s["stmt"] == index and s["form"] in ("var", "set") for s in model["sites"])
+                    if st["head"] not in KEYWORDS and ASSIGNMENT_SHAPED.search(st["text"]) and not covered:
+                        hit = d
+                elif form in ("type:name", "header =>") and EVIDENCE[form].search(d["message"]):
+                    if not any(s["stmt"] == index and s["form"] == form for s in model["sites"]):
+                        hit = d
+            if hit:
+                break
+        if hit:
+            decide(NA, "relevant error in a newly edited statement this classifier does not model",
+                   diagnostic=evidence(hit))
+            continue
+        hit = next((d for d in relevant if d["file"] is not None
+                    and any(_touched(region, edits[d["file"]]) for region in models[d["file"]]["unsupported"])), None)
+        if hit:
+            decide(NA, "relevant error in a file with newly edited unsupported syntax", diagnostic=evidence(hit))
+            continue
+        hit = next((d for d in relevant if d["file"] is None), None)
+        if hit:
+            decide(NA, "relevant error not mappable to archived source", diagnostic=evidence(hit))
+            continue
+        decide(False, "relevant errors are not on a newly edited site of this form")
+    return outcomes, records
+
+
+# ---------------------------------------------------------------- run archives
+
+def _manifest(run_dir, name, cache):
+    if name in cache:
+        return cache[name]
+    result = None
+    try:
+        doc = json.loads((run_dir / "source-snapshots" / (name + ".json")).read_text(encoding="utf-8"))
+        if isinstance(doc, dict) and doc.get("schema") == SNAPSHOT_SCHEMA and isinstance(doc.get("files"), dict):
+            files = {}
+            for rel, digest in doc["files"].items():
+                if (not isinstance(rel, str) or not isinstance(digest, str) or not HEX64.fullmatch(digest)
+                        or rel.startswith("/") or ".." in rel.split("/") or not rel.endswith(".calr")):
+                    raise ValueError(rel)
+                data = (run_dir / "sources" / digest).read_bytes()
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError(digest)
+                files[rel] = data.decode("utf-8")
+            result = (doc, files)
+    except (OSError, ValueError, UnicodeError):
+        result = None
+    cache[name] = result
+    return result
+
+
+def _envelope(run_dir, name, doc, row):
+    try:
+        raw = (run_dir / "envelopes" / (name + ".json")).read_bytes()
+        if not isinstance(doc.get("envelopeSha256"), str) or hashlib.sha256(raw).hexdigest() != doc["envelopeSha256"]:
+            return None
+        text = raw.decode("utf-8-sig")
+        projected = _observer["envelope"](io.StringIO(text))
+        if (projected["envelope_valid"] is not True or projected["diagnostics"] != row.get("diagnostics")
+                or projected["diagnostics_truncated"] != row.get("diagnostics_truncated")):
+            return None
+        return json.loads(text)["diagnostics"]
+    except (OSError, ValueError, UnicodeError, KeyError, TypeError):
+        return None
+
+
+def _replay(calls, results, before, after):
+    state, keys = dict(before), set(before) | set(after)
+    for tid, tool, args, _ in calls:
+        if tool not in ("Write", "Edit", "MultiEdit") or not isinstance(args, dict):
+            continue
+        path = args.get("file_path")
+        if not isinstance(path, str) or not path.lower().endswith(".calr"):
+            continue
+        path = path.replace("\\", "/")
+        matches = [k for k in keys if path == k or path == "src/" + k or path.endswith("/src/" + k)]
+        if not matches:
+            continue
+        if len(matches) > 1:
+            return "edit path matches several archived files"
+        if tid not in results:
+            return "edit has no tool result"
+        if results[tid][0]:
+            continue
+        key = matches[0]
+        if tool == "Write":
+            if not isinstance(args.get("content"), str):
+                return "write content unavailable"
+            state[key] = args["content"]
+            continue
+        operations = [args] if tool == "Edit" else args.get("edits")
+        text = state.get(key)
+        if not isinstance(operations, list) or text is None:
+            return "edit target unavailable"
+        for operation in operations:
+            old = operation.get("old_string") if isinstance(operation, dict) else None
+            new = operation.get("new_string") if isinstance(operation, dict) else None
+            if not isinstance(old, str) or not isinstance(new, str) or not old:
+                return "edit operation unavailable"
+            if operation.get("replace_all") is True:
+                if old not in text:
+                    return "edit operation does not apply"
+                text = text.replace(old, new)
+            else:
+                if text.count(old) != 1:
+                    return "edit operation does not apply"
+                text = text.replace(old, new, 1)
+        state[key] = text
+    if state != after:
+        return "accepted edits do not reproduce the observed source"
+    return None
+
+
+def classify_run(events, journal, run_dir, forms, language):
+    """Per-form run outcome (True > not available > False) and evidence records."""
+    forms = list(forms)
+    unknown = dict.fromkeys(forms, NA)
+    if language != "calor":
+        return unknown, []
+    if not events or journal is None:
+        return unknown, [{"outcome": NA, "reason": "transcript or loop journal unavailable"}]
+    if not isinstance(journal, list) or not all(isinstance(r, dict) and isinstance(r.get("cmd"), str) for r in journal):
+        return unknown, [{"outcome": NA, "reason": "malformed loop journal"}]
+    calls, results, _ = timeline(events)
+    checks, aligned = aligned_checks(calls, journal)
+    if not aligned:
+        return unknown, [{"outcome": NA, "reason": "transcript checks do not align with the loop journal"}]
+    outcome, records, cache = dict.fromkeys(forms, False), [], {}
+
+    def settle(form, value, reason, ordinal, row, **extra):
+        if outcome[form] is not True and value is not False:
+            outcome[form] = value
+        records.append({"ordinal": ordinal, "iteration": row.get("iteration"),
+                        **_record(form, value, reason, **extra)})
+
+    previous, begin = "baseline", 0
+    for ordinal, (row, (idx, _)) in enumerate(zip(journal, checks)):
+        before_name, window, previous, begin = previous, calls[begin:idx], None, idx + 1
+        if isinstance(row.get("src_tree_hash"), str) and HEX40.fullmatch(row["src_tree_hash"]):
+            previous = row["src_tree_hash"]
+        edited, failing = row.get("edited"), row.get("heldout_fail")
+        if not isinstance(edited, bool) or isinstance(failing, bool) or not isinstance(failing, int):
+            for form in forms:
+                settle(form, NA, "malformed edited/heldout_fail", ordinal, row)
+            continue
+        if not (edited and failing > 0):
+            continue
+        if (row.get("schema") != TELEMETRY_SCHEMA or row.get("envelope_valid") is not True
+                or row.get("diagnostics_truncated") is not False or row.get("build_diagnostics_truncated") is not False
+                or not isinstance(row.get("diagnostics"), list) or not isinstance(row.get("build_diagnostics"), list)):
+            for form in forms:
+                settle(form, NA, "untrusted loop telemetry row", ordinal, row)
+            continue
+        envelope_codes = {d.get("code") for d in row["diagnostics"] if isinstance(d, dict) and d.get("severity") == "error"}
+        build_codes = {d.get("code") for d in row["build_diagnostics"]
+                       if isinstance(d, dict) and d.get("severity") == "error"}
+        pending = []
+        for form in forms:
+            codes = set(FORM_CODES[form])
+            # ``var`` used as a type yields an unrelated code (Calor1002), so any
+            # error keeps var pending for the classifier's ambiguity rule.
+            if form == "var" and envelope_codes and not codes & build_codes - envelope_codes:
+                pending.append(form)
+            elif not codes & (envelope_codes | build_codes):
+                settle(form, False, "no form code among the row's errors", ordinal, row)
+            elif codes & build_codes - envelope_codes:
+                settle(form, NA, "form code only in build diagnostics, which carry no source span", ordinal, row)
+            else:
+                pending.append(form)
+        if not pending:
+            continue
+        after = _manifest(run_dir, previous, cache) if previous else None
+        prior = _manifest(run_dir, before_name, cache) if before_name else None
+        diagnostics = _envelope(run_dir, previous, after[0], row) if after else None
+        if after is None or prior is None or diagnostics is None:
+            for form in pending:
+                settle(form, NA, "source snapshot or compiler envelope unavailable", ordinal, row)
+            continue
+        problem = _replay(window, results, prior[1], after[1])
+        roots = [after[0].get("realRoot"), after[0].get("root")]
+        outcomes, evidence = classify_source(prior[1], after[1], diagnostics, pending, roots, problem is None)
+        for item in evidence:
+            reason = item["reason"] if problem is None or item["outcome"] is False else f"{item['reason']}: {problem}"
+            extra = {k: v for k, v in item.items() if k not in ("form", "outcome", "reason")}
+            settle(item["form"], item["outcome"], reason, ordinal, row, **extra)
+    return outcome, records
+
+
+# -------------------------------------------------------------- registration
+
+def contract_supported(contract, rubric):
+    """True when this classifier implements exactly the registered contract and rubric codes."""
+    return (isinstance(contract, dict) and contract.get("requirements") == list(CONTRACT_REQUIREMENTS)
+            and contract.get("candidatePatternsAreSufficient") is False and isinstance(rubric, dict) and bool(rubric)
+            and all(form in FORM_CODES and isinstance(rule, dict) and rule.get("codes") == list(FORM_CODES[form])
+                    for form, rule in rubric.items()))
+
+
+def gate(contract, activation, controls):
+    """Readings activate only after the registration records review and verification."""
+    reasons = []
+    if not isinstance(contract, dict) or contract.get("status") == "blocked":
+        reasons.append("attributionContract status is blocked")
+    activation = activation if isinstance(activation, dict) else {}
+    for flag in ("habitRubricCommittedAndReviewed", "habitAttributionContractVerified"):
+        if activation.get(flag) is not True:
+            reasons.append(f"activationRequirements.{flag} is not true")
+    if not isinstance(controls, dict) or controls.get("independentlyReviewed") is not True:
+        reasons.append("controls.independentlyReviewed is not true")
+    return {"active": not reasons, "reason": "; ".join(reasons) if reasons else None}

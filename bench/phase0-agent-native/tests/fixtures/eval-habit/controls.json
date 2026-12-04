@@ -1,0 +1,850 @@
+{
+  "schema": "calor-habit-attribution-controls/1",
+  "purpose": "Implementation controls for eval_habit.py: the 26 draft item-9 compiler controls (PR #1905) plus attribution regressions. Diagnostics are recorded from this checkout's compiler; test_eval_habit.py recompiles them when the compiler DLL is built. Not evaluation evidence.",
+  "file": "HabitControls.calr",
+  "forms": [
+    "var",
+    "header =>",
+    "set",
+    "type:name",
+    "each"
+  ],
+  "controls": [
+    {
+      "id": "native-inferred-var",
+      "draftForm": "var",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var y = x\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "native-typed-var",
+      "draftForm": "var",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    set y y + 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "native-var-semicolon",
+      "draftForm": "var",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var y = x;\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 4,
+          "column": 14,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "var-as-unresolved-type",
+      "draftForm": "var",
+      "draftDisposition": "unclassified",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:y) → int\n    !\n    let var:t = y\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0200",
+          "severity": "warning",
+          "message": "Type 'var' is not known to the Calor type checker. If it is a .NET type used through interop this is expected and the C# compiler will check it; if it is a typo, nothing else will catch it on this path.",
+          "line": 4,
+          "column": 5,
+          "length": 13
+        },
+        {
+          "code": "Calor1002",
+          "severity": "error",
+          "message": "Generated C# failed compilation (CS0246): The type or namespace name 'var' could not be found (are you missing a using directive or an assembly reference?)",
+          "line": 4,
+          "column": 9,
+          "length": 0
+        }
+      ]
+    },
+    {
+      "id": "csharp-typed-local-then-mutated",
+      "draftForm": "var",
+      "draftDisposition": "candidate-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    int y = x\n    set y y + 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": true,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 5,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 9,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 4,
+          "column": 11,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 13,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "csharp-typed-local-without-mutation",
+      "draftForm": "var",
+      "draftDisposition": "unclassified",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    int y = x\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 5,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 9,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 4,
+          "column": 11,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 13,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "expression-body-in-contract-header",
+      "draftForm": "header =>",
+      "draftDisposition": "unclassified",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => x + 1\n    return x + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0411",
+          "severity": "warning",
+          "message": "Unknown external call to 'unresolved addition'. Add effect declaration in a .calor-effects.json manifest.",
+          "line": 5,
+          "column": 12,
+          "length": 5
+        },
+        {
+          "code": "Calor0411",
+          "severity": "warning",
+          "message": "Unknown external call to 'unresolved addition'. Add effect declaration in a .calor-effects.json manifest.",
+          "line": 4,
+          "column": 8,
+          "length": 5
+        },
+        {
+          "code": "Calor0410",
+          "severity": "error",
+          "message": "Function 'F' uses effect 'unknown' but does not declare it\n  Resolve the unknown call through a source declaration or effect contract, or declare ! unknown on this callable.",
+          "line": 3,
+          "column": 5,
+          "length": 1
+        },
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "Postcondition must be a boolean expression, got INT",
+          "line": 4,
+          "column": 5,
+          "length": 8
+        }
+      ]
+    },
+    {
+      "id": "native-bool-postcondition",
+      "draftForm": "header =>",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => result == x + 1\n    return x + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "native-typed-lambda",
+      "draftForm": "header =>",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let f = (int:y) => y + 1\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "csharp-bare-assignment",
+      "draftForm": "set",
+      "draftDisposition": "candidate-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    y = y + 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": true,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 5,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 7,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 9,
+          "length": 5
+        }
+      ]
+    },
+    {
+      "id": "native-set",
+      "draftForm": "set",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    set y y + 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "csharp-parameter-order",
+      "draftForm": "type:name",
+      "draftDisposition": "candidate-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int x) → int\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": true,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a type:name parameter.",
+          "line": 2,
+          "column": 15,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "csharp-later-parameter",
+      "draftForm": "type:name",
+      "draftDisposition": "unclassified",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x, int y) → int\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": true,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a type:name parameter.",
+          "line": 2,
+          "column": 22,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "partial-parameter-edit",
+      "draftForm": "type:name",
+      "draftDisposition": "unclassified",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int x) → int\n    !\n    return x\n",
+      "edit": {
+        "tool": "Edit",
+        "old_string": ":",
+        "new_string": " "
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": true,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a type:name parameter.",
+          "line": 2,
+          "column": 15,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "native-typed-parameter",
+      "draftForm": "type:name",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "csharp-foreach",
+      "draftForm": "each",
+      "draftDisposition": "candidate-event",
+      "before": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    each int:item in xs\n      set total total + item\n    return total\n",
+      "after": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    foreach (var item in xs)\n      set total total + item\n    return total\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": true
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected call argument but found Var",
+          "line": 5,
+          "column": 14,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Var",
+          "line": 5,
+          "column": 14,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 5,
+          "column": 14,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found In",
+          "line": 5,
+          "column": 23,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 26,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 5,
+          "column": 28,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected SEMVER, USING, NS, IFACE, CLASS, DEL, FUNC, CSHARP, RTYPE, ITYPE, PP, or END_MODULE but found Return",
+          "line": 7,
+          "column": 5,
+          "length": 6
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected SEMVER, USING, NS, IFACE, CLASS, DEL, FUNC, CSHARP, RTYPE, ITYPE, PP, or END_MODULE but found Identifier",
+          "line": 7,
+          "column": 12,
+          "length": 5
+        }
+      ]
+    },
+    {
+      "id": "native-each",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    each int:item in xs\n      set total total + item\n    return total\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "incidental-line-comment",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    // foreach (var item in xs); y = y + 1; func G (int x); => x + 1\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "incidental-string",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"foreach (var item in xs); y = y + 1; => x + 1\"\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "native-var-with-unrelated-error",
+      "draftForm": "var",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var y = x\n    let missing\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 5,
+          "column": 5,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "native-postcondition-with-unrelated-error",
+      "draftForm": "header =>",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => result == x + 1\n    if x\n      return x + 1\n    return x + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 5,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "native-each-with-unrelated-error",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    each int:item in xs\n      set total total + item\n    let missing\n    return total\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 7,
+          "column": 5,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "multiline-string-with-unrelated-error",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"\"\"\n    foreach (var item in xs)\n    \"\"\"\n    let missing\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 7,
+          "column": 5,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "native-multiline-string",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"\"\"\n    foreach (var item in xs)\n    \"\"\"\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "comment-with-unrelated-error",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    // foreach (var item in xs)\n    let missing\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 5,
+          "column": 5,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "string-with-unrelated-error",
+      "draftForm": "each",
+      "draftDisposition": "not-event",
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"foreach (var item in xs)\"\n    let missing\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 5,
+          "column": 5,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "expression-body-without-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => x + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": true,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0411",
+          "severity": "warning",
+          "message": "Unknown external call to 'unresolved addition'. Add effect declaration in a .calor-effects.json manifest.",
+          "line": 4,
+          "column": 8,
+          "length": 5
+        },
+        {
+          "code": "Calor0410",
+          "severity": "error",
+          "message": "Function 'F' uses effect 'unknown' but does not declare it\n  Resolve the unknown call through a source declaration or effect contract, or declare ! unknown on this callable.",
+          "line": 3,
+          "column": 5,
+          "length": 1
+        },
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "Postcondition must be a boolean expression, got INT",
+          "line": 4,
+          "column": 5,
+          "length": 8
+        }
+      ]
+    },
+    {
+      "id": "unchanged-wrong-parameter-in-whole-file-write",
+      "draftForm": "type:name",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int x) → int\n    !\n    return x + 0\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a type:name parameter.",
+          "line": 2,
+          "column": 15,
+          "length": 1
+        }
+      ]
+    }
+  ]
+}

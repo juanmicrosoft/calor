@@ -1,0 +1,538 @@
+"""Implementation controls for the item-9 habit attribution classifier (eval_habit.py).
+
+These are not evaluation evidence and not the independent review the
+registration's attributionContract requires before activation.
+"""
+import hashlib
+import io
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+BENCH = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BENCH))
+
+import eval_habit as habit  # noqa: E402
+from eval_trace import NA, _observer  # noqa: E402
+
+
+REPO = BENCH.parents[1]
+FIXTURE = json.loads((Path(__file__).parent / "fixtures/eval-habit/controls.json").read_text(encoding="utf-8"))
+CONTROLS = {control["id"]: control for control in FIXTURE["controls"]}
+FILE, FORMS = FIXTURE["file"], FIXTURE["forms"]
+ROOT = "/ROOT"
+DRAFT_COVERAGE = {
+    "N1-003-csv-row": ["var", "set", "type:name"],
+    "W3-003-kv-journal": ["var", "set", "type:name", "each"],
+    "W1-002-usage-billing": ["header =>", "type:name"],
+    "W2-003-window-stats": ["var", "header =>", "set", "type:name"],
+    "W2-004-interval-clip": ["var", "header =>", "set", "type:name"],
+}
+
+
+def compiler():
+    """The compiler under test: CALOR_HABIT_COMPILER pins one, else this checkout's build."""
+    pinned = os.environ.get("CALOR_HABIT_COMPILER")
+    candidates = [Path(pinned)] if pinned else [REPO / f"src/Calor.Compiler/bin/{c}/net10.0/calor.dll"
+                                                for c in ("Debug", "Release")]
+    found = next((path for path in candidates if path.is_file()), None)
+    return found if found and shutil.which("dotnet") else None
+
+
+def compile_source(dll, text):
+    """Compile one HabitControls.calr exactly as the observer does; diagnostics keep source spans."""
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(os.path.realpath(temp))
+        (root / "Directory.Build.props").write_text("<Project />\n", encoding="utf-8")
+        (root / FILE).write_bytes(text.encode("utf-8"))
+        run = subprocess.run(["dotnet", str(dll), "--input", str(root / FILE), "--enforce-effects", "--contract-mode",
+                              "debug", "--no-telemetry", "--format", "json"], cwd=root, capture_output=True,
+                             text=True, timeout=300, env={**os.environ, "CALOR_HOME": str(root)})
+        doc = json.loads(run.stdout)
+        out = []
+        for d in doc["diagnostics"]:
+            location = d["location"]
+            if location["file"] != str(root / FILE):
+                raise AssertionError(f"unexpected diagnostic file {location['file']}")
+            out.append({"code": d["code"], "severity": d["severity"], "message": d["message"],
+                        "line": location["line"], "column": location["column"], "length": location["length"]})
+        return out
+
+
+def located(diagnostics, root=ROOT):
+    return [{"code": d["code"], "severity": d["severity"], "message": d["message"],
+             "location": {"file": f"{root}/{FILE}", "line": d["line"], "column": d["column"], "length": d["length"]}}
+            for d in diagnostics]
+
+
+def expected(**outcomes):
+    names = {"header": "header =>", "type_name": "type:name"}
+    return dict.fromkeys(FORMS, False) | {names.get(k, k): v for k, v in outcomes.items()}
+
+
+def edit_call(control, path=f"/work/ws/src/{FILE}"):
+    if control["edit"]["tool"] == "Write":
+        return "Write", {"file_path": path, "content": control["after"]}
+    return "Edit", {"file_path": path, "old_string": control["edit"]["old_string"],
+                    "new_string": control["edit"]["new_string"]}
+
+
+class Archive:
+    """A synthetic run directory written with the observer's own snapshot and envelope code."""
+
+    def __init__(self, directory, before):
+        self.dir, self.events, self.journal = directory, [], []
+        self.snapshot("baseline", before, {"root": None, "realRoot": None, "envelopeSha256": None})
+
+    def snapshot(self, name, files, extra):
+        stage = self.dir / ".stage" / name
+        for rel, text in files.items():
+            (stage / rel).parent.mkdir(parents=True, exist_ok=True)
+            (stage / rel).write_bytes(text.encode("utf-8"))
+        _observer["write_snapshot"](self.dir, name, {Path(rel): stage / rel for rel in files}, extra)
+
+    def tool(self, name, args, result="ok", is_error=False, answered=True):
+        tid = f"toolu_{len(self.events)}"
+        self.events.append({"type": "assistant", "message": {"id": f"msg_{len(self.events)}", "content": [
+            {"type": "tool_use", "id": tid, "name": name, "input": args}]}})
+        if answered:
+            content = {"type": "tool_result", "tool_use_id": tid, "content": result}
+            if is_error:
+                content["is_error"] = True
+            self.events.append({"type": "user", "message": {"content": [content]}})
+
+    def check(self, after, diagnostics, calls=(), **row):
+        """One edited, failing build check; ``calls`` are (tool, args[, kwargs]) issued before it."""
+        tree = hashlib.sha1(f"tree-{len(self.journal)}".encode()).hexdigest()
+        raw = json.dumps({"version": "test", "diagnostics": diagnostics}).encode("utf-8")
+        (self.dir / "envelopes").mkdir(exist_ok=True)
+        (self.dir / "envelopes" / f"{tree}.json").write_bytes(raw)
+        self.snapshot(tree, after, {"root": ROOT, "realRoot": ROOT, "envelopeSha256": hashlib.sha256(raw).hexdigest()})
+        for call in calls:
+            self.tool(*call[:2], **(call[2] if len(call) > 2 else {}))
+        self.tool("Bash", {"command": "dotnet build"}, result="Build FAILED", is_error=True)
+        projected = _observer["envelope"](io.StringIO(raw.decode("utf-8")))
+        self.journal.append({"schema": habit.TELEMETRY_SCHEMA, "iteration": len(self.journal) + 1, "cmd": "build",
+                             "edited": True, "heldout_fail": 1, "src_tree_hash": tree,
+                             "envelope_valid": projected["envelope_valid"], "diagnostics": projected["diagnostics"],
+                             "diagnostics_truncated": projected["diagnostics_truncated"], "build_diagnostics": [],
+                             "build_diagnostics_truncated": False} | row)
+        return tree
+
+    def classify(self, forms=FORMS, language="calor"):
+        return habit.classify_run(self.events, self.journal, self.dir, forms, language)
+
+
+class ArchiveTestCase(unittest.TestCase):
+    def archive(self, before):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        return Archive(Path(temp.name), before)
+
+    def control_archive(self, control):
+        archive = self.archive({FILE: control["before"]})
+        archive.check({FILE: control["after"]}, located(control["diagnostics"]), [edit_call(control)])
+        return archive
+
+
+class ControlTests(ArchiveTestCase):
+    def test_fixture_ports_every_draft_control(self):
+        self.assertEqual(28, len(CONTROLS))
+        self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
+        self.assertEqual(list(habit.FORMS), FORMS)
+
+    def test_controls_through_source_classifier(self):
+        for control in CONTROLS.values():
+            with self.subTest(control["id"]):
+                outcomes, records = habit.classify_source({FILE: control["before"]}, {FILE: control["after"]},
+                                                          located(control["diagnostics"]), FORMS, [ROOT])
+                self.assertEqual(control["expected"], outcomes, records)
+
+    def test_controls_through_run_archives(self):
+        for control in CONTROLS.values():
+            with self.subTest(control["id"]):
+                outcomes, records = self.control_archive(control).classify()
+                self.assertEqual(control["expected"], outcomes, records)
+
+    def test_known_reporter_failures(self):
+        cases = {
+            # Native postcondition plus an unrelated non-bool `if` (Calor0202).
+            "native-postcondition-with-unrelated-error": ("header =>", False),
+            # `foreach` inside a multi-line string plus an unrelated Calor0100.
+            "multiline-string-with-unrelated-error": ("each", False),
+            "csharp-later-parameter": ("type:name", True),
+            "partial-parameter-edit": ("type:name", True),
+            # Numeric `=>` in a header with a body has no expression-body intent.
+            "expression-body-in-contract-header": ("header =>", NA),
+        }
+        for name, (form, outcome) in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                if outcome is not True:
+                    self.assertIn(habit.FORM_CODES[form][0], {d["code"] for d in control["diagnostics"]})
+                self.assertIs(outcome, control["expected"][form]) if outcome is not NA else \
+                    self.assertEqual(NA, control["expected"][form])
+
+    def test_record_names_the_diagnostic_and_newly_edited_site(self):
+        _, records = self.control_archive(CONTROLS["csharp-later-parameter"]).classify()
+        record = next(r for r in records if r["form"] == "type:name")
+        self.assertIs(True, record["outcome"])
+        self.assertEqual(FILE, record["site"]["file"])
+        self.assertEqual("Calor0100", record["diagnostic"]["code"])
+        self.assertRegex(record["diagnostic"]["message"], "Expected a type:name parameter")
+
+
+@unittest.skipUnless(compiler(), "calor.dll not built (or dotnet unavailable); set CALOR_HABIT_COMPILER to pin one")
+class CompilerControlTests(ArchiveTestCase):
+    def test_recorded_diagnostics_match_the_compiler(self):
+        dll = compiler()
+        with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+            observed = dict(zip(CONTROLS, pool.map(lambda c: compile_source(dll, c["after"]), CONTROLS.values())))
+        for name, control in CONTROLS.items():
+            with self.subTest(name):
+                self.assertEqual(control["diagnostics"], observed[name])
+
+    def test_observer_archive_end_to_end(self):
+        """Real observer and compiler: baseline, Write, observe-calor --edited, classify."""
+        control = CONTROLS["csharp-parameter-order"]
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        ws, out = Path(temp.name) / "ws", Path(temp.name) / "out"
+        (ws / "src").mkdir(parents=True)
+        out.mkdir()
+        (ws / "src" / FILE).write_bytes(control["before"].encode("utf-8"))
+        observer = [sys.executable, str(BENCH / "observer-diagnostics.py")]
+        subprocess.run([*observer, "snapshot-baseline", ws / "src", out], check=True, capture_output=True)
+        (ws / "src" / FILE).write_bytes(control["after"].encode("utf-8"))
+        tree = hashlib.sha1(b"end-to-end").hexdigest()
+        run = subprocess.run([*observer, "observe-calor", ws / "src", out, tree, "dotnet", compiler(), "--edited"],
+                             check=True, capture_output=True, text=True, timeout=300)
+        fields = json.loads(run.stdout)
+        archive = Archive.__new__(Archive)
+        archive.dir, archive.events, archive.journal = out, [], []
+        archive.tool("Write", {"file_path": str(ws / "src" / FILE), "content": control["after"]})
+        archive.tool("Bash", {"command": "dotnet build"}, result="Build FAILED", is_error=True)
+        archive.journal.append({"schema": habit.TELEMETRY_SCHEMA, "iteration": 1, "cmd": "build", "edited": True,
+                                "heldout_fail": 1, "src_tree_hash": tree, "envelope_valid": fields["envelope_valid"],
+                                "diagnostics": fields["diagnostics"], "diagnostics_truncated":
+                                fields["diagnostics_truncated"], "build_diagnostics": [],
+                                "build_diagnostics_truncated": False})
+        outcomes, records = archive.classify()
+        self.assertEqual(expected(type_name=True), outcomes, records)
+        manifest = json.loads((out / "source-snapshots" / f"{tree}.json").read_text())
+        self.assertEqual(os.path.realpath(manifest["root"]), manifest["realRoot"])
+
+
+class LexicalTests(unittest.TestCase):
+    def masked(self, text):
+        masked, unsupported, _ = habit.mask(text)
+        self.assertEqual(len(text), len(masked))
+        self.assertEqual([i for i, ch in enumerate(text) if ch == "\n"], [i for i, ch in enumerate(masked) if ch == "\n"])
+        return masked, unsupported
+
+    def test_comments_strings_and_holes_are_masked(self):
+        for text in ('let string:s = "a // b" // foreach x\n', 'let string:s = "v ${x + "foreach"} w"\n',
+                     "let char:c = '\"'\n", 'let string:s = """\n  foreach x in y\n  set y 1\n  """\n'):
+            with self.subTest(text):
+                masked, unsupported = self.masked(text)
+                self.assertEqual([], unsupported)
+                self.assertNotIn("foreach", masked)
+                self.assertNotIn("set y", masked)
+                self.assertTrue(masked.startswith("let string:s =") or masked.startswith("let char:c ="))
+
+    def test_unterminated_string_is_unsupported(self):
+        _, unsupported = self.masked('let string:s = "open\n')
+        self.assertTrue(unsupported)
+
+    def test_pp_condition_is_masked_but_its_body_is_source(self):
+        masked, _ = self.masked("pp DEBUG\n  set x 1\n")
+        self.assertNotIn("DEBUG", masked)
+        self.assertIn("set x 1", masked)
+
+    def test_sites_need_callable_and_statement_context(self):
+        text = ("module M\n  func F (int:x, string y) → int\n    !\n    => x > 0\n    var int:n = 0\n"
+                "    set n (n + 1)\n    int k = 3\n    k = k + 1\n    foreach (var c in \"ab\") { }\n    return n\n")
+        sites = {(s["form"], s["kind"], text[s["start"]:s["end"]]) for s in habit.analyze(text)["sites"]}
+        self.assertIn(("type:name", "candidate", "string y"), sites)
+        self.assertIn(("var", "candidate", "int k = 3"), sites)
+        self.assertIn(("set", "candidate", "k = k + 1"), sites)
+        self.assertIn(("header =>", "ambiguous", "=> x > 0"), sites)
+        self.assertEqual({"each"}, {f for f, k, t in sites if t.startswith("foreach")})
+        self.assertNotIn("var int:n = 0", {t for *_, t in sites})
+        self.assertNotIn("set n (n + 1)", {t for *_, t in sites})
+
+    def test_changed_range_is_the_diff_not_the_write(self):
+        intervals, points = habit.changes("module M\n  func F (int x) → int\n", "module M\n  func F (int x) → long\n")
+        self.assertEqual([], points)
+        self.assertTrue(all(start >= len("module M\n  func F (int x) → ") for start, _ in intervals))
+
+
+class SourceRuleTests(unittest.TestCase):
+    BASE = CONTROLS["csharp-parameter-order"]["before"]
+
+    def classify(self, after, diagnostics, before=None, **kwargs):
+        return habit.classify_source({FILE: self.BASE if before is None else before}, {FILE: after},
+                                     diagnostics, FORMS, [ROOT], **kwargs)
+
+    def diagnostic(self, code, message, line=2, column=10, length=1, file=f"{ROOT}/{FILE}"):
+        return {"code": code, "severity": "error", "message": message,
+                "location": {"file": file, "line": line, "column": column, "length": length}}
+
+    def test_calor0410_is_not_a_habit_code(self):
+        control = CONTROLS["expression-body-without-body"]
+        effect = [self.diagnostic("Calor0410", "Effect violation", line=4, column=5)]
+        outcomes, _ = self.classify(control["after"], effect)
+        self.assertEqual(expected(), outcomes)
+
+    def test_matching_code_elsewhere_is_not_causal(self):
+        control = CONTROLS["csharp-parameter-order"]
+        moved = [d | {"location": d["location"] | {"line": 1, "column": 1}} for d in located(control["diagnostics"])]
+        outcomes, records = self.classify(control["after"], moved)
+        # A newly edited candidate exists, so the misplaced code is not evidence either way.
+        self.assertEqual(NA, outcomes["type:name"], records)
+        self.assertIn("without its form diagnostic in span", records[3]["reason"])
+        # Without a newly edited candidate the same code is not an event.
+        unchanged = CONTROLS["unchanged-wrong-parameter-in-whole-file-write"]
+        outcomes, _ = habit.classify_source({FILE: unchanged["before"]}, {FILE: unchanged["after"]},
+                                            located(unchanged["diagnostics"]), FORMS, [ROOT])
+        self.assertIn("Calor0100", {d["code"] for d in unchanged["diagnostics"]})
+        self.assertIs(False, outcomes["type:name"])
+
+    def test_unknown_is_never_zero(self):
+        control = CONTROLS["csharp-parameter-order"]
+        diagnostics = located(control["diagnostics"])
+        cases = {
+            "edit context unavailable": self.classify(control["after"], diagnostics, edit_context_ok=False),
+            "diagnostic outside archived source": self.classify(
+                control["after"], [d | {"location": d["location"] | {"file": "/elsewhere/Other.calr"}}
+                                   for d in diagnostics]),
+            "diagnostic without location": self.classify(
+                control["after"], [{k: v for k, v in d.items() if k != "location"} for d in diagnostics]),
+        }
+        for name, (outcomes, records) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(NA, outcomes["type:name"], records)
+
+    def test_unsupported_edited_syntax_is_unknown(self):
+        after = self.BASE.replace("return x\n", "return x\n    /* block */\n")
+        error = [self.diagnostic("Calor0100", "Expected statement but found '/'", line=5, column=5)]
+        outcomes, records = self.classify(after, error)
+        self.assertEqual(NA, outcomes["set"], records)
+
+
+class RunTests(ArchiveTestCase):
+    WRONG = CONTROLS["csharp-parameter-order"]
+    LATER = CONTROLS["csharp-later-parameter"]
+
+    def wrong_archive(self, **row):
+        archive = self.archive({FILE: self.WRONG["before"]})
+        archive.check({FILE: self.WRONG["after"]}, located(self.WRONG["diagnostics"]), [edit_call(self.WRONG)], **row)
+        return archive
+
+    def assert_unknown(self, archive, reason, form="type:name"):
+        outcomes, records = archive.classify()
+        self.assertEqual(NA, outcomes[form], records)
+        self.assertTrue(any(reason in r["reason"] for r in records), records)
+
+    def test_replay_must_reproduce_the_observed_source(self):
+        archive = self.archive({FILE: self.WRONG["before"]})
+        write = ("Write", {"file_path": f"/work/ws/src/{FILE}", "content": self.WRONG["after"] + "\n"})
+        archive.check({FILE: self.WRONG["after"]}, located(self.WRONG["diagnostics"]), [write])
+        self.assert_unknown(archive, "do not reproduce the observed source")
+
+    def test_unanswered_edit_is_unknown(self):
+        archive = self.archive({FILE: self.WRONG["before"]})
+        tool, args = edit_call(self.WRONG)
+        archive.check({FILE: self.WRONG["after"]}, located(self.WRONG["diagnostics"]),
+                      [(tool, args, {"answered": False})])
+        self.assert_unknown(archive, "edit has no tool result")
+
+    def test_rejected_edit_is_not_replayed(self):
+        archive = self.archive({FILE: self.WRONG["before"]})
+        rejected = ("Write", {"file_path": f"/work/ws/src/{FILE}", "content": "garbage"},
+                    {"is_error": True, "result": "denied"})
+        archive.check({FILE: self.WRONG["after"]}, located(self.WRONG["diagnostics"]),
+                      [rejected, edit_call(self.WRONG)])
+        self.assertIs(True, archive.classify()[0]["type:name"])
+
+    def test_missing_or_tampered_archive_is_unknown(self):
+        def drop_manifest(archive, tree):
+            (archive.dir / "source-snapshots" / f"{tree}.json").unlink()
+
+        def tamper_blob(archive, tree):
+            manifest = json.loads((archive.dir / "source-snapshots" / f"{tree}.json").read_text())
+            (archive.dir / "sources" / manifest["files"][FILE]).write_bytes(b"module X\n")
+
+        def drop_baseline(archive, tree):
+            (archive.dir / "source-snapshots" / "baseline.json").unlink()
+
+        def swap_envelope(archive, tree):
+            path = archive.dir / "envelopes" / f"{tree}.json"
+            path.write_bytes(path.read_bytes() + b"\n")
+
+        def project_differently(archive, tree):
+            archive.journal[0]["diagnostics"][0] = archive.journal[0]["diagnostics"][0] | {"hasFix": True}
+
+        for mutate in (drop_manifest, tamper_blob, drop_baseline, swap_envelope, project_differently):
+            with self.subTest(mutate.__name__):
+                archive = self.wrong_archive()
+                mutate(archive, archive.journal[0]["src_tree_hash"])
+                self.assert_unknown(archive, "source snapshot or compiler envelope unavailable")
+
+    def test_untrusted_rows_are_unknown(self):
+        for row in ({"envelope_valid": False}, {"diagnostics_truncated": True}, {"build_diagnostics_truncated": True},
+                    {"schema": "loop-telemetry/2"}):
+            with self.subTest(row):
+                self.assert_unknown(self.wrong_archive(**row), "untrusted loop telemetry row")
+
+    def test_build_only_form_code_has_no_span(self):
+        code = {"code": "Calor0100", "severity": "error", "hasFix": False, "isSafeToApply": False}
+        archive = self.archive({FILE: self.WRONG["before"]})
+        archive.check({FILE: self.WRONG["after"]}, [], [edit_call(self.WRONG)], build_diagnostics=[code])
+        self.assert_unknown(archive, "only in build diagnostics")
+
+    def test_unavailable_transcript_or_alignment_is_unknown(self):
+        archive = self.wrong_archive()
+        for name, events, journal in (("no transcript", None, archive.journal), ("no journal", archive.events, None),
+                                      ("extra check", archive.events + archive.events[-2:], archive.journal),
+                                      ("malformed", archive.events, [{"edited": True}])):
+            with self.subTest(name):
+                outcomes, records = habit.classify_run(events, journal, archive.dir, FORMS, "calor")
+                self.assertEqual(dict.fromkeys(FORMS, NA), outcomes)
+                self.assertTrue(records)
+
+    def test_csharp_runs_have_no_calor_forms(self):
+        self.assertEqual((dict.fromkeys(FORMS, NA), []), self.wrong_archive().classify(language="csharp"))
+
+    def test_run_counts_once_and_true_outranks_unknown(self):
+        archive = self.archive({FILE: self.WRONG["before"]})
+        archive.check({FILE: self.WRONG["after"]}, located(self.WRONG["diagnostics"]), [edit_call(self.WRONG)])
+        unknown = archive.check({FILE: self.LATER["after"]}, located(self.LATER["diagnostics"]),
+                                [("Write", {"file_path": f"/work/ws/src/{FILE}", "content": self.LATER["after"]})])
+        (archive.dir / "source-snapshots" / f"{unknown}.json").unlink()
+        outcomes, records = archive.classify()
+        self.assertIs(True, outcomes["type:name"])
+        self.assertEqual([True, NA], [r["outcome"] for r in records if r["form"] == "type:name"])
+
+    def test_unknown_outranks_false(self):
+        clean = CONTROLS["native-each"]
+        archive = self.wrong_archive()
+        path = archive.dir / "envelopes" / f"{archive.journal[0]['src_tree_hash']}.json"
+        path.write_bytes(path.read_bytes() + b"\n")
+        archive.check({FILE: clean["after"]}, located(clean["diagnostics"]),
+                      [("Write", {"file_path": f"/work/ws/src/{FILE}", "content": clean["after"]})])
+        outcomes, records = archive.classify()
+        self.assertEqual(NA, outcomes["type:name"])
+        self.assertEqual([NA, False], [r["outcome"] for r in records if r["form"] == "type:name"])
+
+    def test_out_of_band_source_change_is_unknown(self):
+        archive = self.archive({FILE: self.WRONG["before"]})
+        changed = self.WRONG["after"].replace("return x", "return y")
+        archive.check({FILE: changed}, located(self.WRONG["diagnostics"]),
+                      [edit_call(self.WRONG), ("Bash", {"command": f"sed -i '' 's/return x/return y/' src/{FILE}"})])
+        self.assert_unknown(archive, "do not reproduce the observed source")
+
+    def test_passing_or_unedited_checks_are_not_events(self):
+        for row in ({"heldout_fail": 0}, {"edited": False}):
+            with self.subTest(row):
+                outcomes, records = self.wrong_archive(**row).classify()
+                self.assertEqual(expected(), outcomes)
+                self.assertEqual([], records)
+
+
+class RegistrationTests(unittest.TestCase):
+    def setUp(self):
+        self.contract = {"status": "blocked", "candidatePatternsAreSufficient": False,
+                         "requirements": list(habit.CONTRACT_REQUIREMENTS)}
+        self.rubric = {form: {"codes": list(habit.FORM_CODES[form])} for form in FORMS}
+
+    def test_only_the_exact_contract_and_codes_are_supported(self):
+        self.assertTrue(habit.contract_supported(self.contract, self.rubric))
+        for change in ({"requirements": self.contract["requirements"][:-1]}, {"candidatePatternsAreSufficient": True}):
+            with self.subTest(change):
+                self.assertFalse(habit.contract_supported(self.contract | change, self.rubric))
+        for rubric in ({**self.rubric, "header =>": {"codes": ["Calor0410"]}}, {"lambda": {"codes": ["Calor0100"]}}, {}):
+            with self.subTest(rubric):
+                self.assertFalse(habit.contract_supported(self.contract, rubric))
+
+    def test_gate_requires_every_review_flag(self):
+        activation = {"habitRubricCommittedAndReviewed": True, "habitAttributionContractVerified": True}
+        controls = {"independentlyReviewed": True}
+        self.assertEqual({"active": True, "reason": None},
+                         habit.gate(self.contract | {"status": "verified"}, activation, controls))
+        blocked = habit.gate(self.contract, {}, {})
+        self.assertFalse(blocked["active"])
+        for flag in ("status is blocked", "habitRubricCommittedAndReviewed", "habitAttributionContractVerified",
+                     "independentlyReviewed"):
+            self.assertIn(flag, blocked["reason"])
+
+    def test_structural_reference_coverage_matches_the_draft(self):
+        mirror = REPO / "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs"
+        for pair, forms in DRAFT_COVERAGE.items():
+            with self.subTest(pair):
+                files = {p.name: p.read_text(encoding="utf-8")
+                         for p in sorted((mirror / pair / "reference/calor").rglob("*.calr"))}
+                self.assertTrue(files)
+                self.assertEqual(forms, habit.reference_forms(files, FORMS))
+
+
+class ReportTests(unittest.TestCase):
+    REPORT = Path(__file__).parent / "fixtures/eval-report"
+
+    def registration(self, active):
+        registration = json.loads((self.REPORT / "thresholds.fixture.json").read_text())
+        registration.update(schema="calor-eval-registration/1", governingEntry={"entry": "test"},
+                            decision={"inForce": True, "maintainerSignature": "fixture", "selectedOption": "B"},
+                            activationRequirements={"habitRubricCommittedAndReviewed": active,
+                                                    "habitAttributionContractVerified": active})
+        item = registration["items"]["9"]
+        for rule in item["rubric"].values():
+            rule["codes"] = ["Calor0100"]
+        item["attributionContract"] = {"status": "verified" if active else "blocked",
+                                       "candidatePatternsAreSufficient": False,
+                                       "requirements": list(habit.CONTRACT_REQUIREMENTS)}
+        item["controls"] = {"independentlyReviewed": active}
+        return registration
+
+    def report(self, registration):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "registration.json"
+            path.write_text(json.dumps(registration))
+            run = subprocess.run([sys.executable, str(BENCH / "eval-report.py"), str(self.REPORT / "epoch"),
+                                  "--thresholds", str(path)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, run.returncode, run.stderr)
+        return json.loads(run.stdout)["arms"]["B"]
+
+    def test_blocked_contract_reports_denominators_without_events(self):
+        arm = self.report(self.registration(active=False))
+        for form, reading in arm["habitOutcomes"].items():
+            with self.subTest(form):
+                self.assertEqual(NA, reading["outcome"])
+                self.assertIn("status is blocked", reading["reason"])
+                self.assertEqual((2, 2), (reading["eligibleRuns"], reading["eligiblePairs"]))
+                self.assertNotIn("eventRuns", reading)
+        # Alpha's failing row has errors but no Calor0100, and its tree hash has no snapshot:
+        # each cannot have occurred; var (whose misuse yields other codes) is unknown.
+        alpha = arm["pairs"]["Alpha"]["runs"][0]
+        self.assertEqual({"var": NA, "each": False}, alpha["habitEvents"])
+
+    def test_active_contract_retains_true_false_and_unclassified_runs(self):
+        arm = self.report(self.registration(active=True))
+        for form, reading in arm["habitOutcomes"].items():
+            with self.subTest(form):
+                self.assertEqual(2, reading["eligibleRuns"])
+                self.assertEqual(2, reading["trueRuns"] + reading["falseRuns"] + reading["unclassifiedRuns"])
+                self.assertEqual(0, reading["trueRuns"])
+                if reading["unclassifiedRuns"]:
+                    self.assertEqual((NA, NA), (reading["outcome"], reading["eventRuns"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

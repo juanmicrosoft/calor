@@ -80,6 +80,20 @@ are evidence for the **first** observation only; the journal carries each
 observation's own fields. C# has no compiler envelope. The full arm
 label stays on the record, but language, not label, selects these observations.
 
+**Source snapshots (item-9 habit attribution).** On Calor, without source
+assembly, the observer also archives the exact `.calr` bytes behind each first
+envelope. `sources/<sha256>` holds each file's bytes. `source-snapshots/<hash>.json`
+is the write-once manifest `{schema: "source-snapshot/1", root, realRoot,
+envelopeSha256, files: {relative path: sha256}}`. `root` is the observer work
+directory whose absolute paths appear in envelope `location.file`, and
+`envelopeSha256` binds the manifest to `envelopes/<hash>.json`. At seeding,
+`source-snapshots/baseline.json` records the starter `.calr` files with null
+`root` and envelope fields. The journal row is unchanged; no schema bump is
+needed because a reader joins by `src_tree_hash`. `eval_habit.py` treats a
+missing, partial or mismatched manifest, an assembled-source run, and archives
+from before this change as **unattributable**: habit events are unknown, never
+zero.
+
 **Declaration IDs on 0.30.** The observer compiles and indexes the same
 observer-owned source paths, retaining their identity store across edits.
 Neither operation is run on the agent's source files. A copy that *starts* without a sidecar does not

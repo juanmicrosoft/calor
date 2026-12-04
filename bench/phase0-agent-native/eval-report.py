@@ -31,6 +31,10 @@ and disposable locals/using sites in the pair's references, separate by language
 Among valid runs on eligible pairs, a class event is a failed iteration or
 named escape of that class; a habit event is a failed iteration with both the
 registered wrong-form edit and diagnostic on a pair using the reference form.
+A registration carrying item 9's attributionContract uses eval_habit.py
+instead: source snapshots, changed ranges, lexical/scope sites and diagnostic
+spans decide true/false/unknown, and readings stay 'not available' until the
+registration records review and verification.
 Only registered rules select above, below, held or not measurable (habit:
 admissible, not admissible or not measurable). No registered rule means
 'threshold not registered', not below threshold.
@@ -42,6 +46,7 @@ from pathlib import Path
 import re
 import sys
 
+from eval_habit import classify_run, contract_supported, gate
 from eval_reference import inventory
 from eval_trace import trace_metrics
 
@@ -192,7 +197,7 @@ def iteration_metrics(journal, language, mapping, schema, directory):
     return data
 
 
-def run_metrics(path, result, language, mapping, escape_map, schema, rubric):
+def run_metrics(path, result, language, mapping, escape_map, schema, rubric, attribution=False):
     run = path.parent
     journal = records(run / "journal.jsonl")
     if journal is not None and any((r["pair"], r["arm"], r["run"]) !=
@@ -201,8 +206,11 @@ def run_metrics(path, result, language, mapping, escape_map, schema, rubric):
     data = iteration_metrics(journal, language, mapping, schema, run)
     init_path = run / "initialization.json"
     initialized = bool(read_json(init_path) if init_path.is_file() else result.get("initialization"))
-    data.update(trace_metrics(records(run / "transcript.jsonl"), records(run / "agent-builds.jsonl"),
-                              journal, language, initialized, rubric))
+    events = records(run / "transcript.jsonl")
+    data.update(trace_metrics(events, records(run / "agent-builds.jsonl"),
+                              journal, language, initialized, {} if attribution else rubric))
+    if attribution:
+        data["habitEvents"], data["habitAttribution"] = classify_run(events, journal, run, list(rubric), language)
     final = result.get("heldoutFinal") or {}
     names = final.get("failedTests")
     # A non-building source state has no named held-out outcomes. Do not
@@ -266,8 +274,13 @@ def policies(path, pins):
         raise ValueError("unrecognized evaluation registration")
     items = registration["items"]
     if "attributionContract" in items["9"]:
-        raise ValueError("unsupported item 9 attributionContract: edit text and error codes "
-                         "do not establish the diagnostic's location in the changed source")
+        contract = items["9"]["attributionContract"]
+        if not contract_supported(contract, items["9"].get("rubric")):
+            raise ValueError("unsupported item 9 attributionContract: edit text and error codes "
+                             "do not establish the diagnostic's location in the changed source")
+        # Supported does not mean active: review and verification flags gate readings.
+        items["9"]["_attribution"] = gate(contract, registration.get("activationRequirements"),
+                                          items["9"].get("controls"))
     for item in ("8", "9"):
         if not isinstance(items[item].get("armLabel"), str) or not items[item]["armLabel"]:
             raise ValueError(f"item {item} needs the exact registered armLabel")
@@ -347,6 +360,11 @@ def readings(runs, label, groups, reference, items):
                 habits[form] = NA
                 continue
             eligible = [r for r in evaluable if form in reference[r["pair"]]["calor"]["forms"]]
+            attribution = habit.get("_attribution")
+            if attribution is not None and not attribution["active"]:
+                habits[form] = {"outcome": NA, "reason": attribution["reason"], "eligibleRuns": len(eligible),
+                                "eligiblePairs": len({r["pair"] for r in eligible})}
+                continue
             events = [r["habitEvents"].get(form, NA) if isinstance(r["habitEvents"], dict) else NA for r in eligible]
             hits, n = events.count(True), len(events)
             pairs_hit = {r["pair"] for r, event in zip(eligible, events) if event is True}
@@ -361,6 +379,8 @@ def readings(runs, label, groups, reference, items):
                 outcome = "not admissible"
             habits[form] = {"outcome": outcome, "eligibleRuns": n, "eligiblePairs": len({r["pair"] for r in eligible}),
                             "eventRuns": hits if NA not in events else NA, "eventPairs": len(pairs_hit) if NA not in events else NA}
+            if attribution is not None:
+                habits[form].update(trueRuns=hits, falseRuns=events.count(False), unclassifiedRuns=events.count(NA))
     return outcomes, habits
 
 
@@ -371,7 +391,8 @@ def report(epoch, thresholds=None):
     pins = read_json(epoch / "pins.json") if (epoch / "pins.json").is_file() else {}
     items = policies(thresholds, pins)
     rubric = items["9"]["rubric"] if items else {}
-    refs = inventory(epoch, rubric, read_json)
+    attribution = bool(items) and "attributionContract" in items["9"]
+    refs = inventory(epoch, rubric, read_json, structural=attribution)
     paths = sorted([*epoch.glob("*/*/run-*/result.json"),
                     *epoch.glob("arms/*/*/run-*/*/*/run-*/result.json")])
     if not paths:
@@ -399,7 +420,8 @@ def report(epoch, thresholds=None):
         group["referenceMatched"] &= bool(ref and (archived_hashes or (epoch / "reference-audit.json").is_file()))
         map_path = epoch / "test-classes" / (pair + ".json")
         escape_map = class_map(map_path) if map_path.is_file() else None
-        metrics = run_metrics(path, result, language, mapping, escape_map, pins.get("telemetrySchema"), rubric)
+        metrics = run_metrics(path, result, language, mapping, escape_map, pins.get("telemetrySchema"), rubric,
+                              attribution)
         group["runs"].append(metrics)
         by_arm[label].append(metrics)
     for label, arm in arms.items():
