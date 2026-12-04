@@ -144,7 +144,7 @@ class ArchiveTestCase(unittest.TestCase):
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(51, len(CONTROLS))
+        self.assertEqual(53, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
@@ -212,6 +212,10 @@ class ControlTests(ArchiveTestCase):
             "event-accessor-arrow": {"header =>": NA},
             # A field initializer lambda follows `=`; it is not a header arrow.
             "field-lambda-initializer": {"header =>": False},
+            # Reviewer probes: the parser ends the postcondition at a trailing clause keyword and its
+            # Calor0100/Calor0102 there stops the compile before ContractVerifier types `x + 1`.
+            "trailing-requires-after-inline-arrow": {"header =>": NA},
+            "trailing-assume-after-inline-arrow": {"header =>": NA},
         }
         MASKED = "masked by an earlier compiler phase"
         reasons = {
@@ -234,6 +238,8 @@ class ControlTests(ArchiveTestCase):
             "property-inline-arrow": {"header =>": MASKED},
             "event-accessor-arrow": {"header =>": MASKED},
             "field-lambda-initializer": {"header =>": "no newly edited site of this form"},
+            "trailing-requires-after-inline-arrow": {"header =>": MASKED},
+            "trailing-assume-after-inline-arrow": {"header =>": MASKED},
         }
         for name, outcomes in cases.items():
             with self.subTest(name):
@@ -374,9 +380,13 @@ class LexicalTests(unittest.TestCase):
         Ternary, coalescing and bracketed roots are left undecided (not native), which is conservative.
         """
         native = ("x > 0 && x < 10", "x > 0 || y & 1", "a & b && c", "x == 1", "x == y is T", "result >= x",
-                  "x >> 1 > 0", "true")
+                  "x >> 1 > 0", "true", "result > 0 ! cw", "exists int:i in 0..n : arr[i] < 0",
+                  "forall int:i in 0..n : arr[i] > 0 && in_range", "forall int:i where i < n : arr[i] >= 0")
         undecided = ("x > 0 & x < 10", "result > 0 | x < 10", "x & 1 == 1", "x > 0 ^ x < 10", "x < y is bool",
-                   "x << 2", "x > 0 ? true : false", "a ?? b", "(x > 0) & (x < 10)", "x + 1")
+                   "x << 2", "x > 0 ? true : false", "a ?? b", "(x > 0) & (x < 10)", "x + 1",
+                   # The header loop ends the postcondition at a trailing clause or statement keyword.
+                   "x + 1 requires x > 0", "x + 1 assume x > 0", "x + 1 where x > 0", "x + 1 in x > 0",
+                   "x + 1 return x > 0")
         for expression in native + undecided:
             with self.subTest(expression):
                 self.assertIs(expression in native, habit._definitely_boolean(" " + expression))

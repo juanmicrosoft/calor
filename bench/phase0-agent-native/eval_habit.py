@@ -16,8 +16,9 @@ implements it instead:
    from candidate sites in both edited source and reference eligibility. A
    header arrow is a postcondition clause on its own line or inline after a
    callable's signature; both are modeled. A postcondition is native only when
-   its root operator is one the verifier types as bool. Any other top-level
-   arrow on a declaration line (indexer, delegate, property) is unmodeled.
+   its root operator is one the verifier types as bool and no further clause
+   or statement keyword follows it on the line. Any other top-level arrow on a
+   declaration line (indexer, delegate, property) is unmodeled.
 3. An event is true only when a form-specific error (code and message from the
    archived compiler envelope) has its span inside a newly edited candidate
    site. A matching code elsewhere is not evidence.
@@ -36,6 +37,36 @@ implements it instead:
 
 Outcomes are implementation controls. Readings stay inactive until the
 registration's review gate (``gate``) passes.
+
+Limitations (each named with the direction it can bias a count):
+
+- Moved or reindented text counts as newly edited, because the diff is by
+  line. Such text can host a true event, so this can overcount.
+- Only Write/Edit/MultiEdit calls replay. Bash, MCP or formatter edits to a
+  ``.calr`` file fail replay and leave every form of that check unknown.
+  Parallel tool calls are replayed in transcript order.
+- Archives without source snapshots (gateway or assembled sources, older
+  telemetry), extra check commands that break transcript/journal alignment,
+  and a re-observed tree hash whose first archived envelope no longer projects
+  to the journal row are unknown. Snapshots hold ``.calr`` files only, while
+  the tree hash also covers ``.cs`` files. A form code that appears only in
+  build diagnostics, which carry no source span, is unknown.
+- Brace blocks, ``/* */`` comments, raw frames and unterminated literals are
+  unsupported regions: unknown when newly edited and possibly masked.
+- Compound assignment, ``++``/``--`` and member or index targets are ambiguous
+  ``set`` sites, never true. They are unknown under masking or with a relevant
+  error in span, and false once the compiler checked them cleanly.
+- ``type:name`` sites are ``func``/``ctor``/``op`` parameters, the registered
+  "native callable signature". A C#-style lambda parameter (``(int y) =>``) is
+  outside that scope: it settles false even with Calor0100 in its statement,
+  so a reviewer who counts lambdas as the habit would see an undercount.
+  Record, indexer and delegate signatures are unmodeled: unknown when newly
+  edited and possibly masked or carrying that error, never true.
+- A callable header with a definitely boolean ``=>`` line and a body is
+  treated as a native postcondition. Where the parser rejects such an arrow
+  with Calor0100 (an indexer or property accessor), the form is false rather
+  than unknown: a boolean contract followed by a body is not the C#
+  expression-body habit this form counts.
 """
 import bisect
 import difflib
@@ -96,6 +127,14 @@ KEYWORDS = frozenset("""
     proof unsafe fixed lock raw true false
 """.split())
 HEADER_HEADS = frozenset({"where", "in", "out", "!", "requires", "=>", "assume"})
+# A top-level keyword that cannot continue an expression ends a postcondition:
+# the parser's header loop reads `where`, `in`, `out`, `requires` and `assume`
+# after it as further clauses. Only a quantifier's own `in` or `where` (`forall
+# int:i where i < n : ...`) may follow inside the expression.
+EXPRESSION_KEYWORDS = frozenset({"true", "false", "new", "this", "base", "await", "with", "match", "when", "throw",
+                                 "field"})
+CLAUSE_WORD = re.compile(r"(?<![\w.@])(?:" + "|".join(sorted(KEYWORDS - EXPRESSION_KEYWORDS)) + r")(?!\w)")
+QUANTIFIER = re.compile(r"(?<![\w.@])(?:forall|exists)(?!\w)")
 HEAD = re.compile(r"=>|!|[A-Za-z_]\w*|\S")
 TYPE = r"[A-Za-z_][\w.]*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?:\?|\*|\[[,\s]*\])*"
 IDENT = r"[A-Za-z_]\w*"
@@ -481,14 +520,19 @@ def _flatten(text):
 def _definitely_boolean(expression):
     """The expression's root operator is one ContractVerifier types as bool.
 
-    A top-level ternary, coalescing or lambda is never definite. Otherwise the
-    lowest-precedence top-level operator decides: && or || is bool; a single
-    &, | or ^ binds looser than any comparison and is untyped; then equality,
-    then relational unless a same-precedence is/as pattern may be the root.
+    A top-level ternary, coalescing or lambda is never definite, nor is text
+    that continues into another clause or statement (`=> x + 1 requires x > 0`
+    makes `x + 1` the postcondition). Otherwise the lowest-precedence top-level
+    operator decides: && or || is bool; a single &, | or ^ binds looser than
+    any comparison and is untyped; then equality, then relational unless a
+    same-precedence is/as pattern may be the root.
     """
     flat = _flatten(expression)
     if re.search(r"\?(?![.\[])|=>", flat):
         return False
+    for clause in CLAUSE_WORD.finditer(flat):
+        if clause[0] not in ("in", "where") or not QUANTIFIER.search(flat, 0, clause.start()):
+            return False
     if LOGICAL_OPERATOR.search(flat):
         return True
     if BITWISE_OPERATOR.search(flat):

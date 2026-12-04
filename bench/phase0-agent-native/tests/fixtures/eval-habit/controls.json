@@ -1649,6 +1649,76 @@
           "length": 1
         }
       ]
+    },
+    {
+      "id": "trailing-requires-after-inline-arrow",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x + 1 requires x > 0\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "'requires' is removed. State a precondition as a refinement on the parameter it constrains, for example 'int:divisor | (# != 0)'; for a condition on several parameters, refine the last one and name the earlier ones, e.g. 'int:hi | (# > lo)'.",
+          "line": 2,
+          "column": 33,
+          "length": 8
+        }
+      ]
+    },
+    {
+      "id": "trailing-assume-after-inline-arrow",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x + 1 assume x > 0\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0102",
+          "severity": "error",
+          "message": "Missing required attribute 'description' on ASSUME",
+          "line": 2,
+          "column": 33,
+          "length": 6
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 2,
+          "column": 40,
+          "length": 5
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Exclamation",
+          "line": 3,
+          "column": 5,
+          "length": 1
+        }
+      ]
     }
   ]
 }
