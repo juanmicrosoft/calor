@@ -16,11 +16,11 @@ public sealed class TeachingReferenceExecutionTests
         task_0 task_1 task_2 task_3 task_4 task_5 task_6 task_7 task_8 task_9
         task_10 task_11 task_12 task_13 task_14 task_15 task_16 task_17 task_18 task_19
         task_20 task_21 task_22 task_23 task_24 task_25 task_27 task_28 task_29
-        task_31 task_32 task_33 task_34 task_35 task_36 task_37 task_38 task_39
+        task_30 task_31 task_32 task_33 task_34 task_35 task_36 task_37 task_38 task_39
         task_40 task_41 task_42
         primer_contracts primer_branching primer_files primer_strings primer_collections
         primer_effects primer_loops primer_bindings primer_classes nested_arrays
-        complex_async complex_enum complex_yield complete_objects complete_indexer
+        complex_class complex_async complex_enum complex_yield complete_objects complete_indexer
         complete_invariant complete_interface complete_using complete_linq complete_interpolation
         complete_break_continue complete_inheritance complete_sync complete_documentation
         complete_decimal complete_preprocessor complete_struct complete_partial complete_unsafe
@@ -29,7 +29,7 @@ public sealed class TeachingReferenceExecutionTests
         complete_block_namespace complete_enum_extensions
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-    private static readonly string[] CannotRunIds = ["task_26", "task_30", "complex_class"];
+    private static readonly string[] CannotRunIds = ["task_26"];
 
     private static JsonObject TeachingSource()
     {

@@ -2273,8 +2273,11 @@
     {
       "id": "task_30",
       "title": "Repository",
-      "cannotRun": "Incomplete generic-constraint illustration: _items is never initialized, so Add dereferences null.",
-      "calor": "module AgentReference30\n  class Repository<T>\n    where T : class\n    field List<T>:_items private\n    func Add (T:item) → void\n      ! mut\n      _items.Add(item)"
+      "expectations": [
+        { "call": "new Repository<string>().Count()", "returns": 0 },
+        { "call": "repository.Count()", "setup": "var repository = new Repository<string>(); repository.Add(\"a\"); repository.Add(\"b\");", "returns": 2 }
+      ],
+      "calor": "module AgentReference30\n  class Repository<T>\n    where T : class\n    field List<T>:_items private = new List<T>()\n    func Add (T:item) → void\n      ! mut\n      _items.Add(item)\n    func Count () → int\n      !\n      return _items.Count"
     },
     {
       "id": "task_31",
@@ -2475,8 +2478,16 @@
     {
       "id": "complex_class",
       "title": "Class with Fields, Constructor + Operators",
-      "cannotRun": "Equality illustration recurses through its own overloaded == when checking null, causing stack overflow.",
-      "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if (other == null)\n        return false\n      else\n        return true\n\n    op == (Point:left, Point:right) → bool\n      !\n      if (left == null)\n        return (right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+      "expectations": [
+        { "call": "new Point(1, 2) == new Point(1, 2)", "returns": true },
+        { "call": "new Point(1, 2) == new Point(2, 1)", "returns": false },
+        { "call": "new Point(1, 2) != new Point(1, 3)", "returns": true },
+        { "call": "new Point(1, 2).Equals(new Point(1, 2))", "returns": true },
+        { "call": "new Point(1, 2).Equals(null!)", "returns": false },
+        { "call": "null! == new Point(1, 2)", "returns": false },
+        { "call": "(Point)null! == (Point)null!", "returns": true }
+      ],
+      "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if ((object)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
     },
     {
       "id": "complex_async",

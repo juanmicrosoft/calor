@@ -1832,10 +1832,13 @@ Repository
 module AgentReference30
   class Repository<T>
     where T : class
-    field List<T>:_items private
+    field List<T>:_items private = new List<T>()
     func Add (T:item) → void
       ! mut
       _items.Add(item)
+    func Count () → int
+      !
+      return _items.Count
 ```
 
 ## Example task_31
@@ -2177,15 +2180,15 @@ module PointModule
 
     func Equals (Point:other) → bool
       !
-      if (other == null)
+      if ((object)other == null)
         return false
       else
-        return true
+        return ((this._x == other._x) && (this._y == other._y))
 
     op == (Point:left, Point:right) → bool
       !
-      if (left == null)
-        return (right == null)
+      if ((object)left == null)
+        return ((object)right == null)
       else
         return left.Equals(right)
 
