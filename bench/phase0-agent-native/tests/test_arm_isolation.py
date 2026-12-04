@@ -187,6 +187,32 @@ class PathScrubTests(unittest.TestCase):
             self.assertFalse((root / "output").exists())
 
 
+class SdkSelectionTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("dotnet"), "requires two installed SDK versions")
+    def test_workspace_and_canary_refuse_a_different_installed_sdk_before_agent(self):
+        scoring = subprocess.check_output(["dotnet", "--version"], cwd=REPO, text=True).strip()
+        installed = subprocess.check_output(["dotnet", "--list-sdks"], text=True).splitlines()
+        other = next((line.split()[0] for line in installed if line.split()[0] != scoring), None)
+        if not other:
+            self.skipTest("requires two installed SDK versions")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "global.json").write_text(json.dumps({"sdk": {"version": other, "rollForward": "disable"}}))
+            for arm, source in (("csharp", "agent workspace"), ("calor", "arm canary")):
+                with self.subTest(arm=arm):
+                    output = root / arm
+                    run = subprocess.run(
+                        ["bash", str(BENCH / "run-pair.sh"), "--pair", str(BENCH / "pairs/N1-001-string-utils"),
+                         "--arm", arm, "--null-agent", "--no-isolation", "--syntax", "0.30", "--out", str(output)],
+                        cwd=REPO, env=dict(os.environ, TMPDIR=tmp), capture_output=True, text=True, timeout=120)
+                    self.assertEqual(run.returncode, 3, run.stderr)
+                    self.assertIn(f"{source} SDK {other} differs from scoring SDK {scoring}", run.stderr)
+                    self.assertIn("TMPDIR", run.stderr)
+                    self.assertIn(str(REPO / "global.json"), run.stderr)
+                    self.assertFalse(list(output.rglob("prompt.txt")))
+                    self.assertFalse(list(output.rglob("result.json")))
+
+
 @unittest.skipUnless(isolation.supported() and shutil.which("dotnet"),
                      "macOS sandbox-exec and .NET SDK required; no Linux mechanism")
 class CanaryTests(unittest.TestCase):
@@ -242,6 +268,14 @@ class CanaryTests(unittest.TestCase):
                 capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("sandbox canary failed", result.stderr)
+            context_file = out / "isolation-context.json"
+            context = json.loads(context_file.read_text())
+            actual_sdk = context["sdkVersion"]
+            context_file.write_text(json.dumps({**context, "sdkVersion": "0.0.000"}))
+            with self.assertRaises(ValueError) as refused:
+                isolation.canary(out, hidden, product)
+            self.assertIn(f"sandbox SDK {actual_sdk} does not match the admitted SDK 0.0.000", str(refused.exception))
+            self.assertIn("TMPDIR", str(refused.exception))
 
 
 @unittest.skipUnless(HAVE_PRODUCT and shutil.which("dotnet") and shutil.which("jq"),
@@ -279,21 +313,31 @@ class PackagedProductTests(unittest.TestCase):
             sdk = subprocess.check_output(["dotnet", "--version"], cwd=REPO, text=True).strip()
             (root / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "disable"}}))
             env = dict(os.environ, TMPDIR=str(root), CALOR_TELEMETRY_OPTOUT="1")
+            checkout = root / "logical-checkout"
+            checkout.symlink_to(REPO, target_is_directory=True)
+            bench = checkout / BENCH.relative_to(REPO)
+            outputs_dir = root / "outputs"
+            outputs_dir.mkdir()
+            out_alias = root / "logical-output"
+            out_alias.symlink_to(outputs_dir, target_is_directory=True)
             outputs = []
             for mode in ("off", "staged"):
-                output = root / mode
-                command = ["bash", str(BENCH / "run-pair.sh"), "--pair",
-                           str(BENCH / "pairs/N1-001-string-utils"), "--arm", "calor",
+                output = out_alias / mode
+                command = ["bash", str(bench / "run-pair.sh"), "--pair",
+                           str(bench / "pairs/N1-001-string-utils"), "--arm", "calor",
                            "--syntax", "0.30", "--null-agent", "--out", str(output)]
                 if mode == "off":
                     command.append("--no-isolation")
-                run = subprocess.run(command, env=env, capture_output=True, text=True, timeout=240)
+                run = subprocess.run(command, cwd=checkout, env=env, capture_output=True, text=True, timeout=240)
                 self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
                 folder = output / "N1-001-string-utils/calor/run-1"
                 result = json.loads((folder / "result.json").read_text())
                 journal = [json.loads(line) for line in (folder / "journal.jsonl").read_text().splitlines()]
                 self.assertFalse(result["invalid"], (result, (folder / "isolation.json").read_text()))
                 self.assertTrue(result["taskSuccess"])
+                self.assertEqual(result["sdkVersion"], sdk)
+                context = json.loads((folder / "isolation-context.json").read_text())
+                self.assertEqual(result["sdkVersion"], context["sdkVersion"])
                 self.assertTrue(result["finalBuild"]["ok"])
                 self.assertEqual(result["compilerHash"], result["productCompilerHash"])
                 outputs.append((result, journal))

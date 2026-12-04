@@ -38,8 +38,8 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 # W1: the ONE reader of transcript.jsonl / .calor-build-state.json / the arm
 # config pin (shared with run-bundle.sh and the python tests).
 HARNESS_CAPTURE="$SCRIPT_DIR/harness-capture.py"
@@ -384,7 +384,7 @@ esac
 ARM_LABEL="$ARM"
 if [[ -n "$EXEMPLAR_FILE" ]]; then
     [[ -s "$EXEMPLAR_FILE" ]] || { echo "--exemplar file missing or empty: $EXEMPLAR_FILE" >&2; exit 2; }
-    EXEMPLAR_FILE="$(cd "$(dirname "$EXEMPLAR_FILE")" && pwd)/$(basename "$EXEMPLAR_FILE")"
+    EXEMPLAR_FILE="$(cd "$(dirname "$EXEMPLAR_FILE")" && pwd -P)/$(basename "$EXEMPLAR_FILE")"
     ARM_LABEL="${ARM}+exemplar"
 fi
 # Arm-constraint labeling (loop plan D4.2): a non-default edit mechanism is a
@@ -401,7 +401,7 @@ if [[ -n "$ARM_LABEL_OVERRIDE" ]]; then
     ARM_LABEL="$ARM_LABEL_OVERRIDE"
 fi
 [[ $INITIALIZED_WORKSPACE -eq 0 ]] || ARM_LABEL="${ARM_LABEL}+initialized"
-PAIR_DIR="$(cd "$PAIR_DIR" && pwd)"
+PAIR_DIR="$(cd "$PAIR_DIR" && pwd -P)"
 if [[ -n "$ARM_CANARY_FILE" ]]; then
     python3 "$HARNESS_CAPTURE" canary-admission "$PAIR_DIR/pair.json" "$OUT_DIR"
 fi
@@ -467,7 +467,21 @@ HELDOUT_TEST_COUNT=$(( $( { grep -ho '\[Fact\]' "$PAIR_DIR"/tests/*.cs 2>/dev/nu
                      + $( { grep -ho '\[InlineData' "$PAIR_DIR"/tests/*.cs 2>/dev/null || true; } | wc -l) ))
 [[ $HELDOUT_TEST_COUNT -gt 0 ]] || { echo "No held-out tests found in $PAIR_DIR/tests" >&2; exit 3; }
 mkdir -p "$OUT_DIR"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+
+# Final scoring (and the isolated in-loop observer) inherit the launch cwd.
+# Compare actual selections, not global.json requests, which may roll forward.
+SCORING_SDK="$(dotnet --version)" && [[ -n "$SCORING_SDK" ]] \
+    || { echo "INVALID: cannot resolve the scoring SDK in $PWD" >&2; exit 3; }
+if [[ -n "${CALOR_P0_EPOCH_SDK:-}" && "$CALOR_P0_EPOCH_SDK" != "$SCORING_SDK" ]]; then
+    echo "INVALID: epoch SDK $CALOR_P0_EPOCH_SDK differs from scoring SDK $SCORING_SDK; restore the epoch's SDK selection." >&2
+    exit 3
+fi
+require_scoring_sdk() {
+    [[ "$2" == "$SCORING_SDK" ]] && return 0
+    echo "INVALID: $1 SDK $2 differs from scoring SDK $SCORING_SDK. Launch from the checkout and set TMPDIR to a directory outside it containing a copy of $REPO_ROOT/global.json." >&2
+    return 1
+}
 
 # ---------------------------------------------------------------------------
 # Loop-telemetry support (loop plan D4.2). The calor CLI is used by the
@@ -653,13 +667,14 @@ if [[ -n "$SYNTAX" && "$ARM" == "calor" ]]; then
     PERMISSIVE_CANARY="$(jq -r '.canary' <<<"$ACTIVE_SYNTAX_JSON")"
 fi
 arm_canary() {
-    local dir out rc=0 expect="$1"
-    dir="$(mktemp -d "${TMPDIR:-/tmp}/p0-arm-canary-XXXXXX")"
+    local dir out sdk seen rc=0 expect="$1"
+    dir="$(mktemp -d "${TMPDIR:-/tmp}/p0-arm-canary-XXXXXX")" || return 1
+    dir="$(cd "$dir" && pwd -P)" || return 1
     # Removed on EVERY path, including the `exit 3` the refusals take (an epoch that
     # refuses 96 times would otherwise leave 96 workspaces behind). The path is expanded
     # HERE, when the trap is set: a single-quoted body would be evaluated after the
     # function returned, when the local `dir` no longer exists (set -u -> unbound).
-    trap "rm -rf '$dir'" RETURN
+    trap "rm -rf $(printf '%q' "$dir")" RETURN
     if [[ $REDESIGNED_POLICY -eq 1 ]]; then
         python3 "$HARNESS_CAPTURE" isolate-workspace "$dir"
     fi
@@ -679,7 +694,15 @@ arm_canary() {
         echo "INVALID: --syntax $SYNTAX canary changed between resolution and compilation" >&2
         return 1
     fi
+    sdk="$(cd "$dir/src" && dotnet --version)" || return 1
+    require_scoring_sdk "arm canary" "$sdk" || return 1
     out="$(cd "$dir/src" && CALOR_P0_SHIM_OFF=1 DOTNET_CLI_UI_LANGUAGE=en dotnet build --nologo -v q 2>&1)" || rc=$?
+    seen="$(grep -oE '(error|warning) Calor[0-9]+' <<<"$out" | sort | uniq -c | tr -s ' \n' ' ' || true)"
+    if [[ -z "$seen" && $rc -ne 0 ]]; then
+        seen="$(grep -im3 -E '(^|[[:space:]:])error([[:space:]:]|$)' <<<"$out" || true)"
+        [[ -n "$seen" ]] || seen="$(sed -n '1,3p' <<<"$out")"
+    fi
+    seen="${seen:-no Calor diagnostics}"
     # The canary builds through the arm's own Calor.Tasks, so it leaves the same
     # obj/calor/.calor-build-state.json #1094 archives per run — which makes the arm's
     # compilerHash observable BEFORE any agent is invoked. Read here, while $dir lives.
@@ -688,7 +711,7 @@ arm_canary() {
         printf '%s\n' "$out" > "$OUT_DIR/arm-canary/build.log"
         cp "$dir/src/Src.csproj" "$OUT_DIR/arm-canary/Src.csproj"
         if [[ -z "$ARM_CANARY_COMPILER_HASH" ]]; then
-            echo "INVALID: selected canary build did not attest its compilerHash" >&2
+            echo "INVALID: selected canary build did not attest its compilerHash (exit $rc; got: $seen)" >&2
             return 1
         fi
         cp "$dir/src/obj/calor/.calor-build-state.json" "$OUT_DIR/arm-canary/calor-build-state.json"
@@ -706,8 +729,6 @@ arm_canary() {
         return 1
     fi
 
-    local seen
-    seen="$(grep -o 'error Calor[0-9]*\|warning Calor[0-9]*' <<<"$out" | sort | uniq -c | tr -s ' \n' ' ' || true)"
     case "$expect" in
         policy-permissive)
             if [[ $rc -ne 0 ]] || grep -q 'error Calor' <<<"$out"; then
@@ -1308,7 +1329,7 @@ check_isolation() {
 }
 
 append_isolation() {
-    jq --argjson isolation "$ISOLATION_JSON" '. + {isolation:$isolation}' \
+    jq --arg sdk "$SCORING_SDK" --argjson isolation "$ISOLATION_JSON" '. + {sdkVersion:$sdk,isolation:$isolation}' \
         "$1/result.json" > "$1/.isolation-result.json"
     mv "$1/.isolation-result.json" "$1/result.json"
 }
@@ -1995,6 +2016,10 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
             --root "$REPO_ROOT" --root "$ARM_REPO_ROOT" ${prepare_args[@]+"${prepare_args[@]}"} \
             || exit 3
+        if ! require_scoring_sdk "agent workspace" "$(jq -er '.sdkVersion' "$WS_OUT/isolation-context.json")"; then
+            rm -rf "$WS"
+            exit 3
+        fi
         ISOLATION_CANARY_JSON='{"ok":null,"status":"off","checks":[]}'
         if [[ $ISOLATION -eq 1 ]]; then
             ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \

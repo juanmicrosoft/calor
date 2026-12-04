@@ -336,7 +336,7 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
         env["CLAUDE_CONFIG_DIR"] = str(path)
     if isolated:
         env_path.write_text(json.dumps(env), encoding="utf-8")
-    sdk = subprocess.check_output(["dotnet", "--version"], cwd=ws, text=True).strip()
+    sdk = subprocess.check_output(["dotnet", "--version"], cwd=ws / "src", text=True).strip()
     if isolated:
         # Preserve the SDK actually selected here, including a caller's TMPDIR
         # selector, without making that external selector readable to the agent.
@@ -673,10 +673,14 @@ def canary(output, forbidden_files, product):
     checks = json.loads(result.stdout)
     sdk = subprocess.run([*sandbox_command(out), str(Path(shutil.which("dotnet")).resolve()), "--version"],
                          cwd=ws / "src", env=env, capture_output=True, text=True, timeout=30)
-    checks.append({"name": "sdk-selection", "ok": sdk.returncode == 0
-                   and sdk.stdout.strip() == context["sdkVersion"]})
+    selected = sdk.stdout.strip() if sdk.returncode == 0 else None
+    sdk_ok = selected == context["sdkVersion"]
+    checks.append({"name": "sdk-selection", "ok": sdk_ok})
     record = {"ok": all(x["ok"] for x in checks), "status": "executed", "checks": checks}
     (out / "isolation-canary.json").write_text(json.dumps(record), encoding="utf-8")
+    if not sdk_ok:
+        raise ValueError(f"sandbox SDK {selected or 'unresolved'} does not match the admitted SDK "
+                         f"{context['sdkVersion']}; check the SDK installation and TMPDIR global.json")
     if not record["ok"]:
         raise ValueError("sandbox canary failed; no agent may start")
     return record

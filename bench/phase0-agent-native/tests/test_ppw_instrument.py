@@ -379,6 +379,9 @@ class InstrumentTests(unittest.TestCase):
         fake_dotnet = executable / "dotnet"
         fake_dotnet.write_text("""#!/usr/bin/env python3
 import hashlib, json, pathlib, shlex, shutil, subprocess, sys, xml.etree.ElementTree as ET
+if sys.argv[1:] == ["--version"]:
+    print("10.0.100")
+    sys.exit(0)
 if "--help" in sys.argv:
     sys.exit(0)
 if any(a.endswith("PpwSourceInspector.csproj") for a in sys.argv):

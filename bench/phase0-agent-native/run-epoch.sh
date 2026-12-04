@@ -44,8 +44,8 @@
 # explicit authorization before running one.
 # ============================================================================
 set -euo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 
 EPOCH=""; RUNS=1; NULL_FLAG=""; PAIR_FILTER=""; EDIT_MECHANISM="raw"; ARMS="csharp calor"
 ARMS_SET=0; SYNTAX=""; ARM_LIST=""
@@ -98,6 +98,9 @@ OVERRIDES_JSON="$(jq -n --arg rp "${CALOR_P0_RUN_PAIR:-}" --arg ed "${CALOR_P0_E
         + (if $ed != "" then {epochsDirOverride: $ed} else {} end)')"
 
 # Pins (gates doc §1)
+CALOR_P0_EPOCH_SDK="$(dotnet --version)" && [[ -n "$CALOR_P0_EPOCH_SDK" ]] \
+    || { echo "INVALID: cannot resolve the scoring SDK in $PWD" >&2; exit 3; }
+export CALOR_P0_EPOCH_SDK
 write_pins() {
 local agent_version
 if [[ $STAGE1_COST_GUARDS -eq 1 && -z "$NULL_FLAG" ]]; then
@@ -109,12 +112,13 @@ jq -n \
     --arg compiler_commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
     --arg suite_dirty "$SUITE_DIRTY" \
     --arg agent_version "$agent_version" \
+    --arg sdk "$CALOR_P0_EPOCH_SDK" \
     --arg model "${CLAUDE_MODEL:-default}" \
     --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg null "${NULL_FLAG:-live}" \
     --arg mech "$EDIT_MECHANISM" \
     '{compilerCommit:$compiler_commit, suiteDirtyFiles:($suite_dirty|tonumber),
-      agentVersion:$agent_version, modelPin:$model, startedAt:$date, mode:$null,
+      sdkVersion:$sdk, agentVersion:$agent_version, modelPin:$model, startedAt:$date, mode:$null,
       editMechanism:$mech, telemetrySchema:"loop-telemetry/3"}'
 }
 

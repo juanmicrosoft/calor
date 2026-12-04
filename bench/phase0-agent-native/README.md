@@ -64,6 +64,26 @@ compile multisets are frozen in `pairs/ppw-seeded-compiles.json` (regenerate wit
 
 Extends `tests/E2E/agent-tasks/run-agent-tests.sh` (live-agent harness, majority voting). Additions needed (tracked below): pair-manifest support, two-arm dispatch, held-out test execution via the calor-arm template, transcript capture for the `.g.cs` dead-end metric, per-epoch pins.
 
+### SDK selection for `run-pair.sh` and `run-epoch.sh`
+
+Launch from inside the harness checkout. Final scoring uses the SDK selected by
+`dotnet --version` in the launch directory. Before starting an agent, the harness
+requires the materialized workspace and the Calor arm canary (when run) to select
+that same version. Both `result.json` and epoch `pins.json` record it as `sdkVersion`.
+
+On a host with multiple SDKs, use a dedicated temporary directory **outside any
+checkout**. From the repository root, set up the Stage-1 environment as follows:
+
+```bash
+export TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/p0-sdk-XXXXXX")"
+cp global.json "$TMPDIR/global.json"
+export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+export UseSharedCompilation=false CALOR_TELEMETRY_OPTOUT=1
+```
+
+Keep that directory and its selector in place until the run finishes. Nothing
+needs to change in the host's .NET installation.
+
 ### Ordinary-arm isolation (#1762)
 
 Ordinary runs stage a Release Tasks **publish closure** in a disposable directory
@@ -119,9 +139,7 @@ staged targets and fail to read existing files in `reference/`, the active-synta
 mirror, an archived epoch, `heldout/`, and the arm checkout. A no-op wrapper fails
 this canary with exit 3. The workspace pins the SDK that `dotnet --version` actually
 selected there, so the sandbox need not read an external `global.json`. The
-canary also confirms that SDK version inside the boundary. For reproducible
-local controls, put the repository's `global.json` in a dedicated `TMPDIR` parent;
-do not change the operator's SDK configuration.
+canary also confirms that SDK version inside the boundary.
 
 Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
 `outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
