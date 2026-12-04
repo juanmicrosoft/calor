@@ -31,8 +31,12 @@
 #
 # With --stage1-cost-guards the list must name exactly the registered Stage-1
 # arms, in any order: labels A, B-prime, B (arm calor) and csharp (arm csharp),
-# displayed as A, B′, B and C#. Any other set exits 2 before the epoch exists;
-# epoch-cost-guard.py init repeats the check (exit 4).
+# displayed as A, B′, B and C#. --pairs must also select exactly the registered
+# pairs (registrations/eval-0.30.json design.pairs), in any order:
+#   --pairs "N1-003 W3-003 W1-002 W2-003 W2-004"
+# Omitting --pairs selects every pair and is refused. Any other arm or pair set
+# exits 2 before the epoch exists; epoch-cost-guard.py init repeats both checks
+# (exit 4).
 #
 # CALOR_P0_RUN_PAIR and CALOR_P0_EPOCHS_DIR replace the run-pair.sh path and
 # the epochs/ root; both exist for product-free tests and are recorded in
@@ -198,6 +202,21 @@ if [[ -n "$ARM_LIST" ]]; then
     # Collected first: run-pair.sh must not inherit (and drain) the pair list on stdin.
     pair_dirs=()
     while IFS= read -r pair_dir; do pair_dirs+=("$pair_dir"); done < <(selected_pairs)
+    if [[ $STAGE1_COST_GUARDS -eq 1 ]]; then
+        # Exactly the registered Stage-1 pairs; epoch-cost-guard.py init repeats this check.
+        selected_ids="$(for pair_dir in ${pair_dirs[@]+"${pair_dirs[@]}"}; do jq -r .id "$pair_dir/pair.json"; done)"
+        problems="$(jq -rn --arg selected "$selected_ids" '
+            ["N1-003-csv-row", "W3-003-kv-journal", "W1-002-usage-billing",
+             "W2-003-window-stats", "W2-004-interval-clip"] as $required
+            | ($selected | split("\n") | map(select(. != ""))) as $ids
+            | ($required[] | . as $pair | select($ids | index($pair) | not) | "missing pair \($pair)"),
+              ($ids[] | . as $pair | select($required | index($pair) | not) | "unexpected pair \($pair)"),
+              ($ids | group_by(.)[] | select(length > 1) | "duplicate pair \(.[0])")')"
+        [[ -z "$problems" ]] || {
+            printf 'Invalid Stage-1 pair set: --stage1-cost-guards requires --pairs to select exactly N1-003-csv-row, W3-003-kv-journal, W1-002-usage-billing, W2-003-window-stats and W2-004-interval-clip:\n%s\n' "$problems" >&2
+            exit 2
+        }
+    fi
     for (( i=0; i<n_entries; i++ )); do
         entry_syntax="$(jq -r --argjson i "$i" '.[$i].syntax // ""' "$ARM_LIST")"
         [[ -n "$entry_syntax" ]] || continue

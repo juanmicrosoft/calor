@@ -11,6 +11,9 @@ STOP_FRACTION = Decimal("0.90")
 SINGLE_RUN_LIMIT = Decimal("20")
 # Machine labels of the registered Stage-1 arms (displayed as A, B′, B and C#).
 STAGE1_ARMS = {"A": "calor", "B-prime": "calor", "B": "calor", "csharp": "csharp"}
+# Registered Stage-1 pairs (registrations/eval-0.30.json design.pairs); order is free.
+STAGE1_PAIRS = ("N1-003-csv-row", "W3-003-kv-journal", "W1-002-usage-billing",
+                "W2-003-window-stats", "W2-004-interval-clip")
 
 
 def unique_object(items):
@@ -35,6 +38,8 @@ def write_state(path, state):
 def initialize(path, pins, runs, pairs):
     if path.exists() or runs < 2 or not pairs or len(set(pairs)) != len(pairs):
         raise ValueError("cost guards require a new state, at least two runs and distinct nonempty pairs")
+    if set(pairs) != set(STAGE1_PAIRS):
+        raise ValueError("cost guards require exactly the registered pairs " + ", ".join(STAGE1_PAIRS))
     entries = read_json(pins)["armList"]
     labels = [entry["label"] for entry in entries]
     if (len(labels) != len(STAGE1_ARMS) or set(labels) != set(STAGE1_ARMS)

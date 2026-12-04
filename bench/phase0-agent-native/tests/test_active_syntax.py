@@ -363,6 +363,10 @@ class RunEpochArmListTests(unittest.TestCase):
     # Machine labels of the registered Stage-1 arms (displayed as A, B′, B and C#).
     STAGE1 = [{"label": "A", "arm": "calor"}, {"label": "B-prime", "arm": "calor"},
               {"label": "B", "arm": "calor"}, {"label": "csharp", "arm": "csharp"}]
+    # The registered Stage-1 pairs (registrations/eval-0.30.json design.pairs).
+    REGISTERED_PAIRS = "N1-003 W3-003 W1-002 W2-003 W2-004"
+    STAGE1_PAIR_MESSAGE = "--stage1-cost-guards requires --pairs to select exactly N1-003-csv-row"
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="p1766-epoch-")
         self.stub = os.path.join(self.tmp, "stub.sh")
@@ -478,20 +482,20 @@ class RunEpochArmListTests(unittest.TestCase):
 
     def test_cost_projection_stops_after_two_complete_rounds_before_any_third_run(self):
         result = self.run_epoch("--epoch", "projection", "--arm-list", self.write_list(self.STAGE1),
-                                "--runs", "100", "--pairs", "N1-001",
+                                "--runs", "100", "--pairs", self.REGISTERED_PAIRS,
                                 "--stage1-cost-guards", "--null-agent",
                                 env_extra={"STUB_COST_JSON": '{"total_cost_usd":3}'})
         self.assertEqual(result.returncode, 4, result.stderr)
         self.assertIn("two-run-projection-exceeds-800", result.stderr)
         calls = self.invocations()
-        self.assertEqual(len(calls), 8)
+        self.assertEqual(len(calls), 40)
         self.assertEqual([call[call.index("--run-offset") + 1] for call in calls],
-                         ["0"] * 4 + ["1"] * 4)
+                         ["0"] * 20 + ["1"] * 20)
         for call in calls:
             self.assertIn("--no-invalid-retries", call)
         state = json.loads(Path(self.epochs, "projection/cost-guard.json").read_text())
-        self.assertEqual(state["estimatedTotalUsd"], "24")
-        self.assertEqual(state["projectionUsd"], "1200")
+        self.assertEqual(state["estimatedTotalUsd"], "120")
+        self.assertEqual(state["projectionUsd"], "6000")
         self.assertFalse(Path(self.epochs, "projection/pins.json").exists())
         self.assertFalse(Path(self.epochs, "projection/rollup.json").exists())
 
@@ -504,7 +508,7 @@ class RunEpochArmListTests(unittest.TestCase):
             with self.subTest(epoch=epoch):
                 before = len(self.invocations())
                 result = self.run_epoch("--epoch", epoch, "--arm-list", self.write_list(entries),
-                                        "--runs", "10", "--pairs", "N1-001",
+                                        "--runs", "10", "--pairs", self.REGISTERED_PAIRS,
                                         "--stage1-cost-guards", "--null-agent",
                                         env_extra={"STUB_COST_JSON": report})
                 self.assertEqual(result.returncode, 4, result.stderr)
@@ -513,14 +517,16 @@ class RunEpochArmListTests(unittest.TestCase):
 
     def test_cost_90_percent_stop_keeps_pending_pins_and_never_runs_the_next_slot(self):
         reports = Path(self.tmp, "synthetic-estimates.json")
-        reports.write_text(json.dumps([{"total_cost_usd": cost} for cost in [0, 0] + [20] * 38]))
+        # The stub reads one estimate per round (run offset), shared by all 20 cells.
+        reports.write_text(json.dumps([{"total_cost_usd": cost} for cost in [0, 0, 20, 20]]))
         result = self.run_epoch("--epoch", "ninety", "--arm-list", self.write_list(self.STAGE1),
-                                "--runs", "40", "--pairs", "N1-001", "--stage1-cost-guards", "--null-agent",
-                                env_extra={"STUB_COST_SEQUENCE": str(reports)})
+                                "--runs", "4", "--pairs", self.REGISTERED_PAIRS, "--stage1-cost-guards",
+                                "--null-agent", env_extra={"STUB_COST_SEQUENCE": str(reports)})
         self.assertEqual(result.returncode, 4, result.stderr)
         self.assertIn("estimated-total-reached-90-percent", result.stderr)
-        # Eight zero-cost slots in the first two rounds, then 36 slots of $20 reach $720.
-        self.assertEqual(len(self.invocations()), 44)
+        # Forty zero-cost slots in the first two rounds, then 36 slots of $20 reach
+        # $720 with four of the 80 slots left.
+        self.assertEqual(len(self.invocations()), 76)
         state = json.loads(Path(self.epochs, "ninety/cost-guard.json").read_text())
         self.assertEqual(state["estimatedTotalUsd"], "720")
         self.assertEqual(state["projectionUsd"], "0")
@@ -530,17 +536,20 @@ class RunEpochArmListTests(unittest.TestCase):
 
     def test_guarded_completion_promotes_pins_only_after_all_round_major_slots(self):
         result = self.run_epoch("--epoch", "complete", "--arm-list", self.write_list(self.STAGE1),
-                                "--runs", "3", "--pairs", "N1-001 W5A-003", "--stage1-cost-guards", "--null-agent",
-                                env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
+                                "--runs", "3", "--pairs", self.REGISTERED_PAIRS, "--stage1-cost-guards",
+                                "--null-agent", env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.invocations()
-        self.assertEqual(len(calls), 24)
+        self.assertEqual(len(calls), 60)
         self.assertEqual([call[call.index("--run-offset") + 1] for call in calls],
-                         ["0"] * 8 + ["1"] * 8 + ["2"] * 8)
+                         ["0"] * 20 + ["1"] * 20 + ["2"] * 20)
+        self.assertEqual({os.path.basename(call[call.index("--pair") + 1]) for call in calls},
+                         {"N1-003-csv-row", "W3-003-kv-journal", "W1-002-usage-billing",
+                          "W2-003-window-stats", "W2-004-interval-clip"})
         root = Path(self.epochs, "complete")
         state = json.loads((root / "cost-guard.json").read_text())
-        self.assertEqual(state["estimatedTotalUsd"], "24")
-        self.assertEqual(state["projectionUsd"], "24")
+        self.assertEqual(state["estimatedTotalUsd"], "60")
+        self.assertEqual(state["projectionUsd"], "60")
         self.assertFalse(state["stopped"])
         self.assertEqual(set(Path(self.pinned).read_text().split()), {"0"})
         self.assertFalse((root / "pins.pending.json").exists())
@@ -548,14 +557,14 @@ class RunEpochArmListTests(unittest.TestCase):
         self.assertEqual(pins["executionOrder"], "round-pair-arm")
         self.assertEqual(pins["invalidRetries"], 0)
         self.assertEqual(pins["mode"], "--null-agent")
-        self.assertEqual([item["runs"] for item in json.loads((root / "rollup.json").read_text())], [6, 6, 6, 6])
+        self.assertEqual([item["runs"] for item in json.loads((root / "rollup.json").read_text())], [15, 15, 15, 15])
 
     def test_guarded_live_admission_requires_a_token_file_and_the_exact_model(self):
         entries = self.STAGE1
         for token_args, model in (([], "claude-opus-5-5"),
                                   (["--oauth-token-file", "/not-read"], "default")):
             result = self.run_epoch("--epoch", "live", "--arm-list", self.write_list(entries),
-                                    "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
+                                    "--runs", "10", "--pairs", self.REGISTERED_PAIRS, "--stage1-cost-guards",
                                     *token_args, env_extra={"CLAUDE_MODEL": model})
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("requires --oauth-token-file and exact CLAUDE_MODEL", result.stderr)
@@ -595,7 +604,7 @@ class RunEpochArmListTests(unittest.TestCase):
                 before = len(self.invocations())
                 result = self.run_epoch(
                     "--epoch", epoch, "--arm-list", self.write_list(entries), "--runs", "10",
-                    "--pairs", "N1-001", "--stage1-cost-guards", "--oauth-token-file", str(token),
+                    "--pairs", self.REGISTERED_PAIRS, "--stage1-cost-guards", "--oauth-token-file", str(token),
                     env_extra={"CLAUDE_MODEL": "claude-opus-5-5",
                                "STUB_BILLING_EVENTS": str(events), "STUB_ADMISSION_JSON": json.dumps(admission),
                                "STUB_COST_JSON": '{"total_cost_usd":1}'})
@@ -616,7 +625,7 @@ class RunEpochArmListTests(unittest.TestCase):
         token.chmod(0o600)
         entries = [{**self.STAGE1[0], "agentConfigDir": self.tmp}, *self.STAGE1[1:]]
         arguments = ["--epoch", "auth", "--arm-list", self.write_list(entries),
-                     "--runs", "10", "--pairs", "N1-001", "--stage1-cost-guards",
+                     "--runs", "10", "--pairs", self.REGISTERED_PAIRS, "--stage1-cost-guards",
                      "--oauth-token-file", str(token)]
         result = self.run_epoch(*arguments, env_extra={"CLAUDE_MODEL": "claude-opus-5-5"})
         self.assertEqual(result.returncode, 3)
@@ -653,8 +662,9 @@ class RunEpochArmListTests(unittest.TestCase):
         for name, (entries, detail) in cases.items():
             with self.subTest(case=name):
                 result = self.run_epoch("--epoch", "stage1-labels", "--arm-list", self.write_list(entries),
-                                        "--runs", "2", "--pairs", "N1-001", "--stage1-cost-guards",
-                                        "--null-agent", env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
+                                        "--runs", "2", "--pairs", self.REGISTERED_PAIRS,
+                                        "--stage1-cost-guards", "--null-agent",
+                                        env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
                 self.assertIn(detail, result.stderr)
                 if name not in ("B'", "duplicate"):
@@ -662,12 +672,37 @@ class RunEpochArmListTests(unittest.TestCase):
                 self.assertEqual(self.invocations(), [])
                 self.assertFalse(Path(self.epochs, "stage1-labels").exists())
         result = self.run_epoch("--epoch", "stage1-reordered", "--arm-list",
-                                self.write_list([csharp, b, prime, a]), "--runs", "2", "--pairs", "N1-001",
-                                "--stage1-cost-guards", "--null-agent",
+                                self.write_list([csharp, b, prime, a]), "--runs", "2",
+                                "--pairs", self.REGISTERED_PAIRS, "--stage1-cost-guards", "--null-agent",
                                 env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call[call.index("--out") + 1].split("/arms/")[1].split("/")[0]
                           for call in self.invocations()[:4]], ["csharp", "B", "B-prime", "A"])
+
+    def test_stage1_cost_guards_require_the_exact_registered_pair_set(self):
+        cases = {
+            "omitted": ([], "unexpected pair N1-001-string-utils"),
+            "missing": (["--pairs", "N1-003 W3-003 W1-002 W2-003"], "missing pair W2-004-interval-clip"),
+            "extra": (["--pairs", self.REGISTERED_PAIRS + " N1-001"], "unexpected pair N1-001-string-utils"),
+            "substituted": (["--pairs", "N1-001 W3-003 W1-002 W2-003 W2-004"],
+                            "missing pair N1-003-csv-row\nunexpected pair N1-001-string-utils"),
+            "none selected": (["--pairs", "N9-999"], "missing pair N1-003-csv-row"),
+        }
+        for name, (pair_args, detail) in cases.items():
+            with self.subTest(case=name):
+                result = self.run_epoch("--epoch", "stage1-pairs", "--arm-list", self.write_list(self.STAGE1),
+                                        "--runs", "2", *pair_args, "--stage1-cost-guards", "--null-agent",
+                                        env_extra={"STUB_COST_JSON": '{"total_cost_usd":1}'})
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn(self.STAGE1_PAIR_MESSAGE, result.stderr)
+                self.assertIn(detail, result.stderr)
+                self.assertEqual(self.invocations(), [])
+                self.assertFalse(Path(self.epochs, "stage1-pairs").exists())
+        # Unguarded epochs keep any pair selection.
+        result = self.run_epoch("--epoch", "unguarded-pairs", "--arm-list", self.write_list(self.STAGE1),
+                                "--runs", "2", "--pairs", "N1-001", "--null-agent")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.invocations()), 8)
 
     def test_arm_list_requires_one_json_document_before_creating_the_epoch(self):
         valid_list = json.dumps(self.STAGE1)
@@ -681,7 +716,7 @@ class RunEpochArmListTests(unittest.TestCase):
                     epoch = name + ("-guarded" if guarded else "-unguarded")
                     result = self.run_epoch(
                         "--epoch", epoch, "--arm-list", str(arm_list), "--runs", "2",
-                        "--pairs", "N1-001", "--null-agent",
+                        "--pairs", self.REGISTERED_PAIRS if guarded else "N1-001", "--null-agent",
                         *(["--stage1-cost-guards"] if guarded else []))
                     self.assertFalse(Path(self.epochs, epoch).exists(), result.stdout + result.stderr)
                     self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
