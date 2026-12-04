@@ -163,6 +163,30 @@ dispatch of a published version. PR #1750 fixed the pin and added
 `ReleaseWorkflowTests.InstallCheckProvenPin_MatchesTheSample`, so the pin and the sample can no
 longer drift apart unnoticed.
 
+## Soundness sweep gate
+
+**Adopted 2026-12-01** ([maintainer decision on #1783](https://github.com/juanmicrosoft/calor/issues/1783#issuecomment-7323638624); [options and rationale](plans/0.31-toolchain-and-sweep-record.md#green-sweep-run-counts)). The thresholds below are requirements, not run results. No day counts before the [successor freeze (#1778)](https://github.com/juanmicrosoft/calor/issues/1778) merges; no run of the retired packet qualifies.
+
+| Use | Consecutive green UTC days on `main` |
+|---|---:|
+| Release 0.31 | 3 |
+| Start 0.35, enter 0.36, or claim a proof in release notes | 14 |
+
+A release claims a proof if its notes describe a contract or obligation in user code as proven, verified or discharged. Publishing a count by status with a `proven` column also qualifies. Give the count, the date of the last run and its link in the release-health notes.
+
+**Count days, not runs.** Count the scheduled `soundness-sweep.yml` run on `main` only if its `sweep` job passes. PRs never count. Count at most once per UTC day. A finding, failed verifier control or non-timeout verdict change caused by the compiler or packet breaks the streak even if a rerun passes. For a missed or invalid run, one that never reached the gate, or differences involving only timeouts, a passing same-day rerun or `main` dispatch can stand in for the schedule. Without that pass, the day breaks the streak; a later run cannot fill it retroactively.
+
+**Restart from registration.** Begin at the first scheduled run after the successor freeze merges. Restart after any change to an existing case's `calorSha256`, `primeSha256` or `oracleSha256` in `cases-index.json`, or its expected verdict in `expected-verdicts.json`. This includes a case changed by the 0.32 rewrite and a timeout rebaseline. Removing a case, changing the independent oracle (`IndependentOracle.cs`), changing what the gate fails on, or changing how the harness reads an existing claim, guard marker or replay also restarts the count.
+
+An addition preserves the streak only if all existing case IDs, hashes and expected verdicts remain intact and the PR's sweep passes. A harness path used only by new IDs must also name the existing claim sites it leaves untouched. A frozen-whitelist extension needs new controls; removing or rewording an existing member restarts the count. Run the [decision 7 comparison](plans/0.31-toolchain-and-sweep-record.md#decision-7-append-only-retirement) from the repository root with `BASE` set to the last frozen commit. `ADDITIVE` is a packet check, not a check of the oracle, gate or harness. `RESPELLING-ONLY` does not waive a restart for changed case hashes.
+
+List candidate runs, then inspect each `sweep` job, attempt, report and tested commit. The workflow checks out `main` at execution time; the event's `headSha` is not proof of what ran.
+
+```bash
+gh run list --workflow soundness-sweep.yml --branch main --event schedule --limit 30 --json conclusion,createdAt,headSha,url
+gh run list --workflow soundness-sweep.yml --branch main --event workflow_dispatch --limit 30 --json conclusion,createdAt,headSha,url
+```
+
 ## Formatter write-path gate
 
 `calor format --write`, `calor lint --fix`, and LSP formatting may ship enabled
