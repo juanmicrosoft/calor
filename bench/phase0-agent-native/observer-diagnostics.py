@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Project a compiler envelope or silent MSBuild log into loop-telemetry/3 fields."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import subprocess
 import sys
 
 LIMIT = 50
+SNAPSHOT_SCHEMA = "source-snapshot/1"
 BUILD_DIAGNOSTIC = re.compile(
     r"^\s*(?:\d+>\s*)?(?:(?P<origin>.*?)\s*:\s+)?"
     r"(?:(?P<subcategory>[\w .-]+?)\s+)?(?P<severity>error|warning)\s+"
@@ -89,6 +91,42 @@ def sources(directory):
                 yield path.relative_to(directory)
 
 
+def write_snapshot(output, name, files, extra):
+    """Archive exact .calr bytes as content-addressed blobs plus one manifest.
+
+    Habit attribution (eval_habit.py) rebuilds before/after source from these
+    manifests; an absent or partial manifest makes attribution unknown, never
+    zero. Manifests are write-once: a later observation of the same tree hash
+    must not replace the source that produced the archived envelope.
+    """
+    manifest = output / "source-snapshots" / (name + ".json")
+    if manifest.exists():
+        return
+    blobs = output / "sources"
+    blobs.mkdir(exist_ok=True)
+    digests = {}
+    for rel, path in sorted(files.items(), key=lambda item: item[0].as_posix()):
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        blob = blobs / digest
+        if not blob.exists():
+            partial = blobs / (".tmp-" + digest)
+            partial.write_bytes(data)
+            partial.replace(blob)
+        digests[rel.as_posix()] = digest
+    manifest.parent.mkdir(exist_ok=True)
+    partial = manifest.with_name(".tmp-" + manifest.name)
+    partial.write_text(json.dumps({"schema": SNAPSHOT_SCHEMA, **extra, "files": digests}, sort_keys=True) + "\n",
+                       encoding="utf-8")
+    partial.replace(manifest)
+
+
+def snapshot_baseline(args):
+    files = {rel: args.source / rel for rel in sources(args.source)}
+    write_snapshot(args.output, "baseline", files, {"root": None, "realRoot": None, "envelopeSha256": None})
+    return {"baseline_files": len(files)}
+
+
 def observe_calor(args):
     # Both CLI operations use the same persistent, observer-owned source paths.
     # Independent temporary copies can assign different IDs to the same declaration.
@@ -128,6 +166,12 @@ def observe_calor(args):
                 subprocess.run([*cli, *options], cwd=work, stdout=raw, stderr=err, check=False)
         if not dest.exists():
             shutil.copyfile(current, dest)
+            if not args.assembled:
+                # Exactly the inputs that produced this envelope, keyed by the
+                # same tree hash; compiler locations name these work paths.
+                write_snapshot(args.output, args.snapshot, {rel: work / rel for rel in inputs},
+                               {"root": str(work), "realRoot": os.path.realpath(work),
+                                "envelopeSha256": hashlib.sha256(dest.read_bytes()).hexdigest()})
     with current.open(encoding="utf-8-sig") as raw:
         fields = envelope(raw)
     ids = set()
@@ -161,12 +205,17 @@ def main():
     capture.add_argument("compiler")
     for name in ("edited", "assembled", "permissive", "verify"):
         capture.add_argument("--" + name, action="store_true")
+    baseline = commands.add_parser("snapshot-baseline")
+    baseline.add_argument("source", type=Path)
+    baseline.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
         if args.format == "observe-calor":
             if not re.fullmatch(r"[a-f0-9]{40}", args.snapshot):
                 parser.error("invalid source tree hash")
             result = observe_calor(args)
+        elif args.format == "snapshot-baseline":
+            result = snapshot_baseline(args)
         else:
             with open(args.path, encoding="utf-8-sig") as stream:
                 result = envelope(stream) if args.format == "envelope" else build_log(stream)

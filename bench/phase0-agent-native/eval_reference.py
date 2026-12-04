@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 
+from eval_habit import reference_forms
+
 
 HERE = Path(__file__).resolve().parent
 STRUCTURAL = ("null", "missing case", "resource leak")
@@ -29,8 +31,12 @@ def digest(contents):
     return hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def inventory(epoch, rubric, read_json):
-    """Local reference sets are hash-checked. Archived references take precedence."""
+def inventory(epoch, rubric, read_json, structural=False):
+    """Local reference sets are hash-checked. Archived references take precedence.
+
+    ``structural`` selects forms by eval_habit's lexical/statement model
+    (attributionContract registrations) instead of the rubric's line regex.
+    """
     local = epoch / "reference-audit.json"
     audited = read_json(local if local.is_file() else HERE / "eval-reference-audit.json")
     mirror = HERE.parents[1] / "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs"
@@ -60,10 +66,15 @@ def inventory(epoch, rubric, read_json):
                     if name not in lines or not 1 <= int(num) <= len(lines[name]):
                         raise ValueError(f"{pair}/{language}: invalid reference site: {site}")
                 counts[cls] = len(sites)
+            if language != "calor":
+                forms = []
+            elif structural:
+                forms = reference_forms({name: blob.decode("utf-8-sig") for name, blob in content.items()}, list(rubric))
+            else:
+                forms = [form for form, rule in rubric.items() if any(
+                    re.search(rule["referencePattern"], line) for src in lines.values() for line in src)]
             data[language] = {
-                "digest": sig, "opportunities": counts,
-                "forms": [form for form, rule in rubric.items() if language == "calor" and any(
-                    re.search(rule["referencePattern"], line) for src in lines.values() for line in src)],
+                "digest": sig, "opportunities": counts, "forms": forms,
                 "fileHashes": {p: hashlib.sha256(b).hexdigest() for p, b in content.items()},
             }
         reference[pair] = data

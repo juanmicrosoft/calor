@@ -1082,6 +1082,12 @@ EOF
     # (portable relative-path copy: BSD cp has no --parents)
     [[ -n "$PPW_GATEWAY_CLIENT" ]] || (cd "$ws/src" && find . -name '*.calr' -not -path '*/obj/*' -not -path '*/bin/*' | while IFS= read -r f; do
         mkdir -p "$ws_out/.prev-src/$(dirname "$f")"; cp "$f" "$ws_out/.prev-src/$f"; done)
+    # Starter source manifest for item-9 habit attribution: the first observed
+    # check diffs against the exact .calr bytes the agent started from. A run
+    # archived without it reports habit events as unknown, never zero.
+    if [[ -z "$PPW_GATEWAY_CLIENT" && "$ARM" == "calor" ]]; then
+        python3 "$OBSERVER_DIAGNOSTICS" snapshot-baseline "$ws/src" "$ws_out" > /dev/null
+    fi
 }
 
 # ---------------------------------------------------------------------------
