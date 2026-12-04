@@ -2485,9 +2485,12 @@
         { "call": "new Point(1, 2).Equals(new Point(1, 2))", "returns": true },
         { "call": "new Point(1, 2).Equals(null!)", "returns": false },
         { "call": "null! == new Point(1, 2)", "returns": false },
-        { "call": "(Point)null! == (Point)null!", "returns": true }
+        { "call": "(Point)null! == (Point)null!", "returns": true },
+        { "call": "((object)new Point(1, 2)).Equals(new Point(1, 2))", "returns": true },
+        { "call": "new HashSet<Point> { new Point(1, 2) }.Contains(new Point(1, 2))", "returns": true },
+        { "call": "new HashSet<Point> { new Point(1, 2) }.Contains(new Point(2, 1))", "returns": false }
       ],
-      "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if ((object)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+      "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point?:other) → bool\n      !\n      if ((object?)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    func Equals override (object?:obj) → bool\n      !\n      return this.Equals(obj as Point)\n\n    func GetHashCode override () → int\n      !\n      return (this._x ^ (this._y << 16))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
     },
     {
       "id": "complex_async",

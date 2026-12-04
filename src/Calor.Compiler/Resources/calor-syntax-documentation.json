@@ -424,7 +424,7 @@
         },
         {
           "csharp": "public class User { }\npublic class Admin : User, IAdmin { }\npublic abstract class BaseEntity { }",
-          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if ((object)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point?:other) → bool\n      !\n      if ((object?)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    func Equals override (object?:obj) → bool\n      !\n      return this.Equals(obj as Point)\n\n    func GetHashCode override () → int\n      !\n      return (this._x ^ (this._y << 16))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
         }
       ]
     },
@@ -1312,7 +1312,7 @@
       "examples": [
         {
           "csharp": "public static MyType operator+(MyType left, MyType right) { return new MyType(left.Value + right.Value); }\npublic static MyType operator-(MyType value) { return new MyType(-value.Value); }\npublic static implicit operator int(MyType value) { return value.Value; }\npublic static explicit operator MyType(int value) { return new MyType(value); }",
-          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if ((object)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point?:other) → bool\n      !\n      if ((object?)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    func Equals override (object?:obj) → bool\n      !\n      return this.Equals(obj as Point)\n\n    func GetHashCode override () → int\n      !\n      return (this._x ^ (this._y << 16))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
         }
       ]
     },

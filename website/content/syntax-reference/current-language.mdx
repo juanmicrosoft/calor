@@ -2175,12 +2175,20 @@ module PointModule
       set this._x x
       set this._y y
 
-    func Equals (Point:other) → bool
+    func Equals (Point?:other) → bool
       !
-      if ((object)other == null)
+      if ((object?)other == null)
         return false
       else
         return ((this._x == other._x) && (this._y == other._y))
+
+    func Equals override (object?:obj) → bool
+      !
+      return this.Equals(obj as Point)
+
+    func GetHashCode override () → int
+      !
+      return (this._x ^ (this._y << 16))
 
     op == (Point:left, Point:right) → bool
       !
