@@ -34,7 +34,9 @@ registered wrong-form edit and diagnostic on a pair using the reference form.
 A registration carrying item 9's attributionContract uses eval_habit.py
 instead: source snapshots, changed ranges, lexical/scope sites and diagnostic
 spans decide true/false/unknown, and readings stay 'not available' until the
-registration records review and verification.
+registration records review and verification. A var event also needs its
+native repair to compile under --habit-compiler, the calor.dll whose sha256
+the observer recorded with that check; without it var is never true.
 Only registered rules select above, below, held or not measurable (habit:
 admissible, not admissible or not measurable). No registered rule means
 'threshold not registered', not below threshold.
@@ -46,7 +48,7 @@ from pathlib import Path
 import re
 import sys
 
-from eval_habit import classify_run, contract_supported, gate
+from eval_habit import PinnedCompiler, classify_run, contract_supported, gate
 from eval_reference import inventory
 from eval_trace import trace_metrics
 
@@ -197,7 +199,7 @@ def iteration_metrics(journal, language, mapping, schema, directory):
     return data
 
 
-def run_metrics(path, result, language, mapping, escape_map, schema, rubric, attribution=False):
+def run_metrics(path, result, language, mapping, escape_map, schema, rubric, attribution=False, compiler=None):
     run = path.parent
     journal = records(run / "journal.jsonl")
     if journal is not None and any((r["pair"], r["arm"], r["run"]) !=
@@ -210,7 +212,8 @@ def run_metrics(path, result, language, mapping, escape_map, schema, rubric, att
     data.update(trace_metrics(events, records(run / "agent-builds.jsonl"),
                               journal, language, initialized, {} if attribution else rubric))
     if attribution:
-        data["habitEvents"], data["habitAttribution"] = classify_run(events, journal, run, list(rubric), language)
+        data["habitEvents"], data["habitAttribution"] = classify_run(events, journal, run, list(rubric), language,
+                                                                     compiler)
     final = result.get("heldoutFinal") or {}
     names = final.get("failedTests")
     # A non-building source state has no named held-out outcomes. Do not
@@ -384,7 +387,7 @@ def readings(runs, label, groups, reference, items):
     return outcomes, habits
 
 
-def report(epoch, thresholds=None):
+def report(epoch, thresholds=None, habit_compiler=None):
     mapping = class_map(HERE / "diagnostic-classes.json")
     if any(not re.fullmatch(r"[A-Z][A-Za-z]*\d{3,5}", code) for code in mapping):
         raise ValueError("invalid code in diagnostic class table")
@@ -421,7 +424,7 @@ def report(epoch, thresholds=None):
         map_path = epoch / "test-classes" / (pair + ".json")
         escape_map = class_map(map_path) if map_path.is_file() else None
         metrics = run_metrics(path, result, language, mapping, escape_map, pins.get("telemetrySchema"), rubric,
-                              attribution)
+                              attribution, habit_compiler)
         group["runs"].append(metrics)
         by_arm[label].append(metrics)
     for label, arm in arms.items():
@@ -469,9 +472,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("epoch", type=Path)
     parser.add_argument("--thresholds", type=Path, help="explicit registration; unsigned drafts have no active readings")
+    parser.add_argument("--habit-compiler", type=Path,
+                        help="the pinned calor.dll that verifies item-9 var repairs; checks archived under a "
+                             "different hash, or without this option, never count var")
     args = parser.parse_args()
     try:
-        data = report(args.epoch, args.thresholds)
+        compiler = PinnedCompiler(args.habit_compiler) if args.habit_compiler else None
+        data = report(args.epoch, args.thresholds, compiler)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"invalid evaluation archive: {error}\n")
     print(json.dumps(data, indent=2, allow_nan=False))

@@ -84,11 +84,16 @@ label stays on the record, but language, not label, selects these observations.
 assembly, the observer also archives the exact `.calr` bytes behind each first
 envelope. `sources/<sha256>` holds each file's bytes. `source-snapshots/<hash>.json`
 is the write-once manifest `{schema: "source-snapshot/1", root, realRoot,
-envelopeSha256, files: {relative path: sha256}}`. `root` is the observer work
-directory whose absolute paths appear in envelope `location.file`, and
-`envelopeSha256` binds the manifest to `envelopes/<hash>.json`. At seeding,
-`source-snapshots/baseline.json` records the starter `.calr` files with null
-`root` and envelope fields. The journal row is unchanged; no schema bump is
+envelopeSha256, compilerSha256, compilerOptions, files: {relative path:
+sha256}}`. `root` is the observer work directory whose absolute paths appear in
+envelope `location.file`, and `envelopeSha256` binds the manifest to
+`envelopes/<hash>.json`. `compilerSha256` is the sha256 of the observing
+`calor.dll` bytes and `compilerOptions` its option list without inputs or
+output format; `eval-report.py --habit-compiler` uses both to recompile item-9
+var repairs. At seeding, `source-snapshots/baseline.json` records the starter
+`.calr` files with null `root`, envelope and compiler fields. A manifest without
+the compiler fields still attributes every form except var, which stays
+unknown. The journal row is unchanged; no schema bump is
 needed because a reader joins by `src_tree_hash`. `eval_habit.py` treats a
 missing, partial or mismatched manifest, an assembled-source run, and archives
 from before this change as **unattributable**: habit events are unknown, never

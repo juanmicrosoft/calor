@@ -21,7 +21,12 @@ implements it instead:
    declaration line (indexer, delegate, property) is unmodeled.
 3. An event is true only when a form-specific error (code and message from the
    archived compiler envelope) has its span inside a newly edited candidate
-   site. A matching code elsewhere is not evidence.
+   site. A matching code elsewhere is not evidence. Two forms need more, as
+   registered. A var event also needs the native ``var Type:name`` repair of
+   its file to compile: the reporter recompiles it with the pinned compiler
+   the observer recorded (``PinnedCompiler``). A header arrow is a candidate
+   only with evidence that it replaced a body: the same callable had exactly
+   one prior declaration, and that declaration had a body.
 4. Ambiguous sites, unsupported syntax, unavailable edit context, untrusted
    telemetry and unmappable diagnostics are ``not available``, never false.
    A missing form diagnostic is evidence only where the compiler reached the
@@ -62,6 +67,33 @@ Limitations (each named with the direction it can bias a count):
   so a reviewer who counts lambdas as the habit would see an undercount.
   Record, indexer and delegate signatures are unmodeled: unknown when newly
   edited and possibly masked or carrying that error, never true.
+- var is never true without a ``PinnedCompiler`` whose dll sha256 equals the
+  check's recorded ``compilerSha256`` and whose recorded ``compilerOptions``
+  are one of ``REPAIR_OPTIONS``. Older manifests without these fields, another
+  compiler, a failed compile, or any error in the repair compile leave var
+  unknown, so this can undercount. That includes an error in another archived
+  file: CompilationDriver then skips cross-module effect enforcement and
+  generated-C# validation for the repaired file. Only the dll bytes are
+  hashed; the dotnet host and the assemblies beside the dll are trusted. Each
+  repair compile uses an empty CALOR_HOME. The repair checks the Calor compile
+  of the archived ``.calr`` files only, not the later C# build.
+- The repair rewrites a C# local declared alone on its line (``T y = e`` or
+  ``T y;``) and its writes ``y = e``, ``y op= e``, ``y++`` and ``y--``. Any
+  other write shape, a declaration line holding several statements, or a
+  write the scope model cannot follow (``ref``/``out`` arguments) leaves var
+  unknown.
+- C# statements the site model does not cover are unknown when newly edited
+  and possibly masked or carrying an error, never false. This covers a second
+  statement after a top-level ``;`` (which the line's native head hides), an
+  identifier-headed statement that is not a label, invocation or object
+  creation (``int y;``), a keyword statement with a stray ``=``, and a C#
+  ``for (...)`` header (see ``_unmodeled_mutation``).
+- A header arrow without evidence of a replaced body is ambiguous: unknown
+  when it carries the postcondition error or is possibly masked. This covers
+  interface members, abstract/extern/partial declarations, newly written
+  files, overloads that share a head and name, and callables that had no body
+  before. A real habit in a new file or an overload is therefore unknown, an
+  undercount.
 - A callable header with a definitely boolean ``=>`` line and a body is
   treated as a native postcondition. Where the parser rejects such an arrow
   with Calor0100 (a constructor, or an indexer or property accessor), the
@@ -73,7 +105,11 @@ import difflib
 import hashlib
 import io
 import json
+import os
+from pathlib import Path
 import re
+import subprocess
+import tempfile
 
 from eval_trace import NA, _observer, aligned_checks, timeline
 
@@ -143,7 +179,9 @@ OP = r"(?:[-+*/%&|^]|<<|>>|\?\?)"
 BINDING = re.compile(r"^(var|let)\s+(?:([^=]+?):)?(" + IDENT + r")\s*(?:=|;|$)")
 EACH = re.compile(r"^each\s+(?:[^=]*?:)?\s*(" + IDENT + r")\s+in\b")
 FOR = re.compile(r"^for\s+(" + IDENT + r")\s+from\b")
-LOCAL = re.compile(r"^(" + TYPE + r")\s+(" + IDENT + r")\s*=(?![=>])")
+# A C# local declaration with an initializer, a terminating `;` or nothing
+# (`int y = x`, `int y;`, `int y`).
+LOCAL = re.compile(r"^(" + TYPE + r")\s+(" + IDENT + r")\s*(=(?![=>])|;|$)")
 ASSIGN = re.compile(r"^(" + TARGET + r")\s*(" + OP + r")?=(?![=>])")
 POSTFIX = re.compile(r"^(" + TARGET + r")\s*(?:\+\+|--)")
 PREFIX = re.compile(r"^(?:\+\+|--)\s*(" + TARGET + r")")
@@ -161,6 +199,27 @@ EQUALITY_OPERATOR = re.compile(r"==|!=")
 RELATIONAL_OPERATOR = re.compile(r"<=|>=|(?<=\s)[<>](?=\s)")
 PATTERN_OPERATOR = re.compile(r"(?<![\w.])(?:is|as)(?!\w)")
 ASSIGNMENT_SHAPED = re.compile(r"(?<![=!<>])=(?![=>])")
+# Native statements whose first top-level `=` is their own initializer.
+INITIALIZED_HEADS = frozenset({"let", "var", "using", "fixed"})
+# Parser.ParseStatement accepts an identifier-, `@`-, `this`-, `base`- or
+# paren-headed statement only as a same-line label or as an expression
+# statement whose expression is an invocation or object creation. INVOCATION
+# is that call shape after bracket contents are blanked; SPACED_NAMES rejects
+# a declaration-like `Type name(...)`.
+EXPRESSION_HEADS = frozenset({"this", "base", "new"})
+INVOCATION = re.compile(r"[@\w.?!<>,\s\[\]()]*[\w>\])!?]\s*\(\s*\)")
+SPACED_NAMES = re.compile(r"[\w>\]?]\s+[@\w]")
+LABEL = re.compile(IDENT + r"\s*:")
+# The observer's compile options (observer-diagnostics.py observe_calor),
+# without its inputs and output format. A repair is verified only under one of
+# these exact option lists.
+REPAIR_OPTIONS = (
+    ["--enforce-effects", "--contract-mode", "debug"],
+    ["--enforce-effects", "--contract-mode", "debug", "--permissive-effects"],
+    ["--enforce-effects", "--contract-mode", "debug", "--verify"],
+    ["--enforce-effects", "--contract-mode", "debug", "--permissive-effects", "--verify"],
+)
+BODYLESS_MODIFIER = re.compile(r"(?<![\w.@])(?:abstract|extern|partial)(?!\w)")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
 REPLACE_LIMIT = 4000
@@ -637,8 +696,8 @@ def analyze(text):
 
     sites = []
 
-    def site(form, kind, start, end, stmt):
-        sites.append({"form": form, "kind": kind, "start": start, "end": end, "stmt": stmt})
+    def site(form, kind, start, end, stmt, **extra):
+        sites.append({"form": form, "kind": kind, "start": start, "end": end, "stmt": stmt, **extra})
 
     for index, st in enumerate(stmts):
         if st["bad"]:
@@ -671,9 +730,9 @@ def analyze(text):
         if st["role"] == "body" and head not in KEYWORDS:
             if match := LOCAL.match(text):
                 name = match[2]
-                kind = "candidate" if any(resolve(name, k) == (index, "local") for k in mutated(name) if k > index) \
-                    else "ambiguous"
-                site("var", kind, st["start"], st["end"], index)
+                writes = [k for k in mutated(name) if k > index and resolve(name, k) == (index, "local")]
+                site("var", "candidate" if writes else "ambiguous", st["start"], st["end"], index,
+                     local=(match[1], name, match[3], st["start"] + match.end()), writes=writes)
             elif match := ASSIGN.match(text):
                 simple = match[2] is None and re.fullmatch(IDENT, match[1])
                 target = resolve(match[1], index) if simple else None
@@ -697,8 +756,119 @@ def analyze(text):
                 st["native_arrows"].add(arrow)
                 continue
             kind = "candidate" if not BOOLISH.search(expression) and owner not in has_body else "ambiguous"
-            site("header =>", kind, arrow, st["end"], index)
-    return {"masked": masked, "statements": stmts, "unsupported": unsupported, "sites": sites}
+            site("header =>", kind, arrow, st["end"], index, owner=owner)
+    return {"masked": masked, "statements": stmts, "unsupported": unsupported, "sites": sites, "has_body": has_body}
+
+
+def _unmodeled_mutation(model, index):
+    """A statement that may hide a C# declaration or assignment no var/set site models.
+
+    In a callable body: a top-level `;` followed by more text (`var int:y = x;
+    y = y + 1`, whose second statement the line's native head hides); an
+    uncovered identifier-, `this`-, `base`-, `new`- or paren-headed statement
+    the parser cannot accept as a label, invocation or object creation (`int
+    y;`, `int:y = 5`); a keyword statement with a stray top-level `=` (`set y =
+    5`, beyond a native initializer's own); and a C# `for (...)` header.
+    Elsewhere, an uncovered non-keyword statement with an assignment `=`.
+    """
+    st = model["statements"][index]
+    if st["bad"]:
+        return False
+    head, flat = st["head"], _flatten(st["text"])
+    covered = {s["form"] for s in model["sites"] if s["stmt"] == index}
+    if st["role"] != "body":
+        return head not in KEYWORDS and not covered & {"var", "set"} and bool(ASSIGNMENT_SHAPED.search(st["text"]))
+    if re.search(r";\s*\S", flat):
+        return True
+    if covered:
+        return False
+    if head == "for":
+        return not FOR.match(st["text"])
+    if head in KEYWORDS and head not in EXPRESSION_HEADS:
+        return len(ASSIGNMENT_SHAPED.findall(flat)) > (1 if head in INITIALIZED_HEADS else 0)
+    if head == "new":
+        return bool(ASSIGNMENT_SHAPED.search(flat))
+    statement = flat.removesuffix(";").strip()
+    if LABEL.fullmatch(statement):
+        return False
+    return not (INVOCATION.fullmatch(statement) and not SPACED_NAMES.search(statement))
+
+
+def _native_repair(text, model, sites):
+    """``(repaired text, None)`` with each C# local in ``sites`` and its writes made native, or ``(None, reason)``.
+
+    ``int y = x`` becomes ``var int:y = x`` and ``int y;`` becomes ``var
+    int:y``. A C# write to that local becomes ``set``: ``y = e`` is ``set y
+    e``, ``y op= e`` is ``set y y op (e)`` and ``y++`` is ``set y y + 1``.
+    Native ``set`` writes stay. Any other shape is not repaired.
+    """
+    stmts, masked, edits = model["statements"], model["masked"], {}
+    for s in sites:
+        type_name, name, terminator, end = s["local"]
+        st = stmts[s["stmt"]]
+        flat = _flatten(masked[st["start"]:st["end"]])
+        if re.search(r";\s*\S", flat):
+            return None, "the declaration line holds several statements"
+        if terminator == "=":
+            rest = text[end:st["end"]]
+            rest = (rest[:-1] if flat.endswith(";") else rest).strip()
+            if not rest:
+                return None, "the declaration has no initializer expression"
+            edits[s["stmt"]] = f"var {type_name}:{name} = {rest}"
+        elif masked[end:st["end"]].strip(" \t;"):
+            return None, "the declaration has trailing text"
+        else:
+            edits[s["stmt"]] = f"var {type_name}:{name}"
+        for k in s["writes"]:
+            w = stmts[k]
+            original, shape = text[w["start"]:w["end"]], masked[w["start"]:w["end"]]
+            flat = _flatten(shape)
+            if re.search(r";\s*\S", flat):
+                return None, "a write holds several statements"
+            if SET.match(shape):
+                continue
+            if match := ASSIGN.match(shape):
+                rhs = original[match.end():]
+                rhs = (rhs[:-1] if flat.endswith(";") else rhs).strip()
+                if not rhs:
+                    return None, "an assignment has no value"
+                edits[k] = f"set {name} {rhs}" if match[2] is None else f"set {name} {name} {match[2]} ({rhs})"
+            elif match := POSTFIX.match(shape) or PREFIX.match(shape):
+                if shape[match.end():].strip(" \t;"):
+                    return None, "an increment has trailing text"
+                edits[k] = f"set {name} {name} {'+' if '++' in match.group() else '-'} 1"
+            else:
+                return None, "a write has an unsupported shape"
+    for k in sorted(edits, key=lambda k: stmts[k]["start"], reverse=True):
+        text = text[:stmts[k]["start"]] + edits[k] + text[stmts[k]["end"]:]
+    return text, None
+
+
+def _declaration_key(model, index):
+    """Head and leading name of a declaration and each enclosing one (``func F``, ``class C``...)."""
+    key, node = [], index
+    while node is not None:
+        st = model["statements"][node]
+        name = re.match(r"\s*([^\s(\[{=→]*)", _flatten(st["text"])[len(st["head"]):])[1]
+        key.append((st["head"], name))
+        node = st["parent"]
+    return tuple(key)
+
+
+def _bodyless_reason(model, owner):
+    """Why a callable may legitimately end at its header, or None."""
+    stmts = model["statements"]
+    node = stmts[owner]["parent"]
+    while node is not None:
+        if stmts[node]["head"] == "interface":
+            return "an interface member needs no body"
+        node = stmts[node]["parent"]
+    holders = [owner]
+    if stmts[owner]["head"] in ("get", "set", "init") and stmts[owner]["parent"] is not None:
+        holders.append(stmts[owner]["parent"])
+    if any(BODYLESS_MODIFIER.search(_flatten(stmts[k]["text"])) for k in holders):
+        return "an abstract, extern or partial declaration needs no body"
+    return None
 
 
 def reference_forms(text_by_file, forms):
@@ -821,14 +991,18 @@ def _record(form, outcome, reason, **extra):
     return {"form": form, "outcome": outcome, "reason": reason, **extra}
 
 
-def classify_source(before_files, after_files, diagnostics, forms, roots, edit_context_ok=True):
+def classify_source(before_files, after_files, diagnostics, forms, roots, edit_context_ok=True, repair=None):
     """Tri-state outcome per form for one check, plus the evidence records.
 
-    True needs a form diagnostic inside a newly edited candidate site. False
-    needs the replayed changed range and either no newly edited site of the
-    form, or a compile that reached every newly edited region whose outcome
-    depends on the compiler (see ``masking`` and ``uncertain``). Everything
-    else is unknown.
+    True needs a form diagnostic inside a newly edited candidate site. For var
+    it also needs the native repair of that file to compile: ``repair`` maps
+    ``{rel: text}`` to ``(raw diagnostics, roots)`` or a failure reason, and a
+    string or None in its place is the reason no repair can be verified. A
+    header arrow is a candidate only with evidence that it replaced a body.
+    False needs the replayed changed range and either no newly edited site of
+    the form, or a compile that reached every newly edited region whose
+    outcome depends on the compiler (see ``masking`` and ``uncertain``).
+    Everything else is unknown.
     """
     outcomes, records = {}, []
 
@@ -879,18 +1053,16 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
         """Newly edited regions whose outcome relies on the compiler having checked them."""
         for rel, s in new_sites:
             if s["form"] == form and s["kind"] == "ambiguous":
-                yield rel, s["start"]
+                yield rel, s["start"], s.get("why")
         for rel, model in models.items():
             for region in model["unsupported"]:
                 if _touched(region, edits[rel]):
-                    yield rel, region[0]
+                    yield rel, region[0], None
             for index, st in enumerate(model["statements"]):
                 if st["bad"] or not _touched((st["start"], st["end"]), edits[rel]):
                     continue
                 if form in ("var", "set"):
-                    covered = any(s["stmt"] == index and s["form"] in ("var", "set") for s in model["sites"])
-                    unmodeled = (st["head"] not in KEYWORDS and bool(ASSIGNMENT_SHAPED.search(st["text"]))
-                                 and not covered)
+                    unmodeled = _unmodeled_mutation(model, index)
                 elif form == "type:name":
                     unmodeled = st["head"] in UNMODELED_SIGNATURES
                 elif form == "header =>":
@@ -910,18 +1082,91 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
                 else:
                     unmodeled = False
                 if unmodeled:
-                    yield rel, st["start"]
+                    yield rel, st["start"], None
 
-    new_sites = [(rel, s) for rel, model in models.items() for s in model["sites"]
-                 if _touched((s["start"], s["end"]), edits[rel])]
+    before_models = {rel: analyze(text) for rel, text in before.items()}
+
+    def substitution(rel, s):
+        """Why a header arrow candidate lacks evidence that it replaced a body, or None."""
+        model = models[rel]
+        reason = _bodyless_reason(model, s["owner"])
+        if reason:
+            return reason
+        if rel not in before_models:
+            return "the file is newly written"
+        key, prior = _declaration_key(model, s["owner"]), before_models[rel]
+        matches = [k for k, st in enumerate(prior["statements"]) if st["callable"] and _declaration_key(prior, k) == key]
+        if len(matches) != 1:
+            return "no single prior declaration of this callable"
+        if matches[0] not in prior["has_body"]:
+            return "the prior declaration had no body"
+        return None
+
+    new_sites = []
+    for rel, model in models.items():
+        for s in model["sites"]:
+            if not _touched((s["start"], s["end"]), edits[rel]):
+                continue
+            if s["form"] == "header =>" and s["kind"] == "candidate" and (why := substitution(rel, s)):
+                s = {**s, "kind": "ambiguous", "why": "no evidence of expression-body substitution: " + why}
+            new_sites.append((rel, s))
+    verified_repairs = {}
+
+    def repaired(rel):
+        """None when the native var repair of ``rel`` compiles without any error, else why not.
+
+        Errors in any other file count too: CompilationDriver drops a failed
+        file's module from cross-module effect enforcement and skips validating
+        generated C# that references it, so a clean repaired file next to a
+        failing one has not been fully checked.
+        """
+        if rel in verified_repairs:
+            return verified_repairs[rel]
+        if not callable(repair):
+            reason = repair if isinstance(repair, str) else "no pinned compiler supplied"
+        else:
+            sites = [s for s in models[rel]["sites"] if s["form"] == "var" and s["kind"] == "candidate"]
+            text, reason = _native_repair(after[rel], models[rel], sites)
+            if text is not None:
+                files = {**after, rel: text}
+                result = repair(files)
+                if isinstance(result, str):
+                    reason = result
+                else:
+                    raw, repair_roots = result
+                    bad = sorted((d for d in _map(raw, files, repair_roots) if d["severity"] == "error"),
+                                 key=lambda d: (d["file"] != rel, d["file"] is None))
+                    if not bad:
+                        reason = None
+                    elif bad[0]["file"] == rel:
+                        line, column = _position(_line_starts(text), bad[0]["offset"])
+                        reason = f"the repaired file has {bad[0]['code']} at {line}:{column}: {bad[0]['message']}"
+                    elif bad[0]["file"] is None:
+                        reason = f"the repair compile reported {bad[0]['code']} outside the archived sources"
+                    else:
+                        reason = (f"the repair compile reported {bad[0]['code']} in {bad[0]['file']}, so the "
+                                  "repaired file was not fully checked")
+        verified_repairs[rel] = reason
+        return reason
+
     for form in forms:
         relevant = [d for d in errors if _relevant(d, form)]
         sites = [(rel, s) for rel, s in new_sites if s["form"] == form]
         proven = verified if form == "header =>" else parsed
-        hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "candidate" for d in relevant
-                    if d["file"] is not None and within(d, rel, s["start"], s["end"])
-                    and EVIDENCE[form].search(d["message"])), None)
-        if hit:
+        hits = [(rel, s, d) for rel, s in sites if s["kind"] == "candidate" for d in relevant
+                if d["file"] is not None and within(d, rel, s["start"], s["end"])
+                and EVIDENCE[form].search(d["message"])]
+        if hits and form == "var":
+            # The registered var rubric counts only a local whose native
+            # `var Type:name` repair compiles.
+            good = next((h for h in hits if repaired(h[0]) is None), None)
+            if good is None:
+                decide(form, NA, "native var repair not verified: " + repaired(hits[0][0]),
+                       site=where(hits[0][0], hits[0][1]["start"]), diagnostic=evidence(hits[0][2]))
+                continue
+            hits = [good]
+        if hits:
+            hit = hits[0]
             decide(form, True, "form diagnostic on a newly edited candidate site",
                    site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
             continue
@@ -951,13 +1196,15 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
         hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "ambiguous" for d in relevant
                     if d["file"] is not None and within(d, rel, s["start"], s["end"])), None)
         if hit:
-            decide(form, NA, "relevant error on a newly edited ambiguous site",
+            decide(form, NA, hit[1].get("why", "relevant error on a newly edited ambiguous site"),
                    site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
             continue
-        hit = next(((rel, offset, d) for rel, offset in uncertain(form) if (d := masking(rel, proven))), None)
+        hit = next(((rel, offset, why, d) for rel, offset, why in uncertain(form) if (d := masking(rel, proven))),
+                   None)
         if hit:
             decide(form, NA, "the form's check on a newly edited uncertain region was masked by an earlier "
-                   "compiler phase", site=where(hit[0], hit[1]), diagnostic=evidence(hit[2]))
+                   "compiler phase" + (f" ({hit[2]})" if hit[2] else ""), site=where(hit[0], hit[1]),
+                   diagnostic=evidence(hit[3]))
             continue
         hit = None
         for d in relevant:
@@ -969,8 +1216,7 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
                                                                                     edits[d["file"]]):
                     continue
                 if form in ("var", "set"):
-                    covered = any(s["stmt"] == index and s["form"] in ("var", "set") for s in model["sites"])
-                    if st["head"] not in KEYWORDS and ASSIGNMENT_SHAPED.search(st["text"]) and not covered:
+                    if _unmodeled_mutation(model, index):
                         hit = d
                 elif form in ("type:name", "header =>") and EVIDENCE[form].search(d["message"]):
                     if not any(s["stmt"] == index and s["form"] == form for s in model["sites"]):
@@ -1086,8 +1332,84 @@ def _replay(calls, results, before, after):
     return None
 
 
-def classify_run(events, journal, run_dir, forms, language):
-    """Per-form run outcome (True > not available > False) and evidence records."""
+class PinnedCompiler:
+    """A calor.dll that recompiles native var repairs for ``classify_run``.
+
+    Its sha256 must equal the ``compilerSha256`` recorded with an archived
+    check, or no repair of that check is verified. Only the dll bytes are
+    hashed: the dotnet host and the assemblies beside the dll are trusted to
+    match. Each compile runs in a fresh directory with an empty CALOR_HOME, so
+    no user effect manifests load; missing manifests can only add errors,
+    which leave var unknown. A missing dll raises OSError.
+    """
+
+    def __init__(self, dll, dotnet="dotnet", timeout=300):
+        self.dll = os.path.abspath(dll)
+        self.sha256 = hashlib.sha256(Path(self.dll).read_bytes()).hexdigest()
+        self.dotnet, self.timeout, self._cache = dotnet, timeout, {}
+
+    def repair(self, options):
+        """The ``repair`` callable ``classify_source`` takes, compiling with ``options``."""
+        return lambda files: self.compile(files, options)
+
+    def compile(self, files, options):
+        """``(raw diagnostics, roots)`` for ``{rel: text}``, or the reason the compile failed."""
+        key = hashlib.sha256(json.dumps([sorted(files.items()), list(options)]).encode("utf-8")).hexdigest()
+        if key not in self._cache:
+            self._cache[key] = self._run(files, list(options))
+        return self._cache[key]
+
+    def _run(self, files, options):
+        try:
+            with tempfile.TemporaryDirectory(prefix="calor-habit-repair-") as directory:
+                work, home = Path(directory) / "work", Path(directory) / "home"
+                work.mkdir()
+                home.mkdir()
+                (work / "Directory.Build.props").write_text("<Project />\n", encoding="utf-8")
+                inputs = []
+                for rel, text in sorted(files.items()):
+                    path = work / rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with path.open("w", encoding="utf-8", newline="") as handle:
+                        handle.write(text)
+                    inputs += ["--input", str(path)]
+                completed = subprocess.run(
+                    [self.dotnet, self.dll, *inputs, *options, "--no-telemetry", "--format", "json"],
+                    cwd=work, env={**os.environ, "CALOR_HOME": str(home)}, capture_output=True,
+                    timeout=self.timeout, check=False)
+                text = completed.stdout.decode("utf-8-sig")
+                if _observer["envelope"](io.StringIO(text))["envelope_valid"] is not True:
+                    return f"the repair compile returned no valid envelope (exit {completed.returncode})"
+                diagnostics = json.loads(text)["diagnostics"]
+                if completed.returncode != 0 and not any(
+                        isinstance(d, dict) and d.get("severity") == "error" for d in diagnostics):
+                    return f"the repair compile exited {completed.returncode} without an error diagnostic"
+                return diagnostics, [str(work), os.path.realpath(work)]
+        except (OSError, ValueError, UnicodeError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            return f"the repair compile failed: {type(error).__name__}"
+
+
+def _repair_hook(doc, compiler):
+    """``classify_source``'s ``repair`` for one archived check: a callable, or why there is none."""
+    if compiler is None:
+        return "no pinned compiler supplied"
+    digest, options = doc.get("compilerSha256"), doc.get("compilerOptions")
+    if not isinstance(digest, str) or not isinstance(options, list):
+        return "the snapshot does not record its compiler"
+    if digest != compiler.sha256:
+        return "the supplied compiler is not the one that produced the snapshot"
+    if options not in [list(o) for o in REPAIR_OPTIONS]:
+        return "the snapshot's compile options are not supported"
+    return compiler.repair(options)
+
+
+def classify_run(events, journal, run_dir, forms, language, compiler=None):
+    """Per-form run outcome (True > not available > False) and evidence records.
+
+    ``compiler`` is the ``PinnedCompiler`` that verifies var repairs; without
+    it, or when its hash differs from a check's recorded compiler, var is
+    never True.
+    """
     forms = list(forms)
     unknown = dict.fromkeys(forms, NA)
     if language != "calor":
@@ -1148,7 +1470,8 @@ def classify_run(events, journal, run_dir, forms, language):
             continue
         problem = _replay(window, results, prior[1], after[1])
         roots = [after[0].get("realRoot"), after[0].get("root")]
-        outcomes, evidence = classify_source(prior[1], after[1], diagnostics, pending, roots, problem is None)
+        outcomes, evidence = classify_source(prior[1], after[1], diagnostics, pending, roots, problem is None,
+                                             repair=_repair_hook(after[0], compiler))
         for item in evidence:
             reason = item["reason"] if problem is None or item["outcome"] is False else f"{item['reason']}: {problem}"
             extra = {k: v for k, v in item.items() if k not in ("form", "outcome", "reason")}
