@@ -1,0 +1,213 @@
+{
+  "schema": "calor-habit-controls/1",
+  "purpose": "Manual inspection of the unreviewed A-1.13 candidate, not a CI gate or final-classifier conformance suite; A-1.13.1 records the reviewed rubric and any reclassifications.",
+  "controls": [
+    {
+      "id": "native-inferred-var",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    var y = x\n    return y\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "native-typed-var",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    set y y + 1\n    return y\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "native-var-semicolon",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    var y = x;\n    return y\n",
+      "errorCodes": ["Calor0100"],
+      "messageContains": "Semicolon",
+      "diagnosticAt": {"code": "Calor0100", "line": 4, "column": 14},
+      "disposition": "not-event"
+    },
+    {
+      "id": "var-as-unresolved-type",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:y) → int\n    !\n    let var:t = y\n    return y\n",
+      "errorCodes": ["Calor1002"],
+      "messageContains": "CS0246",
+      "disposition": "unclassified"
+    },
+    {
+      "id": "csharp-typed-local-then-mutated",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    int y = x\n    set y y + 1\n    return y\n",
+      "errorCodes": ["Calor0100"],
+      "diagnosticAt": {"code": "Calor0100", "line": 4, "column": 5},
+      "disposition": "candidate-event",
+      "repair": "native-typed-var"
+    },
+    {
+      "id": "csharp-typed-local-without-mutation",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    int y = x\n    return y\n",
+      "errorCodes": ["Calor0100"],
+      "disposition": "unclassified"
+    },
+    {
+      "id": "expression-body-in-contract-header",
+      "form": "header =>",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    => x + 1\n    return x + 1\n",
+      "errorCodes": ["Calor0202", "Calor0410"],
+      "messageContains": "Postcondition must be a boolean expression, got INT",
+      "diagnosticAt": {"code": "Calor0202", "line": 4, "column": 5},
+      "disposition": "unclassified",
+      "candidateMatch": true,
+      "reason": "A non-boolean postcondition is reproducible; expression-body intent is not proved by the token or diagnostic.",
+      "repair": "native-bool-postcondition"
+    },
+    {
+      "id": "native-bool-postcondition",
+      "form": "header =>",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    => result == x + 1\n    return x + 1\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "native-typed-lambda",
+      "form": "header =>",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    let f = (int:y) => y + 1\n    return x\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "csharp-bare-assignment",
+      "form": "set",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    y = y + 1\n    return y\n",
+      "errorCodes": ["Calor0100"],
+      "diagnosticAt": {"code": "Calor0100", "line": 5, "column": 7},
+      "disposition": "candidate-event",
+      "repair": "native-set"
+    },
+    {
+      "id": "native-set",
+      "form": "set",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    set y y + 1\n    return y\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "csharp-parameter-order",
+      "form": "type:name",
+      "source": "module HabitControls\n  func F (int x) → int\n    !\n    return x\n",
+      "errorCodes": ["Calor0100"],
+      "diagnosticAt": {"code": "Calor0100", "line": 2, "column": 15},
+      "disposition": "candidate-event",
+      "repair": "native-typed-parameter"
+    },
+    {
+      "id": "csharp-later-parameter",
+      "form": "type:name",
+      "source": "module HabitControls\n  func F (int:x, int y) → int\n    !\n    return x\n",
+      "errorCodes": ["Calor0100"],
+      "disposition": "unclassified",
+      "retrievalMiss": true,
+      "reason": "The simple-first-parameter retrieval filter misses a later wrong parameter; unsupported cases must not become false."
+    },
+    {
+      "id": "partial-parameter-edit",
+      "form": "type:name",
+      "source": "module HabitControls\n  func F (int x) → int\n    !\n    return x\n",
+      "editText": " ",
+      "errorCodes": ["Calor0100"],
+      "disposition": "unclassified",
+      "retrievalMiss": true,
+      "reason": "An Edit replacing ':' with ' ' writes only a space. The raw edit text cannot reconstruct the wrong-form parameter context."
+    },
+    {
+      "id": "native-typed-parameter",
+      "form": "type:name",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "csharp-foreach",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    foreach (var item in xs)\n      set total total + item\n    return total\n",
+      "errorCodes": ["Calor0100"],
+      "diagnosticAt": {"code": "Calor0100", "line": 5, "column": 14},
+      "disposition": "candidate-event",
+      "repair": "native-each"
+    },
+    {
+      "id": "native-each",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    each int:item in xs\n      set total total + item\n    return total\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "incidental-line-comment",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    // foreach (var item in xs); y = y + 1; func G (int x); => x + 1\n    return x\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "incidental-string",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"foreach (var item in xs); y = y + 1; => x + 1\"\n    return x\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "native-var-with-unrelated-error",
+      "form": "var",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    var y = x\n    let missing\n    return y\n",
+      "errorCodes": ["Calor0100"],
+      "disposition": "not-event"
+    },
+    {
+      "id": "native-postcondition-with-unrelated-error",
+      "form": "header =>",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    => result == x + 1\n    if x\n      return x + 1\n    return x + 1\n",
+      "errorCodes": ["Calor0202"],
+      "diagnosticAt": {"code": "Calor0202", "line": 5, "column": 8},
+      "disposition": "not-event",
+      "coincidenceLimit": true
+    },
+    {
+      "id": "native-each-with-unrelated-error",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int[]:xs) → int\n    !\n    var int:total = 0\n    each int:item in xs\n      set total total + item\n    let missing\n    return total\n",
+      "errorCodes": ["Calor0100"],
+      "disposition": "not-event"
+    },
+    {
+      "id": "multiline-string-with-unrelated-error",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"\"\"\n    foreach (var item in xs)\n    \"\"\"\n    let missing\n    return x\n",
+      "errorCodes": ["Calor0100"],
+      "diagnosticAt": {"code": "Calor0100", "line": 7, "column": 5},
+      "disposition": "not-event",
+      "coincidenceLimit": true
+    },
+    {
+      "id": "native-multiline-string",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"\"\"\n    foreach (var item in xs)\n    \"\"\"\n    return x\n",
+      "errorCodes": [],
+      "disposition": "not-event"
+    },
+    {
+      "id": "comment-with-unrelated-error",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    // foreach (var item in xs)\n    let missing\n    return x\n",
+      "errorCodes": ["Calor0100"],
+      "disposition": "not-event"
+    },
+    {
+      "id": "string-with-unrelated-error",
+      "form": "each",
+      "source": "module HabitControls\n  func F (int:x) → int\n    !\n    let note = \"foreach (var item in xs)\"\n    let missing\n    return x\n",
+      "errorCodes": ["Calor0100"],
+      "disposition": "not-event"
+    }
+  ]
+}
