@@ -19,7 +19,7 @@ public sealed class CompileTool : McpToolBase
     public override int TimeoutSeconds => 120;
 
     public override string Description =>
-        "Compile Calor source code to C#. Auto-fixes parser, ID, and effect errors by default. Follow with calor_verify for contracts.";
+        "Compile Calor to C#. Applies only safe diagnostic patches, never effect suggestions. Use calor_verify to check contracts.";
 
     // ReadOnlyHint: true — no disk writes (autoFix returns fixed source in response, doesn't write).
     // IdempotentHint: true — same input produces same output (autoFix is deterministic).

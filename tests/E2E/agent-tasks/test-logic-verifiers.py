@@ -26,27 +26,57 @@ TASK_NAMES = {
     "Factorial": "01_factorial", "Clamp": "02_clamp",
     "IsPositive": "03_is_positive", "Max": "04_max",
 }
+# Preconditions are parameter refinements (#1618): each entry names the refined
+# parameter and its conjuncts, which signature() joins into `int:name | (...)`.
+ENTRY = {
+    "Factorial": ("n", ("# >= 0", "# <= 5")),
+    "Clamp": ("max", ("# >= min",)),
+    "IsPositive": ("x", ()),
+    "Max": ("b", ()),
+}
+BASE_SIGNATURES = {
+    "Factorial": "func Factorial (int:n) → int",
+    "Clamp": "func Clamp (int:value, int:min, int:max) → int",
+    "IsPositive": "func IsPositive (int:x) → bool",
+    "Max": "func Max (int:a, int:b) → int",
+}
+
+
+def refine(signature, parameter, conjuncts):
+    if not conjuncts:
+        return signature
+    refined, count = re.subn(rf":{parameter}(?=[,)])", f":{parameter} | ({' && '.join(conjuncts)})", signature)
+    if count != 1:
+        raise ValueError(f"Cannot refine {parameter} in {signature}.")
+    return refined
+
+
+def signature(name, entry=None):
+    parameter, conjuncts = ENTRY[name]
+    return refine(BASE_SIGNATURES[name], parameter, conjuncts if entry is None else entry)
+
+
 DECLARATIONS = {
     "Factorial": (
-        "func Factorial (int:n) → int",
-        "requires n >= 0\nrequires n <= 5\n=> result >= 1",
+        signature("Factorial"),
+        "=> result >= 1",
         "if n <= 1\n  return 1\nelse if n == 2\n  return 2\nelse if n == 3\n  return 6\nelse if n == 4\n  return 24\nreturn 120",
         "return n <= 1 ? 1 : (n == 2 ? 2 : (n == 3 ? 6 : (n == 4 ? 24 : 120)))",
     ),
     "Clamp": (
-        "func Clamp (int:value, int:min, int:max) → int",
-        "requires min <= max\n=> result >= min\n=> result <= max",
+        signature("Clamp"),
+        "=> result >= min\n=> result <= max",
         "if value < min\n  return min\nif value > max\n  return max\nreturn value",
         "return value < min ? min : (value > max ? max : value)",
     ),
     "IsPositive": (
-        "func IsPositive (int:x) → bool",
+        signature("IsPositive"),
         "=> result == (x > 0)",
         "if x > 0\n  return true\nreturn false",
         "return x > 0",
     ),
     "Max": (
-        "func Max (int:a, int:b) → int",
+        signature("Max"),
         "=> result >= a\n=> result >= b\n=> result == a || result == b",
         "if a >= b\n  return a\nreturn b",
         "return a >= b ? a : b",
@@ -54,9 +84,11 @@ DECLARATIONS = {
 }
 
 
-def source(name, *, contracts=None, body=None, signature=None, expression=False):
+def source(name, *, contracts=None, body=None, signature=None, expression=False, effects="!"):
     declaration, required, statement, alternative = DECLARATIONS[name]
-    lines = (required if contracts is None else contracts).splitlines()
+    # Public boundaries need their own effect row; private bodies infer it and reject one.
+    lines = [effects] if effects else []
+    lines += (required if contracts is None else contracts).splitlines()
     lines += (body if body is not None else alternative if expression else statement).splitlines()
     return "module Calculator\n  " + (signature or declaration) + "\n" + "".join(
         "    " + line + "\n" for line in lines
@@ -119,12 +151,17 @@ def prerequisite_refusal(error, compiler, detail):
             r"\(are you missing a using directive or an assembly reference\?\))"
             r" \[[^\n]*LogicVerifier\.csproj\]"
         )
+        bad_image = (
+            r"[^\n]*warning MSB3246: Resolved file has a bad image, no metadata, or is otherwise "
+            r"inaccessible\. Image is too small\.(?: Image is too small\.)? \[[^\n]*LogicVerifier\.csproj\]"
+        )
         lines = [line.strip() for line in payload.splitlines() if line.strip()]
-        if not any(re.fullmatch(diagnostic, line) for line in lines) or any(
-            not (re.fullmatch(diagnostic, line) or re.fullmatch(
-                r"Build FAILED\.|0 Warning\(s\)|22 Error\(s\)|Time Elapsed \d{2}:\d{2}:\d{2}\.\d+", line))
-            for line in lines
-        ):
+        errors = {line for line in lines if re.fullmatch(diagnostic, line)}
+        warnings = {line for line in lines if re.fullmatch(bad_image, line)}
+        summary = {"Build FAILED.", f"{len(warnings)} Warning(s)", f"{len(errors)} Error(s)"}
+        if (not errors or any(lines.count(line) != 1 for line in summary)
+                or any(not re.fullmatch(r"Time Elapsed \d{2}:\d{2}:\d{2}\.\d+", line)
+                       for line in set(lines) - errors - warnings - summary)):
             raise error
     else:
         raise error
@@ -137,16 +174,11 @@ def parse_guard_diagnostics(name, text):
     if text != "// " + " ".join(DECLARATIONS[name]) + "\nmodule Calculator\n":
         raise RuntimeError("Not an original native parse-invalid control.")
     position, token, spelling, recovery, end = {
-        "Factorial": ("2:1", "Requires", "requires",
-                      "2:1=Requires 2:10=Identifier 2:12=LessEqual 2:15=IntLiteral "
-                      "3:1=FatArrow 3:4=Identifier 3:11=GreaterEqual 3:14=IntLiteral "
-                      "3:16=If 3:19=Identifier 3:21=LessEqual 3:24=IntLiteral "
-                      "4:3=Return 4:10=IntLiteral", "5:1=Else"),
+        "Factorial": ("2:3", "Return", "return", "2:3=Return 2:10=IntLiteral", "3:1=Else"),
         "Clamp": ("2:1", "FatArrow", "=>",
-                  "2:1=FatArrow 2:4=Identifier 2:11=GreaterEqual 2:14=Identifier "
-                  "3:1=FatArrow 3:4=Identifier 3:11=LessEqual 3:14=Identifier "
-                  "3:18=If 3:21=Identifier 3:27=Less 3:29=Identifier "
-                  "4:3=Return 4:10=Identifier", "5:1=If"),
+                  "2:1=FatArrow 2:4=Identifier 2:11=LessEqual 2:14=Identifier "
+                  "2:18=If 2:21=Identifier 2:27=Less 2:29=Identifier "
+                  "3:3=Return 3:10=Identifier", "4:1=If"),
         "IsPositive": ("2:3", "Return", "return",
                        "2:3=Return 2:10=BoolLiteral", "3:1=Return"),
         "Max": ("2:1", "FatArrow", "=>",
@@ -160,7 +192,7 @@ def parse_guard_diagnostics(name, text):
         f"{position} Calor0100 Expected Module but found {token}",
         f"{position} Calor0100 Expected Identifier but found {token}",
         f"{position} Calor0100 Invalid header field '{spelling}'; "
-        "expected 'module name [namespace] [block] [overflow checked|unchecked]'.",
+        "expected 'module name [namespace] [block] [overflow checked|unchecked] [nullable oblivious]'.",
         f"{position} Calor0102 Missing required attribute 'name' on MODULE",
     ]
     for location, found in (item.split("=") for item in recovery.split()):
@@ -234,6 +266,7 @@ class LogicVerifierTests(unittest.TestCase):
                 passed = True
             except RuntimeError as error:
                 passed = False
+                error = ENGINE.ordered_failure(error, f"Selected compiler: {compiler}")
                 if declared == 0.001 and str(error) == (
                     "Verifier command exited 1:\nVerification failed: Verifier timeout: overall deadline expired.\n"
                 ) and time.monotonic() - started >= declared:
@@ -302,14 +335,14 @@ class LogicVerifierTests(unittest.TestCase):
 
     def test_equivalent_contract_forms(self):
         alternatives = {
-            "Factorial": "requires 0 <= n && 5 >= n\n=> 1 <= result",
-            "Clamp": "requires !(min > max)\n=> min <= result && max >= result",
-            "IsPositive": "=> (!result || x > 0) && (result || x <= 0)",
-            "Max": "=> a <= result && b <= result && (a == result || b == result)",
+            "Factorial": (("0 <= # && 5 >= #",), "=> 1 <= result"),
+            "Clamp": (("!(min > #)",), "=> min <= result && max >= result"),
+            "IsPositive": (None, "=> (!result || x > 0) && (result || x <= 0)"),
+            "Max": (None, "=> a <= result && b <= result && (a == result || b == result)"),
         }
-        for name, contracts in alternatives.items():
+        for name, (entry, contracts) in alternatives.items():
             with self.subTest(name=name):
-                self.verify(name, source(name, contracts=contracts, expression=True))
+                self.verify(name, source(name, signature=signature(name, entry), contracts=contracts, expression=True))
 
     def test_missing_wrong_and_comment_only_functions(self):
         for name in TASK_NAMES:
@@ -318,7 +351,8 @@ class LogicVerifierTests(unittest.TestCase):
                             detail="Expected exactly one", rejection=native_rejection(name, "function"))
                 self.verify(name, "// " + " ".join(DECLARATIONS[name]) + "\nmodule Calculator\n", False,
                             kind="compile")
-                self.verify(name, source(name, signature=DECLARATIONS[name][0].replace(f"func {name} ", f"func {name} private ")),
+                self.verify(name, source(name, signature=DECLARATIONS[name][0].replace(f"func {name} ", f"func {name} private "),
+                                         effects=None),
                             False, detail="Wrong public signature", rejection=native_rejection(name, "signature"))
                 self.verify(name, source(name, body="return false" if name == "IsPositive" else "return 1"), False,
                             rejection=native_rejection(name, "behavior"))
@@ -337,23 +371,30 @@ class LogicVerifierTests(unittest.TestCase):
 
     def test_missing_each_contract_and_unrelated_contracts(self):
         for name in TASK_NAMES:
+            parameter, entry = ENTRY[name]
             required = DECLARATIONS[name][1].splitlines()
-            for index in range(len(required)):
+            # Drop one entry conjunct or one postcondition at a time; the unrelated
+            # function still carries every required contract.
+            for index in range(len(entry) + len(required)):
                 with self.subTest(name=name, index=index):
-                    text = source(name, contracts="\n".join(required[:index] + required[index + 1:]))
+                    if index < len(entry):
+                        text = source(name, signature=signature(name, entry[:index] + entry[index + 1:]))
+                    else:
+                        post = index - len(entry)
+                        text = source(name, contracts="\n".join(required[:post] + required[post + 1:]))
                     unrelated = (
-                        "  func Unrelated (int:n, int:value, int:min, int:max, int:x, int:a, int:b) → "
-                        + ("bool" if name == "IsPositive" else "int") + "\n"
-                        + "".join("    " + line + "\n" for line in required)
+                        "  " + refine("func Unrelated (int:n, int:value, int:min, int:max, int:x, int:a, int:b) → "
+                                      + ("bool" if name == "IsPositive" else "int"), parameter, entry) + "\n"
+                        + "".join("    " + line + "\n" for line in ["!"] + required)
                         + "    return " + ("x > 0" if name == "IsPositive" else "1") + "\n"
                     )
                     self.verify(name, text + unrelated, False, rejection=native_rejection(
-                        name, "entry" if required[index].startswith("requires ") else "post"))
+                        name, "entry" if index < len(entry) else "post"))
 
     def test_weakened_and_vacuous_contracts(self):
         weak = {
-            "Factorial": "requires n >= 0\nrequires n <= 5\n=> result >= 0",
-            "Clamp": "requires min <= max\n=> result >= min || result <= max",
+            "Factorial": "=> result >= 0",
+            "Clamp": "=> result >= min || result <= max",
             "IsPositive": "=> !result || x > 0",
             "Max": "=> result >= a\n=> result >= b\n=> result >= a || result >= b",
         }
@@ -363,9 +404,9 @@ class LogicVerifierTests(unittest.TestCase):
                             rejection=native_rejection(name, "post"))
                 self.verify(name, source(name, contracts=DECLARATIONS[name][1] + "\n=> false"),
                             False, detail="Postconditions exclude", rejection=native_rejection(name, "output"))
-                self.verify(name, source(name, contracts=DECLARATIONS[name][1] + "\nrequires false"),
+                self.verify(name, source(name, signature=signature(name, ENTRY[name][1] + ("false",))),
                             False, detail="Missing/wrong preconditions", rejection=native_rejection(name, "entry"))
-        self.verify("Factorial", source("Factorial", contracts="requires n >= 0\nrequires n <= 4\n=> result >= 1"),
+        self.verify("Factorial", source("Factorial", signature=signature("Factorial", ("# >= 0", "# <= 4"))),
                     False, detail="Missing/wrong preconditions", rejection=native_rejection("Factorial", "entry"))
 
     def test_wrong_boundary_results(self):
@@ -393,7 +434,7 @@ class LogicVerifierTests(unittest.TestCase):
     def test_input_compile_execution_and_timeout_failures(self):
         self.verify("Factorial", None, False, detail="Input missing", kind="input")
         self.verify("Factorial", "invalid source", False, detail="Calor compilation failed", kind="compile")
-        self.verify("Max", source("Max", body='! throw\nthrow "deliberate runtime failure"'),
+        self.verify("Max", source("Max", effects="! throw", body='throw "deliberate runtime failure"'),
                     False, detail="deliberate runtime failure", rejection=native_rejection("Max", "execution"))
         self.verify("Max", source("Max", body="while true\n  continue\nreturn a"),
                     False, env={"CALOR_LOGIC_TIMEOUT_SECONDS": "10"}, detail="timeout")

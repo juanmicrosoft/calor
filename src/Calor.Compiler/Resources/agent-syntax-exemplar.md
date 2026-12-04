@@ -59,8 +59,7 @@ let char:character = line[i]           A UTF-16 code unit, not a string
 let string:copy = new string(chars)    char[] buffer [needs alloc]
 ```
 
-Contains(string), Substring, trimming and comparison-mode searches are unknown under strict
-checking; scan ordinally into a buffer as FirstField does. Do not invent overloads.
+Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking. FirstField shows a manual alternative.
 
 ## Lists and dictionaries
 

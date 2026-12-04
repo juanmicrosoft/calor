@@ -3,7 +3,7 @@
   "name": "Add parameter to function (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-signature-calor",
-  "prompt": "In Signature.calr, add a `greeting` parameter of type `str` to the `Greet` function (f001). The function should concatenate the greeting with the name.\n\nBefore:\n§F{f001:Greet:pub}\n  §I{str:name}\n  §O{str}\n  §R name\n\nAfter:\n§F{f001:Greet:pub}\n  §I{str:greeting}\n  §I{str:name}\n  §O{str}\n  §R (concat greeting name)\n\nNote: Use `(concat a b)` for string concatenation in Calor.\n\nIMPORTANT: The function ID f001 must NOT change.",
+  "prompt": "In Signature.calr, change Greet (f001) to take two string parameters, greeting then name. Return greeting followed immediately by name, with no separator. Preserve its identity and string result type.",
   "verification": {
     "compilation": {
       "mustSucceed": true

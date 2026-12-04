@@ -28,7 +28,7 @@ def load(name, filename):
 
 
 ENGINE = load("advanced_engine", "lib/verify-logic.py")
-ADAPTER = load("advanced_old_syntax", "test-contract-writing-verifiers.py")
+ADAPTER = load("advanced_old_syntax", "test-logic-old-release.py")
 TASKS = {
     "ac001": ("01_forall_quantifier", "AllPositive", "i32[]:arr", "bool",
               "§S (-> result (forall ((i i32)) (-> (&& (>= i 0) (< i arr.Length)) (> arr{i} 0))))",

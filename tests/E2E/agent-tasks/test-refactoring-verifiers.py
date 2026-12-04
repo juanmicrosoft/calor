@@ -4,6 +4,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -23,7 +24,6 @@ def load(name, path):
 
 
 ADMISSION = load("refactoring_admission", HERE / "test-carrier-pattern-verifiers.py")
-EFFECTS = load("refactoring_effects", HERE / "test-effects-verifiers.py")
 PROCESS = ADMISSION.PROCESS
 TASKS = {
     "ref001": ("01_extract_pure_function", "DoubleValue", "Impure.calr", "refactoring-impure"),
@@ -35,91 +35,84 @@ TASKS = {
     "ref007": ("07_add_contracts_to_uncontracted", "NoContractAdd", "Impure.calr", "refactoring-impure"),
     "ref008": ("08_csharp_to_calor", "TryParseDigit", "Calculator.calr", "basic-calor-project"),
 }
+PLAIN = {"ref004": "int:x", "ref005": "int:a, int:b", "ref006": "int:x", "ref007": "int:x, int:y"}
+BOUNDED = "(# >= -1000000 && # <= 1000000)"
+# Native contracts: preconditions are parameter refinements and implication is
+# the documented `!condition || consequence` form.
 CONTRACTS = {
-    "ref004": "§S (>= result 0)\n§S (-> (>= x 0) (== result x))\n§S (-> (< x 0) (== result (- 0 x)))",
-    "ref005": "§S (-> (&& (> a 0) (> b 0)) (> result 0))\n§S (-> (&& (< a 0) (< b 0)) (> result 0))",
-    "ref006": "§S (>= result 0)",
-    "ref007": "§Q (>= x -1000000)\n§Q (<= x 1000000)\n§Q (>= y -1000000)\n§Q (<= y 1000000)\n§S (== result (+ x y))",
+    "ref004": ("int:x", "=> result >= 0\n=> !(x >= 0) || result == x\n=> !(x < 0) || result == 0 - x"),
+    "ref005": ("int:a, int:b", "=> !(a > 0 && b > 0) || result > 0\n=> !(a < 0 && b < 0) || result > 0"),
+    "ref006": ("int:x", "=> result >= 0"),
+    "ref007": (f"int:x | {BOUNDED}, int:y | {BOUNDED}", "=> result == x + y"),
+}
+WEAK = {
+    "ref004": ("int:x", "=> result >= -1\n=> !(x >= 0) || result >= 0\n=> !(x < 0) || result >= 0"),
+    "ref005": ("int:a, int:b", "=> !(a > 0 && b > 0) || result > 0\n=> !(a < 0 && b < -1) || result > 0"),
+    "ref006": ("int:x", "=> result >= -1"),
+    "ref007": (f"int:x | {BOUNDED}, int:y | (# >= -1000000 && # <= 1000001)", "=> result == x + y"),
 }
 COUNTS = {"ref001": 21, "ref002": 128, "ref003": 541, "ref004": 24,
           "ref005": 313, "ref006": 24, "ref007": 289, "ref008": 65536}
 EXECUTED = {"accepted": 0, "rejected": 0, "prerequisite": 0}
 
 
-def declaration(name, parameters, body, contracts="", effects=""):
-    lines = ([effects] if effects else []) + contracts.splitlines() + body.splitlines()
-    return f"  §F{{{name}:pub}} ({parameters}) -> i32\n" + "".join("    " + line + "\n" for line in lines)
+def declaration(name, parameters, body, contracts="", effects="!"):
+    lines = [effects] + contracts.splitlines() + body.splitlines()
+    return f"  func {name} public ({parameters}) → int\n" + "".join("    " + line + "\n" for line in lines)
+
+
+def restrict(parameters):
+    first, separator, rest = parameters.partition(", ")
+    first = first[:-1] + " && # != 17)" if first.endswith(")") else first + " | (# != 17)"
+    return first + separator + rest
 
 
 def source(profile, *, body=None, contracts=None, alternative=False):
     _, name, filename, fixture = TASKS[profile]
     text = (HERE / "fixtures" / fixture / filename).read_text(encoding="utf-8")
     if profile == "ref001":
-        text = text.replace("§R (* x 2)", "§R §C{DoubleValue} §A x §/C", 1)
-        return text + declaration(name, "i32:x", body or ("§B{twice:i32} (+ x x)\n§R twice" if alternative else "§R (* x 2)"))
+        text = text.replace("    return (x * 2)", "    return DoubleValue(x)", 1)
+        return text + "\n" + declaration(name, "int:x", body or (
+            "let int:twice = x + x\nreturn twice" if alternative else "return x * 2"))
     if profile == "ref002":
-        return text + ("  §F{ProcessAndLog:pub} (str:path) -> void\n    §E{fs:r,cw}\n"
-                       "    §B{content:str} §C{File.ReadAllText} §A path §/C\n"
-                       "    §C{Console.WriteLine} §A content §/C\n")
+        return text + ("  func ProcessAndLog public (string:path) → void\n    ! fs:r, cw\n"
+                       "    let string:content = System.IO.File.ReadAllText(path)\n"
+                       "    Console.WriteLine(content)\n")
     if profile == "ref003":
-        return text + declaration(name, "i32:a, i32:b",
-                                  body or ("§B{sum:int} (+ b a)\n§R sum" if alternative else "§R (+ a b)"), effects="§E{}")
-    if profile in ("ref004", "ref005", "ref006", "ref007"):
-        required = CONTRACTS[profile] if contracts is None else contracts
-        parameters = "i32:a, i32:b" if profile == "ref005" else "i32:x, i32:y" if profile == "ref007" else "i32:x"
-        computation = ("§IF (< x 0)\n  §R (- 0 x)\n§R x" if alternative else "§R (? (< x 0) (- 0 x) x)") \
-            if profile in ("ref004", "ref006") else "§R (* a b)" if profile == "ref005" else "§R (+ x y)"
+        return text + "\n" + declaration(name, "int:a, int:b", body or (
+            "let int:sum = b + a\nreturn sum" if alternative else "return a + b"))
+    if profile in CONTRACTS:
+        parameters, postconditions = CONTRACTS[profile] if contracts is None else contracts
+        computation = ("if x < 0\n  return 0 - x\nreturn x" if alternative else "return x < 0 ? 0 - x : x") \
+            if profile in ("ref004", "ref006") else "return a * b" if profile == "ref005" else "return x + y"
         if alternative and profile in ("ref005", "ref007"):
-            computation = "§B{answer:int} " + ("(* b a)" if profile == "ref005" else "(+ y x)") + "\n§R answer"
-        replacement = declaration(name, parameters, body or computation, required)
+            computation = "let int:answer = " + ("b * a" if profile == "ref005" else "y + x") + "\nreturn answer"
+        replacement = declaration(name, parameters, body or computation, postconditions)
         if profile in ("ref006", "ref007"):
-            start = text.index("  §F{" + name + ":")
-            return text[:start] + replacement
-        return text + replacement
-    return text + """  §CL{Option:pub}<T>
-    §FLD{bool:IsSome:pub}
-    §FLD{?T:Value:pub}
-    §PROP{IsNone:bool:pub}
-      §GET
-        §R (! IsSome)
-  §F{Some:priv} (i32:value) -> Calculator.Option<i32>
-    §E{alloc,mut}
-    §B{answer} §NEW{Option<i32>}
-    §ASSIGN answer.IsSome true
-    §ASSIGN answer.Value value
-    §R answer
-  §F{None:priv} () -> Calculator.Option<i32>
-    §E{alloc}
-    §R §NEW{Option<i32>}
-  §F{TryParseDigit:pub} (char:c) -> Calculator.Option<i32>
-    §E{alloc,mut}
-    §IF (&& (>= c '0') (<= c '9'))
-      §R §C{Some} §A (- (cast i32 c) (cast i32 '0')) §/C
-    §R §C{None} §/C
-"""
+            return text[:text.index(f"  func {name} ")] + replacement
+        return text + "\n" + replacement
+    return text + """
+  class Option<T>
+    field bool:IsSome
+    field T?:Value
+    property bool:IsNone
+      get
+        return !IsSome
 
+  func Some private (int:value) → Calculator.Option<int>
+    let Option<int>:answer = new Option<int>()
+    set answer.IsSome true
+    set answer.Value value
+    return answer
 
-def historical(text):
-    if text is None:
-        return None
-    lines = []
-    for index, line in enumerate(text.splitlines()):
-        if line.lstrip().startswith(("§M{", "§F{", "§CL{", "§MT{", "§PROP{")):
-            line = line.replace("{", f"{{rf{index}:", 1)
-        if line.lstrip().startswith("§IF "):
-            line = line.replace("§IF ", f"§IF{{rfif{index}}} ", 1)
-        if line.lstrip().startswith("§WH "):
-            line = line.replace("§WH ", f"§WH{{rfwh{index}}} ", 1)
-        lines.append(line)
-    return "\n".join(lines) + "\n"
+  func None private () → Calculator.Option<int>
+    return new Option<int>()
 
-
-def builtin_digit():
-    text = (HERE / "fixtures/basic-calor-project/Calculator.calr").read_text(encoding="utf-8")
-    return text + """  §F{TryParseDigit:pub} (char:c) -> Option<i32>
-    §IF (&& (>= c '0') (<= c '9'))
-      §R §SM (- (cast i32 c) (cast i32 '0'))
-    §R §NN{i32}
+  func TryParseDigit public (char:c) → Calculator.Option<int>
+    ! alloc, mut
+    if c >= '0' && c <= '9'
+      return Some((int)c - (int)'0')
+    return None()
 """
 
 
@@ -147,15 +140,18 @@ REJECTIONS = {
     "wrong-positive-bound": ("Missing/wrong writing preconditions",),
     "not-implication": ("SafeMultiply requires native implication",),
     "not-multiple": ("AbsoluteValue requires multiple native postconditions",),
-    "wrong-carrier": ("Wrong native Option<int> digit-conversion signature", "Calor0210", "CS0029"),
+    "wrong-carrier": ("Wrong native Option<int> digit-conversion signature", "Calor0202", "CS0029"),
     "wrong-tag": ("Wrong digit baseline", "Contradictory Option case"),
     "dead-factory": ("Option Some factory coupling failed", "Option None factory coupling failed"),
     "wrong-factory": ("Wrong typed Option Some/None factory API", "Missing native Option"),
     "contradictory-api": ("Contradictory Option case observations",),
     "raw-interop": ("Raw interop cannot establish",),
     "invalid-source": ("Calor compilation failed",),
-    "historical-ids": ("Calor0100 Invalid header field 'BuggyContracts' in '§M'; expected overflow=checked or overflow=unchecked.",),
 }
+
+
+def qualified(text):
+    return re.sub(r"\bstring\b", "System.String", re.sub(r"\bint\b", "System.Int32", text))
 
 
 def controls(profile):
@@ -164,67 +160,67 @@ def controls(profile):
     yield "original-requirement", text, True
     if profile not in ("ref002", "ref008"):
         yield "alternative", source(profile, alternative=True), True
-    yield "aliases", text.replace("i32", "int").replace("str:", "string:"), True
+    yield "aliases", qualified(text), True
     yield "missing", None, False
-    yield "wrong-name", text.replace(f"§F{{{name}:pub}}", f"§F{{OtherTarget:pub}}"), False
-    yield "wrong-signature", text.replace("(char:c)", "(i32:c)") if profile == "ref008" \
-        else text.replace("(str:path)", "(i32:path)") if profile == "ref002" \
-        else text.replace(f"§F{{{name}:pub}} (i32:", f"§F{{{name}:pub}} (i64:"), False
+    yield "wrong-name", text.replace(f"func {name} public (", "func OtherTarget public ("), False
+    yield "wrong-signature", text.replace("(char:c)", "(int:c)") if profile == "ref008" \
+        else text.replace("(string:path)", "(int:path)") if profile == "ref002" \
+        else text.replace(f"func {name} public (int:", f"func {name} public (long:"), False
     if profile in ("ref001", "ref003", "ref004", "ref005", "ref006", "ref007"):
-        yield "wrong-body", source(profile, body="§R 0"), False
+        yield "wrong-body", source(profile, body="return 0"), False
     if profile in CONTRACTS:
-        yield "missing-contract", source(profile, contracts=""), False
-        yield "weak-contract", source(profile, contracts=CONTRACTS[profile].replace(
-            "(>= result 0)", "(>= result -1)").replace("(== result x)", "(>= result 0)").replace(
-            "(== result (- 0 x))", "(>= result 0)").replace("(< b 0)", "(< b -1)").replace(
-            "(<= y 1000000)", "(<= y 1000001)")), False
-        yield "restrictive-contract", source(profile, contracts=CONTRACTS[profile] + "\n§Q (!= " +
-              ("a" if profile == "ref005" else "x") + " 17)"), False
-        unrelated = declaration("Unrelated", "i32:a, i32:b" if profile == "ref005"
-                                else "i32:x, i32:y" if profile == "ref007" else "i32:x",
-                                "§R 0", CONTRACTS[profile])
-        yield "foreign-contract", source(profile, contracts="") + unrelated, False
+        parameters, postconditions = CONTRACTS[profile]
+        yield "missing-contract", source(profile, contracts=(PLAIN[profile], "")), False
+        yield "weak-contract", source(profile, contracts=WEAK[profile]), False
+        yield "restrictive-contract", source(profile, contracts=(restrict(parameters), postconditions)), False
+        unrelated = declaration("Unrelated", parameters, "return 0", postconditions)
+        yield "foreign-contract", source(profile, contracts=(PLAIN[profile], "")) + "\n" + unrelated, False
     if profile in ("ref001", "ref003"):
-        yield "pure-declaration", text.replace(f"§F{{{name}:pub}} ", f"§F{{{name}:pub}} ").replace(
-            "    §R (* x 2)" if profile == "ref001" else "    §E{}",
-            "    §E{cw}\n    §R (* x 2)" if profile == "ref001" else "    §E{cw}"), False
-        yield "pure-execution", source(profile, body='§C{Console.WriteLine} §A "impure" §/C\n'
-                                      + ("§R (* x 2)" if profile == "ref001" else "§R (+ a b)")), False
+        header = f"  func {name} public ({'int:x' if profile == 'ref001' else 'int:a, int:b'}) → int\n"
+        yield "pure-declaration", text.replace(header + "    !\n", header + "    ! cw\n"), False
+        yield "pure-execution", source(profile, body='Console.WriteLine("impure")\n'
+                                      + ("return x * 2" if profile == "ref001" else "return a + b")), False
     if profile == "ref001":
-        yield "missing-effects", text.replace("    §E{cw}\n", "", 1), False
-        yield "dead-helper", text.replace("§R §C{DoubleValue} §A x §/C",
-              "§B{unused:i32} §C{DoubleValue} §A x §/C\n    §R (* x 2)"), False
+        # A declared-pure caller, not a missing row: the semantic declaration check must reject it.
+        yield "missing-effects", text.replace("    ! cw\n", "    !\n", 1), False
+        yield "dead-helper", text.replace("return DoubleValue(x)",
+              "let int:unused = DoubleValue(x)\n    return (x * 2)"), False
     if profile == "ref002":
-        yield "missing-effects", text.replace("§E{fs:r,cw}", "§E{cw}"), False
-        yield "wrong-body", text.replace("§A content", '§A "content"'), False
-        yield "dead-read", text.replace("    §C{Console.WriteLine} §A content §/C",
-              "    §B{bytes:byte[]} §C{System.IO.File.ReadAllBytes} §A path §/C\n"
-              "    §B{decoded:str} §C{Decode} §A bytes §/C\n"
-              "    §C{Console.WriteLine} §A decoded §/C") + EFFECTS.DECODE, False
-        yield "missing-write", text.replace("    §C{Console.WriteLine} §A content §/C\n", ""), False
+        yield "missing-effects", text.replace("! fs:r, cw", "! cw"), False
+        yield "wrong-body", text.replace("Console.WriteLine(content)", 'Console.WriteLine("content")'), False
+        yield "dead-read", text.replace("    Console.WriteLine(content)",
+              "    let byte[]:bytes = System.IO.File.ReadAllBytes(path)\n"
+              "    let string:decoded = Decode(bytes)\n"
+              "    Console.WriteLine(decoded)") + (HERE / "lib/utf8-decode.calr.txt").read_text(encoding="utf-8"), False
+        yield "missing-write", text.replace("    Console.WriteLine(content)\n", ""), False
     if profile == "ref004":
-        yield "not-multiple", source(profile, contracts="§S (&& (>= result 0) (&& "
-              "(-> (>= x 0) (== result x)) (-> (< x 0) (== result (- 0 x)))))"), False
+        yield "not-multiple", source(profile, contracts=("int:x", "=> result >= 0 && "
+              "(!(x >= 0) || result == x) && (!(x < 0) || result == 0 - x)")), False
     if profile == "ref005":
-        yield "not-implication", source(profile, contracts="§S (|| (! (&& (> a 0) (> b 0))) (> result 0))\n"
-              "§S (|| (! (&& (< a 0) (< b 0))) (> result 0))"), False
+        # Equivalent flattened disjunctions, without the negated-antecedent implication shape.
+        yield "not-implication", source(profile, contracts=("int:a, int:b", "=> a <= 0 || b <= 0 || result > 0\n"
+              "=> a >= 0 || b >= 0 || result > 0")), False
     if profile == "ref006":
-        yield "wrong-zero", source(profile, contracts="§S (> result 0)"), False
+        yield "wrong-zero", source(profile, contracts=("int:x", "=> result > 0")), False
     if profile == "ref007":
-        yield "wrong-negative-bound", source(profile, contracts=CONTRACTS[profile].replace("(>= x -1000000)", "(>= x -999999)")), False
-        yield "wrong-positive-bound", source(profile, contracts=CONTRACTS[profile].replace("(<= y 1000000)", "(<= y 999999)")), False
+        bounds = "int:x | (# >= -999999 && # <= 1000000), int:y | " + BOUNDED
+        yield "wrong-negative-bound", source(profile, contracts=(bounds, CONTRACTS[profile][1])), False
+        bounds = "int:x | " + BOUNDED + ", int:y | (# >= -1000000 && # <= 999999)"
+        yield "wrong-positive-bound", source(profile, contracts=(bounds, CONTRACTS[profile][1])), False
     if profile == "ref008":
-        yield "wrong-body", text.replace("(- (cast i32 c) (cast i32 '0'))", "7"), False
-        yield "wrong-tag", text.replace("(>= c '0')", "(> c '0')"), False
-        yield "wrong-carrier", text.replace("-> Calculator.Option<i32>", "-> ?i32"), False
-        yield "dead-factory", text.replace("    §R §C{None} §/C",
-              "    §B{ignored} §C{None} §/C\n    §R §NEW{Option<i32>}"), False
-        yield "wrong-factory", text.replace("§F{Some:priv}", "§F{SomeOther:priv}").replace("§C{Some}", "§C{SomeOther}"), False
-        yield "contradictory-api", text.replace("§R (! IsSome)", "§R IsSome"), False
-    yield "raw-interop", text + "  §CSHARP{public class Decoy { }}§/CSHARP\n", False
+        yield "wrong-body", text.replace("(int)c - (int)'0'", "7"), False
+        yield "wrong-tag", text.replace("c >= '0'", "c > '0'"), False
+        # Only the selected signature changes; the private factories keep their Option<int> carrier.
+        yield "wrong-carrier", text.replace("(char:c) → Calculator.Option<int>", "(char:c) → int?"), False
+        yield "dead-factory", text.replace("    return None()",
+              "    let Calculator.Option<int>:ignored = None()\n    return new Option<int>()"), False
+        yield "wrong-factory", text.replace("func Some private", "func SomeOther private").replace(
+            "return Some(", "return SomeOther("), False
+        yield "contradictory-api", text.replace("return !IsSome", "return IsSome"), False
+    yield "raw-interop", text + "\n" + ADMISSION.converted_decoy(), False
 
 
-def execute(profile, category, text, expected, root=ROOT, deadline=None):
+def execute(profile, category, text, expected, root=ROOT, deadline=None, *, rejections=REJECTIONS):
     deadline = min(time.monotonic() + 120, deadline or float("inf"))
     with tempfile.TemporaryDirectory(prefix="calor-refactoring-control-") as temporary:
         workspace = Path(temporary)
@@ -239,7 +235,7 @@ def execute(profile, category, text, expected, root=ROOT, deadline=None):
             if expected:
                 raise
             output = ADMISSION.control_failure(error)
-            if category not in REJECTIONS or not any(marker in output for marker in REJECTIONS[category]):
+            if category not in rejections or not any(marker in output for marker in rejections[category]):
                 raise RuntimeError(f"Unclassified {profile}/{category} rejection:\n{output}") from error
             EXECUTED["rejected"] += 1
             print(f"{profile}/{category}: rejected")
@@ -259,45 +255,40 @@ def execute(profile, category, text, expected, root=ROOT, deadline=None):
         return output
 
 
-def run_compatibility(old, current, deadline):
-    before = dict(EXECUTED)
-    # Exercise the archived compiler's distinct inferred generic factory
-    # emission before the representative matrix, not after its budget is spent.
-    execute("ref008", "builtin-native", historical(builtin_digit()), True, old, deadline)
-    representatives = []
+def representatives(generate, qualify):
+    rows = []
     seen = set()
     for profile in TASKS:
-        for category, text, expected in controls(profile):
+        for category, text, expected in generate(profile):
             if expected and category == "aliases" and profile not in ("ref002", "ref008"):
                 continue
             if expected and category == "alternative":
-                category = "alternative-aliases"
-                text = text.replace("i32", "int")
+                category, text = "alternative-aliases", qualify(text)
             if expected or category not in seen:
-                representatives.append((profile, category, text, expected))
+                rows.append((profile, category, text, expected))
                 if not expected:
                     seen.add(category)
-    for label, root in (("v0.29", old), ("current", current)):
-        for profile, category, text, expected in representatives:
-            try:
-                execute(profile, category, historical(text) if label == "v0.29" else text, expected, root, deadline)
-            except Exception as error:
-                raise RuntimeError(f"{label}/{profile}/{category}: {error}") from error
+    return rows
+
+
+def run_compatibility(old, current, deadline, archived, builtin, incompatible, archived_rejections):
+    native = representatives(controls, qualified)
+    if [(p, k, ok) for p, k, _, ok in archived] != [(p, k, ok) for p, k, _, ok in native]:
+        raise AssertionError("Refactoring compatibility selectors, order or verdicts changed.")
+    before = dict(EXECUTED)
+    execute("ref008", "builtin-native", builtin, True, old, deadline)
+    for label, root, entries, reasons in (("v0.29", old, archived, archived_rejections),
+                                           ("current", current, native, REJECTIONS)):
+        for profile, category, text, expected in entries:
+            execute(profile, category, text, expected, root, deadline, rejections=reasons)
         print(f"{label}: all eight original requirements and distinct adversarial categories executed.")
-    # A legacy module header is a deliberate syntax rejection. Adding old
-    # function headers too produces secondary "Unknown visibility" diagnostics,
-    # which correctly cannot be admitted as finite rejection evidence.
-    legacy_module = source("ref006").replace("§M{BuggyContracts}", "§M{rf0:BuggyContracts}", 1)
-    execute("ref006", "historical-ids", legacy_module, False, current, deadline)
-    accepted = 2 * sum(control[3] for control in representatives) + 1
-    rejected = 2 * sum(not control[3] for control in representatives) + 1
-    if EXECUTED != dict(accepted=before["accepted"] + accepted,
-                        rejected=before["rejected"] + rejected, prerequisite=before["prerequisite"]):
-        raise AssertionError("Incomplete actual refactoring compatibility census.")
-    if (accepted, rejected) != (33, 51):
-        raise AssertionError("Changed strict refactoring representative census.")
-    print(f"Compatibility passed: {accepted + rejected} actual old/current refactoring entrypoints "
-          f"({accepted} accepted, {rejected} rejected; mocks contribute 0 actual entries).")
+    execute("ref006", "retired-module", incompatible, False, current, deadline,
+            rejections={"retired-module": ("Calor0006 Legacy section marker",)})
+    if EXECUTED != {"accepted": before["accepted"] + 33, "rejected": before["rejected"] + 51,
+                    "prerequisite": before["prerequisite"]}:
+        raise AssertionError(f"Incomplete actual refactoring compatibility census: {EXECUTED}")
+    print("Compatibility passed: 84 actual old/current refactoring entrypoints "
+          "(33 accepted, 51 rejected; mocks contribute 0 actual entries).")
 
 
 class RefactoringAdmissionTests(unittest.TestCase):
@@ -318,7 +309,7 @@ class RefactoringAdmissionTests(unittest.TestCase):
         for failure in failures:
             with self.subTest(failure=failure), patch.object(PROCESS, "run", side_effect=RuntimeError(failure)):
                 with self.assertRaises(RuntimeError):
-                    execute("ref003", "wrong-body", source("ref003", body="§R 0"), False)
+                    execute("ref003", "wrong-body", source("ref003", body="return 0"), False)
         self.assertEqual(EXECUTED, before)
         ADMISSION.failure_structure(RuntimeError(
             "Verifier command exited 1:\nVerifier command exited 1:\nVerification failed: Wrong body"))

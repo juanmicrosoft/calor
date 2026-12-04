@@ -2,10 +2,7 @@
 """Focused property-policy regressions; no full math acceptance census."""
 
 import importlib.util
-import os
 from pathlib import Path
-import tempfile
-import time
 import unittest
 
 
@@ -43,22 +40,11 @@ class MathPropertyPolicyTests(unittest.TestCase):
                  'return value >= min && value <= max'))
 
     def assert_native_compilation_failure(self, body, diagnostic=None):
-        with tempfile.TemporaryDirectory(prefix="calor-math-policy-compile-") as temporary:
-            workspace = Path(temporary)
-            (workspace / "MathUtils.calr").write_text(
-                MATH.source("advanced002", body=body), encoding="utf-8")
-            command = [str(HERE / "tasks/github-projects/02_guard_clauses/verify.sh"),
-                       str(workspace)]
-            with self.assertRaises(RuntimeError) as raised:
-                MATH.ENGINE.run(
-                    command, HERE, time.monotonic() + 120,
-                    env=dict(os.environ, CALOR_COMPILER_ROOT=str(MATH.ROOT),
-                             CALOR_LOGIC_TIMEOUT_SECONDS="120"))
-            output = MATH.SHARED.classify(raised.exception, commands=(command[0], "dotnet"))
-            self.assertIn("Calor compilation failed", output)
-            self.assertNotIn("Unsupported Math executable property", output)
-            if diagnostic:
-                self.assertIn(diagnostic, output)
+        output = MATH.MathTests().verify("advanced002", MATH.source("advanced002", body=body),
+                                         False, detail="Calor compilation failed")
+        self.assertNotIn("Unsupported Math executable property", output)
+        if diagnostic:
+            self.assertIn(diagnostic, output)
 
     def test_plain_return_type_error_remains_a_compilation_failure(self):
         self.assert_native_compilation_failure("return 42", "Calor1002")

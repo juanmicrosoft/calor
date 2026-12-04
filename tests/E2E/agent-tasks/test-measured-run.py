@@ -14,6 +14,7 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 
 TASKS = Path(__file__).resolve().parent
@@ -24,20 +25,19 @@ spec = importlib.util.spec_from_file_location("measured_runner", TASKS / "lib/me
 measured = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(measured)
 
-SOURCE = """§M{Calculator}
-  §F{Factorial:pub} (i32:n) -> i32
-    §Q (>= n 0)
-    §Q (<= n 5)
-    §S (>= result 1)
-    §IF (<= n 1)
-      §R 1
-    §EI (== n 2)
-      §R 2
-    §EI (== n 3)
-      §R 6
-    §EI (== n 4)
-      §R 24
-    §R 120
+SOURCE = """module Calculator
+  func Factorial public (int:n | (# >= 0 && # <= 5)) → int
+    !
+    => result >= 1
+    if n <= 1
+      return 1
+    else if n == 2
+      return 2
+    else if n == 3
+      return 6
+    else if n == 4
+      return 24
+    return 120
 """
 
 
@@ -197,21 +197,31 @@ class RunnerTests(unittest.TestCase):
         self.provider = self.bin / "claude"
         self.provider.write_text(
             "#!/usr/bin/env python3\n"
-            "import json,os,sys,uuid\nfrom pathlib import Path\n"
+            "import json,os,sys,time,uuid\nfrom pathlib import Path\n"
             "with Path(os.environ['GUARD_CALLS']).open('a') as output: output.write(json.dumps(sys.argv[1:])+'\\n')\n"
             "Path('Calculator.calr').write_text(os.environ['GUARD_SOURCE'])\n"
             "if os.environ.get('GUARD_FAIL_SECOND') and len(Path(os.environ['GUARD_CALLS']).read_text().splitlines())==2:\n"
-            "    Path('Calculator.calr').write_text(os.environ['GUARD_SOURCE'].replace('§R 120','§R 119'))\n"
+            "    Path('Calculator.calr').write_text(os.environ['GUARD_SOURCE'].replace('return 120','return 119'))\n"
             "session=os.environ.get('GUARD_SESSION',str(uuid.uuid4()))\n"
             "for event in json.loads(os.environ['GUARD_EVENTS']):\n"
             "    if 'session_id' in event: event['session_id']=session\n"
             "    print(json.dumps(event),flush=True)\n"
             "os.write(2,b'guard stderr\\xff')\n"
-            "exec(os.environ.get('GUARD_ACTION',''))\n"
+            "action=os.environ.get('GUARD_ACTION','')\n"
+            "if action=='mutation': Path('../initial-workspace/Calculator.calr').write_text('tampered')\n"
+            "elif action=='symlink': Path('external').symlink_to(Path(__file__).resolve())\n"
+            "elif action=='raw': time.sleep(0.3); Path('../agent.stdout').write_text('tampered')\n"
+            "elif action=='sleep': time.sleep(60)\n"
+            "elif action in ('source','image'):\n"
+            "    root=Path(os.environ['GUARD_CALLS']).parent / ('mutation-'+action)\n"
+            "    target='Calor.Compiler.csproj' if action=='source' else 'bin/Release/net10.0/calor.dll'\n"
+            "    (root/'src/Calor.Compiler'/target).write_bytes(b'mutated')\n"
+            "elif action: raise ValueError('unknown control action')\n"
             "sys.exit(int(os.environ.get('GUARD_EXIT','0')))\n"
         )
         self.provider.chmod(0o755)
-        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}",
+        self.env = dict({key: value for key, value in os.environ.items() if not key.startswith("GUARD_")},
+                        PATH=f"{self.bin}:{os.environ['PATH']}",
                         GUARD_CALLS=str(self.calls), GUARD_SOURCE=SOURCE,
                         GUARD_EVENTS=json.dumps(events()), CALOR_COMPILER_ROOT=str(ROOT))
         self.env.pop("CALOR_COMPILER_CONFIGURATION", None)
@@ -335,21 +345,17 @@ class RunnerTests(unittest.TestCase):
                 self.assertFalse((self.output / "logic-001-attempt-1/verify.stdout").exists())
 
     def test_retained_input_mutation_and_workspace_symlink_invalidate_run(self):
-        for label, action in (
-            ("mutation", "Path('../initial-workspace/Calculator.calr').write_text('tampered')"),
-            ("symlink", "Path('external').symlink_to('/etc/passwd')"),
-            ("raw", "import time; time.sleep(0.3); Path('../agent.stdout').write_text('tampered')"),
-        ):
+        for label in ("mutation", "symlink", "raw"):
             with self.subTest(label=label):
                 self.output = self.base / label
-                result = self.run_control(*self.options(), env=dict(self.env, GUARD_ACTION=action))
+                result = self.run_control(*self.options(), env=dict(self.env, GUARD_ACTION=label))
                 self.assertEqual(result.returncode, 2, result.stderr)
                 record = json.loads((self.output / "run.json").read_text())
                 self.assertEqual(record["status"], "invalid")
                 self.assertNotIn("task_vote_passes", record)
 
     def test_cancellation_retains_invalid_raw_evidence_and_stops_guard(self):
-        env = dict(self.env, GUARD_ACTION="import time; time.sleep(60)")
+        env = dict(self.env, GUARD_ACTION="sleep")
         start = time.monotonic()
         process = subprocess.Popen(["bash", str(RUNNER), *self.options()], env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -392,11 +398,14 @@ class RunnerTests(unittest.TestCase):
         self.assertIn(str(project),
                       (self.output / "build.stderr").read_text() + (self.output / "build.stdout").read_text())
 
-    def compiler_control_root(self, name, version="0.29.0"):
+    def compiler_control_root(self, name, version=None):
         root = self.base / name
         project = root / "src/Calor.Compiler/Calor.Compiler.csproj"
         project.parent.mkdir(parents=True)
         project.write_text("<Project />")
+        if version is None:
+            version = ElementTree.parse(ROOT / "Directory.Build.props").findtext(".//Version")
+            self.assertTrue(version)
         (root / "Directory.Build.props").write_text(
             f"<Project><PropertyGroup><Version>{version}</Version></PropertyGroup></Project>")
         subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -458,7 +467,7 @@ class RunnerTests(unittest.TestCase):
         for failure in ("missing", "corrupt", "version"):
             with self.subTest(failure=failure):
                 root, image = self.compiler_control_root(
-                    f"compiler-{failure}", version="9.99.0" if failure == "version" else "0.29.0")
+                    f"compiler-{failure}", version="9.99.0" if failure == "version" else None)
                 self.output = self.base / f"evidence-{failure}"
                 if failure == "missing":
                     (image / "calor.dll").unlink()
@@ -477,15 +486,13 @@ class RunnerTests(unittest.TestCase):
     def test_selected_source_and_image_mutation_after_admission_invalidates_run(self):
         # Mutate only isolated control roots, never the real worktree/compiler.
         self.stub_selected_root_build()
-        for label, relative in (("source", "src/Calor.Compiler/Calor.Compiler.csproj"),
-                                ("image", "src/Calor.Compiler/bin/Release/net10.0/calor.dll")):
+        for label in ("source", "image"):
             with self.subTest(label=label):
                 root, _ = self.compiler_control_root(f"mutation-{label}")
                 self.output = self.base / f"evidence-{label}"
-                action = f"Path({str(root / relative)!r}).write_bytes(b'mutated')"
                 result = self.run_control(*self.options(), env=dict(
                     self.env, CALOR_COMPILER_ROOT=str(root), CALOR_COMPILER_CONFIGURATION="Release",
-                    GUARD_ACTION=action))
+                    GUARD_ACTION=label))
                 self.assertEqual(result.returncode, 2, result.stderr)
                 record = json.loads((self.output / "run.json").read_text())
                 self.assertEqual(record["status"], "invalid")
