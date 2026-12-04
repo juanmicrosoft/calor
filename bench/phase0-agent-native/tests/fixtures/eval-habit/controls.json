@@ -980,6 +980,148 @@
           "length": 1
         }
       ]
+    },
+    {
+      "id": "inline-expression-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x + 1\n    !\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": true,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0411",
+          "severity": "warning",
+          "message": "Unknown external call to 'unresolved addition'. Add effect declaration in a .calor-effects.json manifest.",
+          "line": 2,
+          "column": 27,
+          "length": 5
+        },
+        {
+          "code": "Calor0410",
+          "severity": "error",
+          "message": "Function 'F' uses effect 'unknown' but does not declare it\n  Resolve the unknown call through a source declaration or effect contract, or declare ! unknown on this callable.",
+          "line": 3,
+          "column": 5,
+          "length": 1
+        },
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "Postcondition must be a boolean expression, got INT",
+          "line": 2,
+          "column": 24,
+          "length": 8
+        }
+      ]
+    },
+    {
+      "id": "type-error-masks-inline-expression-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x + 1\n    !\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 6,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "type-error-masks-inline-arrow-with-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x + 1\n    !\n    return x\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 7,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "inline-boolean-postcondition-with-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => result >= x\n    !\n    return x + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": []
+    },
+    {
+      "id": "inline-boolean-postcondition-with-unrelated-error",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => result >= x\n    !\n    return x + 1\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 7,
+          "column": 8,
+          "length": 1
+        }
+      ]
     }
   ]
 }

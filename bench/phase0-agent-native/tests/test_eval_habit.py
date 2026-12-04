@@ -144,7 +144,7 @@ class ArchiveTestCase(unittest.TestCase):
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(33, len(CONTROLS))
+        self.assertEqual(38, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
@@ -191,6 +191,11 @@ class ControlTests(ArchiveTestCase):
             "parser-error-masks-ambiguous-each": {"each": NA},
             # Calor0200 proves the file parsed, so the ambiguous site raised no Calor0100.
             "binder-error-proves-parse": {"each": False},
+            # Reviewer probe: G's non-bool `if` stops the compile before ContractVerifier sees F's inline arrow.
+            "type-error-masks-inline-expression-body": {"header =>": NA},
+            "type-error-masks-inline-arrow-with-body": {"header =>": NA},
+            # A definitely boolean inline postcondition on a callable with a body is native.
+            "inline-boolean-postcondition-with-unrelated-error": {"header =>": False},
         }
         reasons = {
             "parser-error-masks-expression-body": {"header =>": "without its form diagnostic in span"},
@@ -198,6 +203,9 @@ class ControlTests(ArchiveTestCase):
             "type-error-masks-ambiguous-header": {"header =>": "masked by an earlier compiler phase"},
             "parser-error-masks-ambiguous-each": {"each": "masked by an earlier compiler phase"},
             "binder-error-proves-parse": {"each": "the compiler checked every newly edited site"},
+            "type-error-masks-inline-expression-body": {"header =>": "without its form diagnostic in span"},
+            "type-error-masks-inline-arrow-with-body": {"header =>": "masked by an earlier compiler phase"},
+            "inline-boolean-postcondition-with-unrelated-error": {"header =>": "no newly edited site of this form"},
         }
         for name, outcomes in cases.items():
             with self.subTest(name):
@@ -215,6 +223,19 @@ class ControlTests(ArchiveTestCase):
         self.assertEqual(FILE, record["site"]["file"])
         self.assertEqual("Calor0100", record["diagnostic"]["code"])
         self.assertRegex(record["diagnostic"]["message"], "Expected a type:name parameter")
+
+    def test_inline_header_arrow_is_a_site(self):
+        """`func F (int:x) → int => x + 1` parses as a postcondition, like an own-line arrow."""
+        _, records = self.control_archive(CONTROLS["inline-expression-body"]).classify()
+        record = next(r for r in records if r["form"] == "header =>")
+        self.assertIs(True, record["outcome"])
+        self.assertEqual({"file": FILE, "line": 2, "column": 24}, record["site"])
+        self.assertEqual(("Calor0202", 2, 24), (record["diagnostic"]["code"], record["diagnostic"]["line"],
+                                                record["diagnostic"]["column"]))
+        # A clean compile reached ContractVerifier: the native boolean inline arrow is not a site.
+        control = CONTROLS["inline-boolean-postcondition-with-body"]
+        self.assertEqual([], control["diagnostics"])
+        self.assertEqual(expected(), control["expected"])
 
 
 @unittest.skipUnless(compiler(), "calor.dll not built (or dotnet unavailable); set CALOR_HABIT_COMPILER to pin one")
@@ -300,6 +321,25 @@ class LexicalTests(unittest.TestCase):
         self.assertNotIn("var int:n = 0", {t for *_, t in sites})
         self.assertNotIn("set n (n + 1)", {t for *_, t in sites})
 
+    def test_inline_arrows_need_top_level_header_position(self):
+        def arrows(text):
+            return {(s["kind"], text[s["start"]:s["end"]]) for s in habit.analyze(text)["sites"]
+                    if s["form"] == "header =>"}
+        self.assertEqual({("candidate", "=> x + 1")}, arrows("module M\n  func F (int:x) → int => x + 1\n    !\n"))
+        self.assertEqual({("ambiguous", "=> x + 1")},
+                         arrows("module M\n  func F (int:x) → int => x + 1\n    !\n    return x\n"))
+        self.assertEqual(set(), arrows("module M\n  func F (int:x) → int => result >= x\n    !\n    return x\n"))
+        # Arrows in parameter defaults, attributes, strings and comments are not header arrows.
+        for text in ("module M\n  func F (Func<int, int>:f = (y) => y) → int\n    !\n    return 1\n",
+                     "module M\n  func F [Tag(x => x)] (int:x) → int\n    !\n    return x\n",
+                     'module M\n  func F (string:s = "=> 1") → int // => 2\n    !\n    return 1\n'):
+            with self.subTest(text):
+                self.assertEqual(set(), arrows(text))
+                self.assertEqual([], habit.reference_forms({FILE: text}, ["header =>"]))
+        # Reference eligibility counts a native inline postcondition.
+        self.assertEqual(["header =>"], habit.reference_forms(
+            {FILE: "module M\n  func F (int:x) → int => result >= x\n    !\n    return x\n"}, ["header =>"]))
+
     def test_changed_range_is_the_diff_not_the_write(self):
         intervals, points = habit.changes("module M\n  func F (int x) → int\n", "module M\n  func F (int x) → long\n")
         self.assertEqual([], points)
@@ -337,6 +377,20 @@ class SourceRuleTests(unittest.TestCase):
                 record = next(r for r in records if r["form"] == "header =>")
                 self.assertIn("without its form diagnostic in span", record["reason"])
                 self.assertEqual(4, record["site"]["line"])
+
+    def test_unmodeled_header_arrow_is_unknown_when_masked(self):
+        """Any newly edited top-level arrow in a callable header that is not a modeled site relies on the verifier."""
+        after = ("module HabitControls\n  func F (int:x) → int\n    !\n    requires x => 0\n    return x\n"
+                 "  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n")
+        masked = [self.diagnostic("Calor0202", "IF condition must be bool, got int", line=8, column=8)]
+        outcomes, records = self.classify(after, masked, before=CONTROLS["inline-expression-body"]["before"])
+        self.assertEqual(expected(header=NA), outcomes)
+        record = next(r for r in records if r["form"] == "header =>")
+        self.assertIn("masked by an earlier compiler phase", record["reason"])
+        self.assertEqual(4, record["site"]["line"])
+        # Unmasked, the arrow is no postcondition site and the compiler reached the verifier.
+        outcomes, _ = self.classify(after, [], before=CONTROLS["inline-expression-body"]["before"])
+        self.assertEqual(expected(), outcomes)
 
     def test_matching_code_elsewhere_is_not_causal(self):
         control = CONTROLS["csharp-parameter-order"]

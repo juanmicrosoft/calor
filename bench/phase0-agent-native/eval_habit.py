@@ -13,7 +13,9 @@ implements it instead:
 2. A lexical mask blanks comments, strings (including multi-line strings and
    interpolation holes), char literals, ``pp`` conditions and raw frames. A
    statement, callable and scope model then separates valid native constructs
-   from candidate sites in both edited source and reference eligibility.
+   from candidate sites in both edited source and reference eligibility. A
+   header arrow is a postcondition clause on its own line or inline after a
+   callable's signature; both are modeled.
 3. An event is true only when a form-specific error (code and message from the
    archived compiler envelope) has its span inside a newly edited candidate
    site. A matching code elsewhere is not evidence.
@@ -439,6 +441,19 @@ def _native_colon(piece):
     return None
 
 
+def _top_level_arrows(text, base):
+    """File offsets of every '=>' outside brackets in masked statement text."""
+    depth, found = 0, []
+    for k, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        elif depth == 0 and text.startswith("=>", k):
+            found.append(base + k)
+    return found
+
+
 def _definitely_boolean(expression):
     """A top-level comparison or logical operator and no top-level ternary, coalescing or lambda."""
     depth, flat = 0, []
@@ -498,7 +513,7 @@ def analyze(text):
     has_body = {st["owner"] for st in stmts if st["role"] == "body"}
 
     for index, st in enumerate(stmts):
-        st["decls"], st["params"] = [], []
+        st["decls"], st["params"], st["native_arrows"], st["inline_arrow"] = [], [], set(), None
         text = st["text"]
         if st["bad"]:
             continue
@@ -594,12 +609,23 @@ def analyze(text):
                 site("set", kind, st["start"], st["end"], index)
             elif POSTFIX.match(text) or PREFIX.match(text):
                 site("set", "ambiguous", st["start"], st["end"], index)
+        # A header arrow is a postcondition clause on its own line, or inline
+        # after a callable's signature (`func F (int:x) → int => x + 1`), which
+        # the parser also reads as a postcondition. Parameter defaults,
+        # attributes and lambdas are bracketed, so only a top-level arrow counts.
+        arrow, owner = None, None
         if st["role"] == "header" and head == "=>":
-            expression = text[2:]
-            if st["owner"] in has_body and _definitely_boolean(expression):
+            arrow, owner = st["start"], st["owner"]
+        elif st["callable"] and (inline := _top_level_arrows(text, st["start"])):
+            arrow, owner = inline[0], index
+            st["inline_arrow"] = arrow
+        if arrow is not None:
+            expression = masked[arrow + 2:st["end"]]
+            if owner in has_body and _definitely_boolean(expression):
+                st["native_arrows"].add(arrow)
                 continue
-            kind = "candidate" if not BOOLISH.search(expression) and st["owner"] not in has_body else "ambiguous"
-            site("header =>", kind, st["start"], st["end"], index)
+            kind = "candidate" if not BOOLISH.search(expression) and owner not in has_body else "ambiguous"
+            site("header =>", kind, arrow, st["end"], index)
     return {"masked": masked, "statements": stmts, "unsupported": unsupported, "sites": sites}
 
 
@@ -614,7 +640,7 @@ def reference_forms(text_by_file, forms):
             if st["role"] == "body" and not st["callable"]:
                 if st["head"] in ("var", "set", "each"):
                     found.add(st["head"])
-            if st["role"] == "header" and st["head"] == "=>":
+            if st["role"] == "header" and st["head"] == "=>" or st["inline_arrow"] is not None:
                 found.add("header =>")
             if any(native for *_, native in st["params"]):
                 found.add("type:name")
@@ -797,6 +823,11 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
                     unmodeled = st["head"] in UNMODELED_SIGNATURES
                 elif form == "header =>":
                     unmodeled = st["head"] == "=>" and st["role"] != "header"
+                    if not unmodeled and (st["callable"] or st["role"] == "header"):
+                        covered = [(s["start"], s["end"]) for s in model["sites"]
+                                   if s["stmt"] == index and s["form"] == form]
+                        unmodeled = any(k not in st["native_arrows"] and not any(a <= k <= b for a, b in covered)
+                                        for k in _top_level_arrows(st["text"], st["start"]))
                 else:
                     unmodeled = False
                 if unmodeled:
