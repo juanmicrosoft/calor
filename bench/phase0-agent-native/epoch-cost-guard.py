@@ -9,6 +9,8 @@ import sys
 CEILING = Decimal("800")
 STOP_FRACTION = Decimal("0.90")
 SINGLE_RUN_LIMIT = Decimal("20")
+# Machine labels of the registered Stage-1 arms (displayed as A, B′, B and C#).
+STAGE1_ARMS = {"A": "calor", "B-prime": "calor", "B": "calor", "csharp": "csharp"}
 
 
 def unique_object(items):
@@ -33,9 +35,12 @@ def write_state(path, state):
 def initialize(path, pins, runs, pairs):
     if path.exists() or runs < 2 or not pairs or len(set(pairs)) != len(pairs):
         raise ValueError("cost guards require a new state, at least two runs and distinct nonempty pairs")
-    labels = [entry["label"] for entry in read_json(pins)["armList"]]
-    if not labels or len(set(labels)) != len(labels):
-        raise ValueError("cost guards require distinct nonempty arm labels")
+    entries = read_json(pins)["armList"]
+    labels = [entry["label"] for entry in entries]
+    if (len(labels) != len(STAGE1_ARMS) or set(labels) != set(STAGE1_ARMS)
+            or any(entry.get("arm") != STAGE1_ARMS[entry["label"]] for entry in entries)):
+        raise ValueError("cost guards require exactly the arm labels A, B-prime, B and csharp, "
+                         "with csharp on arm csharp and A, B-prime and B on arm calor")
     write_state(path, {
         "measure": "API-price-equivalent USD, not actual charges",
         "ceilingUsd": str(CEILING), "stopFraction": str(STOP_FRACTION),

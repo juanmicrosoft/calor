@@ -391,7 +391,9 @@ that arm's `run-pair.sh` options:
   selects. It is written as `pins.pending.json` and renamed after the last run,
   because `run-pair.sh` refuses an initialized workspace inside a pinned epoch.
 - `rollup.json` groups results by entry label.
-- The list must be valid. `--arms` or `--syntax` given with a list, a missing
+- The file must contain exactly one non-empty JSON array. Empty or whitespace-only
+  files and multiple top-level JSON values exit 2 before the epoch directory is
+  created. `--arms` or `--syntax` given with a list, a missing
   exemplar file, `--runs` below 1 or an existing epoch directory all exit 2
   before any run.
 - `agentConfigDir` forwards `--agent-config-dir` for that entry only. It must
@@ -416,7 +418,13 @@ python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_s
 `run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
 Stage-1 **API-price-equivalent telemetry** limits. These numbers do not establish
 actual charges, grant permission to run, or enable any paid-usage fallback.
-Configure the complete registered pair/arm set explicitly.
+Configure the complete registered pair/arm set explicitly. The arm list must
+contain exactly the machine labels `A`, `B-prime`, `B` and `csharp` (displayed
+as A, B′, B and C#), each once and in any order. `csharp` must use arm `csharp`;
+`A`, `B-prime` and `B` must use arm `calor`. A missing, extra, misspelled or
+remapped label exits 2 before the epoch directory exists. `epoch-cost-guard.py
+init` repeats the same check and stops with exit 4. `B'` and duplicate labels
+already fail the general `--arm-list` validator.
 
 Non-null guarded runs require `CLAUDE_MODEL=claude-opus-5-5` and
 `--oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"`.

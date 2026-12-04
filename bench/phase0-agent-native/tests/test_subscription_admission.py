@@ -223,7 +223,13 @@ class SubscriptionClientTests(unittest.TestCase):
                          "requires built Release Tasks")
     def test_actual_epoch_runner_admits_a_fake_client_and_pins_attestations_without_secrets(self):
         arms = self.root / "arms.json"
-        arms.write_text('[{"label":"csharp","arm":"csharp"}]')
+        # Arm A's v0.29 product binding is covered by test_arm_isolation. Here every
+        # calor entry uses the current product, which rejects the frozen pre-0.30
+        # canary, so each one selects the 0.30 inputs.
+        arms.write_text(json.dumps([{"label": "A", "arm": "calor", "syntax": "0.30"},
+                                    {"label": "B-prime", "arm": "calor", "syntax": "0.30"},
+                                    {"label": "B", "arm": "calor", "syntax": "0.30"},
+                                    {"label": "csharp", "arm": "csharp"}]))
         env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"],
                    TMPDIR=str(self.root), CLAUDE_MODEL=isolation.STAGE1_MODEL,
                    CALOR_P0_EPOCHS_DIR=str(self.root / "epochs"),
@@ -240,7 +246,8 @@ class SubscriptionClientTests(unittest.TestCase):
         pins = json.loads((root / "pins.json").read_text())
         self.assertEqual(pins["billingAdmission"], isolation.billing_admission(VERSION))
         self.assertEqual(pins["modelPin"], isolation.STAGE1_MODEL)
-        self.assertEqual(json.loads((root / "cost-guard.json").read_text())["estimatedTotalUsd"], "2")
+        self.assertEqual(json.loads((root / "cost-guard.json").read_text())["estimatedTotalUsd"], "8")
+        self.assertEqual(len(list(root.rglob("billing-check.json"))), 8)
         for report in root.rglob("billing-check.json"):
             self.assertEqual(json.loads(report.read_text())["rateLimitObservation"], "unobserved")
         for path in root.rglob("*"):
