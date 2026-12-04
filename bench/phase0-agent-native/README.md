@@ -827,7 +827,13 @@ awaiting `ppw-analyze.py`.
 `python3 eval-report.py epochs/ws5-probe-001 >report.json 2>report.md`
 reads one epoch. Standard output is one JSON document; standard error contains a
 Markdown table for each arm/pair, or an error if the archive cannot be read.
-The report does not invoke an agent, compile or test code, or change the archive.
+The report does not invoke an agent, test code, or change the archive. It
+compiles code only with `--habit-compiler <calor.dll>`: item 9 counts a var
+habit only if the native `var Type:name` repair compiles, so the reporter
+recompiles each repaired file with that dll, in a temporary directory with an
+empty `CALOR_HOME`. The dll's sha256 must equal the `compilerSha256` the
+observer recorded with that check. Without the option, with an older archive or
+another compiler, var is `not available`, never true. A missing dll exits 1.
 Both the ordinary `pair/arm/run-N` layout and the interleaved `arms/<label>/...`
 layout are supported. Group by configuration label, not by language. Report
 invalid slots separately; they do not supply reference evidence or enter

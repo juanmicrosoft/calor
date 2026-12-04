@@ -123,7 +123,8 @@ def write_snapshot(output, name, files, extra):
 
 def snapshot_baseline(args):
     files = {rel: args.source / rel for rel in sources(args.source)}
-    write_snapshot(args.output, "baseline", files, {"root": None, "realRoot": None, "envelopeSha256": None})
+    write_snapshot(args.output, "baseline", files, {"root": None, "realRoot": None, "envelopeSha256": None,
+                                                    "compilerSha256": None, "compilerOptions": None})
     return {"baseline_files": len(files)}
 
 
@@ -153,15 +154,19 @@ def observe_calor(args):
     dest.parent.mkdir(exist_ok=True)
     cli = [args.dotnet, args.compiler]
     current = args.output / ".last-envelope.json"
+    # eval_habit.py recompiles native repairs with exactly these options, and
+    # only under a compiler whose bytes match the recorded hash.
+    compile_options = ["--enforce-effects", "--contract-mode", "debug"]
+    if args.permissive:
+        compile_options.append("--permissive-effects")
+    if args.verify:
+        compile_options.append("--verify")
     if args.edited or not dest.exists() or not current.exists():
         with current.open("w", encoding="utf-8") as raw, (args.output / ".envelope.err").open("w") as err:
             if inputs:
                 options = [opt for rel in inputs for opt in ("--input", str(work / rel))]
                 options += ["--enforce-effects", "--contract-mode", "debug", "--no-telemetry", "--format", "json"]
-                if args.permissive:
-                    options.append("--permissive-effects")
-                if args.verify:
-                    options.append("--verify")
+                options += compile_options[3:]
                 # A nonzero compiler exit can carry a valid diagnostic envelope.
                 subprocess.run([*cli, *options], cwd=work, stdout=raw, stderr=err, check=False)
         if not dest.exists():
@@ -171,7 +176,9 @@ def observe_calor(args):
                 # same tree hash; compiler locations name these work paths.
                 write_snapshot(args.output, args.snapshot, {rel: work / rel for rel in inputs},
                                {"root": str(work), "realRoot": os.path.realpath(work),
-                                "envelopeSha256": hashlib.sha256(dest.read_bytes()).hexdigest()})
+                                "envelopeSha256": hashlib.sha256(dest.read_bytes()).hexdigest(),
+                                "compilerSha256": hashlib.sha256(Path(args.compiler).read_bytes()).hexdigest(),
+                                "compilerOptions": compile_options})
     with current.open(encoding="utf-8-sig") as raw:
         fields = envelope(raw)
     ids = set()

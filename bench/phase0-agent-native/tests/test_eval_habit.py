@@ -72,6 +72,36 @@ def located(diagnostics, root=ROOT):
             for d in diagnostics]
 
 
+def before_files(control):
+    """A control's prior source; ``before: null`` is a newly written file."""
+    return {} if control["before"] is None else {FILE: control["before"]}
+
+
+REPAIRS = {c["repair"]["after"]: c["repair"]["diagnostics"] for c in CONTROLS.values() if "repair" in c}
+REPAIR_OPTIONS = list(habit.REPAIR_OPTIONS[0])
+
+
+def recorded_repair(files):
+    """Answer a native var repair compile from the fixture; any unrecorded repair fails the test."""
+    if set(files) != {FILE} or files[FILE] not in REPAIRS:
+        raise AssertionError(f"unrecorded repair compile: {files}")
+    return located(REPAIRS[files[FILE]]), [ROOT]
+
+
+class FakeCompiler:
+    """Stands in for PinnedCompiler: a recorded hash and a repair callable."""
+
+    def __init__(self, sha256="f" * 64, compile=recorded_repair):
+        self.sha256, self.compile, self.options = sha256, compile, []
+
+    def repair(self, options):
+        self.options.append(list(options))
+        return self.compile
+
+
+RECORDED = FakeCompiler()
+
+
 def expected(**outcomes):
     names = {"header": "header =>", "type_name": "type:name"}
     return dict.fromkeys(FORMS, False) | {names.get(k, k): v for k, v in outcomes.items()}
@@ -89,7 +119,8 @@ class Archive:
 
     def __init__(self, directory, before):
         self.dir, self.events, self.journal = directory, [], []
-        self.snapshot("baseline", before, {"root": None, "realRoot": None, "envelopeSha256": None})
+        self.snapshot("baseline", before, {"root": None, "realRoot": None, "envelopeSha256": None,
+                                           "compilerSha256": None, "compilerOptions": None})
 
     def snapshot(self, name, files, extra):
         stage = self.dir / ".stage" / name
@@ -108,13 +139,18 @@ class Archive:
                 content["is_error"] = True
             self.events.append({"type": "user", "message": {"content": [content]}})
 
-    def check(self, after, diagnostics, calls=(), **row):
-        """One edited, failing build check; ``calls`` are (tool, args[, kwargs]) issued before it."""
+    def check(self, after, diagnostics, calls=(), manifest=None, **row):
+        """One edited, failing build check; ``calls`` are (tool, args[, kwargs]) issued before it.
+
+        ``manifest`` overrides snapshot fields; a None value drops the field.
+        """
         tree = hashlib.sha1(f"tree-{len(self.journal)}".encode()).hexdigest()
         raw = json.dumps({"version": "test", "diagnostics": diagnostics}).encode("utf-8")
         (self.dir / "envelopes").mkdir(exist_ok=True)
         (self.dir / "envelopes" / f"{tree}.json").write_bytes(raw)
-        self.snapshot(tree, after, {"root": ROOT, "realRoot": ROOT, "envelopeSha256": hashlib.sha256(raw).hexdigest()})
+        extra = {"root": ROOT, "realRoot": ROOT, "envelopeSha256": hashlib.sha256(raw).hexdigest(),
+                 "compilerSha256": RECORDED.sha256, "compilerOptions": REPAIR_OPTIONS} | (manifest or {})
+        self.snapshot(tree, after, {k: v for k, v in extra.items() if v is not None})
         for call in calls:
             self.tool(*call[:2], **(call[2] if len(call) > 2 else {}))
         self.tool("Bash", {"command": "dotnet build"}, result="Build FAILED", is_error=True)
@@ -126,8 +162,8 @@ class Archive:
                              "build_diagnostics_truncated": False} | row)
         return tree
 
-    def classify(self, forms=FORMS, language="calor"):
-        return habit.classify_run(self.events, self.journal, self.dir, forms, language)
+    def classify(self, forms=FORMS, language="calor", compiler=RECORDED):
+        return habit.classify_run(self.events, self.journal, self.dir, forms, language, compiler)
 
 
 class ArchiveTestCase(unittest.TestCase):
@@ -136,23 +172,28 @@ class ArchiveTestCase(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         return Archive(Path(temp.name), before)
 
-    def control_archive(self, control):
-        archive = self.archive({FILE: control["before"]})
-        archive.check({FILE: control["after"]}, located(control["diagnostics"]), [edit_call(control)])
+    def control_archive(self, control, **check):
+        archive = self.archive(before_files(control))
+        archive.check({FILE: control["after"]}, located(control["diagnostics"]), [edit_call(control)], **check)
         return archive
+
+
+def classify_control(control, repair=recorded_repair):
+    return habit.classify_source(before_files(control), {FILE: control["after"]}, located(control["diagnostics"]),
+                                 FORMS, [ROOT], repair=repair)
 
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(53, len(CONTROLS))
+        self.assertEqual(95, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
     def test_controls_through_source_classifier(self):
+        """``expected`` assumes the pinned compiler; ``repair`` records its native var repair compile."""
         for control in CONTROLS.values():
             with self.subTest(control["id"]):
-                outcomes, records = habit.classify_source({FILE: control["before"]}, {FILE: control["after"]},
-                                                          located(control["diagnostics"]), FORMS, [ROOT])
+                outcomes, records = classify_control(control)
                 self.assertEqual(control["expected"], outcomes, records)
 
     def test_controls_through_run_archives(self):
@@ -160,6 +201,120 @@ class ControlTests(ArchiveTestCase):
             with self.subTest(control["id"]):
                 outcomes, records = self.control_archive(control).classify()
                 self.assertEqual(control["expected"], outcomes, records)
+
+    def test_var_is_never_true_without_a_pinned_compiler(self):
+        """Registration: "The native var Type:name repair must compile." Unverified, var is unknown."""
+        for control in CONTROLS.values():
+            with self.subTest(control["id"]):
+                outcomes, records = classify_control(control, repair=None)
+                unverified = {"var": NA} if control["expected"]["var"] is True else {}
+                self.assertEqual(control["expected"] | unverified, outcomes, records)
+                if unverified:
+                    record = next(r for r in records if r["form"] == "var")
+                    self.assertEqual("native var repair not verified: no pinned compiler supplied", record["reason"])
+
+    def test_activation_review_probes(self):
+        """Pre-activation probes; each outcome differs from the classifier merged at 892498685."""
+        cases = {
+            # L1: `int y;` was a measured negative. Its repair `var int:y` compiles cleanly.
+            "csharp-uninitialized-local": ({"var": True}, {"var": "form diagnostic on a newly edited candidate"}),
+            # L3: the C# assignment after `;` hides behind the line's native var head.
+            "csharp-assignment-after-native-var": ({"var": NA, "set": NA}, {
+                "var": "masked by an earlier compiler phase", "set": "masked by an earlier compiler phase"}),
+            # L4 and L6: the C# local is a candidate, but its native repair does not compile.
+            "csharp-unknown-type-local": ({"var": NA}, {
+                "var": "native var repair not verified: the repaired file has Calor0410 at 3:5"}),
+            "csharp-mismatched-type-local": ({"var": NA}, {
+                "var": "native var repair not verified: the repaired file has Calor0202 at 4:5: Cannot assign int "
+                       "to variable of type string"}),
+            # H2: an interface member's arrow pre-existed; only its operator changed, so no body was replaced.
+            "interface-postcondition-operator-edit": ({"header =>": NA}, {
+                "header =>": "no evidence of expression-body substitution: an interface member needs no body"}),
+            "interface-postcondition-new-file": ({"header =>": NA}, {
+                "header =>": "no evidence of expression-body substitution: an interface member needs no body"}),
+        }
+        for name, (outcomes, reasons) in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False) | outcomes, control["expected"])
+                _, records = classify_control(control)
+                for form, reason in reasons.items():
+                    self.assertIn(reason, next(r for r in records if r["form"] == form)["reason"])
+        # The H2 diagnostic is the postcondition code at the edited arrow, so only intent is missing.
+        self.assertIn(("Calor0202", 5, 7), {(d["code"], d["line"], d["column"])
+                                            for d in CONTROLS["interface-postcondition-operator-edit"]["diagnostics"]})
+
+    def test_second_activation_review_probes(self):
+        """Pre-activation probes of bf5bcdae7, whose classifier settled each var/set outcome below as False."""
+        MASKED = "masked by an earlier compiler phase"
+        cases = {
+            # HIGH: C# type order behind a native binding keyword declares no local the classifier resolves.
+            "csharp-typed-var-binding": {"var": NA, "set": NA},
+            "csharp-typed-let-binding": {"var": NA, "set": NA},
+            "csharp-typed-var-without-initializer": {"var": NA, "set": NA},
+            # MEDIUM: assignments and update operators embedded in keyword, foreach and set statements.
+            "foreach-compound-assignment": {"var": NA, "set": NA, "each": True},
+            "if-embedded-increment": {"var": NA, "set": NA},
+            "while-embedded-decrement": {"var": NA, "set": NA},
+            "set-postfix-increment": {"var": NA, "set": NA},
+            # The same class: assignments nested in parentheses, `>>=`, and an increment in a C# initializer.
+            "while-parenthesised-assignment": {"var": NA, "set": NA},
+            "if-parenthesised-assignment": {"var": NA, "set": NA},
+            "call-argument-assignment": {"var": NA, "set": NA},
+            "if-embedded-shift-assignment": {"var": NA, "set": NA},
+            "csharp-local-increment-initializer": {"var": NA, "set": NA},
+        }
+        for name, outcomes in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False) | outcomes, control["expected"])
+                self.assertTrue(all(d["code"] == "Calor0100" for d in control["diagnostics"]))
+                _, records = classify_control(control)
+                # bf5bcdae7 already left the increment initializer's var unknown as an ambiguous site.
+                changed = ("set",) if name == "csharp-local-increment-initializer" else ("var", "set")
+                for form in changed:
+                    self.assertIn(MASKED, next(r for r in records if r["form"] == form)["reason"])
+        # A native verbatim binding stays modeled, so an unrelated parser error leaves it a measured negative.
+        self.assertEqual(dict.fromkeys(FORMS, False),
+                         CONTROLS["verbatim-binding-with-unrelated-parser-error"]["expected"])
+
+    def test_third_activation_review_probes(self):
+        """Pre-activation probes of 332f6541d, whose classifier settled every var and set outcome below as False."""
+        MASKED = "masked by an earlier compiler phase"
+        both = {"var": NA, "set": NA}
+        cases = {
+            # MEDIUM: an assignment or C# statement inside a one-line C# block brace.
+            "if-block-assignment": both, "if-block-compound-assignment": both,
+            "while-block-compound-assignment": both, "else-block-assignment": both,
+            "do-block-compound-assignment": both, "lambda-block-compound-assignment": both,
+            "csharp-local-then-block-assignment": both,
+            # MEDIUM: a C# declaration in an out argument.
+            "out-typed-declaration-argument": both, "out-var-declaration-argument": both,
+            # Siblings: ref and discard declarations, declarations behind let/if, other C# blocks and `using var`.
+            "ref-typed-declaration-argument": both, "out-var-discard-argument": both,
+            "let-out-declaration-argument": both, "if-out-declaration-argument": both,
+            "case-block-assignment": both, "try-block-assignment": both, "lock-block-assignment": both,
+            "block-local-declaration": both, "lambda-block-statement": both, "csharp-using-declaration": both,
+        }
+        for name, outcomes in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False) | outcomes, control["expected"])
+                self.assertTrue(all(d["code"] == "Calor0100" for d in control["diagnostics"]))
+                _, records = classify_control(control)
+                # The C# local was already an ambiguous var site at 332f6541d; only its block assignment was hidden.
+                changed = ("set",) if name == "csharp-local-then-block-assignment" else ("var", "set")
+                for form in changed:
+                    self.assertIn(MASKED, next(r for r in records if r["form"] == form)["reason"])
+        # Native out arguments, discards, type patterns and object initializers stay modeled: with an unrelated
+        # parser error in G they remain measured negatives.
+        for name in ("native-out-argument", "native-out-discard", "native-type-pattern-binding",
+                     "native-object-initializer"):
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False), control["expected"])
+                self.assertEqual(["Calor0100"], [d["code"] for d in control["diagnostics"]])
+                self.assertIn("func G", control["after"])
 
     def test_known_reporter_failures(self):
         cases = {
@@ -218,6 +373,7 @@ class ControlTests(ArchiveTestCase):
             "trailing-assume-after-inline-arrow": {"header =>": NA},
         }
         MASKED = "masked by an earlier compiler phase"
+        NEW_INDEXER = f"{MASKED} (no evidence of expression-body substitution: no single prior declaration"
         reasons = {
             "parser-error-masks-expression-body": {"header =>": "without its form diagnostic in span"},
             "lexer-error-masks-every-form": dict.fromkeys(FORMS, "lexer error in a newly edited file"),
@@ -232,8 +388,9 @@ class ControlTests(ArchiveTestCase):
             "type-error-masks-bitwise-precedence-postcondition": {"header =>": MASKED},
             "type-error-masks-own-line-bitwise-postcondition": {"header =>": MASKED},
             "indexer-inline-expression-body": {"header =>": MASKED},
-            "indexer-accessor-expression-body": {"header =>": "without its form diagnostic in span"},
-            "indexer-accessor-expression-body-with-non-bool-if": {"header =>": "without its form diagnostic in span"},
+            # A newly declared indexer has no prior body, so its accessor arrow is ambiguous intent.
+            "indexer-accessor-expression-body": {"header =>": NEW_INDEXER},
+            "indexer-accessor-expression-body-with-non-bool-if": {"header =>": NEW_INDEXER},
             "delegate-inline-arrow": {"header =>": MASKED},
             "property-inline-arrow": {"header =>": MASKED},
             "event-accessor-arrow": {"header =>": MASKED},
@@ -245,8 +402,7 @@ class ControlTests(ArchiveTestCase):
             with self.subTest(name):
                 control = CONTROLS[name]
                 self.assertTrue(set(outcomes.items()) <= set(control["expected"].items()))
-                _, records = habit.classify_source({FILE: control["before"]}, {FILE: control["after"]},
-                                                   located(control["diagnostics"]), FORMS, [ROOT])
+                _, records = classify_control(control)
                 for form, reason in reasons[name].items():
                     self.assertIn(reason, next(r for r in records if r["form"] == form)["reason"])
 
@@ -276,15 +432,31 @@ class ControlTests(ArchiveTestCase):
 class CompilerControlTests(ArchiveTestCase):
     def test_recorded_diagnostics_match_the_compiler(self):
         dll = compiler()
+        sources = [c["after"] for c in CONTROLS.values()] + list(REPAIRS)
         with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
-            observed = dict(zip(CONTROLS, pool.map(lambda c: compile_source(dll, c["after"]), CONTROLS.values())))
+            observed = dict(zip(sources, pool.map(lambda text: compile_source(dll, text), sources)))
         for name, control in CONTROLS.items():
             with self.subTest(name):
-                self.assertEqual(control["diagnostics"], observed[name])
+                self.assertEqual(control["diagnostics"], observed[control["after"]])
+                if "repair" in control:
+                    self.assertEqual(control["repair"]["diagnostics"], observed[control["repair"]["after"]])
 
-    def test_observer_archive_end_to_end(self):
-        """Real observer and compiler: baseline, Write, observe-calor --edited, classify."""
-        control = CONTROLS["csharp-parameter-order"]
+    def test_pinned_compiler_reproduces_recorded_repairs(self):
+        """The reporter's own repair compile, not the test helper, gives the recorded outcomes."""
+        pinned = habit.PinnedCompiler(compiler())
+        self.assertEqual(hashlib.sha256(Path(compiler()).read_bytes()).hexdigest(), pinned.sha256)
+        for control in (c for c in CONTROLS.values() if "repair" in c):
+            with self.subTest(control["id"]):
+                raw, roots = pinned.compile({FILE: control["repair"]["after"]}, REPAIR_OPTIONS)
+                self.assertTrue(all(d["location"]["file"] in {f"{r}/{FILE}" for r in roots} for d in raw), raw)
+                self.assertEqual(control["repair"]["diagnostics"],
+                                 [{"code": d["code"], "severity": d["severity"], "message": d["message"],
+                                   **{k: d["location"][k] for k in ("line", "column", "length")}} for d in raw])
+                outcomes, records = classify_control(control, repair=pinned.repair(REPAIR_OPTIONS))
+                self.assertEqual(control["expected"], outcomes, records)
+
+    def observe(self, control):
+        """Real observer and compiler: baseline, Write, observe-calor --edited."""
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         ws, out = Path(temp.name) / "ws", Path(temp.name) / "out"
@@ -307,10 +479,31 @@ class CompilerControlTests(ArchiveTestCase):
                                 "diagnostics": fields["diagnostics"], "diagnostics_truncated":
                                 fields["diagnostics_truncated"], "build_diagnostics": [],
                                 "build_diagnostics_truncated": False})
+        return archive, json.loads((out / "source-snapshots" / f"{tree}.json").read_text())
+
+    def test_observer_archive_end_to_end(self):
+        archive, manifest = self.observe(CONTROLS["csharp-parameter-order"])
         outcomes, records = archive.classify()
         self.assertEqual(expected(type_name=True), outcomes, records)
-        manifest = json.loads((out / "source-snapshots" / f"{tree}.json").read_text())
         self.assertEqual(os.path.realpath(manifest["root"]), manifest["realRoot"])
+        # The observer records the compiler bytes and options the reporter needs to recompile repairs.
+        self.assertEqual(hashlib.sha256(Path(compiler()).read_bytes()).hexdigest(), manifest["compilerSha256"])
+        self.assertEqual(REPAIR_OPTIONS, manifest["compilerOptions"])
+        baseline = json.loads((archive.dir / "source-snapshots" / "baseline.json").read_text())
+        self.assertEqual((None, None), (baseline["compilerSha256"], baseline["compilerOptions"]))
+
+    def test_observer_archive_verifies_var_repairs_end_to_end(self):
+        control = CONTROLS["csharp-typed-local-then-mutated"]
+        archive, _ = self.observe(control)
+        outcomes, records = archive.classify(compiler=habit.PinnedCompiler(compiler()))
+        self.assertEqual(control["expected"], outcomes, records)
+        self.assertIs(True, outcomes["var"])
+        for name, other, reason in (("no compiler", None, "no pinned compiler supplied"),
+                                    ("another compiler", RECORDED, "not the one that produced the snapshot")):
+            with self.subTest(name):
+                outcomes, records = archive.classify(compiler=other)
+                self.assertEqual(NA, outcomes["var"], records)
+                self.assertIn(reason, next(r for r in records if r["form"] == "var")["reason"])
 
 
 class LexicalTests(unittest.TestCase):
@@ -405,6 +598,26 @@ class LexicalTests(unittest.TestCase):
         lambda_field = "module M\n  class C\n    field Func<int, int>:f = x => x + 1\n"
         self.assertEqual([], [s for s in habit.analyze(lambda_field)["sites"] if s["form"] == "header =>"])
 
+    def test_hidden_mutations_are_unmodeled(self):
+        # Native statements and C# forms a var, set or each site already models.
+        modeled = ["var int:@base = x", "set @base @base + 1", "set y y - -1", "set y y + 1",
+                  "let P:p = new P() { X = 1 }", "let P:q = p with { X = 2 }", "System.Console.WriteLine(x)",
+                  "foreach (var v in xs)", "int k = 3", "k = k + 1", "int.TryParse(s, out n)",
+                  "int.TryParse(s, out _)", "let Q:a = new { X = 1 }", "let int[]:b = new[] { 1, 2 }",
+                  "if o is int n", "using r = F()"]
+        hidden = ["var int y = x", "let int y", "if (x > 0) y++;", "while (y > 0) y--;", "set y++",
+                  "while ((y = y - 1) > 0)", "F(y = 3)", "if (y > 0) y >>= 1;", "if (c) y += 1;",
+                  "foreach (var v in xs) total += v;", "int k = x++;", "k = j = 0", "return y--",
+                  "if (x > 0) { y = 1; }", "do { y -= 1; } while (y > 0);", "xs.ForEach(v => { total += v; })",
+                  "if (x > 0) { int z; }", "int.TryParse(s, out int m)", "int.TryParse(s, out var p)",
+                  "G(ref int q)", "using var w = F()"]
+        text = "module M\n  func F (int:x) → int\n    !\n" + "".join(f"    {s}\n" for s in modeled + hidden)
+        model = habit.analyze(text)
+        unmodeled = {text[st["start"]:st["end"]].strip(): habit._unmodeled_mutation(model, k)
+                     for k, st in enumerate(model["statements"]) if st["role"] == "body"}
+        self.assertEqual(dict.fromkeys(modeled, False) | dict.fromkeys(hidden, True),
+                         {s: unmodeled[s] for s in modeled + hidden})
+
     def test_changed_range_is_the_diff_not_the_write(self):
         intervals, points = habit.changes("module M\n  func F (int x) → int\n", "module M\n  func F (int x) → long\n")
         self.assertEqual([], points)
@@ -498,6 +711,101 @@ class SourceRuleTests(unittest.TestCase):
         self.assertEqual(NA, outcomes["set"], records)
 
 
+    LOCAL = "A native expression statement must be an invocation or object creation."
+
+    def test_var_repair_rewrites_csharp_locals_and_their_writes(self):
+        prefix = self.BASE.replace("    return x\n", "")
+        after = prefix + "    int y = x;\n    y = 5;\n    y += 2;\n    y++;\n    set y y + 1\n    return y\n"
+        compiled = []
+
+        def repair(files):
+            compiled.append(files)
+            return [], [ROOT]
+
+        outcomes, records = self.classify(after, [self.diagnostic("Calor0100", self.LOCAL, 4, 5, 3)], repair=repair)
+        self.assertIs(True, outcomes["var"], records)
+        self.assertEqual([{FILE: prefix + "    var int:y = x\n    set y 5\n    set y y + (2)\n    set y y + 1\n"
+                                       "    set y y + 1\n    return y\n"}], compiled)
+
+    def test_var_repair_failures_are_unknown(self):
+        control = CONTROLS["csharp-typed-local-then-mutated"]
+        other = "module Other\n  func G public () → int\n    !\n    return 1\n"
+        before, after = {FILE: control["before"], "Other.calr": other}, {FILE: control["after"], "Other.calr": other}
+        diagnostics = located(control["diagnostics"])
+        elsewhere = self.diagnostic("Calor0410", "Effect violation", 2, 3, file=f"{ROOT}/Other.calr")
+        outside = self.diagnostic("Calor0410", "Effect violation", file="/elsewhere/Other.calr")
+        warning = self.diagnostic("Calor0411", "Unknown effect", 4, 5) | {"severity": "warning"}
+        cases = {
+            "error in another file": ((lambda files: ([elsewhere], [ROOT])),
+                                      "the repair compile reported Calor0410 in Other.calr, so the repaired file "
+                                      "was not fully checked"),
+            "error outside the archived sources": ((lambda files: ([outside], [ROOT])),
+                                                   "the repair compile reported Calor0410 outside the archived "
+                                                   "sources"),
+            "compile failure": ((lambda files: "the repair compile failed: OSError"),
+                                "the repair compile failed: OSError"),
+            "reason in place of a compiler": ("the supplied compiler is not the one that produced the snapshot",
+                                              "the supplied compiler is not the one that produced the snapshot"),
+            "warnings only": ((lambda files: ([warning], [ROOT])), None),
+        }
+        for name, (repair, reason) in cases.items():
+            with self.subTest(name):
+                outcomes, records = habit.classify_source(before, after, diagnostics, FORMS, [ROOT], repair=repair)
+                record = next(r for r in records if r["form"] == "var")
+                if reason is None:
+                    self.assertIs(True, outcomes["var"], records)
+                else:
+                    self.assertEqual(NA, outcomes["var"], records)
+                    self.assertEqual("native var repair not verified: " + reason, record["reason"])
+
+    def test_unrepairable_local_is_unknown_without_compiling(self):
+        def repair(files):
+            raise AssertionError("an unrepairable local must not be compiled")
+
+        cases = {
+            "    int y = x;\n    y = ;\n": "native var repair not verified: an assignment has no value",
+            "    int y = x;\n    y++ + 1;\n": "native var repair not verified: an increment has trailing text",
+            # Writes the model cannot follow leave the local ambiguous before any repair.
+            "    int y = x;\n    Foo(ref y);\n": "relevant error on a newly edited ambiguous site",
+            "    int y = x; y = 1;\n": "relevant error on a newly edited ambiguous site",
+        }
+        for body, reason in cases.items():
+            with self.subTest(body):
+                after = self.BASE.replace("    return x\n", body + "    return y\n")
+                outcomes, records = self.classify(after, [self.diagnostic("Calor0100", self.LOCAL, 4, 5, 3)],
+                                                  repair=repair)
+                self.assertEqual(NA, outcomes["var"], records)
+                self.assertEqual(reason, next(r for r in records if r["form"] == "var")["reason"])
+
+    def test_header_arrow_needs_evidence_of_a_replaced_body(self):
+        """Registration: without expression-body substitution in the edit context the event is unclassified."""
+        prefix = self.BASE.replace("    return x\n", "")
+        arrow = prefix + "    => x + 1\n"
+        overload = "  func F (string:s) → int\n    !\n    return 0\n"
+        abstract = "module HabitControls\n  class Base abstract\n    func Read abstract (int:x) → int\n      !\n"
+        cases = {
+            "abstract method": (abstract + "      => x > 0\n", abstract + "      => x + 1\n", 5, 7,
+                                "an abstract, extern or partial declaration needs no body"),
+            "newly written file": ({}, arrow, 4, 5, "the file is newly written"),
+            "prior declaration without a body": (prefix + "    => x > 0\n", arrow, 4, 5,
+                                                 "the prior declaration had no body"),
+            "overloaded callable": (self.BASE + overload, arrow + overload, 4, 5,
+                                    "no single prior declaration of this callable"),
+            "replaced body": (self.BASE, arrow, 4, 5, None),
+        }
+        for name, (before, after, line, column, reason) in cases.items():
+            with self.subTest(name):
+                postcondition = self.diagnostic("Calor0202", "Postcondition must be a boolean expression, got int",
+                                                line, column, 8)
+                outcomes, records = habit.classify_source(before if isinstance(before, dict) else {FILE: before},
+                                                          {FILE: after}, [postcondition], FORMS, [ROOT])
+                record = next(r for r in records if r["form"] == "header =>")
+                if reason is None:
+                    self.assertIs(True, outcomes["header =>"], records)
+                else:
+                    self.assertEqual(NA, outcomes["header =>"], records)
+                    self.assertIn("no evidence of expression-body substitution: " + reason, record["reason"])
+
 class RunTests(ArchiveTestCase):
     WRONG = CONTROLS["csharp-parameter-order"]
     LATER = CONTROLS["csharp-later-parameter"]
@@ -556,6 +864,29 @@ class RunTests(ArchiveTestCase):
                 archive = self.wrong_archive()
                 mutate(archive, archive.journal[0]["src_tree_hash"])
                 self.assert_unknown(archive, "source snapshot or compiler envelope unavailable")
+
+    def test_var_repair_needs_the_recorded_compiler(self):
+        control = CONTROLS["csharp-typed-local-then-mutated"]
+        failed = FakeCompiler(compile=lambda files: "the repair compile failed: OSError")
+        cases = {
+            "no compiler": ({}, None, "no pinned compiler supplied"),
+            "manifest without its compiler": ({"compilerSha256": None, "compilerOptions": None}, RECORDED,
+                                              "the snapshot does not record its compiler"),
+            "different compiler": ({}, FakeCompiler(sha256="0" * 64),
+                                   "the supplied compiler is not the one that produced the snapshot"),
+            "unsupported options": ({"compilerOptions": ["--enforce-effects"]}, RECORDED,
+                                    "the snapshot's compile options are not supported"),
+            "failed compile": ({}, failed, "the repair compile failed: OSError"),
+        }
+        for name, (manifest, compiler, reason) in cases.items():
+            with self.subTest(name):
+                outcomes, records = self.control_archive(control, manifest=manifest).classify(compiler=compiler)
+                self.assertEqual(control["expected"] | {"var": NA}, outcomes, records)
+                self.assertIn("native var repair not verified: " + reason, [r["reason"] for r in records])
+        verified = FakeCompiler()
+        outcomes, records = self.control_archive(control).classify(compiler=verified)
+        self.assertIs(True, outcomes["var"], records)
+        self.assertEqual([REPAIR_OPTIONS], verified.options)
 
     def test_untrusted_rows_are_unknown(self):
         for row in ({"envelope_valid": False}, {"diagnostics_truncated": True}, {"build_diagnostics_truncated": True},
@@ -691,6 +1022,17 @@ class ReportTests(unittest.TestCase):
                                   "--thresholds", str(path)], capture_output=True, text=True, timeout=60)
         self.assertEqual(0, run.returncode, run.stderr)
         return json.loads(run.stdout)["arms"]["B"]
+
+    def test_missing_habit_compiler_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "registration.json"
+            path.write_text(json.dumps(self.registration(active=True)))
+            run = subprocess.run([sys.executable, str(BENCH / "eval-report.py"), str(self.REPORT / "epoch"),
+                                  "--thresholds", str(path), "--habit-compiler", str(Path(temp) / "missing.dll")],
+                                 capture_output=True, text=True, timeout=60)
+        self.assertEqual(1, run.returncode)
+        self.assertEqual("", run.stdout)
+        self.assertIn("invalid evaluation archive", run.stderr)
 
     def test_blocked_contract_reports_denominators_without_events(self):
         arm = self.report(self.registration(active=False))
