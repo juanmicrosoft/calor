@@ -13,7 +13,9 @@ iterationsToGreen == 1, which uses the held-out tests, not the visible exit.
 Calor0006 hits count iterations, not entries. Repeat rate is the fraction of
 runs hitting a code that hit it in at least two edited iterations; its mean
 uses the same hit-run denominator. Fix coverage is the share of observed
-compiler diagnostic entries with hasFix and with isSafeToApply. Missing inputs
+compiler diagnostic entries with hasFix and with isSafeToApply. A fix whose
+safety is null (v0.29 has no flag) counts in hasFix and safetyUnknown, never as
+unsafe; any unknown makes the safe share 'not available'. Missing inputs
 are 'not available'; the collector did not measure zero by omitting a field.
 
 Removed-form attempts are Write/Edit calls adding a section marker or Option/
@@ -135,7 +137,7 @@ def iteration_metrics(journal, language, mapping, schema, directory):
     for row in journal:
         first_observation.setdefault(row["src_tree_hash"], row)
     data["firstBuildPassed"] = bool(edited and edited[0]["exit"] == 0)
-    failures, hits, fixes = [], Counter(), Counter(total=0, hasFix=0, safe=0)
+    failures, hits, fixes = [], Counter(), Counter(total=0, hasFix=0, safe=0, safetyUnknown=0)
     unknown, complete_codes, complete_compiler = set(), version == "loop-telemetry/3", True
     calor_hits = 0
     for i, row in enumerate(edited, 1):
@@ -158,7 +160,12 @@ def iteration_metrics(journal, language, mapping, schema, directory):
         unknown.update(codes - mapping.keys())
         if enriched:
             for entry in compiler:
-                fixes.update(total=1, hasFix=int(entry["hasFix"]), safe=int(entry["isSafeToApply"]))
+                has_fix, safe = entry["hasFix"], entry["isSafeToApply"]
+                # v0.29 fixes carry no safety flag: null means unknown, never unsafe.
+                if (not isinstance(has_fix, bool) or not (safe is None or isinstance(safe, bool))
+                        or (safe is not False and not has_fix)):
+                    raise ValueError(f"{directory}: invalid hasFix/isSafeToApply {has_fix!r}/{safe!r}")
+                fixes.update(total=1, hasFix=int(has_fix), safe=int(safe is True), safetyUnknown=int(safe is None))
         if row["heldout_fail"] > 0:
             errors = {e["code"] for e in entries if e.get("severity") == "error"}
             classes = sorted({mapping.get(code, "unclassified") for code in errors})
@@ -227,7 +234,9 @@ def summarize(runs):
     coverage = NA
     if runs and NA not in fixes:
         total = sum(v["total"] for v in fixes)
-        coverage = {k: ratio(sum(v[k] for v in fixes), total) for k in ("hasFix", "safe")}
+        coverage = {k: ratio(sum(v[k] for v in fixes), total) for k in ("hasFix", "safe", "safetyUnknown")}
+        if coverage["safetyUnknown"]["numerator"]:
+            coverage["safe"] = NA
     unmapped = sorted({c for r in runs for c in r.get("unclassifiedCodes", [])})
     complete = bool(runs) and NA not in codes
     return {"validRuns": len(runs), "firstBuildPassRate": run_rate("firstBuildPassed"),

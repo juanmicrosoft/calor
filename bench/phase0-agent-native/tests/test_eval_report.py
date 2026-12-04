@@ -173,6 +173,28 @@ class ArchiveReportTests(unittest.TestCase):
             report, _ = self.report(epoch)
             self.assertEqual(NA, report["arms"]["B"]["summary"]["firstBuildPassRate"])
 
+    def test_v029_fix_without_safety_flag_is_unknown_not_unsafe(self):
+        with tempfile.TemporaryDirectory() as temp:
+            epoch = Path(temp) / "epoch"
+            shutil.copytree(FIXTURE / "epoch", epoch)
+            path = epoch / "Alpha/B/run-1/journal.jsonl"
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            rows[0]["diagnostics"][1]["isSafeToApply"] = None  # arm-A (v0.29) projection
+            path.write_text("\n".join(map(json.dumps, rows)))
+            report, _ = self.report(epoch)
+            coverage = report["arms"]["B"]["summary"]["fixCoverage"]
+            self.assertEqual({"numerator": 2, "denominator": 3, "share": 2/3}, coverage["hasFix"])
+            self.assertEqual({"numerator": 1, "denominator": 3, "share": 1/3}, coverage["safetyUnknown"])
+            self.assertEqual(NA, coverage["safe"])
+            run = report["arms"]["B"]["pairs"]["Alpha"]["runs"][0]
+            self.assertEqual({"total": 2, "hasFix": 2, "safe": 1, "safetyUnknown": 1}, run["fixEntries"])
+            for has_fix, safe in ((False, None), (False, True), (True, "true"), (True, 1), (1, False)):
+                rows[0]["diagnostics"][1].update(hasFix=has_fix, isSafeToApply=safe)
+                path.write_text("\n".join(map(json.dumps, rows)))
+                run = invoke(epoch)
+                self.assertEqual(1, run.returncode, (has_fix, safe))
+                self.assertIn("invalid hasFix/isSafeToApply", run.stderr)
+
     def test_return_to_starter_does_not_reuse_its_successful_build_log(self):
         with tempfile.TemporaryDirectory() as temp:
             epoch = Path(temp) / "epoch"
