@@ -238,16 +238,16 @@ class SubscriptionClientTests(unittest.TestCase):
         env.pop("CALOR_P0_RUN_PAIR", None)
         result = subprocess.run(
             ["bash", str(BENCH / "run-epoch.sh"), "--epoch", "fake-client-control",
-             "--arm-list", str(arms), "--pairs", "N1-003", "--runs", "2",
-             "--stage1-cost-guards", "--oauth-token-file", str(self.token)],
-            env=env, capture_output=True, text=True, timeout=300)
+             "--arm-list", str(arms), "--pairs", "N1-003 W3-003 W1-002 W2-003 W2-004",
+             "--runs", "2", "--stage1-cost-guards", "--oauth-token-file", str(self.token)],
+            env=env, capture_output=True, text=True, timeout=1800)
         self.assertEqual(result.returncode, 0, result.stderr)
         root = self.root / "epochs/fake-client-control"
         pins = json.loads((root / "pins.json").read_text())
         self.assertEqual(pins["billingAdmission"], isolation.billing_admission(VERSION))
         self.assertEqual(pins["modelPin"], isolation.STAGE1_MODEL)
-        self.assertEqual(json.loads((root / "cost-guard.json").read_text())["estimatedTotalUsd"], "8")
-        self.assertEqual(len(list(root.rglob("billing-check.json"))), 8)
+        self.assertEqual(json.loads((root / "cost-guard.json").read_text())["estimatedTotalUsd"], "40")
+        self.assertEqual(len(list(root.rglob("billing-check.json"))), 40)
         for report in root.rglob("billing-check.json"):
             self.assertEqual(json.loads(report.read_text())["rateLimitObservation"], "unobserved")
         for path in root.rglob("*"):

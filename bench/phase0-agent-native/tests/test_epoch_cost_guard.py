@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,8 @@ guard = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(guard)
 STAGE1 = ({"label": "A", "arm": "calor"}, {"label": "B-prime", "arm": "calor"},
           {"label": "B", "arm": "calor"}, {"label": "csharp", "arm": "csharp"})
+PAIRS = guard.STAGE1_PAIRS
+REGISTRATION = BENCH / "registrations" / "eval-0.30.json"
 
 
 class CostGuardTests(unittest.TestCase):
@@ -22,7 +25,7 @@ class CostGuardTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.state = self.root / "cost-guard.json"
 
-    def initialize(self, runs=10, pairs=("task",), entries=STAGE1):
+    def initialize(self, runs=10, pairs=PAIRS, entries=STAGE1):
         pins = self.root / "pins.json"
         pins.write_text(json.dumps({"armList": list(entries)}))
         guard.initialize(self.state, pins, runs, list(pairs))
@@ -67,11 +70,12 @@ class CostGuardTests(unittest.TestCase):
                 # Each plan owns separate output slots.
                 output = self.root / ("invalid-%d" % index)
                 output.mkdir()
-                (output / "result.json").write_text('{"pair":"task","run":1,"invalid":false}')
+                (output / "result.json").write_text(json.dumps(
+                    {"pair": PAIRS[0], "run": 1, "invalid": False}))
                 if report is not None:
                     (output / "agent.json").write_text(report)
                 with self.assertRaisesRegex(ValueError, "missing-or-invalid-cost-data"):
-                    guard.observe(self.state, output, "task", "A", 1)
+                    guard.observe(self.state, output, PAIRS[0], "A", 1)
                 state = self.read()
                 self.assertFalse(state["costComplete"])
                 self.assertIsNone(state["records"][0]["estimatedUsd"])
@@ -99,19 +103,66 @@ class CostGuardTests(unittest.TestCase):
         pins = self.root / "pins.json"
         pins.write_text(json.dumps({"armList": cases["csharp on calor"]}))
         result = subprocess.run([sys.executable, str(BENCH / "epoch-cost-guard.py"), "init",
-                                 str(self.state), str(pins), "10", "task"],
+                                 str(self.state), str(pins), "10", *PAIRS],
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 4)
         self.assertIn("Stage-1 cost guard STOP", result.stderr)
         self.assertFalse(self.state.exists())
         self.state = self.root / "reordered.json"
-        self.initialize(pairs=("task1", "task2"), entries=[csharp, b, prime, a])
+        self.initialize(entries=[csharp, b, prime, a])
         self.assertEqual([(cell["pair"], cell["label"]) for cell in self.read()["cells"]],
-                         [(pair, label) for pair in ("task1", "task2")
+                         [(pair, label) for pair in PAIRS
                           for label in ("csharp", "B", "B-prime", "A")])
 
+    def test_stage1_pairs_match_the_registration(self):
+        registered = json.loads(REGISTRATION.read_text())["design"]["pairs"]
+        self.assertEqual(len(guard.STAGE1_PAIRS), len(set(guard.STAGE1_PAIRS)))
+        self.assertEqual(list(guard.STAGE1_PAIRS), registered)
+        script = (BENCH / "run-epoch.sh").read_text()
+        required = re.search(r"\[([^\]]*)\]\s+as \$required", script)
+        self.assertIsNotNone(required)
+        self.assertEqual(re.findall(r'"([^"]+)"', required.group(1)), registered)
+        message = re.search(r"requires --pairs to select exactly ([^:]*):", script)
+        self.assertIsNotNone(message)
+        self.assertEqual(re.split(r", | and ", message.group(1)), registered)
+
+    def test_only_the_registered_stage1_pairs_initialize_a_plan(self):
+        cases = {
+            "missing": PAIRS[1:],
+            "extra": (*PAIRS, "N1-001-string-utils"),
+            "substituted": ("N1-001-string-utils", *PAIRS[1:]),
+            "duplicate": (*PAIRS, PAIRS[0]),
+            "duplicate replacing a pair": (PAIRS[0], PAIRS[0], *PAIRS[2:]),
+            "single unregistered pair": ("task",),
+        }
+        for name, pairs in cases.items():
+            with self.subTest(case=name):
+                self.state = self.root / ("rejected-%s.json" % name)
+                with self.assertRaisesRegex(ValueError, "distinct nonempty pairs|exactly the registered pairs"):
+                    self.initialize(pairs=pairs)
+                self.assertFalse(self.state.exists())
+        self.state = self.root / "empty.json"
+        with self.assertRaises(ValueError):
+            self.initialize(pairs=())
+        self.assertFalse(self.state.exists())
+        pins = self.root / "pins.json"
+        pins.write_text(json.dumps({"armList": list(STAGE1)}))
+        for name in ("missing", "substituted"):
+            with self.subTest(cli=name):
+                result = subprocess.run([sys.executable, str(BENCH / "epoch-cost-guard.py"), "init",
+                                         str(self.state), str(pins), "10", *cases[name]],
+                                        capture_output=True, text=True, timeout=60)
+                self.assertEqual(result.returncode, 4)
+                self.assertIn("Stage-1 cost guard STOP", result.stderr)
+                self.assertIn("exactly the registered pairs", result.stderr)
+                self.assertFalse(self.state.exists())
+        self.state = self.root / "reordered-pairs.json"
+        self.initialize(pairs=tuple(reversed(PAIRS)))
+        self.assertEqual([cell["pair"] for cell in self.read()["cells"][::len(STAGE1)]],
+                         list(reversed(PAIRS)))
+
     def test_projection_waits_for_exactly_two_runs_of_every_cell(self):
-        self.initialize(runs=10, pairs=tuple("task%d" % n for n in range(5)))
+        self.initialize(runs=10)
         for _ in range(39):
             self.observe(4.01)
             self.assertIsNone(self.read()["projectionUsd"])
@@ -121,7 +172,7 @@ class CostGuardTests(unittest.TestCase):
         self.assertEqual(len(self.read()["records"]), 40)
 
     def test_projection_at_800_continues_and_is_not_recomputed(self):
-        self.initialize(runs=10, pairs=tuple("task%d" % n for n in range(5)))
+        self.initialize(runs=10)
         for _ in range(40):
             self.observe(4)
         self.assertEqual(self.read()["projectionUsd"], "800")
@@ -130,23 +181,28 @@ class CostGuardTests(unittest.TestCase):
         self.assertFalse(self.read()["stopped"])
 
     def test_90_percent_stops_only_while_cells_remain(self):
-        # Four registered cells: 36 slots of $20 reach $720 with 4 slots left at
-        # 10 runs and none left at 9 runs.
-        for runs in (10, 9):
-            with self.subTest(runs=runs):
-                self.root = Path(self.temp.name) / str(runs)
+        # Twenty registered cells at three runs give 60 slots. After free $0 slots,
+        # 36 slots of $20 reach $720 with 10 slots left (14 free) or none (24 free).
+        # The two-run projection stays under $800 (780 and 480).
+        for free in (14, 24):
+            with self.subTest(free=free):
+                self.root = Path(self.temp.name) / str(free)
                 self.root.mkdir()
                 self.state = self.root / "cost-guard.json"
-                self.initialize(runs=runs)
-                for _ in range(35):
-                    self.observe(20)
-                if runs == 10:
+                self.initialize(runs=3)
+                costs = [0] * free + [20] * 36
+                for cost in costs[:-1]:
+                    self.observe(cost)
+                if free == 14:
                     with self.assertRaisesRegex(ValueError, "estimated-total-reached-90-percent"):
-                        self.observe(20)
+                        self.observe(costs[-1])
                 else:
-                    self.observe(20)
-                self.assertEqual(self.read()["estimatedTotalUsd"], "720")
-                self.assertEqual(self.read()["stopped"], runs == 10)
+                    self.observe(costs[-1])
+                state = self.read()
+                self.assertEqual(state["estimatedTotalUsd"], "720")
+                self.assertEqual(state["projectionUsd"], "780" if free == 14 else "480")
+                self.assertEqual(len(state["records"]), len(costs))
+                self.assertEqual(state["stopped"], free == 14)
 
     def test_invalid_slots_and_discarded_attempts_cannot_advance(self):
         for option, expected in (({"invalid": True}, "invalid-or-unattested-run"),
@@ -169,7 +225,7 @@ class CostGuardTests(unittest.TestCase):
                 self.root.mkdir()
                 self.state = self.root / "cost-guard.json"
                 self.initialize()
-                for _ in range(len(STAGE1) * 2 - 1):
+                for _ in range(len(self.read()["cells"]) * 2 - 1):
                     self.observe(1)
                 with self.assertRaises(ValueError):
                     self.observe(1, **option)

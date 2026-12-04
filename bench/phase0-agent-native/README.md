@@ -580,6 +580,23 @@ remapped label exits 2 before the epoch directory exists. `epoch-cost-guard.py
 init` repeats the same check and stops with exit 4. `B'` and duplicate labels
 already fail the general `--arm-list` validator.
 
+`--pairs` must select exactly the five registered pairs in `design.pairs` of
+`registrations/eval-0.30.json`: `N1-003-csv-row`, `W3-003-kv-journal`,
+`W1-002-usage-billing`, `W2-003-window-stats` and `W2-004-interval-clip`.
+Omitting `--pairs` selects every pair directory and is refused. A missing,
+extra, substituted or duplicated pair also exits 2 before the epoch directory
+exists, naming each problem. `epoch-cost-guard.py init` repeats this check and
+stops with exit 4. In the Stage-1 environment above, the guarded command is:
+
+```bash
+CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh \
+  --epoch eval-030-stage1 --arm-list ARMS.json --runs 10 --stage1-cost-guards \
+  --pairs "N1-003 W3-003 W1-002 W2-003 W2-004" \
+  --oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"
+```
+
+Unguarded epochs, including null preflights, keep any `--pairs` selection.
+
 Non-null guarded runs require `CLAUDE_MODEL=claude-opus-5-5` and
 `--oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"`.
 Missing prerequisites exit 3. This route relies on the maintainer's **Max
