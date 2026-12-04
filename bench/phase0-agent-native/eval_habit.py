@@ -90,11 +90,17 @@ Limitations (each named with the direction it can bias a count):
   ``let int y``), an assignment (including ``op=`` and ``<<=``/``>>=``) or
   ``++``/``--`` embedded after a keyword, ``foreach``/``if`` header or ``set``
   head, an assignment inside parentheses (``while ((y = y - 1) > 0)``,
-  ``F(y = 3)``), and a C# ``for (...)`` header (see ``_unmodeled_mutation``).
-  Such a statement can host a real var or set habit, so leaving it unknown can
-  undercount. An ``=`` inside braces or brackets (object initializers,
-  ``with`` expressions, attribute arguments) and callable default values stay
-  native.
+  ``F(y = 3)``), an assignment or ``;`` inside a one-line C# block brace
+  (``if (x > 0) { y = 1; }``, ``do { y -= 1; } while (y > 0);``,
+  ``xs.ForEach(v => { total += v; })``), a declaration in an ``out``, ``ref``
+  or ``in`` argument (``int.TryParse(s, out int n)``, ``out var n``), a C#
+  ``using`` declaration (``using var r = ...``), and a C# ``for (...)``
+  header (see ``_unmodeled_mutation``). Such a statement can host a real var
+  or set habit, so leaving it unknown can undercount. An ``=`` inside a brace
+  opened by ``new`` or ``with`` (object and anonymous-object initializers,
+  ``with`` expressions) or inside brackets (attribute arguments), callable
+  default values, native ``out n``/``out _`` arguments and type patterns
+  (``o is int n``) stay native.
 - A header arrow without evidence of a replaced body is ambiguous: unknown
   when it carries the postcondition error or is possibly masked. This covers
   interface members, abstract/extern/partial declarations, newly written
@@ -212,6 +218,15 @@ SHIFT_ASSIGNMENT = re.compile(r"(?:<<|>>)=(?![=>])")
 # `++` as two operand-less pluses, so outside strings and comments either one
 # is a C# increment or decrement.
 UPDATE_OPERATOR = re.compile(r"\+\+|--")
+# A `{` after `new [Type][(...)]`, `new[]` or `with` opens a native initializer.
+INITIALIZER_HEAD = re.compile(r"(?<![\w.@])(?:new(?:\s+" + TYPE + r"|\s*\[[,\s]*\])?|with)\s*$")
+# Call arguments take an expression after `out`, `ref` or `in`, so a C#
+# declaration there (`out int n`, `out var n`, `ref int n`) is never native;
+# native code declares the local first and passes `out n`.
+DECLARATION_ARGUMENT = re.compile(r"(?<![\w.@])(?:out|ref|in)\s+" + TYPE + r"\s+" + IDENT + r"\s*[,)]")
+# Native `using` binds `name = r` or `T:name = r`; `using var r = ...` and
+# `using Stream r = ...` are C# using declarations.
+USING_DECLARATION = re.compile(r"^using\s+" + TYPE + r"\s+" + IDENT + r"\s*(?:=|;|$)")
 # Native statements whose first top-level `=` is their own initializer.
 INITIALIZED_HEADS = frozenset({"let", "var", "using", "fixed"})
 # Parser.ParseStatement accepts an identifier-, `@`-, `this`-, `base`- or
@@ -778,21 +793,53 @@ def _assignments(text):
     return len(ASSIGNMENT_SHAPED.findall(text)) + len(SHIFT_ASSIGNMENT.findall(text))
 
 
-def _parenthesised_assignment(text):
-    """``text`` nests an assignment only in parentheses (`while ((line = r.ReadLine()) != null)`, `F(y += 1)`).
+def _initializer_brace(text, k):
+    """The `{` at ``k`` opens an object, anonymous-object or collection initializer (`new C(a) { X = 1 }`,
+    `new { X = 1 }`, `new() { X = 1 }`) or a with-expression (`p with { X = 2 }`)."""
+    j = k
+    while j and text[j - 1].isspace():
+        j -= 1
+    if j and text[j - 1] == ")":
+        depth = 0
+        while j:
+            j -= 1
+            if text[j] == ")":
+                depth += 1
+            elif text[j] == "(":
+                depth -= 1
+                if not depth:
+                    break
+        if depth:
+            return False
+    return bool(INITIALIZER_HEAD.search(text, 0, j))
+
+
+def _nested_mutation(text, callable_):
+    """``text`` hides a C# assignment or statement inside brackets.
+
+    That is an assignment (`=`, `op=`, `<<=`, `>>=`) or a `;` in a C# block
+    brace (`if (x > 0) { y = 1; }`, `try { y -= 1; }`, `v => { total += v;
+    }`), or, outside a callable header, an assignment nested only in
+    parentheses (`while ((line = r.ReadLine()) != null)`, `F(y += 1)`).
 
     Native `=` inside brackets belongs to an object or anonymous-object
-    initializer, a with-expression or an attribute's named argument, which sit
-    in braces or square brackets; named call arguments use `:`.
+    initializer or a with-expression, whose braces follow `new` or `with`, or
+    to an attribute's named argument in square brackets; named call arguments
+    use `:`. Native collection initializers and property patterns use `,`.
     """
-    stack, parenthesised = [], []
-    for ch in text:
-        if ch in "([{":
+    stack, block, parenthesised = [], [], []
+    for k, ch in enumerate(text):
+        if ch == "{":
+            stack.append("{" if _initializer_brace(text, k) else "block")
+        elif ch in "([":
             stack.append(ch)
         elif ch in ")]}" and stack:
             stack.pop()
-        parenthesised.append(bool(stack) and "[" not in stack and "{" not in stack)
-    return any(parenthesised[match.start()]
+        block.append("block" in stack)
+        parenthesised.append(not callable_ and bool(stack) and set(stack) == {"("})
+    if any(block[k] for k, ch in enumerate(text) if ch == ";"):
+        return True
+    return any(block[match.start()] or parenthesised[match.start()]
                for pattern in (ASSIGNMENT_SHAPED, SHIFT_ASSIGNMENT) for match in pattern.finditer(text))
 
 
@@ -807,7 +854,14 @@ def _unmodeled_mutation(model, index):
     - a C# increment or decrement other than a set site's own (`if (x > 0)
       y++;`, `set y++`, `F(y--)`);
     - an assignment nested only in parentheses (`while ((line = r.ReadLine())
-      != null)`);
+      != null)`), outside a callable header;
+    - an assignment (including `op=` and `<<=`/`>>=`) or a `;` inside a brace
+      not opened by `new` or `with`: a one-line C# block (`if (x > 0) { y = 1;
+      }`, `do { y -= 1; } while (y > 0);`, `v => { total += v; }`);
+    - a declaration in an `out`, `ref` or `in` argument (`out int n`, `out var
+      n`, `ref int n`); native `out n` and `out _` stay modeled;
+    - a C# `using` declaration (`using var r = ...`); native `using r = ...`
+      and `using T:r = ...` stay modeled;
     - a C# `for (...)` header;
     - a keyword statement with a stray top-level assignment, including `op=`
       and `<<=`/`>>=` (`set y = 5`, `if (c) y += 1;`, beyond a native
@@ -831,10 +885,12 @@ def _unmodeled_mutation(model, index):
         return True
     if head in ("var", "let") and not BINDING.match(text):
         return True
+    if head == "using" and USING_DECLARATION.match(text):
+        return True
     anchored = "set" in covered and bool(POSTFIX.match(text) or PREFIX.match(text))
     if len(UPDATE_OPERATOR.findall(text)) > anchored:
         return True
-    if not st["callable"] and _parenthesised_assignment(text):
+    if _nested_mutation(text, st["callable"]) or DECLARATION_ARGUMENT.search(text):
         return True
     if head == "for":
         return not FOR.match(text)

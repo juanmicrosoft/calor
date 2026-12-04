@@ -2812,6 +2812,1323 @@
           "length": 0
         }
       ]
+    },
+    {
+      "id": "if-block-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    if (x > 0) { y = 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 18,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 20,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 5,
+          "column": 22,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 23,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 25,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "if-block-compound-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    if (x > 0) { y += 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Equals",
+          "line": 5,
+          "column": 21,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 18,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 21,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 5,
+          "column": 23,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 24,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 26,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "while-block-compound-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    while (y > 0) { y -= 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 5,
+          "column": 19,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '-' but found Equals",
+          "line": 5,
+          "column": 24,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 21,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 24,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 5,
+          "column": 26,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 27,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 29,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "else-block-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    if x > 0\n      set y 1\n    else { y = 2; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 7,
+          "column": 10,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 7,
+          "column": 12,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 7,
+          "column": 14,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 7,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 7,
+          "column": 17,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 7,
+          "column": 19,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "do-block-compound-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    do { y -= 1; } while (y > 0);\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Legacy loop headers and statement IDs are removed; use 'do followed by an indented body and a trailing while condition'.",
+          "line": 5,
+          "column": 5,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseBrace but found Semicolon",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 18,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 33,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected While but found Return",
+          "line": 6,
+          "column": 5,
+          "length": 6
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected expression but found Return",
+          "line": 6,
+          "column": 5,
+          "length": 6
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 6,
+          "column": 12,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "lambda-block-compound-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int[]:xs, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int[]:xs, int:x) → int\n    !\n    var int:total = 0\n    xs.ForEach(v => { total += v; })\n    return total\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found FatArrow",
+          "line": 5,
+          "column": 18,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found FatArrow",
+          "line": 5,
+          "column": 18,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 5,
+          "column": 21,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Equals",
+          "line": 5,
+          "column": 30,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 23,
+          "length": 7
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 30,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 32,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 33,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 35,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 5,
+          "column": 36,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "csharp-local-then-block-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    int y = x\n    if (x > 0) { y = 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 5,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 9,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 4,
+          "column": 11,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 13,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 18,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 20,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 5,
+          "column": 22,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 23,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 25,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "out-typed-declaration-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    int.TryParse(s, out int n)\n    return n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Identifier",
+          "line": 4,
+          "column": 29,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 29,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 4,
+          "column": 30,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "out-var-declaration-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    int.TryParse(s, out var n)\n    return n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected call argument but found Var",
+          "line": 4,
+          "column": 25,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Var",
+          "line": 4,
+          "column": 25,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 4,
+          "column": 25,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 4,
+          "column": 30,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "ref-typed-declaration-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    var int:n = 0\n    G(ref int n)\n    return n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Identifier",
+          "line": 5,
+          "column": 15,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 15,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "out-var-discard-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    int.TryParse(s, out var _)\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected call argument but found Var",
+          "line": 4,
+          "column": 25,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Var",
+          "line": 4,
+          "column": 25,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An inferred binding requires '= expression'.",
+          "line": 4,
+          "column": 25,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 4,
+          "column": 30,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "let-out-declaration-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    let bool:ok = int.TryParse(s, out int n)\n    return n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Identifier",
+          "line": 4,
+          "column": 43,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 43,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 4,
+          "column": 44,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "if-out-declaration-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    if int.TryParse(s, out int n)\n      return n\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Identifier",
+          "line": 4,
+          "column": 32,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 32,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 4,
+          "column": 33,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "case-block-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    match x\n      case 1: { y = 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Colon",
+          "line": 6,
+          "column": 13,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 6,
+          "column": 15,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 6,
+          "column": 17,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 6,
+          "column": 19,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 6,
+          "column": 21,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 6,
+          "column": 22,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 6,
+          "column": 24,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "try-block-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    var int:y = x\n    try { y = 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Legacy loop headers and statement IDs are removed; use 'try with catch and/or finally clauses'.",
+          "line": 5,
+          "column": 5,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseBrace but found Semicolon",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 18,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A try statement requires a catch or finally clause.",
+          "line": 5,
+          "column": 5,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "lock-block-assignment",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (object:o, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (object:o, int:x) → int\n    !\n    var int:y = x\n    lock (o) { y = 1; }\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseBrace but found Equals",
+          "line": 5,
+          "column": 18,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 5,
+          "column": 18,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found IntLiteral",
+          "line": 5,
+          "column": 20,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 21,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 23,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "block-local-declaration",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    if (x > 0) { int z; }\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found OpenBrace",
+          "line": 4,
+          "column": 16,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 18,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 22,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 4,
+          "column": 23,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 4,
+          "column": 25,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "lambda-block-statement",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int[]:xs, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int[]:xs, int:x) → int\n    !\n    var int:total = 0\n    set total xs.Sum((v) => { return v; })\n    return total\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected expression but found Return",
+          "line": 5,
+          "column": 31,
+          "length": 6
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseBrace but found Identifier",
+          "line": 5,
+          "column": 38,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected CloseParen but found Identifier",
+          "line": 5,
+          "column": 38,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 38,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Semicolon",
+          "line": 5,
+          "column": 39,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseBrace",
+          "line": 5,
+          "column": 41,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found CloseParen",
+          "line": 5,
+          "column": 42,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "csharp-using-declaration",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    using var r = new System.IO.MemoryStream()\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": false,
+        "set": "not available",
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected expression but found Var",
+          "line": 4,
+          "column": 11,
+          "length": 3
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 4,
+          "column": 15,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found Equals",
+          "line": 4,
+          "column": 17,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "native-out-argument",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    var int:n = 0\n    int.TryParse(s, out n)\n    return n\n  func G (int:y) → int\n    !\n    return y +\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Dedent",
+          "line": 10,
+          "column": 3,
+          "length": 0
+        }
+      ]
+    },
+    {
+      "id": "native-out-discard",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (string:s, int:x) → int\n    !\n    int.TryParse(s, out _)\n    return x\n  func G (int:y) → int\n    !\n    return y +\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Dedent",
+          "line": 9,
+          "column": 3,
+          "length": 0
+        }
+      ]
+    },
+    {
+      "id": "native-type-pattern-binding",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (object:o, int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (object:o, int:x) → int\n    !\n    if o is int n\n      return n\n    return x\n  func G (int:y) → int\n    !\n    return y +\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Dedent",
+          "line": 10,
+          "column": 3,
+          "length": 0
+        }
+      ]
+    },
+    {
+      "id": "native-object-initializer",
+      "draftForm": null,
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let System.Text.StringBuilder:b = new System.Text.StringBuilder() { Capacity = 4 }\n    return x\n  func G (int:y) → int\n    !\n    return y +\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Dedent",
+          "line": 9,
+          "column": 3,
+          "length": 0
+        }
+      ]
     }
   ]
 }

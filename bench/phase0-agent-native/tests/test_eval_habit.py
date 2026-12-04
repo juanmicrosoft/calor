@@ -185,7 +185,7 @@ def classify_control(control, repair=recorded_repair):
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(72, len(CONTROLS))
+        self.assertEqual(95, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
@@ -277,6 +277,44 @@ class ControlTests(ArchiveTestCase):
         # A native verbatim binding stays modeled, so an unrelated parser error leaves it a measured negative.
         self.assertEqual(dict.fromkeys(FORMS, False),
                          CONTROLS["verbatim-binding-with-unrelated-parser-error"]["expected"])
+
+    def test_third_activation_review_probes(self):
+        """Pre-activation probes of 332f6541d, whose classifier settled every var and set outcome below as False."""
+        MASKED = "masked by an earlier compiler phase"
+        both = {"var": NA, "set": NA}
+        cases = {
+            # MEDIUM: an assignment or C# statement inside a one-line C# block brace.
+            "if-block-assignment": both, "if-block-compound-assignment": both,
+            "while-block-compound-assignment": both, "else-block-assignment": both,
+            "do-block-compound-assignment": both, "lambda-block-compound-assignment": both,
+            "csharp-local-then-block-assignment": both,
+            # MEDIUM: a C# declaration in an out argument.
+            "out-typed-declaration-argument": both, "out-var-declaration-argument": both,
+            # Siblings: ref and discard declarations, declarations behind let/if, other C# blocks and `using var`.
+            "ref-typed-declaration-argument": both, "out-var-discard-argument": both,
+            "let-out-declaration-argument": both, "if-out-declaration-argument": both,
+            "case-block-assignment": both, "try-block-assignment": both, "lock-block-assignment": both,
+            "block-local-declaration": both, "lambda-block-statement": both, "csharp-using-declaration": both,
+        }
+        for name, outcomes in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False) | outcomes, control["expected"])
+                self.assertTrue(all(d["code"] == "Calor0100" for d in control["diagnostics"]))
+                _, records = classify_control(control)
+                # The C# local was already an ambiguous var site at 332f6541d; only its block assignment was hidden.
+                changed = ("set",) if name == "csharp-local-then-block-assignment" else ("var", "set")
+                for form in changed:
+                    self.assertIn(MASKED, next(r for r in records if r["form"] == form)["reason"])
+        # Native out arguments, discards, type patterns and object initializers stay modeled: with an unrelated
+        # parser error in G they remain measured negatives.
+        for name in ("native-out-argument", "native-out-discard", "native-type-pattern-binding",
+                     "native-object-initializer"):
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertEqual(dict.fromkeys(FORMS, False), control["expected"])
+                self.assertEqual(["Calor0100"], [d["code"] for d in control["diagnostics"]])
+                self.assertIn("func G", control["after"])
 
     def test_known_reporter_failures(self):
         cases = {
@@ -564,10 +602,15 @@ class LexicalTests(unittest.TestCase):
         # Native statements and C# forms a var, set or each site already models.
         modeled = ["var int:@base = x", "set @base @base + 1", "set y y - -1", "set y y + 1",
                   "let P:p = new P() { X = 1 }", "let P:q = p with { X = 2 }", "System.Console.WriteLine(x)",
-                  "foreach (var v in xs)", "int k = 3", "k = k + 1"]
+                  "foreach (var v in xs)", "int k = 3", "k = k + 1", "int.TryParse(s, out n)",
+                  "int.TryParse(s, out _)", "let Q:a = new { X = 1 }", "let int[]:b = new[] { 1, 2 }",
+                  "if o is int n", "using r = F()"]
         hidden = ["var int y = x", "let int y", "if (x > 0) y++;", "while (y > 0) y--;", "set y++",
                   "while ((y = y - 1) > 0)", "F(y = 3)", "if (y > 0) y >>= 1;", "if (c) y += 1;",
-                  "foreach (var v in xs) total += v;", "int k = x++;", "k = j = 0", "return y--"]
+                  "foreach (var v in xs) total += v;", "int k = x++;", "k = j = 0", "return y--",
+                  "if (x > 0) { y = 1; }", "do { y -= 1; } while (y > 0);", "xs.ForEach(v => { total += v; })",
+                  "if (x > 0) { int z; }", "int.TryParse(s, out int m)", "int.TryParse(s, out var p)",
+                  "G(ref int q)", "using var w = F()"]
         text = "module M\n  func F (int:x) → int\n    !\n" + "".join(f"    {s}\n" for s in modeled + hidden)
         model = habit.analyze(text)
         unmodeled = {text[st["start"]:st["end"]].strip(): habit._unmodeled_mutation(model, k)
