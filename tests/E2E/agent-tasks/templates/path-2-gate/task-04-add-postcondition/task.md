@@ -5,8 +5,8 @@
 The function `ClampScore` in `setup/Score.calr` should never return a
 value greater than the `max` parameter. Add a postcondition expressing
 this property. The function body already enforces the invariant; the
-task is to make the contract explicit so the compiler can verify it
-(per Calor's `§S` postcondition syntax).
+task is to make the contract explicit. Use `calor://primer` or `calor_help`
+for current parameter refinements and postconditions.
 
 Also add a precondition that `max` is non-negative, since negative
 caps are nonsensical.
@@ -20,9 +20,10 @@ compiles by leaving it untouched.
 
 ## Acceptance
 
-- `ClampScore` declares `§Q (>= max 0)` and `§S (<= result max)`.
-- `ClampLowerBound` declares `§S (>= result 0)`.
-- `BoundsCheck` is unchanged.
+`ClampScore` must require `max >= 0` and guarantee `result <= max`.
+`ClampLowerBound` must guarantee `result >= 0`. Leave `Bounds.calr`
+unchanged. The check compares the native predicates and exercises both
+functions and their cross-file caller, including negative inputs.
 
 ## Why this stresses the ID system
 

@@ -142,8 +142,6 @@ public sealed class WebsiteFeatureSupportParityTests
             "CLR name qualification, not a converter level"),
         ("syntax-reference/current-language.mdx", "full accessor bodies",
             "accessor bodies rather than shorthand, not a converter level"),
-        ("syntax-reference/current-language.mdx", "fully qualified IEnumerable",
-            "CLR name qualification, not a converter level"),
         ("syntax-reference/current-language.mdx", "Converter preservation of an unsupported event shape",
             "preservation of an individual event shape, not a whole-feature level"),
         ("syntax-reference/current-language.mdx", "module PartialTypes\n  class Counter partial",

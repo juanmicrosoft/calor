@@ -2,17 +2,15 @@
 """Unchanged paired benchmark inputs; disposable independent compiler controls."""
 
 import importlib.util
-import hashlib
-from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
-import tarfile
 import time
 from threading import Lock
 import unittest
@@ -20,9 +18,6 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CALOR_COMPILER_ROOT", str(HERE.parents[2]))).resolve()
-OLD = "d82f3ae95175ecd09581c6922701706be72b0ca9"
-INTERIM_NATIVE_COMMIT = "260f086936198c112b1cf0f4d4b053771809513a"
-INTERIM_NATIVE_AUTHORING = False
 
 
 def load(name, path):
@@ -33,6 +28,7 @@ def load(name, path):
 
 
 ADMISSION = load("benchmark_admission", HERE / "test-carrier-pattern-verifiers.py")
+ARCHIVE = load("benchmark_history", HERE / "test-logic-old-release.py")
 PROCESS = ADMISSION.PROCESS
 TASKS = {
     "contract-pre": ("Contract.cs", "Sqrt"),
@@ -85,12 +81,9 @@ REJECTIONS = (
     "Wrong native benchmark ambiguous cross-module function identity.",
     "Wrong native benchmark effect declaration:", "Wrong native benchmark pure helper:",
 )
-NATIVE_BLOCKERS = (
-    "Native benchmark literal-ID prerequisite refused: selected DeclarationIdentityStore.Sync requires canonical identities and rejects proven original m001/f001-style IDs. This is not a behavior rejection.",
-    "Native benchmark variable identity prerequisite refused:",
-    "Native benchmark signature prerequisite refused:",
-    "Native benchmark identity anchor prerequisite refused:",
-)
+MISSING_VARIABLE_ID = "Native benchmark variable identity prerequisite refused: the unchanged archived binding has no v001 identity to preserve."
+MISSING_SIDECAR = "Native benchmark identity prerequisite missing: original persisted sidecar."
+MISSING_NONE = "Native benchmark signature prerequisite refused: original f002 requires Calor.Runtime.Option<int>/None, not Nullable<int>;"
 
 
 def method_span(text, name):
@@ -209,34 +202,29 @@ def source(task, equivalent=False):
     return files
 
 
-def native_source(task):
-    category = task.split("-")[0]
-    fixture = f"refactor-{'signature' if category == 'sig' else category}-calor"
-    base = HERE / "fixtures" / fixture
-    return {str(path.relative_to(base)): path.read_text(encoding="utf-8") for path in base.rglob("*.calr")}
+NATIVE_EXTRACTED = {"extract-simple": ("f005", "SumOfSquares", ["int", "int"], "int"),
+                    "extract-contracts": ("f006", "ValidateIndex", ["int", "int"], "bool"),
+                    "extract-effects": ("f007", "ComputeSum", ["int", "int"], "int"),
+                    "extract-nested": ("f008", "Square", ["int"], "int")}
 
 
-def native_sidecar(task, files, deadline=None):
-    category = task.split("-")[0]
-    fixture = f"refactor-{'signature' if category == 'sig' else category}-calor"
-    declarations = []
-    for file in sorted(files):
-        original = PROCESS.run(["git", "show", f"{OLD}:tests/E2E/agent-tasks/fixtures/{fixture}/{file}"],
-                               ROOT, min(time.monotonic() + 30, deadline if deadline is not None else float("inf")))
-        module = re.search(r"(?m)^§M\{([^:}]+):([^}]+)\}", original)
-        if not module:
-            raise AssertionError("Missing authoritative archived module identity")
-        module_id, container = module.groups()
-        declarations.append(dict(Id=module_id, File=file, Container="", Kind=0, Name=container, Signature=""))
-        original_headers = re.findall(r"(?m)^  §F\{(f\d+):([^:}]+):pub\} \(([^)]*)\) -> ([^\n\r]+)", original)
-        if not original_headers:
-            raise AssertionError("Empty original native declaration lineage")
-        for identity, name, parameters, output in original_headers:
-            signature = json.dumps(dict(arity=0, parameters=[
-                dict(type=parameter.strip().split(":")[0], modifier="None")
-                for parameter in parameters.split(",") if parameter.strip()], output=output), separators=(",", ":"))
-            declarations.append(dict(Id=identity, File=file, Container=container, Kind=1, Name=name, Signature=signature))
-    return json.dumps(dict(Version=1, Files=sorted(files), Declarations=declarations), indent=2)
+def native_sidecar(task, files, deadline, *, archived=False):
+    """Only for disposable verifier controls, never for a starting task fixture."""
+    doc = ARCHIVE.benchmark_lineage(PROCESS, task, files, deadline)
+    if not archived and task.startswith("move-"):
+        name = "SafeDivide" if task == "move-contracts" else "Abs"
+        moved = [row for row in doc["Declarations"] if row["Kind"] == 1 and row["Name"] == name]
+        if len(moved) != 1 or (moved[0]["File"], moved[0]["Container"]) != ("src/Math.calr", "MathModule"):
+            raise AssertionError(f"Ambiguous original ownership for {name}")
+        moved[0].update(File="src/Utils.calr", Container="UtilsModule")
+    if not archived and task in NATIVE_EXTRACTED:
+        owner, = [row for row in doc["Declarations"] if row["Kind"] == 0]
+        identity, name, parameters, output = NATIVE_EXTRACTED[task]
+        signature = json.dumps(dict(arity=0, parameters=[dict(type=p, modifier="None") for p in parameters],
+                                    output=output), separators=(",", ":"))
+        doc["Declarations"].append(dict(Id=identity, File=owner["File"], Container=owner["Name"], Kind=1,
+                                        Name=name, Signature=signature))
+    return json.dumps(doc, indent=2)
 
 
 def current_native_source(task, *, equivalent=False):
@@ -313,7 +301,8 @@ def current_native_source(task, *, equivalent=False):
         if task == "sig-addparam":
             declarations["Greet"][0:3] = ["string:greeting, string:name", "string", "greeting + name"]
         elif task == "sig-return":
-            declarations["TryParse"][1:3] = ["Option<int>", "§NN"]
+            # The original requirement is an Option<int> None result; native Calor has no Option/None forms.
+            declarations["TryParse"][1:3] = ["Option<int>", "None"]
         else:
             declarations["CreateRange"][0] = "int:step, int:start, int:end"
             declarations["CountSteps"][2] = "CreateRange(1, 0, max)"
@@ -324,7 +313,7 @@ def current_native_source(task, *, equivalent=False):
         add("Distance", "int:x, int:y", "int", "Abs(x * x + y * y)", post=["result >= 0"])
 
     def emit(module, members):
-        output = [f"module {module}" + ("" if INTERIM_NATIVE_AUTHORING else f" {module}")]
+        output = [f"module {module} {module}"]
         for name, (parameters, result, expression, pre, post, effects, statements) in members.items():
             def condition(source):
                 comparison = re.fullmatch(r"(\w+) (>=|<=|>|<) (-?\w+)", source)
@@ -332,9 +321,17 @@ def current_native_source(task, *, equivalent=False):
                     left, operator, right = comparison.groups()
                     return f"{right} " + {">=": "<=", "<=": ">=", ">": "<", "<": ">"}[operator] + f" {left}"
                 return source
-            output.append(f"  func {name} ({parameters}) → {result}")
-            output += [f"    ! {effects}"] if effects else []
-            output += [f"    requires {condition(predicate)}" for predicate in pre]
+            # Each precondition refines the last parameter it mentions; # names the refined value.
+            names = [parameter.split(":")[1] for parameter in parameters.split(", ")]
+            refinements = {}
+            for predicate in pre:
+                owner = [parameter for parameter in names if re.search(rf"\b{parameter}\b", predicate)][-1]
+                refinements.setdefault(owner, []).append(re.sub(rf"\b{owner}\b", "#", condition(predicate)))
+            header = ", ".join(parameter + (f" | ({' && '.join(refinements[parameter.split(':')[1]])})"
+                                            if parameter.split(":")[1] in refinements else "")
+                               for parameter in parameters.split(", "))
+            output.append(f"  func {name} ({header}) → {result}")
+            output.append(f"    ! {effects}" if effects else "    !")
             output += [f"    => {condition(predicate)}" for predicate in post]
             if equivalent and task == "contract-effect" and name == "PrintValue":
                 statements = ["let int:printed = x + 0", "Console.WriteLine(printed)"]
@@ -353,72 +350,11 @@ def current_native_source(task, *, equivalent=False):
     return {filename: emit(module, declarations)}
 
 
-def current_native_sidecar(task, files, deadline=None):
-    category = task.split("-")[0]
-    originals = native_source(task)
-    document = json.loads(native_sidecar(task, originals, deadline))
-    if category == "move":
-        name = "SafeDivide" if task == "move-contracts" else "Abs"
-        moved = [entry for entry in document["Declarations"] if entry["Kind"] == 1 and entry["Name"] == name]
-        if len(moved) != 1 or moved[0]["File"] != "src/Math.calr" or moved[0]["Container"] != "MathModule":
-            raise AssertionError("Ambiguous archived move lineage")
-        moved[0].update(File="src/Utils.calr", Container="UtilsModule")
-    extra = {"extract-simple": ("SumOfSquares", "f005"), "extract-contracts": ("ValidateIndex", "f006"),
-             "extract-effects": ("ComputeSum", "f007"), "extract-nested": ("Square", "f008")}.get(task)
-    if extra:
-        name, identity = extra
-        filename = next(iter(files))
-        module = re.search(r"^module (\w+)", files[filename]).group(1)
-        parameters, result = re.search(rf"  func {name} \(([^)]*)\) → ([^\n]+)", files[filename]).groups()
-        signature = json.dumps(dict(arity=0, parameters=[
-            dict(type=parameter.strip().split(":")[0], modifier="None") for parameter in parameters.split(",")],
-            output=result), separators=(",", ":"))
-        document["Declarations"].append(dict(Id=identity, File=filename, Container=module, Kind=1,
-                                             Name=name, Signature=signature))
-    return json.dumps(document, indent=2)
-
-
-@contextmanager
-def source_built_native(source_commit, deadline=None):
-    outer_deadline = deadline
-    deadline = min(deadline if deadline is not None else float("inf"), time.monotonic() + 600)
-    with tempfile.TemporaryDirectory(prefix="benchmark-native-current-") as temporary:
-        directory = Path(temporary)
-        archive, selected = directory / "source.tar", directory / "source"
-        selected.mkdir()
-        PROCESS.run(["git", "archive", "--format=tar", f"--output={archive}", source_commit], ROOT, deadline)
-        with tarfile.open(archive) as source:
-            source.extractall(selected, filter="data")
-        for relative in ("src/Calor.Compiler/z3", "src/Calor.Compiler/runtimes"):
-            shutil.copytree(ROOT / relative, selected / relative, dirs_exist_ok=True)
-        print(PROCESS.run([sys.executable, "scripts/verify-z3-assets.py"], selected, deadline), end="")
-        print(PROCESS.run(["dotnet", "restore", "src/Calor.Compiler/Calor.Compiler.csproj", "--locked-mode",
-                          "--source", str(Path.home() / ".nuget/packages"), "--disable-build-servers",
-                          "-p:UseSharedCompilation=false", "-nodeReuse:false", "-v", "quiet"], selected, deadline), end="")
-        print(PROCESS.run(["dotnet", "build", "src/Calor.Compiler/Calor.Compiler.csproj", "--no-restore",
-                          "-c", os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug"),
-                          "--disable-build-servers", "-p:UseSharedCompilation=false", "-nodeReuse:false",
-                          "-v", "quiet"], selected, deadline), end="")
-        print(f"Actual native compiler source: {source_commit}")
-        image = selected / "src/Calor.Compiler/bin" / os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0"
-        hashes = {name: hashlib.sha256((image / name).read_bytes()).hexdigest()
-                  for name in ("calor.dll", "Calor.Runtime.dll", "Microsoft.Z3.dll")}
-        print("Native selected source archive SHA256:", hashlib.sha256(archive.read_bytes()).hexdigest())
-        print("Native selected image SHA256:", json.dumps(hashes, sort_keys=True))
-        try:
-            yield selected
-        finally:
-            if hashes != {name: hashlib.sha256((image / name).read_bytes()).hexdigest() for name in hashes}:
-                raise AssertionError("Native selected compiler images changed during controls")
-            final_deadline = min(outer_deadline if outer_deadline is not None else float("inf"), time.monotonic() + 120)
-            print(PROCESS.run([sys.executable, "scripts/verify-z3-assets.py"], selected, final_deadline), end="")
-
-
 NATIVE_UNADMITTED = {"rename-shadow", "sig-return"}
 
 
 def native_span(text, name):
-    match = re.search(rf"(?m)^  func {re.escape(name)}(?: priv)? \([^\n]*\n", text)
+    match = re.search(rf"(?m)^  func {re.escape(name)}(?: private)? \([^\n]*\n", text)
     if not match:
         raise AssertionError(f"Missing native control declaration {name}")
     following = re.search(r"(?m)^  func ", text[match.end():])
@@ -440,6 +376,19 @@ def native_replace(files, name, transform):
     return changed
 
 
+def without_contracts(text):
+    """Drops parameter refinements (balanced parentheses) and postcondition lines."""
+    while (start := text.find(" | (")) >= 0:
+        depth, end = 0, start + 3
+        while True:
+            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            end += 1
+            if not depth:
+                break
+        text = text[:start] + text[end:]
+    return re.sub(r"(?m)^    => [^\n]*\n", "", text)
+
+
 def native_controls(task):
     if task in NATIVE_UNADMITTED:
         raise AssertionError("Unadmitted task cannot supply genuine positive controls")
@@ -451,10 +400,11 @@ def native_controls(task):
     yield "wrong-selected-name", {file: re.sub(rf"\b{name}\b", "Other" + name, text)
                                   for file, text in files.items()}, False, None
     if task not in ("move-module", "move-deps"):
-        yield "wrong-selected-access", native_replace(files, name, lambda text: text.replace(f"func {name} ", f"func {name} priv ", 1)), False, None
-    header = next(re.search(rf"(?m)^  func {name} \(([^)]*)\)", text).group(1)
-                  for text in files.values() if re.search(rf"(?m)^  func {name} \(", text))
-    parameter = header.split(",")[0].split(":")[-1].lstrip("@")
+        # Private callables infer their effect row and reject an own annotation.
+        yield "wrong-selected-access", native_replace(files, name, lambda text: re.sub(
+            r"(?m)^    ![^\n]*\n", "", text.replace(f"func {name} ", f"func {name} private ", 1), count=1)), False, None
+    parameter = next(re.search(rf"(?m)^  func {name} \(\w+:@?(\w+)", text).group(1)
+                     for text in files.values() if re.search(rf"(?m)^  func {name} \(", text))
     yield "wrong-parameter-identity", native_replace(files, name, lambda text: re.sub(
         rf"\b{re.escape(parameter)}\b", "wrongParameter", text)), False, None
     yield "wrong-selected-identity", files, False, name
@@ -464,8 +414,8 @@ def native_controls(task):
     selected_file = next(text for text in files.values() if re.search(rf"(?m)^  func {name} \(", text))
     start, end = native_span(selected_file, name)
     selected = selected_file[start:end]
-    if re.search(r"(?m)^    (?:requires |=> )", selected):
-        yield "missing-selected-contract", native_replace(files, name, lambda text: re.sub(r"(?m)^    (?:requires |=> )[^\n]*\n", "", text)), False, None
+    if without_contracts(selected) != selected:
+        yield "missing-selected-contract", native_replace(files, name, without_contracts), False, None
         weaker = selected.replace(">= 0", ">= -1").replace("> 0", ">= 0").replace("!= 0", ">= 0")
         if weaker != selected:
             yield "weakened-selected-contract", native_replace(files, name, lambda _: weaker), False, None
@@ -482,7 +432,7 @@ def native_controls(task):
         yield "wrong-helper-behavior", native_replace(files, helper, lambda text: re.sub(
             r"(?m)^    return [^\n]*", "    return (true)" if task == "extract-contracts" else "    return (0)", text)), False, None
         if task == "extract-effects":
-            yield "impure-helper-row", native_replace(files, helper, lambda text: text.replace("\n", "\n    ! cw\n", 1)), False, None
+            yield "impure-helper-row", native_replace(files, helper, lambda text: text.replace("\n    !\n", "\n    ! cw\n", 1)), False, None
     if task.startswith("inline-"):
         old = {"inline-simple": "Double(a) + Double(b)", "inline-multi": "Square(x) + Square(y)",
                "inline-contracts": "Clamp(score, 0, 100)"}[task]
@@ -498,92 +448,6 @@ def native_controls(task):
         duplicate = dict(files)
         duplicate["src/Math.calr"] += files[filename][start:end]
         yield "duplicated-moved-declaration", duplicate, False, None
-
-
-def archived_native_source(task, deadline=None):
-    category = task.split("-")[0]
-    fixture = f"refactor-{'signature' if category == 'sig' else category}-calor"
-    files = {file: PROCESS.run(["git", "show", f"{OLD}:tests/E2E/agent-tasks/fixtures/{fixture}/{file}"],
-                              ROOT, min(time.monotonic() + 30, deadline if deadline is not None else float("inf")))
-             for file in native_source(task)}
-    name = TASKS[task][1]
-    filename = next(file for file, text in files.items() if re.search(rf"§F\{{f\d+:{name}:pub\}}", text))
-    text = files[filename]
-
-    def span(source, target):
-        match = re.search(rf"(?m)^  §F\{{f\d+:{target}:pub\}}[^\n]*\n", source)
-        if not match:
-            raise AssertionError(f"Missing archived native declaration {target}")
-        following = re.search(r"(?m)^  §F", source[match.end():])
-        return match.start(), match.end() + following.start() if following else len(source)
-
-    start, end = span(text, name)
-    selected = text[start:end]
-    helper = ""
-    if task == "contract-pre":
-        selected = selected.replace("    §R", "    §Q (>= x 0)\n    §R", 1)
-    elif task == "contract-post":
-        selected = selected.replace("    §R", "    §S (>= result 0)\n    §R", 1)
-    elif task == "contract-bounds":
-        selected = selected.replace("    §R", "    §Q (>= index 0)\n    §Q (< index length)\n    §Q (> length 0)\n    §R", 1)
-    elif task == "contract-effect":
-        selected = selected.replace("    §P", "    §E{cw}\n    §P", 1)
-    elif task.startswith("extract-"):
-        calls = {
-            "extract-simple": "§C{SumOfSquares} §A x §A y §/C",
-            "extract-contracts": "(? §C{ValidateIndex} §A index §A length §/C index -1)",
-            "extract-effects": "§C{ComputeSum} §A a §A b §/C",
-            "extract-nested": "(+ (+ §C{Square} §A x §/C §C{Square} §A y §/C) §C{Square} §A z §/C)",
-        }
-        selected = re.sub(r"(?m)^    §R[^\n]*", "    §R " + calls[task], selected)
-        helper = {
-            "extract-simple": "  §F{f005:SumOfSquares:pub} (i32:a, i32:b) -> i32\n    §R (+ (* a a) (* b b))\n",
-            "extract-contracts": "  §F{f006:ValidateIndex:pub} (i32:index, i32:length) -> bool\n    §Q (>= length 0)\n    §S (== result (and (>= index 0) (< index length)))\n    §R (and (>= index 0) (< index length))\n",
-            "extract-effects": "  §F{f007:ComputeSum:pub} (i32:a, i32:b) -> i32\n    §R (+ a b)\n",
-            "extract-nested": "  §F{f008:Square:pub} (i32:n) -> i32\n    §S (>= result 0)\n    §R (* n n)\n",
-        }[task]
-    elif task.startswith("inline-"):
-        expression = {"inline-simple": "(+ (* a 2) (* b 2))",
-                      "inline-multi": "(+ (* x x) (* y y))",
-                      "inline-contracts": "(? (< score 0) 0 (? (> score 100) 100 score))"}[task]
-        selected = re.sub(r"(?m)^    §B[^\n]*\n", "", selected)
-        selected = re.sub(r"(?m)^    §R[^\n]*", "    §R " + expression, selected)
-    elif category == "rename":
-        old, new = ("val", "value") if task == "rename-param" else ("num", "value") if task == "rename-contract" else ("x", "input")
-        selected = re.sub(rf"\b{old}\b", new, selected)
-    elif task == "sig-addparam":
-        selected = selected.replace("(str:name)", "(str:greeting, str:name)").replace("§R name", "§R (+ greeting name)")
-    elif task == "sig-return":
-        selected = selected.replace("-> i32", "-> Option<i32>").replace("§R 0", "§R §NN")
-    elif task == "sig-reorder":
-        selected = selected.replace("(i32:start, i32:end, i32:step)", "(i32:step, i32:start, i32:end)")
-        text = text.replace("§C{CreateRange} §A 0 §A max §A 1", "§C{CreateRange} §A 1 §A 0 §A max")
-    else:
-        files[filename] = text[:start] + text[end:]
-        files["src/Utils.calr"] += "\n" + selected
-        return files
-    files[filename] = text[:start] + selected + text[end:] + helper
-    return files
-
-
-def archived_native_wrong_body(task, files):
-    name = TASKS[task][1]
-    changed = dict(files)
-    filename = next(file for file, text in files.items() if re.search(rf"§F\{{f\d+:{name}:pub\}}", text))
-    source = files[filename]
-    start = re.search(rf"(?m)^  §F\{{f\d+:{name}:pub\}}", source).start()
-    following = re.search(r"(?m)^  §F", source[start + 3:])
-    end = start + 3 + following.start() if following else len(source)
-    selected = source[start:end]
-    if task == "contract-effect":
-        selected = selected.replace("§A x §/C", "§A 0 §/C")
-    else:
-        value = '""' if task == "sig-addparam" else "§SM 1" if task == "sig-return" else "0"
-        selected = re.sub(r"(?m)^    §R[^\n]*", "    §R " + value, selected)
-    if selected == source[start:end]:
-        raise AssertionError("Empty archived negative edit")
-    changed[filename] = source[:start] + selected + source[end:]
-    return changed
 
 
 def controls(task):
@@ -695,7 +559,7 @@ def controls(task):
 
 
 def execute(task, category, files, expected, root=ROOT, deadline=None, language="csharp", environment=None, blocker=False,
-            current_native=False, sidecar_change=None):
+            sidecar_change=None, archived=False, starting_fixture=False):
     definition = json.loads((HERE / "tasks/refactoring-benchmark" / f"refactor-{task}-{language}/task.json").read_text())
     maximum = definition["timeout"]
     deadline = min(time.monotonic() + maximum, deadline or float("inf"))
@@ -708,10 +572,10 @@ def execute(task, category, files, expected, root=ROOT, deadline=None, language=
             path = workspace / filename
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        if language == "calor" and files:
+        if language == "calor" and files and not starting_fixture:
             sidecar = workspace / ".calor/ids.json"
             sidecar.parent.mkdir()
-            content = current_native_sidecar(task, files, deadline) if current_native else native_sidecar(task, files, deadline)
+            content = native_sidecar(task, files, deadline, archived=archived)
             if sidecar_change:
                 document = json.loads(content)
                 candidates = [entry for entry in document["Declarations"] if
@@ -734,7 +598,9 @@ def execute(task, category, files, expected, root=ROOT, deadline=None, language=
                 raise
             output = ADMISSION.control_failure(error)
             if blocker:
-                if not any(marker in output for marker in NATIVE_BLOCKERS):
+                reason = (MISSING_VARIABLE_ID if task == "rename-shadow" else MISSING_SIDECAR if starting_fixture
+                          else MISSING_NONE if task == "sig-return" else None)
+                if reason is None or reason not in output:
                     raise
                 with CENSUS_LOCK:
                     EXECUTED["prerequisite"] += 1
@@ -783,23 +649,20 @@ def run_compatibility(old, current, deadline):
     print("Compatibility passed: 82 actual independent C# old/current benchmark entrypoints (40 accepted, 42 rejected). Calor identity admission is separate.")
 
 
-def run_native_compatibility(old, current, deadline):
+def run_native_compatibility(old, current, deadline, original):
     before = dict(EXECUTED)
     for arm, root in (("v0.29", old), ("selected-current", current)):
+        archived = arm == "v0.29"
         def verify(task):
-            if task == "rename-shadow" or arm == "selected-current" and task == "sig-return":
-                execute(task, f"{arm}-unadmitted-original-requirement",
-                        archived_native_source(task, deadline) if arm == "v0.29" else current_native_source(task),
-                        False, root, deadline, language="calor", current_native=arm != "v0.29", blocker=True)
+            files = original.archived_native_source(task, deadline) if archived else current_native_source(task)
+            if task == "rename-shadow" or not archived and task == "sig-return":
+                execute(task, f"{arm}-unadmitted-original-requirement", files, False, root, deadline,
+                        language="calor", archived=archived, blocker=True)
                 return
-            files = archived_native_source(task, deadline) if arm == "v0.29" else current_native_source(task)
-            execute(task, f"{arm}-native-canonical", files, True, root, deadline,
-                    language="calor", current_native=arm != "v0.29")
-            wrong = archived_native_wrong_body(task, files) if arm == "v0.29" else next(
-                files for category, files, _, _ in native_controls(task) if category == "wrong-independent-behavior")
-            execute(task, f"{arm}-native-wrong-behavior", wrong, False, root, deadline,
-                    language="calor", current_native=arm != "v0.29")
-        # Arms stay sequential; each worker builds its own helper and uses the same absolute deadline.
+            execute(task, f"{arm}-native-canonical", files, True, root, deadline, language="calor", archived=archived)
+            wrong = original.archived_native_wrong_body(task, files) if archived else next(
+                candidate for category, candidate, _, _ in native_controls(task) if category == "wrong-independent-behavior")
+            execute(task, f"{arm}-native-wrong-behavior", wrong, False, root, deadline, language="calor", archived=archived)
         with ThreadPoolExecutor(max_workers=2) as workers:
             for _ in workers.map(verify, TASKS):
                 pass
@@ -811,11 +674,61 @@ def run_native_compatibility(old, current, deadline):
 
 
 class BenchmarkTests(unittest.TestCase):
-    native_control_root = ROOT
+    def test_archived_literal_identity_prerequisites(self):
+        baseline = "6dc83658cf41a59d34830ae2a3533ba58341b331"
+        deadline = time.monotonic() + 600
+        with tempfile.TemporaryDirectory() as temporary:
+            original = load("literal_id_controls", ARCHIVE.benchmark_original(PROCESS, Path(temporary), deadline))
+            original.ROOT = ROOT
+            with original.source_built_native(baseline, deadline) as compiler:
+                for task in original.TASKS:
+                    output = original.execute(task, "literal-original-identity", original.native_source(task),
+                                              False, compiler, deadline, language="calor", blocker=True)
+                    self.assertIn(MISSING_VARIABLE_ID if task == "rename-shadow" else
+                                  "Native benchmark literal-ID prerequisite refused:", output)
+            self.assertEqual(original.EXECUTED, dict(accepted=0, rejected=0, prerequisite=20))
+
+    def test_actual_original_fixture_prerequisites(self):
+        before = dict(EXECUTED)
+        for task in TASKS:
+            category = task.split("-")[0]
+            fixture = HERE / "fixtures" / f"refactor-{'signature' if category == 'sig' else category}-calor"
+            files = {path.relative_to(fixture).as_posix(): path.read_text(encoding="utf-8")
+                     for path in fixture.rglob("*.calr")}
+            sidecar = fixture / ".calor/ids.json"
+            if sidecar.exists():
+                files[".calor/ids.json"] = sidecar.read_text(encoding="utf-8")
+            with self.subTest(task=task):
+                execute(task, "original-fixture", files, False, language="calor", blocker=True, starting_fixture=True)
+        self.assertEqual(EXECUTED, dict(accepted=before["accepted"], rejected=before["rejected"],
+                                       prerequisite=before["prerequisite"] + 20))
+        print("Original fixtures: 19 missing persisted sidecars and 1 absent v001 lineage; zero behavioral entries.")
+
+    def test_original_interim_deadline_and_authoring(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            runner = ARCHIVE.benchmark_original(PROCESS, Path(temporary), time.monotonic() + 120)
+            subprocess.run([sys.executable, str(runner), "BenchmarkTests.test_mock_native_asset_recheck_preserves_outer_deadline",
+                            "BenchmarkTests.test_native_authoring_retains_original_namespace_and_interim_body"],
+                           env=dict(os.environ, CALOR_COMPILER_ROOT=str(ROOT)), check=True, timeout=120)
+
+    def test_signature_refusal_requires_the_selected_none(self):
+        files = current_native_source("sig-return")
+        for change in (
+            lambda text: text.replace("return (name)", "return (Other)"),
+            lambda text: text.replace("return (None)", "return (Other)"),
+            lambda text: text.replace("return (name)", "return (None)").replace(
+                "Option<int>\n    !\n    return (None)", "int\n    !\n    return (0)"),
+        ):
+            altered = {name: change(text) for name, text in files.items()}
+            self.assertNotEqual(altered, files)
+            before = dict(EXECUTED)
+            with self.assertRaisesRegex(RuntimeError, "Unexpected native benchmark signature result;"):
+                execute("sig-return", "unrelated-error", altered, False, language="calor", blocker=True)
+            self.assertEqual(EXECUTED, before)
 
     def test_actual_native_namespace_topology_guards(self):
         before = dict(EXECUTED)
-        environment = dict(os.environ, CALOR_COMPILER_ROOT=str(self.native_control_root), CALOR_LOGIC_TIMEOUT_SECONDS="120")
+        environment = dict(os.environ, CALOR_COMPILER_ROOT=str(ROOT), CALOR_LOGIC_TIMEOUT_SECONDS="120")
         try:
             output = PROCESS.run([sys.executable, str(HERE / "lib/verify-logic.py"), "--check-benchmark-native-topology"],
                                  HERE, time.monotonic() + 120, environment)
@@ -847,20 +760,20 @@ class BenchmarkTests(unittest.TestCase):
         planned = [accepted for task in TASKS if task not in NATIVE_UNADMITTED
                    for _, _, accepted, _ in native_controls(task)]
         self.assertEqual((planned.count(True), planned.count(False)), (36, 164))
-        root = self.native_control_root
+        root = ROOT
         for task in TASKS:
             if task in NATIVE_UNADMITTED:
                 execute(task, "unadmitted-original-requirement", current_native_source(task), False,
-                        root=root, language="calor", current_native=True, blocker=True)
+                        root=root, language="calor", blocker=True)
                 continue
             for category, files, accepted, identity in native_controls(task):
                 if category == "canonical":
                     execute(task, "native-" + category, files, accepted, root=root, language="calor",
-                            current_native=True, sidecar_change=identity)
+                            sidecar_change=identity)
                 else:
                     with self.subTest(task=task, category=category):
                         execute(task, "native-" + category, files, accepted, root=root, language="calor",
-                                current_native=True, sidecar_change=identity)
+                                sidecar_change=identity)
                 expected["accepted" if accepted else "rejected"] += 1
         self.assertEqual(EXECUTED, dict(accepted=before["accepted"] + expected["accepted"],
                                        rejected=before["rejected"] + expected["rejected"],
@@ -912,15 +825,6 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(EXECUTED, dict(accepted=before["accepted"], rejected=before["rejected"],
                                        prerequisite=before["prerequisite"] + 6))
 
-    def test_actual_native_literal_identity_prerequisites(self):
-        before = dict(EXECUTED)
-        for task in TASKS:
-            with self.subTest(task=task):
-                execute(task, "literal-original-identity", native_source(task), False, language="calor", blocker=True)
-        self.assertEqual(EXECUTED, dict(accepted=before["accepted"], rejected=before["rejected"],
-                                       prerequisite=before["prerequisite"] + 20))
-        print("Baseline native census: 19 literal-ID refusals and 1 absent v001 lineage; 0 admitted behavioral profiles.")
-
     def test_actual_independent_csharp_controls(self):
         before = dict(EXECUTED)
         self.assertEqual(len(TASKS), 20)
@@ -957,36 +861,9 @@ class BenchmarkTests(unittest.TestCase):
                     execute("contract-post", "wrong-behavior", source("contract-post"), False)
         self.assertEqual(EXECUTED, before)
 
-    def test_mock_native_asset_recheck_preserves_outer_deadline(self):
-        before = dict(EXECUTED)
-        for outer, expected in ((None, 1120), (2000, 1120), (1050, 1050)):
-            calls = []
-
-            def run(command, root, deadline):
-                calls.append((command, deadline))
-                if command[:2] == ["git", "archive"]:
-                    Path(next(value[9:] for value in command if value.startswith("--output="))).write_bytes(b"mock archive")
-                if command[:2] == ["dotnet", "build"]:
-                    image = root / "src/Calor.Compiler/bin" / os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0"
-                    image.mkdir(parents=True)
-                    for name in ("calor.dll", "Calor.Runtime.dll", "Microsoft.Z3.dll"):
-                        (image / name).write_bytes(b"mock image")
-                return ""
-
-            with self.subTest(outer=outer), patch.object(PROCESS, "run", side_effect=run), \
-                    patch.object(tarfile, "open"), patch.object(shutil, "copytree"), \
-                    patch("builtins.print"), patch.object(time, "monotonic", return_value=100) as clock:
-                with source_built_native(INTERIM_NATIVE_COMMIT, outer):
-                    clock.return_value = 1000
-                self.assertEqual(calls[0][1], 700)
-                self.assertEqual(calls[-1][1], expected)
-                self.assertEqual(calls[-1][0], [sys.executable, "scripts/verify-z3-assets.py"])
-        self.assertEqual(EXECUTED, before)
-
     def test_mock_native_lane_uses_selected_root_and_stops_before_adversaries(self):
         before = dict(EXECUTED)
-        with patch(__name__ + ".execute", side_effect=RuntimeError("selected-root prerequisite refused")) as verify, \
-                patch(__name__ + ".source_built_native", side_effect=AssertionError("No implicit source substitution")):
+        with patch(__name__ + ".execute", side_effect=RuntimeError("selected-root prerequisite refused")) as verify:
             with self.assertRaisesRegex(RuntimeError, "^selected-root prerequisite refused$"):
                 BenchmarkTests("test_actual_current_native_controls").test_actual_current_native_controls()
         verify.assert_called_once()
@@ -994,28 +871,11 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(verify.call_args.args[0:2], ("contract-pre", "native-canonical"))
         self.assertEqual(EXECUTED, before)
 
-    def test_native_authoring_retains_original_namespace_and_interim_body(self):
-        before = dict(EXECUTED)
-        for task in TASKS:
-            for equivalent in (False, True):
-                current = current_native_source(task, equivalent=equivalent)
-                with patch(__name__ + ".INTERIM_NATIVE_AUTHORING", True):
-                    interim = current_native_source(task, equivalent=equivalent)
-                self.assertEqual(current.keys(), interim.keys())
-                for file, text in current.items():
-                    header, body = text.split("\n", 1)
-                    keyword, name, namespace = header.split()
-                    self.assertEqual((keyword, namespace), ("module", name))
-                    self.assertEqual(interim[file], f"module {name}\n{body}")
-        self.assertEqual(EXECUTED, before)
-
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--interim-native"]:
-        print(f"Explicit interim lane only: {INTERIM_NATIVE_COMMIT}; not selected-root or final-parent evidence.")
-        INTERIM_NATIVE_AUTHORING = True
-        with source_built_native(INTERIM_NATIVE_COMMIT) as selected:
-            BenchmarkTests.native_control_root = selected
-            result = unittest.main(argv=[sys.argv[0], "BenchmarkTests.test_actual_current_native_controls"], exit=False).result
-        sys.exit(not result.wasSuccessful())
+        with tempfile.TemporaryDirectory() as temporary:
+            runner = ARCHIVE.benchmark_original(PROCESS, Path(temporary), time.monotonic() + 120)
+            sys.exit(subprocess.run([sys.executable, str(runner), "--interim-native"],
+                                    env=dict(os.environ, CALOR_COMPILER_ROOT=str(ROOT))).returncode)
     unittest.main()

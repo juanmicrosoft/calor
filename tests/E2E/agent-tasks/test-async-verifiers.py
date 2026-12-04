@@ -3,6 +3,7 @@
 
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 import os
 from pathlib import Path
 import re
@@ -25,68 +26,61 @@ TASKS = {
 }
 
 
-def load_verifier():
-    spec = importlib.util.spec_from_file_location("async_shared_verifier", HERE / "lib/verify-logic.py")
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def source(profile, *, body=None, signature=None, effect=None):
+def load_verifier():
+    return load("async_shared_verifier", HERE / "lib/verify-logic.py")
+
+
+def source(profile, *, body=None, effect=None):
     name = TASKS[profile][1]
     helper = "FetchDataAsync" if profile == "async002" else "SlowOperationAsync"
     default = {
-        "async001": "§R 42",
-        "async002": "§B{value:i32} §AWAIT §C{FetchDataAsync} §/C\n§R (* value 2)",
-        "async003": "§R §AWAIT{false} §C{SlowOperationAsync} §/C",
-        "async004": '§B{client} §NEW{System.Net.Http.HttpClient}\n'
-                    '§B{response} §AWAIT §C{client.GetAsync} §A "https://invalid.example/test" §/C\n§R 100',
+        "async001": "return 42",
+        "async002": "let int:value = await FetchDataAsync()\nreturn value * 2",
+        "async003": "return await SlowOperationAsync().ConfigureAwait(false)",
+        "async004": 'let client = new System.Net.Http.HttpClient()\n'
+                    'let response = await client.GetAsync("https://invalid.example/test")\nreturn 100',
     }[profile]
     body = default if body is None else body
-    effect = ("" if profile == "async001" else "§E{net,alloc}" if profile == "async004" else "§E{net:r}") if effect is None else effect
-    header = signature or f"§{'AMT' if profile == 'async004' else 'AF'}{{{name}:pub}} () -> i32"
-    prefix = "§M{Domain}\n  §CL{DataService:pub}\n    " if profile == "async004" else "§M{AsyncOps}\n  "
+    # Public callable boundaries need an own row; `!` declares Pure.
+    effect = ("!" if profile == "async001" else "! net,alloc" if profile == "async004" else "! net:r") if effect is None else effect
+    header = f"func {name} async () → int"
+    prefix = "module Domain\n  class DataService\n    " if profile == "async004" else "module AsyncOps\n  "
     indent = "      " if profile == "async004" else "    "
     text = prefix + header + "\n" + "".join(indent + line + "\n" for line in
-                                            ((effect + "\n") if effect else "").splitlines() + body.splitlines())
+                                            ([effect] if effect else []) + body.splitlines())
     if profile in ("async002", "async003"):
-        text += f"  §AF{{{helper}:priv}} () -> i32\n    §R 17\n"
+        text += f"  func {helper} private async () → int\n    return 17\n"
     return text
 
 
-def historical_syntax(text):
-    """IDs and explicit I/O only in disposable old inputs; preserve every body."""
-    lines = []
-    serial = 0
-    for line in text.splitlines():
-        stripped = line.lstrip()
-        if stripped.startswith(("§M{", "§AF{", "§F{", "§CL{", "§AMT{", "§MT{", "§CTOR{")):
-            serial += 1
-            line = line.replace("{", f"{{id{serial}:", 1)
-            if stripped.startswith("§CTOR{") and line.endswith(" ()"):
-                line = line[:-3]
-            if "} (" in line and ") -> " in line:
-                header, tail = line.split("} (", 1)
-                parameters, output = tail.rsplit(") -> ", 1)
-                lines.append(header + "}")
-                indent = " " * (len(line) - len(line.lstrip()) + 2)
-                if parameters:
-                    lines += [indent + "§I{" + parameter + "}" for parameter in parameters.split(", ")]
-                lines.append(indent + "§O{" + output + "}")
-                continue
-        lines.append(line)
-    return "\n".join(lines) + "\n"
+def without_row(text):
+    """Private/internal bodies infer their rows and reject own annotations."""
+    return re.sub(r"^ *!(?: [^\n]*)?\n", "", text, count=1, flags=re.MULTILINE)
+
+
+@cache
+def opaque_decoy():
+    generic = load("async_opaque", HERE / "test-generic-verifiers.py")
+    _, opaque = generic.opaque_class("public class Unrelated {").split("\n", 1)
+    return opaque
 
 
 def http_field_source(*, aliases=False, constructor=False):
-    body = ('§B{client} _client\n§B{address:str} "https://invalid.example/field"\n'
-            '§B{task} §C{client.GetAsync} §A address §/C\n§B{response} §AWAIT task\n§R 100') if aliases else (
-            '§B{response} §AWAIT §C{_client.GetAsync} §A "https://invalid.example/field" §/C\n§R 100')
-    text = source("async004", body=body, effect="§E{net}")
-    fields = "    §FLD{System.Net.Http.HttpClient:_client:priv:readonly} = §NEW{System.Net.Http.HttpClient}\n"
+    body = ('let client = _client\nlet string:address = "https://invalid.example/field"\n'
+            'let task = client.GetAsync(address)\nlet response = await task\nreturn 100') if aliases else (
+            'let response = await _client.GetAsync("https://invalid.example/field")\nreturn 100')
+    text = source("async004", body=body, effect="! net")
+    fields = "    field System.Net.Http.HttpClient:_client private readonly = new System.Net.Http.HttpClient()\n"
     if constructor:
-        fields += "    §CTOR{pub} ()\n"
-    return text.replace("  §CL{DataService:pub}\n", "  §CL{DataService:pub}\n" + fields)
+        fields += "    ctor ()\n"
+    return text.replace("  class DataService\n", "  class DataService\n" + fields)
 
 
 def http_instance_cases():
@@ -94,14 +88,14 @@ def http_instance_cases():
         (http_field_source(), True, None),
         (http_field_source(aliases=True), True, None),
         (http_field_source(constructor=True), True, None),
-        (http_field_source().replace(":priv:readonly", ":priv"), False, "Unmodeled HTTP field"),
-        (http_field_source().replace("= §NEW{System.Net.Http.HttpClient}", "= null"), False, "Unmodeled HTTP field"),
-        (http_field_source(constructor=True).replace("§CTOR{pub} ()", "§CTOR{priv} ()"),
+        (http_field_source().replace(" private readonly =", " private ="), False, "Unmodeled HTTP field"),
+        (http_field_source().replace("= new System.Net.Http.HttpClient()", "= null"), False, "Unmodeled HTTP field"),
+        (http_field_source(constructor=True).replace("    ctor ()", "    ctor private ()"),
          False, "HTTP instance construction"),
-        (http_field_source(constructor=True).replace("§CTOR{pub} ()\n", "§CTOR{pub} ()\n      §B{unused:i32} 1\n"),
+        (http_field_source(constructor=True).replace("    ctor ()\n", "    ctor ()\n      let int:unused = 1\n"),
          False, "HTTP instance construction"),
-        (http_field_source().replace("§R 100", "§B{denominator:i32} (? (== response null) 0 1)\n"
-                                    "      §R (/ 100 denominator)"),
+        (http_field_source().replace("return 100", "let int:denominator = response == null ? 0 : 1\n"
+                                    "      return 100 / denominator"),
          False, "Await-neutralized HTTP control"),
     ]
 
@@ -109,121 +103,125 @@ def http_instance_cases():
 def cases(profile):
     name = TASKS[profile][1]
     equivalent = {
-        "async001": "§B{answer:int} (+ 40 2)\n§R answer",
-        "async002": "§B{task} §C{FetchDataAsync} §/C\n§B{alias} task\n"
-                    "§B{value:int} §AWAIT alias\n§R (+ value value)",
-        "async003": "§B{task} §C{SlowOperationAsync} §/C\n§B{alias} task\n"
-                    "§B{value:int} §AWAIT{false} alias\n§R value",
-        "async004": '§B{client} §NEW{System.Net.Http.HttpClient}\n'
-                    '§B{task} §C{client.GetAsync} §A "https://invalid.example/other" §/C\n'
-                    '§B{alias} task\n§B{response} §AWAIT alias\n§B{value:i32} (+ 90 10)\n§R value',
+        "async001": "let int:answer = 40 + 2\nreturn answer",
+        "async002": "let task = FetchDataAsync()\nlet alias = task\n"
+                    "let int:value = await alias\nreturn value + value",
+        "async003": "let task = SlowOperationAsync()\nlet alias = task\n"
+                    "let int:value = await alias.ConfigureAwait(false)\nreturn value",
+        "async004": 'let client = new System.Net.Http.HttpClient()\n'
+                    'let task = client.GetAsync("https://invalid.example/other")\n'
+                    'let alias = task\nlet response = await alias\nlet int:value = 90 + 10\nreturn value',
     }[profile]
     controls = [
         (source(profile), True, None),
         (source(profile, body=equivalent), True, None),
-        (source(profile, signature=f"§{'AMT' if profile == 'async004' else 'AF'}{{{name}:pub}} () -> int"),
-         True, None),
-        (source(profile).replace(f"{name}:pub", f"{name}:priv"), False, "Wrong native public async signature"),
-        (source(profile).replace("-> i32", "-> i64", 1), False, "Wrong native public async signature"),
-        (source(profile).replace(f"{name}:pub}} ()", f"{name}:pub}} (i32:x)"), False,
+        (source(profile).replace("() → int", "() → System.Int32", 1)
+         .replace("\n", " AsyncControls.Examples\n", 1), True, None),
+        (without_row(source(profile)).replace(f"func {name} async", f"func {name} private async"),
+         False, "Wrong native public async signature"),
+        (source(profile).replace("() → int", "() → long", 1), False, "Wrong native public async signature"),
+        (source(profile).replace(f"func {name} async ()", f"func {name} async (int:x)"), False,
          "Wrong native public async signature"),
-        (source(profile, body="§R 0"), False, None),
-        ("// " + source(profile).replace("\n", " ") + "\n§M{AsyncOps}\n", False, "Expected exactly one"),
-        (source(profile).replace(f"{name}:pub", "Unrelated:pub"), False, "Expected exactly one"),
-        (source(profile).replace("§AMT{" if profile == "async004" else "§AF{",
-                                 "§MT{" if profile == "async004" else "§F{", 1),
+        (source(profile, body="return 0"), False,
+         "Wrong asynchronous" if profile == "async001" else "mapped required native async call"),
+        ("// " + source(profile).replace("\n", " ") + "\nmodule AsyncOps\n", False, "Expected exactly one"),
+        (source(profile).replace(f"func {name} ", "func Unrelated "), False, "Expected exactly one"),
+        (source(profile).replace(f"func {name} async ", f"func {name} ", 1),
          False, "Wrong native public async signature"),
     ]
     if profile != "async001":
         controls += [
-            (source(profile, effect=""), False, "Declared native"),
-            (source(profile, effect="§E{cw}"), False, "Declared native"),
+            (source(profile, effect="!"), False, "Declared native"),
+            (source(profile, effect="! cw"), False, "Declared native"),
         ]
-    controls.append((source(profile) + "  §CSHARP{public class Unrelated { }}§/CSHARP\n",
-                     False, "requires native Calor"))
+    controls.append((source(profile) + opaque_decoy(), False, "requires native Calor"))
     if profile == "async002":
         controls += [
-            (source(profile, body="§B{unused} §C{FetchDataAsync} §/C\n§R 34"), False, "same-task await"),
-            (source(profile, body="§B{unused} §AWAIT §C{FetchDataAsync} §/C\n§R 34"),
+            (source(profile, body="let unused = FetchDataAsync()\nreturn 34"), False, "same-task await"),
+            (source(profile, body="let unused = await FetchDataAsync()\nreturn 34"),
              False, "Wrong controlled async result"),
-            (source(profile, body="§B{value} §AWAIT §C{FetchDataAsync} §/C\n§R (+ value 2)"),
+            (source(profile, body="let value = await FetchDataAsync()\nreturn value + 2"),
              False, "Wrong controlled async result"),
-            (source(profile, body="§B{value} §AWAIT §C{FetchDataAsync} §/C\n§R (* value 3)"),
+            (source(profile, body="let value = await FetchDataAsync()\nreturn value * 3"),
              False, "Wrong controlled async result"),
         ]
     if profile == "async003":
         controls += [
-            (source(profile).replace("§AWAIT{false}", "§AWAIT"), False, "same-task await"),
-            (source(profile).replace("§AWAIT{false}", "§AWAIT{true}"), False, "same-task await"),
-            (source(profile, body="§B{unused} §AWAIT{false} §C{SlowOperationAsync} §/C\n§R 17"),
+            (source(profile).replace(".ConfigureAwait(false)", ""), False, "same-task await"),
+            (source(profile).replace("ConfigureAwait(false)", "ConfigureAwait(true)"), False, "same-task await"),
+            (source(profile, body="let unused = await SlowOperationAsync().ConfigureAwait(false)\nreturn 17"),
              False, "Wrong controlled async result"),
-            (source(profile, body="§B{unused} §AWAIT{false} §C{System.Threading.Tasks.Task.FromResult} §A 0 §/C\n"
-                                 "§R §AWAIT §C{SlowOperationAsync} §/C"), False, "same-task await"),
-            (source(profile, body="§B{value} §AWAIT{false} §C{SlowOperationAsync} §/C\n§R (* value 2)"),
+            (source(profile, body="let unused = await System.Threading.Tasks.Task.FromResult(0).ConfigureAwait(false)\n"
+                                 "return await SlowOperationAsync()"), False, "same-task await"),
+            (source(profile, body="let value = await SlowOperationAsync().ConfigureAwait(false)\nreturn value * 2"),
              False, "Wrong controlled async result"),
         ]
     if profile == "async004":
         controls += [
-            (source(profile).replace("DataService:pub", "DataService:priv"), False, "native public DataService"),
-            (source(profile).replace("LoadAsync:pub", "LoadAsync:pub:stat"), False, "Wrong native public async signature"),
-            (source(profile, body='§B{client} §NEW{System.Net.Http.HttpClient}\n'
-                                 '§B{unused} §C{client.GetAsync} §A "https://invalid.example/test" §/C\n§R 100'),
+            (source(profile).replace("  class DataService\n", "  class DataService private\n"),
+             False, "native public DataService"),
+            (source(profile).replace("func LoadAsync async", "func LoadAsync static async"),
+             False, "Wrong native public async signature"),
+            (source(profile, body='let client = new System.Net.Http.HttpClient()\n'
+                                 'let unused = client.GetAsync("https://invalid.example/test")\nreturn 100'),
              False, "same-task await"),
-            (source(profile).replace("§R 100", "§R 101"), False, "Wrong controlled async result"),
+            (source(profile).replace("return 100", "return 101"), False, "Wrong controlled async result"),
         ]
     return controls
+
+
+FAKE_HTTP_CLIENT = "  class HttpClient\n    func GetAsync async (string:url) → int\n      !\n      return 12\n"
 
 
 def coupling_cases(profile):
     if profile in ("async002", "async003"):
         helper = "FetchDataAsync" if profile == "async002" else "SlowOperationAsync"
         controls = [
-            (source(profile).replace("§R 17", "§R -999"), True, None),
-            (source(profile).replace(f"§AF{{{helper}:priv}} () -> i32\n    §R 17",
-                                     f"§F{{{helper}:priv}} () -> Task<int>\n"
-                                     "    §R §C{System.Threading.Tasks.Task.FromResult} §A 31 §/C"), True, None),
-            (source(profile).replace(f"§C{{{helper}}}", "§C{Unrelated}")
-             + "  §AF{Unrelated:priv} () -> i32\n    §R 17\n", False, "mapped required native async call"),
-            (source(profile).replace(f"§AF{{{helper}:priv}}", "§AF{Unrelated:priv}"), False, None),
+            (source(profile).replace("    return 17\n", "    return -999\n"), True, None),
+            (source(profile).replace(f"  func {helper} private async () → int\n    return 17",
+                                     f"  func {helper} private () → Task<int>\n"
+                                     "    return System.Threading.Tasks.Task.FromResult(31)"), True, None),
+            (source(profile).replace(f"{helper}()", "Unrelated()")
+             + "  func Unrelated private async () → int\n    return 17\n", False, "mapped required native async call"),
+            (source(profile).replace(f"func {helper} private", "func Unrelated private"), False,
+             "Calor compilation failed"),
         ]
         if profile == "async002":
             controls += [
-                (source(profile, body="§B{task} §C{FetchDataAsync} §/C\n§B{value} task.Result\n§R (* value 2)"),
+                (source(profile, body="let task = FetchDataAsync()\nlet value = task.Result\nreturn value * 2"),
                  False, "blocking Result"),
-                (source(profile, body="§B{a} §AWAIT §C{FetchDataAsync} §/C\n"
-                                      "§B{b} §AWAIT §C{FetchDataAsync} §/C\n§R (+ a b)"),
+                (source(profile, body="let a = await FetchDataAsync()\n"
+                                      "let b = await FetchDataAsync()\nreturn a + b"),
                  False, "mapped required native async call"),
-                (source(profile, body="§B{v} §AWAIT §C{FetchDataAsync} §/C\n§R (/ (* v v) (/ v 2))"),
-                 False, None),
+                (source(profile, body="let v = await FetchDataAsync()\nreturn v * v / (v / 2)"),
+                 False, "DivideByZeroException"),
             ]
         else:
-            controls.append((source(profile, body="§B{task} §C{SlowOperationAsync} §/C\n"
-                                                 "§B{unused} §C{task.ConfigureAwait} §A false §/C\n§R §AWAIT task"),
+            controls.append((source(profile, body="let task = SlowOperationAsync()\n"
+                                                 "let unused = task.ConfigureAwait(false)\nreturn await task"),
                              False, "same-task await"))
         return controls
     if profile == "async004":
-        fake = source(profile).replace("System.Net.Http.HttpClient", "HttpClient")
-        fake += "  §CL{HttpClient:pub}\n    §AMT{GetAsync:pub} (str:url) -> i32\n      §R 12\n"
+        fake = source(profile).replace("System.Net.Http.HttpClient", "HttpClient") + FAKE_HTTP_CLIENT
         return [
             (fake, False, "mapped required native async call"),
-            (source(profile).replace("§M{Domain}", "§M{System.Net.Http}")
-             + "  §CL{HttpClient:pub}\n    §AMT{GetAsync:pub} (str:url) -> i32\n      §R 12\n",
-             False, "mapped required native async call"),
-            (source(profile, body='§B{client} §NEW{System.Net.Http.HttpClient}\n'
-                                  '§B{unused} §AWAIT §C{System.Threading.Tasks.Task.FromResult} §A 0 §/C\n'
-                                  '§B{task} §C{client.GetAsync} §A "https://invalid.example/test" §/C\n§R 100'),
+            (source(profile).replace("module Domain\n", "module Domain System.Net.Http\n")
+             + FAKE_HTTP_CLIENT, False, "mapped required native async call"),
+            (source(profile, body='let client = new System.Net.Http.HttpClient()\n'
+                                  'let unused = await System.Threading.Tasks.Task.FromResult(0)\n'
+                                  'let task = client.GetAsync("https://invalid.example/test")\nreturn 100'),
              False, "same-task await"),
-            (source(profile).replace('§B{client} §NEW{System.Net.Http.HttpClient}',
-                                     '§B{client:System.Net.Http.HttpClient} null'),
+            (source(profile).replace('let client = new System.Net.Http.HttpClient()',
+                                     'let System.Net.Http.HttpClient?:client = null'),
              False, "HTTP receiver/input"),
             (source(profile).replace("https://invalid.example/test", "not-an-absolute-uri"),
              False, "HTTP receiver/input"),
-            (source(profile, body='§B{client} §NEW{System.Net.Http.HttpClient}\n§B{aliasClient} client\n'
-                                  '§B{url:str} "https://invalid.example/alias"\n'
-                                  '§B{response} §AWAIT §C{aliasClient.GetAsync} §A url §/C\n§R 100'),
+            (source(profile, body='let client = new System.Net.Http.HttpClient()\nlet aliasClient = client\n'
+                                  'let string:url = "https://invalid.example/alias"\n'
+                                  'let response = await aliasClient.GetAsync(url)\nreturn 100'),
              True, None),
         ]
-    return [(source(profile).replace("-> i32", "-> Task<int>"), True, None)]
+    return [(source(profile).replace("() → int", "() → Task<int>"), True, None)]
 
 
 INFRASTRUCTURE = re.compile(
@@ -355,12 +353,12 @@ class AsyncVerifierTests(unittest.TestCase):
             for text, expected, detail in coupling_cases(profile):
                 with self.subTest(profile=profile, expected=expected, detail=detail):
                     self.verify(profile, text, expected, detail=detail)
-        self.verify("async001", source("async001", body="§WH true\n  §CN\n§R 42"), False,
+        self.verify("async001", source("async001", body="while true\n  continue\nreturn 42"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "10"}, detail="timeout", allow_timeout=True)
 
     def test_current_native_task_binding(self):
-        self.verify("async002", source("async002", body="§B{task:Task<int>} §C{FetchDataAsync} §/C\n"
-                    "§B{value} §AWAIT task\n§R (* value 2)"), True)
+        self.verify("async002", source("async002", body="let Task<int>:task = FetchDataAsync()\n"
+                    "let value = await task\nreturn value * 2"), True)
 
     def test_actual_http_default_instances(self):
         for text, expected, detail in http_instance_cases():
@@ -430,7 +428,7 @@ def compatibility_cases(profile):
     return selected + http_instance_cases() if profile == "async004" else selected
 
 
-def run_compatibility(old, current, deadline):
+def run_compatibility(old, current, deadline, original):
     test = AsyncVerifierTests()
     count = 0
 
@@ -440,7 +438,7 @@ def run_compatibility(old, current, deadline):
         if remaining <= 0:
             raise RuntimeError("Async compatibility exceeded its 600-second deadline.")
         old_result_blocker = historical and detail == "blocking Result"
-        output = test.verify(profile, historical_syntax(text) if historical else text, expected,
+        output = test.verify(profile, original.historical_syntax(text) if historical else text, expected,
                              env={"CALOR_COMPILER_ROOT": str(root), "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining)},
                              detail="Calor0410" if old_result_blocker else detail, deadline=deadline)
         if old_result_blocker:
@@ -450,9 +448,16 @@ def run_compatibility(old, current, deadline):
                   "this negative is not CLR behavioral evidence.")
         return f"{arm} {profile}: {'accepted' if expected else 'rejected'}"
 
-    for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
+    archived = [(profile, *case) for profile in TASKS for case in original.compatibility_cases(profile)]
+    native = [(profile, *case) for profile in TASKS for case in compatibility_cases(profile)]
+    if len(archived) != len(native) or any(
+        (p, ok) != (np, nok) or detail is not None and detail != ndetail
+        for (p, _, ok, detail), (np, _, nok, ndetail) in zip(archived, native)
+    ):
+        raise RuntimeError("Async replay changed an original profile, verdict or required refusal.")
+    for arm, root, historical, cases_to_run in (("v0.29", old, True, archived), ("current", current, False, native)):
         batch = [(arm, root, historical, profile, text, expected, detail)
-                 for profile in TASKS for text, expected, detail in compatibility_cases(profile)]
+                 for profile, text, expected, detail in cases_to_run]
         if len(batch) != 69:
             raise RuntimeError("Expected exactly 69 independent controls per genuine async arm.")
         # Arms stay sequential. Each of the two workers runs an independent
@@ -461,10 +466,11 @@ def run_compatibility(old, current, deadline):
             for verdict in workers.map(execute, batch):
                 count += 1
                 print(verdict)
-    test.verify("async001", historical_syntax(source("async001")), False,
+    output = test.verify("async001", original.historical_syntax(original.source("async001")), False,
                 env={"CALOR_COMPILER_ROOT": str(current),
                      "CALOR_LOGIC_TIMEOUT_SECONDS": str(min(120, deadline - time.monotonic()))},
                 detail="Calor parsing failed", deadline=deadline)
+    test.assertIn("Calor0006 Legacy section marker", output)
     count += 1
     expected_count = 139
     if count != expected_count or AsyncVerifierTests.entry_points_executed != expected_count:
