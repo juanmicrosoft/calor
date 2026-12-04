@@ -449,18 +449,19 @@ the inspection fixture leaves them unclassified. `each` stays not measurable by 
 
 **Disclosures.** (1) Every "independent review" in this chain, including four rounds on
 #1927 and the review of this activation (#1932, which rechecked every pin against
-`68c347c9f`, the structural registration diff and the raw null-preflight results and
-found no High or Medium issue), was by separate AI review agents; no human review is
-claimed. (2) The #1901 roadmap text selects B, but #1901 is an unmerged draft awaiting
-unrelated maintainer decisions. (3) The merged admission route is verified with fake
-clients and dummy tokens. The Max subscription and paid-usage-credits OFF are maintainer attestations recorded per
-run, not machine-verified billing facts; no live run may start before the maintainer
-records them. (4) `run-epoch.sh` records but does not enforce the agent client version; a
-different recorded `agentVersion` invalidates the epoch. (5) This entry's commit changes
-documentation, the registration, one registration test and the preflight records only; no
-harness, reporter or compiler code changes, so the evaluation commit stays `68c347c9f`. A later change to the registration needs a new dated entry. (6) The SDK pin
-assumes the README Stage-1 environment; `run-pair.sh` (#1929) refuses mismatched SDKs, and a
-different recorded `sdkVersion` invalidates the epoch.
+`68c347c9f`, the structural registration diff and the raw null-preflight results and found
+no High or Medium issue), was by separate AI review agents; no human review is claimed.
+(2) The #1901 roadmap text selects B, but #1901 is an unmerged draft awaiting unrelated
+maintainer decisions. (3) The merged admission route is verified with fake clients and
+dummy tokens. The Max subscription and paid-usage-credits OFF are maintainer attestations
+recorded per run, not machine-verified billing facts; no live run may start before the
+maintainer records them. (4) `run-epoch.sh` records but does not enforce the agent client
+version; a different recorded `agentVersion` invalidates the epoch. (5) This entry's
+commit changes documentation, the registration, one registration test and the preflight
+records only; no harness, reporter or compiler code changes, so the evaluation commit
+stays `68c347c9f`. A later change to the registration needs a new dated entry. (6) The SDK
+pin assumes the README Stage-1 environment; `run-pair.sh` (#1929) refuses mismatched SDKs,
+and a different recorded `sdkVersion` invalidates the epoch.
 
 **A-1.13 — registered 0.30 evaluation design, option B: Stage 1 only, subscription quota only (2026-12-03).**
 Additive planning registration for #1770/#1605, not a proof-point gate or a result.
