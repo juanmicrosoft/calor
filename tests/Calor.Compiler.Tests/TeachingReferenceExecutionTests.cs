@@ -12,28 +12,24 @@ public sealed class TeachingReferenceExecutionTests
 {
     // Deliberate coverage pins: removing a program or downgrading it to cannotRun needs review.
     private static readonly string[] RunnableIds = """
-        complete_records copilot_smoke complete_arrays task_8 task_14 task_23 task_37 task_39
+        complete_records copilot_smoke complete_arrays
+        task_0 task_1 task_2 task_3 task_4 task_5 task_6 task_7 task_8 task_9
+        task_10 task_11 task_12 task_13 task_14 task_15 task_16 task_17 task_18 task_19
+        task_20 task_21 task_22 task_23 task_24 task_25 task_27 task_28 task_29
+        task_30 task_31 task_32 task_33 task_34 task_35 task_36 task_37 task_38 task_39
+        task_40 task_41 task_42
         primer_contracts primer_branching primer_files primer_strings primer_collections
         primer_effects primer_loops primer_bindings primer_classes nested_arrays
-        complete_linq complete_ranges complete_reevaluated_for complete_enum_extensions complete_postfix
-        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-
-    private static readonly string[] CannotRunIds = [];
-
-    // Transitional pin: programs with neither expectations nor cannotRun. Classifying one must remove it here.
-    private static readonly string[] PendingIds = """
-        task_0 task_1 task_2 task_3 task_4 task_5 task_6 task_7 task_9
-        task_10 task_11 task_12 task_13 task_15 task_16 task_17 task_18 task_19
-        task_20 task_21 task_22 task_24 task_25 task_26 task_27 task_28 task_29
-        task_30 task_31 task_32 task_33 task_34 task_35 task_36 task_38
-        task_40 task_41 task_42
         complex_class complex_async complex_enum complex_yield complete_objects complete_indexer
-        complete_invariant complete_interface complete_using complete_interpolation
+        complete_invariant complete_interface complete_using complete_linq complete_interpolation
         complete_break_continue complete_inheritance complete_sync complete_documentation
         complete_decimal complete_preprocessor complete_struct complete_partial complete_unsafe
-        complete_nullable complete_patterns complete_tuples complete_goto
-        complete_static_class complete_namespace complete_block_namespace
+        complete_nullable complete_patterns complete_tuples complete_goto complete_ranges
+        complete_postfix complete_reevaluated_for complete_static_class complete_namespace
+        complete_block_namespace complete_enum_extensions
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    private static readonly string[] CannotRunIds = ["task_26"];
 
     private static JsonObject TeachingSource()
     {
@@ -95,7 +91,6 @@ public sealed class TeachingReferenceExecutionTests
     [InlineData("typo")]
     [InlineData("blank-reason")]
     [InlineData("multiline-reason")]
-    [InlineData("pending-classified")]
     public void CoverageGuard_RejectsMissingOrWeakenedExpectations(string mutation)
     {
         var programs = TeachingSource()["programs"]!.AsArray();
@@ -117,9 +112,6 @@ public sealed class TeachingReferenceExecutionTests
             case "multiline-reason":
                 programs.Single(p => p!["id"]!.GetValue<string>() == "task_26")!["cannotRun"] =
                     mutation == "blank-reason" ? " " : "First line\nSecond line";
-                break;
-            case "pending-classified":
-                programs.Single(p => p!["id"]!.GetValue<string>() == "task_26")!["cannotRun"] = "Not yet reviewed.";
                 break;
         }
         Assert.Throws<InvalidDataException>(() => ValidateCoverage(programs));
@@ -182,18 +174,12 @@ public sealed class TeachingReferenceExecutionTests
     {
         var runnable = new List<string>();
         var cannotRun = new List<string>();
-        var pending = new List<string>();
         foreach (var node in programs)
         {
             var program = node!.AsObject();
             var id = program["id"]!.GetValue<string>();
             var hasExpectations = program.ContainsKey("expectations");
             var hasReason = program.ContainsKey("cannotRun");
-            if (!hasExpectations && !hasReason)
-            {
-                pending.Add(id);
-                continue;
-            }
             if (hasExpectations == hasReason)
                 throw new InvalidDataException($"{id}: provide either expectations or cannotRun.");
             if (hasReason)
@@ -225,9 +211,8 @@ public sealed class TeachingReferenceExecutionTests
             runnable.Add(id);
         }
         if (!runnable.Order(StringComparer.Ordinal).SequenceEqual(RunnableIds.Order(StringComparer.Ordinal))
-            || !cannotRun.Order(StringComparer.Ordinal).SequenceEqual(CannotRunIds.Order(StringComparer.Ordinal))
-            || !pending.Order(StringComparer.Ordinal).SequenceEqual(PendingIds.Order(StringComparer.Ordinal)))
-            throw new InvalidDataException("Teaching execution coverage changed. Review the runnable/cannotRun/pending ID pins.");
+            || !cannotRun.Order(StringComparer.Ordinal).SequenceEqual(CannotRunIds.Order(StringComparer.Ordinal)))
+            throw new InvalidDataException("Teaching execution coverage changed. Review the runnable/cannotRun ID pins.");
     }
 
     private static void RequireText(JsonObject node, string field, string id, bool oneLine = false)

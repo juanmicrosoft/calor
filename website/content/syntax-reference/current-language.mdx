@@ -1829,10 +1829,13 @@ Repository
 module AgentReference30
   class Repository<T>
     where T : class
-    field List<T>:_items private
+    field List<T>:_items private = new List<T>()
     func Add (T:item) → void
       ! mut
       _items.Add(item)
+    func Count () → int
+      !
+      return _items.Count
 ```
 
 ## Example task_31
@@ -2172,17 +2175,25 @@ module PointModule
       set this._x x
       set this._y y
 
-    func Equals (Point:other) → bool
+    func Equals (Point?:other) → bool
       !
-      if (other == null)
+      if ((object?)other == null)
         return false
       else
-        return true
+        return ((this._x == other._x) && (this._y == other._y))
+
+    func Equals override (object?:obj) → bool
+      !
+      return this.Equals(obj as Point)
+
+    func GetHashCode override () → int
+      !
+      return (this._x ^ (this._y << 16))
 
     op == (Point:left, Point:right) → bool
       !
-      if (left == null)
-        return (right == null)
+      if ((object)left == null)
+        return ((object)right == null)
       else
         return left.Equals(right)
 

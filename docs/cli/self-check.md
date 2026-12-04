@@ -42,8 +42,6 @@ string explaining, in one line, why it cannot run. These fields are test metadat
 no generated teaching output renders them, so they do not consume agent tokens.
 Runnable and non-runnable program IDs are pinned in the test; removing a program
 or changing its classification requires an explicit pin edit.
-Until every program is classified, the test also pins the exact IDs that still
-have neither field; classifying one requires removing it from that transitional pin.
 
 Each expectation supplies a C# `call` expression against the emitted program and
 at least one of `returns` (a JSON value, including null), `throws` (the exact CLR
