@@ -35,9 +35,9 @@ def enriched_record():
             {"code": "Calor0332", "severity": "info", "hasFix": False, "isSafeToApply": False},
         ],
         "build_diagnostics": [
-            {"code": "CS0103", "severity": "error", "generated": False},
-            {"code": "CS0103", "severity": "error", "generated": True},
-            {"code": "NU1903", "severity": "warning", "generated": False},
+            {"code": "CS0103", "severity": "error", "generated": False, "originKind": "calr"},
+            {"code": "CS0103", "severity": "error", "generated": True, "originKind": "g.cs"},
+            {"code": "NU1903", "severity": "warning", "generated": False, "originKind": "other"},
         ],
         "build_diagnostics_truncated": False,
     }
@@ -77,9 +77,12 @@ class LoopTelemetryReaderTests(unittest.TestCase):
             diagnostic = dict(new["diagnostics"][0])
             del diagnostic[field]
             invalid.append({**new, "diagnostics": [diagnostic]})
-        for changes in ({"hasFix": False}, {"hasFix": "true"}, {"severity": "fatal"}):
+        for changes in ({"hasFix": False}, {"hasFix": "true"}, {"severity": "fatal"}, {"isSafeToApply": "false"}):
             invalid.append({**new, "diagnostics": [{**new["diagnostics"][0], **changes}]})
-        for changes in ({"code": "Calor0410"}, {"generated": 1}, {"severity": "info"}):
+        build = dict(new["build_diagnostics"][0])
+        del build["originKind"]
+        invalid.append({**new, "build_diagnostics": [build]})
+        for changes in ({"code": "Calor0410"}, {"generated": 1}, {"severity": "info"}, {"originKind": "calor"}):
             invalid.append({**new, "build_diagnostics": [{**new["build_diagnostics"][0], **changes}]})
         invalid.append({**new, "build_diagnostics_truncated": 1})
         invalid.append({**new, "build_diagnostics": new["build_diagnostics"] * 17})
@@ -103,12 +106,32 @@ class ObserverDiagnosticTests(unittest.TestCase):
             *enriched_record()["diagnostics"][1:],
         ])
         self.assertEqual(rebuild, {"build_diagnostics": [
-            {"code": "CS0103", "severity": "error", "generated": False},
-            {"code": "CS0103", "severity": "error", "generated": True},
-            {"code": "CS1030", "severity": "warning", "generated": False},
+            {"code": "CS0103", "severity": "error", "generated": False, "originKind": "cs"},
+            {"code": "CS0103", "severity": "error", "generated": True, "originKind": "g.cs"},
+            # #line maps generated C# back to the .calr source, so it is not marked generated.
+            {"code": "CS0103", "severity": "error", "generated": False, "originKind": "calr"},
+            {"code": "CS1030", "severity": "warning", "generated": False, "originKind": "cs"},
+            {"code": "NU1903", "severity": "warning", "generated": False, "originKind": "other"},
         ], "build_diagnostics_truncated": False})
         result = validate([{**archived_record(), "schema": "loop-telemetry/3", **envelope, **rebuild}])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_v029_fix_without_safety_flag_is_recorded_as_unknown(self):
+        # Exact arm-A v0.29.0 envelope shape: EnvelopeFix has only description and edits.
+        source = json.loads((FIXTURES / "fix-v029.envelope.json").read_text(encoding="utf-8"))
+        self.assertNotIn("isSafeToApply", source["diagnostics"][0]["fix"])
+        projected = encode("envelope", FIXTURES / "fix-v029.envelope.json")
+        self.assertEqual(projected, {"envelope_valid": True, "diagnostics_truncated": False, "diagnostics": [
+            {"code": "Calor0410", "severity": "error", "hasFix": True, "isSafeToApply": None,
+             "declarationId": "f001"}]})
+        result = validate([{**enriched_record(), **projected}], "--expect", "loop-telemetry/3")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "envelope.json"
+            source["diagnostics"][0]["fix"]["isSafeToApply"] = None
+            path.write_text(json.dumps(source), encoding="utf-8")
+            self.assertEqual(encode("envelope", path),
+                             {"envelope_valid": False, "diagnostics": [], "diagnostics_truncated": False})
 
     def test_repeated_build_summaries_do_not_trigger_truncation(self):
         # All entries project to the same three values; only complete sites deduplicate.
@@ -138,6 +161,34 @@ class ObserverDiagnosticTests(unittest.TestCase):
             path.write_text(json.dumps(source), encoding="utf-8")
             self.assertEqual(encode("envelope", path),
                              {"envelope_valid": False, "diagnostics": [], "diagnostics_truncated": False})
+
+
+ARM_A_ROOT = os.environ.get("CALOR_P0_ARM_A_ROOT")
+ARM_A_CLI = Path(ARM_A_ROOT or ".") / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+
+
+@unittest.skipUnless(ARM_A_ROOT and ARM_A_CLI.is_file() and shutil.which("dotnet"),
+                     "CALOR_P0_ARM_A_ROOT with a Release v0.29 compiler required")
+class ArmAEnvelopeIntegrationTests(unittest.TestCase):
+    def test_fixable_calor0410_is_recorded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source, output = Path(temp) / "src", Path(temp) / "out"
+            source.mkdir()
+            output.mkdir()
+            (source / "Leaf.calr").write_text(
+                "§M{m001:M}\n§F{f001:Leaf:pub} () -> void\n  §E{}\n"
+                "  §C{Console.WriteLine} §A \"leaf\" §/C\n", encoding="utf-8")
+            run = subprocess.run([sys.executable, str(BENCH / "observer-diagnostics.py"), "observe-calor",
+                                  str(source), str(output), "0" * 40, shutil.which("dotnet"), str(ARM_A_CLI)],
+                                 capture_output=True, text=True, timeout=180)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            fields = json.loads(run.stdout)
+            raw = json.loads((output / ".last-envelope.json").read_text(encoding="utf-8-sig"))
+            fixes = [d["fix"] for d in raw["diagnostics"] if d["code"] == "Calor0410"]
+            self.assertTrue(fixes and all("isSafeToApply" not in fix for fix in fixes), raw)
+            self.assertIs(fields["envelope_valid"], True)
+            self.assertIn({"code": "Calor0410", "severity": "error", "hasFix": True, "isSafeToApply": None,
+                           "declarationId": "f001"}, fields["diagnostics"])
 
 
 @unittest.skipUnless(shutil.which("dotnet") and shutil.which("jq"), ".NET SDK and jq required")
@@ -228,7 +279,8 @@ class ObserverIntegrationTests(unittest.TestCase):
         self.assertTrue(json.loads((run / "agent.json").read_text())["localControl"])
         self.assertEqual([row["iteration"] for row in rows], [1, 2])
         self.assertNotEqual(rows[0]["exit"], 0)
-        self.assertEqual(rows[0]["build_diagnostics"], [{"code": "CS1029", "severity": "error", "generated": False}])
+        self.assertEqual(rows[0]["build_diagnostics"],
+                         [{"code": "CS1029", "severity": "error", "generated": False, "originKind": "cs"}])
         self.assertEqual((rows[1]["exit"], rows[1]["build_diagnostics"]), (0, []))
 
     @unittest.skipUnless(PRODUCT, "Release compiler and Tasks required")

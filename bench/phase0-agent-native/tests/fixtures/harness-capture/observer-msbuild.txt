@@ -1,11 +1,15 @@
 1>/src/Hand written.cs(7,14): error CS0103: The name 'value' does not exist [Src.csproj]
 1>C:\out\Generated.g.cs(14,3,14,9): error CS0103: The name 'value' does not exist [Src.csproj]
+1>/src/Program.calr(4,7): error CS0103: The name 'value' does not exist [Src.csproj]
 /src/Hand written.cs(3,8): warning CS1030: #warning: 'see Generated.g.cs' [Src.csproj]
 /src/Program.calr(2,1): error Calor0410: Forbidden effect [Src.csproj]
+/src/Src.csproj : warning NU1903: Package 'Fixture' 1.0.0 has a known high severity vulnerability [/src/Src.csproj]
 
 Build FAILED.
 
     /src/Hand written.cs(7,14): error CS0103: The name 'value' does not exist [Src.csproj]
     C:\out\Generated.g.cs(14,3,14,9): error CS0103: The name 'value' does not exist [Src.csproj]
-    1 Warning(s)
-    3 Error(s)
+    /src/Program.calr(4,7): error CS0103: The name 'value' does not exist [Src.csproj]
+    /src/Src.csproj : warning NU1903: Package 'Fixture' 1.0.0 has a known high severity vulnerability [/src/Src.csproj]
+    2 Warning(s)
+    4 Error(s)

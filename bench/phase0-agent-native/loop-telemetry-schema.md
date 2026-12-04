@@ -33,9 +33,9 @@ discriminator, not today's producer version, when interpreting an archive.
 | `src_tree_hash` | string | content hash of the src tree at this invocation; doubles as the **snapshot reference** — when snapshotting is enabled the tree is archived under `snapshots/<hash>/` for reject-replay (D4.6) |
 | `edit_mechanism` | `"raw"` \| `"mcp-file"` \| `"mcp-node"` \| `"unknown"` | how the edit since the last invocation was made. In the baseline harness (no MCP loop) all edits are `raw`; populated from the arm constraint when one is active, else `unknown` if attribution is impossible |
 | `edit_target_ids` | string[] | declaration IDs whose content changed since the previous invocation (raw-file node attribution: per-file `calor ids index` diff + changed-file mapping). Empty when no `.calr` changed or IDs absent |
-| `diagnostics` | array of compiler diagnostics | From the Calor `--format json` envelope. Each entry carries `code` and optionally `declarationId`. In `/3` the array is required; each entry also requires `severity` (`error`, `warning`, `info`), `hasFix` (the entry has a `fix` object) and `isSafeToApply` (the fix's flag; false without a fix). Absence of the ID does not imply absence of a diagnostic or fix. |
+| `diagnostics` | array of compiler diagnostics | From the Calor `--format json` envelope. Each entry carries `code` and optionally `declarationId`. In `/3` the array is required; each entry also requires `severity` (`error`, `warning`, `info`), `hasFix` (the entry has a `fix` object) and `isSafeToApply` (the fix's flag; false without a fix; null when the fix object has no flag). v0.29.0's envelope fix has only `description` and `edits` (`DiagnosticEnvelope.cs` at `d82f3ae95`), so every arm-A fix records `hasFix: true, isSafeToApply: null`: safety is unknown, not unsafe. Only `true` implies `hasFix`. Absence of the ID does not imply absence of a diagnostic or fix. |
 | `diagnostics_truncated` | bool | The envelope had more than 50 entries; at most 50 appear in `diagnostics`. |
-| `build_diagnostics` | array of `{code, severity, generated}` | Required in `/3` on both arms. Distinct non-Calor diagnostics from the silent MSBuild rebuild, in log order, capped at 50. `severity` is `error` or `warning`; `generated` means the diagnostic's source file ends in `.g.cs`, not that its message mentions such a file. |
+| `build_diagnostics` | array of `{code, severity, generated, originKind}` | Required in `/3` on both arms. Distinct non-Calor diagnostics from the silent MSBuild rebuild, in log order, capped at 50. `severity` is `error` or `warning`; `generated` means the diagnostic's source file ends in `.g.cs`, not that its message mentions such a file. `originKind` classifies that reported file: `calr`, `g.cs`, other `cs`, or `other` (a project file, `CSC`, or no file). On the Calor arm, use `originKind: calr` rather than `generated` to count C# errors in generated code (see below). |
 | `build_diagnostics_truncated` | bool | Required in `/3`; true when more distinct build diagnostics existed than were kept. |
 | `envelope_valid` | bool \| null | whether the build's JSON output validated against envelope schema v1.1; null when the arm doesn't produce envelopes (C# arm) |
 | `apply_verdict` | string \| null | reserved for the WS2 transactional apply path (`applied` \| `rejected`); null in the baseline harness, which has no apply/reject mechanism |
@@ -44,9 +44,30 @@ discriminator, not today's producer version, when interpreting an archive.
 `python3 observer-diagnostics.py envelope <file>` reads the saved Calor JSON;
 `build-log <file>` reads the saved silent rebuild. They do not invoke a compiler
 or write to a workspace. A malformed envelope or fix reports `envelope_valid:
-false`, not an observed zero fix rate. In the build log, repeating a diagnostic
+false`, not an observed zero fix rate. A fix whose `isSafeToApply` is present
+but not a boolean (including an explicit `null`) is malformed; an absent flag is
+not. In the build log, repeating a diagnostic
 in MSBuild's summary does not count it twice. Two distinct source locations with
-the same code, severity and generated flag still count as two observations.
+the same code, severity, generated flag and origin kind still count as two
+observations.
+
+**Generated code reports `.calr` paths.** Both compiler versions write `#line N
+"<file>.calr"` before each mapped statement and `#line default` after it
+(0.30: `Program.cs:1290-1293`, `CSharpEmitter.cs:1646-1663`; v0.29.0:
+`Program.cs:1085-1088`). `EmitLineDirectives` defaults to true in both
+(`Program.cs:1647`; v0.29.0 `Program.cs:1427`), and `CompileCalor` passes the
+item path without overriding it. `CompileCalor` also compiles the generated C#
+with Roslyn before csc runs (0.30 `CompileCalor.cs:983`; v0.29.0
+`CompileCalor.cs:936`). It reports each Roslyn error as `Calor1002` ("Generated
+C# failed compilation (CSxxxx)") at the mapped `.calr` location
+(`Program.AddGeneratedOutputDiagnostics`). Those errors therefore appear in
+the envelope and Calor build output, not in `build_diagnostics`. Raw CS
+diagnostics from csc, such as warnings in mapped code, still report the `.calr`
+path, so they have `generated: false` and `originKind: calr`. Only unmapped
+lines, such as emitter scaffolding after `#line default`, report the `.g.cs`
+path. A local 0.30 build confirmed both cases: a type error became
+`Calor1002 (CS1503)` at `Probe.calr(4,29)`, and an unused local became
+`Probe.calr(4,13): warning CS0219`.
 
 For each distinct `src_tree_hash`, `build-logs/<hash>.txt` retains the first
 silent rebuild on both arms; repeated rebuilds still supply diagnostics from

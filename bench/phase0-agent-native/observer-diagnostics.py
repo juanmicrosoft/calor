@@ -34,14 +34,17 @@ def envelope(stream):
         severity = diagnostic.get("severity")
         fix = diagnostic.get("fix")
         identity = diagnostic.get("declarationId")
+        # v0.29's fix object has no isSafeToApply flag: its absence is unknown
+        # (null), not unsafe. A present flag must still be a boolean.
         if (not isinstance(code, str) or not re.fullmatch(r"[A-Z][A-Za-z]*[0-9]{3,5}", code)
                 or severity not in ("error", "warning", "info")
-                or (fix is not None and (not isinstance(fix, dict) or not isinstance(fix.get("isSafeToApply"), bool)))
+                or (fix is not None and (not isinstance(fix, dict)
+                                         or ("isSafeToApply" in fix and not isinstance(fix["isSafeToApply"], bool))))
                 or (identity is not None and (not isinstance(identity, str) or not identity))):
             return invalid
         if len(projected) < LIMIT:
             entry = {"code": code, "severity": severity, "hasFix": fix is not None,
-                     "isSafeToApply": fix["isSafeToApply"] if fix is not None else False}
+                     "isSafeToApply": fix.get("isSafeToApply") if fix is not None else False}
             if identity is not None:
                 entry["declarationId"] = identity
             projected.append(entry)
@@ -55,17 +58,26 @@ def build_log(stream):
         if not match or re.fullmatch(r"Calor\d+", match["code"], re.IGNORECASE):
             continue
         # MSBuild repeats its diagnostics in the summary. Two sites with the
-        # same projected code/severity/generated values are still distinct.
+        # same projected values are still distinct.
         key = match.groups()
         if key in seen:
             continue
         if len(entries) == LIMIT:
             return {"build_diagnostics": entries, "build_diagnostics_truncated": True}
         seen.add(key)
-        path = LOCATION.sub("", (match["origin"] or "").strip())
+        path = LOCATION.sub("", (match["origin"] or "").strip()).lower()
         entries.append({"code": match["code"], "severity": match["severity"].lower(),
-                        "generated": path.lower().endswith(".g.cs")})
+                        "generated": path.endswith(".g.cs"), "originKind": origin_kind(path)})
     return {"build_diagnostics": entries, "build_diagnostics_truncated": False}
+
+
+def origin_kind(path):
+    # Generated C# carries #line directives, so csc reports diagnostics in
+    # mapped code against the .calr source; only unmapped lines name .g.cs.
+    for suffix, kind in ((".calr", "calr"), (".g.cs", "g.cs"), (".cs", "cs")):
+        if path.endswith(suffix):
+            return kind
+    return "other"
 
 
 def sources(directory):

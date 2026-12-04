@@ -37,7 +37,7 @@
           "declarationId": { "type": "string", "minLength": 1 },
           "severity": { "enum": ["error", "warning", "info"] },
           "hasFix": { "type": "boolean" },
-          "isSafeToApply": { "type": "boolean" }
+          "isSafeToApply": { "type": ["boolean", "null"] }
         },
         "if": { "properties": { "isSafeToApply": { "const": true } }, "required": ["isSafeToApply"] },
         "then": { "properties": { "hasFix": { "const": true } } }
@@ -49,12 +49,13 @@
       "maxItems": 50,
       "items": {
         "type": "object",
-        "required": ["code", "severity", "generated"],
+        "required": ["code", "severity", "generated", "originKind"],
         "additionalProperties": false,
         "properties": {
           "code": { "type": "string", "pattern": "^(?![Cc][Aa][Ll][Oo][Rr][0-9]+$)[^\\s:]+$" },
           "severity": { "enum": ["error", "warning"] },
-          "generated": { "type": "boolean" }
+          "generated": { "type": "boolean" },
+          "originKind": { "enum": ["calr", "g.cs", "cs", "other"] }
         }
       }
     },
