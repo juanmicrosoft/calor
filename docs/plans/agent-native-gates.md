@@ -457,8 +457,10 @@ dummy tokens. The Max subscription and paid-usage-credits OFF are maintainer att
 recorded per run, not machine-verified billing facts; no live run may start before the
 maintainer records them. (4) `run-epoch.sh` records but does not enforce the agent client
 version; a different recorded `agentVersion` invalidates the epoch. (5) This entry's
-commit changes documentation, the registration, one registration test and the preflight
-records only; no harness, reporter or compiler code changes, so the evaluation commit
+commit changes documentation, the registration, one registration test, the preflight
+records and the regenerated `ppe1-turn-attribution.json` (which lists the new epoch
+directory as skipped, as it does `active-syntax-030-null`; its analyzed epochs are
+unchanged) only; no harness, reporter or compiler code changes, so the evaluation commit
 stays `68c347c9f`. A later change to the registration needs a new dated entry. (6) The SDK
 pin assumes the README Stage-1 environment; `run-pair.sh` (#1929) refuses mismatched SDKs,
 and a different recorded `sdkVersion` invalidates the epoch.
