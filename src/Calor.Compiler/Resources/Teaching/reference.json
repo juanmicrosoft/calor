@@ -1995,16 +1995,27 @@
     {
       "id": "complete_records",
       "title": "Native record construction and copying",
+      "expectations": [
+        { "call": "GlobalModule.Shift(GlobalModule.Create()).X", "returns": 3 },
+        { "call": "new[] { original.X, original.Y, shifted.X, shifted.Y }", "setup": "var original = GlobalModule.Create(); var shifted = GlobalModule.Shift(original);", "returns": [1, 2, 3, 2] }
+      ],
       "calor": "module Records\n  record Point (int:X, int:Y = 2)\n  func Create () → Point\n    ! alloc,mut\n    return new Point(1)\n  func Shift (Point:point) → Point\n    ! alloc,mut\n    return point with { X = 3 }"
     },
     {
       "id": "copilot_smoke",
       "title": "Collection allocation, loop mutation and count",
+      "expectations": [
+        { "call": "GlobalModule.Collect(3)", "returns": 3 },
+        { "call": "GlobalModule.Collect(0)", "returns": 0 }
+      ],
       "calor": "module CopilotSmoke\n  func Collect (int:n) → int\n    ! mut,alloc\n    let List<int>:items = new List<int>()\n    for i from 1 to n step 1\n      items.Add(i)\n    let int:count = items.Count\n    return count"
     },
     {
       "id": "complete_arrays",
       "title": "Array values and indexed access",
+      "expectations": [
+        { "call": "GlobalModule.First()", "returns": 10 }
+      ],
       "calor": "module ArrayValues\n  func First () → int\n    ! alloc\n    let items = new int[]{10, 20, 30}\n    return items[0]"
     },
     {
@@ -2050,6 +2061,10 @@
     {
       "id": "task_8",
       "title": "SafeDivide",
+      "expectations": [
+        { "call": "GlobalModule.SafeDivide(84, 2)", "returns": 42 },
+        { "call": "GlobalModule.SafeDivide(1, 0)", "throws": "System.ArgumentException" }
+      ],
       "calor": "module AgentReference8\n  func SafeDivide (int:a, int:b) → int\n    ! alloc,throw\n    if b != 0\n      return a / b\n    else\n      throw new ArgumentException(\"Division by zero\")"
     },
     {
@@ -2080,6 +2095,9 @@
     {
       "id": "task_14",
       "title": "SumList",
+      "expectations": [
+        { "call": "GlobalModule.SumList()", "returns": 60 }
+      ],
       "calor": "module AgentReference14\n  func SumList () → int\n    ! alloc,mut\n    let List<int>:nums = new List<int>()\n    nums.Add(10)\n    nums.Add(20)\n    nums.Add(30)\n    var int:sum = 0\n    each n in nums\n      set sum sum + n\n    return sum"
     },
     {
@@ -2125,6 +2143,9 @@
     {
       "id": "task_23",
       "title": "Event declaration; subscription statements are not yet native",
+      "expectations": [
+        { "call": "typeof(EventPublisher).GetEvent(\"OnDataReceived\")!.EventHandlerType!.FullName", "returns": "System.EventHandler" }
+      ],
       "calor": "module AgentReference23\n  class EventPublisher\n    event EventHandler:OnDataReceived"
     },
     {
@@ -2195,6 +2216,11 @@
     {
       "id": "task_37",
       "title": "StringContains",
+      "expectations": [
+        { "call": "GlobalModule.StringContains(\"aaab\", \"aab\")", "returns": true },
+        { "call": "GlobalModule.StringContains(\"A\", \"a\")", "returns": false },
+        { "call": "GlobalModule.StringContains(\"abc\", \"\")", "returns": true }
+      ],
       "calor": "module AgentReference37\n  func StringContains (string:s, string:sub) → bool\n    !\n    if sub.Length > s.Length\n      return false\n    var int:start = 0\n    while start <= s.Length - sub.Length\n      var int:offset = 0\n      while offset < sub.Length && s[start + offset] == sub[offset]\n        set offset offset + 1\n      if offset == sub.Length\n        return true\n      set start start + 1\n    return false"
     },
     {
@@ -2205,6 +2231,11 @@
     {
       "id": "task_39",
       "title": "AllPositive",
+      "expectations": [
+        { "call": "GlobalModule.AllPositive(new[] { 1, 2 }, 2)", "returns": true },
+        { "call": "GlobalModule.AllPositive(new[] { 1, 0 }, 2)", "returns": false },
+        { "call": "GlobalModule.AllPositive(Array.Empty<int>(), 0)", "returns": true }
+      ],
       "calor": "module AgentReference39\n  func AllPositive (int[]:arr, int:n | (# == arr.Length)) → bool\n    !\n    => !result || !(exists int:i in 0..n : arr[i] <= 0)\n    var bool:allPos = true\n    for i from 0 to arr.Length - 1 step 1\n      if arr[i] <= 0\n        set allPos false\n    return allPos"
     },
     {
@@ -2225,51 +2256,91 @@
     {
       "id": "primer_contracts",
       "title": "Contracts",
+      "expectations": [
+        { "call": "GlobalModule.Square(5)", "returns": 25 },
+        { "call": "GlobalModule.Square(-1)", "throws": "System.ArgumentOutOfRangeException" },
+        { "call": "GlobalModule.Divide(84, 2)", "returns": 42 },
+        { "call": "GlobalModule.Divide(1, 0)", "throws": "System.ArgumentOutOfRangeException" }
+      ],
       "calor": "module Contracts\n  func Square (int:x | (# >= 0)) → int\n    !\n    => result >= 0\n    return x * x\n\n  func Divide (int:a, int:b | (# != 0)) → int\n    !\n    return a / b"
     },
     {
       "id": "primer_branching",
       "title": "Branching",
+      "expectations": [
+        { "call": "GlobalModule.Sign(-7)", "returns": -1 },
+        { "call": "GlobalModule.Sign(0)", "returns": 0 },
+        { "call": "GlobalModule.Sign(7)", "returns": 1 }
+      ],
       "calor": "module Branching\n  func Sign (int:x) → int\n    !\n    if (x > 0)\n      return 1\n    else if (x < 0)\n      return (-1)\n    else\n      return 0"
     },
     {
       "id": "primer_files",
       "title": "Files",
+      "expectations": [
+        { "call": "GlobalModule.CountLines(\"missing.txt\")", "returns": 0 },
+        { "call": "GlobalModule.CountLines(\"input.txt\")", "setup": "GlobalModule.Append(\"input.txt\", \"name\", \"Ada\"); GlobalModule.Append(\"input.txt\", \"lang\", \"Calor\");", "returns": 2 },
+        { "call": "File.ReadAllText(\"input.txt\")", "setup": "GlobalModule.Append(\"input.txt\", \"name\", \"Ada\"); GlobalModule.Append(\"input.txt\", \"lang\", \"Calor\");", "returns": "name=Ada\nlang=Calor\n" }
+      ],
       "calor": "module Files\n  func Append (string:path, string:key, string:value) → void\n    ! fs:w\n    File.AppendAllText(path, (key + (\"=\" + (value + \"\\n\"))))\n\n  func CountLines (string:path) → int\n    ! fs:r\n    let bool:ok = File.Exists(path)\n    if (!ok)\n      return 0\n    let string[]:lines = File.ReadAllLines(path)\n    return lines.Length"
     },
     {
       "id": "primer_strings",
       "title": "Strings",
+      "expectations": [
+        { "call": "GlobalModule.FirstField(\"head,tail,rest\")", "returns": "head" },
+        { "call": "GlobalModule.FirstField(\"no delimiter\")", "returns": "no delimiter" },
+        { "call": "GlobalModule.FirstField(\",tail\")", "returns": "" }
+      ],
       "calor": "module Strings\n  func FirstField (string:line) → string\n    ! alloc, mut\n    var int:end = 0\n    while end < line.Length && line[end] != ','\n      set end end + 1\n    if end == line.Length\n      return line\n    let char[]:prefix = new char[end]\n    var int:i = 0\n    while i < end\n      set prefix[i] line[i]\n      set i i + 1\n    return new string(prefix)"
     },
     {
       "id": "primer_collections",
       "title": "Collections",
+      "expectations": [
+        { "call": "GlobalModule.Tally(\"Ada\")", "returns": 1 }
+      ],
       "calor": "module Collections\n  func Tally (string:key) → int\n    ! mut,alloc\n    let Dictionary<string,int>:counts = new Dictionary<string,int>()\n    set counts[key] 1\n    return counts[key]"
     },
     {
       "id": "primer_effects",
       "title": "Effects",
+      "expectations": [
+        { "call": "GlobalModule.Greet(\"Ada\")", "stdout": "Hello\nAda\n" }
+      ],
       "calor": "module Effects\n  func Greet (string:name) → void\n    ! cw\n    Console.WriteLine(\"Hello\")\n    Console.WriteLine(name)"
     },
     {
       "id": "primer_loops",
       "title": "Loops",
+      "expectations": [
+        { "call": "GlobalModule.PrintOneToFive()", "stdout": "1\n2\n3\n4\n5\n" }
+      ],
       "calor": "module Loops\n  func PrintOneToFive () → void\n    ! cw\n    for i from 1 to 5 step 1\n      Console.WriteLine(i)"
     },
     {
       "id": "primer_bindings",
       "title": "Bindings",
+      "expectations": [
+        { "call": "GlobalModule.Demo()", "stdout": "Ada\n0\n" }
+      ],
       "calor": "module Bindings\n  func Demo () → void\n    ! cw\n    let string:greeting = \"Ada\"\n    var int:count = 0\n    Console.WriteLine(greeting)\n    Console.WriteLine(count)"
     },
     {
       "id": "primer_classes",
       "title": "Classes",
+      "expectations": [
+        { "call": "new Greeter().Greet()", "returns": "hello" }
+      ],
       "calor": "module Classes\n  class Greeter\n    func Greet () → string\n      !\n      return \"hello\""
     },
     {
       "id": "nested_arrays",
       "title": "Nested array expressions",
+      "expectations": [
+        { "call": "GlobalModule.SumPair(new[] { 2, 3 })", "returns": 5 },
+        { "call": "GlobalModule.MixFirst(new[] { 2 }, 10)", "returns": 8 }
+      ],
       "calor": "module NestedArrayExpressions\n  func SumPair (int[]:data) → int\n    !\n    => (result == (data[0] + data[1]))\n    var sum = 0\n    set sum (sum + data[0])\n    return (sum + data[1])\n\n  func MixFirst (int[]:data, int:hash) → int\n    !\n    return (hash ^ data[0])"
     },
     {
@@ -2320,6 +2391,11 @@
     {
       "id": "complete_linq",
       "title": "Stable positive-array filtering (native loop alternative, not LINQ)",
+      "expectations": [
+        { "call": "GlobalModule.Positive(new[] { -1, 2, 3 }).Length", "returns": 2 },
+        { "call": "GlobalModule.Positive(new[] { -1, 2, 0, 3, 2 })", "returns": [2, 3, 2] },
+        { "call": "GlobalModule.Positive(Array.Empty<int>())", "returns": [] }
+      ],
       "calor": "module Queries\n  func Positive (int[]:values) → int[]\n    ! alloc, mut\n    let int[]:buffer = new int[values.Length]\n    var int:count = 0\n    each int:value in values\n      if value > 0\n        set buffer[count] value\n        set count count + 1\n    let int[]:filtered = new int[count]\n    var int:index = 0\n    while index < count\n      set filtered[index] buffer[index]\n      set index index + 1\n    return filtered"
     },
     {
@@ -2395,16 +2471,26 @@
     {
       "id": "complete_ranges",
       "title": "array ranges",
+      "expectations": [
+        { "call": "GlobalModule.FirstTwo(new[] { 1, 2, 3 }).Length", "returns": 2 },
+        { "call": "GlobalModule.FirstTwo(new[] { 1, 2, 3 })", "returns": [1, 2] }
+      ],
       "calor": "module ArrayRanges\n  func FirstTwo (int[]:values) → int[]\n    !\n    return values[0..2]"
     },
     {
       "id": "complete_postfix",
       "title": "Expression-valued call target with an explicit pure delegate row",
+      "expectations": [
+        { "call": "GlobalModule.Apply(new Holder())", "returns": 42 }
+      ],
       "calor": "module PostfixCalls\n  func Apply (Holder:h) → int\n    !\n    return h.Make()(41)\n  class Holder\n    func Make () → Func<int,int> !\n      !\n      return (int:x) ! => x + 1"
     },
     {
       "id": "complete_reevaluated_for",
       "title": "Reevaluated counted-loop condition with a changing local bound",
+      "expectations": [
+        { "call": "GlobalModule.Count()", "returns": 4 }
+      ],
       "calor": "module ReevaluatedLoops\n  func Count () → int\n    !\n    var int:limit = 3\n    var int:count = 0\n    for i = 0; i < limit; i = i + 1\n      set count count + 1\n      if i == 0\n        set limit 4\n    return count"
     },
     {
@@ -2425,6 +2511,10 @@
     {
       "id": "complete_enum_extensions",
       "title": "Enum extension functions in their named static container",
+      "expectations": [
+        { "call": "ModeExtensions.IsActive(Mode.Active)", "returns": true },
+        { "call": "ModeExtensions.IsActive(Mode.Inactive)", "returns": false }
+      ],
       "calor": "module EnumExtensionExample\n  enum Mode byte\n    Inactive = 0\n    Active = 1\n  module ModeExtensions\n    func IsActive (this Mode:value) → bool\n      !\n      return value == Mode.Active"
     }
   ],
