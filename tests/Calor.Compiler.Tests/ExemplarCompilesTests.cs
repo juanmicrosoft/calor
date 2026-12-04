@@ -244,6 +244,34 @@ public class ExemplarCompilesTests
             """));
     }
 
+    [Theory]
+    [InlineData("int[]:xs", "System.Collections.Generic.IEnumerable<int>", "System.Linq.Enumerable.Where(xs, (int:x) => (x > 0))")]
+    [InlineData("System.Collections.Generic.IEnumerable<int>:xs", "int[]", "System.Linq.Enumerable.ToArray(xs)")]
+    [InlineData("int:i, long:l, double:d", "string", "\"${i},${l:D3},${d:F2}\"")]
+    [InlineData("string:a, string:b", "string", "string.Concat(a, b)")]
+    [InlineData("string:a, string:b", "int", "a.IndexOf(b, StringComparison.Ordinal)")]
+    [InlineData("string:a, string:b", "bool", "a.Contains(b)")]
+    [InlineData("string:a, int:n", "string", "a.Substring(n)")]
+    [InlineData("string:a", "string", "a.Trim()")]
+    [InlineData("string:a", "string", "a.TrimStart()")]
+    [InlineData("string:a", "string", "a.TrimEnd()")]
+    public void DocumentedMember_AdmittedInEmptyEffectRow(string parameters, string output, string expression)
+    {
+        var source = $$"""
+            module TeachingEffectProbe
+              using System
+              func Check public ({{parameters}}) → {{output}}
+                !
+                return {{expression}}
+            """;
+        foreach (var strict in new[] { false, true })
+        {
+            var result = Program.Compile(source, "teaching-effects.calr.txt", new CompilationOptions { StrictEffects = strict });
+            Assert.False(result.HasErrors, $"StrictEffects={strict}: {string.Join("\n", result.Diagnostics)}");
+            Assert.DoesNotContain(result.Diagnostics, d => d.Code is "Calor0410" or "Calor0411" or "Calor0419" or "Calor0425");
+        }
+    }
+
     private static string TeachingProgramSource(string id)
     {
         var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
