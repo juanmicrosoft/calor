@@ -754,8 +754,8 @@ public sealed class PpWRowsRegistrationTests
     /// Structural pin on the registration itself: exactly one §A.2 row is keyed
     /// <c>PP-W6</c>, it is a single line (the freeze guard keys rows by line),
     /// it names the plan's own id <c>PP-W-rows</c> so a reader looking for that
-    /// name finds it, and the annex version pointer has moved to A-1.12 with a
-    /// matching §A.3 entry.
+    /// name finds it, and the annex version pointer retains additive A-1.12
+    /// with a matching §A.3 entry even after later registrations.
     /// </summary>
     [Fact]
     public void TheA112RegistrationIsShapedTheWayTheFreezeGuardRequires()
@@ -767,7 +767,10 @@ public sealed class PpWRowsRegistrationTests
         Assert.EndsWith("|", rows[0].TrimEnd(), StringComparison.Ordinal);
         Assert.Contains("PP-W-rows", rows[0], StringComparison.Ordinal);
 
-        Assert.Single(annex.Where(l => l.StartsWith("**Annex version: A-1.12", StringComparison.Ordinal)));
+        var versionLine = Assert.Single(annex.Where(l => l.StartsWith("**Annex version: A-1.", StringComparison.Ordinal)));
+        var versionPointer = string.Join("\n", annex.Skip(Array.IndexOf(annex, versionLine))
+            .TakeWhile(l => !string.IsNullOrWhiteSpace(l)));
+        Assert.Contains("additive A-1.12", versionPointer, StringComparison.Ordinal);
         Assert.Single(annex.Where(l => l.StartsWith("**A-1.12 ", StringComparison.Ordinal)));
     }
 

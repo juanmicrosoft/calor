@@ -362,7 +362,7 @@ Merging this entry registers arm A and satisfies the design-entry prerequisite f
 
 **Machine-readable copy and precedence.**
 `bench/phase0-agent-native/registrations/eval-0.30.json`, schema `calor-eval-registration/1`,
-whole-file SHA-256 **`0b6207ce7cd0decfb036b69de84a653045bef1e84f6362f1852b9eb1c6756b9a`**
+whole-file SHA-256 **`879a2bd44622378425ce8b247fa1bc2640f05463f9d6c2f4e86e2c530914e036`**
 (UTF-8 file bytes including the final newline). This entry governs if the copy differs.
 The hash covers the design, billing controls and all items 5 to 11, including the explicitly
 inactive Stage 2 rules. No other registry or earlier epoch is amended. A later change to
@@ -476,9 +476,13 @@ claim. Count all attempts and evaluate after every interleaved round. Stop when:
 (a) after two valid runs in every cell, the sum of each cell's two-run mean times ten
 exceeds $800; (b) telemetry reaches $720 (90%) with any cell incomplete; (c) an arm or
 isolation canary fails, a cell has more than two invalid slots after retries, or A's
-`compilerHash` equals B's. (d) Pause and inspect if any individual run estimate exceeds
-$20. Missing, negative or non-finite cost telemetry or a wrong model also pauses the
-run. Repairs still count against the cap. A lower n for every cell after (a), or any
+`compilerHash` equals B's; (d) any individual run estimate exceeds $20; (e) cost telemetry
+is missing or invalid, including negative or non-finite values; or (f) any run is invalid
+or the runner fails. These are stops, not pauses: no automatic continuation or retry,
+even if the slot's retry allowance remains. Missing, invalid or mismatched model telemetry
+still pauses with no model fallback. Authentication failures and subscription limits
+remain pauses under the separate subscription policy. Repairs still count against the cap.
+A lower n for every cell after (a), or any
 top-up, requires a new dated entry before tabulating outcomes; otherwise record the
 stage not run. No automatic cost, model or billing fallback is allowed.
 
