@@ -64,9 +64,9 @@ Limitations (each named with the direction it can bias a count):
   edited and possibly masked or carrying that error, never true.
 - A callable header with a definitely boolean ``=>`` line and a body is
   treated as a native postcondition. Where the parser rejects such an arrow
-  with Calor0100 (an indexer or property accessor), the form is false rather
-  than unknown: a boolean contract followed by a body is not the C#
-  expression-body habit this form counts.
+  with Calor0100 (a constructor, or an indexer or property accessor), the
+  form is false rather than unknown: a boolean contract followed by a body is
+  not the C# expression-body habit this form counts.
 """
 import bisect
 import difflib
