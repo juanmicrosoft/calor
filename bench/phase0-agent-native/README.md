@@ -170,6 +170,142 @@ product hashes. Both checkouts remain forbidden and are included in path
 scrubbing. This is implementation compatibility evidence only, not the
 registered multi-pair preflight or evidence of agent performance.
 
+### Registered pre-0.30 arm A and translated primer (#1766)
+
+The merged [A-1.13 design](registrations/eval-0.30.json) registers arm A as
+**v0.29.0, `d82f3ae95175ecd09581c6922701706be72b0ca9`**. Its five pairs are
+`N1-003-csv-row`, `W3-003-kv-journal`, `W1-002-usage-billing`,
+`W2-003-window-stats`, and `W2-004-interval-clip`. These local null controls do
+not activate the registration, execute agents, or replace the later four-arm
+preflight. The design and thresholds remain inactive until A-1.13.1.
+
+Build the exact release in a second checkout, not by changing this checkout:
+
+```bash
+HARNESS="$PWD"
+CONTROL="$(mktemp -d /tmp/calor-arm-a-XXXXXX)"
+ARM_A="$CONTROL/v0.29.0"
+ARM_A_COMMIT=d82f3ae95175ecd09581c6922701706be72b0ca9
+git fetch origin tag v0.29.0
+test "$(git rev-parse 'v0.29.0^{commit}')" = "$ARM_A_COMMIT"
+git worktree add --detach "$ARM_A" "$ARM_A_COMMIT"
+test "$(git -C "$ARM_A" rev-parse HEAD)" = "$ARM_A_COMMIT"
+bash "$ARM_A/src/Calor.Compiler/scripts/download-z3.sh"
+for project in Calor.Compiler Calor.Tasks Calor.Runtime; do
+  (cd "$ARM_A" &&
+    dotnet restore "src/$project/$project.csproj" --locked-mode &&
+    dotnet build "src/$project/$project.csproj" -c Release --no-restore \
+      -p:UseSharedCompilation=false -nodeReuse:false)
+done
+ARM_A_DLL="$ARM_A/src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+dotnet "$ARM_A_DLL" --version  # 0.29.0
+mkdir "$CONTROL/tmp"
+cp global.json "$CONTROL/tmp/global.json"
+export TMPDIR="$CONTROL/tmp" MSBUILDDISABLENODEREUSE=1 \
+  DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
+```
+
+Always bind both `--arm-repo-root` and `--calor-dll` to that checkout. Omit
+`--syntax`: arm A uses the original starters, references and retired canary.
+The explicit DLL also binds telemetry compilation and `calor ids index` to
+the old CLI; a 0.30 CLI rejects these inputs with `Calor0006`.
+
+Run the strict canary, then all five null controls with the plain `calor` label.
+Neither command invokes an agent:
+
+```bash
+bash bench/phase0-agent-native/run-pair.sh \
+  --pair bench/phase0-agent-native/pairs/N1-003-csv-row --arm calor --arm-label calor \
+  --arm-repo-root "$ARM_A" --calor-dll "$ARM_A_DLL" \
+  --canary-only --out "$CONTROL/canary"
+for pair in N1-003-csv-row W3-003-kv-journal W1-002-usage-billing \
+            W2-003-window-stats W2-004-interval-clip; do
+  bash bench/phase0-agent-native/run-pair.sh \
+    --pair "bench/phase0-agent-native/pairs/$pair" --arm calor --arm-label calor \
+    --arm-repo-root "$ARM_A" --calor-dll "$ARM_A_DLL" \
+    --null-agent --out "$CONTROL/null"
+done
+```
+
+Require `armCanary: "strict-ok"`, `taskSuccess: true`, `escapedBugs: 0`,
+`finalBuild.ok: true`, and `invalid: false` in every result. Require nonempty,
+valid `loop-telemetry/3` journals with no `Calor0006` in either diagnostic
+stream. Compare each `compilerHash` with a current 0.30 arm's result: they must
+differ. This field hashes the build's compiler closure; it is **not** the
+single `calor.dll` SHA-256.
+
+Under default isolation, `calorDll` intentionally names the disposable staged
+DLL, **not** a path under the old checkout. Verify `armRepoRoot`, the pinned
+`isolation.stagedProduct.commit`, its `compilerSha256` against `$ARM_A_DLL`,
+the canary and the empty path-scrub hits. For #1766's original literal-path
+criterion, repeat both commands with `--no-isolation` and fresh output paths:
+then every result's `calorDll` must equal `$ARM_A_DLL`. This is a separate
+historical-path compatibility check, not an isolation claim or permission to
+disable isolation for evaluation. Keep outputs outside `pairs/` and `epochs/`.
+
+#### Primer inputs and four-arm labels
+
+[`eval-0.30-primers/`](registrations/eval-0.30-primers/) contains:
+
+- `arm-a.md`: the exact 189-line, 6,303-byte exemplar from the pinned release,
+  including its 14 code blocks.
+- `b-prime.md`: that same sheet translated construct for construct, retaining
+  all nine complete programs and the direct string-method idioms. It is not
+  the shipped 0.30 sheet (which, for example, rewrites `FirstField` as a loop).
+- `SHA256SUMS`: only these two files. Arm B's primer is the shipped exemplar at
+  the **later pinned evaluation commit**, so its hash is deliberately absent.
+
+Translation changes only what the removed syntax requires: tags and source IDs,
+prefix operators, type/literal spellings, calls and collections become native
+forms; public pure callables gain explicit `!` rows; preconditions become
+parameter refinements. The removed custom precondition-message spelling has no
+refinement equivalent, so `Divide` retains its predicate but not that message.
+Obsolete ID/positional-tag mistakes disappear; the remaining wrong-result-name
+and brace-condition examples stay. No new teaching examples or algorithms are
+introduced. CI compiles all nine B-prime programs with strict effects and
+compiles their generated C# with Roslyn.
+
+```bash
+(cd bench/phase0-agent-native/registrations/eval-0.30-primers &&
+  shasum -a 256 -c SHA256SUMS)
+git show "$ARM_A_COMMIT:src/Calor.Compiler/Resources/agent-syntax-exemplar.md" |
+  cmp - bench/phase0-agent-native/registrations/eval-0.30-primers/arm-a.md
+dotnet test tests/Calor.Compiler.Tests/ \
+  --filter 'FullyQualifiedName~ExemplarCompilesTests.Evaluation'
+```
+
+At activation, A-1.13.1 copies these two hashes plus the then-pinned arm-B hash.
+Do not modify the already-registered `eval-0.30.json` just to insert them here.
+For later four-arm null preflight, create **one JSON document** with the exact
+labels `A`, `B-prime`, `B`, `csharp`. Calor labels must remain distinct even
+though all three use `--exemplar`; otherwise their default `calor+exemplar`
+output directories collide. `EVAL_ROOT` below must be the later pinned 0.30
+checkout, not an implicit main:
+
+```bash
+PRIMERS="$HARNESS/bench/phase0-agent-native/registrations/eval-0.30-primers"
+# Set EVAL_ROOT to the selected evaluation checkout before producing this list.
+: "${EVAL_ROOT:?select the pinned 0.30 evaluation checkout first}"
+jq -n --arg old "$ARM_A" --arg oldDll "$ARM_A_DLL" \
+  --arg current "$EVAL_ROOT" --arg primers "$PRIMERS" '
+  [
+    {label:"A", arm:"calor", armLabel:"A", armRepoRoot:$old, calorDll:$oldDll,
+     exemplar:($primers + "/arm-a.md")},
+    {label:"B-prime", arm:"calor", armLabel:"B-prime", syntax:"0.30",
+     armRepoRoot:$current,
+     calorDll:($current + "/src/Calor.Compiler/bin/Release/net10.0/calor.dll"),
+     exemplar:($primers + "/b-prime.md")},
+    {label:"B", arm:"calor", armLabel:"B", syntax:"0.30",
+     armRepoRoot:$current,
+     calorDll:($current + "/src/Calor.Compiler/bin/Release/net10.0/calor.dll"),
+     exemplar:($current + "/src/Calor.Compiler/Resources/agent-syntax-exemplar.md")},
+    {label:"csharp", arm:"csharp", armLabel:"csharp", syntax:"0.30"}
+  ]' > "$CONTROL/arms.json"
+```
+
+This only writes an arm list; it does not activate a registration or run an epoch.
+Any local smoke invocation must explicitly include `--null-agent`.
+
 ### Opt-in initialized workspace (unregistered plumbing)
 
 `run-pair.sh --initialized-workspace` adds a separate `calor+initialized` arm.
