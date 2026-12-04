@@ -144,7 +144,7 @@ class ArchiveTestCase(unittest.TestCase):
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(38, len(CONTROLS))
+        self.assertEqual(51, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
@@ -196,16 +196,44 @@ class ControlTests(ArchiveTestCase):
             "type-error-masks-inline-arrow-with-body": {"header =>": NA},
             # A definitely boolean inline postcondition on a callable with a body is native.
             "inline-boolean-postcondition-with-unrelated-error": {"header =>": False},
+            # Reviewer probes: a single &, | or ^ root is untyped by ContractVerifier, so these
+            # arrows are not native and G's non-bool `if` hides their Calor0202.
+            "type-error-masks-bitwise-and-postcondition": {"header =>": NA},
+            "type-error-masks-bitwise-or-postcondition": {"header =>": NA},
+            "type-error-masks-bitwise-precedence-postcondition": {"header =>": NA},
+            "type-error-masks-own-line-bitwise-postcondition": {"header =>": NA},
+            # Reviewer probes: indexer, delegate, property and event arrows report Calor0100, not
+            # Calor0202, so the parser error masks the header-arrow check.
+            "indexer-inline-expression-body": {"header =>": NA},
+            "indexer-accessor-expression-body": {"header =>": NA},
+            "indexer-accessor-expression-body-with-non-bool-if": {"header =>": NA},
+            "delegate-inline-arrow": {"header =>": NA},
+            "property-inline-arrow": {"header =>": NA},
+            "event-accessor-arrow": {"header =>": NA},
+            # A field initializer lambda follows `=`; it is not a header arrow.
+            "field-lambda-initializer": {"header =>": False},
         }
+        MASKED = "masked by an earlier compiler phase"
         reasons = {
             "parser-error-masks-expression-body": {"header =>": "without its form diagnostic in span"},
             "lexer-error-masks-every-form": dict.fromkeys(FORMS, "lexer error in a newly edited file"),
-            "type-error-masks-ambiguous-header": {"header =>": "masked by an earlier compiler phase"},
-            "parser-error-masks-ambiguous-each": {"each": "masked by an earlier compiler phase"},
+            "type-error-masks-ambiguous-header": {"header =>": MASKED},
+            "parser-error-masks-ambiguous-each": {"each": MASKED},
             "binder-error-proves-parse": {"each": "the compiler checked every newly edited site"},
             "type-error-masks-inline-expression-body": {"header =>": "without its form diagnostic in span"},
-            "type-error-masks-inline-arrow-with-body": {"header =>": "masked by an earlier compiler phase"},
+            "type-error-masks-inline-arrow-with-body": {"header =>": MASKED},
             "inline-boolean-postcondition-with-unrelated-error": {"header =>": "no newly edited site of this form"},
+            "type-error-masks-bitwise-and-postcondition": {"header =>": MASKED},
+            "type-error-masks-bitwise-or-postcondition": {"header =>": MASKED},
+            "type-error-masks-bitwise-precedence-postcondition": {"header =>": MASKED},
+            "type-error-masks-own-line-bitwise-postcondition": {"header =>": MASKED},
+            "indexer-inline-expression-body": {"header =>": MASKED},
+            "indexer-accessor-expression-body": {"header =>": "without its form diagnostic in span"},
+            "indexer-accessor-expression-body-with-non-bool-if": {"header =>": "without its form diagnostic in span"},
+            "delegate-inline-arrow": {"header =>": MASKED},
+            "property-inline-arrow": {"header =>": MASKED},
+            "event-accessor-arrow": {"header =>": MASKED},
+            "field-lambda-initializer": {"header =>": "no newly edited site of this form"},
         }
         for name, outcomes in cases.items():
             with self.subTest(name):
@@ -339,6 +367,33 @@ class LexicalTests(unittest.TestCase):
         # Reference eligibility counts a native inline postcondition.
         self.assertEqual(["header =>"], habit.reference_forms(
             {FILE: "module M\n  func F (int:x) → int => result >= x\n    !\n    return x\n"}, ["header =>"]))
+
+    def test_native_postcondition_needs_a_bool_typed_root(self):
+        """ContractVerifier types comparisons, && and || as bool; single &, | and ^ roots get no type.
+
+        Ternary, coalescing and bracketed roots are left undecided (not native), which is conservative.
+        """
+        native = ("x > 0 && x < 10", "x > 0 || y & 1", "a & b && c", "x == 1", "x == y is T", "result >= x",
+                  "x >> 1 > 0", "true")
+        undecided = ("x > 0 & x < 10", "result > 0 | x < 10", "x & 1 == 1", "x > 0 ^ x < 10", "x < y is bool",
+                   "x << 2", "x > 0 ? true : false", "a ?? b", "(x > 0) & (x < 10)", "x + 1")
+        for expression in native + undecided:
+            with self.subTest(expression):
+                self.assertIs(expression in native, habit._definitely_boolean(" " + expression))
+
+    def test_indexer_accessors_are_callables(self):
+        text = ("module M\n  class C\n    this [int:i] → int\n      get => i + 1\n"
+                "      set\n        int k = 3\n        k = k + 1\n")
+        model = habit.analyze(text)
+        sites = {(s["form"], s["kind"], text[s["start"]:s["end"]]) for s in model["sites"]}
+        self.assertIn(("header =>", "candidate", "=> i + 1"), sites)
+        self.assertIn(("var", "candidate", "int k = 3"), sites)
+        self.assertIn(("set", "candidate", "k = k + 1"), sites)
+        # The indexer head itself and a field initializer lambda are not callables or header sites.
+        heads = {st["head"]: st["callable"] for st in model["statements"]}
+        self.assertEqual({"this": False, "get": True, "set": True}, {h: heads[h] for h in ("this", "get", "set")})
+        lambda_field = "module M\n  class C\n    field Func<int, int>:f = x => x + 1\n"
+        self.assertEqual([], [s for s in habit.analyze(lambda_field)["sites"] if s["form"] == "header =>"])
 
     def test_changed_range_is_the_diff_not_the_write(self):
         intervals, points = habit.changes("module M\n  func F (int x) → int\n", "module M\n  func F (int x) → long\n")

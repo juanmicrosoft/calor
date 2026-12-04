@@ -1122,6 +1122,533 @@
           "length": 1
         }
       ]
+    },
+    {
+      "id": "type-error-masks-bitwise-and-postcondition",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x > 0 & x < 10\n    !\n    return x\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 7,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "bitwise-and-postcondition",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x > 0 & x < 10\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "Postcondition must be a boolean expression, got unknown",
+          "line": 2,
+          "column": 24,
+          "length": 17
+        }
+      ]
+    },
+    {
+      "id": "type-error-masks-bitwise-or-postcondition",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => result > 0 | x < 10\n    !\n    return x\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 7,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "type-error-masks-bitwise-precedence-postcondition",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int => x & 1 == 1\n    !\n    return x\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 7,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "type-error-masks-own-line-bitwise-postcondition",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => x > 0 & x < 10\n    return x\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 8,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "indexer-inline-expression-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    this [int:i] → int => i + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": "not available",
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected EndIndexer but found FatArrow",
+          "line": 4,
+          "column": 24,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "An indexer requires an accessor.",
+          "line": 4,
+          "column": 5,
+          "length": 4
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found FatArrow",
+          "line": 4,
+          "column": 24,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Identifier",
+          "line": 4,
+          "column": 27,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Plus",
+          "line": 4,
+          "column": 29,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found IntLiteral",
+          "line": 4,
+          "column": 31,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "indexer-accessor-expression-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    this [int:i] → int\n      get => i + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": "not available",
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found FatArrow",
+          "line": 5,
+          "column": 11,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 14,
+          "length": 5
+        }
+      ]
+    },
+    {
+      "id": "indexer-accessor-expression-body-with-non-bool-if",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    this [int:i] → int\n      get => i + 1\n  func G (int:y) → int\n    !\n    if y\n      return 1\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": "not available",
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found FatArrow",
+          "line": 5,
+          "column": 11,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 5,
+          "column": 14,
+          "length": 5
+        }
+      ]
+    },
+    {
+      "id": "delegate-inline-arrow",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  delegate D (int:x) → int => x + 1\n  func F (int:x) → int\n    !\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": "not available",
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a delegate effect row but found FatArrow",
+          "line": 2,
+          "column": 28,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a delegate effect row but found Identifier",
+          "line": 2,
+          "column": 31,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a delegate effect row but found Plus",
+          "line": 2,
+          "column": 33,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a delegate effect row but found IntLiteral",
+          "line": 2,
+          "column": 35,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "property-inline-arrow",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    property int:P => n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected EndProperty but found FatArrow",
+          "line": 4,
+          "column": 20,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found FatArrow",
+          "line": 4,
+          "column": 20,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Identifier",
+          "line": 4,
+          "column": 23,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "event-accessor-arrow",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    event System.EventHandler:E public\n      add => set n n + 1\n      remove\n        set n n - 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected statement but found FatArrow",
+          "line": 5,
+          "column": 11,
+          "length": 2
+        }
+      ]
+    },
+    {
+      "id": "field-lambda-initializer",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    field System.Func<int, int>:f = x => x + 1\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found FatArrow",
+          "line": 4,
+          "column": 39,
+          "length": 2
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Identifier",
+          "line": 4,
+          "column": 42,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Plus",
+          "line": 4,
+          "column": 44,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found IntLiteral",
+          "line": 4,
+          "column": 46,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "indexer-accessor-csharp-assignment",
+      "draftForm": "set",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  class C\n    field int:n = 0\n",
+      "after": "module HabitControls\n  class C\n    field int:n = 0\n    this [int:i] → int\n      get\n        var int:k = i\n        k = k + 1\n        return k\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": true,
+        "type:name": "not available",
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "A native expression statement must be an invocation or object creation.",
+          "line": 7,
+          "column": 9,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected EndIndexer but found Equals",
+          "line": 7,
+          "column": 11,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Equals",
+          "line": 7,
+          "column": 11,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Identifier",
+          "line": 7,
+          "column": 13,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Plus",
+          "line": 7,
+          "column": 15,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found IntLiteral",
+          "line": 7,
+          "column": 17,
+          "length": 1
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Return",
+          "line": 8,
+          "column": 9,
+          "length": 6
+        },
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS but found Identifier",
+          "line": 8,
+          "column": 16,
+          "length": 1
+        }
+      ]
     }
   ]
 }

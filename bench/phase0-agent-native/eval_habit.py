@@ -15,7 +15,9 @@ implements it instead:
    statement, callable and scope model then separates valid native constructs
    from candidate sites in both edited source and reference eligibility. A
    header arrow is a postcondition clause on its own line or inline after a
-   callable's signature; both are modeled.
+   callable's signature; both are modeled. A postcondition is native only when
+   its root operator is one the verifier types as bool. Any other top-level
+   arrow on a declaration line (indexer, delegate, property) is unmodeled.
 3. An event is true only when a form-specific error (code and message from the
    archived compiler envelope) has its span inside a newly edited candidate
    site. A matching code elsewhere is not evidence.
@@ -111,7 +113,14 @@ CSHARP_PARAM = re.compile(r"^(?:(?:ref|out|in|params|this)\s+)?(" + TYPE + r")\s
 VAR_TYPE = re.compile(r"(?<![\w.])var\s*:")
 FOREACH = re.compile(r"(?<![\w.])foreach\b")
 BOOLISH = re.compile(r"==|!=|<=|>=|<|>|&&|\|\||\btrue\b|\bfalse\b|!")
-BOOLEAN_OPERATOR = re.compile(r"==|!=|<=|>=|&&|\|\||(?<=\s)[<>](?=\s)")
+# Root-operator classes of a postcondition, by the parser's C#-like precedence
+# (|| < && < | < ^ < & < ==/!= < relational/is/as). ContractVerifier types
+# only comparisons, && and || as bool; bitwise roots and patterns get no type.
+LOGICAL_OPERATOR = re.compile(r"&&|\|\|")
+BITWISE_OPERATOR = re.compile(r"(?<![&|])[&|](?![&|])|\^")
+EQUALITY_OPERATOR = re.compile(r"==|!=")
+RELATIONAL_OPERATOR = re.compile(r"<=|>=|(?<=\s)[<>](?=\s)")
+PATTERN_OPERATOR = re.compile(r"(?<![\w.])(?:is|as)(?!\w)")
 ASSIGNMENT_SHAPED = re.compile(r"(?<![=!<>])=(?![=>])")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -454,10 +463,10 @@ def _top_level_arrows(text, base):
     return found
 
 
-def _definitely_boolean(expression):
-    """A top-level comparison or logical operator and no top-level ternary, coalescing or lambda."""
+def _flatten(text):
+    """``text`` with the contents of every bracket pair blanked, keeping offsets."""
     depth, flat = 0, []
-    for ch in expression:
+    for ch in text:
         if ch in "([{":
             flat.append(ch if depth == 0 else " ")
             depth += 1
@@ -466,10 +475,29 @@ def _definitely_boolean(expression):
             flat.append(ch if depth == 0 else " ")
         else:
             flat.append(ch if depth == 0 else " ")
-    flat = "".join(flat)
+    return "".join(flat)
+
+
+def _definitely_boolean(expression):
+    """The expression's root operator is one ContractVerifier types as bool.
+
+    A top-level ternary, coalescing or lambda is never definite. Otherwise the
+    lowest-precedence top-level operator decides: && or || is bool; a single
+    &, | or ^ binds looser than any comparison and is untyped; then equality,
+    then relational unless a same-precedence is/as pattern may be the root.
+    """
+    flat = _flatten(expression)
     if re.search(r"\?(?![.\[])|=>", flat):
         return False
-    return flat.strip() in ("true", "false") or bool(BOOLEAN_OPERATOR.search(flat))
+    if LOGICAL_OPERATOR.search(flat):
+        return True
+    if BITWISE_OPERATOR.search(flat):
+        return False
+    if EQUALITY_OPERATOR.search(flat):
+        return True
+    if RELATIONAL_OPERATOR.search(flat):
+        return not PATTERN_OPERATOR.search(flat)
+    return flat.strip() in ("true", "false")
 
 
 def analyze(text):
@@ -487,7 +515,7 @@ def analyze(text):
     for index, st in enumerate(stmts):
         parent = stmts[st["parent"]]["head"] if st["parent"] is not None else None
         st["callable"] = st["head"] in ("func", "ctor", "op") or (st["head"] in ("get", "set", "init")
-                                                                and parent == "property")
+                                                                and parent in ("property", "this"))
     children = {}
     for index, st in enumerate(stmts):
         children.setdefault(st["parent"], []).append(index)
@@ -822,12 +850,19 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
                 elif form == "type:name":
                     unmodeled = st["head"] in UNMODELED_SIGNATURES
                 elif form == "header =>":
+                    # Any other top-level arrow on a callable or declaration
+                    # line (indexer, delegate, property, event accessor...)
+                    # that no site models; a declaration's value initializer
+                    # (`field ...:f = x => x`) is not a header.
                     unmodeled = st["head"] == "=>" and st["role"] != "header"
-                    if not unmodeled and (st["callable"] or st["role"] == "header"):
+                    if not unmodeled and (st["callable"] or st["role"] in (None, "header")):
                         covered = [(s["start"], s["end"]) for s in model["sites"]
                                    if s["stmt"] == index and s["form"] == form]
-                        unmodeled = any(k not in st["native_arrows"] and not any(a <= k <= b for a, b in covered)
-                                        for k in _top_level_arrows(st["text"], st["start"]))
+                        flat = _flatten(st["text"])
+                        unmodeled = any(
+                            k not in st["native_arrows"] and not any(a <= k <= b for a, b in covered)
+                            and (st["callable"] or not ASSIGNMENT_SHAPED.search(flat[:k - st["start"]]))
+                            for k in _top_level_arrows(st["text"], st["start"]))
                 else:
                     unmodeled = False
                 if unmodeled:
