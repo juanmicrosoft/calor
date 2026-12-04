@@ -661,6 +661,25 @@ class RunEpochArmListTests(unittest.TestCase):
         self.assertEqual([call[call.index("--out") + 1].split("/arms/")[1].split("/")[0]
                           for call in self.invocations()[:4]], ["csharp", "B", "B-prime", "A"])
 
+    def test_arm_list_requires_one_json_document_before_creating_the_epoch(self):
+        valid_list = json.dumps(self.STAGE1)
+        cases = {"empty-file": "", "whitespace": " \t\r\n",
+                 "multiple-arrays": valid_list + "\n" + valid_list}
+        arm_list = Path(self.tmp, "arms.json")
+        for guarded in (False, True):
+            for name, content in cases.items():
+                with self.subTest(guarded=guarded, case=name):
+                    arm_list.write_text(content, encoding="utf-8")
+                    epoch = name + ("-guarded" if guarded else "-unguarded")
+                    result = self.run_epoch(
+                        "--epoch", epoch, "--arm-list", str(arm_list), "--runs", "2",
+                        "--pairs", "N1-001", "--null-agent",
+                        *(["--stage1-cost-guards"] if guarded else []))
+                    self.assertFalse(Path(self.epochs, epoch).exists(), result.stdout + result.stderr)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("exactly one JSON array", result.stderr)
+                    self.assertEqual(self.invocations(), [])
+
     def test_invalid_lists_are_refused_before_any_run(self):
         good = [{"label": "A", "arm": "calor"}]
         cases = {

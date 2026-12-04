@@ -148,8 +148,9 @@ if [[ -n "$ARM_LIST" ]]; then
     [[ $ARMS_SET -eq 0 && -z "$SYNTAX" ]] \
         || { echo "--arm-list replaces --arms and --syntax: set arm and syntax per entry" >&2; exit 2; }
     [[ -f "$ARM_LIST" ]] || { echo "--arm-list file not found: $ARM_LIST" >&2; exit 2; }
-    problems="$(jq -r '
+    problems="$(jq -sr '
         def keys_ok: ["label","arm","armLabel","exemplar","armRepoRoot","calorDll","syntax","initializedWorkspace","agentConfigDir"];
+        if length != 1 then error("the arm list must contain exactly one JSON array") else .[0] end |
         if type != "array" or length == 0 then "the arm list must be a non-empty JSON array"
         else
           (to_entries[] | .key as $i | .value |

@@ -391,7 +391,9 @@ that arm's `run-pair.sh` options:
   selects. It is written as `pins.pending.json` and renamed after the last run,
   because `run-pair.sh` refuses an initialized workspace inside a pinned epoch.
 - `rollup.json` groups results by entry label.
-- The list must be valid. `--arms` or `--syntax` given with a list, a missing
+- The file must contain exactly one non-empty JSON array. Empty or whitespace-only
+  files and multiple top-level JSON values exit 2 before the epoch directory is
+  created. `--arms` or `--syntax` given with a list, a missing
   exemplar file, `--runs` below 1 or an existing epoch directory all exit 2
   before any run.
 - `agentConfigDir` forwards `--agent-config-dir` for that entry only. It must
