@@ -186,3 +186,15 @@ must not migrate or compact them.
 If any gate regresses, CLI and LSP writes must fail closed. Parseable inputs that
 already have semantic or generated-C# errors may use the documented conservative
 fallback: report unsupported, change no bytes, and return non-zero.
+
+## Milestone close-out
+
+After publishing the release that completes a milestone, and before closing its tracker milestone, post the completed checklist on the release pull request.
+
+1. Update the [capability scorecard](plans/roadmap-0.31-0.39.md#3-capability-scorecard) for the released version. For an unmeasured row, say since which version it has not been measured.
+2. Add every result published or adjudicated in the milestone to the [evidence ledger](benchmarking/evidence-ledger.md), with all its columns.
+3. Update the displacement ledger for every issue moved out of the milestone. Name the new issue that claimed its capacity, at most once, or mark it unclaimed.
+4. Refresh the #1786 sizing and budget log for #1708/#1712 using the newest published run-to-run variability. The first refresh is due at the first close-out after #1605 stage 1 is published.
+5. Close each remaining issue in the milestone or move it with a one-line reason, including “may slip” rows. Re-run the milestone, title-prefix and label checks of #1759.
+6. For every criterion and dependency in the plan of record that enters the next milestone, record **met** with a link, or **not met**. Do not start a milestone with an unmet entry condition.
+7. Publish the release-commit values that the exit criteria of the milestone being closed require. The plan of record lists them.

@@ -1,0 +1,444 @@
+# Calor roadmap: 0.31 through 0.39
+
+Proposed 2026-11-30 against `d40e88b82`, the commit that landed the [filed roadmap bundle](roadmap-0.31-0.39/). The bundle is the filing snapshot; amend criteria here by pull request rather than rewriting the snapshot. This plan links to [the agent-native strategy](agent-native-strategy.md) and supersedes nothing in it.
+
+The fallback below is **proposed for maintainer approval**, not an outreach, spending, or release decision. A new task, a proposed registration, or an unanswered question does not satisfy an entry criterion.
+
+**Evaluation decision, 2026-12-03:** the maintainer selected **option B** in [#1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334), superseding the [2026-12-01 option-D/no-run decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484). It authorises **#1605 Stage 1 only**: four arms (A, B′, B, C#), five registered pairs, 10 valid runs per cell, 200 valid runs in total, on `claude-opus-5-5` under macOS Seatbelt isolation, on subscription quota only. Stage 2 is not run and stays unmeasured. The decision is an authorisation only. The design, registration and spend record are not executable, and no run counts as evidence, until a later dated activation entry is merged with every prerequisite listed in [Evaluation status in 0.31](#evaluation-status-in-031). The first 0.31 exit criterion is met only after that activation and after the registered run has completed. An incomplete or aborted run does not meet it. Option B does not approve the adopter fallback or satisfy the other milestone criteria.
+
+## 1. Planning rules
+
+1. Name the issue a new item displaces, or state that the change is text-only.
+2. Before adding or tightening a hard error, report the conversion scorecard's native file count, Calor:C# token density, and the number of files newly preserved whole as C#. Neither native count nor density may regress.
+3. Before adding a guarantee, measure the defect class in agent output. Specify the hold branch for a zero or unmeasurable base rate.
+4. Before a paid agent run, register one pinned model, a spend ceiling, abort triggers, a zero-cost `--null-agent` pass, and the reading for each possible outcome.
+5. No acceptance criterion assumes that models have learned Calor.
+6. After the edition declaration (#1805), do not remove or reinterpret accepted syntax, change a compiling program's meaning, or add a default-on hard error. #1805 decides whether soundness corrections are exempt. Additive syntax is allowed. A later breaking edition ships a rewriter and migrates fixtures, pairs, and documentation in that change.
+7. Through 0.37 the gating comparators are conventional C# and equipped C# (executable specifications and analyzers). Rust may be reported; it does not decide a gate.
+8. File outreach, spend and edition choices as maintainer decisions, with their options written down.
+
+**Registration.** Register design, thresholds, and outcome interpretations before collecting data. The registry of record is Annex A of [the agent-native gates](agent-native-gates.md): #1770, #1816, #1832, #1867, and the protocols of #1708 and #1713. A supporting JSON file is not a second registry. The `annex-freeze` job runs [`check-annex-freeze.py`](../../scripts/check-annex-freeze.py): append without rewriting existing rows and add an `A-1.N` revision entry for each change.
+
+**Displacement ledger.** Source: [filed 0.31 plan](roadmap-0.31-0.39/0.31.md). An unclaimed row is not a second allocation of capacity.
+
+| Moved out of 0.31 | Capacity claimed by |
+|---|---|
+| #1642 | #1766 |
+| #1641 | #1762 |
+| #1744 | #1764 |
+| #1733 | #1767 |
+| #1747 | #1760 |
+| #1741 | #1763 |
+| #1742 | #1773 |
+| #1748 | #1771 |
+| #1643 | #1781 |
+| #1640 | #1778 |
+| #1746 | #1782 |
+| #1734 | #1779 |
+| #1743 | Unclaimed |
+| #1735 | Unclaimed |
+
+## 2. Milestone criteria and dependencies
+
+### 0.31
+
+**Entry criteria**
+
+- v0.30 released (done, 2026-11-21).
+
+**Exit criteria**
+
+- #1605 stage 1 published on 0.30 with a concurrent C# arm on the same pinned model; or, if only the full design is declined, the reduced design registered in #1770 published; or "no paid run authorised" recorded, with the rows that then read "not measured" listed in the spend record of #1770 and in the plan of record (#1765). **Selected: the first form, as option B (Stage 1 only), by the 2026-12-03 maintainer decision on #1770, which supersedes the 2026-12-01 option-D/no-run selection.** That means four arms (A, B′, B, C#) on five registered pairs, 10 valid runs per cell, 200 valid runs in total, on `claude-opus-5-5` under macOS Seatbelt isolation, on subscription quota only (zero API-billed runs). The 2026-12-03 decision is an authorisation only. The criterion is met only when the later dated activation entry and the other prerequisites listed in [Evaluation status in 0.31](#evaluation-status-in-031) are merged **and** the registered run has completed every cell and published. An incomplete or aborted run does not meet it. The other two forms apply only if a later dated maintainer decision on #1770 selects them. Stage 2 (delivery variants) is not run and unmeasured, and the end-to-end leg is not authorised; neither holds the release. Stage 2 must be recorded on #1605 as not run before #1823 is decided. This plan does not perform that issue action.
+- Soundness sweep green on a registered 0.30-syntax packet for the 0.31 run count stated in #1783.
+- Evidence ledger published and the README benchmark paragraph corrected (#1774).
+- With the released packages (built by the .NET 10 SDK), on a machine with only the .NET 11 SDK, calor init, calor check and dotnet build of a Calor.Sdk consumer succeed (#1639; may ship earlier as a 0.30.x point release).
+- Adopter-outreach decision recorded (#1777), or "not decided, treated as decline until changed".
+- Release CI flakes are fixed, or the reruns of the 0.31 release are recorded (#1749 is a release-process prerequisite, not a gate).
+
+### 0.32
+
+**Entry criteria**
+
+- The first 0.31 exit criterion is met as option B defines it: the later dated activation entry and its prerequisites are merged, and the registered #1605 Stage 1 run has completed every cell and published. An incomplete or aborted run does not meet it.
+- Soundness sweep green on the 0.30 packet for the 0.31 run count.
+- The #1782 baseline is recorded, and the corpus report job (#1779) is running before #1802, #1784 and #1800 start.
+
+**Exit criteria**
+
+- The breaking-window decision record (#1784) is closed: every listed decision was decided or deferred to a future edition by the cut-off date, every row decided "land" has merged, and the rewrite has landed or the inventory records that none was needed.
+- One repository rewrite: .calr files migrated by the shipped rewriter; embedded Calor text (test literals, sweep templates, documentation fences) listed with how each was migrated; instruments re-registered (#1807). Or the inventory records that no rewrite was needed because no decision changed source.
+- The edition is declared with a per-module marker and a written compatibility promise, or the decision to defer is recorded with its effect on 0.33 (#1805).
+- Seeded-defect replication with three conditions published on the post-rewrite commit, or the maintainer's decline recorded; if a collection is authorised but unpublished at release, the edition declaration is deferred (#1805) and this criterion is recorded as carried to 0.33.
+- Agents may create test files through the sanctioned path: the write-hook exemption, and the rule text in whichever of the agent file and the MCP server instructions the #1823 record leaves carrying the rules (#1809).
+- Unknown-effect share reported per corpus project (the corpus part of #1802; its agent-run table may follow).
+- calor init delivery default decided (#1823), after #1605 Stage 2 is recorded as not run (#1823 then takes its not-run branch).
+- #1647 closed.
+
+### 0.33
+
+**Entry criteria**
+
+- Edition declared, or its deferral recorded (#1805).
+- calor init delivery default decided (#1823).
+
+**Exit criteria**
+
+- Per-agent results for Codex, Gemini and Copilot published on one harness (#1811), or the maintainer's decline of that spend recorded.
+- Rust cost reference reported, or the decision not to run it recorded with the reason.
+- Adopter checkpoint recorded (#1833), or "not decided, treated as the fallback outcome until changed".
+- Edition re-affirmed after #1650 and the per-agent results report, or declared here after a 0.32 deferral, or a second deferral recorded with its effect on 0.36 entry (#1846).
+- calor test and calor check discover tests written in .calr (#1825).
+- If #1846 records that a spelling changes, or #1825 is held because the promise covers tool layout, the record states what the release does; the criterion is then met by that record.
+
+### 0.34
+
+**Entry criteria**
+
+- #1647 closed (0.32 exit).
+- Adopter checkpoint recorded; scope is cut per the fallback table if it applies.
+
+**Exit criteria**
+
+- Every row of the coverage record docs/plans/0.34-native-coverage.md (the unsupported registry entries at 0.34 entry: 58 at 0.30 plus the C# 15 entries #1638 adds; checked-block, which is labelled Full but preserved by default conversion; and the family shapes preserved under an entry already labelled Full, such as record struct) is native or preserved with a recorded reason. "Native" means a registry promotion with a green D-S1.5 fixture (checked-block is demoted first, then promoted); for a family shape it means its preservation test is replaced and a runtime test added. A C# 15 entry whose output needs .NET 11 types may close as preserved with the reason kind not-reached, cause "needs .NET 11 hosts", linking #1643, while the fixture hosts stay on .NET 10.
+- Native file fraction per project (written files with an empty losses list over all files, under default project-mode calor migrate) reported by the corpus report job (#1779).
+- Guard-precondition decision recorded (#1847).
+- Epic #1852 (.NET 11 remainder) is off the exit chain except for its coverage rows; its done-when is a green .NET 11-only consumer leg on all five RIDs and a recorded release-SDK decision (#1855).
+
+### 0.35
+
+**Entry criteria**
+
+- Soundness sweep green for the proof-claim count in docs/release-policy.md (#1783), counted from the latest re-registration of the packet (a freeze that only adds rows does not restart it).
+- Seeded-defect replication published or declined; its registered consequence for 0.35 applied (#1816).
+
+**Exit criteria**
+
+- Proof yield (Proven, Assumed, Unsupported) reported before and after on a named set of native modules; or, if fewer than six corpus modules qualify under the selection rule of #1843, the outcome the maintainer recorded on #1662 (a relaxed rule fixed before measuring, or "not measurable on the corpus" with the yield reported under that caveat).
+- Every new verifier step has seeded unsound controls and safe controls in the registered instrument for that analysis (the sweep for the contract and obligation engines; BenchmarkSubjectRegressionTests and BugPatternRuntimeOracleTests for the bug-pattern and taint analyses), and that instrument is green.
+- The release is not earlier than the last freeze in the milestone that changed an existing sweep verdict plus the proof-claim count in days.
+
+### 0.36
+
+**Entry criteria**
+
+- Adopter checkpoint passed with a named external maintainer (#1833). Otherwise the milestone is held and the fallback table applies.
+- #1694 closed with a disposition for every failure, no open issue carries the soundness-sweep label, and the sweep is green for the proof-claim count of #1783, counted from the latest re-registration.
+- Edition in force with the written compatibility promise: declared (#1805, or #1846 after a 0.32 deferral), re-affirmed (#1846), and the #1084 marker in the compiler release the pilot pins.
+
+**Exit criteria**
+
+- The exit record #1697 defines is posted as a comment on the epic and entered in the evidence ledger.
+
+### 0.37
+
+**Entry criteria**
+
+- #1697 closed on its exit record (0.36 pilot acceptance), or the fallback scope from the plan of record.
+- #1702 landed, or no task is counted as effect-boundary evidence.
+- Seeded-defect replication result recorded as an input.
+
+**Exit criteria**
+
+- The language investment verdict published, or the #1867 decline recorded, or the fallback disposition recorded, as #1698 defines.
+
+### 0.38
+
+**Entry criteria**
+
+- 0.37 verdict published and positive for the task class in question.
+
+**Exit criteria**
+
+- One of the three exit records #1699 defines is posted (decision published; stop or redirect; budget declined). A milestone that was never entered has no exit record and stays held.
+
+### 0.39
+
+**Entry criteria**
+
+- 0.37 verdict positive; pilot continuing.
+
+**Exit criteria**
+
+- The selected capability delivered, or an investment decision or stop recorded, as #1700 defines.
+
+### Milestone edges
+
+- 0.31 → 0.32: the first 0.31 exit criterion met as option B defines it: #1605 Stage 1 published on 0.30 against a concurrent C# arm on the same pinned model, `claude-opus-5-5` (an arm is one side of a comparison: the same tasks done in one language under one setup), with all 20 cells (four arms on five pairs) at 10 valid runs. An incomplete or aborted run does not satisfy this edge, and results and registration count as evidence only once the later dated activation entry and the other prerequisites in [Evaluation status in 0.31](#evaluation-status-in-031) are merged. Soundness sweep green on the registered 0.30 packet for the 0.31 run count (#1783). The #1782 baseline recorded, and the corpus report job (#1779) running before #1802, #1784 and #1800 start.
+- #1605 Stage 2 → #1823 (the `calor init` delivery default): Stage 2 is not run under option B, so it must be recorded on #1605 as not run before #1823 is decided; #1823 then takes its not-run branch ("not measured, default unchanged"). Stage 2 and the end-to-end leg do not hold the 0.31 release.
+- 0.32 → 0.33: edition declared or its deferral recorded (#1805); #1823 decided.
+- 0.32 → 0.34: #1647 closed.
+- 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; 0.36 is entered only on recorded consent.
+- 0.31 and 0.32 → 0.35: sweep green for the proof-claim count in `docs/release-policy.md` (#1783), counted from the latest re-registration of the packet (a freeze that only adds rows does not restart the count); seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816).
+- 0.36 entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, the sweep green for the proof-claim count of #1783 counted from the latest re-registration, and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
+- 0.36 → 0.37: #1697 closed on its exit record, or the fallback scope of section 4; #1702 landed (defined in section 4), or no task counted as effect-boundary evidence; the replication result recorded as an input (#1810).
+- 0.37 → 0.38: a published positive verdict for the task class from the full comparison, with a `proceed` or `narrow` decision (#1699).
+- 0.37 → 0.39: a published positive verdict for a task class from the full comparison, and the pilot continuing (#1700). 0.39 does not wait for 0.38.
+
+### Cross-milestone issue dependencies
+
+One line per cross-milestone `depends_on` reference in the [filed registry](roadmap-0.31-0.39/issues.json). The left-hand issue is the prerequisite, not its dependent.
+
+| Prerequisite | Dependent |
+|---|---|
+| #1605 (0.31) | #1645 (0.32) |
+| #1782 (0.31) | #1647 (0.32) |
+| #1779 (0.31) | #1647 (0.32) |
+| #1605 (0.31) | #1790 (0.32) |
+| #1605 (0.31) | #1788 (0.32) |
+| #1782 (0.31) | #1789 (0.32) |
+| #1766 (0.31) | #1789 (0.32) |
+| #1779 (0.31) | #1746 (0.32) |
+| #1779 (0.31) | #1784 (0.32) |
+| #1770 (0.31) | #1785 (0.32) |
+| #1605 (0.31) | #1800 (0.32) |
+| #1779 (0.31) | #1800 (0.32) |
+| #1763 (0.31) | #1803 (0.32) |
+| #1778 (0.31) | #1807 (0.32) |
+| #1766 (0.31) | #1807 (0.32) |
+| #1736 (0.31) | #1807 (0.32) |
+| #1779 (0.31) | #1802 (0.32) |
+| #1772 (0.31) | #1798 (0.32) |
+| #1745 (0.31) | #1798 (0.32) |
+| #1766 (0.31) | #1815 (0.32) |
+| #1764 (0.31) | #1815 (0.32) |
+| #1605 (0.31) | #1816 (0.32) |
+| #1605 (0.31) | #1823 (0.32) |
+| #1773 (0.31) | #1823 (0.32) |
+| #1605 (0.31) | #1824 (0.32) |
+| #1745 (0.31) | #1734 (0.32) |
+| #1823 (0.32) | #1650 (0.33) |
+| #1809 (0.32) | #1650 (0.33) |
+| #1799 (0.32) | #1650 (0.33) |
+| #1773 (0.31) | #1650 (0.33) |
+| #1605 (0.31) | #1651 (0.33) |
+| #1815 (0.32) | #1651 (0.33) |
+| #1820 (0.32) | #1651 (0.33) |
+| #1760 (0.31) | #1811 (0.33) |
+| #1802 (0.32) | #1811 (0.33) |
+| #1820 (0.32) | #1652 (0.33) |
+| #1815 (0.32) | #1827 (0.33) |
+| #1605 (0.31) | #1832 (0.33) |
+| #1809 (0.32) | #1825 (0.33) |
+| #1818 (0.32) | #1836 (0.33) |
+| #1802 (0.32) | #1841 (0.33) |
+| #1731 (0.32) | #1841 (0.33) |
+| #1798 (0.32) | #1841 (0.33) |
+| #1745 (0.31) | #1835 (0.33) |
+| #1760 (0.31) | #1835 (0.33) |
+| #1773 (0.31) | #1835 (0.33) |
+| #1823 (0.32) | #1835 (0.33) |
+| #1765 (0.31) | #1839 (0.33) |
+| #1763 (0.31) | #1839 (0.33) |
+| #1777 (0.31) | #1833 (0.33) |
+| #1765 (0.31) | #1833 (0.33) |
+| #1805 (0.32) | #1846 (0.33) |
+| #1779 (0.31) | #1659 (0.34) |
+| #1647 (0.32) | #1844 (0.34) |
+| #1746 (0.32) | #1844 (0.34) |
+| #1779 (0.31) | #1848 (0.34) |
+| #1647 (0.32) | #1848 (0.34) |
+| #1779 (0.31) | #1834 (0.34) |
+| #1647 (0.32) | #1854 (0.34) |
+| #1647 (0.32) | #1859 (0.34) |
+| #1638 (0.31) | #1643 (0.34) |
+| #1797 (0.32) | #1643 (0.34) |
+| #1639 (0.31) | #1640 (0.34) |
+| #1749 (0.31) | #1641 (0.34) |
+| #1639 (0.31) | #1641 (0.34) |
+| #1605 (0.31) | #1642 (0.34) |
+| #1810 (0.32) | #1642 (0.34) |
+| #1645 (0.32) | #1642 (0.34) |
+| #1831 (0.33) | #1642 (0.34) |
+| #1811 (0.33) | #1642 (0.34) |
+| #1835 (0.33) | #1642 (0.34) |
+| #1639 (0.31) | #1855 (0.34) |
+| #1638 (0.31) | #1856 (0.34) |
+| #1783 (0.31) | #1662 (0.35) |
+| #1778 (0.31) | #1662 (0.35) |
+| #1807 (0.32) | #1662 (0.35) |
+| #1816 (0.32) | #1662 (0.35) |
+| #1779 (0.31) | #1853 (0.35) |
+| #1800 (0.32) | #1868 (0.35) |
+| #1800 (0.32) | #1864 (0.35) |
+| #1847 (0.34) | #1849 (0.35) |
+| #1848 (0.34) | #1860 (0.35) |
+| #1847 (0.34) | #1866 (0.35) |
+| #1848 (0.34) | #1866 (0.35) |
+| #1735 (0.32) | #1866 (0.35) |
+| #1647 (0.32) | #1866 (0.35) |
+| #1816 (0.32) | #1866 (0.35) |
+| #1795 (0.32) | #1866 (0.35) |
+| #1800 (0.32) | #1869 (0.35) |
+| #1816 (0.32) | #1869 (0.35) |
+| #1800 (0.32) | #1871 (0.35) |
+| #1816 (0.32) | #1871 (0.35) |
+| #1842 (0.34) | #1870 (0.35) |
+| #1816 (0.32) | #1870 (0.35) |
+| #1833 (0.33) | #1697 (0.36) |
+| #1694 (0.31) | #1697 (0.36) |
+| #1805 (0.32) | #1697 (0.36) |
+| #1783 (0.31) | #1697 (0.36) |
+| #1846 (0.33) | #1697 (0.36) |
+| #1084 (0.32) | #1697 (0.36) |
+| #1791 (0.31) | #1701 (0.36) |
+| #1833 (0.33) | #1701 (0.36) |
+| #1805 (0.32) | #1701 (0.36) |
+| #1853 (0.35) | #1703 (0.36) |
+| #1694 (0.31) | #1704 (0.36) |
+| #1639 (0.31) | #1705 (0.36) |
+| #1640 (0.34) | #1705 (0.36) |
+| #1641 (0.34) | #1705 (0.36) |
+| #1650 (0.33) | #1705 (0.36) |
+| #1651 (0.33) | #1705 (0.36) |
+| #1652 (0.33) | #1705 (0.36) |
+| #1855 (0.34) | #1705 (0.36) |
+| #1697 (0.36) | #1698 (0.37) |
+| #1833 (0.33) | #1698 (0.37) |
+| #1702 (0.36) | #1698 (0.37) |
+| #1810 (0.32) | #1698 (0.37) |
+| #1648 (0.31) | #1708 (0.37) |
+| #1791 (0.31) | #1708 (0.37) |
+| #1802 (0.32) | #1708 (0.37) |
+| #1701 (0.36) | #1708 (0.37) |
+| #1706 (0.36) | #1708 (0.37) |
+| #1707 (0.36) | #1708 (0.37) |
+| #1651 (0.33) | #1709 (0.37) |
+| #1703 (0.36) | #1709 (0.37) |
+| #1813 (0.32) | #1709 (0.37) |
+| #1830 (0.33) | #1709 (0.37) |
+| #1827 (0.33) | #1710 (0.37) |
+| #1830 (0.33) | #1710 (0.37) |
+| #1651 (0.33) | #1710 (0.37) |
+| #1815 (0.32) | #1710 (0.37) |
+| #1648 (0.31) | #1711 (0.37) |
+| #1731 (0.32) | #1711 (0.37) |
+| #1702 (0.36) | #1711 (0.37) |
+| #1697 (0.36) | #1712 (0.37) |
+| #1786 (0.31) | #1865 (0.37) |
+| #1777 (0.31) | #1857 (0.37) |
+| #1786 (0.31) | #1867 (0.37) |
+| #1698 (0.37) | #1699 (0.38) |
+| #1712 (0.37) | #1699 (0.38) |
+| #1833 (0.33) | #1699 (0.38) |
+| #1867 (0.37) | #1699 (0.38) |
+| #1712 (0.37) | #1713 (0.38) |
+| #1702 (0.36) | #1713 (0.38) |
+| #1708 (0.37) | #1713 (0.38) |
+| #1709 (0.37) | #1713 (0.38) |
+| #1710 (0.37) | #1713 (0.38) |
+| #1711 (0.37) | #1713 (0.38) |
+| #1710 (0.37) | #1714 (0.38) |
+| #1702 (0.36) | #1715 (0.38) |
+| #1703 (0.36) | #1715 (0.38) |
+| #1704 (0.36) | #1715 (0.38) |
+| #1711 (0.37) | #1716 (0.38) |
+| #1707 (0.36) | #1716 (0.38) |
+| #1712 (0.37) | #1717 (0.38) |
+| #1698 (0.37) | #1700 (0.39) |
+| #1712 (0.37) | #1700 (0.39) |
+| #1697 (0.36) | #1700 (0.39) |
+| #1833 (0.33) | #1700 (0.39) |
+| #1867 (0.37) | #1700 (0.39) |
+| #1712 (0.37) | #1718 (0.39) |
+| #1697 (0.36) | #1718 (0.39) |
+
+Under the fallback, edges from #1702, #1703 and #1704 into 0.37 require their pilot-independent parts on `main`. For #1697, #1701, #1706 and #1707 the fallback scope replaces pilot findings; a held issue need not close.
+
+### Evaluation status in 0.31
+
+On 2026-12-03 the maintainer [selected option B for #1770](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334), superseding the [2026-12-01 option-D/no-run decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7323638484). Option D no longer applies, and no row below reads "no paid run authorised". The spend record and registration, owned by [#1905](https://github.com/juanmicrosoft/calor/pull/1905), must carry these readings; where any record differs, the dated #1770 comment governs.
+
+- **Authorised.** #1605 Stage 1 only: four arms (A, B′, B, C#), five registered pairs, 10 valid runs per cell (20 cells, 200 valid runs). One pinned model, `claude-opus-5-5`. macOS with Seatbelt isolation. Subscription quota only: zero API-billed runs, and usage credits are never enabled or used, not even as a fallback.
+- **Not authorised.** Stage 2 (the delivery variants and the MCP comparison), the end-to-end leg, the #1645 re-run (#1816 Part B), any API-billed run, and any run beyond the 200 valid runs. Stage 2 is not run and stays unmeasured.
+- **Ceiling.** The $800 Stage 1 ceiling is API-price-equivalent telemetry (each run's `total_cost_usd`). It is not actual spend and not permission to incur $800 in charges.
+- **Stops.** Stop when realised telemetry reaches 90% of the ceiling ($720) with cells still incomplete; when the registered two-run cost projection (the first two valid runs of every cell, extrapolated to 10) exceeds the ceiling; or when any individual run's estimate exceeds $20. Pause on an authentication failure or a subscription usage limit, and do not enable paid usage credits. Continuing after a stop needs a new dated maintainer entry.
+- **Authorisation only; not executable or evidence yet.** The 2026-12-03 choice authorises a run. It does not make the design or registration executable. Until a later dated activation entry is merged (#1905 plans it as `A-1.13.1`; the number follows whatever merges), the revised Annex A design, the registration and the spend record are not executable, and no Opus 5.5 run is evaluation evidence. That entry comes only after all of these are done: the rubric is complete; the harness and billing guards are merged; the exact execution pins are merged; the full no-provider null preflight passes; and the mandatory harness and telemetry changes are merged. #1770 also requires that no live epoch has a `pins.json` `startedAt` earlier than the design-entry merge or the spend-record date. The registration is not effective evidence until the registered run has completed.
+- **Incomplete or aborted runs.** A run that hits a stop trigger, is paused and not finished, or ends with any cell under 10 valid runs does not satisfy the first 0.31 exit criterion. Incomplete runs do not satisfy the gate, and the rows below that wait for Stage 1 then stay unmeasured.
+
+An unmeasured item has no result: it is not a zero, a null or negative result, a pass, evidence of equivalence, or a reason to change a default.
+
+This plan does not dispatch a run, change Annex A (the revised design entry is a separate append-only change with its own `A-1.N`), adopt the separate adopter fallback below, or mark #1766 skipped. Under option B, #1770 closes #1767 and #1824 as not planned with the record linked, and Stage 2 is recorded as not run on #1605. Those are issue actions that require separate maintainer action.
+
+*Waits for Stage 1* means the reading is taken only from the completed, published Stage 1 run, once the activation entry and the other prerequisites above are merged. Until then, and if the run is incomplete or aborted, the row reads "not measured" and the branch its body gives for a missing #1605 result applies.
+
+| Row | Reading under option B |
+|---|---|
+| #1605 | Stage 1 authorised, not yet run. Stage 2 and the end-to-end leg not run. |
+| #1645 steps 1, 4 and 5 | Waits for Stage 1 |
+| #1790 | Waits for Stage 1 |
+| #1788 | Waits for Stage 1 (agent-hit input) |
+| #1785, its #1605 input (C#-habit count, item 9) | Waits for Stage 1 |
+| #1800, its #1605 input (base rates, item 8) | Waits for Stage 1. The hold branch is expected: #1770 item 8 reads all three classes "not measurable" on five pairs. |
+| #1802 part 2 | Waits for Stage 1 |
+| #1816 and #1832, cost recomputation | Waits for Stage 1. Figures are API-price-equivalent telemetry, not spend. |
+| #1651, #1832 (other agents) | Waits for Stage 1. A Claude Code result on 0.30 exists only after a completed run. |
+| Scorecard: "Cost per accepted task" | Waits for Stage 1. Until then, not measured on 0.30; pre-0.30 figures stand, labelled as such. |
+| #1766, the arm-A part | Runs under option B, because arm A is in Stage 1. |
+| #1816 Part B (the #1645 re-run) | Not authorised by the 2026-12-03 decision |
+| #1823 (delivery rule, item 10) | Stage 2, not run: "not measured, default unchanged". Recorded not run before #1823 is decided. |
+| #1824 (MCP rule, item 11) | Stage 2, not run: "not measured, default unchanged" |
+| Scorecard: "A reference the agent already knows" | Stage 2, not run: delivery variants not measured |
+| #1767 | Stage 2 only, not exercised. Closing it as not planned is an issue action, not done here. |
+
+## 3. Capability scorecard
+
+Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler paths below are relative to `src/Calor.Compiler/`. These are capabilities and evidence gaps, not a Calor-versus-Rust benchmark.
+
+| Capability | Calor at the 0.30 release | Addressed by |
+|---|---|---|
+| Whole bug classes rejected at build | Null at three boundaries (binding, return, argument), for `string` values by the diagnostics' own documentation (Calor0272–0274, `Diagnostics/Diagnostic.cs:367-411`); effects; refinements. `match` exhaustiveness is checked for `bool` and union types only (`Analysis/PatternChecker.cs:258-263`), and no 0.30 source form declares a union (`Migration/CalorEmitter.cs:2837-2839`). No disposal check (none among the six checkers in `Analysis/BugPatterns/Patterns/`). | #1800 (0.32), #1643 (0.34), epic #1872 (0.35) |
+| Diagnostics that carry a fix | 5 sites build a fix marked safe to apply (`Formatting/CalorFormatter.cs:441`, `:481`; `Parsing/Parser.cs:621`; `Parsing/Lexer.cs:398`, `:407`, the two lexer sites conditionally) against 248 diagnostic codes (`grep -c '= "Calor[0-9]' Diagnostics/Diagnostic.cs`) | #1645, #1790 (0.32) |
+| Tests written in the language | None. `calor test` and `calor check` run `tests/*.cs` xUnit files (`Commands/TestCommand.cs:19-21`), and the write hook that `calor init` installs blocks every `.cs` file except `*.g.cs` and files under `obj/` (`Commands/HookCommand.cs:283-312`) | #1809 (0.32), #1825 (0.33) |
+| One command that builds, tests and checks | `calor check` (`Commands/TestCommand.cs:65`) | #1818 (0.32) |
+| Fast warm feedback | Not measured on 0.30; the last latency record, `bench/phase0-agent-native/latency/ml1-003/`, predates it (`CHANGELOG.md:3787`). The index build is about 8–15x its 0.29 cost (`eng/performance-baselines.json`, `performance-suite-seconds.noisePolicy`) | #1738 (0.31), #1818 (0.32), #1836 (0.33) |
+| A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
+| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
+| Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |
+
+## 4. Adopter fallback
+
+**Trigger:** no named external maintainer has consented in writing. The [adopter record](safe-delegation-m0/v0.23/r2a-adopter-unavailable.md) reports zero contacts and no authorised window. [Call W](call-w-adjudication.md) does not fund new adoption depth ahead of demand; [Call S](call-s-adjudication.md) reserves naming an adopter to the maintainer. #1777 records outreach, #1833 the checkpoint. Neither this proposal nor a pending decision applies the fallback.
+
+| Scope | Under the fallback |
+|---|---|
+| 0.34, epic #1659 (native conversion coverage) | Stay: #1659 with its restated baseline, #1733, #1747, #1742, #1844. #1654–#1658 and #1850 convert natively only the constructs that cause preservation in at least one file of the three corpus projects (MediatR, Serilog, FluentValidation) under default `calor migrate`, read from the per-file `losses` lists of the migrate reports the corpus report job (#1779) produces; where a loss does not name the registry entry, the per-entry corpus counts of the coverage record (#1659) are used. Every other registry entry is recorded as preserved with the reason kind `no-demand`, which is valid only under the fallback and satisfies the 0.34 exit criterion. |
+| 0.34, epic #1845 (decisions on converted code) | All rows stay. #1854 (can the real-scale venue reopen) becomes the only route to real-scale evidence. |
+| 0.34, epic #1852 (.NET 11 and C# 15) | All rows stay. Only the reuse by #1705 lapses. |
+| 0.35, epic #1662 (verification depth) | All rows stay. The repeat of the proof-status inventory on the pilot component (#1703) is recorded as not run. |
+| 0.35, epics #1861 and #1872 | Unchanged. Their conditional rows already carry gates and hold branches. |
+| 0.36: #1697, #1701, #1705, #1706, #1707 | Held. A held issue stays open in its milestone with a comment that links the #1833 record (the #1777 record on early application); no work is scheduled on it, and it is not closed as not planned. #1701 says that failing to recruit a maintainer is a blocker that creator self-evaluation does not replace. |
+| 0.36: #1702, #1703, #1704 | Their bodies say that part of each needs no pilot, and those parts still run: for #1702 the policy, the checker, a command that classifies a base-to-head change, and their demonstrations; for #1703 the evidence record and release check without pilot-specific records; for #1704 the readiness controls. They run under F1 as well as F2 and are delivered in 0.37, ahead of any 0.37 collection. The pilot-specific parts are held, so the three issues stay open in 0.36 and are not moved in the tracker. "#1702 landed", as the 0.37 entry criterion uses it, means that the pilot-independent part is merged on `main` and linked from a comment on #1702; it does not mean #1702 is closed. |
+| 0.37: #1698, #1708–#1712, #1865 to #1867 | One of the two options below. |
+| 0.38, 0.39 | Held. #1699, #1700 and their children stay open with entry criteria unmet and no work scheduled. They are closed as not planned only if the maintainer records that the epic will not be pursued. |
+
+Options for 0.37, a maintainer decision recorded by #1833 in `docs/plans/0.33-adopter-checkpoint.md`:
+
+- **F1, no new run.** #1698 closes on the results already published (#1605, the three-condition replication #1810, and the per-agent results #1811 where they ran) and records the fallback disposition with the verdict "not collected: no independent tasks". #1708–#1712 and #1865 to #1867 are closed as not planned with that record linked. Cost: none. The claim stays at fixture scale, seeded, detection only and non-independent.
+- **F2, a fixture-scale extension labelled non-independent.** What it adds to the 0.32 replication: tasks other than the nine seeded-defect pairs (benchmark tasks with one defect injected on purpose), authored by the maintainer and screened by the #1648 admission rule, and the specification-defect and boundary-defect controls of #1711 written by someone other than the implementation agent. #1708 drops pilot-rooted tasks and independent ownership and keeps stratification, the admission rule and sizing; #1865 counts the maintainer-authored candidates per stratum against the sizing minimum; #1709 is unchanged; #1710 reduces to the three-condition harness (#1815), cost accounting and the #1702 classification command applied to every run; #1712 runs only with a cleared review (#1857) and an authorised budget (#1867), publishes its verdict as "non-independent, fixture scale", and neither `proceed` nor `narrow` is available to it: its decision for 0.38 is fixed in advance as `revise` or `stop`, and 0.38 stays held. With no pilot component for #1703 to inventory, any proof claim is bounded by the corpus inventory (#1853) and the proof yield on named modules (#1843). Cost: task and control authoring plus one paid collection under rule 4.
+- **Recommended rule.** F2 only if the 0.32 replication published a Calor advantage over equipped C# under its registered reading (#1816); otherwise F1. F2 reverts to F1 if #1857 records no cleared review or #1867 records a decline; issues already closed on their own record stay closed as completed, the rest are closed as not planned, and merged assets are kept. Reason: without an effect that survived equipped C#, an extension at the same scale can only repeat a null.
+
+Rules that hold under either option:
+
+- *Verdict not collected* means #1712 did not run: #1867 recorded a decline or F1 applies, #1712 is closed as not planned, and #1698 records "not collected". *Verdict not positive* means #1712 published a verdict that names no task class in which Calor added value beyond equipped C#; 0.38 and 0.39 then stay held. Separately, 0.38 is held when the decision #1712 records for 0.38 is `revise` or `stop`, even beside a supported task class; that decision is not read by the 0.39 entry criterion (#1700). When the verdict is not collected, 0.38 and 0.39 stay held.
+- Nothing published under a fallback-scope 0.37 opens 0.38. The 0.38 entry criterion needs the full comparison on independent tasks.
+- Early application: if #1777 records a decline in 0.31, the table applies from that date, held issues link the #1777 record until the #1833 record exists, and the choice between F1 and F2 waits for the replication. If #1777 carries only its default line ("not decided, treated as decline until changed"), no outreach happens and the issues this table holds are held from that date, but "demand unproven" is not written and nothing is closed, narrowed or re-scoped (the 0.34 cut and F1/F2 included) until an explicit decline or #1833.
+- Lifting the hold: only a later dated maintainer entry in the #1833 record that names a consenting external maintainer lifts it, and 0.36 is then entered at the next milestone close. Creator self-evaluation, AI review and the maintainer's own projects do not lift it.
+
+The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, and delivery of the pilot-independent parts of #1702–#1704 in 0.37 require recorded maintainer approval. Approval of this plan does not itself decline outreach or select F1/F2. Stage 1 rests only on the dated 2026-12-03 decision on #1770, and approval of this plan authorises no other paid run.
+
+### Checkpoint log
+
+<!-- #1833 appends dated entries here without editing the table. -->
+
+## 5. Milestone close-out
+
+After publication and before closing the tracker milestone, follow the [seven-step checklist in the release policy](../release-policy.md#milestone-close-out) and post the completed record on the release PR. The first milestone-specific release value is the #1843 proof-yield **after** table at the release commit for its milestone.
+
+## 6. Restated assessment
+
+- **Benefit.** The [July 2026 verdict](../../bench/phase0-agent-native/epochs/ws5-probe-001/VERDICT.md) records 9/9 versus 4/9 seeded fixture defects detected on **pre-0.30 syntax**. The C# arm had documentation, not executable specifications. This is not a result against equipped C#, on independent tasks, on natural defects, or on 0.30. The [real-scale venue](call-s-adjudication.md) was retired on 2026-08-05; it supplies no valid real-scale comparison.
+- **Authoring cost.** With the [client-default model](../../bench/phase0-agent-native/epochs/e1a-attribution/pins.json), not a pinned model version, the [pre-0.30 attribution run](../../bench/phase0-agent-native/epochs/e1a-attribution/VERDICT.md) measured 2.38 times the C# iterations to green on two pairs, 30 runs per arm per pair; a syntax sheet reduced that to 1.62 times, removing 0.55 of the excess. No agent measurement of 0.30 was published as of this proposal. See the [evidence ledger](../benchmarking/evidence-ledger.md) for what each comparison measured.
+- **Migration density.** [The hand measurement in #1746](https://github.com/juanmicrosoft/calor/issues/1746), 2026-11-20 at `606dae6f2`, used the o200k proxy tokenizer and default project-mode conversion. On 0.30 syntax it found 1.016 times C# tokens overall and 0.859 on the native subset. MediatR and Serilog were entirely preserved because of CS8669; the subset is not the overall result.
+- **Retired syntax.** At the filed baseline `bc80daeb`, `git ls-tree -r --name-only bc80daeb` lists 1,823 `.calr` files and `git grep -l -I '§' bc80daeb -- '*.calr'` finds 853. This counts tracked text including historical fixtures, not runnable active-syntax programs.
+- **Decisive comparison.** The [0.37 comparison](roadmap-0.31-0.39/0.37.md) depends on the [0.36 pilot](roadmap-0.31-0.39/0.36.md); there is no secured independent maintainer in the cited adopter record. A fallback collection cannot open 0.38.
+- **Rust.** Rust is the maintainer's reference bar. Better agent performance in Rust is a hypothesis, not a result here. The [pair harness](../../bench/phase0-agent-native/run-pair.sh) admits Calor and C#, not Rust. #1829 reviews the available evidence and #1831 takes a cost reading; neither makes Rust a gating comparator.
