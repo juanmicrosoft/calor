@@ -200,6 +200,7 @@ class CompilerBackedTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="p0-initialized-test-")
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
+        shutil.copyfile(REPO / "global.json", self.root / "global.json")
         self.ws = self.root / "workspace"
         self.out = self.root / "capture"
         self.ws.mkdir()
@@ -374,7 +375,7 @@ class CompilerBackedTests(unittest.TestCase):
             "'usage':{'input_tokens':0,'output_tokens':0}}))\n")
         executable.chmod(0o755)
         output = self.root / "local-invocation"
-        env = dict(os.environ, PATH=str(guard) + os.pathsep + os.environ["PATH"],
+        env = dict(os.environ, TMPDIR=str(self.root), PATH=str(guard) + os.pathsep + os.environ["PATH"],
                    CALOR_TELEMETRY_OPTOUT="1", CALOR_P0_SKIP_ARM_CANARY="0")
         self.assertEqual(shutil.which("claude", path=env["PATH"]), str(executable))
         command = ["bash", str(RUNNER), "--pair", str(pair), "--arm", "calor",
@@ -445,7 +446,7 @@ class CompilerBackedTests(unittest.TestCase):
         (guard / "claude").write_text(
             "#!/bin/sh\nprintf attempted > '" + str(provider_marker) + "'\nexit 99\n")
         (guard / "claude").chmod(0o755)
-        env = dict(os.environ, PATH=str(guard) + os.pathsep + os.environ["PATH"],
+        env = dict(os.environ, TMPDIR=str(self.root), PATH=str(guard) + os.pathsep + os.environ["PATH"],
                    CALOR_TELEMETRY_OPTOUT="1")
         old_bench = self.root / "base/bench/phase0-agent-native"
         old_bench.mkdir(parents=True)

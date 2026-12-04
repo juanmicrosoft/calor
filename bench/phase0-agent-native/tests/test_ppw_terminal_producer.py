@@ -10,6 +10,8 @@ from test_ppw_gateway import BENCH, Fixture, budget
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("jq"), "Bash and jq are required")
 class TerminalProducerTests(Fixture):
+    SCORING_SDK = "10.0.987"
+
     def invoke(self, raw=None, exit_code=0, gateway_mode=True):
         source = (BENCH / "run-pair.sh").read_text(encoding="utf-8")
         functions = []
@@ -44,7 +46,7 @@ class TerminalProducerTests(Fixture):
             "ARM_CANARY_STATUS": "SYNTHETIC", "ARM_CANARY_COMPILER_HASH": "1" * 64,
             "ARM_CANARY_FILE": "", "ARM_CANARY_INPUT_JSON": "", "INITIALIZED_WORKSPACE": "0",
             "REFERENCE_DIR": "", "REFERENCE_SOURCE": "SYNTHETIC",
-            "ISOLATION_JSON": "null", "isolation_reason": "",
+            "SCORING_SDK": self.SCORING_SDK, "ISOLATION_JSON": "null", "isolation_reason": "",
             "AGENT_RC": str(exit_code), "PYTHONDONTWRITEBYTECODE": "1",
         })
         script = "\n".join(functions) + """
@@ -70,6 +72,7 @@ for synthetic_once in 1; do
         process, directory = self.invoke(exit_code=1)
         self.assertEqual(0, process.returncode, process.stderr)
         record = json.loads((directory / "result.json").read_text())
+        self.assertEqual(self.SCORING_SDK, record["sdkVersion"])
         self.assertIs(record["invalid"], True)
         self.assertIs(record["censored"], True)
         self.assertIs(record["nullAgent"], False)
@@ -114,6 +117,7 @@ for synthetic_once in 1; do
         process, directory = self.invoke(gateway_mode=False)
         self.assertEqual(0, process.returncode, process.stderr)
         value = json.loads((directory / "result.json").read_text())
+        self.assertEqual(self.SCORING_SDK, value["sdkVersion"])
         self.assertIs(value["taskSuccess"], False)
         self.assertEqual(4, value["escapedBugs"])
         self.assertEqual(0, value["heldoutPassed"])

@@ -378,6 +378,9 @@ class RunEpochArmListTests(unittest.TestCase):
         client = self.client_bin / "claude"
         client.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 99\necho local-version-stub\n')
         client.chmod(0o755)
+        dotnet = self.client_bin / "dotnet"
+        dotnet.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 99\necho 10.0.987\n')
+        dotnet.chmod(0o755)
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -438,6 +441,7 @@ class RunEpochArmListTests(unittest.TestCase):
         self.assertEqual(set(Path(self.pinned).read_text().split()), {"0"})
         self.assertFalse(os.path.exists(os.path.join(out, "pins.pending.json")))
         pins = json.loads(Path(out, "pins.json").read_text(encoding="utf-8"))
+        self.assertEqual(pins["sdkVersion"], "10.0.987")
         self.assertEqual([e["label"] for e in pins["armList"]], ["A", "B", "csharp-030"])
         self.assertEqual(pins["armList"][0]["exemplarSha256"], sha256(self.exemplar))
         self.assertEqual(pins["armList"][1], entries[1])

@@ -111,6 +111,10 @@ def run(cmd, **kw):
     # end-to-end controls, including comparison against this explicit off path.
     if RUN_PAIR in cmd and "--pair" in cmd:
         cmd = [*cmd, "--no-isolation"]
+        env = kw.pop("env", os.environ)
+        with tempfile.TemporaryDirectory(dir=env.get("TMPDIR")) as tmp:
+            shutil.copyfile(os.path.join(REPO, "global.json"), os.path.join(tmp, "global.json"))
+            return subprocess.run(cmd, capture_output=True, text=True, env=dict(env, TMPDIR=tmp), **kw)
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
@@ -660,6 +664,16 @@ class CanaryRefusals(unittest.TestCase):
             self.assertIn("MSB4064", out.stderr)
             self.assertIn("product is stale", out.stderr)          # the cause, first
             self.assertIn("dotnet build-server shutdown", out.stderr)   # the fallback
+
+    @unittest.skipUnless(HAVE_JQ, "jq not on PATH")
+    def test_non_calor_build_failure_prints_first_three_error_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pair = self._pair(tmp)
+            errors = ["Compile.cs(%d): error CS0234: missing type" % i for i in range(1, 5)]
+            out = self._run(pair, tmp, self._fake_dotnet(tmp, "Build FAILED.\n" + "\n".join(errors), 1))
+            self.assertEqual(out.returncode, 3, out.stderr)
+            self.assertIn("\n".join(errors[:3]), out.stderr)
+            self.assertNotIn(errors[3], out.stderr)
 
     @unittest.skipUnless(HAVE_JQ, "jq not on PATH")
     def test_a_missing_task_assembly_is_diagnosed_as_MSB4062_not_as_a_policy_story(self):
