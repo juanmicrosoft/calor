@@ -845,6 +845,141 @@
           "length": 1
         }
       ]
+    },
+    {
+      "id": "parser-error-masks-expression-body",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => x + 1\n  func G (int y) → int\n    !\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": true,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected a type:name parameter.",
+          "line": 5,
+          "column": 15,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "lexer-error-masks-every-form",
+      "draftForm": "each",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let int:y = x ` 2\n    return y\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": "not available",
+        "header =>": "not available",
+        "set": "not available",
+        "type:name": "not available",
+        "each": "not available"
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0007",
+          "severity": "error",
+          "message": "Backtick identifiers are removed. Use '@name' for a keyword collision.",
+          "line": 4,
+          "column": 19,
+          "length": 3
+        }
+      ]
+    },
+    {
+      "id": "type-error-masks-ambiguous-header",
+      "draftForm": "header =>",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    => x + 1\n    if x\n      return 1\n    return x\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": "not available",
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0202",
+          "severity": "error",
+          "message": "IF condition must be bool, got int",
+          "line": 5,
+          "column": 8,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "id": "binder-error-proves-parse",
+      "draftForm": "each",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let int:n = foreach\n    return n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": false
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0200",
+          "severity": "error",
+          "message": "Undefined variable 'foreach'",
+          "line": 4,
+          "column": 17,
+          "length": 7
+        }
+      ]
+    },
+    {
+      "id": "parser-error-masks-ambiguous-each",
+      "draftForm": "each",
+      "draftDisposition": null,
+      "before": "module HabitControls\n  func F (int:x) → int\n    !\n    return x\n",
+      "after": "module HabitControls\n  func F (int:x) → int\n    !\n    let int:m = x + * 2\n    let int:n = foreach\n    return n\n",
+      "edit": {
+        "tool": "Write"
+      },
+      "expected": {
+        "var": false,
+        "header =>": false,
+        "set": false,
+        "type:name": false,
+        "each": "not available"
+      },
+      "diagnostics": [
+        {
+          "code": "Calor0100",
+          "severity": "error",
+          "message": "Expected operand after '+' but found Star",
+          "line": 4,
+          "column": 21,
+          "length": 1
+        }
+      ]
     }
   ]
 }

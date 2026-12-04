@@ -144,7 +144,7 @@ class ArchiveTestCase(unittest.TestCase):
 
 class ControlTests(ArchiveTestCase):
     def test_fixture_ports_every_draft_control(self):
-        self.assertEqual(28, len(CONTROLS))
+        self.assertEqual(33, len(CONTROLS))
         self.assertEqual(26, sum(c["draftDisposition"] is not None for c in CONTROLS.values()))
         self.assertEqual(list(habit.FORMS), FORMS)
 
@@ -179,6 +179,34 @@ class ControlTests(ArchiveTestCase):
                     self.assertIn(habit.FORM_CODES[form][0], {d["code"] for d in control["diagnostics"]})
                 self.assertIs(outcome, control["expected"][form]) if outcome is not NA else \
                     self.assertEqual(NA, control["expected"][form])
+
+    def test_masked_form_checks_are_unknown(self):
+        """Program.Compile stops after a failing phase, so a missing form code is not evidence of absence."""
+        cases = {
+            # Reviewer probe: Calor0100 at G stops the compile before ContractVerifier sees F's arrow.
+            "parser-error-masks-expression-body": {"header =>": NA, "type:name": True},
+            # Calor0007 is a lexer error: the parser never ran, so no form can be ruled out.
+            "lexer-error-masks-every-form": dict.fromkeys(FORMS, NA),
+            "type-error-masks-ambiguous-header": {"header =>": NA},
+            "parser-error-masks-ambiguous-each": {"each": NA},
+            # Calor0200 proves the file parsed, so the ambiguous site raised no Calor0100.
+            "binder-error-proves-parse": {"each": False},
+        }
+        reasons = {
+            "parser-error-masks-expression-body": {"header =>": "without its form diagnostic in span"},
+            "lexer-error-masks-every-form": dict.fromkeys(FORMS, "lexer error in a newly edited file"),
+            "type-error-masks-ambiguous-header": {"header =>": "masked by an earlier compiler phase"},
+            "parser-error-masks-ambiguous-each": {"each": "masked by an earlier compiler phase"},
+            "binder-error-proves-parse": {"each": "the compiler checked every newly edited site"},
+        }
+        for name, outcomes in cases.items():
+            with self.subTest(name):
+                control = CONTROLS[name]
+                self.assertTrue(set(outcomes.items()) <= set(control["expected"].items()))
+                _, records = habit.classify_source({FILE: control["before"]}, {FILE: control["after"]},
+                                                   located(control["diagnostics"]), FORMS, [ROOT])
+                for form, reason in reasons[name].items():
+                    self.assertIn(reason, next(r for r in records if r["form"] == form)["reason"])
 
     def test_record_names_the_diagnostic_and_newly_edited_site(self):
         _, records = self.control_archive(CONTROLS["csharp-later-parameter"]).classify()
@@ -263,7 +291,11 @@ class LexicalTests(unittest.TestCase):
         self.assertIn(("type:name", "candidate", "string y"), sites)
         self.assertIn(("var", "candidate", "int k = 3"), sites)
         self.assertIn(("set", "candidate", "k = k + 1"), sites)
-        self.assertIn(("header =>", "ambiguous", "=> x > 0"), sites)
+        # A boolean postcondition on a callable with a body is native; a numeric one is ambiguous.
+        self.assertNotIn("header =>", {form for form, *_ in sites})
+        numeric = text.replace("=> x > 0", "=> x + 1")
+        self.assertIn(("header =>", "ambiguous", "=> x + 1"),
+                      {(s["form"], s["kind"], numeric[s["start"]:s["end"]]) for s in habit.analyze(numeric)["sites"]})
         self.assertEqual({"each"}, {f for f, k, t in sites if t.startswith("foreach")})
         self.assertNotIn("var int:n = 0", {t for *_, t in sites})
         self.assertNotIn("set n (n + 1)", {t for *_, t in sites})
@@ -288,8 +320,23 @@ class SourceRuleTests(unittest.TestCase):
     def test_calor0410_is_not_a_habit_code(self):
         control = CONTROLS["expression-body-without-body"]
         effect = [self.diagnostic("Calor0410", "Effect violation", line=4, column=5)]
-        outcomes, _ = self.classify(control["after"], effect)
-        self.assertEqual(expected(), outcomes)
+        outcomes, records = self.classify(control["after"], effect)
+        # Never an event; the newly edited candidate without its Calor0202 stays unknown.
+        self.assertEqual(expected(header=NA), outcomes)
+        self.assertIn("without its form diagnostic in span", records[1]["reason"])
+
+    def test_missing_form_diagnostic_on_a_candidate_is_unknown(self):
+        """Reviewer probe: the outcome no longer depends on unrelated relevant errors elsewhere."""
+        control = CONTROLS["parser-error-masks-expression-body"]
+        diagnostics = located(control["diagnostics"])
+        elsewhere = self.diagnostic("Calor0202", "Postcondition must be a boolean expression, got INT", line=1)
+        for name, extra in (("only Calor0100 at G", []), ("plus a relevant error elsewhere", [elsewhere])):
+            with self.subTest(name):
+                outcomes, records = self.classify(control["after"], diagnostics + extra, before=control["before"])
+                self.assertEqual(expected(header=NA, type_name=True), outcomes)
+                record = next(r for r in records if r["form"] == "header =>")
+                self.assertIn("without its form diagnostic in span", record["reason"])
+                self.assertEqual(4, record["site"]["line"])
 
     def test_matching_code_elsewhere_is_not_causal(self):
         control = CONTROLS["csharp-parameter-order"]
@@ -319,6 +366,11 @@ class SourceRuleTests(unittest.TestCase):
         for name, (outcomes, records) in cases.items():
             with self.subTest(name):
                 self.assertEqual(NA, outcomes["type:name"], records)
+        # Without edit context no form can be ruled out, with or without errors.
+        for diagnostics in ([], diagnostics):
+            outcomes, records = self.classify(control["after"], diagnostics, edit_context_ok=False)
+            self.assertEqual(dict.fromkeys(FORMS, NA), outcomes)
+            self.assertTrue(all(r["reason"] == "edit context unavailable" for r in records))
 
     def test_unsupported_edited_syntax_is_unknown(self):
         after = self.BASE.replace("return x\n", "return x\n    /* block */\n")
@@ -439,6 +491,17 @@ class RunTests(ArchiveTestCase):
                       [edit_call(self.WRONG), ("Bash", {"command": f"sed -i '' 's/return x/return y/' src/{FILE}"})])
         self.assert_unknown(archive, "do not reproduce the observed source")
 
+    def test_missing_archive_never_settles_false(self):
+        """Reviewer probe: a failing edited check whose only error is Calor0100, with no archive."""
+        archive = self.wrong_archive()
+        row = archive.journal[0]
+        row["diagnostics"] = [d for d in row["diagnostics"] if d["code"] == "Calor0100"][:1]
+        self.assertTrue(row["diagnostics"])
+        outcomes, records = habit.classify_run(archive.events, archive.journal, archive.dir / "missing", FORMS,
+                                               "calor")
+        self.assertEqual(dict.fromkeys(FORMS, NA), outcomes, records)
+        self.assertTrue(all("source snapshot or compiler envelope unavailable" in r["reason"] for r in records))
+
     def test_passing_or_unedited_checks_are_not_events(self):
         for row in ({"heldout_fail": 0}, {"edited": False}):
             with self.subTest(row):
@@ -518,10 +581,10 @@ class ReportTests(unittest.TestCase):
                 self.assertIn("status is blocked", reading["reason"])
                 self.assertEqual((2, 2), (reading["eligibleRuns"], reading["eligiblePairs"]))
                 self.assertNotIn("eventRuns", reading)
-        # Alpha's failing row has errors but no Calor0100, and its tree hash has no snapshot:
-        # each cannot have occurred; var (whose misuse yields other codes) is unknown.
+        # Alpha's failing row has errors but no Calor0100, and its tree hash has no snapshot. An earlier
+        # compiler phase may have masked the form codes, so without source neither form is ruled out.
         alpha = arm["pairs"]["Alpha"]["runs"][0]
-        self.assertEqual({"var": NA, "each": False}, alpha["habitEvents"])
+        self.assertEqual({"var": NA, "each": NA}, alpha["habitEvents"])
 
     def test_active_contract_retains_true_false_and_unclassified_runs(self):
         arm = self.report(self.registration(active=True))

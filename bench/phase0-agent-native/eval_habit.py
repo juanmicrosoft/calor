@@ -19,6 +19,16 @@ implements it instead:
    site. A matching code elsewhere is not evidence.
 4. Ambiguous sites, unsupported syntax, unavailable edit context, untrusted
    telemetry and unmappable diagnostics are ``not available``, never false.
+   A missing form diagnostic is evidence only where the compiler reached the
+   form's check: ``Program.Compile`` stops after each failing phase, so a
+   lexer error hides the parser's Calor0100 and any error other than effect
+   enforcement hides ContractVerifier's postcondition Calor0202. A lexer error
+   in a newly edited file leaves every form unknown unless another site is
+   true. A newly edited candidate without its diagnostic is unknown, and so
+   is an ambiguous or unmodeled newly edited site whose check another error
+   may have masked; a Calor02xx error proves its file parsed, and a verifier
+   message proves its file's contracts were checked. False needs a replayed
+   changed range and a compile that reached every such newly edited site.
 
 Outcomes are implementation controls. Readings stay inactive until the
 registration's review gate (``gate``) passes.
@@ -58,6 +68,22 @@ RELEVANT = {"header =>": re.compile(r"Postcondition must be a boolean expression
 _PARSE = re.compile(r"Expected statement but found|native expression statement must be")
 EVIDENCE = {"var": _PARSE, "set": _PARSE, "type:name": re.compile(r"Expected a type:name parameter"),
             "header =>": RELEVANT["header =>"], "each": re.compile(r"")}
+# Program.Compile compiles each file separately and returns after the lexer,
+# the parser and every later phase that reports an error. A lexer error
+# (Lexer.cs reports Calor00xx, Calor0112 and Calor0114) therefore means the
+# parser never ran. The lexer and parser never report Calor02xx, so a binder or
+# type-checker error proves the file parsed without errors. Only
+# effect-enforcement errors still reach ContractVerifier, whose "... must be a
+# boolean expression, got" messages prove it checked every contract in the
+# file. Cross-module effect enforcement reports effect codes only.
+LEXER_CODE = re.compile(r"Calor00\d\d|Calor011[24]")
+PARSED_CODE = re.compile(r"Calor02\d\d")
+EFFECT_ENFORCEMENT = frozenset({"Calor0406", "Calor0410", "Calor0411", "Calor0418", "Calor0419", "Calor0420",
+                                "Calor0421", "Calor0422", "Calor0423", "Calor0424", "Calor0425"})
+VERIFIER_RAN = re.compile(r"(?:Precondition|Postcondition) must be a boolean expression, got ")
+# Declarations whose inline signatures the parser checks for type:name but
+# whose parameters this classifier does not model.
+UNMODELED_SIGNATURES = frozenset({"record", "this", "delegate"})
 
 KEYWORDS = frozenset("""
     module semver class record interface func let var return set if else for from to step each in do while
@@ -83,6 +109,7 @@ CSHARP_PARAM = re.compile(r"^(?:(?:ref|out|in|params|this)\s+)?(" + TYPE + r")\s
 VAR_TYPE = re.compile(r"(?<![\w.])var\s*:")
 FOREACH = re.compile(r"(?<![\w.])foreach\b")
 BOOLISH = re.compile(r"==|!=|<=|>=|<|>|&&|\|\||\btrue\b|\bfalse\b|!")
+BOOLEAN_OPERATOR = re.compile(r"==|!=|<=|>=|&&|\|\||(?<=\s)[<>](?=\s)")
 ASSIGNMENT_SHAPED = re.compile(r"(?<![=!<>])=(?![=>])")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -412,6 +439,24 @@ def _native_colon(piece):
     return None
 
 
+def _definitely_boolean(expression):
+    """A top-level comparison or logical operator and no top-level ternary, coalescing or lambda."""
+    depth, flat = 0, []
+    for ch in expression:
+        if ch in "([{":
+            flat.append(ch if depth == 0 else " ")
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+            flat.append(ch if depth == 0 else " ")
+        else:
+            flat.append(ch if depth == 0 else " ")
+    flat = "".join(flat)
+    if re.search(r"\?(?![.\[])|=>", flat):
+        return False
+    return flat.strip() in ("true", "false") or bool(BOOLEAN_OPERATOR.search(flat))
+
+
 def analyze(text):
     """Lexical, statement, callable and site model of one Calor file."""
     masked, unsupported, inside = mask(text)
@@ -551,6 +596,8 @@ def analyze(text):
                 site("set", "ambiguous", st["start"], st["end"], index)
         if st["role"] == "header" and head == "=>":
             expression = text[2:]
+            if st["owner"] in has_body and _definitely_boolean(expression):
+                continue
             kind = "candidate" if not BOOLISH.search(expression) and st["owner"] not in has_body else "ambiguous"
             site("header =>", kind, st["start"], st["end"], index)
     return {"masked": masked, "statements": stmts, "unsupported": unsupported, "sites": sites}
@@ -677,27 +724,40 @@ def _record(form, outcome, reason, **extra):
 
 
 def classify_source(before_files, after_files, diagnostics, forms, roots, edit_context_ok=True):
-    """Tri-state outcome per form for one check, plus the evidence records."""
+    """Tri-state outcome per form for one check, plus the evidence records.
+
+    True needs a form diagnostic inside a newly edited candidate site. False
+    needs the replayed changed range and either no newly edited site of the
+    form, or a compile that reached every newly edited region whose outcome
+    depends on the compiler (see ``masking`` and ``uncertain``). Everything
+    else is unknown.
+    """
+    outcomes, records = {}, []
+
+    def decide(form, outcome, reason, **extra):
+        outcomes[form] = outcome
+        records.append(_record(form, outcome, reason, **extra))
+
+    if not edit_context_ok:
+        for form in forms:
+            decide(form, NA, "edit context unavailable")
+        return outcomes, records
+
     before = {rel: text.removeprefix("\ufeff") for rel, text in before_files.items()}
     after = {rel: text.removeprefix("\ufeff") for rel, text in after_files.items()}
     mapped = _map(diagnostics, after, roots)
     errors = [d for d in mapped if d["severity"] == "error"]
-    outcomes, records = {}, []
-    if not edit_context_ok:
-        for form in forms:
-            if any(_relevant(d, form) for d in errors) or (form == "var" and errors):
-                outcomes[form] = NA
-                records.append(_record(form, NA, "edit context unavailable"))
-            else:
-                outcomes[form] = False
-                records.append(_record(form, False, "no relevant error"))
-        return outcomes, records
-
     models, edits, starts = {}, {}, {}
     for rel, text in after.items():
         models[rel] = analyze(text)
         edits[rel] = changes(before.get(rel), text)
         starts[rel] = _line_starts(text)
+    touched_files = {rel for rel, (intervals, points) in edits.items() if intervals or points}
+    parsed = {d["file"] for d in errors
+              if d["file"] is not None and isinstance(d["code"], str) and PARSED_CODE.fullmatch(d["code"])}
+    verified = {d["file"] for d in mapped if d["file"] is not None and VERIFIER_RAN.search(d["message"])}
+    lexical = next((d for d in errors if isinstance(d["code"], str) and LEXER_CODE.fullmatch(d["code"])
+                    and (d["file"] is None or d["file"] in touched_files)), None)
 
     def where(rel, offset):
         line, column = _position(starts[rel], offset)
@@ -710,44 +770,84 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
     def within(d, rel, start, end):
         return d["file"] == rel and start <= d["offset"] <= end
 
+    def masking(rel, proven):
+        """An error that may have stopped ``rel``'s compile before the form's check."""
+        if rel in proven:
+            return None
+        return next((d for d in errors if d["file"] in (None, rel)
+                     and not (isinstance(d["code"], str) and d["code"] in EFFECT_ENFORCEMENT)), None)
+
+    def uncertain(form):
+        """Newly edited regions whose outcome relies on the compiler having checked them."""
+        for rel, s in new_sites:
+            if s["form"] == form and s["kind"] == "ambiguous":
+                yield rel, s["start"]
+        for rel, model in models.items():
+            for region in model["unsupported"]:
+                if _touched(region, edits[rel]):
+                    yield rel, region[0]
+            for index, st in enumerate(model["statements"]):
+                if st["bad"] or not _touched((st["start"], st["end"]), edits[rel]):
+                    continue
+                if form in ("var", "set"):
+                    covered = any(s["stmt"] == index and s["form"] in ("var", "set") for s in model["sites"])
+                    unmodeled = (st["head"] not in KEYWORDS and bool(ASSIGNMENT_SHAPED.search(st["text"]))
+                                 and not covered)
+                elif form == "type:name":
+                    unmodeled = st["head"] in UNMODELED_SIGNATURES
+                elif form == "header =>":
+                    unmodeled = st["head"] == "=>" and st["role"] != "header"
+                else:
+                    unmodeled = False
+                if unmodeled:
+                    yield rel, st["start"]
+
     new_sites = [(rel, s) for rel, model in models.items() for s in model["sites"]
                  if _touched((s["start"], s["end"]), edits[rel])]
     for form in forms:
         relevant = [d for d in errors if _relevant(d, form)]
         sites = [(rel, s) for rel, s in new_sites if s["form"] == form]
-
-        def decide(outcome, reason, **extra):
-            outcomes[form] = outcome
-            records.append(_record(form, outcome, reason, **extra))
-
-        if form == "var":
-            hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "vartype" for d in errors
-                        if (st := models[rel]["statements"][s["stmt"]]) and d["file"] == rel
-                        and st["start"] <= d["offset"] <= st["end"]), None)
-            if hit:
-                decide(NA, "var used as a type in a newly edited binding with an error",
-                       site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
-                continue
-        if not relevant:
-            decide(False, "no relevant error")
-            continue
+        proven = verified if form == "header =>" else parsed
         hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "candidate" for d in relevant
                     if d["file"] is not None and within(d, rel, s["start"], s["end"])
                     and EVIDENCE[form].search(d["message"])), None)
         if hit:
-            decide(True, "form diagnostic on a newly edited candidate site",
+            decide(form, True, "form diagnostic on a newly edited candidate site",
                    site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
+            continue
+        if lexical:
+            decide(form, NA, "lexer error in a newly edited file: the compiler stopped before parsing, so the "
+                   "lexical model is unconfirmed", diagnostic=evidence(lexical))
             continue
         candidate = next(((rel, s) for rel, s in sites if s["kind"] == "candidate"), None)
         if candidate:
-            decide(NA, "newly edited candidate site without its form diagnostic in span",
+            decide(form, NA, "newly edited candidate site without its form diagnostic in span",
                    site=where(candidate[0], candidate[1]["start"]))
             continue
+        if form == "var":
+            found = None
+            for rel, s in sites:
+                if s["kind"] != "vartype":
+                    continue
+                st = models[rel]["statements"][s["stmt"]]
+                d = next((d for d in errors if d["file"] == rel and st["start"] <= d["offset"] <= st["end"]), None)
+                found = (rel, s, d or masking(rel, ()))
+                if found[2]:
+                    break
+            if found and found[2]:
+                decide(form, NA, "var used as a type in a newly edited binding with an error",
+                       site=where(found[0], found[1]["start"]), diagnostic=evidence(found[2]))
+                continue
         hit = next(((rel, s, d) for rel, s in sites if s["kind"] == "ambiguous" for d in relevant
                     if d["file"] is not None and within(d, rel, s["start"], s["end"])), None)
         if hit:
-            decide(NA, "relevant error on a newly edited ambiguous site",
+            decide(form, NA, "relevant error on a newly edited ambiguous site",
                    site=where(hit[0], hit[1]["start"]), diagnostic=evidence(hit[2]))
+            continue
+        hit = next(((rel, offset, d) for rel, offset in uncertain(form) if (d := masking(rel, proven))), None)
+        if hit:
+            decide(form, NA, "the form's check on a newly edited uncertain region was masked by an earlier "
+                   "compiler phase", site=where(hit[0], hit[1]), diagnostic=evidence(hit[2]))
             continue
         hit = None
         for d in relevant:
@@ -768,19 +868,24 @@ def classify_source(before_files, after_files, diagnostics, forms, roots, edit_c
             if hit:
                 break
         if hit:
-            decide(NA, "relevant error in a newly edited statement this classifier does not model",
+            decide(form, NA, "relevant error in a newly edited statement this classifier does not model",
                    diagnostic=evidence(hit))
             continue
         hit = next((d for d in relevant if d["file"] is not None
                     and any(_touched(region, edits[d["file"]]) for region in models[d["file"]]["unsupported"])), None)
         if hit:
-            decide(NA, "relevant error in a file with newly edited unsupported syntax", diagnostic=evidence(hit))
+            decide(form, NA, "relevant error in a file with newly edited unsupported syntax", diagnostic=evidence(hit))
             continue
         hit = next((d for d in relevant if d["file"] is None), None)
         if hit:
-            decide(NA, "relevant error not mappable to archived source", diagnostic=evidence(hit))
+            decide(form, NA, "relevant error not mappable to archived source", diagnostic=evidence(hit))
             continue
-        decide(False, "relevant errors are not on a newly edited site of this form")
+        if relevant:
+            decide(form, False, "relevant errors are not on a newly edited site of this form")
+        elif sites:
+            decide(form, False, "the compiler checked every newly edited site of this form without a form error")
+        else:
+            decide(form, False, "no newly edited site of this form")
     return outcomes, records
 
 
@@ -914,16 +1019,11 @@ def classify_run(events, journal, run_dir, forms, language):
         envelope_codes = {d.get("code") for d in row["diagnostics"] if isinstance(d, dict) and d.get("severity") == "error"}
         build_codes = {d.get("code") for d in row["build_diagnostics"]
                        if isinstance(d, dict) and d.get("severity") == "error"}
+        # A missing form code is never settled here: an earlier compiler phase
+        # may have masked it, which only the replayed source can rule out.
         pending = []
         for form in forms:
-            codes = set(FORM_CODES[form])
-            # ``var`` used as a type yields an unrelated code (Calor1002), so any
-            # error keeps var pending for the classifier's ambiguity rule.
-            if form == "var" and envelope_codes and not codes & build_codes - envelope_codes:
-                pending.append(form)
-            elif not codes & (envelope_codes | build_codes):
-                settle(form, False, "no form code among the row's errors", ordinal, row)
-            elif codes & build_codes - envelope_codes:
+            if set(FORM_CODES[form]) & build_codes - envelope_codes:
                 settle(form, NA, "form code only in build diagnostics, which carry no source span", ordinal, row)
             else:
                 pending.append(form)
