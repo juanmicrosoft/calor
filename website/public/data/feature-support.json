@@ -9,7 +9,7 @@
     "info": 0
   },
   "data": {
-    "totalFeatures": 184,
+    "totalFeatures": 190,
     "features": {
       "full": [
         {
@@ -714,6 +714,36 @@
           "name": "file-scoped-type",
           "description": "File-local classes, structs, interfaces, enums, and delegates are preserved whole as counted C# interop so file-only accessibility remains exact",
           "workaround": "Keep the declaration as exact C# interop"
+        },
+        {
+          "name": "union",
+          "description": "C# 15 union declarations are preserved as C#, not converted to Calor types",
+          "workaround": "Keep the union declaration as C# interop"
+        },
+        {
+          "name": "closed-hierarchy",
+          "description": "C# 15 closed classes and records retain their derivation restrictions in preserved C#",
+          "workaround": "Keep the closed declaration as C# interop"
+        },
+        {
+          "name": "collection-expression-arguments",
+          "description": "C# 15 collection expressions with constructor arguments retain the with element in preserved C#",
+          "workaround": "Keep the enclosing member or statement as C# interop"
+        },
+        {
+          "name": "extension-indexer",
+          "description": "C# 15 extension indexers are preserved with their extension receiver",
+          "workaround": "Keep the extension block as C# interop"
+        },
+        {
+          "name": "labeled-loop-jump",
+          "description": "C# 15 labeled break and continue retain their target in preserved C#",
+          "workaround": "Keep the enclosing member or top-level statement as C# interop"
+        },
+        {
+          "name": "updated-memory-safety",
+          "description": "Preview safe modifiers and unsafe expressions retain their lexical safety context in preserved C#",
+          "workaround": "Keep the source as C# interop and enable updated-memory-safety-rules in the consuming compiler"
         },
         {
           "name": "generic-attribute",

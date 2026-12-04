@@ -28,15 +28,23 @@ HAVE_PRODUCT = shutil.which("dotnet") and shutil.which("jq") and DLL.is_file() a
 BASE = "89f298e99"
 
 
-def control_pair(destination):
-    """Only disposable copies: historical pair bytes are never rewritten."""
+MIRROR = REPO / "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs" / PAIR.name
+
+
+def control_pair(parent):
+    """Only disposable copies: historical pair bytes are never rewritten.
+
+    The copy keeps the pair id as its directory name (which `--syntax` requires) and
+    carries the 0.30 mirror's Calor starter and reference, so the unchanged default
+    run and the `--syntax 0.30` initialized run see identical sources."""
+    destination = parent / PAIR.name
     shutil.copytree(PAIR, destination)
-    for path in destination.rglob("*.calr"):
-        text = path.read_text()
-        text = re.sub(r"\{(?:m|f)\d+:", "{", text)
-        text = re.sub(r"§IF\{if\d+\}", "§IF", text)
-        text = re.sub(r"§EACH\{e\d+:", "§EACH{", text)
-        path.write_text(text)
+    for sub in ("calor", "reference/calor"):
+        for path in (destination / sub).glob("*.calr"):
+            path.unlink()
+        for path in (MIRROR / sub).glob("*.calr"):
+            shutil.copyfile(path, destination / sub / path.name)
+    return destination
 
 
 class AdmissionTests(unittest.TestCase):
@@ -334,8 +342,7 @@ class CompilerBackedTests(unittest.TestCase):
         self.assertFalse((self.out / "initialization.json").exists())
 
     def test_real_raw_agent_invocation_admits_generated_mcp_and_hooks(self):
-        pair = self.root / "invocation-pair"
-        control_pair(pair)
+        pair = control_pair(self.root / "invocation-pair")
         guard = self.root / "local-agent"
         guard.mkdir()
         capture = self.root / "invocation.json"
@@ -371,8 +378,8 @@ class CompilerBackedTests(unittest.TestCase):
                    CALOR_TELEMETRY_OPTOUT="1", CALOR_P0_SKIP_ARM_CANARY="0")
         self.assertEqual(shutil.which("claude", path=env["PATH"]), str(executable))
         command = ["bash", str(RUNNER), "--pair", str(pair), "--arm", "calor",
-                   "--initialized-workspace", "--out", str(output),
-                   "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
+                   "--initialized-workspace", "--syntax", "0.30", "--out", str(output),
+                   "--arm-repo-root", str(REPO), "--calor-dll", str(DLL), "--no-isolation"]
         run = subprocess.run(command, capture_output=True, text=True, env=env, timeout=180)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         boundary = json.loads(capture.read_text())
@@ -431,8 +438,7 @@ class CompilerBackedTests(unittest.TestCase):
                     shutil.rmtree(archive)
 
     def test_null_runner_heldout_and_absent_flag_control(self):
-        pair = self.root / "pair"
-        control_pair(pair)
+        pair = control_pair(self.root / "pair")
         guard = self.root / "guard"
         guard.mkdir()
         provider_marker = self.root / "provider-called"
@@ -451,9 +457,6 @@ class CompilerBackedTests(unittest.TestCase):
             ["git", "show", BASE + ":bench/phase0-agent-native/run-pair.sh"],
             capture_output=True, text=True, check=True).stdout
         (old_bench / "run-pair.sh").write_text(baseline_script)
-        self.assertEqual(
-            re.search(r"^run_agent\(\) \{.*?^\}", baseline_script, re.S | re.M).group(),
-            re.search(r"^run_agent\(\) \{.*?^\}", RUNNER.read_text(), re.S | re.M).group())
         results = {}
         sources = {}
         for mode in ("base", "default", "initialized"):
@@ -463,8 +466,12 @@ class CompilerBackedTests(unittest.TestCase):
             command = ["bash", str(script), "--pair", str(pair), "--arm", "calor",
                        "--null-agent", "--out", str(output), "--arm-repo-root", str(REPO),
                        "--calor-dll", str(DLL)]
+            if mode != "base":
+                command.append("--no-isolation")
             if initialized:
-                command.append("--initialized-workspace")
+                # The retired inline initialized canary is unchanged; the option
+                # replaces it with the 0.30 canary on the 0.30 product.
+                command += ["--initialized-workspace", "--syntax", "0.30"]
             run_env = dict(env, CALOR_P0_SKIP_ARM_CANARY="0" if initialized else "1")
             run = subprocess.run(command, capture_output=True, text=True, env=run_env, timeout=180)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -507,14 +514,16 @@ class CompilerBackedTests(unittest.TestCase):
             command = ["bash", str(script), "--pair", str(PAIR), "--arm", "calor",
                        "--null-agent", "--out", str(self.root / "historical-null"),
                        "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
+            if script == RUNNER:
+                command.append("--no-isolation")
             run = subprocess.run(command, capture_output=True, text=True,
                                  env=dict(env, CALOR_P0_SKIP_ARM_CANARY="0"), timeout=30)
             self.assertEqual(run.returncode, 3, run.stdout + run.stderr)
-            self.assertIn("error Calor0100", run.stderr)
+            self.assertIn("error Calor0006", run.stderr)
             failures.append(run.stderr)
         self.assertEqual(failures[0], failures[1])
         print("HISTORICAL canary: integration-base and absent-flag runner both exit 3; "
-              "identical Calor0100/Calor0122 source-ID rejection", flush=True)
+              "identical retired-syntax (Calor0006) rejection", flush=True)
 
 
 if __name__ == "__main__":

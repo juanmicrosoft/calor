@@ -4,22 +4,17 @@
       "description": "Write a new Calor function from scratch",
       "steps": [
         {
-          "tool": "calor_compile",
-          "args": {
-            "includeEffectSummary": true
-          },
-          "why": "Look up effects for planned external calls"
-        },
-        {
           "action": "write_code",
           "why": "Write the function using effects, and indented bodies from calor://tags"
         },
         {
           "tool": "calor_compile",
           "args": {
-            "autoFix": true
+            "options": {
+              "autoFix": true
+            }
           },
-          "why": "Compile and auto-fix syntax/effect errors"
+          "why": "Compile and apply only safe patches. Calor0410 diagnostics name missing effects for review."
         }
       ]
     },
@@ -29,21 +24,19 @@
         {
           "tool": "calor_compile",
           "args": {
-            "autoFix": true
+            "options": {
+              "autoFix": true
+            }
           },
-          "why": "Auto-fix all high-confidence errors (parser, effects)"
+          "why": "Apply safe patches and read the remaining diagnostics."
         },
         {
-          "condition": "remaining medium/low diagnostics",
-          "action": "Read diagnostics and apply suggested fixes manually"
+          "condition": "remaining diagnostics",
+          "action": "Review the diagnostics before editing the source or its effect declarations."
         },
         {
           "condition": "Calor0411 unknown external calls",
-          "tool": "calor_compile",
-          "args": {
-            "includeEffectSummary": true
-          },
-          "why": "Look up effects for unresolved calls"
+          "action": "Inspect the unresolved call. An unknown effect does not establish a safe contract."
         }
       ]
     },
@@ -52,17 +45,16 @@
       "steps": [
         {
           "tool": "calor_convert",
-          "args": {
-            "includeEffects": true
-          },
           "why": "Convert with auto-inferred effect declarations"
         },
         {
           "tool": "calor_compile",
           "args": {
-            "autoFix": true
+            "options": {
+              "autoFix": true
+            }
           },
-          "why": "Verify and fix any remaining issues"
+          "why": "Compile the converted source and review any diagnostics left after safe patches."
         }
       ]
     },
@@ -71,13 +63,10 @@
       "steps": [
         {
           "tool": "calor_compile",
-          "args": {
-            "includeEffectSummary": true
-          },
-          "why": "Get declared vs computed effects per function"
+          "why": "Read Calor0410 diagnostics for effects missing from a declaration."
         },
         {
-          "action": "Add missing effects from effectSummary.missing to the ! row before the first body statement."
+          "action": "Check each Calor0410 against the intended contract. Fix the call or declare the intended effect on an explicit boundary; private bodies infer their own rows."
         }
       ]
     },
@@ -90,8 +79,9 @@
         {
           "tool": "calor_compile",
           "args": {
-            "autoFix": true,
-            "includeEffectSummary": true
+            "options": {
+              "autoFix": true
+            }
           },
           "why": "Compile, fix, and verify effects"
         }

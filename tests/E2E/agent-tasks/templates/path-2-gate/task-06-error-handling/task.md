@@ -3,28 +3,26 @@
 ## Prompt to the agent
 
 The function `FetchAndStore` in `setup/Pipeline.calr` calls
-`§C{FetchRemote}` (which may throw `NetworkError`) followed by
-`§C{WriteRecord}` (which may throw `IoError`). Wrap the entire call
-chain in a single `§TR` (try) block that catches `NetworkError` and
+`FetchRemote` (which may throw `NetworkError`) followed by
+`WriteRecord` (which may throw `IoError`). Wrap the entire call
+chain in a single `try` block that catches `NetworkError` and
 `IoError` separately and returns an error code:
 
 - Catch `NetworkError`: return `-1`.
 - Catch `IoError`: return `-2`.
-- Add a `§FI` (finally) block that always sets the binding
-  `~closed` to `true`.
+- Add a `finally` block that always sets `closed` to `true`.
 
-The binding `~closed` already exists (initialized to `false` at the
+The binding `closed` already exists (initialized to `false` at the
 top of the function). Do not change the signatures of `FetchRemote`
 or `WriteRecord` in `setup/Remote.calr`.
 
 ## Acceptance
 
-- `FetchAndStore` body contains a `§TR{...}` block.
-- The try block contains both `§C{FetchRemote}` and `§C{WriteRecord}`.
-- Two `§CA` clauses: one for `NetworkError` returning `-1`, one for
-  `IoError` returning `-2`.
-- One `§FI` clause containing an assignment to `~closed` with value
-  `BOOL:true`.
+Use `calor://primer` or `calor_help` for current exception syntax.
+The check compiles the project, observes the successful call chain and
+injects each named exception in the corresponding stub. An unrelated
+exception must propagate. `closed` must be true on every exit. Leave
+`Remote.calr` unchanged.
 
 ## Why this stresses the ID system
 

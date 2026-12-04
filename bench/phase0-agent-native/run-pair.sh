@@ -44,6 +44,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # config pin (shared with run-bundle.sh and the python tests).
 HARNESS_CAPTURE="$SCRIPT_DIR/harness-capture.py"
 SOURCE_ASSEMBLY="$SCRIPT_DIR/ppw-source-assembly.py"
+ARM_ISOLATION="$SCRIPT_DIR/arm-isolation.py"
 
 # ---------------------------------------------------------------------------
 # Invalid-run detection (gates doc §0.2): historical callers may retry invalid
@@ -176,6 +177,14 @@ RUNS=1
 RUN_OFFSET=0
 OUT_DIR="$SCRIPT_DIR/epochs/adhoc"
 NULL_AGENT=0
+ISOLATION=1
+STAGED_PRODUCT=""
+STAGED_PRODUCT_JSON=null
+OBSERVER_PID=""
+ISOLATION_JSON=null
+ISOLATION_CANARY_JSON=null
+AGENT_CONFIG_DIR=""
+OAUTH_TOKEN_FILE=""
 INITIALIZED_WORKSPACE=0
 ITERATION_BUDGET=10
 TIMEOUT_SECS=600
@@ -203,6 +212,11 @@ CANARY_ONLY=0
 ARM_CANARY_FILE=""
 ARM_CANARY_SHA256=""
 ARM_CANARY_INPUT_JSON=""
+# --syntax 0.30 (#1766): opt-in active-syntax inputs for the Calor arm (starter,
+# null-agent reference and arm canary), resolved by harness-capture.py active-syntax.
+# Unset means every input is exactly what it was before the option existed.
+SYNTAX=""
+ACTIVE_SYNTAX_JSON=""
 INVOCATION_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
@@ -220,6 +234,12 @@ while [[ $# -gt 0 ]]; do
         --runs) RUNS="$2"; shift 2 ;;
         --out) OUT_DIR="$2"; shift 2 ;;
         --null-agent) NULL_AGENT=1; shift ;;
+        --no-isolation) ISOLATION=0; shift ;;
+        --no-invalid-retries) MAX_INVALID_RETRIES=0; shift ;;
+        --agent-config-dir) AGENT_CONFIG_DIR="$2"; shift 2 ;;
+        --oauth-token-file)
+            [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
+            OAUTH_TOKEN_FILE="$2"; shift 2 ;;
         --initialized-workspace)
             [[ $INITIALIZED_WORKSPACE -eq 0 ]] || { echo "Duplicate --initialized-workspace" >&2; exit 2; }
             INITIALIZED_WORKSPACE=1; shift ;;
@@ -236,16 +256,32 @@ while [[ $# -gt 0 ]]; do
         --arm-repo-root) ARM_REPO_ROOT="$2"; shift 2 ;;
         --run-offset) RUN_OFFSET="$2"; shift 2 ;;
         --arm-label) ARM_LABEL_OVERRIDE="$2"; shift 2 ;;
+        --syntax)
+            [[ -z "$SYNTAX" && -n "${2:-}" ]] || { echo "Missing or duplicate --syntax" >&2; exit 2; }
+            SYNTAX="$2"; shift 2 ;;
         *) echo "Unknown arg: $1" >&2; exit 2 ;;
     esac
 done
 
-[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--initialized-workspace] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
+if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 \
+      && ( "$(uname -s)" != Darwin || ! -x /usr/bin/sandbox-exec ) ]]; then
+    echo "Supported read-isolation platform: macOS (sandbox-exec). Use --no-isolation explicitly or --null-agent." >&2
+    exit 3
+fi
 REDESIGNED_POLICY=0
 if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-strict" ]]; then
     REDESIGNED_POLICY=1
     # One attempted run per registered slot. Historical callers retain their
     # old retry policy, but the redesign must not silently buy replacement data.
+    MAX_INVALID_RETRIES=0
+fi
+if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+    [[ $NULL_AGENT -eq 0 && $ISOLATION -eq 1 && $CANARY_ONLY -eq 0 && $REDESIGNED_POLICY -eq 0 \
+       && "$RUNS" == "1" && "${CLAUDE_MODEL:-}" == "claude-opus-5-5" \
+       && -z "$AGENT_CONFIG_DIR$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" ]] \
+        || { echo "OAuth admission requires one isolated ordinary non-null run, the exact Stage-1 model and a fresh client home." >&2; exit 3; }
     MAX_INVALID_RETRIES=0
 fi
 if [[ -n "$PPW_SPEND_TICKET" ]]; then
@@ -290,6 +326,14 @@ if [[ -n "$ARM_CANARY_FILE$ARM_CANARY_SHA256" ]]; then
         || { echo "Selected canary requires an ordinary, unregistered Calor arm with an executed canary" >&2; exit 2; }
     [[ "$OUT_DIR" != "$SCRIPT_DIR/epochs/adhoc" && ! -e "$OUT_DIR" && ! -L "$OUT_DIR" ]] \
         || { echo "Selected canary requires --out pointing to a new unregistered directory" >&2; exit 3; }
+fi
+if [[ -n "$SYNTAX" ]]; then
+    [[ $REDESIGNED_POLICY -eq 0 && -z "$ARM_CANARY_FILE$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" ]] \
+        || { echo "--syntax requires an ordinary arm: no redesigned policy, PP-W gateway or --arm-canary (it selects its own canary)" >&2; exit 2; }
+fi
+if [[ $ISOLATION -eq 1 && ( $REDESIGNED_POLICY -eq 1 || -n "$PPW_GATEWAY_CLIENT$PPW_SPEND_TICKET" ) ]]; then
+    echo "Isolation supports ordinary coding-task arms, not the paused PP-W collector; use its explicit historical mode only." >&2
+    exit 3
 fi
 if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
     for flag in --arm --arm-config --arm-repo-root --calor-dll --out --runs --run-offset --exemplar --edit-mechanism; do
@@ -389,6 +433,25 @@ CONTROL_ARM_KIND="$(jq -r '.controlArmKind // empty' <<<"$ARM_CONFIG_JSON")"
 # the PP-W-rows pairs. Empty means the pair ships none.
 REFERENCE_DIR="$(jq -r '.reference // empty' <<<"$ARM_CONFIG_JSON")"
 REFERENCE_SOURCE="$(jq -r '.referenceSource // "none"' <<<"$ARM_CONFIG_JSON")"
+# Agent-visible inputs. pair.json, tests/, smoke/ and the C# starter always come
+# from the pair; --syntax 0.30 replaces the Calor starter and reference with the
+# active-syntax mirror's copies, and the spec/shims only where a 0.30 copy exists.
+STARTER_DIR="$PAIR_DIR/$FIXTURE_DIR"
+SPEC_FILE="$PAIR_DIR/spec.md"
+TEST_SHIM="$PAIR_DIR/tests/shims/TestShim.$ARM.cs"
+SMOKE_SHIM="$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs"
+if [[ -n "$SYNTAX" ]]; then
+    ACTIVE_SYNTAX_JSON="$(python3 "$HARNESS_CAPTURE" active-syntax "$PAIR_DIR" "$ARM_CONFIG_KEY" "$ARM" "$SYNTAX")" \
+        || { echo "INVALID: --syntax $SYNTAX inputs were refused for $PAIR_DIR arms.$ARM_CONFIG_KEY" >&2; exit 3; }
+    STARTER_DIR="$(jq -r '.starter' <<<"$ACTIVE_SYNTAX_JSON")"
+    SPEC_FILE="$(jq -r '.spec' <<<"$ACTIVE_SYNTAX_JSON")"
+    TEST_SHIM="$(jq -r --arg d "$TEST_SHIM" '.testShim // $d' <<<"$ACTIVE_SYNTAX_JSON")"
+    SMOKE_SHIM="$(jq -r --arg d "$SMOKE_SHIM" '.smokeShim // $d' <<<"$ACTIVE_SYNTAX_JSON")"
+    if [[ "$ARM" == "calor" ]]; then
+        REFERENCE_DIR="$(jq -r '.reference' <<<"$ACTIVE_SYNTAX_JSON")"
+        REFERENCE_SOURCE="active-syntax-$SYNTAX"
+    fi
+fi
 # Set by check_pins; archived per run so an epoch cannot claim a proof it never ran.
 ARM_CANARY_STATUS="not-run"
 ARM_CANARY_COMPILER_HASH=""
@@ -446,7 +509,7 @@ if [[ -n "$CALOR_DLL_OVERRIDE" ]]; then
 else
     for cli_cfg in Release Debug; do
         cli_root="$REPO_ROOT"
-        [[ $INITIALIZED_WORKSPACE -eq 0 && -z "$ARM_CANARY_FILE" ]] || cli_root="$ARM_REPO_ROOT"
+        [[ $ISOLATION -eq 0 && $INITIALIZED_WORKSPACE -eq 0 && -z "$ARM_CANARY_FILE" ]] || cli_root="$ARM_REPO_ROOT"
         if [[ -f "$cli_root/src/Calor.Compiler/bin/$cli_cfg/net10.0/calor.dll" ]]; then
             CALOR_CLI_DLL="$cli_root/src/Calor.Compiler/bin/$cli_cfg/net10.0/calor.dll"
             break
@@ -472,6 +535,27 @@ if [[ "$EDIT_MECHANISM" == "mcp-file" && $NULL_AGENT -eq 0 && -z "$CALOR_CLI_DLL
     echo "ERROR: --edit-mechanism mcp-file needs calor.dll to register the MCP server (build src/Calor.Compiler -c Release first)" >&2
     exit 2
 fi
+ORIGINAL_CLI_DLL="$CALOR_CLI_DLL"
+stop_observer() {
+    if [[ -n "$OBSERVER_PID" ]]; then
+        kill "$OBSERVER_PID" 2>/dev/null || true
+        wait "$OBSERVER_PID" 2>/dev/null || true
+        OBSERVER_PID=""
+    fi
+}
+cleanup_isolation() {
+    stop_observer
+    [[ -z "${WS:-}" ]] || rm -rf "$WS"
+    [[ -z "$STAGED_PRODUCT" ]] || rm -rf "$STAGED_PRODUCT"
+}
+if [[ $ISOLATION -eq 1 ]]; then
+    STAGED_PRODUCT="$(mktemp -d "${TMPDIR:-/tmp}/p0-product-XXXXXX")"
+    STAGED_PRODUCT="$(cd "$STAGED_PRODUCT" && pwd -P)"
+    trap cleanup_isolation EXIT
+    STAGED_PRODUCT_JSON="$(python3 "$ARM_ISOLATION" stage "$ARM_REPO_ROOT" \
+        "$CALOR_CLI_DLL" "$STAGED_PRODUCT")" || exit 3
+    CALOR_CLI_DLL="$STAGED_PRODUCT/tasks/net10.0/calor.dll"
+fi
 
 # ---------------------------------------------------------------------------
 # Template resolution (A-1.3 per-arm-native, amended by W1). The template comes
@@ -491,8 +575,13 @@ if [[ -n "$PPW_GATEWAY_CLIENT" ]]; then
     TEMPLATE_SOURCE="harness-gateway"
     TEMPLATE_PATH="$SCRIPT_DIR/templates/calor-arm/CalorArm.Gateway.csproj.template"
 fi
+if [[ $ISOLATION -eq 1 ]]; then
+    TEMPLATE_SOURCE="staged-product"
+    TEMPLATE_PATH="$SCRIPT_DIR/templates/calor-arm/CalorArm.Staged.csproj.template"
+fi
 render_template() {  # <dest csproj path>
     sed -e "s|__REPO_ROOT__|$ARM_REPO_ROOT|g" \
+        -e "s|__STAGED_PRODUCT__|$STAGED_PRODUCT|g" \
         -e "s|__CALOR_PERMISSIVE_EFFECTS__|$PERMISSIVE_EFFECTS|g" \
         "$TEMPLATE_PATH" > "$1"
 }
@@ -557,6 +646,12 @@ if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-str
     # callback call witnesses the registered strict/permissive distinction.
     PERMISSIVE_CANARY="$SCRIPT_DIR/templates/calor-arm/policy-canary.calr.txt"
 fi
+if [[ -n "$SYNTAX" && "$ARM" == "calor" ]]; then
+    # The historical canaries are retired syntax (Calor0006/Calor0007 on a 0.30
+    # product). The 0.30 canary invokes a `! unknown` callback from a pure public
+    # function: strict rejects it with Calor0410, permissive would only warn.
+    PERMISSIVE_CANARY="$(jq -r '.canary' <<<"$ACTIVE_SYNTAX_JSON")"
+fi
 arm_canary() {
     local dir out rc=0 expect="$1"
     dir="$(mktemp -d "${TMPDIR:-/tmp}/p0-arm-canary-XXXXXX")"
@@ -570,7 +665,7 @@ arm_canary() {
     fi
     mkdir -p "$dir/src"
     render_template "$dir/src/Src.csproj"
-    if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
+    if [[ $INITIALIZED_WORKSPACE -eq 1 && -z "$SYNTAX" ]]; then
         # New, unregistered arm control; never rewrite the historical canary.
         printf '§M{InitializedArmCanary}\n  §F{Quiet:pub} () -> void\n    §E{}\n    §P "laundered"\n' > "$dir/src/canary.calr"
     else
@@ -578,6 +673,10 @@ arm_canary() {
     fi
     if [[ -n "$ARM_CANARY_FILE" && "$(shasum -a 256 "$dir/src/canary.calr" | cut -d' ' -f1)" != "$ARM_CANARY_SHA256" ]]; then
         echo "INVALID: selected canary snapshot changed before compilation" >&2
+        return 1
+    fi
+    if [[ -n "$SYNTAX" && "$(shasum -a 256 "$dir/src/canary.calr" | cut -d' ' -f1)" != "$(jq -r '.canarySha256' <<<"$ACTIVE_SYNTAX_JSON")" ]]; then
+        echo "INVALID: --syntax $SYNTAX canary changed between resolution and compilation" >&2
         return 1
     fi
     out="$(cd "$dir/src" && CALOR_P0_SHIM_OFF=1 DOTNET_CLI_UI_LANGUAGE=en dotnet build --nologo -v q 2>&1)" || rc=$?
@@ -628,6 +727,13 @@ arm_canary() {
         strict)
             if [[ $rc -eq 0 ]] || ! grep -q 'error Calor0410' <<<"$out"; then
                 echo "INVALID: strict arm — the arm's Calor.Tasks build did not reject a laundered effect (canary build exit $rc; expected a FAILED build carrying 'error Calor0410', got: $seen). Either the arm is running permissive, or its product is not the one this arm claims; refusing before spend." >&2
+                return 1
+            fi
+            if [[ -n "$SYNTAX" ]] && grep -q 'Calor0411' <<<"$out"; then
+                # The 0.30 canary's Console.WriteLine must resolve to `cw`. Calor0411 means
+                # the arm's build resolves BCL calls as unknown (e.g. an SDK outside the
+                # effect manifest's range), so every workspace build would be degraded.
+                echo "INVALID: --syntax $SYNTAX canary — the arm's Calor.Tasks build did not resolve Console.WriteLine (Calor0411 unknown external call; got: $seen). Check the selected .NET SDK against the effect manifest; refusing before spend." >&2
                 return 1
             fi
             ARM_CANARY_STATUS="strict-ok"
@@ -732,9 +838,9 @@ materialize() {
 
     # The starter comes from the arm entry's fixture directory (W1 / §4.1:
     # PP-W-rows' two calor arms start from different programs).
-    [[ -d "$PAIR_DIR/$FIXTURE_DIR" ]] || { echo "ERROR: fixture directory missing: $PAIR_DIR/$FIXTURE_DIR (arms.$ARM_CONFIG_KEY.fixture)" >&2; exit 2; }
-    cp -R "$PAIR_DIR/$FIXTURE_DIR/." "$ws/src/"
-    cp "$PAIR_DIR/spec.md" "$ws/spec.md"
+    [[ -d "$STARTER_DIR" ]] || { echo "ERROR: fixture directory missing: $STARTER_DIR (arms.$ARM_CONFIG_KEY.fixture)" >&2; exit 2; }
+    cp -R "$STARTER_DIR/." "$ws/src/"
+    cp "$SPEC_FILE" "$ws/spec.md"
 
     if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
         [[ ! -e "$ws/src/Src.csproj" ]] || { echo "Refusing to overwrite an existing fixture project" >&2; exit 3; }
@@ -752,8 +858,12 @@ EOF
         local init_exemplar_args=()
         [[ -z "$EXEMPLAR_FILE" ]] || init_exemplar_args=(--exemplar "$EXEMPLAR_FILE")
         python3 "$HARNESS_CAPTURE" initialize-workspace "$ws" "$ws_out" "$ARM_REPO_ROOT" \
-            "$CALOR_CLI_DLL" "$ws_out/arm-template.csproj" --timeout "$TIMEOUT_SECS" \
+            "$ORIGINAL_CLI_DLL" "$ws_out/arm-template.csproj" --timeout "$TIMEOUT_SECS" \
             ${init_exemplar_args[@]+"${init_exemplar_args[@]}"}
+        if [[ $ISOLATION -eq 1 ]]; then
+            jq --arg dll "$CALOR_CLI_DLL" '.mcpServers.calor.args[0]=$dll' \
+                "$ws_out/mcp-config.json" > "$ws/mcp-config.json"
+        fi
     elif [[ "$ARM" == "calor" ]]; then
         # Per-arm-native (A-1.3): the TEMPLATE comes from the arm's own product
         # checkout — the control arm's registered configuration includes its
@@ -779,7 +889,7 @@ EOF
 
     # Held-out project: tests + the arm's shim, outside the agent's workspace
     cp "$PAIR_DIR"/tests/*.cs "$ws_out/heldout/" 2>/dev/null || true
-    cp "$PAIR_DIR/tests/shims/TestShim.$ARM.cs" "$ws_out/heldout/TestShim.cs"
+    cp "$TEST_SHIM" "$ws_out/heldout/TestShim.cs"
     cat > "$ws_out/heldout/HeldOut.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -813,7 +923,7 @@ EOF
     if [[ -d "$PAIR_DIR/smoke" ]]; then
         mkdir -p "$ws/smoke"
         cp "$PAIR_DIR"/smoke/*.cs "$ws/smoke/" 2>/dev/null || true
-        cp "$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs" "$ws/smoke/SmokeShim.cs"
+        cp "$SMOKE_SHIM" "$ws/smoke/SmokeShim.cs"
         cat > "$ws/smoke/Smoke.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -863,7 +973,7 @@ EOF
     if [[ -d "$PAIR_DIR/tests/probe" ]]; then
         mkdir -p "$ws_out/probe"
         cp "$PAIR_DIR"/tests/probe/*.cs "$ws_out/probe/"
-        cp "$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs" "$ws_out/probe/SmokeShim.cs"
+        cp "$SMOKE_SHIM" "$ws_out/probe/SmokeShim.cs"
         sed "s|__WS__|$ws|g" > "$ws_out/probe/Probe.csproj" <<'PROBEPROJ'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -948,6 +1058,11 @@ EOF
                 args: [$dll, "mcp", "--stdio", "--root", $root],
                 env: {CALOR_MCP_WRITE_LOG: $log, CALOR_MCP_REJECT_DIR: $rej}}}}' \
             > "$ws_out/mcp-config.json"
+        if [[ $ISOLATION -eq 1 ]]; then
+            jq --arg log "$ws/mcp-writes.jsonl" --arg rej "$ws/rejects" \
+                '.mcpServers.calor.env={CALOR_MCP_WRITE_LOG:$log,CALOR_MCP_REJECT_DIR:$rej}' \
+                "$ws_out/mcp-config.json" > "$ws/mcp-config.json"
+        fi
     fi
 
     # Baseline src-tree hash (mirrors the shim's computation): without it the
@@ -1025,14 +1140,19 @@ fi
 arm="$ARM_LABEL"
 ts_iso="\$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 t0=\$(now_ms)
-run_dotnet "\$@"; rc=\$?
+if [[ "$ISOLATION" == "1" ]]; then
+  # This copy runs only in the trusted observer, never in the agent process tree.
+  rc="\$2"; lat="\$3"; ts_iso="\$4"
+else
+  run_dotnet "\$@"; rc=\$?
+  lat=\$(( \$(now_ms) - t0 )); [[ \$lat -lt 0 ]] && lat=0
+fi
 # feedback_latency_ms is stamped HERE — the moment the agent-visible dotnet
 # returns. Everything below (silent src rebuild, held-out suite, envelope
 # capture, id attribution) is harness observation the agent never sees in this
 # invocation's output, and the held-out cost is arm-asymmetric (the calor arm
 # build drives the full Calor.Tasks pipeline) — including it would bias the
 # latency comparison (review of #758 item 2; CLAUDE.md benchmark-fairness).
-lat=\$(( \$(now_ms) - t0 )); [[ \$lat -lt 0 ]] && lat=0
 case "\${1:-}" in
   build|test|run)
     # Serialize the telemetry section: .lasthash/.itercount are read-modify-
@@ -1171,9 +1291,77 @@ case "\${1:-}" in
       >> "$ws_out/journal.jsonl"
     ;;
 esac
+[[ "$ISOLATION" == "0" ]] || exit 0
 exit \$rc
 EOF
     chmod +x "$shim_dir/dotnet"
+}
+
+start_observer() {
+    local ws="$1" out="$2" shim="$3" run="$4" i
+    write_shim "$ws" "$out" "$out/.observer" "$run"
+    python3 "$ARM_ISOLATION" observe "$out/.observer/dotnet" \
+        "$out/.observer/port" "$out/.observer/errors" > "$out/.observer/server.log" 2>&1 &
+    OBSERVER_PID=$!
+    for (( i=0; i<100; i++ )); do
+        [[ ! -s "$out/.observer/port" ]] || break
+        kill -0 "$OBSERVER_PID" 2>/dev/null || { echo "Observer failed to start" >&2; exit 3; }
+        sleep 0.05
+    done
+    [[ -s "$out/.observer/port" ]] || { echo "Observer startup timed out" >&2; exit 3; }
+    python3 "$ARM_ISOLATION" shim "$shim" "$(command -v dotnet)" \
+        "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")"
+    [[ "$ARM" == "calor" ]] || rm -f "$shim/calor"
+    python3 "$ARM_ISOLATION" environment "$ws" "$shim" > "$out/agent-environment.json"
+}
+
+visible_build() {
+    local ws="$1" out="$2" shim="$3"
+    if [[ $ISOLATION -eq 1 ]]; then
+        local sandbox_args=()
+        [[ ! -f "$out/sandbox.sb" ]] || sandbox_args=(--sandbox-output "$out")
+        (cd "$ws/src" && python3 "$ARM_ISOLATION" exec ${sandbox_args[@]+"${sandbox_args[@]}"} "$out/agent-environment.json" \
+            -- "$shim/dotnet" build --nologo -v q)
+    else
+        (cd "$ws/src" && PATH="$shim:$PATH" dotnet build --nologo -v q)
+    fi
+}
+
+check_isolation() {
+    local ws="$1" out="$2" shim="$3" scrub='{"hits":[],"skipped":true}' reason="" mode=off attempts='[]' denials
+    if [[ $ISOLATION -eq 1 ]]; then
+        mode=null-agent
+        [[ ! -f "$out/sandbox.sb" ]] || mode=seatbelt
+        scrub="$(python3 "$ARM_ISOLATION" scrub "$ws" "$shim" "$out/prompt.txt" \
+            "$out/agent-environment.json" "$REPO_ROOT" "$ARM_REPO_ROOT")" || return 2
+        [[ "$(jq '.hits | length' <<<"$scrub")" == 0 ]] || reason=checkout-path
+        [[ ! -s "$out/.observer/errors" && ! -f "$shim/observation-failed" ]] || reason=observer-failed
+        if [[ "$ARM" == calor && -s "$out/calor-build-state.json" && -n "$ARM_CANARY_COMPILER_HASH" ]]; then
+            [[ "$(jq -r '.compilerHash' "$out/calor-build-state.json")" == "$ARM_CANARY_COMPILER_HASH" ]] \
+                || reason=compiler-hash
+        fi
+    fi
+    attempts="$(python3 "$ARM_ISOLATION" attempts "$out")" || { attempts='[]'; reason=outside-attempt-log; }
+    if jq -e 'any(.[]; .failed == false)' <<<"$attempts" >/dev/null; then
+        reason=outside-read
+    fi
+    denials="$(python3 "$ARM_ISOLATION" denials "$out")" || \
+        denials='{"status":"unavailable","reason":"denial-log command failed","entries":[]}'
+    ISOLATION_JSON="$(jq -n --arg mode "$mode" --arg platform "$(uname -s)" \
+        --argjson staged "$STAGED_PRODUCT_JSON" --argjson scrub "$scrub" --arg reason "$reason" \
+        --argjson canary "$ISOLATION_CANARY_JSON" --argjson attempts "$attempts" --argjson denials "$denials" \
+        '{mode:$mode,platform:$platform,stagedProduct:$staged,pathScrub:$scrub,
+          platformDecision:"macOS implementation; run registration and authorisation are external",
+          canary:$canary,outsideAttempts:$attempts,sandboxDenials:$denials,
+          deniedAttempts:([$attempts[] | select(.failed==true)] | length),
+          invalidReason:(if $reason=="" then null else $reason end)}')"
+    printf '%s\n' "$ISOLATION_JSON" > "$out/isolation.json"
+}
+
+append_isolation() {
+    jq --argjson isolation "$ISOLATION_JSON" '. + {isolation:$isolation}' \
+        "$1/result.json" > "$1/.isolation-result.json"
+    mv "$1/.isolation-result.json" "$1/result.json"
 }
 
 # ---------------------------------------------------------------------------
@@ -1266,13 +1454,23 @@ run_agent() {
     if [[ "$EDIT_MECHANISM" == "mcp-file" ]]; then
         prompt+=$'\n\n'"Edit-mechanism constraint (mcp-file): direct Edit/Write of .calr files is blocked in this workspace by policy. Modify .calr sources exclusively through the calor MCP file tools; other files and commands are unaffected."
     fi
+    printf '%s\n' "$prompt" > "$ws_out/prompt.txt"
+    if [[ $ISOLATION -eq 1 ]]; then
+        local prelaunch_scrub
+        prelaunch_scrub="$(python3 "$ARM_ISOLATION" scrub "$ws" "$shim_dir" "$ws_out/prompt.txt" \
+            "$ws_out/agent-environment.json" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        if [[ "$(jq '.hits | length' <<<"$prelaunch_scrub")" != 0 ]]; then
+            echo "Checkout path found before agent launch; refusing the run." >&2
+            exit 3
+        fi
+    fi
 
     if [[ $NULL_AGENT -eq 1 ]]; then
         # First build the starter as shipped (observed, through the shim) so
         # every null-agent run also proves the starting fixture compiles.
         # Deliberately NOT fatal: §4.1 registers W-005's arm-B starter as one that
         # does not build, and the null run still has to exercise the rest of the loop.
-        ( cd "$ws/src" && PATH="$shim_dir:$PATH" dotnet build --nologo -v q >/dev/null 2>&1 ) || {
+        visible_build "$ws" "$ws_out" "$shim_dir" >/dev/null 2>&1 || {
             echo "null-agent: starter fixture failed to build (pair=$PAIR_ID arm=$ARM)" >&2
         }
         # Then apply the reference solution and do one observed build (validates
@@ -1291,7 +1489,7 @@ run_agent() {
         # `cp -R "$PAIR_DIR//."` — a VALID copy of the whole pair directory, tests/ and
         # pair.json included, into the agent-visible workspace.
         cp -R "$PAIR_DIR/${REFERENCE_DIR:?null-agent reference unresolved}/." "$ws/src/"
-        ( cd "$ws/src" && PATH="$shim_dir:$PATH" dotnet build --nologo -v q >/dev/null 2>&1 ) || true
+        visible_build "$ws" "$ws_out" "$shim_dir" >/dev/null 2>&1 || true
         echo '{"null_agent":true}' > "$ws_out/agent.json"
         # W1: the transcript pin holds for every run. A null-agent run has no
         # agent, so its transcript is the one synthetic result event; turns
@@ -1329,6 +1527,7 @@ run_agent() {
     # calor server, never user-level MCP config.
     local mcp_args=()
     [[ -f "$ws_out/mcp-config.json" ]] && mcp_args=(--mcp-config "$ws_out/mcp-config.json" --strict-mcp-config)
+    [[ ! -f "$ws/mcp-config.json" ]] || mcp_args=(--mcp-config "$ws/mcp-config.json" --strict-mcp-config)
 
     # bash 3.2 (macOS's /bin/bash) treats "${arr[@]}" on an EMPTY array as an unbound
     # variable under `set -u`, so the two invocations below must expand through the
@@ -1352,6 +1551,13 @@ run_agent() {
     local claude_args=(--print --verbose --output-format stream-json --forward-subagent-text --dangerously-skip-permissions)
     local client_command="claude"
     local client_prefix=()
+    if [[ $ISOLATION -eq 1 ]]; then
+        client_command="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
+        local oauth_args=()
+        [[ -z "$OAUTH_TOKEN_FILE" ]] || oauth_args=(--oauth-token-file "$OAUTH_TOKEN_FILE")
+        client_prefix=(python3 "$ARM_ISOLATION" launch ${oauth_args[@]+"${oauth_args[@]}"} \
+            "$ws_out/agent-environment.json" "$ws_out" --)
+    fi
     if [[ -n "$PPW_GATEWAY_CLIENT" ]]; then
         client_command="$PPW_GATEWAY_CLIENT"
         client_prefix=(python3 "$SCRIPT_DIR/ppw-gateway-client.py" --exec-client
@@ -1675,6 +1881,12 @@ extract_metrics() {
             "$ws_out/result.json" > "$ws_out/.initialized-result.json"
         mv "$ws_out/.initialized-result.json" "$ws_out/result.json"
     fi
+    if [[ -n "${SYNTAX:-}" ]]; then
+        jq --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" '. + {activeSyntax:$syntax}' \
+            "$ws_out/result.json" > "$ws_out/.syntax-result.json"
+        mv "$ws_out/.syntax-result.json" "$ws_out/result.json"
+    fi
+    append_isolation "$ws_out"
     cat "$ws_out/result.json"
 }
 
@@ -1737,6 +1949,12 @@ write_invalid_result() {
             "$ws_out/result.json" > "$ws_out/.initialized-result.json"
         mv "$ws_out/.initialized-result.json" "$ws_out/result.json"
     fi
+    if [[ -n "${SYNTAX:-}" ]]; then
+        jq --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" '. + {activeSyntax:$syntax}' \
+            "$ws_out/result.json" > "$ws_out/.syntax-result.json"
+        mv "$ws_out/.syntax-result.json" "$ws_out/result.json"
+    fi
+    append_isolation "$ws_out"
     cat "$ws_out/result.json"
 }
 
@@ -1748,6 +1966,10 @@ wipe_ws_out() {
 
 # ---------------------------------------------------------------------------
 check_pins
+if [[ $ISOLATION -eq 1 && "$ARM" == "calor" && ! "$ARM_CANARY_COMPILER_HASH" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Isolated Calor runs require the arm canary's compilerHash; skipped/unattested canaries are refused." >&2
+    exit 3
+fi
 
 # --canary-only stops here: check_pins has just proven this arm (or refused it), and the
 # hash below is this arm's compiler as its own product reports it.
@@ -1756,11 +1978,13 @@ if [[ $CANARY_ONLY -eq 1 ]]; then
           --arg kind "$CONTROL_ARM_KIND" --arg status "$ARM_CANARY_STATUS" \
           --arg hash "${ARM_CANARY_COMPILER_HASH:-}" \
           --argjson input "${ARM_CANARY_INPUT_JSON:-null}" \
+          --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" \
         '{armConfigKey:$key, arm:$arm, repoRoot:$root,
           controlArmKind:(if $kind == "" then null else $kind end),
           armCanary:$status,
           compilerHash:(if $hash == "" then null else $hash end)}
-         | if $input == null then . else . + {armCanaryInput:$input} end'
+         | if $input == null then . else . + {armCanaryInput:$input} end
+         | if $syntax == null then . else . + {activeSyntax:$syntax} end'
     exit 0
 fi
 
@@ -1796,20 +2020,43 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         # FileNotFoundException. One physical path removes the ambiguity.
         WS="$(cd "$WS" && pwd -P)"
         if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
-            trap '[[ -z "${WS:-}" ]] || rm -rf "$WS"' EXIT
+            trap cleanup_isolation EXIT
             git -c init.templateDir= init --quiet "$WS"
             python3 "$HARNESS_CAPTURE" isolate-workspace "$WS"
         fi
         SHIM_DIR="$WS_OUT/.shim"
+        [[ $ISOLATION -eq 0 ]] || SHIM_DIR="$WS/.shim"
         [[ -n "$PPW_GATEWAY_CLIENT" ]] && SHIM_DIR="$WS/.ppw-shim"
 
-        if [[ $REDESIGNED_POLICY -eq 1 ]]; then
+        if [[ $REDESIGNED_POLICY -eq 1 || $ISOLATION -eq 1 ]]; then
             python3 "$HARNESS_CAPTURE" isolate-workspace "$WS"
             python3 "$HARNESS_CAPTURE" isolate-workspace "$WS_OUT"
         fi
         materialize "$WS" "$WS_OUT"
         [[ -z "$ARM_CANARY_FILE" ]] || cp -R "$OUT_DIR/arm-canary" "$WS_OUT/arm-canary"
-        write_shim "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
+        if [[ $ISOLATION -eq 1 ]]; then
+            start_observer "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
+        else
+            write_shim "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
+        fi
+        prepare_args=()
+        [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
+        [[ $NULL_AGENT -eq 1 ]] || prepare_args+=(--client "$(command -v claude)")
+        [[ -z "$AGENT_CONFIG_DIR" ]] || prepare_args+=(--config "$AGENT_CONFIG_DIR")
+        [[ -z "$OAUTH_TOKEN_FILE" ]] || prepare_args+=(--deny-root "$OUT_DIR")
+        python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
+            --root "$REPO_ROOT" --root "$ARM_REPO_ROOT" ${prepare_args[@]+"${prepare_args[@]}"} \
+            || exit 3
+        ISOLATION_CANARY_JSON='{"ok":null,"status":"off","checks":[]}'
+        if [[ $ISOLATION -eq 1 ]]; then
+            ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \
+                "$WS_OUT" "$STAGED_PRODUCT" "$PAIR_DIR" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        fi
+        if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+            admission_client="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
+            python3 "$ARM_ISOLATION" admit --oauth-token-file "$OAUTH_TOKEN_FILE" \
+                "$WS_OUT/agent-environment.json" "$WS_OUT" "$admission_client" || exit 3
+        fi
         if [[ $REDESIGNED_POLICY -eq 1 ]]; then
             python3 "$HARNESS_CAPTURE" policy-snapshot "$WS" > "$WS_OUT/policy-before.json"
         fi
@@ -1824,11 +2071,21 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
                 --slot "$PAIR_ID/$ARM_LABEL/$run" --attempt-number "$((attempt + 1))" >/dev/null
         fi
         run_agent "$WS" "$WS_OUT" "$SHIM_DIR" "$run"
+        stop_observer
+        if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
+            python3 "$ARM_ISOLATION" billing-check "$WS_OUT" "$CLAUDE_MODEL" || exit 4
+        fi
+        if [[ $ISOLATION -eq 1 ]]; then
+            [[ ! -f "$WS/mcp-writes.jsonl" ]] || cp "$WS/mcp-writes.jsonl" "$WS_OUT/mcp-writes.jsonl"
+            [[ ! -d "$WS/rejects" ]] || cp -R "$WS/rejects" "$WS_OUT/rejects"
+        fi
 
         # #1094: the agent's declared-done build state, before anything
         # below rebuilds the workspace.
         [[ -n "$PPW_GATEWAY_CLIENT" ]] \
             || archive_build_state "$WS" "$WS_OUT" "agent-workspace"
+        check_isolation "$WS" "$WS_OUT" "$SHIM_DIR"
+        isolation_reason="$(jq -r '.invalidReason // empty' <<<"$ISOLATION_JSON")"
 
         # Declared-done archival runs immediately after the agent stops —
         # before the final build below can rewrite anything — and its failure
@@ -1841,6 +2098,7 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
             archive_reason="$reason"
         fi
         if reason="$(policy_changed "$WS" "$WS_OUT")" \
+           || { [[ -n "$isolation_reason" ]] && reason="$isolation_reason"; } \
            || { [[ -n "$archive_reason" ]] && reason="$archive_reason"; } \
            || reason="$(detect_invalid_run "$WS_OUT" "$AGENT_RC")"; then
             printf '%s attempt=%d agent_rc=%d: %s\n' \

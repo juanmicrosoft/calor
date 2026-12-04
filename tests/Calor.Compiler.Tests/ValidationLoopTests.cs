@@ -1,5 +1,6 @@
-using System.Text.Json;
 using System.Diagnostics;
+using System.Text.Json;
+using System.Xml.Linq;
 using Calor.Compiler.Commands;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Mcp;
@@ -302,6 +303,20 @@ public sealed class ValidationLoopTests : IDisposable
         Assert.Equal(0, result.ExitCode);
     }
 
+    [Fact]
+    public void ExecutionWorkspaceProject_UsesCurrentRuntimeTargetFramework()
+    {
+        var project = ExecutionWorkspace.WriteProject(
+            Path.Combine(_directory, "target-framework"), "TargetFrameworkProbe", true, []);
+
+        var targetFramework = XDocument.Load(project)
+            .Descendants("TargetFramework")
+            .Single()
+            .Value;
+
+        Assert.Equal($"net{Environment.Version.Major}.0", targetFramework);
+    }
+
     private async Task<string> BuildProcessTreeHelperAsync()
     {
         var project = ExecutionWorkspace.WriteProject(Path.Combine(_directory, "helper"), "PipeHolder", true,
@@ -338,7 +353,7 @@ public sealed class ValidationLoopTests : IDisposable
         var build = await ExecutionWorkspace.CaptureProcessAsync(dotnet,
             ["build", project, "--nologo", "-v", "quiet"], _directory, TimeSpan.FromSeconds(30), CancellationToken.None);
         Assert.Equal(0, build.ExitCode);
-        return Path.Combine(_directory, "helper", "bin", "Debug", "net10.0", "PipeHolder.dll");
+        return Path.Combine(_directory, "helper", "bin", "Debug", ExecutionWorkspace.TargetFramework, "PipeHolder.dll");
     }
 
     private static bool HasTrackedProcessExited(int pid)

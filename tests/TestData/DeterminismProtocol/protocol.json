@@ -715,8 +715,8 @@
         ],
         "run": "bash scripts/run-shard-tests.sh \"${{ matrix.name }}\" \"${{ matrix.project }}\"",
         "scriptPath": "scripts/run-shard-tests.sh",
-        "scriptSha256": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
-        "repinnedFrom": "c237531b414c972bd3d0fd1a0d1e726e91babf2b6eb82a1e14d349357a48519e",
+        "scriptSha256": "d389c34a55b8441ced98430c6d759913a80dedb0c4507dcb9b2ec78a89fa8e8d",
+        "repinnedFrom": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
         "testCommands": [
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$replay_filter\"  --logger \"trx;LogFileName=$name-replay.trx\"  --results-directory artifacts/test  --verbosity normal > replay-output.log 2>&1 &",
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$filter\"  --logger \"trx;LogFileName=$name-$part.trx\"  --results-directory artifacts/test  --verbosity normal > \"part-$part.log\" 2>&1 &",
@@ -736,8 +736,8 @@
         ],
         "run": "bash scripts/run-shard-tests.sh \"${{ matrix.name }}\" \"${{ matrix.project }}\"",
         "scriptPath": "scripts/run-shard-tests.sh",
-        "scriptSha256": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
-        "repinnedFrom": "c237531b414c972bd3d0fd1a0d1e726e91babf2b6eb82a1e14d349357a48519e",
+        "scriptSha256": "d389c34a55b8441ced98430c6d759913a80dedb0c4507dcb9b2ec78a89fa8e8d",
+        "repinnedFrom": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
         "testCommands": [
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$replay_filter\"  --logger \"trx;LogFileName=$name-replay.trx\"  --results-directory artifacts/test  --verbosity normal > replay-output.log 2>&1 &",
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$filter\"  --logger \"trx;LogFileName=$name-$part.trx\"  --results-directory artifacts/test  --verbosity normal > \"part-$part.log\" 2>&1 &",
@@ -757,8 +757,8 @@
         ],
         "run": "bash scripts/run-shard-tests.sh \"${{ matrix.name }}\" \"${{ matrix.project }}\"",
         "scriptPath": "scripts/run-shard-tests.sh",
-        "scriptSha256": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
-        "repinnedFrom": "c237531b414c972bd3d0fd1a0d1e726e91babf2b6eb82a1e14d349357a48519e",
+        "scriptSha256": "d389c34a55b8441ced98430c6d759913a80dedb0c4507dcb9b2ec78a89fa8e8d",
+        "repinnedFrom": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
         "testCommands": [
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$replay_filter\"  --logger \"trx;LogFileName=$name-replay.trx\"  --results-directory artifacts/test  --verbosity normal > replay-output.log 2>&1 &",
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$filter\"  --logger \"trx;LogFileName=$name-$part.trx\"  --results-directory artifacts/test  --verbosity normal > \"part-$part.log\" 2>&1 &",
@@ -778,8 +778,8 @@
         ],
         "run": "bash scripts/run-shard-tests.sh \"${{ matrix.name }}\" \"${{ matrix.project }}\"",
         "scriptPath": "scripts/run-shard-tests.sh",
-        "scriptSha256": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
-        "repinnedFrom": "c237531b414c972bd3d0fd1a0d1e726e91babf2b6eb82a1e14d349357a48519e",
+        "scriptSha256": "d389c34a55b8441ced98430c6d759913a80dedb0c4507dcb9b2ec78a89fa8e8d",
+        "repinnedFrom": "8ecb5ae619eb06d3a752704437bb37889ebb0bd5dc5ae47b042e14bfe15c6244",
         "testCommands": [
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$replay_filter\"  --logger \"trx;LogFileName=$name-replay.trx\"  --results-directory artifacts/test  --verbosity normal > replay-output.log 2>&1 &",
           "dotnet test \"$project\" -c Release --no-build --no-restore  --filter \"$filter\"  --logger \"trx;LogFileName=$name-$part.trx\"  --results-directory artifacts/test  --verbosity normal > \"part-$part.log\" 2>&1 &",

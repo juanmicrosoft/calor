@@ -1283,6 +1283,66 @@ public sealed class Issue1401NullableContextConversionTests
     }
 
     [Fact]
+    public async Task ProjectMigratorVerifiesWholeFileOriginalWithAnnotationsUnderEnabledNullable()
+    {
+        // #1782: a whole-file preserved original compiles in the project's nullable context,
+        // not as auto-generated code, so its `?` annotations no longer report CS8669.
+        var directory = CreateTestDirectory();
+        try
+        {
+            var report = await PreservedSourceNullableFixture.WriteAndMigrateAsync(directory);
+            var native = Assert.Single(
+                report.FileResults,
+                result => Path.GetFileName(result.SourcePath)
+                    == PreservedSourceNullableFixture.NativeFileName);
+            var preserved = Assert.Single(
+                report.FileResults,
+                result => Path.GetFileName(result.SourcePath)
+                    == PreservedSourceNullableFixture.PreservedFileName);
+            var passthrough = Assert.Single(
+                report.FileResults,
+                result => Path.GetFileName(result.SourcePath)
+                    == PreservedSourceNullableFixture.PassthroughFileName);
+
+            Assert.DoesNotContain(
+                native.Losses,
+                loss => loss.Feature == "whole-file-preservation");
+            Assert.Contains(
+                preserved.Losses,
+                loss => loss.Feature == "whole-file-preservation");
+            // The converter's own whole-unit boundary passes the first project check, so it
+            // keeps that boundary instead of dropping to whole-file preservation.
+            Assert.Contains(
+                passthrough.Losses,
+                loss => loss.Feature == "conditional-declaration-header");
+            Assert.DoesNotContain(
+                passthrough.Losses,
+                loss => loss.Feature == "whole-file-preservation");
+            foreach (var file in new[] { native, preserved, passthrough })
+            {
+                var issues = string.Join(
+                    Environment.NewLine,
+                    file.Issues.Select(issue => issue.Message));
+                Assert.DoesNotContain("CS8669", issues, StringComparison.Ordinal);
+                Assert.NotNull(file.OutputPath);
+                Assert.Equal(
+                    ConversionRoundTrip.Verified,
+                    file.ConversionPaths?.RoundTrip);
+            }
+            Assert.Equal(
+                PreservedSourceNullableFixture.PreservedSource,
+                preserved.GeneratedCSharp);
+            Assert.Equal(
+                PreservedSourceNullableFixture.PassthroughSource,
+                passthrough.GeneratedCSharp);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ProjectMigratorResolvesInvocationFromSiblingSource()
     {
         var directory = CreateTestDirectory();

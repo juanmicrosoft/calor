@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Measure default project-mode migration on restored copies of the pinned libraries.
+
+To add a column, register a function in COLUMNS. It receives (working_copy,
+per_file) while the migrated sources still exist and returns a JSON object.
+Adding a key does not change schema_version. Raise or return {"error": message}
+on failure; the report retains the error and the job fails after all columns run.
+"""
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECTS = {
+    # Submodule directory, framework, whether the library is multi-targeted.
+    "MediatR": ("MediatR", "net6.0", True),
+    "Serilog": ("serilog", "net10.0", True),
+    "FluentValidation": ("FluentValidation", "net8.0", False),
+}
+CLASSES = ("native", "partly_preserved", "whole_file_preserved", "unwritten")
+# #1782 after rows at 32a0d1f64, in the same order as the Markdown table.
+BASELINE = {
+    "MediatR": (33, 20, 12, 0, 1, 32, "failed", "failed"),
+    "Serilog": (110, 66, 31, 13, 0, 110, "failed", "failed"),
+    "FluentValidation": (140, 61, 77, 1, 1, 139, "passed", "passed"),
+}
+COLUMNS = {}
+DIAGNOSTIC = re.compile(r"CS8669|\b(?:CS|Calor|MSB|NU|NETSDK)\d{4,}\b")
+
+
+def git(directory, *args):
+    return subprocess.check_output(["git", "-C", directory, *args], text=True).strip()
+
+
+def classify(envelope, copy, library):
+    data = envelope["data"]
+    rows = data["fileResults"]
+    if (envelope.get("command") != "migrate" or not rows
+            or len(rows) != data["summary"]["totalFiles"]):
+        raise ValueError("Missing or incomplete per-file migrate report")
+    seen = set()
+    pairs = {}
+    per_file = []
+    counts = Counter()
+    for row in rows:
+        source = (copy / row["sourcePath"]).resolve()
+        if source in seen:
+            raise ValueError(f"Duplicate source: {source}")
+        seen.add(source)
+        path = str(source.relative_to(copy)) if source.is_relative_to(copy) else str(source)
+        output = (copy / row["outputPath"]).resolve() if row["outputPath"] else None
+        written = output is not None and output.is_file()
+        if not written and (row["status"] in (0, 1) or row.get("outputWritten")):
+            raise ValueError(f"Claimed output does not exist: {path}")
+        losses = row["losses"]
+        paths = row.get("conversionPaths")
+        if written:
+            if (not source.is_relative_to(library.parent) or not source.is_file()
+                    or not output.is_relative_to(library.parent) or output.suffix != ".calr"
+                    or output in pairs):
+                raise ValueError(f"Invalid source/output pair: {source} -> {output}")
+            pairs[output] = source
+            kind = ("whole_file_preserved" if any(
+                loss["feature"] == "whole-file-preservation" for loss in losses)
+                else "partly_preserved" if losses else "native")
+        else:
+            kind = "unwritten"
+        round_trip = paths["roundTrip"] if paths else "not-run"
+        counts[kind] += 1
+        counts["verified"] += int(written and round_trip == "verified")
+        per_file.append({
+            "path": path, "class": kind, "round_trip": round_trip,
+            "trigger": sorted({loss["trigger"] for loss in losses if loss.get("trigger")}),
+            "diagnostic_ids": sorted({code for issue in row["issues"]
+                                      for code in DIAGNOSTIC.findall(issue["message"])}),
+        })
+    if set(library.parent.rglob("*.calr")) != set(pairs):
+        raise ValueError("Written .calr inventory disagrees with migration results")
+    return ({"total": len(rows), **{k: counts[k] for k in (*CLASSES, "verified")}},
+            sorted(per_file, key=lambda row: row["path"]), pairs)
+
+
+def wire_build(project, pairs, tasks):
+    tree = ET.parse(project)
+    root = tree.getroot()
+    properties = ET.SubElement(root, "PropertyGroup")
+    ET.SubElement(properties, "CalorTasksAssembly").text = str(tasks)
+    ET.SubElement(properties, "CalorSdkImportRuntime").text = "false"
+    items = ET.SubElement(root, "ItemGroup")
+    for output, source in sorted(pairs.items()):
+        ET.SubElement(items, "Compile", Remove=source.relative_to(project.parent).as_posix())
+        ET.SubElement(items, "CalorCompile", Include=output.relative_to(project.parent).as_posix())
+    ET.SubElement(root, "Import", Project=str(ROOT / "src/Calor.Sdk/Sdk/Sdk.targets"))
+    tree.write(project, encoding="utf-8", xml_declaration=True)
+
+
+def run_logged(command, cwd, log):
+    with log.open("w", encoding="utf-8") as stream:
+        return subprocess.run(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT).returncode
+
+
+def build(copy, project, framework, effects_off, log):
+    command = ["dotnet", "build", project, "-f", framework, "-p:NuGetAudit=false",
+               "-nodeReuse:false", "-p:UseSharedCompilation=false"]
+    if effects_off:
+        command.append("-p:CalorEnforceEffects=false")
+    code = run_logged(command, copy, log)
+    errors = []
+    with log.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if re.search(r"\berror(?:\s+\w+\d+)?\s*:", line, re.IGNORECASE):
+                line = line.strip().replace(str(copy) + "/", "")
+                if line not in errors:
+                    errors.append(line)
+                if len(errors) == 20:
+                    break
+    return {"status": "passed" if code == 0 else "failed", "exit_code": code, "errors": errors}
+
+
+def measure(name, compiler, tasks, output, commit):
+    folder, framework, multi = PROJECTS[name]
+    source = ROOT / "bench/corpus" / folder
+    pin = git(ROOT, "rev-parse", f"HEAD:bench/corpus/{folder}")
+    if (git(source, "rev-parse", "HEAD") != pin or
+            git(source, "status", "--porcelain", "--untracked-files=all", "--ignored=matching")):
+        raise ValueError(f"{name}: corpus must be clean at its committed pin")
+    project = f"src/{name}/{name}.csproj"
+    raw = output / f"{name}-migrate.json"
+    with tempfile.TemporaryDirectory(prefix=f"calor-corpus-{name}-") as temp:
+        # Select Calor's SDK, not a subject's historical one or the host's newest major.
+        shutil.copyfile(ROOT / "global.json", Path(temp) / "global.json")
+        copy = Path(temp).resolve() / name
+        shutil.copytree(source, copy, ignore=shutil.ignore_patterns(".git", "global.json"))
+        if run_logged(["dotnet", "restore", project, "-p:NuGetAudit=false"],
+                      copy, output / f"{name}-restore.log"):
+            raise ValueError(f"{name}: restore failed; see restore log")
+        args = ["migrate", project, "--report", str(raw)]
+        if multi:
+            args.extend(["--framework", framework])
+        code = run_logged(["dotnet", compiler, *args], copy, output / f"{name}-migrate.log")
+        if code not in (0, 1):
+            raise ValueError(f"{name}: migrate crashed with exit {code}")
+        envelope = json.loads(raw.read_text(encoding="utf-8"))
+        library = copy / project
+        counts, per_file, pairs = classify(envelope, copy, library)
+        for calr in pairs:
+            archived = output / "migrated" / name / calr.relative_to(copy)
+            archived.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(calr, archived)
+        wire_build(library, pairs, tasks)
+        result = {
+            "schema_version": 1, "project": name, "source_commit": pin, "calor_commit": commit,
+            "library_project": project, "target_framework": framework, "command": ["calor", *args],
+            "migrate_exit_code": code, "files": counts, "per_file": per_file,
+            "build": build(copy, project, framework, True, output / f"{name}-effects-off.log"),
+            "build_effects_default": build(copy, project, framework, False,
+                                           output / f"{name}-effects-default.log"),
+            "tests": {"status": "not-run"}, "columns": {},
+        }
+        for key, function in COLUMNS.items():
+            try:
+                value = function(copy, per_file)
+                if not isinstance(value, dict):
+                    raise ValueError("column must return a JSON object")
+                json.dumps(value, allow_nan=False)
+            except Exception as error:  # Isolate each opt-in measurement, not the core report.
+                value = {"error": f"{type(error).__name__}: {error}"}
+            result["columns"][key] = value
+        return result
+
+
+def markdown(results):
+    lines = ["## Default project-mode migration", "",
+             "| Project | Measurement | Total | Native | Partly preserved | Whole-file preserved "
+             "| Unwritten | Verified | Build (effects off) | Build (default) |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
+    for result in results:
+        name, counts = result["project"], result["files"]
+        current = [counts[k] for k in ("total", *CLASSES, "verified")]
+        current.extend([result["build"]["status"], result["build_effects_default"]["status"]])
+        for label, values in ((result["calor_commit"][:9], current),
+                              ("#1782 (32a0d1f64)", BASELINE[name])):
+            lines.append("| " + " | ".join(map(str, (name, label, *values))) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args(argv)
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    if any(output.iterdir()):
+        parser.error("--output must be empty (a previous report is not evidence)")
+    compiler = ROOT / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+    tasks = ROOT / "src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll"
+    for binary in (compiler, tasks):
+        if not binary.is_file():
+            parser.error(f"Build Calor in Release before measuring: missing {binary}")
+    commit = git(ROOT, "rev-parse", "HEAD")
+    results = []
+    failures = []
+    for name in PROJECTS:
+        try:
+            result = measure(name, compiler, tasks, output, commit)
+            (output / f"{name}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+            results.append(result)
+            failures.extend(f"{name}/{row['path']}: CS8669" for row in result["per_file"]
+                            if "CS8669" in row["diagnostic_ids"])
+            failures.extend(f"{name}/{key}: {value['error']}" for key, value in result["columns"].items()
+                            if "error" in value)
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+            failures.append(f"{name}: {error}")
+    (output / "summary.md").write_text(markdown(results), encoding="utf-8")
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

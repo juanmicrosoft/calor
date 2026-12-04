@@ -1,0 +1,7 @@
+module ArmCanary
+  func Run public (Func<int>:callback ! unknown) → int
+    !
+    return callback()
+  func Say public () → void
+    ! cw
+    Console.WriteLine("resolved")

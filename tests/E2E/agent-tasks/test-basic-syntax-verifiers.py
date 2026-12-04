@@ -18,48 +18,45 @@ TASK_NAMES = {
     "IsPositive": "03_return_type", "PrintNumber": "04_effect_declaration",
 }
 SIGNATURES = {
-    "GetZero": "§F{GetZero:pub} () -> i32",
-    "Multiply": "§F{Multiply:pub} (i32:a, i32:b) -> i32",
-    "IsPositive": "§F{IsPositive:pub} (i32:x) -> bool",
-    "PrintNumber": "§F{PrintNumber:pub} (i32:x) -> void",
+    "GetZero": "func GetZero public () → int",
+    "Multiply": "func Multiply public (int:a, int:b) → int",
+    "IsPositive": "func IsPositive public (int:x) → bool",
+    "PrintNumber": "func PrintNumber public (int:x) → void",
 }
 BODIES = {
-    "GetZero": "§R 0", "Multiply": "§R (* a b)",
-    "IsPositive": "§R (> x 0)", "PrintNumber": "§P x",
+    "GetZero": "return 0", "Multiply": "return a * b",
+    "IsPositive": "return x > 0", "PrintNumber": "System.Console.WriteLine(x)",
 }
 ALTERNATIVES = {
-    "GetZero": "§B{zero:int} 0\n§R zero",
-    "Multiply": "§B{product:int} (* b a)\n§R product",
-    "IsPositive": "§IF (<= x 0)\n  §R false\n§R true",
-    "PrintNumber": "§C{Console.WriteLine} §A x §/C",
+    "GetZero": "let int:zero = 0\nreturn zero",
+    "Multiply": "let int:product = b * a\nreturn product",
+    "IsPositive": "if x <= 0\n  return false\nreturn true",
+    "PrintNumber": "let int:value = x\nSystem.Console.WriteLine(value)",
 }
-WRONG = {"GetZero": "§R 1", "Multiply": "§R (+ a b)",
-         "IsPositive": "§R (>= x 0)", "PrintNumber": "§P 0"}
+WRONG = {"GetZero": "return 1", "Multiply": "return a + b",
+         "IsPositive": "return x >= 0", "PrintNumber": "System.Console.WriteLine(0)"}
 COUNTS = {"GetZero": 1, "Multiply": 205, "IsPositive": 11, "PrintNumber": 11}
 
 
-def source(name, *, body=None, signature=None, contracts="", effect="cw", overflow=None):
-    lines = ([] if name != "PrintNumber" or effect is None else [f"§E{{{effect}}}"])
-    lines += contracts.splitlines() + (BODIES[name] if body is None else body).splitlines()
-    module = "Calculator" + (f":overflow={overflow}" if overflow else "")
-    return f"§M{{{module}}}\n  " + (signature or SIGNATURES[name]) + "\n" + "".join(
+def source(name, *, body=None, signature=None, refinement=None, post=None, row=None, overflow=None):
+    signature = signature or SIGNATURES[name]
+    if refinement is not None:
+        parameter = ":a" if name == "Multiply" else ":x"
+        if parameter not in signature:
+            raise ValueError(f"No parameter for a refinement in {signature}")
+        signature = signature.replace(parameter, f"{parameter} | ({refinement})", 1)
+    if row is None:
+        row = "! cw" if name == "PrintNumber" else "!"
+    lines = ([row] if row else []) + ([f"=> {post}"] if post else [])
+    lines += (BODIES[name] if body is None else body).splitlines()
+    module = "module Calculator" + (f" overflow {overflow}" if overflow else "")
+    return module + "\n  " + signature + "\n" + "".join(
         "    " + line + "\n" for line in lines)
 
 
-def historical_syntax(text):
-    """IDs are only emitted into disposable actual-old-parser input strings."""
-    lines = []
-    serial = 0
-    for line in text.splitlines():
-        stripped = line.lstrip()
-        if stripped.startswith(("§M{", "§F{")):
-            serial += 1
-            line = line.replace("{", f"{{id{serial}:", 1)
-        elif stripped.startswith("§IF "):
-            serial += 1
-            line = line.replace("§IF ", f"§IF{{if{serial}}} ", 1)
-        lines.append(line)
-    return "\n".join(lines) + "\n"
+def aliased_source(name, body):
+    signature = SIGNATURES[name].replace("int:", "System.Int32:").replace("→ int", "→ System.Int32")
+    return source(name, body=body, signature=signature, refinement=None if name == "GetZero" else "true", post="true")
 
 
 class BasicSyntaxVerifierTests(unittest.TestCase):
@@ -69,7 +66,7 @@ class BasicSyntaxVerifierTests(unittest.TestCase):
     def tearDownClass(cls):
         print(f"Executed {cls.entry_points_executed} real basic-syntax verify.sh controls.")
 
-    def verify(self, name, text, expected=True, *, env=None, detail=None):
+    def verify(self, name, text, expected=True, *, env=None, detail=None, deadline=None):
         with tempfile.TemporaryDirectory(prefix="calor-basic-control-") as temporary:
             workspace = Path(temporary)
             if text is not None:
@@ -77,12 +74,24 @@ class BasicSyntaxVerifierTests(unittest.TestCase):
             configuration = dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT))
             configuration.pop("CALOR_LOGIC_TIMEOUT_SECONDS", None)
             configuration.update(env or {})
+            timeout = 135
+            if deadline is not None:
+                timeout = min(timeout, deadline - time.monotonic())
+                if timeout <= 0:
+                    raise RuntimeError("Basic compatibility exceeded its overall deadline.")
+                configuration["CALOR_LOGIC_TIMEOUT_SECONDS"] = str(min(120, timeout))
             result = subprocess.run(
                 [str(HERE / "tasks/basic-syntax" / TASK_NAMES[name] / "verify.sh"), str(workspace)],
                 env=configuration, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                timeout=135)
+                timeout=timeout)
             type(self).entry_points_executed += 1
-            self.assertEqual(result.returncode == 0, expected, result.stdout)
+            self.assertEqual(result.returncode, 0 if expected else 1, result.stdout)
+            if deadline is not None:
+                root = Path(configuration["CALOR_COMPILER_ROOT"]).resolve()
+                build = configuration.get("CALOR_COMPILER_CONFIGURATION", "Debug")
+                image = root / "src/Calor.Compiler/bin" / build / "net10.0/calor.dll"
+                self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("Selected compiler:")],
+                                 [f"Selected compiler: {image}"], result.stdout)
             if expected:
                 self.assertIn(f"Verification passed: {name};", result.stdout)
                 self.assertIn(f"{COUNTS[name]} " + ("exact stdout cases." if name == "PrintNumber"
@@ -95,15 +104,14 @@ class BasicSyntaxVerifierTests(unittest.TestCase):
         for name in TASK_NAMES:
             for body in (BODIES[name], ALTERNATIVES[name]):
                 self.verify(name, source(name, body=body))
-                self.verify(name, source(name, body=body, signature=SIGNATURES[name].replace("i32", "int"),
-                                         contracts="§Q true\n§S true"))
-            self.verify(name, source(name, contracts="§Q (|| true false)\n§S true")
-                        + "  §F{Unrelated:pub} () -> i32\n    §S (== result 7)\n    §R 7\n")
-        self.verify("Multiply", source("Multiply", signature="§F{Multiply:pub} (int:a, i32:b) -> int"))
-        self.verify("Multiply", source("Multiply", contracts="§S (== result (* a b))"))
-        self.verify("GetZero", source("GetZero", contracts="§S (== result 0)"))
-        self.verify("IsPositive", source("IsPositive", contracts="§S (== result (> x 0))"))
-        self.verify("PrintNumber", source("PrintNumber", effect="cw,cr"))
+                self.verify(name, aliased_source(name, body))
+            self.verify(name, source(name, refinement=None if name == "GetZero" else "true || false", post="true")
+                        + "  func Unrelated public () → int\n    !\n    => result == 7\n    return 7\n")
+        self.verify("Multiply", source("Multiply", signature="func Multiply public (int:a, System.Int32:b) → int"))
+        self.verify("Multiply", source("Multiply", post="result == a * b"))
+        self.verify("GetZero", source("GetZero", post="result == 0"))
+        self.verify("IsPositive", source("IsPositive", post="result == (x > 0)"))
+        self.verify("PrintNumber", source("PrintNumber", row="! cw, cr"))
 
     def test_checked_and_unchecked_representable_products(self):
         for overflow in ("checked", "unchecked"):
@@ -113,89 +121,98 @@ class BasicSyntaxVerifierTests(unittest.TestCase):
         for name in TASK_NAMES:
             self.verify(name, None, False, detail="Input missing")
             self.verify(name, "// " + " ".join((SIGNATURES[name], BODIES[name]))
-                        + "\n§M{Calculator}\n", False)
-            self.verify(name, source(name).replace(f"§F{{{name}:", "§F{Other:"), False,
+                        + "\nmodule Calculator\n", False, detail="Expected exactly one")
+            self.verify(name, source(name).replace(f"func {name} ", "func Other "), False,
                         detail="Expected exactly one")
-            self.verify(name, source(name, signature=SIGNATURES[name].replace(":pub", ":priv")), False,
+            self.verify(name, source(name, signature=SIGNATURES[name].replace(" public ", " private "), row=""), False,
                         detail="Wrong public signature")
-            self.verify(name, source(name, body=""), False)
-            self.verify(name, source(name, body=WRONG[name]), False)
+            self.verify(name, source(name, body=""), False,
+                        detail="Wrong stdout" if name == "PrintNumber" else "(CS0161)")
+            self.verify(name, source(name, body=WRONG[name]), False,
+                        detail="Wrong stdout" if name == "PrintNumber" else "expected")
 
     def test_exact_signatures(self):
         for name in TASK_NAMES:
-            self.verify(name, source(name, signature=SIGNATURES[name].split("->")[0] + "-> i64"), False)
-            self.verify(name, source(name, signature=SIGNATURES[name].replace("} ", "}<T> ", 1)), False)
-            self.verify(name, source(name, signature=SIGNATURES[name].replace("§F{", "§AF{")), False)
-        self.verify("GetZero", source("GetZero", signature="§F{GetZero:pub} (i32:x) -> i32"), False,
+            self.verify(name, source(name, signature=SIGNATURES[name].split("→")[0] + "→ long", body="return 0"),
+                        False, detail="Wrong public signature")
+            for signature in (SIGNATURES[name].replace(name, name + "<T>", 1),
+                              SIGNATURES[name].replace(" public ", " public async ")):
+                self.verify(name, source(name, signature=signature), False, detail="Wrong public signature")
+        self.verify("GetZero", source("GetZero", signature="func GetZero public (int:x) → int"), False,
                     detail="Wrong public signature")
-        self.verify("GetZero", source("GetZero", signature="§F{GetZero:pub} () -> void", body=""), False)
-        self.verify("Multiply", source("Multiply", signature="§F{Multiply:pub} (i32:b, i32:a) -> i32"), False,
+        self.verify("GetZero", source("GetZero", signature="func GetZero public () → void", body=""), False,
+                    detail="Wrong public signature")
+        self.verify("Multiply", source("Multiply", signature="func Multiply public (int:b, int:a) → int"), False,
                     detail="Wrong public signature")
         for name in ("Multiply", "IsPositive", "PrintNumber"):
-            self.verify(name, source(name, signature=SIGNATURES[name].replace("i32:", "i64:", 1)), False)
-            self.verify(name, source(name, signature=SIGNATURES[name].replace(":x", ":other").replace(":a", ":other")),
-                        False)
+            body = {"Multiply": "return 0", "IsPositive": "return true", "PrintNumber": BODIES[name]}[name]
+            self.verify(name, source(name, signature=SIGNATURES[name].replace("int:", "long:", 1), body=body), False,
+                        detail="Wrong public signature")
+            other = "a" if name == "Multiply" else "x"
+            self.verify(name, source(name, signature=SIGNATURES[name].replace(f":{other}", ":other"),
+                                     body=BODIES[name].replace(other, "other")),
+                        False, detail="Wrong public signature")
 
     def test_optional_guards_do_not_narrow_prompt_domain(self):
         for name in TASK_NAMES:
-            guards = ("false",) if name == "GetZero" else (
-                f"(>= {'a' if name == 'Multiply' else 'x'} 0)",
-                f"(!= {'a' if name == 'Multiply' else 'x'} 17)", "false")
-            for guard in guards:
-                self.verify(name, source(name, contracts=f"§Q {guard}\n§S true"), False,
+            for guard in (() if name == "GetZero" else ("# >= 0", "# != 17", "false")):
+                self.verify(name, source(name, refinement=guard, post="true"), False,
                             detail="Basic preconditions exclude prompt inputs")
-            self.verify(name, source(name, contracts="§S false"), False)
-        self.verify("IsPositive", source("IsPositive", contracts="§Q (>= x INT:-2147483648)"))
-        self.verify("Multiply", source("Multiply", contracts="§Q (|| (<= a 0) (> a 0))"))
+            self.verify(name, source(name, post="false"), False, detail="Postcondition failed: false")
+        self.verify("IsPositive", source("IsPositive", refinement="# >= -2147483648"))
+        self.verify("Multiply", source("Multiply", refinement="# <= 0 || # > 0"))
         self.verify("IsPositive", source("IsPositive",
-                    signature="§F{IsPositive:pub} (i32:x | (>= # INT:-2147483648)) -> bool"))
+                    signature="func IsPositive public (System.Int32:x | (# >= -2147483648)) → bool"))
         self.verify("IsPositive", source("IsPositive",
-                    signature="§F{IsPositive:pub} (i32:x | (> # 0)) -> bool"), False,
+                    signature="func IsPositive public (int:x | (# > 0)) → bool"), False,
                     detail="Basic preconditions exclude prompt inputs")
 
     def test_independent_product_boundary_oracles(self):
-        for body in ("§R a", "§R b", "§R 0", "§R (- a b)",
-                     "§IF (== a b)\n  §R 0\n§R (* a b)",
-                     "§IF (== a -46340)\n  §R 0\n§R (* a b)",
-                     "§IF (== a INT:-2147483648)\n  §R 0\n§R (* a b)"):
+        for body in ("return a", "return b", "return 0", "return a - b",
+                     "if a == b\n  return 0\nreturn a * b",
+                     "if a == -46340\n  return 0\nreturn a * b",
+                     "if a == -2147483648\n  return 0\nreturn a * b"):
             self.verify("Multiply", source("Multiply", body=body), False, detail="expected")
-        self.verify("IsPositive", source("IsPositive", body="§R (!= x 0)"), False)
+        self.verify("IsPositive", source("IsPositive", body="return x != 0"), False, detail="expected")
         self.verify("IsPositive", source("IsPositive",
-                    body="§IF (== x INT:2147483647)\n  §R false\n§R (> x 0)"), False)
+                    body="if x == 2147483647\n  return false\nreturn x > 0"), False, detail="expected")
 
     def test_original_effect_and_exact_output(self):
-        for effect in (None, "", "cr"):
-            self.verify("PrintNumber", source("PrintNumber", effect=effect), False)
-        unrelated = "  §F{Decoy:pub} (i32:x) -> void\n    §E{cw}\n    §P x\n"
-        self.verify("PrintNumber", source("PrintNumber", effect=None, body="") + unrelated, False,
+        for row, diagnostic in (("", "Calor0124"), ("!", "Calor0410"), ("! cr", "Calor0410")):
+            self.verify("PrintNumber", source("PrintNumber", row=row), False, detail=diagnostic)
+        unrelated = "  func Decoy public (int:x) → void\n    ! cw\n    System.Console.WriteLine(x)\n"
+        self.verify("PrintNumber", source("PrintNumber", row="!", body="") + unrelated, False,
                     detail="Declared console-write effect")
-        for body in ('// §P x\n§P "x"', '§P x\n§P "extra"', '§P "PrintNumber §E{cw}"',
-                     "§IF (== x INT:-2147483648)\n  §P 0\n§EL\n  §P x",
-                     "§C{Console.Write} §A x §/C"):
+        for body in ('// System.Console.WriteLine(x)\nSystem.Console.WriteLine("x")',
+                     'System.Console.WriteLine(x)\nSystem.Console.WriteLine("extra")',
+                     'System.Console.WriteLine("PrintNumber ! cw")',
+                     "if x == -2147483648\n  System.Console.WriteLine(0)\nelse\n  System.Console.WriteLine(x)",
+                     "System.Console.Write(x)"):
             self.verify("PrintNumber", source("PrintNumber", body=body), False, detail="Wrong stdout")
-        self.verify("PrintNumber", source("PrintNumber").replace("PrintNumber", "PrintResult"), False)
+        self.verify("PrintNumber", source("PrintNumber").replace("PrintNumber", "PrintResult"), False,
+                    detail="Expected exactly one")
 
     def test_selector_collision_preserves_required_logic_proofs(self):
         specification = importlib.util.spec_from_file_location("logic_controls", HERE / "test-logic-verifiers.py")
         logic = importlib.util.module_from_spec(specification)
         specification.loader.exec_module(logic)
         test = logic.LogicVerifierTests()
-        for contracts in ("", "§S true", "§S (|| (! result) (> x 0))"):
-            text = source("IsPositive", contracts=contracts)
+        for post in (None, "true", "!result || x > 0"):
+            text = source("IsPositive", post=post)
             self.verify("IsPositive", text)
-            test.verify("IsPositive", text, False, detail="Missing/weakened postconditions")
-            unrelated = "  §F{Unrelated:pub} (i32:x) -> bool\n    §S (== result (> x 0))\n    §R (> x 0)\n"
+            test.verify("IsPositive", text, False, rejection=logic.native_rejection("IsPositive", "post"))
+            unrelated = "  func Unrelated public (int:x) → bool\n    !\n    => result == (x > 0)\n    return x > 0\n"
             self.verify("IsPositive", text + unrelated)
-            test.verify("IsPositive", text + unrelated, False, detail="Missing/weakened postconditions")
+            test.verify("IsPositive", text + unrelated, False, rejection=logic.native_rejection("IsPositive", "post"))
         print(f"Executed {logic.LogicVerifierTests.entry_points_executed} additional logic selector-collision controls.")
 
     def test_compile_runtime_and_deadline_failures(self):
         self.verify("GetZero", "invalid source", False, detail="Calor compilation failed")
-        self.verify("GetZero", source("GetZero", body='§E{throw}\n§TH STR:"basic runtime failure"'),
+        self.verify("GetZero", source("GetZero", row="! throw", body='throw "basic runtime failure"'),
                     False, detail="basic runtime failure")
-        self.verify("GetZero", source("GetZero", body="§WH true\n  §CN\n§R 0"), False,
+        self.verify("GetZero", source("GetZero", body="while true\n  continue\nreturn 0"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "10"}, detail="timeout")
-        self.verify("PrintNumber", source("PrintNumber", body='§WH true\n  §P "many"'), False,
+        self.verify("PrintNumber", source("PrintNumber", body='while true\n  System.Console.WriteLine("many")'), False,
                     detail="Excessive stdout")
         self.verify("GetZero", source("GetZero"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "0.001"}, detail="timeout")
@@ -204,35 +221,35 @@ class BasicSyntaxVerifierTests(unittest.TestCase):
                         env={"CALOR_COMPILER_ROOT": arm}, detail="Selected compiler dependency missing")
 
 
-def run_compatibility(old, current, deadline):
+def compatibility_cases(name):
+    cases = [
+        (source(name), True, None),
+        (aliased_source(name, ALTERNATIVES[name]), True, None),
+        (source(name, body=WRONG[name]), False, "Wrong stdout" if name == "PrintNumber" else "expected"),
+        (source(name, signature=SIGNATURES[name].replace(" public ", " private "), row=""), False, "Wrong public signature"),
+        ((source(name, post="false"), False, "Postcondition failed: false") if name == "GetZero" else
+         (source(name, refinement="false"), False, "Basic preconditions exclude prompt inputs")),
+    ]
+    if name == "PrintNumber":
+        cases += [(source(name, row="!", body=""), False, "Declared console-write effect"),
+                  (source(name, body='System.Console.WriteLine(x)\nSystem.Console.WriteLine("extra")'), False, "Wrong stdout")]
+    if name == "Multiply":
+        cases += [(source(name, overflow=mode), True, None) for mode in ("checked", "unchecked")]
+    return cases
+
+
+def run_compatibility(old, current, deadline, old_cases):
     test = BasicSyntaxVerifierTests()
+    current_cases = {name: compatibility_cases(name) for name in TASK_NAMES}
+    for name in TASK_NAMES:
+        test.assertEqual([ok for _, ok, _ in old_cases[name]], [ok for _, ok, _ in current_cases[name]])
     for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
         for name in TASK_NAMES:
-            cases = [
-                (source(name), True, None),
-                (source(name, body=ALTERNATIVES[name], signature=SIGNATURES[name].replace("i32", "int"),
-                        contracts="§Q true\n§S true"), True, None),
-                (source(name, body=WRONG[name]), False, None),
-                (source(name, signature=SIGNATURES[name].replace(":pub", ":priv")), False, "Wrong public signature"),
-                (source(name, contracts="§Q false"), False, "Basic preconditions exclude prompt inputs"),
-            ]
-            if name == "PrintNumber":
-                cases += [(source(name, effect=None, body=""), False, "Declared console-write effect"),
-                          (source(name, body='§P x\n§P "extra"'), False, "Wrong stdout")]
-            if name == "Multiply":
-                cases += [(source(name, overflow=mode), True, None) for mode in ("checked", "unchecked")]
-            for text, expected, detail in cases:
-                remaining = min(120, deadline - time.monotonic())
-                if remaining <= 0:
-                    raise RuntimeError("Basic compatibility exceeded its overall deadline.")
-                output = test.verify(name, historical_syntax(text) if historical else text, expected,
-                                     env={"CALOR_COMPILER_ROOT": str(root),
-                                          "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining)}, detail=detail)
+            for text, expected, detail in (old_cases if historical else current_cases)[name]:
+                test.verify(name, text, expected, env={"CALOR_COMPILER_ROOT": str(root)}, detail=detail, deadline=deadline)
                 print(f"{arm} {name}: {'passed' if expected else 'rejected'}")
-                if expected and str(root / "src/Calor.Compiler/bin") not in output:
-                    raise RuntimeError("Basic compatibility did not report its selected compiler arm.")
-    test.verify("GetZero", historical_syntax(source("GetZero")), False,
-                env={"CALOR_COMPILER_ROOT": str(current)}, detail="Calor compilation failed")
+    test.verify("GetZero", old_cases["GetZero"][0][0], False, env={"CALOR_COMPILER_ROOT": str(current)},
+                detail="Calor0006 Legacy section marker", deadline=deadline)
     if BasicSyntaxVerifierTests.entry_points_executed != 49:
         raise RuntimeError("Expected exactly 49 actual old/current basic compatibility controls.")
     print("Compatibility passed: 49 actual old/current basic entry-point controls.")
