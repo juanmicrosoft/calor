@@ -194,8 +194,10 @@ The merged [A-1.13 design](registrations/eval-0.30.json) registers arm A as
 **v0.29.0, `d82f3ae95175ecd09581c6922701706be72b0ca9`**. Its five pairs are
 `N1-003-csv-row`, `W3-003-kv-journal`, `W1-002-usage-billing`,
 `W2-003-window-stats`, and `W2-004-interval-clip`. These local null controls do
-not activate the registration, execute agents, or replace the later four-arm
-preflight. The design and thresholds remain inactive until A-1.13.1.
+not activate the registration, execute agents, or replace the four-arm
+preflight. A-1.13.1 activated the design and thresholds; its `executionPins`
+and the committed four-arm null preflight
+(`epochs/eval-030-stage1-null/`) are the recorded activation evidence.
 
 Build the exact release in a second checkout, not by changing this checkout:
 
@@ -292,9 +294,10 @@ dotnet test tests/Calor.Compiler.Tests/ \
   --filter 'FullyQualifiedName~ExemplarCompilesTests.Evaluation'
 ```
 
-At activation, A-1.13.1 copies these two hashes plus the then-pinned arm-B hash.
-Do not modify the already-registered `eval-0.30.json` just to insert them here.
-For later four-arm null preflight, create **one JSON document** with the exact
+A-1.13.1 recorded these two hashes plus the pinned arm-B hash in the
+registration's `executionPins.primerSha256`. Changing any primer after
+activation invalidates the epoch; it needs a new annex entry, not an edit.
+For the four-arm null preflight, create **one JSON document** with the exact
 labels `A`, `B-prime`, `B`, `csharp`. Calor labels must remain distinct even
 though all three use `--exemplar`; otherwise their default `calor+exemplar`
 output directories collide. `EVAL_ROOT` below must be the later pinned 0.30
@@ -896,10 +899,12 @@ an unsigned proposal, or a no-run decision, the outcome is **threshold not
 registered**. An in-force registration supplies the exact `armLabel` for items
 8 and 9 and each form's `referencePattern`, `editPattern` and `codes` in
 `items.9.rubric`. Labels and thresholds are never inferred from results.
-The reporter refuses an active `items.9.attributionContract`: matching an
-edit pattern and an error code in the same iteration does not prove that the
-diagnostic refers to the changed source. An inactive registration still yields
-no threshold readings. Omit `--thresholds` to report descriptive metrics alone.
+Matching an edit pattern and an error code in the same iteration does not prove
+that the diagnostic refers to the changed source, so item 9 uses
+`eval_habit.py`. The reporter refuses an `items.9.attributionContract` that
+lacks its structural requirements, and reads item 9 only when the contract,
+review, controls and activation flags all pass; otherwise each form is `NA`.
+An inactive registration still yields no threshold readings. Omit `--thresholds` to report descriptive metrics alone.
 `tests/fixtures/eval-report/thresholds.fixture.json` is calibration data: it
 works only against an epoch explicitly marked `synthetic`. Null agents are
 reference solutions, not observations of agent behavior.

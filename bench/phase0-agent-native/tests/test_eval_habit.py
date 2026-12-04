@@ -4,11 +4,13 @@ These are not evaluation evidence and not the independent review the
 registration's attributionContract requires before activation.
 """
 import hashlib
+import importlib.util
 import io
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -994,6 +996,24 @@ class RegistrationTests(unittest.TestCase):
                          for p in sorted((mirror / pair / "reference/calor").rglob("*.calr"))}
                 self.assertTrue(files)
                 self.assertEqual(forms, habit.reference_forms(files, FORMS))
+
+    def test_committed_registration_activates_item_9_under_its_governing_entry(self):
+        path = BENCH / "registrations/eval-0.30.json"
+        registration = json.loads(path.read_text(encoding="utf-8"))
+        spec = importlib.util.spec_from_file_location("eval_report_under_test", BENCH / "eval-report.py")
+        report = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(report)
+        items = report.policies(path, {"mode": "live"})
+        self.assertEqual({"active": True, "reason": None}, items["9"]["_attribution"])
+
+        governing = registration["governingEntry"]
+        annex = (REPO / governing["document"]).read_text(encoding="utf-8")
+        heading = f"\n**{governing['entry']} — "
+        self.assertEqual(1, annex.count(heading), heading)
+        entry = annex.split(heading, 1)[1].split("\n**A-1.", 1)[0]
+        cited = re.search(r"SHA-256 \*\*`([0-9a-f]{64})`\*\*", entry)
+        self.assertIsNotNone(cited, "the governing entry must cite the registration's SHA-256")
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), cited.group(1))
 
 
 class ReportTests(unittest.TestCase):
