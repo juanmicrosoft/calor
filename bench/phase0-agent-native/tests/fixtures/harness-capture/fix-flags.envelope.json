@@ -1,0 +1,8 @@
+{
+  "version": "2.0",
+  "diagnostics": [
+    {"code": "Calor0006", "severity": "error", "message": "Safe fix fixture", "location": {"line": 2, "column": 1, "length": 1}, "declarationId": "f001", "fix": {"description": "Replace token", "isSafeToApply": true, "edits": []}},
+    {"code": "Calor0410", "severity": "warning", "message": "Unsafe fix fixture", "location": {"line": 4, "column": 2, "length": 1}, "fix": {"description": "Review edit", "isSafeToApply": false, "edits": []}},
+    {"code": "Calor0332", "severity": "info", "message": "No fix fixture", "location": {"line": 8, "column": 3, "length": 1}}
+  ]
+}

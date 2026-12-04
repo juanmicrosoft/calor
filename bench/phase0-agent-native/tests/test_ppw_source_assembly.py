@@ -314,9 +314,10 @@ class SourceAssemblyTests(unittest.TestCase):
                 entries = [json.loads(line) for line in (captured / "journal.jsonl").read_text().splitlines()]
                 self.assertEqual(1, sum(entry["edited"] for entry in entries))
                 self.assertTrue(all(entry["envelope_valid"] for entry in entries))
-                envelope = json.loads((captured / ".envelope.json").read_text())
-                self.assertEqual(arm == "A", envelope["syntheticPermissive"])
-                self.assertEqual(["Program.calr"], envelope["syntheticInputs"])
+                for snapshot in {entry["src_tree_hash"] for entry in entries}:
+                    envelope = json.loads((captured / "envelopes" / (snapshot + ".json")).read_text())
+                    self.assertEqual(arm == "A", envelope["syntheticPermissive"])
+                    self.assertEqual(["Program.calr"], envelope["syntheticInputs"])
                 self.assertFalse((captured / "final-src/Program.calr").exists())
                 instrument.stamp_run(captured / "result.json", pins)
                 target = self.fixture.result(instrument.ARMS[arm]["label"], run).parent

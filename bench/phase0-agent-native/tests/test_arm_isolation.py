@@ -7,8 +7,11 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 
 BENCH = Path(__file__).resolve().parents[1]
@@ -52,6 +55,34 @@ class PathScrubTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "CLI and Tasks compiler images differ"):
                 isolation.stage_product(product, compiler, root / "stage")
             self.assertFalse((root / "stage").exists())
+
+    def test_failed_observer_records_a_bounded_stderr_tail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script, ready, errors = root / "observe.sh", root / "ready", root / "errors"
+            script.write_text("printf 'x%.0s' $(seq 3000) >&2\necho >&2\necho 'cause: envelope missing' >&2\nexit 3\n")
+            server = subprocess.Popen(
+                ["python3", str(BENCH / "arm-isolation.py"), "observe", str(script), str(ready), str(errors)])
+            try:
+                for _ in range(100):
+                    if ready.is_file() and ready.read_text():
+                        break
+                    time.sleep(0.1)
+                body = json.dumps({"cmd": "build", "exit": 1, "latency": 5, "timestamp": "t"}).encode()
+                request = urllib.request.Request(
+                    "http://127.0.0.1:" + ready.read_text() + "/observe", data=body, method="POST")
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    urllib.request.urlopen(request, timeout=30)
+                with raised.exception as response:
+                    self.assertEqual(response.code, 500)
+                    self.assertNotIn(b"cause", response.read())
+            finally:
+                server.terminate()
+                server.wait(timeout=30)
+            lines = errors.read_text().splitlines()
+            self.assertEqual(lines[0], "CalledProcessError: observer failed")
+            self.assertEqual(lines[-1], "cause: envelope missing")
+            self.assertEqual(len("\n".join(lines[1:])), isolation.OBSERVER_STDERR_TAIL - 1)
 
     def test_scans_build_outputs_prompt_environment_shim_and_symlinks(self):
         with tempfile.TemporaryDirectory() as tmp:

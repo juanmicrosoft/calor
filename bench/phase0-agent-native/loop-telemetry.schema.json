@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://calor-lang.org/schemas/loop-telemetry-2.json",
-  "title": "Calor loop telemetry record v2 (loop plan D4.1)",
+  "$id": "https://calor-lang.org/schemas/loop-telemetry-3.json",
+  "title": "Calor loop telemetry record (loop-telemetry/2 and /3)",
   "description": "One JSONL record per harness-observed build|test|run invocation in an agent-task run. See loop-telemetry-schema.md for semantics.",
   "type": "object",
   "required": ["schema", "ts", "pair", "arm", "run", "cmd", "exit", "edited", "feedback_latency_ms", "heldout_pass", "heldout_fail", "src_tree_hash", "edit_mechanism"],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "loop-telemetry/2" },
+    "schema": { "enum": ["loop-telemetry/2", "loop-telemetry/3"] },
     "ts": { "type": "string", "format": "date-time" },
     "pair": { "type": "string", "minLength": 1 },
     "arm": { "type": "string", "minLength": 1 },
@@ -34,11 +34,32 @@
         "additionalProperties": false,
         "properties": {
           "code": { "type": "string", "pattern": "^[A-Z][A-Za-z]*[0-9]{3,5}$" },
-          "declarationId": { "type": "string", "minLength": 1 }
-        }
+          "declarationId": { "type": "string", "minLength": 1 },
+          "severity": { "enum": ["error", "warning", "info"] },
+          "hasFix": { "type": "boolean" },
+          "isSafeToApply": { "type": ["boolean", "null"] }
+        },
+        "if": { "properties": { "isSafeToApply": { "const": true } }, "required": ["isSafeToApply"] },
+        "then": { "properties": { "hasFix": { "const": true } } }
       }
     },
     "diagnostics_truncated": { "type": "boolean" },
+    "build_diagnostics": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["code", "severity", "generated", "originKind"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string", "pattern": "^(?![Cc][Aa][Ll][Oo][Rr][0-9]+$)[^\\s:]+$" },
+          "severity": { "enum": ["error", "warning"] },
+          "generated": { "type": "boolean" },
+          "originKind": { "enum": ["calr", "g.cs", "cs", "other"] }
+        }
+      }
+    },
+    "build_diagnostics_truncated": { "type": "boolean" },
     "envelope_valid": { "type": ["boolean", "null"] },
     "apply_verdict": { "enum": ["applied", "rejected", null] },
     "rejected_edit": {
@@ -49,6 +70,20 @@
         "snapshotRef": { "type": "string", "minLength": 8 },
         "payloadPath": { "type": "string", "minLength": 1 }
       }
+    }
+  },
+  "if": { "properties": { "schema": { "const": "loop-telemetry/3" } } },
+  "then": {
+    "required": ["diagnostics", "build_diagnostics", "build_diagnostics_truncated"],
+    "properties": {
+      "diagnostics": { "items": { "required": ["severity", "hasFix", "isSafeToApply"] } }
+    }
+  },
+  "else": {
+    "properties": {
+      "diagnostics": { "items": { "properties": { "severity": false, "hasFix": false, "isSafeToApply": false } } },
+      "build_diagnostics": false,
+      "build_diagnostics_truncated": false
     }
   }
 }

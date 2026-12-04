@@ -109,6 +109,9 @@ def scrub(workspace, shim, prompt, environment, roots):
     return {"hits": sorted(set(hits)), "includesBuildOutputs": True}
 
 
+OBSERVER_STDERR_TAIL = 2000
+
+
 def serve_observer(script, ready, errors):
     """Only acknowledge completion; hidden tests and diagnostics never cross back."""
     lock = threading.Lock()
@@ -142,17 +145,21 @@ def serve_observer(script, ready, errors):
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
                     active.add(process)
                     try:
-                        process.communicate(timeout=180)
+                        _, stderr = process.communicate(timeout=180)
                     finally:
                         terminate_group(process)
                         active.discard(process)
                 if process.returncode:
-                    raise ValueError("observer script failed")
+                    raise subprocess.CalledProcessError(process.returncode, "observer", stderr=stderr)
                 self.send_response(204)
                 self.end_headers()
             except (ValueError, OSError, subprocess.SubprocessError) as error:
+                # The cause stays in the harness-side errors file; the agent sees only a 500.
+                tail = (getattr(error, "stderr", None) or b"")[-OBSERVER_STDERR_TAIL:]
                 with open(errors, "a", encoding="utf-8") as stream:
                     stream.write(type(error).__name__ + ": observer failed\n")
+                    if tail:
+                        stream.write(tail.decode("utf-8", "replace").rstrip("\n") + "\n")
                 self.send_error(500, "observation failed")
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         Path(ready).write_text(str(server.server_port), encoding="utf-8")

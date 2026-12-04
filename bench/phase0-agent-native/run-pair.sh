@@ -470,14 +470,14 @@ mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 # ---------------------------------------------------------------------------
-# Loop-telemetry v2 support (loop plan D4.2). The calor CLI is used by the
+# Loop-telemetry support (loop plan D4.2). The calor CLI is used by the
 # shim for (a) the envelope capture (`--format json` -> diagnostics +
 # envelope_valid) and (b) `ids index` for edit_target_ids attribution. The
 # arm's MSBuild pipeline drives compilation through Calor.Tasks, so the CLI
 # dll is located directly (Release preferred, Debug fallback) — built with
 # `dotnet build src/Calor.Compiler -c Release`.
 # ---------------------------------------------------------------------------
-TELEMETRY_HELPERS="$SCRIPT_DIR/telemetry-helpers.py"
+OBSERVER_DIAGNOSTICS="$SCRIPT_DIR/observer-diagnostics.py"
 # #881: the ONE derivation of the cost-leg token figure (shared with run-bundle.sh).
 # shellcheck source=token-usage.sh
 source "$SCRIPT_DIR/token-usage.sh"
@@ -1085,7 +1085,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# dotnet shim: journals build/test invocations as loop-telemetry/2 records
+# dotnet shim: journals build/test invocations as loop-telemetry/3 records
 # (loop plan D4.2, schema: loop-telemetry.schema.json), detects edits via
 # src-tree hash, and runs the held-out suite silently after each build/test.
 # ---------------------------------------------------------------------------
@@ -1135,9 +1135,6 @@ if [[ -n "$PPW_GATEWAY_CLIENT" ]]; then
   exit \$rc
 fi
 
-# The LABEL, not the language: both PP-W-rows arms are the calor language, so \$ARM
-# cannot tell the control arm's telemetry from the treatment arm's.
-arm="$ARM_LABEL"
 ts_iso="\$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 t0=\$(now_ms)
 if [[ "$ISOLATION" == "1" ]]; then
@@ -1158,12 +1155,11 @@ case "\${1:-}" in
     # Serialize the telemetry section: .lasthash/.itercount are read-modify-
     # write and journal.jsonl is appended — concurrent dotnet invocations
     # would corrupt iteration ordinals (review of #758 minor 2). mkdir is the
-    # portable atomic lock; on timeout we proceed unlocked (degrades to the
-    # pre-lock behavior rather than deadlocking the agent).
+    # portable atomic lock. Never read or replace another observation's receipt.
     lock_tries=0
     while ! mkdir "$ws_out/.telemetry.lock" 2>/dev/null; do
       lock_tries=\$((lock_tries+1))
-      [[ \$lock_tries -gt 1200 ]] && break
+      if [[ \$lock_tries -gt 1200 ]]; then echo "Timed out waiting for the telemetry writer" >&2; exit 2; fi
       sleep 0.05
     done
     trap 'rmdir "$ws_out/.telemetry.lock" 2>/dev/null || true' EXIT
@@ -1196,7 +1192,10 @@ case "\${1:-}" in
     ho_pass=0; ho_fail=$HELDOUT_TEST_COUNT
     # Fresh, decoupled src build; only if it succeeds is the dll current and
     # the held-out result meaningful (non-compiling state = all failing)
-    if CALOR_P0_SHIM_OFF=1 "$real_dotnet" build "$ws/src/Src.csproj" --nologo -v q > "$ws_out/.src_build.txt" 2>&1; then
+    mkdir -p "$ws_out/build-logs" || exit 2
+    build_log="$ws_out/build-logs/\$hash.txt"
+    [[ ! -e "\$build_log" ]] || build_log="$ws_out/.repeat-build.txt"
+    if CALOR_P0_SHIM_OFF=1 "$real_dotnet" build "$ws/src/Src.csproj" --nologo -v q > "\$build_log" 2>&1; then
       if CALOR_P0_SHIM_OFF=1 run_dotnet test "$ws_out/heldout/HeldOut.csproj" --nologo -v q > "$ws_out/.ho_last.txt" 2>&1; then
         ho_fail=0
         ho_pass=\$(grep -oE 'Passed:[[:space:]]+[0-9]+' "$ws_out/.ho_last.txt" | grep -oE '[0-9]+' | head -1 || echo 0)
@@ -1206,69 +1205,16 @@ case "\${1:-}" in
       fi
     fi
 
-    edit_ids="[]"; diags="[]"; dtrunc=false; env_valid=null
-
-    # edit_target_ids (calor arm, edited only): per changed .calr file, run
-    # \`calor ids index\` on the CURRENT file and take the IDs whose
-    # approximate line span intersects the changed-line ranges vs the
-    # previous-iteration copy under .prev-src/ (line-range attribution;
-    # precision limits documented in telemetry-helpers.py). Files deleted
-    # since the previous iteration have no current-file IDs to attribute and
-    # are skipped. C# arm: no .calr files change, so this stays [].
-    if [[ "\$arm" == "calor" && "\$edited" == "true" && -n "$CALOR_CLI_DLL" ]] && command -v python3 >/dev/null 2>&1; then
-      while IFS= read -r rel; do
-        cur="$ws/src/\$rel"; prevf="$ws_out/.prev-src/\$rel"
-        if [[ ! -f "\$prevf" ]] || ! cmp -s "\$prevf" "\$cur"; then
-          if CALOR_P0_SHIM_OFF=1 "$real_dotnet" "$CALOR_CLI_DLL" ids index "\$cur" -o "$ws_out/.ids-index.json" >/dev/null 2>&1; then
-            prev_arg="-"; [[ -f "\$prevf" ]] && prev_arg="\$prevf"
-            file_ids=\$(python3 "$TELEMETRY_HELPERS" edit-targets "\$prev_arg" "\$cur" "$ws_out/.ids-index.json" 2>/dev/null || echo "[]")
-            edit_ids=\$(jq -cn --argjson a "\$edit_ids" --argjson b "\$file_ids" '\$a + \$b | unique')
-          fi
-          mkdir -p "\$(dirname "\$prevf")"; cp "\$cur" "\$prevf"
-        fi
-      done < <(cd "$ws/src" && find . -name '*.calr' -not -path '*/obj/*' -not -path '*/bin/*' | sed 's|^\\./||')
-    fi
-
-    # diagnostics + envelope_valid (calor arm only): compile the .calr set
-    # directly with the calor CLI under the pair's pinned flags
-    # (enforce-effects on, permissive off, contract-mode debug) with
-    # --format json, and extract up to 50 {code, declarationId} entries.
-    # Inputs are COPIES under .envelope-src/ — compiling in place would drop
-    # .g.cs next to the agent's sources and flip the next src-tree hash.
-    # Cached per src state: re-run only when the tree changed.
-    if [[ ( "\$arm" == "calor" || "$REDESIGNED_POLICY" == "1" ) && -n "$CALOR_CLI_DLL" ]] && command -v python3 >/dev/null 2>&1; then
-      if [[ "\$edited" == "true" || ! -s "$ws_out/.envelope-meta.json" ]]; then
-        rm -rf "$ws_out/.envelope-src"; mkdir -p "$ws_out/.envelope-src"
-        inputs=()
-        if [[ "$SOURCE_ASSEMBLY_ENABLED" == "1" ]]; then
-          cp "$ws/src/obj/ppw-source/Program.calr" "$ws_out/.envelope-src/Program.calr"
-          inputs+=(--input "$ws_out/.envelope-src/Program.calr")
-        else
-          while IFS= read -r rel; do
-            mkdir -p "$ws_out/.envelope-src/\$(dirname "\$rel")"
-            cp "$ws/src/\$rel" "$ws_out/.envelope-src/\$rel"
-            inputs+=(--input "$ws_out/.envelope-src/\$rel")
-          done < <(cd "$ws/src" && find . -name '*.calr' -not -path '*/obj/*' -not -path '*/bin/*' | sed 's|^\\./||')
-        fi
-        if [[ \${#inputs[@]} -gt 0 ]]; then
-          if [[ "$REDESIGNED_POLICY" == "1" && "$PERMISSIVE_EFFECTS" == "true" ]]; then
-            inputs+=(--permissive-effects)
-          fi
-          # Annex A-1.3 instrumentation item 2: the Guarantees-probe v0.10 arm
-          # adds --verify so journal diagnostics carry Calor0711/0712 events
-          # (M-G3 build-proof channel). Off unless the arm config sets it.
-          CALOR_P0_SHIM_OFF=1 "$real_dotnet" "$CALOR_CLI_DLL" "\${inputs[@]}" \\
-            --enforce-effects --contract-mode debug \${CALOR_P0_VERIFY_GATE:+--verify} --no-telemetry --format json \\
-            > "$ws_out/.envelope.json" 2> "$ws_out/.envelope.err" || true
-          python3 "$TELEMETRY_HELPERS" envelope "$ws_out/.envelope.json" > "$ws_out/.envelope-meta.json" 2>/dev/null \\
-            || echo '{"diagnostics":[],"diagnostics_truncated":false,"envelope_valid":false}' > "$ws_out/.envelope-meta.json"
-        fi
-      fi
-      if [[ -s "$ws_out/.envelope-meta.json" ]]; then
-        diags=\$(jq -c .diagnostics "$ws_out/.envelope-meta.json")
-        dtrunc=\$(jq -c .diagnostics_truncated "$ws_out/.envelope-meta.json")
-        env_valid=\$(jq -c .envelope_valid "$ws_out/.envelope-meta.json")
-      fi
+    build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log") || exit 2
+    compiler_fields='{"diagnostics":[],"diagnostics_truncated":false,"envelope_valid":null,"edit_target_ids":[]}'
+    if [[ "$ARM" == "calor" && -n "$CALOR_CLI_DLL" ]]; then
+      flags=()
+      [[ "\$edited" == "true" ]] && flags+=(--edited)
+      [[ "$SOURCE_ASSEMBLY_ENABLED" == "1" ]] && flags+=(--assembled)
+      [[ "$REDESIGNED_POLICY" == "1" && "$PERMISSIVE_EFFECTS" == "true" ]] && flags+=(--permissive)
+      [[ -n "\${CALOR_P0_VERIFY_GATE:-}" ]] && flags+=(--verify)
+      compiler_fields=\$(CALOR_P0_SHIM_OFF=1 python3 "$OBSERVER_DIAGNOSTICS" observe-calor \\
+        "$ws/src" "$ws_out" "\$hash" "$real_dotnet" "$CALOR_CLI_DLL" \${flags[@]+"\${flags[@]}"}) || exit 2
     fi
 
     # apply_verdict / rejected_edit: reserved for the WS2 transactional apply
@@ -1279,16 +1225,13 @@ case "\${1:-}" in
       --argjson edited "\$edited" --argjson iteration "\$iteration" \\
       --argjson lat "\$lat" --argjson hp "\$ho_pass" --argjson hf "\$ho_fail" \\
       --arg hash "\$hash" --arg mech "$EDIT_MECHANISM" \\
-      --argjson ids "\$edit_ids" --argjson diags "\$diags" \\
-      --argjson dtrunc "\$dtrunc" --argjson envv "\$env_valid" \\
-      '{schema:"loop-telemetry/2", ts:\$ts, pair:\$pair, arm:\$armlabel,
+      --argjson compiler "\$compiler_fields" --argjson build "\$build_fields" \\
+      '{schema:"loop-telemetry/3", ts:\$ts, pair:\$pair, arm:\$armlabel,
         run:\$run, iteration:\$iteration, cmd:\$cmd, exit:\$exit,
         edited:\$edited, feedback_latency_ms:\$lat,
         heldout_pass:\$hp, heldout_fail:\$hf, src_tree_hash:\$hash,
-        edit_mechanism:\$mech, edit_target_ids:\$ids,
-        diagnostics:\$diags, diagnostics_truncated:\$dtrunc,
-        envelope_valid:\$envv, apply_verdict:null, rejected_edit:null}' \\
-      >> "$ws_out/journal.jsonl"
+        edit_mechanism:\$mech, apply_verdict:null, rejected_edit:null} + \$compiler + \$build' \\
+      >> "$ws_out/journal.jsonl" || exit 2
     ;;
 esac
 [[ "$ISOLATION" == "0" ]] || exit 0
@@ -1796,15 +1739,14 @@ extract_metrics() {
                        '{id:$id, class:$class, probeTest:$test, caught:$caught, smokeTampered:$tampered}')
     fi
 
-    # v2 telemetry surfacing (loop plan D4.2): mean agent-visible feedback
-    # latency over the run's v2 records, and — calor arm only — whether every
-    # record's build produced a valid envelope. null when no v2 records exist
+    # Mean agent-visible feedback latency and, on Calor only, whether every
+    # observed build produced a valid envelope. null when no records exist
     # (e.g. the agent never invoked build/test) or on the C# arm respectively.
     local mean_lat envelope_valid_all
-    mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2") | .feedback_latency_ms]
+    mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3") | .feedback_latency_ms]
         | if length==0 then null else (add/length | round) end' "$journal")
     if [[ "$ARM" == "calor" ]]; then
-        envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2")]
+        envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3")]
             | if length==0 then null else all(.envelope_valid == true) end' "$journal")
     else
         envelope_valid_all=null
