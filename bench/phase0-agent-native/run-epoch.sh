@@ -29,6 +29,11 @@
 # run-pair.sh refuses an initialized workspace inside a pinned epoch. The
 # rollup groups by entry label. The epoch directory must not exist yet.
 #
+# With --stage1-cost-guards the list must name exactly the registered Stage-1
+# arms, in any order: labels A, B-prime, B (arm calor) and csharp (arm csharp),
+# displayed as A, B′, B and C#. Any other set exits 2 before the epoch exists;
+# epoch-cost-guard.py init repeats the check (exit 4).
+#
 # CALOR_P0_RUN_PAIR and CALOR_P0_EPOCHS_DIR replace the run-pair.sh path and
 # the epochs/ root; both exist for product-free tests and are recorded in
 # pins.json when set.
@@ -166,6 +171,23 @@ if [[ -n "$ARM_LIST" ]]; then
           (map(.label?) | group_by(.)[] | select(length > 1) | "duplicate label: \(.[0])")
         end' "$ARM_LIST" 2>&1)" || { echo "--arm-list is not valid JSON: $problems" >&2; exit 2; }
     [[ -z "$problems" ]] || { printf 'Invalid --arm-list:\n%s\n' "$problems" >&2; exit 2; }
+    if [[ $STAGE1_COST_GUARDS -eq 1 ]]; then
+        # Exactly the registered Stage-1 arms; epoch-cost-guard.py init repeats this check.
+        problems="$(jq -r '{"A": "calor", "B-prime": "calor", "B": "calor", "csharp": "csharp"} as $required
+            | . as $list
+            | (($required | keys_unsorted[]) as $label
+                | ([$list[] | select(.label == $label)] | length) as $count
+                | select($count != 1)
+                | "label \($label) must appear exactly once (found \($count))"),
+              ($list[] | .label as $label | .arm as $arm
+                | if ($required | has($label) | not) then "unexpected label \($label)"
+                  elif $required[$label] != $arm then "label \($label) must use arm \($required[$label]), not \($arm)"
+                  else empty end)' "$ARM_LIST")"
+        [[ -z "$problems" ]] || {
+            printf 'Invalid Stage-1 --arm-list: --stage1-cost-guards requires exactly the labels A, B-prime, B and csharp, with csharp on arm csharp and A, B-prime and B on arm calor:\n%s\n' "$problems" >&2
+            exit 2
+        }
+    fi
     [[ ! -e "$OUT" && ! -L "$OUT" ]] || { echo "--arm-list requires a new epoch directory: $OUT exists" >&2; exit 2; }
     n_entries="$(jq length "$ARM_LIST")"
     # Collected first: run-pair.sh must not inherit (and drain) the pair list on stdin.
