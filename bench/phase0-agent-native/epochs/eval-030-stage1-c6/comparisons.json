@@ -1,0 +1,2736 @@
+{
+  "method": {
+    "seed": 1605,
+    "resamples": 10000,
+    "interval": 0.9,
+    "percentile": "type 7",
+    "pool": "median of within-pair ratios of arm means"
+  },
+  "means": [
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "A",
+      "valid": 10,
+      "iterations": 1.1,
+      "iterationsToGreen": 1.1,
+      "costUsd": 0.23605564,
+      "inputTokens": 13.4,
+      "cacheCreationInputTokens": 17647.4,
+      "cacheReadInputTokens": 142354.2,
+      "outputTokens": 3317.6,
+      "turns": 7.9
+    },
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "B-prime",
+      "valid": 10,
+      "iterations": 1.3,
+      "iterationsToGreen": 1.3,
+      "costUsd": 0.21409096,
+      "inputTokens": 13.6,
+      "cacheCreationInputTokens": 16313.3,
+      "cacheReadInputTokens": 138770.8,
+      "outputTokens": 2788.8,
+      "turns": 7.9
+    },
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "B",
+      "valid": 10,
+      "iterations": 1.8,
+      "iterationsToGreen": 1.8,
+      "costUsd": 0.22431923999999998,
+      "inputTokens": 14.8,
+      "cacheCreationInputTokens": 17095.0,
+      "cacheReadInputTokens": 157620.2,
+      "outputTokens": 2798.8,
+      "turns": 8.4
+    },
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "csharp",
+      "valid": 10,
+      "iterations": 1.7,
+      "iterationsToGreen": 1.7,
+      "costUsd": 0.15701222,
+      "inputTokens": 9.4,
+      "cacheCreationInputTokens": 10359.4,
+      "cacheReadInputTokens": 82537.1,
+      "outputTokens": 2879.6,
+      "turns": 6.4
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "A",
+      "valid": 10,
+      "iterations": 1.0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.22785462,
+      "inputTokens": 11.0,
+      "cacheCreationInputTokens": 17455.0,
+      "cacheReadInputTokens": 113143.1,
+      "outputTokens": 3277.1,
+      "turns": 6.7
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "B-prime",
+      "valid": 10,
+      "iterations": 1.2,
+      "iterationsToGreen": 1.2,
+      "costUsd": 0.20275906,
+      "inputTokens": 11.4,
+      "cacheCreationInputTokens": 15694.4,
+      "cacheReadInputTokens": 113701.3,
+      "outputTokens": 2720.9,
+      "turns": 6.7
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "B",
+      "valid": 10,
+      "iterations": 1.6,
+      "iterationsToGreen": 1.6,
+      "costUsd": 0.22553182,
+      "inputTokens": 14.2,
+      "cacheCreationInputTokens": 16769.8,
+      "cacheReadInputTokens": 148373.1,
+      "outputTokens": 3082.1,
+      "turns": 8.1
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "csharp",
+      "valid": 10,
+      "iterations": 1.4,
+      "iterationsToGreen": 1.4,
+      "costUsd": 0.13229112,
+      "inputTokens": 9.6,
+      "cacheCreationInputTokens": 9209.6,
+      "cacheReadInputTokens": 82779.6,
+      "outputTokens": 2101.0,
+      "turns": 5.7
+    },
+    {
+      "pair": "W1-002-usage-billing",
+      "arm": "A",
+      "valid": 10,
+      "iterations": 1.9,
+      "iterationsToGreen": 1.9,
+      "costUsd": 0.21647786,
+      "inputTokens": 12.6,
+      "cacheCreationInputTokens": 16699.7,
+      "cacheReadInputTokens": 133129.3,
+      "outputTokens": 2810.2,
+      "turns": 7.1
+    },
+    {
+      "pair": "W1-002-usage-billing",
+      "arm": "B-prime",
+      "valid": 10,
+      "iterations": 2.1,
+      "iterationsToGreen": 2.1,
+      "costUsd": 0.20431164000000002,
+      "inputTokens": 12.4,
+      "cacheCreationInputTokens": 15940.8,
+      "cacheReadInputTokens": 127588.2,
+      "outputTokens": 2560.9,
+      "turns": 6.9
+    },
+    {
+      "pair": "W1-002-usage-billing",
+      "arm": "B",
+      "valid": 10,
+      "iterations": 2.0,
+      "iterationsToGreen": 2.0,
+      "costUsd": 0.21468688,
+      "inputTokens": 13.0,
+      "cacheCreationInputTokens": 16723.7,
+      "cacheReadInputTokens": 136586.4,
+      "outputTokens": 2676.4,
+      "turns": 7.4
+    },
+    {
+      "pair": "W1-002-usage-billing",
+      "arm": "csharp",
+      "valid": 10,
+      "iterations": 1.7,
+      "iterationsToGreen": 1.7,
+      "costUsd": 0.16443011999999999,
+      "inputTokens": 10.0,
+      "cacheCreationInputTokens": 10537.4,
+      "cacheReadInputTokens": 87574.6,
+      "outputTokens": 3128.8,
+      "turns": 6.3
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "A",
+      "valid": 10,
+      "iterations": 1.0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.2084416,
+      "inputTokens": 12.0,
+      "cacheCreationInputTokens": 16056.5,
+      "cacheReadInputTokens": 124738.0,
+      "outputTokens": 2749.7,
+      "turns": 7.2
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "B-prime",
+      "valid": 10,
+      "iterations": 1.0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.1809133,
+      "inputTokens": 10.6,
+      "cacheCreationInputTokens": 14416.3,
+      "cacheReadInputTokens": 103302.5,
+      "outputTokens": 2244.0,
+      "turns": 6.7
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "B",
+      "valid": 10,
+      "iterations": 1.7,
+      "iterationsToGreen": 1.3,
+      "costUsd": 0.20748563999999997,
+      "inputTokens": 13.0,
+      "cacheCreationInputTokens": 15658.0,
+      "cacheReadInputTokens": 134138.2,
+      "outputTokens": 2767.1,
+      "turns": 7.6
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "csharp",
+      "valid": 10,
+      "iterations": 1.0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.1490578,
+      "inputTokens": 9.6,
+      "cacheCreationInputTokens": 10051.3,
+      "cacheReadInputTokens": 84025.0,
+      "outputTokens": 2590.2,
+      "turns": 6.0
+    },
+    {
+      "pair": "W2-004-interval-clip",
+      "arm": "A",
+      "valid": 10,
+      "iterations": 1.5,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.21901302,
+      "inputTokens": 11.6,
+      "cacheCreationInputTokens": 16670.9,
+      "cacheReadInputTokens": 121987.1,
+      "outputTokens": 3060.1,
+      "turns": 7.6
+    },
+    {
+      "pair": "W2-004-interval-clip",
+      "arm": "B-prime",
+      "valid": 10,
+      "iterations": 1.6,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.20751116,
+      "inputTokens": 11.4,
+      "cacheCreationInputTokens": 16286.0,
+      "cacheReadInputTokens": 116047.8,
+      "outputTokens": 2698.4,
+      "turns": 7.7
+    },
+    {
+      "pair": "W2-004-interval-clip",
+      "arm": "B",
+      "valid": 10,
+      "iterations": 1.6,
+      "iterationsToGreen": 1.1,
+      "costUsd": 0.20192386,
+      "inputTokens": 12.8,
+      "cacheCreationInputTokens": 15133.3,
+      "cacheReadInputTokens": 132431.3,
+      "outputTokens": 2716.0,
+      "turns": 8.1
+    },
+    {
+      "pair": "W2-004-interval-clip",
+      "arm": "csharp",
+      "valid": 10,
+      "iterations": 1.0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.13818058,
+      "inputTokens": 8.8,
+      "cacheCreationInputTokens": 9875.8,
+      "cacheReadInputTokens": 75954.9,
+      "outputTokens": 2197.4,
+      "turns": 6.2
+    }
+  ],
+  "comparisons": [
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.6470588235294118,
+      "lower90": 0.5263157894736842,
+      "upper90": 0.7999999999999999
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W3-003-kv-journal",
+      "ratio": 0.7142857142857143,
+      "lower90": 0.5882352941176471,
+      "upper90": 0.8333333333333334
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.1176470588235294,
+      "lower90": 0.9473684210526316,
+      "upper90": 1.3333333333333333
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.5,
+      "lower90": 1.2,
+      "upper90": 1.8
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "penalised",
+      "ratio": 0.680672268907563,
+      "lower90": 0.6019736842105263,
+      "upper90": 0.7904761904761906
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 0.9473684210526316,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.6470588235294118,
+      "lower90": 0.5263157894736842,
+      "upper90": 0.7999999999999999
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 0.7142857142857143,
+      "lower90": 0.5882352941176471,
+      "upper90": 0.8333333333333334
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.1176470588235294,
+      "lower90": 0.9473684210526316,
+      "upper90": 1.3333333333333333
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 0.680672268907563,
+      "lower90": 0.6019736842105263,
+      "upper90": 0.7904761904761906
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 0.9473684210526316,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.5034220903315678,
+      "lower90": 1.4400931035313855,
+      "upper90": 1.5647601412560472
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.7223727488284928,
+      "lower90": 1.6157759084189471,
+      "upper90": 1.8346855848665549
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.3165340997136048,
+      "lower90": 1.2427991298060788,
+      "upper90": 1.4017241787184902
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.3983944483280983,
+      "lower90": 1.3210106588089472,
+      "upper90": 1.4772226715957368
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.5849768469635892,
+      "lower90": 1.4877583479304308,
+      "upper90": 1.6814918754710402
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 1.6128974195800303,
+      "lower90": 1.5515308757109019,
+      "upper90": 1.6759994062367252
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 1.5034220903315678,
+      "lower90": 1.441277293475277,
+      "upper90": 1.5587023448246358
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.425531914893617,
+      "lower90": 1.28,
+      "upper90": 1.5813953488372092
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.1458333333333335,
+      "lower90": 1.0192307692307692,
+      "upper90": 1.3023255813953487
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.26,
+      "lower90": 1.1568627450980393,
+      "upper90": 1.369691607684528
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.25,
+      "lower90": 1.111111111111111,
+      "upper90": 1.4047619047619049
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.3181818181818181,
+      "lower90": 1.1777777777777778,
+      "upper90": 1.4634146341463417
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "penalised",
+      "ratio": 1.2856826241134751,
+      "lower90": 1.187577614379085,
+      "upper90": 1.3937786397742455
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "allFive",
+      "ratio": 1.26,
+      "lower90": 1.196078431372549,
+      "upper90": 1.3617021276595744
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.70351564762438,
+      "lower90": 1.659010393586902,
+      "upper90": 1.7473416409511597
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.89530489923558,
+      "lower90": 1.8415777537284472,
+      "upper90": 1.946574180783395
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.5848027027540001,
+      "lower90": 1.5231887425722506,
+      "upper90": 1.6472650622776994
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.5974550555649518,
+      "lower90": 1.518897861439841,
+      "upper90": 1.678620597617261
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.6880556511877522,
+      "lower90": 1.601256684505326,
+      "upper90": 1.7669238823375337
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "penalised",
+      "ratio": 1.79941027342998,
+      "lower90": 1.7646083249502136,
+      "upper90": 1.83314806980646
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "allFive",
+      "ratio": 1.6880556511877522,
+      "lower90": 1.6186369789725104,
+      "upper90": 1.726847538299219
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.7247298487589218,
+      "lower90": 1.5200271187202006,
+      "upper90": 1.948408092581464
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.366799308042078,
+      "lower90": 1.1843187656869896,
+      "upper90": 1.592631347890607
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.5201816508439658,
+      "lower90": 1.375439242536737,
+      "upper90": 1.6811269132751434
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.4845343647723892,
+      "lower90": 1.2918764602555113,
+      "upper90": 1.7023191834743823
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.6060464828470582,
+      "lower90": 1.3983023802792396,
+      "upper90": 1.818096185035591
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "penalised",
+      "ratio": 1.5457645784004999,
+      "lower90": 1.4073583057694792,
+      "upper90": 1.7015089723588261
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "allFive",
+      "ratio": 1.5201816508439658,
+      "lower90": 1.4254370804259417,
+      "upper90": 1.6579980613580574
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.1521044589526324,
+      "lower90": 1.073441868232401,
+      "upper90": 1.232738425599487
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.5597810566396952,
+      "lower90": 1.386575267851546,
+      "upper90": 1.7635275615843538
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 0.8981718230631551,
+      "lower90": 0.8099459962917798,
+      "upper90": 1.0022538233411933
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0615782565052891,
+      "lower90": 0.9913199234500718,
+      "upper90": 1.132334390411728
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.392600345863293,
+      "lower90": 1.2696244375299848,
+      "upper90": 1.5251085383362417
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "penalised",
+      "ratio": 1.3559427577961638,
+      "lower90": 1.2623354765081118,
+      "upper90": 1.4644007523824298
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "allFive",
+      "ratio": 1.1521044589526324,
+      "lower90": 1.0833608548801088,
+      "upper90": 1.2322687675161366
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.234375,
+      "lower90": 1.1176470588235294,
+      "upper90": 1.3559322033898304
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.1754385964912282,
+      "lower90": 1.046875,
+      "upper90": 1.3214588377723968
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.126984126984127,
+      "lower90": 1.0441176470588236,
+      "upper90": 1.225806451612903
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.2,
+      "lower90": 1.1111111111111112,
+      "upper90": 1.293103448275862
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.225806451612903,
+      "lower90": 1.125,
+      "upper90": 1.3278688524590163
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "penalised",
+      "ratio": 1.204906798245614,
+      "lower90": 1.1170573939220867,
+      "upper90": 1.3006982392228295
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "allFive",
+      "ratio": 1.2,
+      "lower90": 1.1311475409836067,
+      "upper90": 1.2580645161290323
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.7647058823529412,
+      "lower90": 0.6111111111111112,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W3-003-kv-journal",
+      "ratio": 0.8571428571428572,
+      "lower90": 0.6666666666666666,
+      "upper90": 1.0909090909090908
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.2352941176470589,
+      "lower90": 1.0526315789473684,
+      "upper90": 1.4666666666666668
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.6,
+      "lower90": 1.3,
+      "upper90": 1.8
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "penalised",
+      "ratio": 0.8109243697478992,
+      "lower90": 0.6879084967320261,
+      "upper90": 0.9705882352941178
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0909090909090908
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.7647058823529412,
+      "lower90": 0.6111111111111112,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 0.8571428571428572,
+      "lower90": 0.6666666666666666,
+      "upper90": 1.0909090909090908
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.2352941176470589,
+      "lower90": 1.0526315789473684,
+      "upper90": 1.4666666666666668
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 0.8109243697478992,
+      "lower90": 0.6879084967320261,
+      "upper90": 0.9705882352941178
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.3635305583221484,
+      "lower90": 1.2964485012822489,
+      "upper90": 1.4305027323187745
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.5326732436765218,
+      "lower90": 1.4219044821663251,
+      "upper90": 1.6510284148492826
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.242543884295651,
+      "lower90": 1.1732659260452925,
+      "upper90": 1.3204121552786416
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.2137123988144196,
+      "lower90": 1.1420544705796383,
+      "upper90": 1.2877564484609154
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.501738956371438,
+      "lower90": 1.4163334992469752,
+      "upper90": 1.5860608792097222
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 1.448101900999335,
+      "lower90": 1.383440805832873,
+      "upper90": 1.5159573615793887
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 1.3635305583221484,
+      "lower90": 1.2988349605495197,
+      "upper90": 1.4275947195480811
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.4468085106382977,
+      "lower90": 1.3199999999999998,
+      "upper90": 1.5813953488372092
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.1875,
+      "lower90": 1.0555555555555556,
+      "upper90": 1.3409090909090908
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.24,
+      "lower90": 1.1346153846153846,
+      "upper90": 1.3617021276595744
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.1041666666666667,
+      "lower90": 0.9803921568627452,
+      "upper90": 1.2444444444444445
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.2954545454545454,
+      "lower90": 1.1956521739130437,
+      "upper90": 1.4047619047619049
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "penalised",
+      "ratio": 1.3171542553191489,
+      "lower90": 1.2216876112146986,
+      "upper90": 1.42006907909131
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "allFive",
+      "ratio": 1.24,
+      "lower90": 1.169811320754717,
+      "upper90": 1.3333333333333333
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.5747340579570246,
+      "lower90": 1.5169714480955276,
+      "upper90": 1.6319449486317212
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.7041348158443363,
+      "lower90": 1.612263156484851,
+      "upper90": 1.7889070323417307
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.5127830394594493,
+      "lower90": 1.447070791604784,
+      "upper90": 1.5780870455942173
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.434272183697631,
+      "lower90": 1.3507366263476304,
+      "upper90": 1.5182966006281229
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.6490815933899028,
+      "lower90": 1.5697840593430712,
+      "upper90": 1.7206293798652579
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "penalised",
+      "ratio": 1.6394344369006806,
+      "lower90": 1.5848972640068364,
+      "upper90": 1.691282899588505
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "allFive",
+      "ratio": 1.5747340579570246,
+      "lower90": 1.5253612815438908,
+      "upper90": 1.6257748684117421
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.6813142211199568,
+      "lower90": 1.509178392663868,
+      "upper90": 1.8718904520599482
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.3735425153057033,
+      "lower90": 1.1904883393899959,
+      "upper90": 1.5910377306020391
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.4569087383784796,
+      "lower90": 1.3049159270460295,
+      "upper90": 1.634062208690309
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.2294257661410295,
+      "lower90": 1.0693261717177864,
+      "upper90": 1.4157892269668053
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.5278513960257998,
+      "lower90": 1.3866147983261752,
+      "upper90": 1.6832664605934993
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "penalised",
+      "ratio": 1.52742836821283,
+      "lower90": 1.3976338702516797,
+      "upper90": 1.6704988057152605
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "allFive",
+      "ratio": 1.4569087383784796,
+      "lower90": 1.34624145061628,
+      "upper90": 1.5750222926708495
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.9684678427559384,
+      "lower90": 0.8979313380592193,
+      "upper90": 1.0427624356381449
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.2950499762018086,
+      "lower90": 1.1490094127239499,
+      "upper90": 1.4650579597435116
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 0.8184927128611608,
+      "lower90": 0.7443240336940341,
+      "upper90": 0.9072945036684427
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 0.866342367384758,
+      "lower90": 0.810479500924678,
+      "upper90": 0.9224970333565765
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.2279967234003824,
+      "lower90": 1.1205820967848732,
+      "upper90": 1.3430143820525904
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "penalised",
+      "ratio": 1.1317589094788736,
+      "lower90": 1.0509465064206198,
+      "upper90": 1.2253752595906684
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "allFive",
+      "ratio": 0.9684678427559384,
+      "lower90": 0.9029526302365792,
+      "upper90": 1.0427071578736256
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.234375,
+      "lower90": 1.1212121212121213,
+      "upper90": 1.3499999999999999
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.1754385964912282,
+      "lower90": 1.046875,
+      "upper90": 1.3207547169811322
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0952380952380953,
+      "lower90": 1.0151515151515151,
+      "upper90": 1.1864406779661016
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.1166666666666667,
+      "lower90": 1.0338983050847457,
+      "upper90": 1.2034055241682358
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.2419354838709677,
+      "lower90": 1.1587301587301588,
+      "upper90": 1.3278688524590163
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "penalised",
+      "ratio": 1.204906798245614,
+      "lower90": 1.117159335533869,
+      "upper90": 1.2988830507682965
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "allFive",
+      "ratio": 1.1754385964912282,
+      "lower90": 1.1016949152542372,
+      "upper90": 1.2459016393442623
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0588235294117647,
+      "lower90": 0.8125,
+      "upper90": 1.375
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.142857142857143,
+      "lower90": 0.8666666666666667,
+      "upper90": 1.5000000000000002
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.1764705882352942,
+      "lower90": 0.9444444444444444,
+      "upper90": 1.4666666666666668
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.7,
+      "lower90": 1.3,
+      "upper90": 2.1
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.6,
+      "lower90": 1.3,
+      "upper90": 1.8
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "penalised",
+      "ratio": 1.1008403361344539,
+      "lower90": 0.9111111111111111,
+      "upper90": 1.3428711484593836
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "allFive",
+      "ratio": 1.1764705882352942,
+      "lower90": 1.0666666666666667,
+      "upper90": 1.5
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0588235294117647,
+      "lower90": 0.8125,
+      "upper90": 1.375
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.142857142857143,
+      "lower90": 0.8666666666666667,
+      "upper90": 1.5000000000000002
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.1764705882352942,
+      "lower90": 0.9444444444444444,
+      "upper90": 1.4666666666666668
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.3,
+      "lower90": 1.1,
+      "upper90": 1.5
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.1,
+      "lower90": 1.0,
+      "upper90": 1.3
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 1.1008403361344539,
+      "lower90": 0.9111111111111111,
+      "upper90": 1.3428711484593836
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.142857142857143,
+      "lower90": 1.0,
+      "upper90": 1.3
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.4286737681946027,
+      "lower90": 1.331858925496656,
+      "upper90": 1.5400100962688885
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.7048145030444974,
+      "lower90": 1.5856184059557865,
+      "upper90": 1.827668721723613
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.305642056333718,
+      "lower90": 1.2351938745713056,
+      "upper90": 1.3860408979454428
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.3919810972656244,
+      "lower90": 1.3149671646698256,
+      "upper90": 1.4682292532823897
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.4613041861598788,
+      "lower90": 1.3729006875132765,
+      "upper90": 1.5524373277003305
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 1.5667441356195502,
+      "lower90": 1.4900251271189677,
+      "upper90": 1.6489714155188278
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 1.4286737681946027,
+      "lower90": 1.3655574849109322,
+      "upper90": 1.4947640091618357
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.574468085106383,
+      "lower90": 1.411764705882353,
+      "upper90": 1.7608695652173914
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.4791666666666667,
+      "lower90": 1.3529411764705883,
+      "upper90": 1.6222222222222222
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.3,
+      "lower90": 1.1923076923076923,
+      "upper90": 1.4201111111111093
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.3541666666666667,
+      "lower90": 1.1886792452830188,
+      "upper90": 1.5365853658536586
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.4545454545454546,
+      "lower90": 1.3409090909090908,
+      "upper90": 1.5714285714285712
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "penalised",
+      "ratio": 1.5268173758865249,
+      "lower90": 1.4242755102040816,
+      "upper90": 1.6413043478260871
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "allFive",
+      "ratio": 1.4545454545454546,
+      "lower90": 1.3541666666666667,
+      "upper90": 1.5238095238095237
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.65019209606734,
+      "lower90": 1.550347397610547,
+      "upper90": 1.765212755838917
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.8209042738012506,
+      "lower90": 1.736800068241323,
+      "upper90": 1.9100920980536278
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.5870803044394255,
+      "lower90": 1.5265017737846192,
+      "upper90": 1.6492364193101212
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.5578084426890055,
+      "lower90": 1.4787843250475243,
+      "upper90": 1.6345193450198872
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.5323619352356266,
+      "lower90": 1.4477108023519596,
+      "upper90": 1.622568669450327
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "penalised",
+      "ratio": 1.7355481849342953,
+      "lower90": 1.6702294815367138,
+      "upper90": 1.8062544760252877
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "allFive",
+      "ratio": 1.5870803044394255,
+      "lower90": 1.5477798165932746,
+      "upper90": 1.6466731876510183
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.9096890973877203,
+      "lower90": 1.6630518384131985,
+      "upper90": 2.2046742144398834
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.7923872548309003,
+      "lower90": 1.6099119674235767,
+      "upper90": 1.9979389002227346
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.5596577089704091,
+      "lower90": 1.4126735270736723,
+      "upper90": 1.7314942353319918
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.596408211841714,
+      "lower90": 1.3697349859537697,
+      "upper90": 1.8543793446513959
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.7435517655872104,
+      "lower90": 1.580981159339409,
+      "upper90": 1.9133293796737592
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "penalised",
+      "ratio": 1.8510381761093102,
+      "lower90": 1.6986106256429778,
+      "upper90": 2.02746828164633
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "allFive",
+      "ratio": 1.7435517655872104,
+      "lower90": 1.6059629364935355,
+      "upper90": 1.8484340452863235
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.971940547298236,
+      "lower90": 0.8909831445675181,
+      "upper90": 1.058894124415918
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.4669681104236079,
+      "lower90": 1.2963661385697565,
+      "upper90": 1.664166614082478
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 0.8554078240859115,
+      "lower90": 0.7693761549923307,
+      "upper90": 0.956726667296787
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0682958844876844,
+      "lower90": 0.9917475488786527,
+      "upper90": 1.1446035186377481
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.2360061891326113,
+      "lower90": 1.1326932898869115,
+      "upper90": 1.3474924514288165
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "penalised",
+      "ratio": 1.2194543288609219,
+      "lower90": 1.1268483788738717,
+      "upper90": 1.3263627845429762
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "allFive",
+      "ratio": 1.0682958844876844,
+      "lower90": 1.0003277371413448,
+      "upper90": 1.1436259049015116
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.3125,
+      "lower90": 1.1818181818181819,
+      "upper90": 1.459016393442623
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.4210526315789473,
+      "lower90": 1.2698412698412698,
+      "upper90": 1.5818181818181818
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.1746031746031746,
+      "lower90": 1.090909090909091,
+      "upper90": 1.2666666666666666
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.2666666666666666,
+      "lower90": 1.171875,
+      "upper90": 1.368421052631579
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.3064516129032258,
+      "lower90": 1.2063492063492063,
+      "upper90": 1.4000000000000001
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "penalised",
+      "ratio": 1.3667763157894737,
+      "lower90": 1.2679753935021072,
+      "upper90": 1.4763242018279035
+    },
+    {
+      "numerator": "B",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "allFive",
+      "ratio": 1.3064516129032258,
+      "lower90": 1.2222222222222223,
+      "upper90": 1.3650793650793651
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterations",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "penalised",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "csharp",
+      "denominator": "csharp",
+      "metric": "turns",
+      "scope": "allFive",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.6363636363636362,
+      "lower90": 1.25,
+      "upper90": 2.1,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.6,
+      "lower90": 1.3,
+      "upper90": 2.0,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0526315789473684,
+      "lower90": 0.85,
+      "upper90": 1.263157894736842,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.3,
+      "lower90": 1.1,
+      "upper90": 1.5,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.1,
+      "lower90": 1.0,
+      "upper90": 1.3,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 1.6181818181818182,
+      "lower90": 1.3583333333333334,
+      "upper90": 1.9,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.3,
+      "lower90": 1.1,
+      "upper90": 1.5,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.9502812133613922,
+      "lower90": 0.890181631050245,
+      "upper90": 1.0190381194431277,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 0.9898057805455074,
+      "lower90": 0.9514774482321756,
+      "upper90": 1.0274451319938696,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 0.9917267290059132,
+      "lower90": 0.9563831572715012,
+      "upper90": 1.0287818298818057,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 0.9954137753692159,
+      "lower90": 0.9452634391909537,
+      "upper90": 1.0489990582124364,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 0.9219719448642826,
+      "lower90": 0.8650647308712064,
+      "upper90": 0.9869929545319102,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 0.9700434969534497,
+      "lower90": 0.9337383455336457,
+      "upper90": 1.0094439807862083,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 0.9898057805455074,
+      "lower90": 0.9490429982761833,
+      "upper90": 1.0041250036096712,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.1818181818181817,
+      "lower90": 0.9166666666666667,
+      "upper90": 1.5,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.2,
+      "lower90": 1.0,
+      "upper90": 1.4,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.105263157894737,
+      "lower90": 1.0,
+      "upper90": 1.2352941176470589,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 1.190909090909091,
+      "lower90": 1.0416666666666667,
+      "upper90": 1.3772727272727274,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.105263157894737,
+      "lower90": 1.0,
+      "upper90": 1.1764705882352942,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 0.9069512594573041,
+      "lower90": 0.8702752428668261,
+      "upper90": 0.9449246170798624,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 0.889861526617279,
+      "lower90": 0.8530294056329599,
+      "upper90": 0.9302231547187279,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 0.9437992411787516,
+      "lower90": 0.9093988145687595,
+      "upper90": 0.9798222291813946,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 0.8679327926862968,
+      "lower90": 0.8193101732261536,
+      "upper90": 0.9199446722037512,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 0.9474832135550663,
+      "lower90": 0.8918124590713026,
+      "upper90": 1.0088545340449315,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 0.8984063930372916,
+      "lower90": 0.8719536618269692,
+      "upper90": 0.9262865438796157,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B-prime",
+      "denominator": "A",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 0.9069512594573041,
+      "lower90": 0.8834902874068625,
+      "upper90": 0.9373612183976752,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.3846153846153846,
+      "lower90": 1.0,
+      "upper90": 1.8181818181818181,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.3333333333333335,
+      "lower90": 1.0,
+      "upper90": 1.727272727272727,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "W1-002-usage-billing",
+      "ratio": 0.9523809523809523,
+      "lower90": 0.7727272727272726,
+      "upper90": 1.1428571428571428,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.3,
+      "lower90": 1.1,
+      "upper90": 1.5,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "W2-004-interval-clip",
+      "ratio": 1.1,
+      "lower90": 1.0,
+      "upper90": 1.3,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "penalised",
+      "ratio": 1.358974358974359,
+      "lower90": 1.1153846153846154,
+      "upper90": 1.660714285714286,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "iterationsToGreen",
+      "scope": "allFive",
+      "ratio": 1.3,
+      "lower90": 1.0588235294117647,
+      "upper90": 1.4,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "N1-003-csv-row",
+      "ratio": 1.0477753941595664,
+      "lower90": 0.9748087695712957,
+      "upper90": 1.1280413642913725,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "W3-003-kv-journal",
+      "ratio": 1.1123143893052176,
+      "lower90": 1.0510701794059227,
+      "upper90": 1.1739718202399583,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "W1-002-usage-billing",
+      "ratio": 1.0507814434850602,
+      "lower90": 1.0165570383920937,
+      "upper90": 1.0863233021353527,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "W2-003-window-stats",
+      "ratio": 1.1468788640746699,
+      "lower90": 1.0830973266273616,
+      "upper90": 1.2148699476652465,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "W2-004-interval-clip",
+      "ratio": 0.9730747011389653,
+      "lower90": 0.9148461346455935,
+      "upper90": 1.0383091119336578,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "penalised",
+      "ratio": 1.080044891732392,
+      "lower90": 1.032756057412859,
+      "upper90": 1.130447939544283,
+      "reading": "regression"
+    },
+    {
+      "numerator": "B",
+      "denominator": "B-prime",
+      "metric": "costUsd",
+      "scope": "allFive",
+      "ratio": 1.0507814434850602,
+      "lower90": 1.0286945872823656,
+      "upper90": 1.1084582323288863,
+      "reading": "regression"
+    }
+  ],
+  "closeRule": {
+    "thresholds": {
+      "iterationsToGreen": 1.3,
+      "costUsd": 1.5
+    },
+    "reading": "not resolved",
+    "measures": {
+      "iterationsToGreen": {
+        "numerator": "B",
+        "denominator": "csharp",
+        "metric": "iterationsToGreen",
+        "scope": "penalised",
+        "ratio": 1.1008403361344539,
+        "lower90": 0.9111111111111111,
+        "upper90": 1.3428711484593836
+      },
+      "costUsd": {
+        "numerator": "B",
+        "denominator": "csharp",
+        "metric": "costUsd",
+        "scope": "penalised",
+        "ratio": 1.5667441356195502,
+        "lower90": 1.4900251271189677,
+        "upper90": 1.6489714155188278
+      }
+    }
+  }
+}

@@ -91,9 +91,11 @@ defects in Calor fixtures versus 4 of 9 in conventional C# fixtures. The C#
 arm did not have executable specifications. This shows a catch-rate advantage
 on those fixtures, not on naturally occurring bugs or production applications.
 
-Writing new Calor took more agent iterations than C# when last measured in
-July 2026: 2.38 versus 1.00 on two tasks, or 1.62 with a Calor syntax sheet.
-As of 2026-11-30, no agent measurement of the 0.30 syntax has been published.
+In July 2026, with the pre-0.30 syntax, writing new Calor took more agent
+iterations than C#: 2.38 versus 1.00 on two tasks, or 1.62 with a Calor syntax sheet.
+The first registered agent evaluation of the 0.30 syntax, with a concurrent C# arm, is
+in the [Stage 1 report](bench/phase0-agent-native/epochs/eval-030-stage1-c6/README.md).
+It makes no comparison with July.
 The [static benchmark](docs/benchmarking/results.md) runs no agent. Its outputs
 do not establish a language, coding-agent productivity, correctness, or safety advantage.
 The [evidence ledger](docs/benchmarking/evidence-ledger.md) links each result to

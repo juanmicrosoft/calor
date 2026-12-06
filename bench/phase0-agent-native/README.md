@@ -331,7 +331,10 @@ null preflight (`epochs/eval-030-stage1-c6-null/`) are the current activation
 evidence. The earlier preflights (`epochs/eval-030-stage1-null/`,
 `epochs/eval-030-stage1-c1-null/`, `epochs/eval-030-stage1-c2-null/`,
 `epochs/eval-030-stage1-c3-null/`, `epochs/eval-030-stage1-c4-null/` and
-`epochs/eval-030-stage1-c5-null/`) are kept unchanged.
+`epochs/eval-030-stage1-c5-null/`) are kept unchanged. The live epoch
+`eval-030-stage1-c6` completed under A-1.13.7. Its report, reviewed numeric inputs and a
+portable replay of the item 5–7 tables are in `epochs/eval-030-stage1-c6/`; its raw run
+tree is not published.
 
 Build the exact release in a second checkout, not by changing this checkout:
 

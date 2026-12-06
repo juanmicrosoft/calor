@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 - You can use the `calor` tool and build a `Calor.Sdk` project on a machine with only the .NET 11 SDK. Both packages are still built with .NET 10. The tool uses .NET 10 when both runtimes are installed; `calor run`, `test`, and `check` target the runtime the tool is using. This does not add C# 15 converter support.
 
+- The Stage 1 report of the agent evaluation of the 0.30 language (#1605) is in [`bench/phase0-agent-native/epochs/eval-030-stage1-c6/`](bench/phase0-agent-native/epochs/eval-030-stage1-c6/README.md). It compares the 0.30 compiler with v0.29 and with C# under a design registered before the runs. These notes do not summarise its results; read the report for them and their limits. Stage 2 and the end-to-end leg were not run.
+
 ## [0.30.0] - 2026-11-21
 
 Calor 0.30 has one way to write each thing. The `§` section markers are gone: code is
