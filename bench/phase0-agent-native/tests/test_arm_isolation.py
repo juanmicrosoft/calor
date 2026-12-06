@@ -305,7 +305,57 @@ class PathScrubTests(unittest.TestCase):
                      ("Bash", {"command": "echo a \\\n# it's\ncat %s/host*\n: \"'\"" % out}, None),
                      ("Bash", {"command": "cat <<EOF\nx\\\nEOF\n'\nEOF\ncat %s/host*\n: \"'\"" % out}, None),
                      ("Bash", {"command": "true # see \\\ncat %s/nothing.txt" % out}, False),
-                     ("Bash", {"command": "echo 'a\\\n' %s/nothing.txt" % out}, False)]
+                     ("Bash", {"command": "echo 'a\\\n' %s/nothing.txt" % out}, False),
+                     # Stage 1 c4 (#1770): a missing literal is not extended by a substitution or
+                     # assigned variable elsewhere in the command...
+                     ("Bash", {"command": "find . -name '*.cs' | grep -v \"%s/nothing/\" | head; "
+                                          "f=$(find . -name '*.cs' | xargs grep -l Count | head -1); cat \"$f\"" % out},
+                      False),
+                     ("Bash", {"command": "d=`pwd`; ls \"$d\" ${d#x} %s/nothing.txt" % out}, False),
+                     # ...but every flow that could extend or transform it stays unknowable.
+                     ("Bash", {"command": "x=%s/sec; cat \"${x}ret.txt\"" % out}, None),
+                     ("Bash", {"command": "cat \"$(echo %s/sec)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "cat `echo %s/sec`ret.txt" % out}, None),
+                     ("Bash", {"command": "x=1; echo %s/sec | read x; cat \"${x}ret.txt\"" % out}, None),
+                     ("Bash", {"command": "x=1; for x in %s/sec; do cat \"${x}ret.txt\"; done" % out}, None),
+                     ("Bash", {"command": "f() { cat \"$1ret.txt\"; }; f %s/sec" % out}, None),
+                     ("Bash", {"command": "echo %s/sec; _=1; cat \"${_}ret.txt\"" % out}, None),
+                     ("Bash", {"command": "x=1; printf -v x %%s %s/sec; cat \"${x}ret.txt\"" % out}, None),
+                     ("Bash", {"command": "x=1; [[ %s/sec =~ (.*) ]]; cat \"${BASH_REMATCH}ret.txt\"" % out}, None),
+                     ("Bash", {"command": "f=1; cat ${f:=%s/sec}ret.txt" % out}, None),
+                     ("Bash", {"command": "x=1; cat ${x:-a %s/sec}ret.txt" % out}, None),
+                     ("Bash", {"command": "x=1; declare x=%s/sec; cat \"${x}ret.txt\"" % out}, None),
+                     ("Bash", {"command": "y=ret.txt; cat %s/sec$y" % out}, None),
+                     ("Bash", {"command": "cat %s/sec\"$HOME\"" % out}, None),
+                     ("Bash", {"command": "cat \"$NAME\" %s/nothing.txt" % out}, None),
+                     ("Bash", {"command": "x=s; ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     ("Bash", {"command": "x=s; echo \"$(${x}h -c 'cat \"$0\"ret.txt' %s/sec)\"" % out}, None),
+                     ("Bash", {"command": "x=s; env ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     ("Bash", {"command": "x=s; find . -exec ${x}h -c 'cat \"$0\"ret.txt' %s/sec \\;" % out}, None),
+                     ("Bash", {"command": "x=cat; echo %s/nothing.txt | xargs $x" % out}, None),
+                     ("Bash", {"command": "x=1; echo $((x+1)) %s/nothing.txt" % out}, None),
+                     ("Bash", {"command": "x=1; cat <<EOF\n$x %s/nothing.txt\nEOF" % out}, None),
+                     ("Bash", {"command": "x=1; case $x in 1) cat %s/nothing.txt;; esac" % out}, None),
+                     ("Bash", {"command": "x=1; echo $x | cat - %s/nothing.txt; echo $= " % out}, None),
+                     # #1951 review: a substitution reads what the command feeds its input, and a
+                     # wrapper's options do not end the search for the program it runs.
+                     ("Bash", {"command": "echo %s/sec | cat \"$(cat)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "{ cat \"$(cat)ret.txt\"; } <<< %s/sec" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | { true; cat \"$(cat)ret.txt\"; }" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | while true; do cat \"$(cat)ret.txt\"; break; done" % out},
+                      None),
+                     ("Bash", {"command": "cat \"$(cat)ret.txt\" < <(echo %s/sec)" % out}, None),
+                     ("Bash", {"command": "echo %s/sec > >(cat \"$(cat)ret.txt\")" % out}, None),
+                     ("Bash", {"command": "x=s; time -p ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     ("Bash", {"command": "x=s; - ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     # A newline or comment after `|` continues the pipeline, and a closing word
+                     # cannot end a parenthesis level.
+                     ("Bash", {"command": "echo %s/sec |\ncat \"$(cat)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | # feed\ncat \"$(cat)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | (end; cat \"$(cat)ret.txt\")" % out}, None),
+                     ("Bash", {"command": "echo %s/nothing.txt | grep x; cat \"$(echo a)\"" % out}, False),
+                     ("Bash", {"command": "echo %s/nothing.txt | grep x\ncat \"$(echo a)\"" % out}, False),
+                     ("Bash", {"command": "cat \"$(echo a)\" 2>&1 | grep %s/nothing.txt" % out}, False)]
             events = []
             for index, (name, payload, _) in enumerate(cases):
                 events.append({"message": {"content": [{"type": "tool_use", "id": str(index),
