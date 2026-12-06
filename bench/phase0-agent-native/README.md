@@ -283,11 +283,13 @@ that activation at evaluation commit `0da6be1c3` after the stopped 2026-12-04
 attempt. A-1.13.3 continued it again at evaluation commit `7188c2c4e` after the
 stopped 2026-12-05 `eval-030-stage1-c1` attempt. A-1.13.4 continued it a third
 time at evaluation commit `723aa3515` after the stopped 2026-12-06
-`eval-030-stage1-c2` attempt; its `executionPins` and the committed four-arm
-null preflight (`epochs/eval-030-stage1-c3-null/`) are the current activation
-evidence. The earlier preflights (`epochs/eval-030-stage1-null/`,
-`epochs/eval-030-stage1-c1-null/` and `epochs/eval-030-stage1-c2-null/`) are
-kept unchanged.
+`eval-030-stage1-c2` attempt. A-1.13.5 continued it a fourth time at
+evaluation commit `8c3900137` after the stopped 2026-12-06 `eval-030-stage1-c3`
+attempt; its `executionPins` and the committed four-arm null preflight
+(`epochs/eval-030-stage1-c4-null/`) are the current activation evidence. The
+earlier preflights (`epochs/eval-030-stage1-null/`,
+`epochs/eval-030-stage1-c1-null/`, `epochs/eval-030-stage1-c2-null/` and
+`epochs/eval-030-stage1-c3-null/`) are kept unchanged.
 
 Build the exact release in a second checkout, not by changing this checkout:
 
@@ -683,7 +685,7 @@ stops with exit 4. In the Stage-1 environment above, the guarded command is:
 
 ```bash
 CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh \
-  --epoch eval-030-stage1-c3 --arm-list ARMS.json --runs 10 --stage1-cost-guards \
+  --epoch eval-030-stage1-c4 --arm-list ARMS.json --runs 10 --stage1-cost-guards \
   --pairs "N1-003 W3-003 W1-002 W2-003 W2-004" \
   --oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"
 ```
