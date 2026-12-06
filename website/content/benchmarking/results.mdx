@@ -61,10 +61,30 @@ why the proposed follow-on adopter study stopped unadjudicated.
 <span id="redesigned-pp-w-rows-deferred" />
 <span id="redesigned-pp-w-rows-approved-pilot-budget-collection-on-hold" />
 
-### Redesigned PP-W-rows: paused, not complete
+### Redesigned PP-W-rows: closed without a verdict
 
-**Current status, 2026-09-11: paused by the user.** The
-[central pause handoff](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487)
+**Current status, 2026-12-01: closed without a verdict.** The maintainer
+chose option (b), closing the research without a verdict. The
+[disposition record](https://github.com/juanmicrosoft/calor/blob/main/docs/plans/0.31-ppw-rows-disposition.md)
+gives the reasons. The registered study is tied to the 0.18 compiler and
+retired syntax: its frozen task inputs use syntax that 0.30 rejects with
+`Calor0006`. No redesigned pilot trial completed. Closure is not evidence for
+or against effect rows, and it is not a null result. It claims no benefit,
+harm, or equivalence.
+
+Two sets of agent runs stay separate:
+
+- **First fixture set (practice):** the disposition record counts 28 valid dry
+  runs across the two practice epochs, with zero escapes on both arms. In
+  those tasks, laundering (hiding the effect) was also a visible failure of
+  the stated requirement, so they could not isolate the benefit of effect
+  enforcement. They are described
+  [below](#historical-pp-w-rows-practice-rounds-not-confirmation).
+- **Redesigned pilot:** it scheduled 444 runs. Only two invalid/censored
+  attempts started, and no scientific trial completed.
+
+**Earlier pause, 2026-09-11.** The user paused collection before the closure.
+The [central pause handoff](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487)
 records **two consumed invalid/censored attempts** and **442 untouched
 scheduled identities** out of 444. Neither the pilot nor confirmation has
 completed. These interrupted attempts do not supply an effect-row benefit,
@@ -74,17 +94,19 @@ an entirely unrun redesigned study.
 **The single total experiment ceiling is USD1,000.** Two reservations of
 USD25.52 each remain held: **USD51.04 total**. Actual provider charges are
 **unknown**; the held amount is not measured spend or reconciled charges.
-The conditionally authorized permanent-retention exception has **not been
-applied**. Its implementation and final reviews remain unfinished in
+Closure does not reconcile these charges or release the reservations; they
+remain unresolved exposure. The conditionally authorized permanent-retention
+exception has **not been applied**. Its implementation and final reviews
+remain unfinished in
 [the accounting issue](https://github.com/juanmicrosoft/calor/issues/1436)
-and [paused draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747).
+and the [inactive draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747),
+which is kept only as history.
 
-**There is no permission to resume.** A new explicit instruction and the
-remaining implementation, review, and operator-readiness gates are required.
-This product release neither resumes collection nor changes the protocol,
-consumed attempts, unknown costs, or existing ceiling. Confirmation would
-still need its own prospective design and affordability decision; it is not
-automatic.
+**There is no permission to resume.** Closure authorizes no paid run,
+recovery, new cohort, or stage-2 inference. A study on current syntax would
+need a new registration. This page neither resumes collection nor changes the
+protocol, consumed attempts, unknown costs, existing ceiling, or frozen
+registration.
 
 **Earlier decision, 2026-09-10: USD250 total, pilot only (superseded ceiling).** The
 [recorded user decision](https://github.com/juanmicrosoft/calor/issues/1259#issuecomment-5618103570)
@@ -92,15 +114,16 @@ and [historical authorization receipt](https://github.com/juanmicrosoft/calor/pu
 accepted the registered stopping rules and publication of negative or null
 results under a conservative pilot-only interpretation. Its dated
 **BUDGET_NOT_RUN** assessment described an earlier pre-execution hold, not
-the current pause after consumed attempts. Historical planning estimates
-were not cost lower bounds. Neither that hold nor today's pause is a pilot
-null or the conditional stage-2 **UNDERPOWERED-CARRIED** outcome.
+the later pause after consumed attempts. Historical planning estimates
+were not cost lower bounds. Neither that hold, the later pause, nor the
+closure is a pilot null or the conditional stage-2 **UNDERPOWERED-CARRIED**
+outcome.
 
 **Historical M0 disposition, 2026-09-09: unchanged.**
 The [M0 decision](https://github.com/juanmicrosoft/calor/blob/bc71fe1e/docs/plans/safe-delegation-m0/decision.md)
 records formal M0 as **UNADJUDICATED**, with a separate maintainer
 **administrative stop**. It deferred this narrower proposal pending a
-separate explicit decision. Later PP-W financial decisions do
+separate explicit decision. Later PP-W financial decisions and the closure do
 not re-arm M0, supply its missing human or participant approvals, or establish
 that effect rows help, fail, or cannot be studied.
 
@@ -120,11 +143,13 @@ The [historical benefit ledger](https://github.com/juanmicrosoft/calor/blob/bc71
 records the old registration as `UNDERPOWERED`, `epochRun: false`, and
 `legA`/`legB: null`. Null means uncollected for that historical registration,
 not zero violations. It is not the record of the two consumed redesigned
-attempts. This publication changes neither ledger nor scientific gate.
+attempts. The closure leaves this ledger unchanged, including
+`epochRun: false` and verdict `UNDERPOWERED`, and changes no scientific gate.
 
-Later agent-result publication must follow actual adjudication by the
-scientific owners. The current pause is not a completed pilot, unaffordable
-confirmation verdict, or confirmatory result.
+The closure is not a completed pilot, an unaffordable-confirmation verdict, or
+a confirmatory result. A later agent study of effect rows would need a new
+registration on current syntax and its own adjudication by the scientific
+owners.
 
 ### Historical PP-E1: effect-row toolchain cost
 
@@ -190,7 +215,8 @@ and adds eight task-qualification rules. At the 2026-09-09 M0 closeout, no
 candidate had established both R1 (a convenient effect-hiding API) and R4
 (the laundering solution passes visible tests). The local buildability gate
 subsequently passed on 2026-09-10, as recorded above. The two later consumed
-attempts and the user-directed pause are separate from these practice results.
+attempts, the 2026-09-11 pause, and the 2026-12-01 closure are separate from
+these practice results.
 
 On 2026-09-09, M0 recorded these missing prerequisites and the lack of a
 suitable isolated evaluator. Formal M0 status is **UNADJUDICATED**; the
@@ -203,9 +229,9 @@ Keep these statements separate:
 - The 1.32x dashboard is a deterministic source/structure comparison.
 - The 0.15 proof point did not detect a large toolchain tax.
 - The historical PP-W-rows registration did not run a confirmatory epoch.
-- The redesigned study is paused after two invalid/censored attempts, with
-  442 untouched identities; neither stage has completed and no benefit or null
-  result exists.
+- The redesigned study is closed without a verdict after two
+  invalid/censored attempts, with 442 untouched identities; neither stage
+  completed, and no benefit or null result exists.
 - The redesign and M0 records contain no protected three-arm adopter
   comparison, independent methods adjudication, or safety/economic advantage
   result.

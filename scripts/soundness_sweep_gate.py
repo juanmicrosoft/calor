@@ -108,10 +108,23 @@ def finding_classes(record: dict) -> set[str]:
     return found
 
 
-def attempt_findings(out: Path, slot: str, record: dict) -> tuple[set[str], list[str]]:
+def invalid_observation(record: dict) -> list[str]:
+    errors: list[str] = []
+    if record.get("class") in {"harness-invalid", "crashed"} or record.get("status") in {"harness-crash", "crashed"}:
+        errors.append(f"invalid case: {record.get('class') or record.get('status')}")
+    replay = record.get("o2") or {}
+    if replay.get("status") in {"not-run-compile-error", "compile-rejection-mismatch"}:
+        errors.append(f"invalid replay: {replay['status']}")
+    if replay.get("status") == "not-run-compile-rejected" and (replay.get("compileRejection") or {}).get("matched") is not True:
+        errors.append("compile rejection lacks an exact registered match")
+    return errors
+
+
+def attempt_findings(out: Path, slot: str, record: dict) -> tuple[set[str], list[str], list[str]]:
     """Finding classes on any retained attempt of a case, and attempt files that are missing."""
     found: set[str] = set()
     missing: list[str] = []
+    invalid: list[str] = []
     for attempt in record.get("attempts") or []:
         found |= finding_classes(attempt)
         path = out / slot / attempt.get("path", "")
@@ -120,9 +133,11 @@ def attempt_findings(out: Path, slot: str, record: dict) -> tuple[set[str], list
             continue
         raw = load_json(path)
         found |= finding_classes(raw)
+        invalid += [f"{attempt['path']}: {error}" for error in invalid_observation(raw)]
         if isinstance(raw.get("lateObservation"), dict):
             found |= finding_classes(raw["lateObservation"])
-    return found, missing
+            invalid += [f"{attempt['path']} (late): {error}" for error in invalid_observation(raw["lateObservation"])]
+    return found, missing, invalid
 
 
 def run_failures(repo: Path, out: Path, run_exit: int, report_exit: int) -> tuple[list[str], dict]:
@@ -186,7 +201,8 @@ def run_failures(repo: Path, out: Path, run_exit: int, report_exit: int) -> tupl
     for slot in SLOTS:
         for cid, record in finals[slot].items():
             found = finding_classes(record)
-            in_attempts, missing = attempt_findings(out, slot, record)
+            in_attempts, missing, invalid = attempt_findings(out, slot, record)
+            failures += [f"{slot}: {cid} {error}" for error in [*invalid_observation(record), *invalid]]
             if found | in_attempts:
                 failures.append(f"{slot}: {cid} {', '.join(sorted(found | in_attempts))} (final {record['class']}/{record.get('token')})")
             if missing:

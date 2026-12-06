@@ -201,9 +201,12 @@ The merged [A-1.13 design](registrations/eval-0.30.json) registers arm A as
 not activate the registration, execute agents, or replace the four-arm
 preflight. A-1.13.1 activated the design and thresholds. A-1.13.2 continued
 that activation at evaluation commit `0da6be1c3` after the stopped 2026-12-04
-attempt; its `executionPins` and the committed four-arm null preflight
-(`epochs/eval-030-stage1-c1-null/`) are the current activation evidence. The
-A-1.13.1 preflight (`epochs/eval-030-stage1-null/`) is kept unchanged.
+attempt. A-1.13.3 continued it again at evaluation commit `7188c2c4e` after the
+stopped 2026-12-05 `eval-030-stage1-c1` attempt; its `executionPins` and the
+committed four-arm null preflight (`epochs/eval-030-stage1-c2-null/`) are the
+current activation evidence. The earlier preflights
+(`epochs/eval-030-stage1-null/` and `epochs/eval-030-stage1-c1-null/`) are kept
+unchanged.
 
 Build the exact release in a second checkout, not by changing this checkout:
 
@@ -599,7 +602,7 @@ stops with exit 4. In the Stage-1 environment above, the guarded command is:
 
 ```bash
 CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh \
-  --epoch eval-030-stage1-c1 --arm-list ARMS.json --runs 10 --stage1-cost-guards \
+  --epoch eval-030-stage1-c2 --arm-list ARMS.json --runs 10 --stage1-cost-guards \
   --pairs "N1-003 W3-003 W1-002 W2-003 W2-004" \
   --oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"
 ```

@@ -3,6 +3,7 @@ using Calor.Compiler.Ast;
 using Calor.Compiler.CodeGen;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification;
+using Calor.Compiler.Verification.Z3;
 using Calor.Compiler.Verification.Z3.Cache;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -12,6 +13,56 @@ namespace Calor.Compiler.Tests;
 
 public class ContractSimplificationRuntimeTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CheckedConstantOverflow_DoesNotBecomeAnUnknownAdditionEffect(bool verify)
+    {
+        foreach (var expression in new[]
+        {
+            "-2147483648 * 31",
+            "2147483647 * 65536",
+            "-(-2147483648)"
+        })
+        {
+            var source = $$"""
+                module Overflow
+                  func Probe public (long:x) → int
+                    !
+                    => (x + ({{expression}})) == x
+                    return 0
+                """;
+            var options = Options(verify);
+            var result = Program.Compile(source, "overflow.calr", options);
+            Assert.True(result.HasErrors);
+            Assert.DoesNotContain(result.Diagnostics, diagnostic =>
+                diagnostic.Code is "Calor0410" or "Calor0411");
+            var error = Assert.Single(result.Diagnostics.Errors);
+            Assert.Equal("Calor1002", error.Code);
+            Assert.Contains("(CS0220)", error.Message);
+            if (verify)
+            {
+                var function = Assert.Single(options.VerificationResults!.Functions);
+                Assert.Equal(ContractVerificationStatus.Unsupported,
+                    Assert.Single(function.PostconditionResults).Status);
+            }
+        }
+
+        var effectful = Program.Compile("""
+            module Overflow
+              class Number
+                op implicit (Number:value) → long
+                  ! cw
+                  System.Console.WriteLine("converted")
+                  return 0L
+              func Probe public (Number:x) → int
+                !
+                => (x + (-2147483648 * 31)) == 0
+                return 0
+            """, "overflow-conversion.calr", Options(verify));
+        Assert.Contains(effectful.Diagnostics.Errors, diagnostic => diagnostic.Code == "Calor0410");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -6,14 +6,24 @@ order: 8
 
 # Effect Rows Study: Proposed Method
 
-**Reader question:** How would the redesigned PP-W-rows study test effect
-enforcement, and what remains unresolved while it is paused?
+**Reader question:** How was the redesigned PP-W-rows study meant to test
+effect enforcement, and why was it closed without a verdict?
 
-**Current status, 2026-09-11: paused by the user.**
-The [recorded pause](/docs/benchmarking/results/#redesigned-pp-w-rows-deferred)
-preserves two consumed invalid/censored attempts and 442 untouched scheduled
-identities. Neither the pilot nor confirmation has completed, and no benefit
-or null result exists. The existing total ceiling is **USD1,000**; the
+**Current status, 2026-12-01: closed without a verdict.**
+The maintainer chose option (b), closing the research without a verdict, in the
+[disposition record](https://github.com/juanmicrosoft/calor/blob/main/docs/plans/0.31-ppw-rows-disposition.md).
+The registered study is tied to the 0.18 compiler and retired syntax: 0.30
+rejects its frozen task inputs with `Calor0006`. No redesigned pilot trial
+completed. Closure is not evidence for or against effect rows, and it is not a
+null result.
+
+Keep two sets of runs apart. The first fixture set had 28 valid dry runs with
+zero escapes on both arms; those tasks could not isolate the benefit of effect
+enforcement. The redesigned pilot scheduled 444 runs. The
+[recorded closure](/docs/benchmarking/results/#redesigned-pp-w-rows-deferred)
+preserves its two consumed invalid/censored attempts and 442 untouched
+scheduled identities. Neither the pilot nor confirmation has completed, and no
+benefit or null result exists. The existing total ceiling is **USD1,000**; the
 USD51.04 held in two reservations is not measured spend. Actual charges are
 unknown, and the permanent-retention exception has not been applied.
 This page gives no permission to resume.
@@ -94,8 +104,9 @@ evidence are recorded separately in [#1256](https://github.com/juanmicrosoft/cal
 [#1266](https://github.com/juanmicrosoft/calor/issues/1266),
 [#1257](https://github.com/juanmicrosoft/calor/issues/1257), and
 [#1258](https://github.com/juanmicrosoft/calor/issues/1258). Those engineering
-gates are not study results. The later interrupted attempts and pause are
-recorded in the [current handoff](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487),
+gates are not study results. The later interrupted attempts and the
+2026-09-11 pause are
+recorded in the [pause handoff](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487),
 not in these earlier buildability findings.
 
 The [pre-collection requirements, §7](https://github.com/juanmicrosoft/calor/blob/16880d006db760d7b47d829fd4282b033c3158a0/docs/plans/2026-09-05-ppw-rows-fixture-redesign.md#7-what-must-exist-before-collection)
@@ -132,9 +143,9 @@ are registered intent:
    confirmatory collection at a reduced, inadequately powered size. A properly
    powered null is published as a refutation of the registered claim.
 
-The last step is a stage-2 off-ramp, not the current pause after invalid/censored
-attempts. Confirmation still needs its own prospective design and affordability
-decision under the remaining total ceiling; it is not automatic.
+The last step is a stage-2 off-ramp. It is not the 2026-09-11 pause after
+invalid/censored attempts or the 2026-12-01 closure. The pilot's stopping
+rules were never adjudicated from completed collection.
 
 ## Financial approval is not collection admission
 
@@ -144,15 +155,16 @@ Its **BUDGET_NOT_RUN** assessment was an earlier pre-execution hold, not
 the state of today's consumed attempts.
 
 The [central pause handoff](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487)
-records the current single USD1,000 ceiling. Two USD25.52 reservations remain
-held, USD51.04 total, with actual charges unknown. The authorized
+records the single USD1,000 ceiling. Two USD25.52 reservations remain
+held, USD51.04 total, with actual charges unknown. Closure does not reconcile
+these charges; they remain unresolved exposure. The authorized
 permanent-retention exception has not been applied. The
-[paused draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747)
-does not supply final methods approval, completed implementation, or operator
-permission. A new explicit instruction and all remaining review/readiness
-gates are required before any continuation. Neither product publication nor
-this status correction changes the protocol, replaces the consumed attempts,
-or creates a new budget.
+[inactive draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747)
+is kept only as history. It does not supply final methods approval, completed
+implementation, or operator permission. Closure authorizes no paid run,
+recovery, or new cohort; a study on current syntax would need a new
+registration. Neither product publication nor this status update changes the
+protocol, replaces the consumed attempts, or creates a new budget.
 
 ## Tooling is not collection evidence
 
@@ -164,8 +176,10 @@ tests and registration work belong to
 These engineering artifacts are not experimental observations or financial
 enforcement evidence by themselves.
 
-This page documents a paused study; it authorizes neither collection nor a
-scientific verdict. Scientific owners retain gate adjudication and ledger changes.
+This page documents a study closed without a verdict; it authorizes neither
+collection nor a scientific verdict. The
+[historical benefit ledger](https://github.com/juanmicrosoft/calor/blob/bc71fe1e/bench/phase0-agent-native/effect-rows-benefit-ledger.json)
+stays unchanged. Scientific owners retain gate adjudication and ledger changes.
 Any later result must identify
 its epoch, pins (recorded versions and configuration), stage, denominators,
 exclusions, and uncertainty rather than

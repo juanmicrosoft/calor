@@ -584,7 +584,7 @@
     {
       "id": "B1:NUM-LITERAL-OVERSIZE",
       "row": "NUM-LITERAL-OVERSIZE",
-      "classification": "unsupported-refused",
+      "classification": "modeled",
       "releaseCritical": true,
       "channel": "postcondition",
       "entryPoints": [

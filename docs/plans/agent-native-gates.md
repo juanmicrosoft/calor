@@ -99,7 +99,11 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.13.2 (additive A-1.13.2, 2026-12-05 — continues the A-1.13.1
+**Annex version: A-1.13.3 (additive A-1.13.3, 2026-12-06 — continues the activation again
+at evaluation commit `7188c2c4e` after the stopped 2026-12-05 `eval-030-stage1-c1` attempt
+(0 valid trials, sandboxed name resolution failed), with a fresh 20-cell null preflight; live
+epoch `eval-030-stage1-c2`;
+additive A-1.13.2, 2026-12-05 — continues the A-1.13.1
 activation at evaluation commit `0da6be1c3` after the stopped 2026-12-04 attempt (0 valid
 trials), with a fresh 20-cell null preflight; live epoch `eval-030-stage1-c1`;
 additive A-1.13.1, 2026-12-04 — activates the A-1.13 Stage 1
@@ -354,6 +358,122 @@ disclosures in the A-1.5 entry below.
 ### A.3 Annex revision log
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
+
+**A-1.13.3 — second continuation of the A-1.13.1 Stage 1 activation at a new evaluation commit (2026-12-06).**
+Additive continuation entry for #1770/#1605. It is not a result and adds no A.2 row; every
+prior entry, row and table header, including A-1.13, A-1.13.1 and A-1.13.2, stays
+byte-identical. It records the prerequisites of the maintainer-delegated
+[2026-12-05 continuation decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7450405947):
+a preserved stopped attempt, a reviewed and merged sandbox name-resolution fix, a fresh
+complete 20-cell null preflight, a no-model DNS-only check that `api.anthropic.com` resolves
+inside a generated arm profile, and this new append-only entry with the new execution pins.
+Continuation is not a measurement: no valid live trial has run.
+
+**Registration.** `bench/phase0-agent-native/registrations/eval-0.30.json` now has whole-file
+SHA-256 **`881e4a03283dbe7d76ff6ee516ce47784e32f985f71b7d8977d9bc68c11ecf93`**
+(UTF-8 bytes including the final newline). It replaces
+`8f919e8175b9b7a35e025d639152d0aea30c62c15236ea53db7b83f1fa1ea233` from A-1.13.2. It names
+this entry as governing, adds `decision.continuedAgainBy` (leaving `decision.continuedBy`
+unchanged), moves `executionPins.evaluationCommit` and the null-preflight location, renames
+the live and report epoch to `eval-030-stage1-c2`, and forbids any other live epoch or a retry
+of either stopped attempt. `inForce`, `thresholdsInForce`, the activation flags, design, arms,
+pairs, counts, thresholds, item 5 to 11 rules, the item-9 rubric and contract, the
+subscription policy and the cost controls are unchanged. This entry governs if the copy
+differs.
+
+**Stopped attempt.** The 2026-12-05 live epoch `eval-030-stage1-c1` at `0da6be1c3` launched at
+2026-12-06T02:48:13Z and stopped on its first slot (A / `N1-003-csv-row` / run 1). Its
+`system/init` event named `claude-opus-5-5` with `apiKeySource` `none`. The isolated client
+then failed with `API Error: Can't reach the API server … (ENOTFOUND)` after 10 internal
+`api_retry` events and no model reply. The billing guard stopped the study with
+`client-error-pauses-study` and exit code 4. The result reports 0 input and 0 output tokens,
+`total_cost_usd` 0 and empty `modelUsage`. The epoch has 0 of 200 valid trials and no harness
+retry. It is preserved outside the repository (not committed) and is not evidence. Diagnosis
+without model calls reproduced the failure under the recorded Seatbelt profile: inside it,
+`getaddrinfo` failed even for `localhost`, while the host's DNS and HTTPS were healthy. Adding
+one rule, `file-read-metadata` on the `/var` root link, restored resolution; the system
+resolver is reached through `/var/run`. `eval-030-stage1-c2` replaces both stopped attempts:
+the continuation runs only the original 200 valid trials and is not an additional epoch.
+
+**Merged prerequisites** (ancestors of the new evaluation commit, in addition to every
+A-1.13.1 and A-1.13.2 prerequisite and the A-1.13.2 activation #1934
+`634ee4011b1b625517196a1a05a22d590278296d`):
+
+| Prerequisite | Merge commit |
+|---|---|
+| Sandboxed name resolution: root-link metadata and a canary check | #1935 `7188c2c4e66003ff31a78d544026cd188552bc09` |
+
+#1935 adds `file-read-metadata` for the `/etc`, `/tmp` and `/var` root links to the profile's
+ancestor metadata rule. It also grants literal reads of the resolved paths of the already
+readable system files (on this host, `/private/var/run/resolv.conf` and the time-zone file that
+`/private/etc/localtime` points to). It adds no write or network grant
+and no read of any new directory tree. Every canary now also runs a `name-resolution` check
+(`getaddrinfo('localhost')`), so a sandbox that cannot resolve names fails the canary before
+any agent starts. Its test checks the new rules and the check. Between `0da6be1c3` and
+`7188c2c4e` the only harness code change is in `arm-isolation.py`; the rest is its README note
+and test, #1934's activation records, #1917's toolchain and sweep record, and #1913's outreach
+decision. No reporter, observer, primer, compiler or registered pair file changed.
+
+**Execution pins** (the JSON's `executionPins`). Evaluation commit
+`7188c2c4e66003ff31a78d544026cd188552bc09`; its Release `calor.dll` SHA-256 is unchanged at
+`6724624cd0a07e0ac108e5aeb3849abd4f9d6bec4e0dd07406b7a7c7d121580e`. Unchanged from A-1.13.1
+and A-1.13.2: arm A `v0.29.0` at `d82f3ae95175ecd09581c6922701706be72b0ca9` with `calor.dll`
+`4ad35bd1ba0bbd45e1fe554b7d5c7de058d53f19679a933d03dcb667258c70a6`; agent client
+`2.1.326 (Claude Code)`; model `claude-opus-5-5`; .NET SDK `10.0.404`; primers
+`3fc0f52017c6f8c9391fb9cd42e1544b62ccedabf5f7caef6143b95cac15d759` (A),
+`3676802f38b9972e493d381e36fe146fbf54504c82c5a1652974083d8bc0de48` (B′) and
+`e24d1fef627937dab5343cfc21b9ab65d157868fb38c317c8d09d0db92474d7e` (B); `eval_habit.py`
+`50826306efe063880b10a6e9144fe34c08a4e78c70c1ea3d19db2a78a59185f7`, `eval-report.py`
+`b4bb533e3f70ec837779453604e0d098a37a87e505245da646878d2c59f9503b`, `eval_reference.py`
+`d44e50a71a1672b576b085421317851d2ac110df77ee8aa03d1c7139f69c11d2` and
+`observer-diagnostics.py` `4acf98c49dcdf1fb54f6ca737cee4353270b2b9c698f7dc1e56a2f4860fbc23e`.
+The live command runs from a clean checkout of the new evaluation commit in the README's
+Stage-1 SDK environment, as A-1.13.1 describes, with default Seatbelt isolation and raw edits:
+`CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh --epoch
+eval-030-stage1-c2 --arm-list <A, B-prime, B, csharp> --runs 10 --stage1-cost-guards --pairs
+"N1-003 W3-003 W1-002 W2-003 W2-004" --oauth-token-file <0600 file>`. The report command is
+`python3 bench/phase0-agent-native/eval-report.py
+bench/phase0-agent-native/epochs/eval-030-stage1-c2 --thresholds
+bench/phase0-agent-native/registrations/eval-0.30.json --habit-compiler <evaluation
+calor.dll>`, with the pinned dll as before.
+
+**Null preflight.** `bench/phase0-agent-native/epochs/eval-030-stage1-c2-null/` holds
+`pins.json` (SHA-256 `c05fee2d6caf712b72c94a5d5510dedc70a05e1b04602ab8a138dbea957dbad7`) and
+`rollup.json` (`e3e20246a82f4479bd299f35ff1b0963ed4277e1161891ba74bd94e60d97475e`, byte-identical
+to the A-1.13.1 and A-1.13.2 rollups). The epoch started 2026-12-06T03:31:55Z at the new
+evaluation commit with `--null-agent` and `CLAUDE_MODEL=claude-opus-5-5`; `pins.json` records
+`compilerCommit` `7188c2c4e…`, `modelPin` `claude-opus-5-5`, `agentVersion`
+`2.1.326 (Claude Code)` and `sdkVersion` `10.0.404`. All 20 cells (4 arms × 5 pairs) had
+`taskSuccess: true`, Seatbelt mode, `sdkVersion` `10.0.404`, passing executed canaries (9
+checks each, including `name-resolution`), no outside attempts, no path-scrub hits,
+`deniedAttempts` 0 and no invalid reason. The 3,040 Seatbelt denial records (152 per cell,
+none on the `/etc`, `/tmp` or `/var` root links) come from the canary's deliberate
+forbidden-read probes and operating-system reads by harness tools, not from agent attempts.
+Every arm has success rate 1, mean escaped 0 and censored fraction 0. Recorded `compilerHash`
+is unchanged: A `008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d`; B′ and B
+`69c7c17fae14b1e4b837a5c82d3504590042f6e2e7b1a1bc0e0216a3b2ef0575`. Staged products record
+commit `d82f3ae95` for A and `7188c2c4e` for the others. The sanitized `pins.json` equals the
+A-1.13.2 one except `compilerCommit` and `startedAt`. The earlier directories
+`epochs/eval-030-stage1-null/` and `epochs/eval-030-stage1-c1-null/` stay unchanged. Before
+the live launch, a pre-check with no model call confirmed client admission at `7188c2c4e`.
+Inside the Seatbelt profile that `arm-isolation.py prepare` generated for that admission, a
+DNS-only `getaddrinfo` probe (no connection or HTTP request) resolved `localhost` to
+`127.0.0.1`/`::1` and `api.anthropic.com` to `160.79.104.10`/`2607:6bc0::10`. This meets
+condition 3 of the continuation decision. The preflight differs from the live
+command only as A-1.13.1 describes. It is a harness check, not evidence of agent performance.
+
+**Disclosures.** (1) The maintainer delegated the remaining 0.31 decisions and approvals to
+the AI agent; the review of this entry is by separate AI review agents, and no human review is
+claimed. (2) The Max subscription and paid-usage-credits OFF remain maintainer attestations
+recorded per run, not machine-verified billing facts. (3) `run-epoch.sh` still records but does
+not enforce the agent client version; a different recorded `agentVersion` invalidates the
+epoch. (4) This entry's commit changes documentation, the registration, the new preflight
+records and the regenerated `ppe1-turn-attribution.json` (which lists the new directory as
+skipped; its analyzed epochs are unchanged) only. No harness, reporter or compiler code
+changes, so the evaluation commit stays `7188c2c4e`. A later change to the registration needs
+a new dated entry. (5) The continuation keeps every A-1.13 cost stop and pause, and the
+decision's limits: no API billing, usage credits, Stage 2, fallback, extra model call or
+additional epoch.
 
 **A-1.13.2 — continuation of the A-1.13.1 Stage 1 activation at a new evaluation commit (2026-12-05).**
 Additive continuation entry for #1770/#1605. It is not a result and adds no A.2 row; every
