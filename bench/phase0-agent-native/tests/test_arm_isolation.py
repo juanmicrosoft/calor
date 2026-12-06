@@ -237,6 +237,7 @@ class CanaryTests(unittest.TestCase):
             isolation.prepare(ws, out, product, [root / "checkout"])
             record = isolation.canary(out, hidden, product)
             self.assertTrue(record["ok"], record)
+            self.assertIn({"name": "name-resolution", "ok": True}, record["checks"])
             with patch.object(isolation, "sandbox_command", return_value=[]):
                 with self.assertRaisesRegex(ValueError, "canary failed"):
                     isolation.canary(out, hidden, product)
@@ -276,6 +277,28 @@ class CanaryTests(unittest.TestCase):
                 isolation.canary(out, hidden, product)
             self.assertIn(f"sandbox SDK {actual_sdk} does not match the admitted SDK 0.0.000", str(refused.exception))
             self.assertIn("TMPDIR", str(refused.exception))
+
+    def test_name_resolution_requires_root_link_metadata(self):
+        with tempfile.TemporaryDirectory(prefix="p0-canary-dns-") as tmp:
+            root = Path(tmp).resolve()
+            ws, product, out = root / "workspace", root / "product", root / "output"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            (product / "Sdk").mkdir(parents=True)
+            out.mkdir()
+            (ws / "spec.md").write_text("ordinary synthetic task")
+            (product / "Sdk/Sdk.targets").write_text("<Project />")
+            env = isolation.clean_environment(ws, ws / ".shim")
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            with patch.object(isolation, "ROOT_LINKS", ()):
+                isolation.prepare(ws, out, product, [root / "checkout"])
+            with self.assertRaisesRegex(ValueError, "canary failed"):
+                isolation.canary(out, {}, product)
+            record = json.loads((out / "isolation-canary.json").read_text())
+            self.assertIn({"name": "name-resolution", "ok": False}, record["checks"])
+            isolation.prepare(ws, out, product, [root / "checkout"])
+            self.assertIn({"name": "name-resolution", "ok": True},
+                          isolation.canary(out, {}, product)["checks"])
 
 
 @unittest.skipUnless(HAVE_PRODUCT and shutil.which("dotnet") and shutil.which("jq"),

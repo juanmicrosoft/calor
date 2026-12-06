@@ -237,6 +237,9 @@ SYSTEM_TREES = ("/System", "/usr/lib", "/usr/share", "/usr/bin", "/usr/sbin",
 SYSTEM_FILES = ("/", "/dev/null", "/dev/urandom", "/dev/random",
                 "/private/etc/localtime", "/private/etc/hosts",
                 "/private/etc/resolv.conf", "/private/etc/services")
+# macOS root compatibility links. getaddrinfo reaches mDNSResponder through
+# /var/run, so without link metadata even "localhost" fails (ENOTFOUND).
+ROOT_LINKS = ("/etc", "/tmp", "/var")
 
 
 def supported():
@@ -300,7 +303,7 @@ def policy(context):
     rules += ["(allow file-read* (subpath %s))" % quote(p) for p in context["trees"]]
     rules += ["(allow file-read* (literal %s))" % quote(p) for p in context["files"]]
     ancestors = {str(parent) for p in context["trees"] + context["files"]
-                 for parent in Path(p).parents}
+                 for parent in Path(p).parents} | set(ROOT_LINKS)
     rules += ["(allow file-read-metadata (literal %s))" % quote(p) for p in sorted(ancestors)]
     # Explicit denies take precedence even if an installation/cache overlaps them.
     rules += ["(deny file-read* (subpath %s) (with message %s))" % (quote(p), quote(tag))
@@ -318,7 +321,7 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
         raise ValueError("workspace and hidden output must not overlap")
     trees, files = runtime_paths()
     trees = list(trees) + list(SYSTEM_TREES) + [str(ws)]
-    files = list(files) + list(SYSTEM_FILES)
+    files = list(files) + list(SYSTEM_FILES) + [str(Path(p).resolve()) for p in SYSTEM_FILES]
     if product:
         trees.append(str(Path(product).resolve()))
     env_path = out / "agent-environment.json"
@@ -664,6 +667,10 @@ def canary(output, forbidden_files, product):
         "  readable=False; denied=e.errno in (errno.EACCES,errno.EPERM)\n"
         " checks.append(dict(name=name,expectedReadable=expected,readable=readable,"
         "ok=(readable if expected else denied)))\n"
+        "import socket\n"
+        "try: socket.getaddrinfo('localhost',None); resolved=True\n"
+        "except OSError: resolved=False\n"
+        "checks.append(dict(name='name-resolution',ok=resolved))\n"
         "print(json.dumps(checks))\n")
     env = json.loads((out / "agent-environment.json").read_text())
     result = subprocess.run(

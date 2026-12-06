@@ -121,8 +121,11 @@ The read allow-list contains the workspace, staged product, selected .NET
 installation, NuGet package cache, Python/tool executable and native-library
 dependencies, and OS runtime directories. Literal ancestor metadata and the
 root directory are readable for dynamic-loader traversal, but ancestor contents
-are not recursively granted. Checkouts, the hidden output directory and global
-`.dotnet/tools` are explicitly denied. Other home contents are denied by default.
+are not recursively granted. The macOS root links `/etc`, `/tmp` and `/var` have
+link metadata only, and listed system files also grant their resolved targets:
+`getaddrinfo` reaches the system resolver through `/var/run`, so without that
+metadata even `localhost` fails (`ENOTFOUND`). Checkouts, the hidden output
+directory and global `.dotnet/tools` are explicitly denied. Other home contents are denied by default.
 Client installation access is limited to the resolved executable; script clients
 can use the allowed Python/Node runtimes. `--agent-config-dir <directory>` permits
 a **dedicated** client configuration/credential directory and sets
@@ -139,7 +142,8 @@ staged targets and fail to read existing files in `reference/`, the active-synta
 mirror, an archived epoch, `heldout/`, and the arm checkout. A no-op wrapper fails
 this canary with exit 3. The workspace pins the SDK that `dotnet --version` actually
 selected there, so the sandbox need not read an external `global.json`. The
-canary also confirms that SDK version inside the boundary.
+canary also confirms that SDK version inside the boundary, and that `localhost`
+resolves there; it makes no network request.
 
 Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
 `outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
