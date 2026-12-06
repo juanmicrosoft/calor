@@ -47,7 +47,7 @@ internal static partial class CaseExecutor
             record["crash"] = ex.InnerException?.ToString() ?? ex.ToString();
             return record;
         }
-        record["o2"] = Replay(c, template, o1, S(forced["emitted"]), Path.Combine(host.Directory, "Calor.Runtime.dll"), claimSite, obligationKind);
+        record["o2"] = Replay(c, template, o1, elided, forced, Path.Combine(host.Directory, "Calor.Runtime.dll"), claimSite, obligationKind);
         Adjudicate(record, c, row, template, o1, elided, forced);
         return record;
     }
@@ -241,8 +241,23 @@ internal static partial class CaseExecutor
     }
 
     // R1-O2 from a forced emission (live or retained) and the baseline's own Calor.Runtime.dll.
-    internal static JsonObject Replay(SweepCaseGenerator.Case c, JsonNode template, IndependentOracle.Verdict o1, string emitted, string runtimeDll, string claimSite, string? obligationKind)
+    internal static JsonObject Replay(SweepCaseGenerator.Case c, JsonNode template, IndependentOracle.Verdict o1, JsonObject elided, JsonObject forced, string runtimeDll, string claimSite, string? obligationKind)
     {
+        var emitted = S(forced["emitted"]);
+        var expectedRejection = template["compileRejections"]?[c.Id];
+        if (expectedRejection != null || emitted.Length > 0
+            && (elided["hasErrors"]!.GetValue<bool>() || forced["hasErrors"]!.GetValue<bool>()))
+        {
+            var rejection = CompileRejectionPolicy.Check(expectedRejection,
+                elided, Str(Claim(elided, claimSite, obligationKind, c.CalorSource)["token"]),
+                forced, Str(Claim(forced, claimSite, obligationKind, c.CalorSource)["token"]));
+            return new JsonObject
+            {
+                ["status"] = rejection["matched"]!.GetValue<bool>()
+                    ? "not-run-compile-rejected" : "compile-rejection-mismatch",
+                ["compileRejection"] = rejection,
+            };
+        }
         if (claimSite is "implication" or "precondition") return new JsonObject { ["status"] = "not-applicable" };
         if (o1.Kind == "oracle-invalid") return new JsonObject { ["status"] = "not-run-oracle-invalid" };
         if (emitted.Length == 0) return new JsonObject { ["status"] = "not-run-no-emission" };

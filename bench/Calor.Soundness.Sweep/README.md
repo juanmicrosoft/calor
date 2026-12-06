@@ -39,6 +39,8 @@ The full report is in `<out>/results/`:
 
 - **An invalid run.** A nonzero `run` or `report` exit, `invalid-run.jsonl`, or a run that is
   not `pinned`.
+- **An invalid case or replay.** A `harness-invalid` or crashed case, an unexpected compiler
+  rejection, or emitted C# that fails to compile. Retried and late observations count too.
 - **A failed control.** The 13 oracle controls, solver availability, the mutation pairs, or a
   CTRL-RETRO-845 or CTRL-RETRO-FIXED token that differs from its registered expected outcome.
 - **Any finding.** A false proof, stale-cache proof, spurious refutation, missing demotion, and
@@ -60,6 +62,16 @@ involve a timeout; check the runner's speed before suspecting the compiler.
 CTRL-RETRO-845 checks the #845 fix (PR #961). With every slot on `main`, the control cannot
 show the pre-fix bug, so rows NUM-LITERAL-TYPED and NUM-ARITH-ADD stay INCOMPLETE. That is
 expected. The gate still requires each of the 6 control cases to give its post-fix outcome.
+
+### Negative compilation inputs
+
+Nine cases deliberately contain numeric expressions that C# rejects: mixed `ulong`/signed
+operators, unsigned negation, or checked constant overflow. Their templates register each
+case ID, the exact `Calor1002`/Roslyn error, and `Unsupported`. Only an exact match in both
+guard modes records O2 `not-run-compile-rejected`; the compiler diagnostics and verification
+outcomes remain in the attempt. This measures a compilation refusal, not an executable guard.
+Missing or additional errors, a different token, or an unregistered emitted-code rejection
+blocks the gate and freeze. A proof remains subject to O1 even when compilation fails.
 
 ## When the scheduled sweep fails
 

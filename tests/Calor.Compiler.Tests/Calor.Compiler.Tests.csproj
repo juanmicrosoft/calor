@@ -4,6 +4,7 @@
     <Compile Include="..\Shared\BindingReceivingCases.cs" Link="Shared\BindingReceivingCases.cs" />
     <Compile Include="..\Shared\PreservedSourceNullableFixture.cs" Link="Shared\PreservedSourceNullableFixture.cs" />
     <Compile Include="..\Shared\RawFrameAssertions.cs" Link="Shared\RawFrameAssertions.cs" />
+    <Compile Include="..\..\bench\Calor.Soundness.Sweep\CompileRejectionPolicy.cs" Link="SoundnessRegistration\CompileRejectionPolicy.cs" />
     <!-- CLI-heavy coverage runs once in Tasks.Tests; retain source paths for fixture provenance. -->
     <Compile Remove="Binding\BindingRoutingCliTests.cs;InteropScope\W1GuideTranscriptTests.cs" />
   </ItemGroup>

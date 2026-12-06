@@ -333,7 +333,7 @@ internal static partial class Program
                     {
                         if (Hashing.Sha256File(Path.Combine(opts[b.ToLowerInvariant()], "Calor.Runtime.dll")) != S(JsonNode.Parse(File.ReadAllText(Path.Combine(outRoot, b, "pins.json")))!["calorRuntimeDllSha256"])) return Fail("INVALID: runtime differs from pins", 4);
                         record["runtimeO2"] ??= record["o2"]?.DeepClone();
-                        record["o2"] = CaseExecutor.Replay(c, t, o1, S(forced["emitted"]), Path.Combine(opts[b.ToLowerInvariant()], "Calor.Runtime.dll"), S(t["claimSite"]), t["obligationKind"]?.GetValue<string>());
+                        record["o2"] = CaseExecutor.Replay(c, t, o1, elided, forced, Path.Combine(opts[b.ToLowerInvariant()], "Calor.Runtime.dll"), S(t["claimSite"]), t["obligationKind"]?.GetValue<string>());
                         record["o2ReplayedBy"] = opts["harness"];
                     }
                     CaseExecutor.Adjudicate(record, c, rows[c.RowId], t, o1, elided, forced);
