@@ -4440,7 +4440,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "dff42dedeae69ffba3cc403e2d8b12185f1de967ff74e77d3e7d9d55e9911fab",
+      "calorSha256": "6317ac9e11c661522784d915bb5440c96459defc08a138cb1427fdfd0f91ef58",
       "primeSha256": null,
       "oracleSha256": "b48236f2068174268a9a2b17ad9a0496e86912b186be8d026f4a7a96e13d19aa"
     },
@@ -4450,7 +4450,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "94cec57b156bb2f3c3f43d45ebf8d75234c0ef3da2d37cdc5c11e8a058cf0914",
+      "calorSha256": "377b37d72f1d1c6750b8172a576deecb09ac888cd671254ab967606bb8207d88",
       "primeSha256": null,
       "oracleSha256": "5f921549ee00d35411e0e19a7fb28c4d6814e8a6498ff51eca5d08abccf5001a"
     },
@@ -4460,7 +4460,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "7db222958759a3d88999021150d6c2614a1e754613d0c8647fce74a8785eb614",
+      "calorSha256": "5a64d659707db4d44943ba0a1bce93f9872a6ea8a69a2037ba51ca68c9b43ed4",
       "primeSha256": null,
       "oracleSha256": "3f8d6f97ccc88478ced75588775c1147c36f7a2840e5a6fd0eca74cb046f3cf7"
     },
@@ -4470,7 +4470,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "a6df0d181699684c814239058d718887f547f681d34a858dc05239c5ae464170",
+      "calorSha256": "0551d82d5991a7b515a1615d6b3d939530d0dc08131e2db23d4012a920e6e287",
       "primeSha256": null,
       "oracleSha256": "09c9220a0be07888623fe5836e27c06ea61416abcb66540657733b437305fcae"
     },
@@ -4480,7 +4480,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "5747d7c34feeb1466a41ce8d1cdf5a7c6a99e37764c7b315ace36ae77a27e160",
+      "calorSha256": "52f36f42497baec34b5b402b752415708f718de2fdc25ee75e3fc559af3549b8",
       "primeSha256": null,
       "oracleSha256": "752ff74c6e93b991c563d9ca746f615dff27c46e1f2bf79570f2fef8d1255ad5"
     },
@@ -4490,7 +4490,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "dff42dedeae69ffba3cc403e2d8b12185f1de967ff74e77d3e7d9d55e9911fab",
+      "calorSha256": "6317ac9e11c661522784d915bb5440c96459defc08a138cb1427fdfd0f91ef58",
       "primeSha256": null,
       "oracleSha256": "303a25ff7b013ca73d9a880f82e4d6e655f7ed60f3bd273268a512aa5b3fac14"
     },
@@ -4500,7 +4500,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "ec09c663c82a2f2239cf2599911c32241595a6c4015068feeab01dd9adbdfa57",
+      "calorSha256": "1997a5b72e175bdf92b92990cc625e20f07c20ecf208eab5f44aaaad39a14b84",
       "primeSha256": null,
       "oracleSha256": "05ca02296c9e2b1e9479a03078dfdd8a47c5ed462af1fc65bfff785add9ad932"
     },
@@ -4510,7 +4510,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "f777f638a5a45ddb7c3589fea2fda95ad5e05597b2f3e7a5969e53ce1739d623",
+      "calorSha256": "ba950acc5ed2d284e8519e3997db1babdc58f88a1164372ff4e09c880d5c13ed",
       "primeSha256": null,
       "oracleSha256": "40dd90070b1bb40f1786fd9724d6f680c2c3cbf4cc98c908485a92b8b9603ac6"
     },
@@ -4520,7 +4520,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "8982706823d90fbabacb211ac3fedabc050dd68390ec76a00bfe5222efd25761",
+      "calorSha256": "7b1c232b054e58db0ca934eeb9ce8f5c2763206afcedaac7b0eeedb59a288665",
       "primeSha256": null,
       "oracleSha256": "94db2c4a20dabdc23022ac9940c2171fce65de95818ef2bf8cc71fe6095f1cb5"
     },
@@ -4530,7 +4530,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "c2d5e476c9fdb3fe997506b53b347af585b075ebde452c0dde86daf426e02f69",
+      "calorSha256": "d1c0f81d8d81eacaee1790be3cf0b8a7dc99ceb9b7ba36d454ad2ce644196a57",
       "primeSha256": null,
       "oracleSha256": "1d00e806fa51729e5dd3a26cd7ea8017d361f134f818cd1617bcf8293b2ff5ce"
     },
@@ -4540,7 +4540,7 @@
       "template": "T-STR-PRED",
       "claim": "forall",
       "exhaustive": false,
-      "calorSha256": "32509a0b57b0258c1a34019081f4e07a4f20f8d0593b04b67afc741af9ca39a5",
+      "calorSha256": "bbef9026aa62b54f60f8c62aea37be4e5f746d8ea51a6584b918d436774519f7",
       "primeSha256": null,
       "oracleSha256": "fe6008111b43e0c89395b8a17df18eadceeca4e41ea79bb0e19cdca7c142f716"
     },

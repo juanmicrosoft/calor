@@ -3735,7 +3735,7 @@
         "  func Probe public (string:s) → string",
         "    !",
         "    => {POST}",
-        "    return s + \"{lit}\""
+        "    return string.Concat(s, \"{lit}\")"
       ],
       "oracle": {
         "domain": [
