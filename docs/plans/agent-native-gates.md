@@ -456,7 +456,7 @@ commit `d82f3ae95` for A and `7188c2c4e` for the others. The sanitized `pins.jso
 A-1.13.2 one except `compilerCommit` and `startedAt`. The earlier directories
 `epochs/eval-030-stage1-null/` and `epochs/eval-030-stage1-c1-null/` stay unchanged. Before
 the live launch, a pre-check with no model call confirmed client admission at `7188c2c4e`.
-Inside the Seatbelt profile that `arm-isolation.py admit` generated for that admission, a
+Inside the Seatbelt profile that `arm-isolation.py prepare` generated for that admission, a
 DNS-only `getaddrinfo` probe (no connection or HTTP request) resolved `localhost` to
 `127.0.0.1`/`::1` and `api.anthropic.com` to `160.79.104.10`/`2607:6bc0::10`. This meets
 condition 3 of the continuation decision. The preflight differs from the live
