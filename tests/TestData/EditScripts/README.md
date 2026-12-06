@@ -1,5 +1,9 @@
 # Edit-script corpus (F-3)
 
+The registered pre-0.30 `.calr` states are `retained-original`. Keep them
+byte-identical; they are not syntax examples. Current copies are under
+`tests/TestData/ActiveSyntax/tests/TestData/EditScripts/`.
+
 The registered denominator for the **full-vs-incremental identity gate**
 (roadmap-v0.13-v0.15 §2.5 gate 2, unconditional diagnostics leg).
 

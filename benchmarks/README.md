@@ -1,5 +1,9 @@
 # Bug-detection subjects
 
+The seven pre-0.30 `.calr` subjects are `retained-original`. Keep them
+byte-identical; they are not syntax examples. Current copies are under
+`tests/TestData/ActiveSyntax/benchmarks/`.
+
 These seven subjects contain 25 deliberately vulnerable cases and 25 safe controls.
 They are analysis inputs, not programs to execute against real services: security
 cases include shell execution, file writes, and SQL sinks. SQL runtime regression
