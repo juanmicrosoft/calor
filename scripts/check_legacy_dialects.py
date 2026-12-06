@@ -9,7 +9,7 @@ import sys
 
 
 REGISTRY = Path("tests/TestData/ActiveSyntax/inputs.json")
-CLASSES = {"frozen-evidence", "retained-original", "legacy-arm-input", "pending-1648"}
+CLASSES = {"frozen-evidence", "retained-original", "legacy-arm-input"}
 
 
 def has_retired_marker(text: str) -> bool:

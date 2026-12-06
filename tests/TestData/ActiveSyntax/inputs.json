@@ -926,8 +926,8 @@
     },
     {
       "dialect": "pre-0.30",
-      "class": "pending-1648",
-      "reason": "The research disposition in #1648 owns the final class of the six frozen pair directories.",
+      "class": "frozen-evidence",
+      "reason": "Historical PP-W fixtures with blob-pinned starters; preserve byte-identical (#1648 disposition, item 3).",
       "paths": [
         "bench/phase0-agent-native/pairs/W-001-middleware-stage/seeded/clean-a/A3-middleware.calr",
         "bench/phase0-agent-native/pairs/W-001-middleware-stage/seeded/clean-b/A3-middleware.calr",

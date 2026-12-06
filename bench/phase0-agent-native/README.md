@@ -36,7 +36,7 @@ they are **not syntax examples**. Where a copy exists, its path is
 | `bench/…/epochs/`: `w-rows-dry-001` (36), `w-rows-dry-002` (18) | 54 | no | `frozen-evidence` |
 | `bench/…/latency/` | 106 | yes | `retained-original` |
 | `bench/…/pairs/`: 25 two-arm pairs | 50 | yes | `legacy-arm-input` |
-| `bench/…/pairs/W-00*`: six PP-W-rows pairs | 52 | no | `pending-1648` |
+| `bench/…/pairs/W-00*`: six PP-W-rows pairs | 52 | no | `frozen-evidence` |
 | `bench/…/fixtures/d-s1.5/` | 24 | yes | `retained-original` |
 | `bench/…/templates/calor-arm/permissive-canary.calr` | 1 | no | `legacy-arm-input` |
 | `tests/TestData/Benchmarks/` | 226 | yes | `retained-original` |
@@ -49,7 +49,8 @@ Inventory on `d40e88b82`: 853 of 1,823 tracked `.calr` files contain retired mar
 746 have a registered copy and 107 do not. `originalPaths` also contains 21
 marker-free originals (11 samples and 10 self-tests); they are not historical
 syntax merely because they have copies. The check does not scan `.calr.inc`.
-The 52 `pending-1648` inputs keep that class until #1648 records their disposition.
+The 52 `W-00*` inputs are `frozen-evidence`, as recorded by
+[the PP-W-rows disposition, item 3](../../docs/plans/0.31-ppw-rows-disposition.md#3-the-52-legacy-pair-fixtures).
 
 Run `python3 scripts/check_legacy_dialects.py` from the repository root.
 `legacyDialects[].originalPrefix` selects only paths explicitly named in
