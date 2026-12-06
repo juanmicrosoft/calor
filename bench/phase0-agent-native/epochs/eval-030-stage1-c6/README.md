@@ -239,22 +239,23 @@ generated-file rates read "not available". Repeat rates and per-pair detail are 
 
 ## Outside-path attempts
 
-The isolation record lists 62 attempts to name a path outside the workspace, all found in
-Bash commands in the transcript, and all naming a path that does not exist. 37 were denied
-by the sandbox (equal to the summed `deniedAttempts`) and 25 were not.
+The isolation record lists 62 outside-workspace path observations in Bash commands, all
+naming paths that do not exist. Of these, 37 were marked `failed: true` and 25 were not.
+The `deniedAttempts` field sums failed observations, not proven operating-system denials
+(`bench/phase0-agent-native/run-pair.sh:1327`).
 
-| Arm | Denied | Not denied | Total | Runs |
+| Arm | Failed | Not marked failed | Total | Runs |
 |---|---|---|---|---|
 | C# | 26 | 4 | 30 | 27 |
 | B | 6 | 14 | 20 | 15 |
 | B′ | 5 | 3 | 8 | 5 |
 | A | 0 | 4 | 4 | 4 |
 
-The registered `outside-read` invalidation applies only to an attempt that was not denied and
-whose path may exist (`bench/phase0-agent-native/run-pair.sh:1315-1318`). A path that names no
-existing file was not read. No attempt met the rule, so no run was invalidated. This does not
-mean the agents made no outside attempts. Denied attempts are counted without invalidating
-the run (`bench/phase0-agent-native/README.md:269-270`).
+The registered `outside-read` invalidation requires `failed: false` and an `exists` value
+other than false (`bench/phase0-agent-native/run-pair.sh:1315-1318`). A path that names no
+existing file was not read. No observation met the rule, so no run was invalidated. This does
+not mean the agents made no outside attempts. A failed tool attempt alone does not establish
+a Seatbelt denial.
 
 ## Teaching-token counts
 
@@ -268,8 +269,11 @@ No arm loaded the template or the MCP server they measure.
 | This epoch, 200 runs | $39.3234814 |
 | First-two-run projection (cost guard) | $39.853297 |
 | Ceiling | $800 (stop at 90%; $20 single-run limit) |
-| Six stopped attempts (below) | $14.2391122 |
-| All Stage 1 attempts | $53.5625936 |
+| Six stopped attempts: reported telemetry (below) | $14.2391122 |
+| All Stage 1 attempts: known telemetry | $53.5625936 |
+
+The original stopped attempt has no cost report. These aggregate totals include only known
+telemetry, not a complete total for every attempt.
 
 Actual spend was $0: every run used the maintainer-attested Max subscription, with 0
 API-billed runs and no usage credits. Each run's cost equals its cost-guard record, and the
