@@ -4,21 +4,31 @@
   "issue": "https://github.com/juanmicrosoft/calor/issues/1770",
   "governingEntry": {
     "document": "docs/plans/agent-native-gates.md",
-    "entry": "A-1.13.1",
+    "entry": "A-1.13.2",
     "designEntry": "A-1.13",
+    "activationEntry": "A-1.13.1",
     "status": "active",
-    "rule": "The additive A-1.13 entry registered the design, including arm A. The additive A-1.13.1 entry activates it and governs with the SHA-256 of this entire file. Existing annex entries and rows, including A-1.13, remain immutable. Later changes require a new annex entry and an updated file hash."
+    "rule": "The additive A-1.13 entry registered the design, including arm A. The additive A-1.13.1 entry activated it. The additive A-1.13.2 entry continues that activation at a new evaluation commit after the stopped 2026-12-04 attempt and governs with the SHA-256 of this entire file. Existing annex entries and rows, including A-1.13 and A-1.13.1, remain immutable. Later changes require a new annex entry and an updated file hash."
   },
   "decision": {
     "selectedOption": "B",
     "selectedOptionName": "Stage 1 only, subscription quota only",
     "date": "2026-12-03",
     "status": "active",
-    "statusLine": "Active: 2026-12-04 (A-1.13.1) — Stage 1 only; subscription quota only; registered 2026-12-03 (A-1.13)",
+    "statusLine": "Active: continued 2026-12-05 (A-1.13.2) at evaluation commit 0da6be1c3; activated 2026-12-04 (A-1.13.1) — Stage 1 only; subscription quota only; registered 2026-12-03 (A-1.13)",
     "activatedBy": {
       "entry": "A-1.13.1",
       "date": "2026-12-04",
       "previousRegistrationSha256": "879a2bd44622378425ce8b247fa1bc2640f05463f9d6c2f4e86e2c530914e036"
+    },
+    "continuedBy": {
+      "entry": "A-1.13.2",
+      "date": "2026-12-05",
+      "previousRegistrationSha256": "a96befff42225389c5e7ce2d26adb9452d3d86915262afc70cf5b5af02706eb0",
+      "decision": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7449159831",
+      "stoppedAttempt": "The 2026-12-04 epoch eval-030-stage1 stopped on its first slot before a billable system/init event (client EPERM creating /tmp/claude-501). It recorded 0 of 200 valid trials, no transcript events and no automatic retry. It is preserved outside the repository and is not evidence.",
+      "liveEpoch": "eval-030-stage1-c1",
+      "scope": "The continuation replaces the stopped attempt; it runs only the original 200 valid Stage-1 trials and is not an additional epoch."
     },
     "maintainerSignature": {
       "by": "juanmicrosoft",
@@ -45,7 +55,8 @@
       "end-to-end leg",
       "the #1645 re-run or an additional epoch",
       "a live run before the maintainer records the Max-subscription and paid-usage-credits-OFF attestations required by A-1.13.1",
-      "a live run whose client, compiler, primer or isolation pins differ from A-1.13.1",
+      "a live run whose client, compiler, primer or isolation pins differ from A-1.13.2",
+      "a live epoch other than eval-030-stage1-c1, or any retry of the stopped eval-030-stage1 attempt",
       "cancellation",
       "adopter fallback",
       "merge or auto-merge"
@@ -53,7 +64,7 @@
     "implementationCondition": "No execution or evidence before the revised A-1.13 design, this registration and hash, spend record, exact execution pins, successful null preflight and mandatory harness/telemetry changes are merged. The #1901 roadmap must reflect B. Missing or unverifiable prerequisites fail closed. A-1.13.1 records each prerequisite and activates inForce and thresholdsInForce; runtime checks (subscription admission, exact model, isolation, canaries, compiler hashes and cost guards) still fail closed during the run.",
     "spendRecord": "docs/plans/0.31-evaluation-spend-authorisation.md",
     "planOfRecord": "docs/plans/roadmap-0.31-0.39.md",
-    "planOfRecordStatus": "Proposed in open draft PR #1901 (head 4a0e6e79ae64ce1226eab6ddda2c19913d67a1df), whose roadmap text records the 2026-12-03 option-B selection. It is not merged: it awaits maintainer decisions unrelated to this evaluation. Main's existing roadmap bundle is docs/plans/roadmap-0.31-0.39/.",
+    "planOfRecordStatus": "Merged in #1901 (a2c9df882d9e4ddc22a08edcbb1020ffe3d31fe7); its roadmap text records the 2026-12-03 option-B selection. Recorded by A-1.13.2; A-1.13.1 described the earlier unmerged draft.",
     "writtenBeforeAnyPaidRun": true
   },
   "decisionHistory": [
@@ -198,16 +209,18 @@
       "coverage": "every registered arm and pair (20 cells), same options and Seatbelt isolation",
       "agent": "--null-agent",
       "requiredTaskSuccess": true,
-      "resultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-null",
+      "resultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-c1-null",
+      "previousResultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-null (A-1.13.1, at 68c347c9f; retained unchanged)",
       "mustBeRecordedBeforeLiveRun": true,
-      "observed": "20 of 20 cells taskSuccess under Seatbelt with sdkVersion 10.0.404, passing canaries, no outside attempts and deniedAttempts 0 (Seatbelt denial records are canary probes and harness OS reads, not agent attempts); every arm successRate 1, meanEscaped 0, censoredFraction 0; startedAt 2026-12-04T10:45:27Z at evaluationCommit with modelPin claude-opus-5-5"
+      "observed": "20 of 20 cells taskSuccess under Seatbelt with sdkVersion 10.0.404, passing canaries, no outside attempts and deniedAttempts 0 (Seatbelt denial records are canary probes and harness OS reads, not agent attempts); every arm successRate 1, meanEscaped 0, censoredFraction 0; startedAt 2026-12-06T01:57:14Z at evaluationCommit with modelPin claude-opus-5-5"
     },
-    "evidenceBasis": "Each flag above is backed by a merge or check recorded in A-1.13.1. subscriptionOnlyEnforcementVerified means the merged admission route is verified with fake clients and dummy tokens; Max subscription and paid-usage-credits OFF remain maintainer attestations recorded per run, not machine-verified billing guarantees.",
-    "rule": "Require affirmative evidence for every prerequisite; missing, null or false blocks execution. A-1.13.1 records execution pins and preflight evidence; any changed registration hash requires a new append-only entry. Runtime admission, pin and guard checks still fail closed."
+    "evidenceBasis": "Each flag above is backed by a merge or check recorded in A-1.13.1 and, for the continued execution pins and null preflight, A-1.13.2. subscriptionOnlyEnforcementVerified means the merged admission route is verified with fake clients and dummy tokens; Max subscription and paid-usage-credits OFF remain maintainer attestations recorded per run, not machine-verified billing guarantees.",
+    "rule": "Require affirmative evidence for every prerequisite; missing, null or false blocks execution. A-1.13.1 recorded the original execution pins and preflight evidence; A-1.13.2 records the continued ones. Any changed registration hash requires a new append-only entry. Runtime admission, pin and guard checks still fail closed."
   },
   "executionPins": {
-    "recordedBy": "A-1.13.1",
-    "evaluationCommit": "68c347c9fd713bd86747b5322c82c898a65e764f",
+    "recordedBy": "A-1.13.2",
+    "evaluationCommit": "0da6be1c317e9f5dfb6edd3590732834651817b8",
+    "previousEvaluationCommit": "68c347c9fd713bd86747b5322c82c898a65e764f",
     "evaluationCompilerDllSha256": "6724624cd0a07e0ac108e5aeb3849abd4f9d6bec4e0dd07406b7a7c7d121580e",
     "armAProduct": {
       "commit": "d82f3ae95175ecd09581c6922701706be72b0ca9",
@@ -240,8 +253,8 @@
       "B-prime": "69c7c17fae14b1e4b837a5c82d3504590042f6e2e7b1a1bc0e0216a3b2ef0575",
       "B": "69c7c17fae14b1e4b837a5c82d3504590042f6e2e7b1a1bc0e0216a3b2ef0575"
     },
-    "liveOptions": "From a clean checkout of evaluationCommit, in the README Stage-1 SDK environment (a fresh TMPDIR outside the checkout holding a copy of global.json, plus MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false CALOR_TELEMETRY_OPTOUT=1): CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh --epoch eval-030-stage1 --arm-list <A, B-prime, B, csharp> --runs 10 --stage1-cost-guards --pairs \"N1-003 W3-003 W1-002 W2-003 W2-004\" --oauth-token-file <private 0600 token file>, under default Seatbelt isolation with raw edits.",
-    "reportCommand": "python3 bench/phase0-agent-native/eval-report.py bench/phase0-agent-native/epochs/eval-030-stage1 --thresholds bench/phase0-agent-native/registrations/eval-0.30.json --habit-compiler <evaluationCommit Release calor.dll>. The --habit-compiler dll must have SHA-256 evaluationCompilerDllSha256, which the observer records as compilerSha256 for arm B; without it, or with another dll, every var reading is unknown, never true.",
+    "liveOptions": "From a clean checkout of evaluationCommit, in the README Stage-1 SDK environment (a fresh TMPDIR outside the checkout holding a copy of global.json, plus MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false CALOR_TELEMETRY_OPTOUT=1): CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh --epoch eval-030-stage1-c1 --arm-list <A, B-prime, B, csharp> --runs 10 --stage1-cost-guards --pairs \"N1-003 W3-003 W1-002 W2-003 W2-004\" --oauth-token-file <private 0600 token file>, under default Seatbelt isolation with raw edits.",
+    "reportCommand": "python3 bench/phase0-agent-native/eval-report.py bench/phase0-agent-native/epochs/eval-030-stage1-c1 --thresholds bench/phase0-agent-native/registrations/eval-0.30.json --habit-compiler <evaluationCommit Release calor.dll>. The --habit-compiler dll must have SHA-256 evaluationCompilerDllSha256, which the observer records as compilerSha256 for arm B; without it, or with another dll, every var reading is unknown, never true.",
     "preflightDifferences": "The null preflight used --null-agent, --runs 1, no cost guards (null agent.json has no total_cost_usd) and no token. Arms, pairs, model pin, raw edits, Seatbelt isolation and evaluationCommit match the live command."
   },
   "itemsStatus": "Stage 1 items 5 to 9 apply the #1770 reading rules and are in force from A-1.13.1; items 6 to 9 are planning judgements with no measurement behind them. Item 9 readings use the reviewed classifier pinned at evaluationCommit and report unattributable events as unknown. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
