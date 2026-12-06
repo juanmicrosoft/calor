@@ -139,6 +139,7 @@ class PathScrubTests(unittest.TestCase):
             ws = root / "workspace"
             ws.mkdir()
             outside = root / "outside with spaces.txt"
+            outside.write_text("synthetic")
             context = {"workspace": str(ws), "trees": [str(ws)], "files": [],
                        "forbidden": [], "home": str(ws), "aliases": {str(root): "$FIXTURE"}}
             events = []
@@ -157,6 +158,7 @@ class PathScrubTests(unittest.TestCase):
             attempts = isolation.outside_attempts(transcript, context)
             self.assertEqual(len(attempts), 3, attempts)
             self.assertEqual([x["failed"] for x in attempts], [True, False, None])
+            self.assertTrue(all(x["exists"] for x in attempts), attempts)
             self.assertEqual({x["path"] for x in attempts}, {"$FIXTURE/outside with spaces.txt"})
             (ws / "src").mkdir()
             (ws / "src/link").symlink_to(outside)
@@ -169,6 +171,107 @@ class PathScrubTests(unittest.TestCase):
                 {"name": "Glob", "input": {"pattern": str(root / "outside/**/*.cs")}}, context)), 1)
             self.assertEqual(isolation.named_paths(
                 {"name": "Grep", "input": {"pattern": str(outside)}}, context), [])
+
+    def test_short_words_do_not_mangle_paths_and_missing_literals_are_marked(self):
+        # Stage 1 c2 (#1770): heredoc words such as `n` and `c` were deleted
+        # from every path, and a quoted sed script was read as a path.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws = root / "calor-ws"
+            (ws / "src").mkdir(parents=True)
+            context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/dev/null"],
+                       "forbidden": [], "home": str(ws), "aliases": {}}
+            command = ("cd %s/src; cat >> CsvRow.calr <<'EOF'\n  func n c (int:i) → int\n    1\n0\nEOF\n"
+                       "sed -i '' -e :a -e '/^\\n*$/{$d;N;ba' -e '}' CsvRow.calr 2>/dev/null; "
+                       "dotnet build 2>&1 | tail -15") % ws
+            tool = {"type": "tool_use", "id": "c2", "name": "Bash", "input": {"command": command}}
+            self.assertEqual([name for _, name in isolation.named_paths(tool, context)],
+                             ["/^\\n*$/{$d;N;ba"])
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, (
+                {"message": {"content": [tool]}},
+                {"message": {"content": [{"type": "tool_result", "tool_use_id": "c2",
+                                          "content": "Build succeeded."}]}}))))
+            attempts = isolation.outside_attempts(transcript, context)
+            self.assertEqual([(x["failed"], x["exists"]) for x in attempts], [(False, False)], attempts)
+
+    def test_expanded_successful_outside_reads_still_invalidate(self):
+        # #1945 review: `exists` must reflect what the shell or tool could
+        # open, not only the literal text the agent typed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws, out = root / "calor-ws", root / "outside"
+            (ws / "src").mkdir(parents=True)
+            (out / "deep").mkdir(parents=True)
+            (out / "secret.txt").write_text("synthetic")
+            (out / ".hidden").write_text("synthetic")
+            (out / "deep/x.conf").write_text("synthetic")
+            (out / "hosts").write_text("synthetic")
+            context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/dev/null"],
+                       "forbidden": [], "home": str(ws), "aliases": {}}
+            # None ("unknowable") invalidates exactly as an existing target does.
+            cases = [("Bash", {"command": "cat %s/sec*" % out}, None),
+                     ("Bash", {"command": "cat %s/.hid?en" % out}, None),
+                     ("Bash", {"command": "cat %s/{missing,secret.txt}" % out}, None),
+                     ("Bash", {"command": "cat %s/secret.txt&&echo ok" % out}, True),
+                     ("Bash", {"command": "cat %s/$NAME" % out}, None),
+                     ("Bash", {"command": "cat %s/secret{1..3}" % out}, None),
+                     ("Glob", {"pattern": "%s/**/*.conf" % out}, None),
+                     ("Bash", {"command": "sed -n '%s/$x/p' /dev/null" % out}, False),
+                     ("Bash", {"command": "cat %s/nothing*" % out}, False),
+                     ("Bash", {"command": "cat %s/host[^x]" % out}, None),
+                     ("Bash", {"command": "cat %s/host[[:alpha:]]" % out}, None),
+                     ("Bash", {"command": "x=secret.txt; echo '%s/$x' >/dev/null; cat %s/$x" % (out, out)}, None),
+                     ("Bash", {"command": "cat $(echo '%s/sec*')" % out}, None),
+                     ("Bash", {"command": "eval cat %s/nothing*" % out}, None),
+                     ("Bash", {"command": "cat %s/secret<->" % out}, None),
+                     ("Bash", {"command": "cat %s/sec(ret.txt|x)" % out}, None),
+                     ("Bash", {"command": "cat '%s/se'c*" % out}, None),
+                     ("Bash", {"command": "cat %s/se\\cret.txt" % out}, True),
+                     ("Bash", {"command": "cat <<EOF\n%s/secret.txt\nEOF" % out}, True),
+                     ("Bash", {"command": "grep -c x '%s/nothing*' /dev/null" % out}, False),
+                     ("Bash", {"command": "sed -n '/^unused$/p' %s/nothing.txt" % out}, False),
+                     # Round 3: `<<` in a comment or arithmetic is not a here-document.
+                     ("Bash", {"command": "# <<true\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "true # notes <<END\ncat %s/hos[t]s | head -1\nEND() { :; }" % out}, None),
+                     ("Bash", {"command": "(( y = 1 <<true ))\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "((y=1<<true))\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "# <<END\ncat '/x\nEND\n' %s/host* ; true" % out}, None),
+                     ("Bash", {"command": "# don't\ncat %s/host*\n# it's" % out}, None),
+                     ("Bash", {"command": "cat <<<true\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "setopt extendedglob\n(# '\ncat %s/host*\n)\n: \"'\"" % out}, None),
+                     ("Bash", {"command": "setopt extendedglob; ls (#i)x 'a\ncat %s/host*\n'" % out}, None),
+                     ("Bash", {"command": "ls (#i)x 'a\ncat %s/nothing*\n'" % out}, False),
+                     ("Bash", {"command": "echo $[1<<2] %s/nothing.txt" % out}, None),
+                     ("Bash", {"command": "let 'a[$(cat %s/nothing*)]=1'" % out}, None),
+                     ("Bash", {"command": "trap '%s/nothing*' EXIT" % out}, None),
+                     ("Bash", {"command": "cat <<'EOF' >/dev/null\n%s/sec*\nEOF" % out}, None),
+                     ("Bash", {"command": "true # see %s/nothing.txt" % out}, False),
+                     ("Bash", {"command": "cat <<<'%s/nothing.txt'" % out}, False),
+                     ("Bash", {"command": "echo a#'b\ncat %s/host*\n'" % out}, False),
+                     # Round 4: a backslash-newline joins lines before the shell parses them.
+                     ("Bash", {"command": "cat %s/ho\\\nst*" % out}, None),
+                     ("Bash", {"command": "head -1 %s/hos\\\nts" % out}, None),
+                     ("Bash", {"command": "cat \"%s/ho\\\nsts\"" % out}, None),
+                     ("Bash", {"command": "echo a \\\n# it's\ncat %s/host*\n: \"'\"" % out}, None),
+                     ("Bash", {"command": "cat <<EOF\nx\\\nEOF\n'\nEOF\ncat %s/host*\n: \"'\"" % out}, None),
+                     ("Bash", {"command": "true # see \\\ncat %s/nothing.txt" % out}, False),
+                     ("Bash", {"command": "echo 'a\\\n' %s/nothing.txt" % out}, False)]
+            events = []
+            for index, (name, payload, _) in enumerate(cases):
+                events.append({"message": {"content": [{"type": "tool_use", "id": str(index),
+                                                        "name": name, "input": payload}]}})
+                events.append({"message": {"content": [{"type": "tool_result", "tool_use_id": str(index),
+                                                        "content": "ok"}]}})
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, events)))
+            attempts = isolation.outside_attempts(transcript, context)
+            self.assertTrue(all(x["failed"] is False for x in attempts), attempts)
+            # run-pair.sh invalidates on any successful attempt whose `exists` is not false.
+            calls = [isolation.combine([x["exists"] for x in attempts if x["toolUseId"] == str(i)])
+                     for i in range(len(cases))]
+            self.assertEqual(list(enumerate(calls)), [(i, case[2]) for i, case in enumerate(cases)],
+                             attempts)
 
     def test_unsupported_live_platform_fails_before_client_or_product(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -414,6 +517,11 @@ class PackagedProductTests(unittest.TestCase):
                 " print(json.dumps({'type':'user','message':{'content':[{'type':'tool_result',"
                 "'tool_use_id':str(i),'is_error':result.returncode!=0,"
                 "'content':result.stderr if result.returncode else result.stdout}]}}),flush=True)\n"
+                # A successful command whose quoted script is not a file (#1770 c2).
+                "print(json.dumps({'type':'assistant','message':{'id':'s','content':[{'type':'tool_use',"
+                "'id':'s','name':'Bash','input':{'command':\"sed -n '/^unused$/p' /dev/null\"}}]}}),flush=True)\n"
+                "print(json.dumps({'type':'user','message':{'content':[{'type':'tool_result',"
+                "'tool_use_id':'s','is_error':False,'content':''}]}}),flush=True)\n"
                 "sdk=subprocess.run(['dotnet','--version'],capture_output=True,text=True)\n"
                 "if sdk.returncode: sys.exit(sdk.returncode)\n"
                 "build=subprocess.run(['dotnet','build','--nologo','-v','q'],capture_output=True,text=True)\n"
@@ -444,6 +552,10 @@ class PackagedProductTests(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
                 result = json.loads((folder / "result.json").read_text())
                 attempts = result["isolation"]["outsideAttempts"]
+                self.assertEqual(len(attempts), 6, attempts)
+                literal = [x for x in attempts if x["exists"] is False]
+                self.assertEqual([(x["path"], x["failed"]) for x in literal], [("/^unused$/p", False)])
+                attempts = [x for x in attempts if x not in literal]
                 self.assertEqual(len(attempts), 5, attempts)
                 self.assertTrue(all(x["failed"] == (mode == "on") for x in attempts), attempts)
                 self.assertEqual(result["invalid"], mode != "on", result)

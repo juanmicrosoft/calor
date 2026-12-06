@@ -185,7 +185,36 @@ Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
 `outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
 commands are joined to their stream `tool_result`, including failed/unknown
 outcomes. A successful outside call invalidates the run as `outside-read` and
-uses the existing capped retry loop, even with isolation off. Denied attempts are
+uses the existing capped retry loop, even with isolation off. Each attempt
+records `exists`. The check models how bash or zsh quotes the command: single,
+`$'...'` and double quotes, backslashes, here-documents, here-strings (`<<<`),
+comments, arithmetic `((...))` and `$[...]`, `$(...)` and backquotes. A `((`
+may open arithmetic or two subshells, so both readings are judged and the
+less certain result is kept. A `#` after `(` or `)` is read as a comment even
+where zsh would read a glob flag such as `(#i)`, so quotes after it cannot
+hide later lines. A backslash-newline outside single quotes, `$'...'`,
+comments and quoted here-documents is a line continuation that the shell
+joins before parsing, so any such command is unknowable. Here-document bodies and comments are still judged as if
+they were unquoted words. It is true when the path, or the shell word
+containing it after quote removal, exists outside the boundary. It is null
+when the target is unknowable: an unquoted glob, brace, `~`/`=` or zsh pattern
+could match an entry whose name starts with the word's text before the
+pattern; the command expands a variable or command output anywhere (`$name`
+outside single quotes; `${`, `$(`, `$[` or backquotes even inside single
+quotes, since `let`, `alias` and `trap` can run quoted text later); or it
+names `eval`, `source`, `.`, `alias`, `trap`, `watch` or a shell. Only
+`exists: false` exempts a successful attempt, so a quoted `sed`
+script naming no file does not invalidate, while `cat /etc/pass*` and
+`cat /etc/host[^x]` still do. Shell words are removed whole before the unquoted
+path scan, so short words never edit other paths, and `&` ends a path.
+The transcript check is a tripwire, not the boundary. Paths that a program
+derives from its arguments or script (awk, `sed` `r`/`w`, Python, Perl, Node,
+osascript), a quoted script passed to another shell, obfuscated command names
+and `cd` (relative names resolve against `src`) are outside transcript
+inference. The Seatbelt profile (`(deny file-read*)` with only the granted
+trees and files) is the authority for those reads. A false positive stops the
+epoch (exit 4); it cannot admit a read.
+Denied attempts are
 counted without invalidating the run. Paths use `$WORKSPACE`, `$OUTPUT`,
 `$CHECKOUTN` and `$HOME` aliases in the read log; no file contents or credentials
 are logged. Seatbelt denials are selected by a unique per-attempt tag, not a

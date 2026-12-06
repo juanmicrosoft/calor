@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import threading
+import unicodedata
 import uuid
 
 
@@ -717,14 +718,19 @@ def display_path(path, context):
 
 
 def named_paths(tool, context):
+    return [(path, names[-1]) for path, names in path_spellings(tool, context).items()]
+
+
+def path_spellings(tool, context):
+    """Outside paths a tool call names, each with every spelling that resolves to it."""
     payload = tool.get("input", {})
     if not isinstance(payload, dict):
-        return []
+        return {}
     candidates = []
-    if tool.get("name") in ("Bash", "bash", "shell", "terminal"):
+    if tool.get("name") in SHELL_TOOLS:
         command = payload.get("command", "")
         if not isinstance(command, str):
-            return []
+            return {}
         # Literal file names only. Shell-generated paths cannot be inferred
         # from a transcript; the OS boundary is the authority for those reads.
         candidates += re.findall(r"""["']((?:/|~/|\$HOME/|\.\.?/)[^"'\n]+)["']""", command)
@@ -733,12 +739,14 @@ def named_paths(tool, context):
         except ValueError:
             words = []
         candidates += [word for word in words if word and not word.startswith("-")
-                       and "://" not in word and not any(c in word for c in "()\n;|<>=")]
+                       and "://" not in word and not any(c in word for c in "()\n;|<>=&")]
+        # Remove only whole words: a substring replace of a short word such as
+        # `n` would also delete that letter from every path in the command.
         unquoted = command
-        for value in sorted(candidates, key=len, reverse=True):
-            unquoted = unquoted.replace(value, "")
+        for value in sorted(set(candidates), key=len, reverse=True):
+            unquoted = re.sub(r"""(?<![^\s"'])%s(?![^\s"'])""" % re.escape(value), " ", unquoted)
         unquoted = re.sub(r"\w+://[^\s\"']+", "", unquoted)
-        candidates += re.findall(r"""(?<![\w:])(/[^ \t\n"'();|<>]+)""", unquoted)
+        candidates += re.findall(r"""(?<![\w:])(/[^ \t\n"'();|<>&]+)""", unquoted)
     else:
         keys = ("file_path", "path", "directory", "target_file", "file")
         if tool.get("name") in ("Glob", "glob"):
@@ -756,9 +764,278 @@ def named_paths(tool, context):
         if not path.is_absolute():
             path = Path(context["workspace"]) / "src" / path
         path = path.resolve()
-        if not allowed(path, context):
-            result[str(path)] = name
-    return list(result.items())
+        if not allowed(path, context) and name not in result.setdefault(str(path), []):
+            result[str(path)].append(name)
+    return {path: names for path, names in result.items() if names}
+
+
+SHELL_TOOLS = ("Bash", "bash", "shell", "terminal")
+# Commands that hand text to another shell, or run quoted text later: it may be expanded again.
+REEVALUATORS = re.compile(r"(?<![\w.-])(?:eval|source|sh|bash|zsh|dash|ksh|mksh|fish|csh|tcsh|watch|alias|trap)(?![\w.-])"
+                          r"|(?:^|[;&|(`\n])[ \t]*\.[ \t]+\S")
+HEREDOC = re.compile(r"""<<(-?)[ \t]*((?:[^\s;&|()<>'"\\]|'[^']*'|"[^"]*"|\\.)+)""")
+ZSH_RANGE = re.compile(r"<\d*-\d*>")
+
+
+def shell_states(command, arithmetic=True):
+    """Quoting state of each character of a POSIX shell (bash or zsh) command.
+
+    P unquoted, Q removed by quote removal (quote marks, escaping backslashes),
+    E escaped, S single-quoted, A $'...' body, D double-quoted, H quoted
+    here-document body, h unquoted here-document body, C comment. Text inside
+    $( ) and backquotes is scanned as unquoted. With `arithmetic`, a `((` at the
+    start of a word opens an arithmetic command in which `<<` is a shift and `#`
+    is not a comment; without it, `((` is read as two subshells. A `#` after `(`
+    or `)` is read as a comment, as after a subshell parenthesis, even where zsh
+    reads a glob such as `(#i)`: comment text is still judged as an unquoted word,
+    and quotes in it cannot hide the lines that follow.
+    """
+    n = len(command)
+    states = ["P"] * n
+    stack, pending, i = [], [], 0
+    while i < n:
+        c = command[i]
+        top = stack[-1] if stack else None
+        start = i == 0 or (states[i - 1] == "P" and command[i - 1] in " \t\n;&|()<>")
+        if top == "D":
+            if c == '"':
+                states[i] = "Q"
+                stack.pop()
+            elif c == "\\" and i + 1 < n and command[i + 1] in '$`"\\\n':
+                states[i], states[i + 1] = "Q", "E"
+                i += 1
+            else:
+                states[i] = "D"
+                if c == "`":
+                    stack.append("`")
+                elif command.startswith("$(", i):
+                    states[i + 1] = "D"
+                    stack.append(0)
+                    i += 1
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            states[i], states[i + 1] = "Q", "E"
+            i += 2
+            continue
+        if c == "'" or command.startswith("$'", i):
+            body = "S" if c == "'" else "A"
+            j = i + (1 if c == "'" else 2)
+            states[i:j] = ["Q"] * (j - i)
+            while j < n and command[j] != "'":
+                states[j] = body
+                if body == "A" and command[j] == "\\" and j + 1 < n:
+                    states[j + 1] = body
+                    j += 1
+                j += 1
+            if j < n:
+                states[j] = "Q"
+            i = j + 1
+            continue
+        if c == "#" and start and not isinstance(top, list):
+            end = command.find("\n", i)
+            end = n if end < 0 else end
+            states[i:end] = ["C"] * (end - i)
+            i = end
+            continue
+        if c == '"':
+            states[i] = "Q"
+            stack.append("D")
+        elif arithmetic and start and command.startswith("((", i) and not isinstance(top, list):
+            stack.append([2])
+            i += 1
+        elif isinstance(top, list) and c in "()":
+            top[0] += 1 if c == "(" else -1
+            if top[0] == 0:
+                stack.pop()
+        elif command.startswith("<<<", i):
+            i += 3
+            continue
+        elif c == "`":
+            if top == "`":
+                stack.pop()
+            else:
+                stack.append("`")
+        elif command.startswith("$(", i):
+            stack.append(0)
+            i += 1
+        elif isinstance(top, int) and c in "()":
+            if c == "(":
+                stack[-1] += 1
+            elif top == 0:
+                stack.pop()
+            else:
+                stack[-1] -= 1
+        elif command.startswith("<<", i) and not isinstance(top, list):
+            match = HEREDOC.match(command, i)
+            if match:
+                word = match[2]
+                pending.append((re.sub(r"""['"\\]""", "", word),
+                                "H" if re.search(r"""['"\\]""", word) else "h", match[1] == "-"))
+            i += 1
+        elif c == "\n" and pending:
+            j = i + 1
+            for delimiter, body, strip in pending:
+                while j < n:
+                    end = command.find("\n", j)
+                    end = n if end < 0 else end
+                    line = command[j:end]
+                    if (line.lstrip("\t") if strip else line) == delimiter:
+                        j = end + 1
+                        break
+                    states[j:end + 1] = [body] * (min(end + 1, n) - j)
+                    j = end + 1
+            pending = []
+            i = j
+            continue
+        i += 1
+    return states
+
+
+def shell_words(command, states):
+    """Spans of the words the shell builds, including quoted parts and glob groups."""
+    words, start, i, n = [], None, 0, len(command)
+    while i < n:
+        c, state = command[i], states[i]
+        if state in "HhC":
+            if start is not None:
+                words.append((start, i))
+                start = None
+            i += 1
+            continue
+        if state == "P" and c in " \t\n;&|()<>":
+            if c == "(" and start is not None:
+                depth, j = 0, i  # zsh `x(a|b)` or bash extglob `@(a|b)`: part of the word
+                while j < n:
+                    if states[j] == "P" and command[j] in "()":
+                        depth += 1 if command[j] == "(" else -1
+                        if depth == 0:
+                            break
+                    j += 1
+                i = j + 1
+                continue
+            match = ZSH_RANGE.match(command, i) if c == "<" else None
+            if match:  # zsh numeric glob such as `<1-9>`
+                start = i if start is None else start
+                i = match.end()
+                continue
+            if start is not None:
+                words.append((start, i))
+                start = None
+        elif start is None:
+            start = i
+        i += 1
+    if start is not None:
+        words.append((start, n))
+    return words
+
+
+def combine(results):
+    return True if True in results else None if None in results else False
+
+
+def value_exists(value, first, context):
+    """Existence of a word after quote removal; `first` is its first active pattern character.
+
+    Without pattern characters the word is opened as written. Otherwise every
+    expansion starts with the text before `first`: when no entry of its
+    directory starts with that partial name, nothing the shell or tool could
+    open exists. Case and Unicode normalization are ignored, as on APFS.
+    """
+    def absolute(text):
+        return text if text.startswith("/") else os.path.join(context["workspace"], "src", text)
+    if first is None:
+        path = absolute(value)
+        return os.path.lexists(path) and not allowed(path, context)
+    parent, _, partial = absolute(value[:first]).rpartition("/")
+    if partial in ("", ".", ".."):
+        return None
+    try:
+        entries = os.listdir(parent or "/")
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return None
+    def key(name):
+        return unicodedata.normalize("NFD", name).casefold()
+    return None if any(key(entry).startswith(key(partial)) for entry in entries) else False
+
+
+def literal_exists(path, spelling, command, context):
+    """False only when nothing the shell or tool could open from this literal exists.
+
+    True when the literal or a word containing it exists outside the boundary;
+    None when the target is unknowable from the transcript: a pattern could
+    match an existing entry, the command expands variables or command output
+    (`$`, backquotes outside single quotes), or it hands text to another shell.
+    Callers treat None as existing. `command` is the shell command, or None for
+    file tools, whose patterns (Glob) are treated as active throughout.
+    """
+    if os.path.lexists(path):
+        return True
+    if spelling.startswith("~/"):
+        spelling = context["home"] + spelling[1:]
+    extended = "extendedglob" in re.sub(r"[\s_]", "", (command or "")).lower()
+    def inert(c, state="P"):
+        return state not in "PQ" or c.isalnum() or c in "._-/%:,=" or (c == "^" and not extended)
+    if command is None:
+        first = next((i for i, c in enumerate(spelling) if not (inert(c) or c.isspace())), None)
+        return value_exists(spelling, first, context)
+    if REEVALUATORS.search(command):
+        return None
+    # `((` is arithmetic or two subshells depending on what follows; both readings must agree.
+    readings = (True, False) if "((" in command else (True,)
+    return combine([spelling_exists(spelling, command, shell_states(command, arithmetic), inert, context)
+                    for arithmetic in readings])
+
+
+def spelling_exists(spelling, command, states, inert, context):
+    # Outside single quotes, `$'...'`, comments and quoted here-documents, a backslash-newline is a
+    # line continuation: the shell joins the lines first, so words and quoting after it differ.
+    if any(states[m.start()] not in "SAHC" for m in re.finditer(r"\\\n", command)):
+        return None
+    expansion = any(
+        (states[i] in "PDhC" and (c == "`" or (c == "$" and command[i + 1:i + 2] != ""
+                                               and (command[i + 1].isalnum() or command[i + 1] in "_{([@*#?$!-"))))
+        # Quoted substitutions can run later: let/[[ -eq ]] subscripts, PS4, alias or trap bodies.
+        or (states[i] in "SA" and (c == "`" or (c == "$" and command[i + 1:i + 2] in ("(", "{", "["))))
+        for i, c in enumerate(command))
+    dequoted = "".join(c for c, state in zip(command, states) if state != "Q")
+    if expansion or REEVALUATORS.search(dequoted):
+        return None
+    def as_unquoted():
+        if re.search(r"[$`]", spelling):
+            return None
+        return value_exists(spelling, next((i for i, c in enumerate(spelling) if not inert(c)), None), context)
+    words = shell_words(command, states)
+    results = []
+    for match in re.finditer(re.escape(spelling), command):
+        a, b = match.span()
+        if any(states[k] in "HhC" for k in range(a, b)):
+            # Here-document and comment text is data, unless the shell reads it otherwise
+            # or a later command runs it: also judge it as an unquoted word.
+            results += [value_exists(spelling, None, context), as_unquoted()]
+        for s, e in words:
+            if s >= b or e <= a:
+                continue
+            chars, first = [], None
+            for k in range(s, e):
+                c, state = command[k], states[k]
+                if state == "Q":
+                    continue
+                if state == "A" and c == "\\":
+                    chars = None  # $'\x2f' escapes: value unknowable
+                    break
+                if k == s and state == "P" and c == "~" and command[k + 1:k + 2] == "/":
+                    chars += context["home"]
+                    continue
+                if first is None and (not inert(c, state) or (k == s and state == "P" and c == "=")):
+                    first = len(chars)
+                chars.append(c)
+            results.append(None if chars is None else value_exists("".join(chars), first, context))
+    if not results:  # the spelling is assembled from quoted pieces: treat it as a pattern
+        results.append(as_unquoted())
+    return combine(results)
 
 
 def outside_attempts(transcript, context):
@@ -785,21 +1062,23 @@ def outside_attempts(transcript, context):
                                 for x in content if isinstance(x, (dict, str)))
         elif not isinstance(content, str):
             content = ""
-        paths = named_paths(tool, context)
-        for path, spelling in paths:
+        paths = path_spellings(tool, context)
+        for path, spellings in paths.items():
             failed = None
             if result is not None:
                 denied_lines = [line for line in content.splitlines()
                                 if re.search(r"permission denied|operation not permitted|access denied",
                                              line, re.I)]
-                denied = any(path in line or spelling in line for line in denied_lines)
+                denied = any(path in line or spellings[-1] in line for line in denied_lines)
                 error = result.get("is_error") or re.search(r"Exit code:\s*[1-9][0-9]*", content)
                 if denied or (len(paths) == 1 and (error or denied_lines)):
                     failed = True
                 elif not error:
                     failed = False
+            command = (tool.get("input") or {}).get("command") if tool.get("name") in SHELL_TOOLS else None
             attempts.append({"tool": tool.get("name"), "toolUseId": tool.get("id"),
                              "path": display_path(path, context), "failed": failed,
+                             "exists": combine([literal_exists(path, name, command, context) for name in spellings]),
                              "source": "transcript"})
     return attempts
 

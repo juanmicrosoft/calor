@@ -1312,7 +1312,8 @@ check_isolation() {
         fi
     fi
     attempts="$(python3 "$ARM_ISOLATION" attempts "$out")" || { attempts='[]'; reason=outside-attempt-log; }
-    if jq -e 'any(.[]; .failed == false)' <<<"$attempts" >/dev/null; then
+    # A literal that names no existing file (a sed script, a C# string) was not read.
+    if jq -e 'any(.[]; .failed == false and .exists != false)' <<<"$attempts" >/dev/null; then
         reason=outside-read
     fi
     denials="$(python3 "$ARM_ISOLATION" denials "$out")" || \
