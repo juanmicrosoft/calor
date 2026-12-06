@@ -365,7 +365,8 @@ prior entry, row and table header, including A-1.13, A-1.13.1 and A-1.13.2, stay
 byte-identical. It records the prerequisites of the maintainer-delegated
 [2026-12-05 continuation decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7450405947):
 a preserved stopped attempt, a reviewed and merged sandbox name-resolution fix, a fresh
-complete 20-cell null preflight and this new append-only entry with the new execution pins.
+complete 20-cell null preflight, a no-model DNS-only check that `api.anthropic.com` resolves
+inside a generated arm profile, and this new append-only entry with the new execution pins.
 Continuation is not a measurement: no valid live trial has run.
 
 **Registration.** `bench/phase0-agent-native/registrations/eval-0.30.json` now has whole-file
@@ -454,8 +455,11 @@ is unchanged: A `008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75
 commit `d82f3ae95` for A and `7188c2c4e` for the others. The sanitized `pins.json` equals the
 A-1.13.2 one except `compilerCommit` and `startedAt`. The earlier directories
 `epochs/eval-030-stage1-null/` and `epochs/eval-030-stage1-c1-null/` stay unchanged. Before
-the live launch, a pre-check with no model call confirmed client admission and that both
-`localhost` and `api.anthropic.com` resolve on the host. The preflight differs from the live
+the live launch, a pre-check with no model call confirmed client admission at `7188c2c4e`.
+Inside the Seatbelt profile that `arm-isolation.py admit` generated for that admission, a
+DNS-only `getaddrinfo` probe (no connection or HTTP request) resolved `localhost` to
+`127.0.0.1`/`::1` and `api.anthropic.com` to `160.79.104.10`/`2607:6bc0::10`. This meets
+condition 3 of the continuation decision. The preflight differs from the live
 command only as A-1.13.1 describes. It is a harness check, not evidence of agent performance.
 
 **Disclosures.** (1) The maintainer delegated the remaining 0.31 decisions and approvals to
