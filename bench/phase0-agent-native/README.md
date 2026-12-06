@@ -149,7 +149,11 @@ Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
 `outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
 commands are joined to their stream `tool_result`, including failed/unknown
 outcomes. A successful outside call invalidates the run as `outside-read` and
-uses the existing capped retry loop, even with isolation off. Denied attempts are
+uses the existing capped retry loop, even with isolation off. Each attempt
+records `exists`; a successful command naming a literal that is not a file (a
+quoted `sed` script, say) does not invalidate. Shell words are removed whole
+before the unquoted path scan, so short words never edit other paths.
+Denied attempts are
 counted without invalidating the run. Paths use `$WORKSPACE`, `$OUTPUT`,
 `$CHECKOUTN` and `$HOME` aliases in the read log; no file contents or credentials
 are logged. Seatbelt denials are selected by a unique per-attempt tag, not a

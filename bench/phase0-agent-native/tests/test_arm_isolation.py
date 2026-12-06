@@ -139,6 +139,7 @@ class PathScrubTests(unittest.TestCase):
             ws = root / "workspace"
             ws.mkdir()
             outside = root / "outside with spaces.txt"
+            outside.write_text("synthetic")
             context = {"workspace": str(ws), "trees": [str(ws)], "files": [],
                        "forbidden": [], "home": str(ws), "aliases": {str(root): "$FIXTURE"}}
             events = []
@@ -157,6 +158,7 @@ class PathScrubTests(unittest.TestCase):
             attempts = isolation.outside_attempts(transcript, context)
             self.assertEqual(len(attempts), 3, attempts)
             self.assertEqual([x["failed"] for x in attempts], [True, False, None])
+            self.assertTrue(all(x["exists"] for x in attempts), attempts)
             self.assertEqual({x["path"] for x in attempts}, {"$FIXTURE/outside with spaces.txt"})
             (ws / "src").mkdir()
             (ws / "src/link").symlink_to(outside)
@@ -169,6 +171,29 @@ class PathScrubTests(unittest.TestCase):
                 {"name": "Glob", "input": {"pattern": str(root / "outside/**/*.cs")}}, context)), 1)
             self.assertEqual(isolation.named_paths(
                 {"name": "Grep", "input": {"pattern": str(outside)}}, context), [])
+
+    def test_short_words_do_not_mangle_paths_and_missing_literals_are_marked(self):
+        # Stage 1 c2 (#1770): heredoc words such as `n` and `c` were deleted
+        # from every path, and a quoted sed script was read as a path.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws = root / "calor-ws"
+            (ws / "src").mkdir(parents=True)
+            context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/dev/null"],
+                       "forbidden": [], "home": str(ws), "aliases": {}}
+            command = ("cd %s/src; cat >> CsvRow.calr <<'EOF'\n  func n c (int:i) → int\n    1\n0\nEOF\n"
+                       "sed -i '' -e :a -e '/^\\n*$/{$d;N;ba' -e '}' CsvRow.calr 2>/dev/null; "
+                       "dotnet build 2>&1 | tail -15") % ws
+            tool = {"type": "tool_use", "id": "c2", "name": "Bash", "input": {"command": command}}
+            self.assertEqual([name for _, name in isolation.named_paths(tool, context)],
+                             ["/^\\n*$/{$d;N;ba"])
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, (
+                {"message": {"content": [tool]}},
+                {"message": {"content": [{"type": "tool_result", "tool_use_id": "c2",
+                                          "content": "Build succeeded."}]}}))))
+            attempts = isolation.outside_attempts(transcript, context)
+            self.assertEqual([(x["failed"], x["exists"]) for x in attempts], [(False, False)], attempts)
 
     def test_unsupported_live_platform_fails_before_client_or_product(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -414,6 +439,11 @@ class PackagedProductTests(unittest.TestCase):
                 " print(json.dumps({'type':'user','message':{'content':[{'type':'tool_result',"
                 "'tool_use_id':str(i),'is_error':result.returncode!=0,"
                 "'content':result.stderr if result.returncode else result.stdout}]}}),flush=True)\n"
+                # A successful command whose quoted script is not a file (#1770 c2).
+                "print(json.dumps({'type':'assistant','message':{'id':'s','content':[{'type':'tool_use',"
+                "'id':'s','name':'Bash','input':{'command':\"sed -n '/^unused$/p' /dev/null\"}}]}}),flush=True)\n"
+                "print(json.dumps({'type':'user','message':{'content':[{'type':'tool_result',"
+                "'tool_use_id':'s','is_error':False,'content':''}]}}),flush=True)\n"
                 "sdk=subprocess.run(['dotnet','--version'],capture_output=True,text=True)\n"
                 "if sdk.returncode: sys.exit(sdk.returncode)\n"
                 "build=subprocess.run(['dotnet','build','--nologo','-v','q'],capture_output=True,text=True)\n"
@@ -444,6 +474,10 @@ class PackagedProductTests(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
                 result = json.loads((folder / "result.json").read_text())
                 attempts = result["isolation"]["outsideAttempts"]
+                self.assertEqual(len(attempts), 6, attempts)
+                literal = [x for x in attempts if x["exists"] is False]
+                self.assertEqual([(x["path"], x["failed"]) for x in literal], [("/^unused$/p", False)])
+                attempts = [x for x in attempts if x not in literal]
                 self.assertEqual(len(attempts), 5, attempts)
                 self.assertTrue(all(x["failed"] == (mode == "on") for x in attempts), attempts)
                 self.assertEqual(result["invalid"], mode != "on", result)

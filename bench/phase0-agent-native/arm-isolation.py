@@ -734,9 +734,11 @@ def named_paths(tool, context):
             words = []
         candidates += [word for word in words if word and not word.startswith("-")
                        and "://" not in word and not any(c in word for c in "()\n;|<>=")]
+        # Remove only whole words: a substring replace of a short word such as
+        # `n` would also delete that letter from every path in the command.
         unquoted = command
-        for value in sorted(candidates, key=len, reverse=True):
-            unquoted = unquoted.replace(value, "")
+        for value in sorted(set(candidates), key=len, reverse=True):
+            unquoted = re.sub(r"""(?<![^\s"'])%s(?![^\s"'])""" % re.escape(value), " ", unquoted)
         unquoted = re.sub(r"\w+://[^\s\"']+", "", unquoted)
         candidates += re.findall(r"""(?<![\w:])(/[^ \t\n"'();|<>]+)""", unquoted)
     else:
@@ -800,7 +802,7 @@ def outside_attempts(transcript, context):
                     failed = False
             attempts.append({"tool": tool.get("name"), "toolUseId": tool.get("id"),
                              "path": display_path(path, context), "failed": failed,
-                             "source": "transcript"})
+                             "exists": os.path.lexists(path), "source": "transcript"})
     return attempts
 
 
