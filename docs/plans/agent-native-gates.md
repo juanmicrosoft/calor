@@ -379,12 +379,13 @@ execution pins and live epoch `eval-030-stage1-c4`. Continuation is not a measur
 counted live trial has run.
 
 **Registration.** `bench/phase0-agent-native/registrations/eval-0.30.json` now has whole-file
-SHA-256 **`47bee3855f6bfb63de8e9ad0b6e78b65b7fda9a582571f5ec9416bbcfe1f357a`**
+SHA-256 **`da6c23173f8ef4464d4a4f37c7e752a1c15d9157325e379648ef33e23ee4c349`**
 (UTF-8 bytes including the final newline). It replaces
 `381014f96d9213163fd297b4c029e4086b06aa3f49a3937a3f043e442c564b8b` from A-1.13.4. It names
 this entry as governing, adds `decision.continuedFourthBy` (leaving `decision.continuedBy`,
 `decision.continuedAgainBy` and `decision.continuedThirdBy` unchanged), moves `executionPins.evaluationCommit` and the null-preflight location, while the evaluation `calor.dll` hash and the B′ and B null-preflight compiler hashes stay unchanged,
-renames the live and report epoch to `eval-030-stage1-c4`, and forbids any other live epoch or
+records the item-9 control rerun at the new evaluation commit in `rubricStatus` and
+`controls.purpose`, renames the live and report epoch to `eval-030-stage1-c4`, and forbids any other live epoch or
 any retry or counting of the four stopped attempts. `inForce`, `thresholdsInForce`, the
 activation flags, design, arms, pairs, counts, thresholds, item 5 to 11 rules, the item-9
 rubric and contract, the subscription policy and the cost controls are unchanged. This entry
@@ -484,7 +485,7 @@ the AI agent; the review of this entry is by separate AI review agents, and no h
 claimed. (2) The Max subscription and paid-usage-credits OFF remain maintainer attestations
 recorded per run, not machine-verified billing facts. (3) `run-epoch.sh` still records but does
 not enforce the agent client version; a different recorded `agentVersion` invalidates the
-epoch. (4) The evaluation compiler is unchanged from A-1.13.4: no compiler source changed, and the Release `calor.dll` hash is the same, so the item-9 control reruns that A-1.13.4 recorded apply to the pinned dll. Both sets were also rerun at `8c3900137`: `scripts/check_eval_habit_controls.py` reported PASS, 26 controls, and `test_eval_habit.py` ran 55 tests OK with none skipped. (5) This entry's commit changes documentation, the registration, the new preflight
+epoch. (4) The evaluation compiler is unchanged from A-1.13.4: no compiler source changed, and the Release `calor.dll` hash is the same, so the item-9 control reruns that A-1.13.4 recorded apply to the pinned dll. Both sets were also rerun at `8c3900137`: `scripts/check_eval_habit_controls.py` reported PASS, 26 controls, with the registered reference coverage reproduced, and `test_eval_habit.py` ran 55 tests OK with none skipped. The registration's item-9 `rubricStatus` and `controls.purpose` record this rerun. (5) This entry's commit changes documentation, the registration, the new preflight
 records and the regenerated `ppe1-turn-attribution.json` (which lists the new directory as
 skipped; its analyzed epochs are unchanged) only. No harness, reporter or compiler code
 changes, so the evaluation commit stays `8c3900137`. A later change to the registration needs a new
