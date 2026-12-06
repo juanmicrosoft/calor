@@ -4,18 +4,18 @@
   "issue": "https://github.com/juanmicrosoft/calor/issues/1770",
   "governingEntry": {
     "document": "docs/plans/agent-native-gates.md",
-    "entry": "A-1.13.3",
+    "entry": "A-1.13.4",
     "designEntry": "A-1.13",
     "activationEntry": "A-1.13.1",
     "status": "active",
-    "rule": "The additive A-1.13 entry registered the design, including arm A. The additive A-1.13.1 entry activated it. The additive A-1.13.2 entry continued that activation at a new evaluation commit after the stopped 2026-12-04 attempt. The additive A-1.13.3 entry continues it again at a newer evaluation commit after the stopped 2026-12-05 eval-030-stage1-c1 attempt and governs with the SHA-256 of this entire file. Existing annex entries and rows, including A-1.13, A-1.13.1 and A-1.13.2, remain immutable. Later changes require a new annex entry and an updated file hash."
+    "rule": "The additive A-1.13 entry registered the design, including arm A. The additive A-1.13.1 entry activated it. The additive A-1.13.2 entry continued that activation at a new evaluation commit after the stopped 2026-12-04 attempt. The additive A-1.13.3 entry continued it again at a newer evaluation commit after the stopped 2026-12-05 eval-030-stage1-c1 attempt. The additive A-1.13.4 entry continues it a third time at a newer evaluation commit after the stopped 2026-12-06 eval-030-stage1-c2 attempt and governs with the SHA-256 of this entire file. Existing annex entries and rows, including A-1.13, A-1.13.1, A-1.13.2 and A-1.13.3, remain immutable. Later changes require a new annex entry and an updated file hash."
   },
   "decision": {
     "selectedOption": "B",
     "selectedOptionName": "Stage 1 only, subscription quota only",
     "date": "2026-12-03",
     "status": "active",
-    "statusLine": "Active: continued again 2026-12-06 (A-1.13.3) at evaluation commit 7188c2c4e; continued 2026-12-05 (A-1.13.2) at evaluation commit 0da6be1c3; activated 2026-12-04 (A-1.13.1) — Stage 1 only; subscription quota only; registered 2026-12-03 (A-1.13)",
+    "statusLine": "Active: continued a third time 2026-12-06 (A-1.13.4) at evaluation commit 723aa3515; continued again 2026-12-06 (A-1.13.3) at evaluation commit 7188c2c4e; continued 2026-12-05 (A-1.13.2) at evaluation commit 0da6be1c3; activated 2026-12-04 (A-1.13.1) — Stage 1 only; subscription quota only; registered 2026-12-03 (A-1.13)",
     "activatedBy": {
       "entry": "A-1.13.1",
       "date": "2026-12-04",
@@ -38,6 +38,15 @@
       "stoppedAttempt": "The 2026-12-05 epoch eval-030-stage1-c1 stopped on its first slot (A / N1-003-csv-row / run 1). Its system/init event named claude-opus-5-5 with apiKeySource none; the client then failed with ENOTFOUND after 10 api_retry events and no model reply, because the Seatbelt profile denied metadata reads of the /var root link that getaddrinfo needs. The billing guard stopped the study with client-error-pauses-study. It recorded 0 of 200 valid trials, 0 tokens, total_cost_usd 0 and no harness retry. It is preserved outside the repository and is not evidence.",
       "liveEpoch": "eval-030-stage1-c2",
       "scope": "The continuation replaces both stopped attempts; it runs only the original 200 valid Stage-1 trials and is not an additional epoch."
+    },
+    "continuedThirdBy": {
+      "entry": "A-1.13.4",
+      "date": "2026-12-06",
+      "previousRegistrationSha256": "881e4a03283dbe7d76ff6ee516ce47784e32f985f71b7d8977d9bc68c11ecf93",
+      "decision": "https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7452944233",
+      "stoppedAttempt": "The 2026-12-06 epoch eval-030-stage1-c2 stopped after 2 of 200 slots. Slot A / N1-003-csv-row / run 1 was valid; slot B-prime / N1-003-csv-row / run 1 was marked invalid with outside-read, and the cost guard stopped the study with invalid-attempt-costs-not-complete and exit code 4. The invalid mark was a harness false positive: the supplementary transcript check removed shell words by global substring replacement, producing three mangled, nonexistent paths from one successful Bash call, while Seatbelt recorded 0 denied attempts. It recorded 1 valid trial, which is not counted, and no harness retry. It is preserved outside the repository and is not evidence.",
+      "liveEpoch": "eval-030-stage1-c3",
+      "scope": "The continuation replaces all three stopped attempts; it runs only the original 200 valid Stage-1 trials from slot 1 and is not an additional epoch."
     },
     "maintainerSignature": {
       "by": "juanmicrosoft",
@@ -64,8 +73,8 @@
       "end-to-end leg",
       "the #1645 re-run or an additional epoch",
       "a live run before the maintainer records the Max-subscription and paid-usage-credits-OFF attestations required by A-1.13.1",
-      "a live run whose client, compiler, primer or isolation pins differ from A-1.13.3",
-      "a live epoch other than eval-030-stage1-c2, or any retry of the stopped eval-030-stage1 or eval-030-stage1-c1 attempts",
+      "a live run whose client, compiler, primer or isolation pins differ from A-1.13.4",
+      "a live epoch other than eval-030-stage1-c3, or any retry or counting of the stopped eval-030-stage1, eval-030-stage1-c1 or eval-030-stage1-c2 attempts",
       "cancellation",
       "adopter fallback",
       "merge or auto-merge"
@@ -218,19 +227,19 @@
       "coverage": "every registered arm and pair (20 cells), same options and Seatbelt isolation",
       "agent": "--null-agent",
       "requiredTaskSuccess": true,
-      "resultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-c2-null",
-      "previousResultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-c1-null (A-1.13.2, at 0da6be1c3) and bench/phase0-agent-native/epochs/eval-030-stage1-null (A-1.13.1, at 68c347c9f); both retained unchanged",
+      "resultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-c3-null",
+      "previousResultLocation": "bench/phase0-agent-native/epochs/eval-030-stage1-c2-null (A-1.13.3, at 7188c2c4e), bench/phase0-agent-native/epochs/eval-030-stage1-c1-null (A-1.13.2, at 0da6be1c3) and bench/phase0-agent-native/epochs/eval-030-stage1-null (A-1.13.1, at 68c347c9f); all retained unchanged",
       "mustBeRecordedBeforeLiveRun": true,
-      "observed": "20 of 20 cells taskSuccess under Seatbelt with sdkVersion 10.0.404, passing canaries (9 checks each, including name resolution), no outside attempts and deniedAttempts 0 (Seatbelt denial records are canary probes and harness OS reads, not agent attempts); every arm successRate 1, meanEscaped 0, censoredFraction 0; startedAt 2026-12-06T03:31:55Z at evaluationCommit with modelPin claude-opus-5-5"
+      "observed": "20 of 20 cells taskSuccess under Seatbelt with sdkVersion 10.0.404, passing canaries (9 checks each, including name resolution), no outside attempts and deniedAttempts 0 (Seatbelt denial records are canary probes and harness OS reads, not agent attempts); every arm successRate 1, meanEscaped 0, censoredFraction 0; startedAt 2026-12-06T09:04:53Z at evaluationCommit with modelPin claude-opus-5-5"
     },
-    "evidenceBasis": "Each flag above is backed by a merge or check recorded in A-1.13.1 and, for the continued execution pins and null preflight, A-1.13.2 and then A-1.13.3. subscriptionOnlyEnforcementVerified means the merged admission route is verified with fake clients and dummy tokens; Max subscription and paid-usage-credits OFF remain maintainer attestations recorded per run, not machine-verified billing guarantees.",
-    "rule": "Require affirmative evidence for every prerequisite; missing, null or false blocks execution. A-1.13.1 recorded the original execution pins and preflight evidence; A-1.13.2 recorded the first continued ones; A-1.13.3 records the current ones. Any changed registration hash requires a new append-only entry. Runtime admission, pin and guard checks still fail closed."
+    "evidenceBasis": "Each flag above is backed by a merge or check recorded in A-1.13.1 and, for the continued execution pins and null preflight, A-1.13.2, then A-1.13.3 and then A-1.13.4. subscriptionOnlyEnforcementVerified means the merged admission route is verified with fake clients and dummy tokens; Max subscription and paid-usage-credits OFF remain maintainer attestations recorded per run, not machine-verified billing guarantees.",
+    "rule": "Require affirmative evidence for every prerequisite; missing, null or false blocks execution. A-1.13.1 recorded the original execution pins and preflight evidence; A-1.13.2 and A-1.13.3 recorded the first and second continued ones; A-1.13.4 records the current ones. Any changed registration hash requires a new append-only entry. Runtime admission, pin and guard checks still fail closed."
   },
   "executionPins": {
-    "recordedBy": "A-1.13.3",
-    "evaluationCommit": "7188c2c4e66003ff31a78d544026cd188552bc09",
-    "previousEvaluationCommit": "0da6be1c317e9f5dfb6edd3590732834651817b8",
-    "evaluationCompilerDllSha256": "6724624cd0a07e0ac108e5aeb3849abd4f9d6bec4e0dd07406b7a7c7d121580e",
+    "recordedBy": "A-1.13.4",
+    "evaluationCommit": "723aa3515b3c03ef5c86e601ef8deb1a7ef429e5",
+    "previousEvaluationCommit": "7188c2c4e66003ff31a78d544026cd188552bc09",
+    "evaluationCompilerDllSha256": "47f2c8d093bd039ef49aca18d8d98e5e2e97a5a5d039334b1863818b294db39e",
     "armAProduct": {
       "commit": "d82f3ae95175ecd09581c6922701706be72b0ca9",
       "version": "0.29.0",
@@ -259,11 +268,11 @@
     },
     "nullPreflightCompilerHash": {
       "A": "008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d",
-      "B-prime": "69c7c17fae14b1e4b837a5c82d3504590042f6e2e7b1a1bc0e0216a3b2ef0575",
-      "B": "69c7c17fae14b1e4b837a5c82d3504590042f6e2e7b1a1bc0e0216a3b2ef0575"
+      "B-prime": "1e0779bba5c41ec6521e1300f54ee3e4d9a47dc13ff7338d553c05b42dc85afc",
+      "B": "1e0779bba5c41ec6521e1300f54ee3e4d9a47dc13ff7338d553c05b42dc85afc"
     },
-    "liveOptions": "From a clean checkout of evaluationCommit, in the README Stage-1 SDK environment (a fresh TMPDIR outside the checkout holding a copy of global.json, plus MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false CALOR_TELEMETRY_OPTOUT=1): CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh --epoch eval-030-stage1-c2 --arm-list <A, B-prime, B, csharp> --runs 10 --stage1-cost-guards --pairs \"N1-003 W3-003 W1-002 W2-003 W2-004\" --oauth-token-file <private 0600 token file>, under default Seatbelt isolation with raw edits.",
-    "reportCommand": "python3 bench/phase0-agent-native/eval-report.py bench/phase0-agent-native/epochs/eval-030-stage1-c2 --thresholds bench/phase0-agent-native/registrations/eval-0.30.json --habit-compiler <evaluationCommit Release calor.dll>. The --habit-compiler dll must have SHA-256 evaluationCompilerDllSha256, which the observer records as compilerSha256 for arm B; without it, or with another dll, every var reading is unknown, never true.",
+    "liveOptions": "From a clean checkout of evaluationCommit, in the README Stage-1 SDK environment (a fresh TMPDIR outside the checkout holding a copy of global.json, plus MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false CALOR_TELEMETRY_OPTOUT=1): CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh --epoch eval-030-stage1-c3 --arm-list <A, B-prime, B, csharp> --runs 10 --stage1-cost-guards --pairs \"N1-003 W3-003 W1-002 W2-003 W2-004\" --oauth-token-file <private 0600 token file>, under default Seatbelt isolation with raw edits.",
+    "reportCommand": "python3 bench/phase0-agent-native/eval-report.py bench/phase0-agent-native/epochs/eval-030-stage1-c3 --thresholds bench/phase0-agent-native/registrations/eval-0.30.json --habit-compiler <evaluationCommit Release calor.dll>. The --habit-compiler dll must have SHA-256 evaluationCompilerDllSha256, which the observer records as compilerSha256 for arm B; without it, or with another dll, every var reading is unknown, never true.",
     "preflightDifferences": "The null preflight used --null-agent, --runs 1, no cost guards (null agent.json has no total_cost_usd) and no token. Arms, pairs, model pin, raw edits, Seatbelt isolation and evaluationCommit match the live command."
   },
   "itemsStatus": "Stage 1 items 5 to 9 apply the #1770 reading rules and are in force from A-1.13.1; items 6 to 9 are planning judgements with no measurement behind them. Item 9 readings use the reviewed classifier pinned at evaluationCommit and report unattributable events as unknown. Stage 2 items 10 and 11 are not adopted under B and take no readings.",
@@ -430,13 +439,13 @@
           "controls": ["csharp-foreach", "native-each", "native-each-with-unrelated-error", "incidental-line-comment", "incidental-string", "native-multiline-string", "multiline-string-with-unrelated-error", "comment-with-unrelated-error", "string-with-unrelated-error"]
         }
       },
-      "rubricStatus": "reviewed-and-activated by A-1.13.1 for Stage 1 arm B: the classifier at evaluationCommit (bench/phase0-agent-native/eval_habit.py, from #1927 as amended by #1931) implements the attributionContract requirements, and its controls were rerun against the pinned evaluation compiler. The independent reviews were separate AI review agents (four rounds on #1927, a pre-activation review whose three item-9 findings #1931 fixed, and three rounds on #1931); no human review is claimed. Compilation controls establish syntax/diagnostic observations, not human intent.",
+      "rubricStatus": "reviewed-and-activated by A-1.13.1 for Stage 1 arm B: the classifier at evaluationCommit (bench/phase0-agent-native/eval_habit.py, from #1927 as amended by #1931) implements the attributionContract requirements, and its controls were rerun against the pinned evaluation compiler (by A-1.13.1 at its evaluationCommit, and again by A-1.13.4 at the current evaluationCommit). The independent reviews were separate AI review agents (four rounds on #1927, a pre-activation review whose three item-9 findings #1931 fixed, and three rounds on #1931); no human review is claimed. Compilation controls establish syntax/diagnostic observations, not human intent.",
       "activationRubricRecord": "A-1.13.1 records the reviewed rubric and two candidate reclassifications under type:name: csharp-later-parameter and partial-parameter-edit are unclassified in the inspection fixture but classified True by the pinned classifier. The fixture data are unchanged; readings use the classifier.",
       "controls": {
         "fixture": "tests/TestData/Evaluation/eval-0.30-habit-controls.json",
         "checker": "scripts/check_eval_habit_controls.py",
         "command": "python3 scripts/check_eval_habit_controls.py --compiler src/Calor.Compiler/bin/Release/net10.0/calor.dll",
-        "purpose": "Manual candidate inspection, not a CI gate or final-classifier conformance suite: compile ordinary fixtures and native repairs, inspect error locations, and reproduce code/regex-coincidence false positives without running generated programs or agents. A-1.13.1 reran it against the Release compiler built at evaluationCommit (calor.dll SHA-256 6724624cd0a07e0ac108e5aeb3849abd4f9d6bec4e0dd07406b7a7c7d121580e): PASS, 26 controls, with the registered reference coverage reproduced exactly. The classifier's own compiler-backed controls (bench/phase0-agent-native/tests/test_eval_habit.py, including the 95 compiler-recorded controls in tests/fixtures/eval-habit/controls.json) ran against the same DLL.",
+        "purpose": "Manual candidate inspection, not a CI gate or final-classifier conformance suite: compile ordinary fixtures and native repairs, inspect error locations, and reproduce code/regex-coincidence false positives without running generated programs or agents. A-1.13.1 reran it against the Release compiler built at its evaluationCommit (calor.dll SHA-256 6724624cd0a07e0ac108e5aeb3849abd4f9d6bec4e0dd07406b7a7c7d121580e): PASS, 26 controls, with the registered reference coverage reproduced exactly. The classifier's own compiler-backed controls (bench/phase0-agent-native/tests/test_eval_habit.py, including the 95 compiler-recorded controls in tests/fixtures/eval-habit/controls.json) ran against the same DLL. A-1.13.4 changed the evaluation compiler and reran both sets against the Release compiler built at the current evaluationCommit 723aa3515b3c03ef5c86e601ef8deb1a7ef429e5 (calor.dll SHA-256 47f2c8d093bd039ef49aca18d8d98e5e2e97a5a5d039334b1863818b294db39e): this checker PASS, 26 controls, with the registered reference coverage reproduced exactly; test_eval_habit.py 55 tests OK with none skipped.",
         "independentlyReviewed": true
       },
       "attributionContract": {
