@@ -156,7 +156,9 @@ comments, arithmetic `((...))` and `$[...]`, `$(...)` and backquotes. A `((`
 may open arithmetic or two subshells, so both readings are judged and the
 less certain result is kept. A `#` after `(` or `)` is read as a comment even
 where zsh would read a glob flag such as `(#i)`, so quotes after it cannot
-hide later lines. Here-document bodies and comments are still judged as if
+hide later lines. A backslash-newline outside single quotes, `$'...'`,
+comments and quoted here-documents is a line continuation that the shell
+joins before parsing, so any such command is unknowable. Here-document bodies and comments are still judged as if
 they were unquoted words. It is true when the path, or the shell word
 containing it after quote removal, exists outside the boundary. It is null
 when the target is unknowable: an unquoted glob, brace, `~`/`=` or zsh pattern

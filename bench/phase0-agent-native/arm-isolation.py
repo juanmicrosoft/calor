@@ -990,6 +990,10 @@ def literal_exists(path, spelling, command, context):
 
 
 def spelling_exists(spelling, command, states, inert, context):
+    # Outside single quotes, `$'...'`, comments and quoted here-documents, a backslash-newline is a
+    # line continuation: the shell joins the lines first, so words and quoting after it differ.
+    if any(states[m.start()] not in "SAHC" for m in re.finditer(r"\\\n", command)):
+        return None
     expansion = any(
         (states[i] in "PDhC" and (c == "`" or (c == "$" and command[i + 1:i + 2] != ""
                                                and (command[i + 1].isalnum() or command[i + 1] in "_{([@*#?$!-"))))

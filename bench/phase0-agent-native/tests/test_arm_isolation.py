@@ -248,7 +248,15 @@ class PathScrubTests(unittest.TestCase):
                      ("Bash", {"command": "cat <<'EOF' >/dev/null\n%s/sec*\nEOF" % out}, None),
                      ("Bash", {"command": "true # see %s/nothing.txt" % out}, False),
                      ("Bash", {"command": "cat <<<'%s/nothing.txt'" % out}, False),
-                     ("Bash", {"command": "echo a#'b\ncat %s/host*\n'" % out}, False)]
+                     ("Bash", {"command": "echo a#'b\ncat %s/host*\n'" % out}, False),
+                     # Round 4: a backslash-newline joins lines before the shell parses them.
+                     ("Bash", {"command": "cat %s/ho\\\nst*" % out}, None),
+                     ("Bash", {"command": "head -1 %s/hos\\\nts" % out}, None),
+                     ("Bash", {"command": "cat \"%s/ho\\\nsts\"" % out}, None),
+                     ("Bash", {"command": "echo a \\\n# it's\ncat %s/host*\n: \"'\"" % out}, None),
+                     ("Bash", {"command": "cat <<EOF\nx\\\nEOF\n'\nEOF\ncat %s/host*\n: \"'\"" % out}, None),
+                     ("Bash", {"command": "true # see \\\ncat %s/nothing.txt" % out}, False),
+                     ("Bash", {"command": "echo 'a\\\n' %s/nothing.txt" % out}, False)]
             events = []
             for index, (name, payload, _) in enumerate(cases):
                 events.append({"message": {"content": [{"type": "tool_use", "id": str(index),
