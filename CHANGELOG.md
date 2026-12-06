@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Checked constant overflow inside an integral contract addition now reports the actual C# overflow error instead of an unknown-effect error (#1938). The expression is still rejected; arithmetic semantics are unchanged.
+
 - Preserved C# now compiles in the project's nullable context (#1782). The build compiles generated C# from `*.g.cs` files, and the C# compiler treats those as generated code with nullable annotations off. So every `?` in a whole-file preserved original reported CS8669, project-mode `calor migrate` marked every file unverified, and a build with `TreatWarningsAsErrors` failed. The compiled text of such a file now starts with `#nullable restore`; the `.calr` file is unchanged. In project-mode migration of MediatR and Serilog, all 32 and all 110 written files are now verified (none were before), and the builds report no CS8669. Both builds still fail on other errors, tracked in #1647. Not covered: under `<Nullable>warnings</Nullable>` a `?` reports CS8669 instead of CS8632, and projects set up by an earlier `calor init` need `calor init --force` to pass the new `--nullable` option.
 
 - You can use the `calor` tool and build a `Calor.Sdk` project on a machine with only the .NET 11 SDK. Both packages are still built with .NET 10. The tool uses .NET 10 when both runtimes are installed; `calor run`, `test`, and `check` target the runtime the tool is using. This does not add C# 15 converter support.

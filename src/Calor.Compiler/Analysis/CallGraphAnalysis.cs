@@ -356,6 +356,7 @@ public sealed class CallGraphAnalysis
         private readonly HashSet<(SyntaxTree Tree, Microsoft.CodeAnalysis.Text.TextSpan Span)>? _erroneousMembers;
 
         internal bool HasErrors { get; }
+        internal bool HasOnlyConstantOverflowErrors { get; }
 
         internal CompilationErrorState(Compilation compilation)
         {
@@ -363,6 +364,7 @@ public sealed class CallGraphAnalysis
                 .Where(diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
                 .ToArray();
             HasErrors = errors.Length > 0;
+            HasOnlyConstantOverflowErrors = HasErrors && errors.All(error => error.Id == "CS0220");
             if (!HasErrors || compilation.SyntaxTrees.Any(tree => tree.GetDiagnostics().Any(diagnostic =>
                     diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)))
                 return;
@@ -1606,9 +1608,16 @@ public sealed class CallGraphAnalysis
                         continue;
                     foreach (var child in operation.ChildOperations)
                         pending.Push(child);
-                    if (validProofContext && additions.Length > 0)
+                    // Constant overflow rejects execution, not the typing of a built-in
+                    // integral addition. Keep its actual error instead of inventing an
+                    // unknown formatting call. No dispatch or other proof is recovered.
+                    var overflowAddition = errorState.HasOnlyConstantOverflowErrors
+                        && operation is IBinaryOperation { OperatorKind: BinaryOperatorKind.Add, OperatorMethod: null }
+                        && operation.ChildOperations.All(IsBuiltinIntegralExpression);
+                    if ((validProofContext || overflowAddition) && additions.Length > 0)
                     {
-                        if (operation is IFieldReferenceOperation { Field.IsStatic: true, Field.IsConst: false } fieldRead
+                        if (validProofContext
+                            && operation is IFieldReferenceOperation { Field.IsStatic: true, Field.IsConst: false } fieldRead
                             && SymbolEqualityComparer.Default.Equals(fieldRead.Field.ContainingAssembly, compilation.Assembly)
                             && Origin(operation) is ReferenceNode reference)
                         {
@@ -1657,7 +1666,7 @@ public sealed class CallGraphAnalysis
                                 AddMethod(operation, selectedCompound.OutConversion.MethodSymbol);
                             }
                         }
-                        if (operation is IConversionOperation { OperatorMethod: { } conversion })
+                        if (validProofContext && operation is IConversionOperation { OperatorMethod: { } conversion })
                             for (var parent = operation.Parent; parent != null; parent = parent.Parent)
                                 if (parent is IBinaryOperation { OperatorKind: BinaryOperatorKind.Add }
                                     or ICompoundAssignmentOperation { OperatorKind: BinaryOperatorKind.Add })
@@ -2835,6 +2844,16 @@ public sealed class CallGraphAnalysis
     internal static bool IsAddition(AstNode node) =>
         node is BinaryOperationNode { Operator: BinaryOperator.Add }
             or CompoundAssignmentStatementNode { Operator: CompoundAssignmentOperator.Add };
+
+    private static bool IsBuiltinIntegralExpression(IOperation operation) =>
+        operation.Type?.SpecialType is (SpecialType.System_SByte or SpecialType.System_Byte
+            or SpecialType.System_Int16 or SpecialType.System_UInt16
+            or SpecialType.System_Int32 or SpecialType.System_UInt32
+            or SpecialType.System_Int64 or SpecialType.System_UInt64)
+        && operation is (ILiteralOperation or IParameterReferenceOperation or ILocalReferenceOperation
+            or IBinaryOperation { OperatorMethod: null } or IUnaryOperation { OperatorMethod: null }
+            or IConversionOperation { OperatorMethod: null })
+        && operation.ChildOperations.All(IsBuiltinIntegralExpression);
 
     private static bool SameFormatting(InterpolationFormatting left, InterpolationFormatting right) =>
         left.IsNull == right.IsNull && left.HasBoundedIntegralHexProof == right.HasBoundedIntegralHexProof
