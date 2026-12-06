@@ -606,6 +606,9 @@ Missing prerequisites exit 3. This route relies on the maintainer's **Max
 subscription and paid usage credits OFF attestations**, not machine verification
 of either billing condition. It rejects a shared `agentConfigDir` and keychain
 authentication: the isolated environment has a fresh per-run `.agent-home/.claude`.
+Both `TMPDIR` and `CLAUDE_CODE_TMPDIR` point to that run's
+`.agent-home/tmp` inside the isolated workspace; Claude's scratch files therefore
+stay within Seatbelt's existing workspace write grant.
 
 The maintainer prepares the token locally, outside the harness:
 

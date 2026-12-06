@@ -213,7 +213,8 @@ def clean_environment(workspace, shim):
             target.chmod(0o755)
     env = {
         "HOME": str(home), "USERPROFILE": str(home), "DOTNET_CLI_HOME": str(home),
-        "TMPDIR": str(temp), "PATH": os.pathsep.join((str(shim), str(tools), "/usr/bin", "/bin")),
+        "TMPDIR": str(temp), "CLAUDE_CODE_TMPDIR": str(temp),
+        "PATH": os.pathsep.join((str(shim), str(tools), "/usr/bin", "/bin")),
         "NUGET_PACKAGES": str(Path(os.environ.get(
             "NUGET_PACKAGES", str(Path.home() / ".nuget/packages"))).resolve()),
         "DOTNET_ROOT": str(Path(shutil.which("dotnet")).resolve().parent),
