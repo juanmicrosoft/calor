@@ -199,10 +199,27 @@ they were unquoted words. It is true when the path, or the shell word
 containing it after quote removal, exists outside the boundary. It is null
 when the target is unknowable: an unquoted glob, brace, `~`/`=` or zsh pattern
 could match an entry whose name starts with the word's text before the
-pattern; the command expands a variable or command output anywhere (`$name`
-outside single quotes; `${`, `$(`, `$[` or backquotes even inside single
-quotes, since `let`, `alias` and `trap` can run quoted text later); or it
-names `eval`, `source`, `.`, `alias`, `trap`, `watch` or a shell. Only
+pattern; the command names `eval`, `source`, `.`, `alias`, `trap`, `watch` or
+a shell; or an expansion is untraceable. Expansions are traced only for
+`$(...)`, backquotes and plain `$name`/`${name...}` uses of variables that an
+assignment word in the same command sets. A use of any other parameter
+(special, positional, `BASH_`/`ZSH_` or shell-maintained names such as `$_`),
+`$((`, `$[`, a zsh `$~`/`$=`/`$^`/`$+` flag, `${`, `$(`, `$[` or backquotes
+inside single quotes (`let`, `alias` and `trap` can run quoted text later), a
+builtin or syntax that writes variables (`read`, `printf -v`, `declare`, `for`,
+`case`, `=~`, function definitions) or an expansion that could name the
+program (a command's first word, or any word after `env`, `xargs`, `find
+-exec` and similar wrappers) makes the whole command unknowable. With only
+traced expansions, a literal is still unknowable inside `$(...)`, backquote
+or `${...}` text, in a here-document body or comment, or in a word that also
+expands something or assigns a variable; elsewhere it is judged as written,
+so `f=$(find . -name x); cat "$f"` does not make a missing `/ref/` literal
+unknowable (#1770 c4). Replaying 204 dry-run, null-preflight and Stage 1
+transcripts changes 43 attempts from null to false and no other verdict; all
+are plain arguments such as `grep -v` or `sed` patterns and paths given to
+`cd`, `ls`, `grep`, `-i` or `-o`, and in the recorded Stage 1 contexts only
+that c4 attempt changes.
+Only
 `exists: false` exempts a successful attempt, so a quoted `sed`
 script naming no file does not invalidate, while `cat /etc/pass*` and
 `cat /etc/host[^x]` still do. Shell words are removed whole before the unquoted
@@ -223,9 +240,12 @@ start with punctuation outside XML can still pair; none of the 65 replayed
 dry-run and Stage 1 transcripts has one.
 The transcript check is a tripwire, not the boundary. Paths that a program
 derives from its arguments or script (awk, `sed` `r`/`w`, Python, Perl, Node,
-osascript), a quoted script passed to another shell, obfuscated command names
-and `cd` (relative names resolve against `src`) are outside transcript
-inference. The Seatbelt profile (`(deny file-read*)` with only the granted
+osascript), a quoted script passed to another shell, obfuscated command names,
+a literal written to a file and read back through a substitution, a literal
+piped to a program that runs or names other files, variables set by an
+earlier tool call, programs that run their arguments but are not in the
+wrapper list, and `cd` (relative names resolve against `src`) are outside
+transcript inference. The Seatbelt profile (`(deny file-read*)` with only the granted
 trees and files) is the authority for those reads. A false positive stops the
 epoch (exit 4); it cannot admit a read.
 Denied attempts are

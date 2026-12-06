@@ -863,6 +863,28 @@ REEVALUATORS = re.compile(r"(?<![\w.-])(?:eval|source|sh|bash|zsh|dash|ksh|mksh|
                           r"|(?:^|[;&|(`\n])[ \t]*\.[ \t]+\S")
 HEREDOC = re.compile(r"""<<(-?)[ \t]*((?:[^\s;&|()<>'"\\]|'[^']*'|"[^"]*"|\\.)+)""")
 ZSH_RANGE = re.compile(r"<\d*-\d*>")
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\+?=")
+# Variables the shell itself sets from command text, matches, input or the directory stack.
+SHELL_SET = {"_", "REPLY", "reply", "OPTARG", "MATCH", "match", "MBEGIN", "MEND", "mbegin", "mend",
+             "PWD", "OLDPWD", "argv", "MAPFILE", "COPROC", "DIRSTACK", "dirstack", "history",
+             "historywords", "jobtexts"}
+# Builtins that store words in variables or set variable attributes (they run even when quoted).
+VARIABLE_BUILTINS = re.compile(
+    r"(?<![\w./-])(?:read|mapfile|readarray|vared|getopts|getln|sysread|zparseopts|zstyle|zformat|zstat"
+    r"|zregexparse|pcre_match|strftime|zmodload|declare|typeset|local|export|readonly|integer|float"
+    r"|nameref)(?![\w./-])"
+    r"|(?<![\w./-])(?:printf?|wait)(?![\w./-])[^;&|\n]*?(?<!\S)-[A-Za-z]*[vp]"
+    r"|(?<![\w./-])set\s+[-+][A-Za-z]*A")
+# Reserved words and operators that assign variables or positional parameters, and `case`,
+# whose unpaired `)` the parenthesis matching below cannot follow.
+UNTRACED_SYNTAX = re.compile(
+    r"(?<![\w./-])(?:for|foreach|select|coproc|function|case)(?![\w./-])|=~|[\w.:-]\s*\(\s*\)")
+# Words after which the next word is still a program name, and wrappers whose later words may be one.
+RESERVED = {"if", "then", "else", "elif", "while", "until", "do", "!", "{", "time"}
+WRAPPERS = {"exec", "command", "builtin", "nohup", "env", "nice", "timeout", "gtimeout", "sudo", "doas",
+            "xargs", "parallel", "stdbuf", "caffeinate", "noglob", "nocorrect", "-exec", "-execdir", "-ok",
+            "-okdir"}
 
 
 def shell_states(command, arithmetic=True):
@@ -1054,8 +1076,9 @@ def literal_exists(path, spelling, command, context):
 
     True when the literal or a word containing it exists outside the boundary;
     None when the target is unknowable from the transcript: a pattern could
-    match an existing entry, the command expands variables or command output
-    (`$`, backquotes outside single quotes), or it hands text to another shell.
+    match an existing entry, the command hands text to another shell, an
+    expansion's value cannot be traced to the command text, or a substitution,
+    parameter operation, expanded word or assignment could extend the literal.
     Callers treat None as existing. `command` is the shell command, or None for
     file tools, whose patterns (Glob) are treated as active throughout.
     """
@@ -1077,34 +1100,212 @@ def literal_exists(path, spelling, command, context):
                     for arithmetic in readings])
 
 
+def code_text(command, states, quoted):
+    """Command text a shell could run as code: quote marks removed, data and comments blanked.
+
+    Comment text opened right after a parenthesis is kept, as zsh may read it as a glob
+    flag such as `(#i)`. With `quoted`, quoted words are kept too: builtins run quoted.
+    """
+    out, ambiguous = [], False
+    for i, (c, state) in enumerate(zip(command, states)):
+        if state == "C" and (i == 0 or states[i - 1] != "C"):
+            ambiguous = i > 0 and command[i - 1] in "()"
+        if state == "Q":
+            continue
+        keep = state == "P" or (state == "C" and ambiguous) or (quoted and state in "DSAE")
+        out.append(c if keep else " ")
+    return "".join(out)
+
+
+def expansion_starts(command, states, words):
+    """Indexes of the `$` and backquote characters the shell expands, or None when untraceable.
+
+    A command substitution's value is the output of commands in its own text. A
+    variable is traced only when an assignment word in the same command sets it
+    and nothing else can: no builtin or syntax that writes variables, no
+    shell-maintained name. Special and positional parameters, arithmetic,
+    indirection, zsh flags, substitutions in single quotes that a later
+    evaluation could expand (let/[[ -eq ]] subscripts, PS4, alias or trap
+    bodies), and expansions that could name the program to run are untraceable.
+    """
+    starts, names = [], set()
+    for i, c in enumerate(command):
+        state, after = states[i], command[i + 1:i + 2]
+        if state in "SA":
+            if c == "`" or (c == "$" and after in ("(", "{", "[")):
+                return None
+            continue
+        if state not in "PDhC" or c not in "$`" or (c == "$" and not after):
+            continue
+        if c == "`" or (after == "(" and command[i + 2:i + 3] != "("):
+            starts.append(i)
+            continue
+        if after in "~=^+":  # zsh glob, split, rc-expand and set-test flags
+            return None
+        name = NAME.match(command, i + 2 if after == "{" else i + 1)
+        if name and (after == "{" or after.isascii()):
+            starts.append(i)
+            names.add(name[0])
+        elif after == "{" or after.isalnum() or after in "_([@*#?$!-":
+            return None
+    if not starts:
+        return starts
+    assigned = {match[1] for s, _ in words for match in [ASSIGNMENT.match(command, s)]
+                if match and all(states[k] == "P" for k in range(s, match.end()))}
+    if any(name not in assigned or name in SHELL_SET or name.startswith(("BASH_", "ZSH_")) for name in names):
+        return None
+    if (VARIABLE_BUILTINS.search(code_text(command, states, True))
+            or UNTRACED_SYNTAX.search(code_text(command, states, False))
+            or runs_expansion(command, states, set(starts))):
+        return None
+    return starts
+
+
+def runs_expansion(command, states, starts):
+    """True when an expansion could name the program a command runs.
+
+    The program is the first word of a simple command that is not an assignment,
+    a reserved word or a redirection target. After a wrapper such as `env`,
+    `xargs` or `find -exec`, any later word may name one. Comments that may be
+    code count as program names.
+    """
+    frames, saved = [[None, 0, False, False]], []  # [closer, parenthesis depth, named, wrapped]
+    word, target, i, n = "", False, 0, len(command)
+
+    def finish():
+        nonlocal word, target
+        frame = frames[-1]
+        if word and target:
+            target = False
+        elif word in WRAPPERS:
+            frame[3] = True
+        elif word and not frame[2] and word not in RESERVED and not ASSIGNMENT.match(word):
+            frame[2] = True
+        word = ""
+
+    def reset():
+        nonlocal target
+        finish()
+        frames[-1][2] = frames[-1][3] = target = False
+
+    while i < n:
+        c, state = command[i], states[i]
+        frame = frames[-1]
+        if state in "HhC":
+            if state == "C" and i in starts:
+                return True
+            finish()
+        elif state in "PD" and c == "`" and frame[0] == "`":
+            frames.pop()
+            word, target = saved.pop()
+        elif i in starts:
+            if (frame[3] or not frame[2]) and not target and not ASSIGNMENT.match(word):
+                return True
+            if c == "`" or command[i + 1] == "(":
+                saved.append((word + c, target))
+                frames.append(["`" if c == "`" else ")", 0, False, False])
+                word, target = "", False
+                i += 1 if c == "`" else 2
+                continue
+            word += c
+        elif state == "P" and c in " \t":
+            finish()
+        elif state == "P" and c in ";&|\n" and not (c == "&" and i > 0 and command[i - 1] in "<>"):
+            reset()
+        elif state == "P" and c in "<>":
+            if word.isdigit():
+                word = ""
+            finish()
+            target = True
+        elif state == "P" and c in "()":
+            if frame[0] == ")" and c == ")" and frame[1] == 0:
+                finish()
+                frames.pop()
+                word, target = saved.pop()
+            else:
+                if frame[0] == ")":
+                    frame[1] += 1 if c == "(" else -1
+                reset()
+        elif state != "Q":
+            word += c
+        i += 1
+    return False
+
+
+def substitution_mask(command, states):
+    """Whether each character lies in `$(...)`, backquote or `${...}` text.
+
+    What a substitution or parameter operation does with these words is not
+    judged here. Unclosed text runs to the end of the command.
+    """
+    mask, frames, i, n = [False] * len(command), [], 0, len(command)
+    while i < n:
+        c, state = command[i], states[i]
+        if state in "PD":
+            if c == "$" and command[i + 1:i + 2] in ("(", "{"):
+                frames.append([command[i + 1], 0])
+                mask[i:i + 2] = [True, True]
+                i += 2
+                continue
+            if c == "`":
+                if frames and frames[-1][0] == "`":
+                    frames.pop()
+                else:
+                    frames.append(["`", 0])
+                mask[i] = True
+                i += 1
+                continue
+            if frames and frames[-1][0] != "`":
+                frame = frames[-1]
+                opener, closer = ("(", ")") if frame[0] == "(" else ("{", "}")
+                if c in (opener, closer) and (state == "P" or opener == "{"):
+                    if c == closer and frame[1] == 0:
+                        frames.pop()
+                        mask[i] = True
+                        i += 1
+                        continue
+                    frame[1] += 1 if c == opener else -1
+        mask[i] = bool(frames)
+        i += 1
+    return mask
+
+
 def spelling_exists(spelling, command, states, inert, context):
     # Outside single quotes, `$'...'`, comments and quoted here-documents, a backslash-newline is a
     # line continuation: the shell joins the lines first, so words and quoting after it differ.
     if any(states[m.start()] not in "SAHC" for m in re.finditer(r"\\\n", command)):
         return None
-    expansion = any(
-        (states[i] in "PDhC" and (c == "`" or (c == "$" and command[i + 1:i + 2] != ""
-                                               and (command[i + 1].isalnum() or command[i + 1] in "_{([@*#?$!-"))))
-        # Quoted substitutions can run later: let/[[ -eq ]] subscripts, PS4, alias or trap bodies.
-        or (states[i] in "SA" and (c == "`" or (c == "$" and command[i + 1:i + 2] in ("(", "{", "["))))
-        for i, c in enumerate(command))
     dequoted = "".join(c for c, state in zip(command, states) if state != "Q")
-    if expansion or REEVALUATORS.search(dequoted):
+    if REEVALUATORS.search(dequoted):
         return None
+    words = shell_words(command, states)
+    # With traceable expansions, a literal still names only itself unless a substitution,
+    # parameter operation, expanded word or assignment around it can extend or transform it.
+    starts = expansion_starts(command, states, words)
+    if starts is None:
+        return None
+    mask = substitution_mask(command, states) if starts else None
     def as_unquoted():
         if re.search(r"[$`]", spelling):
             return None
         return value_exists(spelling, next((i for i, c in enumerate(spelling) if not inert(c)), None), context)
-    words = shell_words(command, states)
+    def flows(s, e):
+        text = "".join(command[k] for k in range(s, e) if states[k] != "Q")
+        return any(mask[s:e]) or any(s <= k < e for k in starts) or ASSIGNMENT.match(text)
     results = []
     for match in re.finditer(re.escape(spelling), command):
         a, b = match.span()
-        if any(states[k] in "HhC" for k in range(a, b)):
+        if starts and any(mask[a:b]):
+            results.append(None)
+        elif any(states[k] in "HhC" for k in range(a, b)):
             # Here-document and comment text is data, unless the shell reads it otherwise
             # or a later command runs it: also judge it as an unquoted word.
-            results += [value_exists(spelling, None, context), as_unquoted()]
+            results += [None] if starts else [value_exists(spelling, None, context), as_unquoted()]
         for s, e in words:
             if s >= b or e <= a:
+                continue
+            if starts and flows(s, e):
+                results.append(None)
                 continue
             chars, first = [], None
             for k in range(s, e):
@@ -1122,7 +1323,7 @@ def spelling_exists(spelling, command, states, inert, context):
                 chars.append(c)
             results.append(None if chars is None else value_exists("".join(chars), first, context))
     if not results:  # the spelling is assembled from quoted pieces: treat it as a pattern
-        results.append(as_unquoted())
+        results.append(None if starts else as_unquoted())
     return combine(results)
 
 
