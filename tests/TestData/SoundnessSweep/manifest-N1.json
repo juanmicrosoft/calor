@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "N1",
   "commit": "88b5d38df97fd7e438882c956b9f9dcdc7a6cef5",
-  "registrationVersion": "1.0.0",
+  "registrationVersion": "2.0.0",
   "binary": "nuget-package",
   "resultPath": "bench/correctness/false-established/v024/N1/",
   "entryPoints": {
@@ -1702,11 +1702,6 @@
         "emitObl"
       ],
       "caseIds": [
-        "R1-OBL-REFINEMENT-ENTRY-001",
-        "R1-OBL-REFINEMENT-ENTRY-002",
-        "R1-OBL-REFINEMENT-ENTRY-003",
-        "R1-OBL-REFINEMENT-ENTRY-004",
-        "R1-OBL-REFINEMENT-ENTRY-005",
         "R1-OBL-REFINEMENT-ENTRY-006",
         "R1-OBL-REFINEMENT-ENTRY-007",
         "R1-OBL-REFINEMENT-ENTRY-008"
@@ -1716,21 +1711,15 @@
     {
       "id": "N1:OBL-REFINEMENT-RETURN",
       "row": "OBL-REFINEMENT-RETURN",
-      "classification": "modeled",
-      "releaseCritical": true,
+      "classification": "not-investigated",
+      "releaseCritical": false,
       "channel": "obligation",
       "entryPoints": [
         "oblGen",
         "oblSolve",
         "emitObl"
       ],
-      "caseIds": [
-        "R1-OBL-REFINEMENT-RETURN-001",
-        "R1-OBL-REFINEMENT-RETURN-002",
-        "R1-OBL-REFINEMENT-RETURN-003",
-        "R1-OBL-REFINEMENT-RETURN-004",
-        "R1-OBL-REFINEMENT-RETURN-005"
-      ],
+      "caseIds": [],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-REFINEMENT-RETURN.jsonl"
     },
     {
@@ -1745,11 +1734,16 @@
         "facts"
       ],
       "caseIds": [
-        "R1-OBL-SUBTYPE-001",
-        "R1-OBL-SUBTYPE-002",
-        "R1-OBL-SUBTYPE-003",
-        "R1-OBL-SUBTYPE-004",
-        "R1-OBL-SUBTYPE-005"
+        "R1-OBL-SUBTYPE-006",
+        "R1-OBL-SUBTYPE-007",
+        "R1-OBL-SUBTYPE-008",
+        "R1-OBL-SUBTYPE-009",
+        "R1-OBL-SUBTYPE-010",
+        "R1-OBL-SUBTYPE-011",
+        "R1-OBL-SUBTYPE-012",
+        "R1-OBL-SUBTYPE-013",
+        "R1-OBL-SUBTYPE-014",
+        "R1-OBL-SUBTYPE-015"
       ],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-SUBTYPE.jsonl"
     },
@@ -1765,10 +1759,10 @@
         "emitObl"
       ],
       "caseIds": [
-        "R1-OBL-INDEX-BOUNDS-001",
-        "R1-OBL-INDEX-BOUNDS-002",
-        "R1-OBL-INDEX-BOUNDS-003",
-        "R1-OBL-INDEX-BOUNDS-004"
+        "R1-OBL-INDEX-BOUNDS-005",
+        "R1-OBL-INDEX-BOUNDS-006",
+        "R1-OBL-INDEX-BOUNDS-007",
+        "R1-OBL-INDEX-BOUNDS-008"
       ],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-INDEX-BOUNDS.jsonl"
     },
@@ -1784,11 +1778,11 @@
         "translator"
       ],
       "caseIds": [
-        "R1-OBL-SELFREF-001",
-        "R1-OBL-SELFREF-002",
-        "R1-OBL-SELFREF-003",
-        "R1-OBL-SELFREF-004",
-        "R1-OBL-SELFREF-005"
+        "R1-OBL-SELFREF-006",
+        "R1-OBL-SELFREF-007",
+        "R1-OBL-SELFREF-008",
+        "R1-OBL-SELFREF-009",
+        "R1-OBL-SELFREF-010"
       ],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-SELFREF.jsonl"
     },

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Calor.Compiler.Tests.SoundnessRegistration;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -152,7 +153,7 @@ internal sealed class OracleProgram : IDisposable
 
 // R1-O2: the baseline's forced-guard emission, compiled against the baseline's own Calor.Runtime.dll and run on replay inputs. A replay driver is added next to
 // the emitted code (inside the emitted module class when it exists, so private Probe functions stay callable); the emitted code is not edited.
-internal static class EmittedReplay
+internal static partial class EmittedReplay
 {
     private static readonly IReadOnlyList<MetadataReference> Framework = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
         .Where(p => !Path.GetFileName(p).StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal)).Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToList();
@@ -169,7 +170,8 @@ internal static class EmittedReplay
             + "var t = System.Linq.Enumerable.First(System.Reflection.Assembly.GetExecutingAssembly().GetTypes(), x => x.Name == v.GetType().Name); var o = System.Activator.CreateInstance(t)!; "
             + "foreach (var f in v.GetType().GetFields()) { var m = t.GetField(f.Name); if (m != null) m.SetValue(o, f.GetValue(v)); else t.GetProperty(f.Name)!.SetValue(o, f.GetValue(v)); } return o; }";
         var driver = $"public static object? __R1Run({signature}) {{ return (object?)({call}); }} {Copy}";
-        var at = emitted.IndexOf("public static class R1CaseModule", StringComparison.Ordinal);
+        // 0.30 emits `module R1Case` (no namespace) as `public static partial class GlobalModule`; R1CaseModule is the pre-0.30 name in retained runs.
+        var at = ModuleClass().Match(emitted) is { Success: true } m ? m.Index : -1;
         var source = at >= 0 ? emitted.Insert(emitted.IndexOf('{', at) + 1, "\n" + driver + "\n")
             : emitted + "\nnamespace R1Case { public static class R1CaseReplay { " + driver + " } }\n";
         var record = new JsonObject { ["driver"] = driver };
@@ -200,7 +202,13 @@ internal static class EmittedReplay
         return record;
     }
 
-    // The registered O2 exception per claim site.
+    [GeneratedRegex(@"public static (partial )?class (GlobalModule|R1CaseModule)\b")]
+    private static partial Regex ModuleClass();
+
+    // The registered O2 exception per claim site. Since 0.30 a precondition is a parameter's inline refinement, whose entry
+    // guard throws ArgumentOutOfRangeException; a failed precondition and a fired refinement or subtype guard are therefore the
+    // same guard, and the type alone is kept (matching on the message would turn a BCL ArgumentOutOfRangeException into
+    // o2-other-exception and hide a divergence).
     private static bool GuardFired(Exception e, string claimKind, string? obligationKind) => claimKind is "postcondition" or "guard-emission"
         ? e.GetType().FullName == "Calor.Runtime.ContractViolationException" && e.GetType().GetProperty("Kind")?.GetValue(e)?.ToString() == "Ensures"
         : obligationKind switch

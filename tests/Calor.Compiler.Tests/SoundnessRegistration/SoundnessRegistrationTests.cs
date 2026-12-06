@@ -125,16 +125,11 @@ public class SoundnessRegistrationTests
     [Fact]
     public void EveryCaseIsValidCalorBeforeVerification()
     {
-        // Front-end facts about the frozen cases, checked while this tree still has B1's front end (the
-        // cases target B1 and N1, so a later front-end change ends the check rather than the freeze).
-        // Every case lexes and parses cleanly, so a template typo cannot pass as a refusal. With
-        // verification and refinements OFF (only errors are read): a refused row is rejected exactly
-        // when it registers frontEndRefusalCodes, and only with those codes; every other case outside
-        // the parse-only rows compiles.
-        var b1 = Manifests()["B1"];
-        if (b1["frontEndBlobs"]!.AsObject().Concat(b1["entryPoints"]!.AsObject().Select(e => KeyValuePair.Create(e.Value!["path"]!.GetValue<string>(), e.Value["blob"])))
-            .Any(f => GitBlobId(Path.Combine(RepoRoot(), f.Key)) != f.Value!.GetValue<string>()))
-            return;
+        // Front-end facts about the cases, checked against this working tree on every run, so a case
+        // that stops parsing fails here and not first in the sweep. Every case lexes and parses
+        // cleanly, so a template typo cannot pass as a refusal. With verification and refinements OFF
+        // (only errors are read), every case outside the parse-only rows compiles to exactly the
+        // frontEndRefusalCodes its row registers: none for a row that registers none.
         var refusalCodes = Registration()["denominator"]!["rows"]!.AsArray()
             .Where(r => r!["classification"]!.GetValue<string>() == "unsupported-refused")
             .ToDictionary(r => r!["id"]!.GetValue<string>(), r => r!["frontEndRefusalCodes"]!.AsArray().Select(c => c!.GetValue<string>()).ToHashSet());
@@ -160,7 +155,7 @@ public class SoundnessRegistrationTests
                 });
                 var codes = result.Diagnostics.Errors.Select(d => d.Code).ToHashSet();
                 var allowed = refusalCodes.GetValueOrDefault(c.RowId) ?? [];
-                if (codes.Count > 0 != allowed.Count > 0 || !codes.IsSubsetOf(allowed))
+                if (!codes.SetEquals(allowed))
                     failures.Add($"{c.Id} compile: [{string.Join(",", codes)}] expected [{string.Join(",", allowed)}] {string.Join("; ", result.Diagnostics.Errors.Select(d => d.Message))}");
             }
         }
@@ -168,19 +163,89 @@ public class SoundnessRegistrationTests
     }
 
     [Fact]
-    public void FrozenWhitelistMatchesTheLiveWhitelistWhileTheTranslatorIsUnchangedSinceB1()
+    public void FrozenWhitelistMatchesTheLiveWhitelistAtTheFreezeTranslator()
     {
-        // The frozen denominator is B1's ModeledForms rendering. While ContractTranslator.cs is
-        // byte-identical to B1's blob, it must equal the live rendering; after a later repair changes
-        // the file, the B1 pin is checked by derive-manifests.py --check (git) in #1311's preflight.
+        // The registered denominator is the ModeledForms rendering at the translator the freeze pins
+        // (freeze.translator.blob). Before the freeze, and while ContractTranslator.cs equals that
+        // blob, the live rendering must equal it exactly. After a later translator change only an
+        // additive change passes: every registered line still exists, a list line keeps all of its
+        // members (new members and new lines are additive), and a prose line is unchanged. Rewording
+        // or removing a member is a re-registration.
         var path = Path.Combine(RepoRoot(), "src/Calor.Compiler/Verification/Z3/ContractTranslator.cs");
-        var pinned = Manifests()["B1"]["entryPoints"]!["whitelist"]!["blob"]!.GetValue<string>();
-        var frozen = Registration()["denominator"]!["frozenWhitelist"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+        var frozen = FrozenWhitelist();
         Assert.Equal(8, frozen.Count);
-        if (GitBlobId(path) != pinned)
+        var live = Calor.Compiler.Verification.Z3.ModeledForms.RenderWhitelist().TrimEnd('\n').Split('\n').ToList();
+        var freeze = Registration()["freeze"];
+        if (freeze is null || GitBlobId(path) == FreezeTranslatorBlob(freeze))
+        {
+            Assert.Equal(frozen, live);
             return;
-        var live = Calor.Compiler.Verification.Z3.ModeledForms.RenderWhitelist().TrimEnd('\n').Split('\n');
-        Assert.Equal(frozen, live);
+        }
+        var liveLines = live.Select(ParseWhitelistLine).ToDictionary(l => l.Name, StringComparer.Ordinal);
+        var failures = new List<string>();
+        foreach (var line in frozen.Select(ParseWhitelistLine))
+        {
+            if (!liveLines.TryGetValue(line.Name, out var current))
+                failures.Add($"{line.Name}: removed from the live whitelist");
+            else if (line.Members == null || current.Members == null || line.Suffix != current.Suffix)
+            {
+                if (line.Text != current.Text)
+                    failures.Add($"{line.Name}: reworded\n  registered: {line.Text}\n  live:       {current.Text}");
+            }
+            else if (line.Members.Except(current.Members, StringComparer.Ordinal).ToList() is { Count: > 0 } removed)
+                failures.Add($"{line.Name}: members removed: {string.Join(", ", removed)}");
+        }
+        Assert.True(failures.Count == 0, "The live whitelist is not an additive change of the registered one (a re-registration):\n" + string.Join("\n", failures));
+    }
+
+    [Fact]
+    public void WhitelistCoverageMapCoversEveryRegisteredMemberWithACase()
+    {
+        // denominator.whitelistCoverage says every whitelist member maps to a row with cases. Each
+        // coverage-map entry names a registered line and member and only existing rows, and its token
+        // occurs in the Calor text of a generated case of one of those rows. A list line needs an entry
+        // for every member; a prose line (a member list is not given) needs at least one entry.
+        var denominator = Registration()["denominator"]!;
+        var rowIds = denominator["rows"]!.AsArray().Select(r => r!["id"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        var lines = FrozenWhitelist().Select(ParseWhitelistLine).ToDictionary(l => l.Name, StringComparer.Ordinal);
+        var casesByRow = SweepCaseGenerator.Generate(Registration(), Templates()).ToLookup(c => c.RowId, StringComparer.Ordinal);
+        var failures = new List<string>();
+        var covered = new HashSet<(string Line, string Member)>();
+        foreach (var entry in denominator["whitelistCoverageMap"]!.AsArray())
+        {
+            var lineName = entry!["line"]!.GetValue<string>();
+            var member = entry["member"]!.GetValue<string>();
+            var token = entry["token"]!.GetValue<string>();
+            var rows = entry["rows"]!.AsArray().Select(r => r!.GetValue<string>()).ToList();
+            var label = $"{lineName}/{member}";
+            if (!covered.Add((lineName, member)))
+                failures.Add($"{label}: listed twice");
+            if (!lines.TryGetValue(lineName, out var line))
+                failures.Add($"{label}: no registered whitelist line '{lineName}'");
+            else if (line.Members != null && !line.Members.Contains(member, StringComparer.Ordinal))
+                failures.Add($"{label}: '{member}' is not a member of the registered line");
+            if (token.Length == 0)
+                failures.Add($"{label}: empty token");
+            if (rows.Count == 0)
+                failures.Add($"{label}: no rows");
+            if (rows.FirstOrDefault(r => !rowIds.Contains(r)) is { } missing)
+                failures.Add($"{label}: row {missing} is not registered");
+            if (!rows.Any(r => casesByRow[r].Any(c => c.CalorSource.Contains(token, StringComparison.Ordinal)
+                    || c.CalorPrimeSource?.Contains(token, StringComparison.Ordinal) == true)))
+                failures.Add($"{label}: token '{token}' occurs in no case of rows {string.Join(", ", rows)}");
+        }
+        foreach (var line in lines.Values)
+        {
+            if (line.Members == null)
+            {
+                if (!covered.Any(c => c.Line == line.Name))
+                    failures.Add($"{line.Name}: no coverage-map entry");
+                continue;
+            }
+            foreach (var member in line.Members.Where(m => !covered.Contains((line.Name, m))))
+                failures.Add($"{line.Name}/{member}: no coverage-map entry");
+        }
+        Assert.True(failures.Count == 0, $"{failures.Count} coverage-map failures:\n" + string.Join("\n", failures));
     }
 
     // ------------------------------------------------------------------
@@ -191,6 +256,31 @@ public class SoundnessRegistrationTests
     {
         var classStart = source.IndexOf("public static class R1Oracle", StringComparison.Ordinal);
         return source[..classStart] + $"namespace {ns} {{\n" + source[classStart..] + "}\n";
+    }
+
+    private static List<string> FrozenWhitelist() =>
+        Registration()["denominator"]!["frozenWhitelist"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+
+    private static string FreezeTranslatorBlob(JsonNode freeze) =>
+        freeze["translator"]?["blob"]?.GetValue<string>()
+        ?? throw new InvalidOperationException("registration.json freeze has no translator.blob; the freeze must pin the ContractTranslator.cs blob its whitelist was rendered from");
+
+    private sealed record WhitelistLine(string Text, string Name, IReadOnlyList<string>? Members, string Suffix);
+
+    // "name: a, b, c (note)" is a list line with members [a, b, c] and suffix "(note)". A body that is
+    // a single phrase or contains " — " is prose: it gives no member list.
+    private static WhitelistLine ParseWhitelistLine(string text)
+    {
+        var colon = text.IndexOf(": ", StringComparison.Ordinal);
+        Assert.True(colon > 0, $"whitelist line has no name: {text}");
+        var body = text[(colon + 2)..];
+        var paren = body.IndexOf(" (", StringComparison.Ordinal);
+        var head = paren < 0 ? body : body[..paren];
+        var suffix = paren < 0 ? "" : body[(paren + 1)..];
+        var members = head.Contains(" — ", StringComparison.Ordinal) || !head.Contains(", ", StringComparison.Ordinal)
+            ? null
+            : head.Split(", ");
+        return new WhitelistLine(text, text[..colon], members, suffix);
     }
 
     private static int RowOrder(string rowId) =>

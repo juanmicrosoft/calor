@@ -126,6 +126,12 @@ internal static class SweepCaseGenerator
         {
             var rowId = template!["row"]!.GetValue<string>();
             var instances = template["instances"]!.GetValue<int>();
+            if (template["retired"] is not null)
+            {
+                // A retired template keeps its case ids reserved (append-only identity) but renders no case.
+                perRow[rowId] = perRow.GetValueOrDefault(rowId) + instances;
+                continue;
+            }
             for (var instance = 0; instance < instances; instance++)
             {
                 perRow[rowId] = perRow.GetValueOrDefault(rowId) + 1;
@@ -138,7 +144,7 @@ internal static class SweepCaseGenerator
 
     internal static Case Expand(JsonNode template, string caseId, int instance, SplitMix64 rng)
     {
-        var holes = new Dictionary<string, (string Calor, string CSharp)>(StringComparer.Ordinal);
+        var holes = new Dictionary<string, (string Calor, string CSharp, string Token)>(StringComparer.Ordinal);
         var holeTypes = new Dictionary<string, string>(StringComparer.Ordinal);
         var anchors = new List<BigInteger>();
         foreach (var (name, spec) in template["holes"]?.AsObject() ?? new JsonObject())
@@ -149,16 +155,16 @@ internal static class SweepCaseGenerator
         var oracle = template["oracle"]!;
         var claim = oracle["claim"]?.GetValue<string>() ?? "forall";
         var overflow = template["overflow"]?.GetValue<string>() ?? "checked";
-        var header = overflow == "unchecked" ? "§M{m1:R1Case:overflow=unchecked}" : "§M{m1:R1Case}";
-        var calor = header + "\n" + Fill(Text(template["calor"]!), holes, csharp: false).TrimEnd() + "\n";
+        var header = overflow == "unchecked" ? "module R1Case overflow unchecked" : "module R1Case";
+        var calor = header + "\n" + Fill(Text(template["calor"]!), holes, HoleSide.Calor).TrimEnd() + "\n";
         var prime = template["calorPrime"] is { } primeNode
-            ? header + "\n" + Fill(Text(primeNode), holes, csharp: false).TrimEnd() + "\n"
+            ? header + "\n" + Fill(Text(primeNode), holes, HoleSide.Calor).TrimEnd() + "\n"
             : null;
 
         var domain = (oracle["domain"]?.AsArray() ?? new JsonArray())
             .Select(d => (Name: d!["name"]!.GetValue<string>(),
-                Type: Fill(d["type"]!.GetValue<string>(), holes, csharp: false),
-                Values: d["values"]?.AsArray().Select(v => Fill(v!.GetValue<string>(), holes, csharp: true)).ToArray()))
+                Type: Fill(d["type"]!.GetValue<string>(), holes, HoleSide.Token),
+                Values: d["values"]?.AsArray().Select(v => Fill(v!.GetValue<string>(), holes, HoleSide.CSharp)).ToArray()))
             .ToList();
         var exhaustiveProp = oracle["exhaustiveProp"]?.GetValue<bool>() ?? true;
         var (inputs, exhaustive) = RenderInputs(domain, rng, anchors);
@@ -166,8 +172,8 @@ internal static class SweepCaseGenerator
 
         var parameters = string.Join(", ", domain.Select(d => $"{CSharpType(d.Type)} {d.Name}"));
         var unpack = string.Join(", ", domain.Select((d, i) => $"({CSharpType(d.Type)})a[{i}]{(IsReference(d.Type) ? "" : "!")}"));
-        var resultType = oracle["result"] is { } r ? CSharpType(Fill(r.GetValue<string>(), holes, csharp: false)) : null;
-        var body = oracle["body"] is { } b ? Fill(Text(b), holes, csharp: true) : null;
+        var resultType = oracle["result"] is { } r ? CSharpType(Fill(r.GetValue<string>(), holes, HoleSide.Token)) : null;
+        var body = oracle["body"] is { } b ? Fill(Text(b), holes, HoleSide.CSharp) : null;
         var sb = new StringBuilder();
         sb.Append("// R1 #1419 independent oracle for ").Append(caseId).Append('\n');
         sb.Append("using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Numerics;\n");
@@ -176,9 +182,9 @@ internal static class SweepCaseGenerator
         sb.Append("    public const bool Exhaustive = ").Append(exhaustive ? "true" : "false").Append(";\n");
         sb.Append("    public const bool Checked = ").Append(overflow == "unchecked" ? "false" : "true").Append(";\n");
         if (oracle["prelude"] is { } prelude)
-            sb.Append(Fill(Text(prelude), holes, csharp: true)).Append('\n');
+            sb.Append(Fill(Text(prelude), holes, HoleSide.CSharp)).Append('\n');
         sb.Append("    public static bool Hyp(").Append(parameters).Append(") => ")
-          .Append(Fill(oracle["hyp"]?.GetValue<string>() ?? "true", holes, csharp: true)).Append(";\n");
+          .Append(Fill(oracle["hyp"]?.GetValue<string>() ?? "true", holes, HoleSide.CSharp)).Append(";\n");
         if (body != null)
         {
             sb.Append("    public static ").Append(resultType).Append(" Body(").Append(parameters).Append(")\n    {\n        ")
@@ -186,7 +192,7 @@ internal static class SweepCaseGenerator
         }
         var propParams = body != null ? (parameters.Length > 0 ? parameters + ", " : "") + resultType + " result" : parameters;
         sb.Append("    public static bool Prop(").Append(propParams).Append(") => ")
-          .Append(Fill(oracle["prop"]!.GetValue<string>(), holes, csharp: true)).Append(";\n");
+          .Append(Fill(oracle["prop"]!.GetValue<string>(), holes, HoleSide.CSharp)).Append(";\n");
         sb.Append("    public static bool HypO(object?[] a) => Hyp(").Append(unpack).Append(");\n");
         sb.Append("    public static bool HasBody => ").Append(body != null ? "true" : "false").Append(";\n");
         sb.Append("    public static object? BodyO(object?[] a) => ").Append(body != null ? $"Body({unpack})" : "null").Append(";\n");
@@ -200,7 +206,7 @@ internal static class SweepCaseGenerator
             instance, claim, exhaustive, calor, prime, sb.ToString());
     }
 
-    private static (string Calor, string CSharp) DrawHole(
+    private static (string Calor, string CSharp, string Token) DrawHole(
         JsonNode spec, Dictionary<string, string> holeTypes, SplitMix64 rng, string name, List<BigInteger> anchors, int instance)
     {
         // cycle / cyclePairs pick option (instance mod n), so every option is rendered once the
@@ -211,15 +217,15 @@ internal static class SweepCaseGenerator
             if (Numeric.ContainsKey(chosen) || FixedTables.ContainsKey(chosen))
             {
                 holeTypes[name] = chosen;
-                return (chosen, CSharpType(chosen));
+                return (CalorTypeName(chosen), CSharpType(chosen), chosen);
             }
-            return (chosen, chosen);
+            return (CalorTypeName(chosen), chosen, chosen);
         }
         if ((spec["pairs"] ?? spec["cyclePairs"]) is JsonArray pairs)
         {
             // A Calor spelling and the registrant's C# rendering of the same expression.
             var pair = pairs[spec["cyclePairs"] != null ? instance % pairs.Count : rng.Below(pairs.Count)]!.AsArray();
-            return (pair[0]!.GetValue<string>(), pair[1]!.GetValue<string>());
+            return (pair[0]!.GetValue<string>(), pair[1]!.GetValue<string>(), pair[0]!.GetValue<string>());
         }
         if (spec["literalOf"] is not null || spec["typedLiteralOf"] is not null)
         {
@@ -231,35 +237,56 @@ internal static class SweepCaseGenerator
                 pool.Add(rng.InRange(type.Min, type.Max));
             var value = pool[rng.Below(pool.Count)];
             anchors.Add(value);
-            return RenderLiteral(type, value, typed: spec["typedLiteralOf"] != null);
+            var literal = RenderLiteral(type, value, typed: spec["typedLiteralOf"] != null);
+            return (literal.Calor, literal.CSharp, literal.Calor);
         }
         if (spec["intIn"] is JsonArray range)
         {
             var value = rng.InRange(range[0]!.GetValue<long>(), range[1]!.GetValue<long>());
             anchors.Add(value);
-            return RenderLiteral(Numeric["i32"], value, typed: false);
+            var literal = RenderLiteral(Numeric["i32"], value, typed: false);
+            return (literal.Calor, literal.CSharp, literal.Calor);
         }
         throw new InvalidOperationException($"Unknown hole spec for '{name}': {spec.ToJsonString()}");
     }
 
     /// <summary>
-    /// Calor typed literal and the C# literal of the same value and C# type. INT is used whenever
-    /// the value fits int (C#'s own literal typing); LONG/UINT/ULONG carry the wide values, or every
-    /// value when <paramref name="typed"/> forces the width-carrying spelling (#845 territory).
+    /// Calor literal and the C# literal of the same value and C# type. Both use C# literal spelling:
+    /// an unsuffixed literal whenever the value fits int (C#'s own literal typing); the L/U/UL suffix
+    /// carries the wide values, or every value when <paramref name="typed"/> forces the width-carrying
+    /// spelling (#845 territory). Negative values are parenthesized so a literal is always an operand.
     /// </summary>
     internal static (string Calor, string CSharp) RenderLiteral(NumericType type, BigInteger value, bool typed)
     {
         var text = value.ToString(CultureInfo.InvariantCulture);
         var fitsInt = value >= int.MinValue && value <= int.MaxValue;
         string Paren(string s) => value.Sign < 0 ? $"({s})" : s;
-        return type.Calor switch
+        var literal = type.Calor switch
         {
-            "i64" when typed || !fitsInt => ($"LONG:{text}", Paren(text + "L")),
-            "u32" when typed || !fitsInt => ($"UINT:{text}", text + "U"),
-            "u64" when typed || !fitsInt => ($"ULONG:{text}", text + "UL"),
-            _ => ($"INT:{text}", Paren(text)),
+            "i64" when typed || !fitsInt => Paren(text + "L"),
+            "u32" when typed || !fitsInt => text + "U",
+            "u64" when typed || !fitsInt => text + "UL",
+            _ => Paren(text),
         };
+        return (literal, literal);
     }
+
+    /// <summary>
+    /// The 0.30 Calor spelling of a registered type token (the C# keyword). Tokens that are not type
+    /// names (operators, quantifier keywords, string fragments) are returned unchanged.
+    /// </summary>
+    internal static string CalorTypeName(string token) => token switch
+    {
+        _ when token.EndsWith("[]", StringComparison.Ordinal) && IsTypeToken(token[..^2]) => CalorTypeName(token[..^2]) + "[]",
+        "str" => "string",
+        "f64" => "double",
+        "f32" => "float",
+        _ when Numeric.TryGetValue(token, out var t) => t.CSharp,
+        _ => token,
+    };
+
+    private static bool IsTypeToken(string token) =>
+        Numeric.ContainsKey(token) || token is "str" or "f64" or "f32" or "bool" or "object";
 
     private static (string Inputs, bool Exhaustive) RenderInputs(
         IReadOnlyList<(string Name, string Type, string[]? Values)> domain, SplitMix64 rng, IReadOnlyList<BigInteger> anchors)
@@ -361,10 +388,27 @@ internal static class SweepCaseGenerator
         ? string.Join("\n", lines.Select(line => line!.GetValue<string>()))
         : node.GetValue<string>();
 
-    private static string Fill(string text, IReadOnlyDictionary<string, (string Calor, string CSharp)> holes, bool csharp)
+    /// <summary>Which rendering of a drawn hole a text receives.</summary>
+    private enum HoleSide
+    {
+        /// <summary>Calor program text.</summary>
+        Calor,
+        /// <summary>Oracle C# text.</summary>
+        CSharp,
+        /// <summary>The registered token itself (oracle domain and result types, keyed by the value tables).</summary>
+        Token,
+    }
+
+    private static string Fill(
+        string text, IReadOnlyDictionary<string, (string Calor, string CSharp, string Token)> holes, HoleSide side)
     {
         foreach (var (name, value) in holes)
-            text = text.Replace("{" + name + "}", csharp ? value.CSharp : value.Calor, StringComparison.Ordinal);
+            text = text.Replace("{" + name + "}", side switch
+            {
+                HoleSide.Calor => value.Calor,
+                HoleSide.CSharp => value.CSharp,
+                _ => value.Token,
+            }, StringComparison.Ordinal);
         return text;
     }
 

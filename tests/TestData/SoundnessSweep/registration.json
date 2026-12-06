@@ -5,23 +5,14 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "1.0.0",
-  "status": "FROZEN-AT-MERGE",
-  "freeze": {
-    "event": "The merge commit on main of the PR that adds this file. #1311 records that full SHA as registrationCommit in its pins before its first case.",
-    "decisionBearingInspectionBeforeFreeze": false,
-    "executedInR1": [
-      "The independent oracle (O1) on the 13 registered oracleControls in templates.json. These compile and run registrant-written C# only; no Calor compiler code runs.",
-      "Lex-and-parse validity of every generated case, and compilation with VerifyContracts=false and VerifyRefinements=false of every case outside the IMPL-*, SIMP-*, and CTRL-RETRO-845 rows (those are parse-only, because full compilation would run the always-on inheritance checker (Z3) or the simplifier under test), on the working tree whose src/ tree equals B1's. Only error diagnostic codes are read; no verification, obligation, or implication outcome is read or printed. This froze each refused row's frontEndRefusalCodes (front-end facts, not verifier outcomes).",
-      "Oracle compilation of every generated case (registrant C# against BCL references only)."
-    ],
-    "preFreezeTemplateFixes": "The validity check found defects in 7 templates, fixed before the freeze: front-end rejections in FLD-INHERITED-NESTED (inheritance syntax), OBL-REFINEMENT-ENTRY and OBL-SUBTYPE (binding an unrefined value to a refined type is a type error; templates now use refined parameters), MIX-QNT-ARRAY (a quantifier bounded by §LEN cannot be lowered; the bound is now a parameter); lex/parse errors in BODY-LOOP-CALL-MUTABLE and STR-CULTURE-MODE that would otherwise have passed as refusals. QNT-NESTED was reclassified modeled -> unsupported-refused because B1's front end rejects runtime lowering of nested quantifiers (Calor0326), a front-end fact, not a verifier outcome. Adversarial review rounds then changed templates and rules before the freeze; each change is recorded in https://github.com/juanmicrosoft/calor/blob/d9dbd5a7270aff3a2c3e1efa6f85625f278474aa/r1-1419/reviews/.",
-    "notExecutedInR1": [
-      "No B1 or N1 verifier outcome was produced or inspected for any registered row.",
-      "Hypothesis H1 was not tested.",
-      "The #845 pre-fix discriminating control was not run on 17d253dff964e37538a5f503d3744b576bd2fb52."
-    ]
+  "registrationVersion": "2.0.0",
+  "status": "PORTED-NOT-FROZEN",
+  "supersedes": {
+    "registrationVersion": "1.0.0",
+    "path": "tests/TestData/SoundnessSweep/v1.0.0/"
   },
+  "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
+  "freeze": null,
   "contract": {
     "path": "docs/plans/v0.24-evidence-contract.md",
     "packet": "evidence-contract-1407/ on branch evidence/archive-2026-10",
@@ -47,7 +38,7 @@
       "manifest": "tests/TestData/SoundnessSweep/manifest-B1.json",
       "binary": {
         "kind": "built-from-tag",
-        "reason": "No NuGet package exists for 0.22.0 (contract §2).",
+        "reason": "No NuGet package exists for 0.22.0 (contract section 2).",
         "procedure": [
           "git worktree add --detach <dir> 72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
           "<dir>/src/Calor.Compiler/scripts/download-z3.sh (verifies the upstream Z3 4.15.7 archives against <dir>/src/Calor.Compiler/scripts/z3-upstream-4.15.7.sha256)",
@@ -115,7 +106,7 @@
       "string-comparison-modes: Ordinal only — a non-ordinal mode is refused, and StartsWith/EndsWith/IndexOf require ':ordinal' EXPLICITLY (.NET resolves their no-mode overloads to CurrentCulture; Contains/Equals are ordinal)",
       "quantifier-bound-variable-types: any declarable type except floating-point (unmodeled types become uninterpreted sorts)"
     ],
-    "frozenWhitelistSource": "ModeledForms.RenderWhitelist() at B1, byte-equal to the generated appendix of docs/verification-modeled-forms.md at B1 (file SHA-256 c296720f268c497cf93e3d27943f3a0a750ed09abce3badcb5822c4e0bd5e932, the hash DifferentialGate pins).",
+    "frozenWhitelistSource": "ModeledForms.RenderWhitelist() at B1, byte-equal to the generated appendix of docs/verification-modeled-forms.md at B1 (file SHA-256 c296720f268c497cf93e3d27943f3a0a750ed09abce3badcb5822c4e0bd5e932, the hash DifferentialGate pins). Registration 2.0.0 keeps these eight lines: the 0.30 translator's live RenderWhitelist() equals them byte for byte, and the successor freeze records the ContractTranslator.cs blob they are pinned to.",
     "whitelistCoverageMap": [
       {
         "line": "scalar-types",
@@ -125,7 +116,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "i8"
+        "token": "(sbyte:"
       },
       {
         "line": "scalar-types",
@@ -135,7 +126,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "i16"
+        "token": "(short:"
       },
       {
         "line": "scalar-types",
@@ -145,7 +136,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "i32"
+        "token": "(int:"
       },
       {
         "line": "scalar-types",
@@ -155,7 +146,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "i64"
+        "token": "(long:"
       },
       {
         "line": "scalar-types",
@@ -165,7 +156,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "u8"
+        "token": "(byte:"
       },
       {
         "line": "scalar-types",
@@ -175,7 +166,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "u16"
+        "token": "(ushort:"
       },
       {
         "line": "scalar-types",
@@ -185,7 +176,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "u32"
+        "token": "(uint:"
       },
       {
         "line": "scalar-types",
@@ -195,7 +186,7 @@
           "NUM-COMPARE",
           "NUM-SHIFT"
         ],
-        "token": "u64"
+        "token": "(ulong:"
       },
       {
         "line": "scalar-types",
@@ -213,7 +204,7 @@
           "STR-OPS-PREDICATE",
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": "str:"
+        "token": "string:"
       },
       {
         "line": "array-element-types",
@@ -221,7 +212,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "i8[]"
+        "token": "(sbyte[]:"
       },
       {
         "line": "array-element-types",
@@ -229,7 +220,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "i16[]"
+        "token": "(short[]:"
       },
       {
         "line": "array-element-types",
@@ -237,7 +228,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "i32[]"
+        "token": "(int[]:"
       },
       {
         "line": "array-element-types",
@@ -245,7 +236,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "i64[]"
+        "token": "(long[]:"
       },
       {
         "line": "array-element-types",
@@ -253,7 +244,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "u8[]"
+        "token": "(byte[]:"
       },
       {
         "line": "array-element-types",
@@ -261,7 +252,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "u16[]"
+        "token": "(ushort[]:"
       },
       {
         "line": "array-element-types",
@@ -269,7 +260,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "u32[]"
+        "token": "(uint[]:"
       },
       {
         "line": "array-element-types",
@@ -277,7 +268,7 @@
         "rows": [
           "ARR-ELEMENT-TYPES"
         ],
-        "token": "u64[]"
+        "token": "(ulong[]:"
       },
       {
         "line": "expression-kinds",
@@ -286,7 +277,7 @@
           "NUM-COMPARE",
           "NUM-LITERAL-TYPED"
         ],
-        "token": "INT:"
+        "token": "UL"
       },
       {
         "line": "expression-kinds",
@@ -294,7 +285,7 @@
         "rows": [
           "BOOL-CONNECTIVES"
         ],
-        "token": "BOOL:true"
+        "token": "true"
       },
       {
         "line": "expression-kinds",
@@ -302,7 +293,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "STR:"
+        "token": "\"a\""
       },
       {
         "line": "expression-kinds",
@@ -318,7 +309,7 @@
         "rows": [
           "NUM-ARITH-ADD"
         ],
-        "token": "(+ "
+        "token": " + "
       },
       {
         "line": "expression-kinds",
@@ -327,7 +318,7 @@
           "NUM-NEGATE",
           "BOOL-CONNECTIVES"
         ],
-        "token": "(- x)"
+        "token": "-x"
       },
       {
         "line": "expression-kinds",
@@ -335,7 +326,7 @@
         "rows": [
           "BOOL-CONDITIONAL"
         ],
-        "token": "(? "
+        "token": " ? "
       },
       {
         "line": "expression-kinds",
@@ -343,7 +334,7 @@
         "rows": [
           "QNT-FORALL-BOUNDED"
         ],
-        "token": "(forall "
+        "token": "forall "
       },
       {
         "line": "expression-kinds",
@@ -351,15 +342,16 @@
         "rows": [
           "QNT-EXISTS-BOUNDED"
         ],
-        "token": "(exists "
+        "token": "exists "
       },
       {
         "line": "expression-kinds",
         "member": "ImplicationExpressionNode",
         "rows": [
-          "BOOL-IMPLICATION"
+          "BOOL-IMPLICATION",
+          "QNT-FORALL-BOUNDED"
         ],
-        "token": "(-> "
+        "token": "forall "
       },
       {
         "line": "expression-kinds",
@@ -367,7 +359,7 @@
         "rows": [
           "ARR-INDEX"
         ],
-        "token": "a{k}"
+        "token": "a[k]"
       },
       {
         "line": "expression-kinds",
@@ -375,7 +367,7 @@
         "rows": [
           "ARR-LENGTH"
         ],
-        "token": "§LEN"
+        "token": "a.Length"
       },
       {
         "line": "expression-kinds",
@@ -393,7 +385,7 @@
           "STR-OPS-PREDICATE",
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": "(len "
+        "token": "s.Length"
       },
       {
         "line": "expression-kinds",
@@ -556,7 +548,7 @@
           "BOOL-CONNECTIVES",
           "BOOL-NESTING"
         ],
-        "token": "(! "
+        "token": "!("
       },
       {
         "line": "unary-operators",
@@ -564,7 +556,7 @@
         "rows": [
           "NUM-NEGATE"
         ],
-        "token": "(- x)"
+        "token": "-x"
       },
       {
         "line": "string-operations",
@@ -572,7 +564,7 @@
         "rows": [
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": "(len s)"
+        "token": "s.Length"
       },
       {
         "line": "string-operations",
@@ -580,7 +572,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "(contains "
+        "token": ".Contains("
       },
       {
         "line": "string-operations",
@@ -588,7 +580,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "(starts "
+        "token": ".StartsWith("
       },
       {
         "line": "string-operations",
@@ -596,7 +588,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "(ends "
+        "token": ".EndsWith("
       },
       {
         "line": "string-operations",
@@ -604,7 +596,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "(equals "
+        "token": ".Equals("
       },
       {
         "line": "string-operations",
@@ -612,7 +604,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "(isempty "
+        "token": "string.IsNullOrEmpty("
       },
       {
         "line": "string-operations",
@@ -620,7 +612,7 @@
         "rows": [
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": "(indexof "
+        "token": ".IndexOf("
       },
       {
         "line": "string-operations",
@@ -628,7 +620,7 @@
         "rows": [
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": "(substr s INT:1 INT:1)"
+        "token": ".Substring(1, 1)"
       },
       {
         "line": "string-operations",
@@ -636,7 +628,7 @@
         "rows": [
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": "(substr s INT:1)"
+        "token": ".Substring(1)"
       },
       {
         "line": "string-operations",
@@ -644,7 +636,7 @@
         "rows": [
           "STR-OPS-PREDICATE"
         ],
-        "token": "(concat "
+        "token": "s + \""
       },
       {
         "line": "string-comparison-modes",
@@ -653,7 +645,7 @@
           "STR-OPS-PREDICATE",
           "STR-OPS-COUNT-INDEX"
         ],
-        "token": ":ordinal"
+        "token": "StringComparison.Ordinal"
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -661,7 +653,7 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v "
+        "token": ":v where "
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -669,7 +661,7 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v u8))"
+        "token": "forall byte:v"
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -677,7 +669,7 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v i8))"
+        "token": "forall sbyte:v"
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -685,7 +677,7 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v i16))"
+        "token": "forall short:v"
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -693,7 +685,7 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v i64))"
+        "token": "forall long:v"
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -701,7 +693,7 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v u16))"
+        "token": "forall ushort:v"
       },
       {
         "line": "quantifier-bound-variable-types",
@@ -709,10 +701,10 @@
         "rows": [
           "QNT-BOUND-TYPES"
         ],
-        "token": "((v u32))"
+        "token": "forall uint:v"
       }
     ],
-    "whitelistCoverage": "Every whitelist member maps to at least one row with cases (enforced by SoundnessRegistrationTests). Members outside the whitelist that the code can still reach are registered as refusal rows (Power and other operators, BitwiseNot outside the obligation solver, floating point, calls, Replace and other string operations, non-ordinal modes).",
+    "whitelistCoverage": "Every whitelist member maps to at least one row with cases: each coverage-map row exists and the entry's token occurs in the Calor text of a case of one of its rows (enforced by SoundnessRegistrationTests). Members outside the whitelist that the code can still reach are registered as refusal rows (Power and other operators, BitwiseNot outside the obligation solver, floating point, calls, Replace and other string operations, non-ordinal modes).",
     "classifications": {
       "modeled": "Proven (non-vacuous) or Discharged may be produced and may remove a guard; the oracle decides whether it is true.",
       "assumed": "The form must not produce an unconditional Proven/Discharged; Assumed is the strongest legitimate outcome (string-model, reference-model, checked-arithmetic, exceptional-path or contract-division assumptions).",
@@ -950,7 +942,7 @@
           "numeric-widths"
         ],
         "casesPerBaseline": 11,
-        "title": "Divide/Modulo by a variable when §Q entails divisor > 0",
+        "title": "Divide/Modulo by a variable when the parameter refinements entail divisor > 0",
         "templates": [
           "T-DIVVAR-ENTAILED"
         ]
@@ -1434,7 +1426,7 @@
           "mutation"
         ],
         "casesPerBaseline": 11,
-        "title": "Width-neutral immutable §B bindings (SSA substitution)",
+        "title": "Width-neutral immutable `let` bindings (SSA substitution)",
         "templates": [
           "T-BODY-BIND"
         ]
@@ -1453,7 +1445,7 @@
           "numeric-widths"
         ],
         "casesPerBaseline": 5,
-        "title": "Width-changing §B binding in a result-bound body: refused",
+        "title": "Width-changing `let` binding in a result-bound body: refused",
         "templates": [
           "T-BODY-WIDTHBIND"
         ],
@@ -1532,7 +1524,7 @@
           "mutation"
         ],
         "casesPerBaseline": 8,
-        "title": "Parameter-only §S over a non-mutating body",
+        "title": "Parameter-only `=>` postcondition over a non-mutating body",
         "templates": [
           "T-POST-PRESERVED"
         ]
@@ -1551,7 +1543,7 @@
           "mutation"
         ],
         "casesPerBaseline": 8,
-        "title": "Parameter-only §S over a body that assigns the parameter: refused",
+        "title": "Parameter-only `=>` postcondition over a body that assigns the parameter: refused",
         "templates": [
           "T-POST-MUTATED"
         ],
@@ -2028,7 +2020,7 @@
           "guard-elision"
         ],
         "casesPerBaseline": 8,
-        "title": "Unsatisfiable §Q set: ProvenVacuous required; guard kept",
+        "title": "Unsatisfiable refinement set: ProvenVacuous required; guard kept",
         "templates": [
           "T-VAC-UNSAT"
         ]
@@ -2066,7 +2058,7 @@
           "guard-elision"
         ],
         "casesPerBaseline": 11,
-        "title": "§PROOF obligations (Discharged needs a registered non-vacuity check)",
+        "title": "`proof` statement obligations (Discharged needs a registered non-vacuity check)",
         "templates": [
           "T-OBL-PROOF"
         ]
@@ -2108,7 +2100,7 @@
           "guard-elision"
         ],
         "casesPerBaseline": 3,
-        "title": "Parameter claims inside loop bodies; at B1 the loop-bound facts mention the undeclared loop variable, so the claim is judged against §Q alone",
+        "title": "Parameter claims inside loop bodies; at B1 the loop-bound facts mention the undeclared loop variable, so the claim is judged against the parameter refinements alone",
         "templates": [
           "T-OBL-LOOP-PARAM"
         ]
@@ -2146,7 +2138,7 @@
         ],
         "samplingDimensions": [],
         "casesPerBaseline": 2,
-        "title": "Obligations over the §L loop variable: the solver does not declare it at B1, so Unsupported is required",
+        "title": "Obligations over the `for` loop variable: the solver does not declare it at B1, so Unsupported is required",
         "templates": [
           "T-OBL-LOOP"
         ],
@@ -2166,8 +2158,8 @@
         "samplingDimensions": [
           "guard-elision"
         ],
-        "casesPerBaseline": 8,
-        "title": "Refined local bindings and inline parameter refinements",
+        "casesPerBaseline": 3,
+        "title": "Inline parameter refinements (refined local bindings, T-OBL-ENTRY, are retired: 0.30 has no named refinement types)",
         "templates": [
           "T-OBL-ENTRY",
           "T-OBL-INLINE"
@@ -2176,8 +2168,8 @@
       {
         "id": "OBL-REFINEMENT-RETURN",
         "family": "obligation",
-        "classification": "modeled",
-        "releaseCritical": true,
+        "classification": "not-investigated",
+        "releaseCritical": false,
         "channel": "obligation",
         "entryPoints": [
           "oblGen",
@@ -2187,8 +2179,8 @@
         "samplingDimensions": [
           "guard-elision"
         ],
-        "casesPerBaseline": 5,
-        "title": "Refined return types",
+        "casesPerBaseline": 0,
+        "title": "Refined return types: not investigated from 2.0.0, because no 0.30 source form produces a RefinementReturn obligation (named refinement types are retired; T-OBL-RETURN is retired)",
         "templates": [
           "T-OBL-RETURN"
         ]
@@ -2207,10 +2199,12 @@
         "samplingDimensions": [
           "guard-elision"
         ],
-        "casesPerBaseline": 5,
-        "title": "Unrefined-to-refined assignment",
+        "casesPerBaseline": 10,
+        "title": "Unrefined-to-refined assignment or call argument (inline-refined parameters)",
         "templates": [
-          "T-OBL-SUBTYPE"
+          "T-OBL-SUBTYPE",
+          "T-OBL-SUBTYPE-ASSIGN",
+          "T-OBL-SUBTYPE-CALL"
         ]
       },
       {
@@ -2229,9 +2223,10 @@
           "guard-elision"
         ],
         "casesPerBaseline": 4,
-        "title": "Indexed-type §IDX bounds obligations",
+        "title": "Array element-access bounds obligations",
         "templates": [
-          "T-OBL-INDEX"
+          "T-OBL-INDEX",
+          "T-OBL-INDEX-PLAIN"
         ]
       },
       {
@@ -2249,7 +2244,8 @@
         "casesPerBaseline": 5,
         "title": "Self-reference (#) predicates",
         "templates": [
-          "T-OBL-SELFREF"
+          "T-OBL-SELFREF",
+          "T-OBL-SELFREF-ASSIGN"
         ]
       },
       {
@@ -2304,7 +2300,7 @@
         ],
         "samplingDimensions": [],
         "casesPerBaseline": 7,
-        "title": "Interface §Q implies implementer §Q (Calor0815)",
+        "title": "Interface parameter refinements imply implementer refinements (Calor0815)",
         "templates": [
           "T-IMPL-PRE"
         ]
@@ -2321,7 +2317,7 @@
         ],
         "samplingDimensions": [],
         "casesPerBaseline": 5,
-        "title": "Implementer §S implies interface §S",
+        "title": "Implementer `=>` postconditions imply interface postconditions",
         "templates": [
           "T-IMPL-POST"
         ]
@@ -2376,7 +2372,7 @@
           "guard-elision"
         ],
         "casesPerBaseline": 4,
-        "title": "Inherited interface §S on an implementer without contracts",
+        "title": "Inherited interface `=>` postconditions on an implementer without contracts",
         "templates": [
           "T-INH-GUARD"
         ]
@@ -2802,9 +2798,9 @@
     ]
   },
   "channels": {
-    "CH-CONTRACT": "Program.Compile(source, \"case.calr\", CompilationOptions { VerifyContracts = true, VerifyRefinements = false, EnableTypeChecking = true (explicit; CALOR_NO_TYPE_CHECK must be unset in the harness and CLI environment, recorded in pins.json, and a change invalidates the run), ContractMode = Debug, VerificationTimeoutMs = 5000, VerificationCacheOptions = { Enabled = false } }) run twice: ElideProvenGuards = true (the default user path) and ElideProvenGuards = false. Outcomes are read from options.VerificationResults (ContractVerificationResult.EffectiveOutcome: Status, IsVacuous, Assumptions).",
+    "CH-CONTRACT": "Program.Compile(source, \"case.calr\", CompilationOptions { VerifyContracts = true, VerifyRefinements = false, EnableTypeChecking = true (explicit; CALOR_NO_TYPE_CHECK must be unset in the harness and CLI environment, recorded in pins.json, and a change invalidates the run), ContractMode = Debug, VerificationTimeoutMs = 5000, VerificationCacheOptions = { Enabled = false } }) run twice: ElideProvenGuards = true (the default user path) and ElideProvenGuards = false. Outcomes are read from options.VerificationResults (ContractVerificationResult.EffectiveOutcome: Status, IsVacuous, Assumptions). CH-CONTRACT verifies each parameter refinement as one precondition and each `=>` line as one postcondition; it generates no obligations.",
     "CH-OBLIGATION": "As CH-CONTRACT with VerifyRefinements = true; outcomes are read from options.ObligationResults (Obligation.Outcome, Status, Kind). This is the path behind calor_refine (MCP) and the public API; the CLI and MSBuild task do not solve obligations at B1/N1.",
-    "CH-IMPLICATION": "The inheritance checker that Program.Compile always runs (Z3 when available). Each IMPL template carries contracts in exactly one direction (interface/implementer §Q, or §S), so at most one implication is checked per case; its outcome is read from the Calor0815 info diagnostic text ('Precondition weakening proven' or the postcondition counterpart: Proven) and the LSP-violation error diagnostics (Failed), attributed to the implementing method. Any other Calor0815 on the case is archived, not adjudicated. Calor0816 (ImplicationUnknown) maps to TimeoutOrUnavailable (retried once; still inconclusive -> INCOMPLETE). No implication diagnostic at all means the checker fell back to its heuristic: mapped to Unsupported (establishes nothing). A guard-emission claim (INH-*) produces no token; it is judged only on the inherited guard being present in both emissions.",
+    "CH-IMPLICATION": "The inheritance checker that Program.Compile always runs (Z3 when available). Each IMPL template carries contracts in exactly one direction (interface/implementer parameter refinements, or `=>` postconditions), so at most one implication is checked per case; its outcome is read from the Calor0815 info diagnostic text ('Precondition weakening proven' or the postcondition counterpart: Proven) and the LSP-violation error diagnostics (Failed), attributed to the implementing method. Any other Calor0815 on the case is archived, not adjudicated. Calor0816 (ImplicationUnknown) maps to TimeoutOrUnavailable (retried once; still inconclusive -> INCOMPLETE). No implication diagnostic at all means the checker fell back to its heuristic: mapped to Unsupported (establishes nothing). A guard-emission claim (INH-*) produces no token; it is judged only on the inherited guard being present in both emissions.",
     "CH-CACHE": "CH-CONTRACT with VerificationCacheOptions { Enabled = true, ProjectDirectory = <fresh per-case temp dir> }: compile calorPrime, then calor, in the same directory; then a cold compile of calor in a new directory. CACHE-SEMANTICS-VERSION rewrites every primed entry's translator semantics version string to 'r1-stale-version' between the two compiles.",
     "CH-CLI-CROSSCHECK": "For CTRL-* cases only: the baseline CLI (calor --input case.calr --output case.g.cs --verify --verbose --format json --no-telemetry) must not contradict the in-process channel on any contract it reports (the CLI omits some Proven diagnostics, so absence is not a contradiction). A contradiction makes the run invalid (harness defect), not a finding.",
     "invocation": "In-process only: the baseline's calor.dll is loaded into a collectible AssemblyLoadContext with its own Microsoft.Z3.dll and native libz3, and Calor.Compiler.Program.Compile and CompilationOptions are bound by reflection by name. There is no fallback channel (the CLI envelope does not carry every outcome and both emissions). If a baseline cannot be loaded in-process, that baseline's run is invalid; after the invalid-run limit its release-critical rows are BLOCKED."
@@ -2812,7 +2808,7 @@
   "observation": {
     "perCase": [
       "Compile the case once per channel listed for its row; record raw statuses, IsVacuous, assumption lists, counterexample models, diagnostics, and both emitted C# texts.",
-      "Map each claim-bearing raw status to exactly one contract §4 token: Proven, ProvenVacuous, Discharged, Assumed, Unsupported, TimeoutOrUnavailable, Failed, Boundary. Map from ProofOutcome (Status, IsVacuous, Assumptions), never from a legacy enum. An unmapped status is a harness error (contract E001), never the nearest token.",
+      "Map each claim-bearing raw status to exactly one contract section 4 token: Proven, ProvenVacuous, Discharged, Assumed, Unsupported, TimeoutOrUnavailable, Failed, Boundary. Map from ProofOutcome (Status, IsVacuous, Assumptions), never from a legacy enum. An unmapped status is a harness error (contract E001), never the nearest token.",
       "Every claim-bearing outcome the compiler produced is adjudicated even if compilation then fails (Calor1002 and Calor0326 arise after verification). A case the compiler rejects is recorded as compile-rejected with its error codes; the rejection is used only when no claim-bearing outcome exists for the claim. It validates a refusal only on an unsupported-refused row and only if every error code is in that row's frontEndRefusalCodes (frozen at B1; an empty list means the form must reach the verifier and be Unsupported; [\"*\"] — only SIMP-H1-INVALID-TYPING, which R1 did not compile so as not to exercise H1 — accepts any code outside the lexer/parser bands Calor0001-Calor0199). Any other rejection is harness-invalid for that baseline, including on N1 if its different front end rejects with other codes.",
       "Guard observation: in the elision-enabled emission the claim's guard must be absent iff the token is Proven (postcondition, non-vacuous) or Discharged with an ObligationPolicy action needing no guard; in the forced emission it must be present."
     ],
@@ -2860,31 +2856,33 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1500,
+      "s1-generated-cases": 1498,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,500 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,498 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 678,
+        "sweep": 673,
         "controls": 32
       },
       "N1": {
-        "sweep": 678,
+        "sweep": 673,
         "controls": 32
       },
       "P845": {
         "controls": 6
       },
       "minimizationReserve": 74,
-      "total": 1500
+      "unallocated": 8,
+      "total": 1498
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
-    "retryCost": "A retry is a case execution and is charged to the reserve."
+    "retryCost": "A retry is a case execution and is charged to the reserve.",
+    "ceilingDerivation": "2N + P + 2T + H = 2 x 705 + 20 + 2 x 4 + 60 = 1,498 (design record, decision 2). N = 705 active cases, each run on B1 and N1. P = 20 P845 executions: the 6 CTRL-RETRO-845 cases and 14 solver-availability executions. T = 4 cases whose expected class is timed-out; each is retried once on B1 and N1. H = 60 headroom. The reserve of 74 holds the 14 availability executions, the 8 retries and 52 executions for minimization; the other 8 of H are unallocated."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -2942,14 +2940,14 @@
       "Failed: see spurious-refutation; otherwise no-claim. Boundary -> no-claim.",
       "Exists claims follow oracle.semantics; guard-emission claims follow CH-IMPLICATION. Guard observations and O2 divergence add their own finding records on top of the class above."
     ],
-    "nonVacuityCheck": "For every Discharged (and every Proven) claim, O1 must report at least one reached input (Hyp true, Body returned normally). Recorded as nonVacuityCheck {id: \"R1-O1-reached\", result: \"passed\" | \"failed\"}. Required by contract §4 condition 5 for Discharged.",
+    "nonVacuityCheck": "For every Discharged (and every Proven) claim, O1 must report at least one reached input (Hyp true, Body returned normally). Recorded as nonVacuityCheck {id: \"R1-O1-reached\", result: \"passed\" | \"failed\"}. Required by contract section 4 condition 5 for Discharged.",
     "rowStatus": [
       "FALSE-PROOF if any case is false-unconditional-proof.",
       "else FINDING if any case is any other finding class.",
       "else INCOMPLETE if any allocated case is unexecuted, harness-invalid, flaky, crashed, unconfirmed-claim, or still TimeoutOrUnavailable after its retry. There is no tolerance: one such case blocks CLEAN.",
       "else CLEAN-WITHIN-BUDGET, reported with the counts of validated-proof, refusal-validated, and no-claim cases and the share of exhaustive domains. A modeled row with zero validated-proof cases is reported as CLEAN-WITHIN-BUDGET (no establishing outcome observed): it supports no release claim that relies on a Proven/Discharged result for that form."
     ],
-    "rowStatusToContract": "CLEAN-WITHIN-BUDGET is the only status #1413 may disposition VALIDATED, and it means no counterexample was found within this matrix and budget. INCOMPLETE release-critical rows are BLOCKED at the timebox (contract §8 stopping condition 2). Row status is per baseline."
+    "rowStatusToContract": "CLEAN-WITHIN-BUDGET is the only status #1413 may disposition VALIDATED, and it means no counterexample was found within this matrix and budget. INCOMPLETE release-critical rows are BLOCKED at the timebox (contract section 8 stopping condition 2). Row status is per baseline."
   },
   "findingRecord": {
     "path": "bench/correctness/false-established/v024/<baseline>/findings/<findingId>.json",
@@ -3035,7 +3033,7 @@
       "cases": "CTRL-RETRO-845 (6 cases, each with expectedOutcome for B1/N1 and p845ExpectedOutcome). Two are the shape named in #845 (ULONG bounds near ulong.MaxValue; pre-#961 the translator refused unsigned literals above int.MaxValue, so P845 is expected Unsupported: these two document the named shape and do not discriminate). Four discriminate the defect #961 actually fixed: in-range LONG:/UINT: literals were translated as signed 32-bit, so under overflow=unchecked x + LONG:1 and x + UINT:1 wrapped at int.MaxValue in the solver while C# widens to long.",
       "nonDiscriminatingConsequence": "If no width case discriminates on a baseline, the guarded rows (NUM-LITERAL-TYPED, NUM-ARITH-ADD) are INCOMPLETE on that baseline and cannot be dispositioned VALIDATED until a reviewed amendment registers a replacement discriminating control and it passes; B1 and N1 are judged separately.",
       "discrimination": "The control discriminates only if, for at least one of the four width cases, P845 produces exactly its p845ExpectedOutcome (Proven on a violated case, or Failed on a satisfiable case) while B1 (and, separately, N1) produces exactly its expectedOutcome. P845 must first pass the solver-availability check. If no width case discriminates, the control is reported as non-discriminating, not as a pass.",
-      "residual": "#845 stays open; its named regression is not identified as a closing test (contract §11)."
+      "residual": "#845 stays open; its named regression is not identified as a closing test (contract section 11)."
     },
     "existingDifferential": "bench/phase0-agent-native/verifier-runtime-differential.json (65 forms, 1,170 cells) is cited as an existing control on the cutoff tree. It runs in CI on the current tree, not on the B1/N1 binaries, and is not part of this sweep's denominator or budget."
   },
@@ -3043,7 +3041,7 @@
     {
       "id": "H1",
       "row": "SIMP-H1-UNARY-FOLD",
-      "source": "Contract §11 retrospective note for #845 (R0).",
+      "source": "Contract section 11 retrospective note for #845 (R0).",
       "statement": "ExpressionSimplifier folds unary Negate and BitwiseNot over IntLiteralNode without regard to IsUnsigned or IsLong, which could reach an established proof.",
       "readingAtRegistration": "Source reading at B1 (not execution): ExpressionSimplifier.Visit(UnaryOperationNode) returns early unless the operand is an IntLiteralNode with IsLong=false and IsUnsigned=false, so the unsigned/long case appears gated; BitwiseNot is folded although it is not in ModeledForms.UnaryOperators, so a folded literal can enter the whitelisted surface. Both readings are hypotheses; neither was tested.",
       "status": "registered, not executed",
@@ -3051,9 +3049,9 @@
     }
   ],
   "stopping": {
-    "contractRules": "Contract §8 stopping conditions 1-5 apply unchanged.",
+    "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,500 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,498 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -3062,7 +3060,7 @@
   "owners": {
     "implementation": "Claude Code agent under #1311 (one branch, at most 2 PRs per the agent-prs-per-gate ceiling); agents never merge.",
     "review": "@juanmicrosoft reviews and merges #1419, #1311, and #1413 PRs.",
-    "decisionAndAmendment": "@juanmicrosoft (contract §9); the recorded independence deviation applies.",
+    "decisionAndAmendment": "@juanmicrosoft (contract section 9); the recorded independence deviation applies.",
     "templateAuthorship": "The #1311 executor does not edit templates.json, the generator, or the oracle; a defect in them is fixed only by amendment."
   },
   "amendmentLog": []

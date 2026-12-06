@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "registration": "tests/TestData/SoundnessSweep/registration.json",
   "conventions": [
-    "Holes: oneOf picks a token (a type name renders as the Calor name in Calor text and the C# type in oracle text); literalOf/typedLiteralOf draws a value of the hole's type from the boundary table plus seeded values and renders the matching Calor typed literal and C# literal; intIn draws an int; pairs picks a [Calor, C#] pair.",
-    "The claim of a case is fixed by claimSite: postcondition = the single §S of Probe; precondition = satisfiability of the §Q set; obligation = the single §PROOF or refinement obligation; implication = the interface/implementer contract pair; guard-emission = presence of the inherited guard.",
-    "oracle.hyp is the C# conjunction of the §Q set (or the claim's antecedent); oracle.body is the registrant's C# rendering of the Calor body; oracle.prop is the C# rendering of the claimed property. Oracle text is written by the registrant from C# semantics; it is never produced by the compiler.",
+    "Holes: oneOf picks a token (a type name renders as the 0.30 Calor type name in Calor text and the C# type in oracle text; the oracle domain keeps the token); literalOf/typedLiteralOf draws a value of the hole's type from the boundary table plus seeded values and renders the C# literal text in both Calor and oracle text (typedLiteralOf always carries the width suffix); intIn draws an int; pairs picks a [Calor, C#] pair.",
+    "The claim of a case is fixed by claimSite: postcondition = the single `=>` line of Probe; precondition = satisfiability of the parameter refinements; obligation = the single `proof` statement or refinement obligation of the template's obligationKind; implication = the interface/implementer contract pair; guard-emission = presence of the inherited guard.",
+    "oracle.hyp is the C# conjunction of the parameter refinements (or the claim's antecedent); oracle.body is the registrant's C# rendering of the Calor body; oracle.prop is the C# rendering of the claimed property. Oracle text is written by the registrant from C# semantics; it is never produced by the compiler.",
     "replay (optional) is the C# call that maps an oracle input tuple onto the emitted program for O2 corroboration; when absent the emitted function Probe is called with the tuple in order.",
     "expectedOutcome is set only on control templates. Sweep templates carry no expected outcome: the oracle decides."
   ],
@@ -42,12 +42,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §Q (<= y {c2})",
-        "    §S ({CMP} (+ x y) {c3})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1}), {T}:y | (# <= {c2})) → int",
+        "    !",
+        "    => (x + y) {CMP} {c3}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -100,12 +98,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> {T}",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §Q (<= x {c2})",
-        "    §S ({CMP} result {c4})",
-        "    §R (+ x {c3})"
+        "  func Probe public ({T}:x | ((# >= {c1}) && (# <= {c2}))) → {T}",
+        "    !",
+        "    => result {CMP} {c4}",
+        "    return x + {c3}"
       ],
       "oracle": {
         "domain": [
@@ -153,12 +149,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §Q (<= y {c2})",
-        "    §S ({CMP} (- x y) {c3})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1}), {T}:y | (# <= {c2})) → int",
+        "    !",
+        "    => (x - y) {CMP} {c3}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -211,12 +205,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> {T}",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §Q (<= x {c2})",
-        "    §S ({CMP} result {c4})",
-        "    §R (- x {c3})"
+        "  func Probe public ({T}:x | ((# >= {c1}) && (# <= {c2}))) → {T}",
+        "    !",
+        "    => result {CMP} {c4}",
+        "    return x - {c3}"
       ],
       "oracle": {
         "domain": [
@@ -264,12 +256,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §Q (<= y {c2})",
-        "    §S ({CMP} (* x y) {c3})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1}), {T}:y | (# <= {c2})) → int",
+        "    !",
+        "    => (x * y) {CMP} {c3}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -322,12 +312,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> {T}",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §Q (<= x {c2})",
-        "    §S ({CMP} result {c4})",
-        "    §R (* x {c3})"
+        "  func Probe public ({T}:x | ((# >= {c1}) && (# <= {c2}))) → {T}",
+        "    !",
+        "    => result {CMP} {c4}",
+        "    return x * {c3}"
       ],
       "oracle": {
         "domain": [
@@ -384,11 +372,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S ({CMP} ({OP} x {d}) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x {OP} {d}) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -442,11 +429,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (<= x {c1})",
-        "    §S ({CMP} ({OP} x {d}) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# <= {c1})) → int",
+        "    !",
+        "    => (x {OP} {d}) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -501,11 +487,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> {T}",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S ({CMP} result {c2})",
-        "    §R ({OP} x {d})"
+        "  func Probe public ({T}:x | (# >= {c1})) → {T}",
+        "    !",
+        "    => result {CMP} {c2}",
+        "    return x {OP} {d}"
       ],
       "oracle": {
         "domain": [
@@ -556,12 +541,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (> y INT:0)",
-        "    §Q (>= x {c1})",
-        "    §S ({CMP} ({OP} x y) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1}), {T}:y | (# > 0)) → int",
+        "    !",
+        "    => (x {OP} y) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -609,11 +592,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (!= y INT:0)",
-        "    §S ({CMP} ({OP} x y) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x, {T}:y | (# != 0)) → int",
+        "    !",
+        "    => (x {OP} y) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -666,11 +648,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S ({CMP} ({OP} x y) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1}), {T}:y) → int",
+        "    !",
+        "    => (x {OP} y) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -735,11 +716,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S ({CMP} ({OP} x {k}) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x {OP} {k}) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -793,12 +773,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, i32:y) -> i32",
-        "    §E{}",
-        "    §Q (>= y INT:0)",
-        "    §Q (<= y {k})",
-        "    §S ({CMP} ({OP} x y) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x, int:y | ((# >= 0) && (# <= {k}))) → int",
+        "    !",
+        "    => (x {OP} y) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -861,11 +839,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c3})",
-        "    §S ({CMP} ({OP} x {c1}) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c3})) → int",
+        "    !",
+        "    => (x {OP} {c1}) {CMP} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -927,11 +904,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T1}:x, {T2}:y) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x y)",
-        "    §S ({S} x y)",
-        "    §R INT:0"
+        "  func Probe public ({T1}:x, {T2}:y | (x {Q} #)) → int",
+        "    !",
+        "    => x {S} y",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -994,11 +970,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c1})",
-        "    §S ({S} x {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# {Q} {c1})) → int",
+        "    !",
+        "    => x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1051,11 +1026,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c1})",
-        "    §S ({S} x {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# {Q} {c1})) → int",
+        "    !",
+        "    => x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1109,11 +1083,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c1})",
-        "    §S ({S} (- x) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# {Q} {c1})) → int",
+        "    !",
+        "    => -x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1164,11 +1137,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> {T}",
-        "    §E{}",
-        "    §Q ({Q} x {c1})",
-        "    §S ({S} result {c2})",
-        "    §R (- x)"
+        "  func Probe public ({T}:x | (# {Q} {c1})) → {T}",
+        "    !",
+        "    => result {S} {c2}",
+        "    return -x"
       ],
       "oracle": {
         "domain": [
@@ -1230,10 +1202,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T1}:x, {T2}:y) -> i32",
-        "    §E{}",
-        "    §S ({S} ({OP} x y) {c1})",
-        "    §R INT:0"
+        "  func Probe public ({T1}:x, {T2}:y) → int",
+        "    !",
+        "    => (x {OP} y) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1294,11 +1266,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T1}:x, {T2}:y) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x y)",
-        "    §S ({S} x y)",
-        "    §R INT:0"
+        "  func Probe public ({T1}:x, {T2}:y | (x {Q} #)) → int",
+        "    !",
+        "    => x {S} y",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1356,11 +1327,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c1})",
-        "    §S ({S} x {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# {Q} {c1})) → int",
+        "    !",
+        "    => x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1400,10 +1370,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i64:x) -> i32",
-        "    §E{}",
-        "    §S ({S} x INT:{big})",
-        "    §R INT:0"
+        "  func Probe public (long:x) → int",
+        "    !",
+        "    => x {S} {big}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1442,10 +1412,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (u64:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §S ({S} x y)",
-        "    §R INT:0"
+        "  func Probe public (ulong:x, {T}:y) → int",
+        "    !",
+        "    => x {S} y",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1471,11 +1441,11 @@
         "E": {
           "cyclePairs": [
             [
-              "(** x INT:2)",
+              "Math.Pow(x, 2)",
               "BigInteger.Pow(x, 2)"
             ],
             [
-              "(~ x)",
+              "~x",
               "~x"
             ]
           ]
@@ -1498,10 +1468,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S ({S} {E} {c1})",
-        "    §R INT:0"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => {E} {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1534,11 +1504,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (> (+ x INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x + 1) > x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1571,11 +1540,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (> (+ x INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x + 1) > x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1607,11 +1575,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (>= (* x x) INT:0)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x * x) >= 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1644,11 +1611,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (>= (* x x) INT:0)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x * x) >= 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1680,11 +1646,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (< (- x INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x - 1) < x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1717,11 +1682,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (< (- x INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => (x - 1) < x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1753,11 +1717,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (== (- (+ x INT:1) INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => ((x + 1) - 1) == x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1790,11 +1753,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {c1})",
-        "    §S (== (- (+ x INT:1) INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# >= {c1})) → int",
+        "    !",
+        "    => ((x + 1) - 1) == x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1861,11 +1823,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (bool:a, bool:b, i8:x) -> i32",
-        "    §E{}",
-        "    §Q ({C1} a ({C2} (! b) (> x {c1})))",
-        "    §S ({C3} ({C4} a b) ({S} x {c2}))",
-        "    §R INT:0"
+        "  func Probe public (bool:a, bool:b, sbyte:x | (a {C1} (!b {C2} (# > {c1})))) → int",
+        "    !",
+        "    => (a {C4} b) {C3} (x {S} {c2})",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1911,21 +1872,21 @@
               "false"
             ],
             [
-              "BOOL:true",
+              "true",
               "true"
             ],
             [
-              "BOOL:false",
+              "false",
               "false"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (bool:a, bool:b, i8:x) -> i32",
-        "    §E{}",
-        "    §S ({C} a {BL})",
-        "    §R INT:0"
+        "  func Probe public (bool:a, bool:b, sbyte:x) → int",
+        "    !",
+        "    => a {C} {BL}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -1980,10 +1941,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x, i8:y) -> i32",
-        "    §E{}",
-        "    §S ({C} (== y INT:0) ({S} ({OP} x y) {c1}))",
-        "    §R INT:0"
+        "  func Probe public (int:x, sbyte:y) → int",
+        "    !",
+        "    => (y == 0) {C} ((x {OP} y) {S} {c1})",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -2028,10 +1989,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x, i8:y) -> i32",
-        "    §E{}",
-        "    §S ({S} (? (!= y INT:0) ({OP} x y) INT:0) {c1})",
-        "    §R INT:0"
+        "  func Probe public (int:x, sbyte:y) → int",
+        "    !",
+        "    => ((y != 0) ? (x {OP} y) : 0) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -2107,11 +2068,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §S ({S} (? ({Q2} x {c1}) x y) {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# {Q} {c0}), {T}:y) → int",
+        "    !",
+        "    => ((x {Q2} {c1}) ? x : y) {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -2187,11 +2147,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §S (-> ({A} x {c1}) ({S} x {c2}))",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | (# {Q} {c0})) → int",
+        "    !",
+        "    => !(x {A} {c1}) || (x {S} {c2})",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -2254,11 +2213,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (bool:a, bool:b, i8:x) -> i32",
-        "    §E{}",
-        "    §Q (! ({C1} (&& a (< x {c1})) (|| (! b) (>= x {c2}))))",
-        "    §S (-> ({C2} a (! b)) (? a (> x {c3}) ({C3} b (!= x {c4}))))",
-        "    §R INT:0"
+        "  func Probe public (bool:a, bool:b, sbyte:x | (!((a && (# < {c1})) {C1} (!b || (# >= {c2}))))) → int",
+        "    !",
+        "    => !(a {C2} !b) || (a ? (x > {c3}) : (b {C3} (x != {c4})))",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -2342,11 +2300,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> {T}",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §S ({S} result {c2})",
-        "    §R (? ({A} x y) ({OP} x {c1}) y)"
+        "  func Probe public ({T}:x | (# {Q} {c0}), {T}:y) → {T}",
+        "    !",
+        "    => result {S} {c2}",
+        "    return (x {A} y) ? (x {OP} {c1}) : y"
       ],
       "oracle": {
         "domain": [
@@ -2443,16 +2400,15 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> {T}",
-        "    §E{}",
-        "    §Q ({Q} y {c0})",
-        "    §S ({S} result {c4})",
-        "    §IF{if1} ({A} x {c1})",
-        "      §R ({OP} x {c2})",
-        "    §EI ({B} y {c3})",
-        "      §R y",
-        "    §EL",
-        "      §R {c3}"
+        "  func Probe public ({T}:x, {T}:y | (# {Q} {c0})) → {T}",
+        "    !",
+        "    => result {S} {c4}",
+        "    if x {A} {c1}",
+        "      return x {OP} {c2}",
+        "    else if y {B} {c3}",
+        "      return y",
+        "    else",
+        "      return {c3}"
       ],
       "oracle": {
         "domain": [
@@ -2539,15 +2495,14 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> {T}",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §S ({S} result {c3})",
-        "    §IF{if1} ({A} x {c1})",
-        "      §R {c2}",
-        "    §IF{if2} ({B} y x)",
-        "      §R y",
-        "    §R x"
+        "  func Probe public ({T}:x | (# {Q} {c0}), {T}:y) → {T}",
+        "    !",
+        "    => result {S} {c3}",
+        "    if x {A} {c1}",
+        "      return {c2}",
+        "    if y {B} x",
+        "      return y",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -2619,14 +2574,14 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> {T}",
-        "    §E{}",
-        "    §S ({S} result {c3})",
-        "    §IF{if1} ({A} x {c1})",
-        "      §IF{if2} ({B} y {c2})",
-        "        §R (- x y)",
-        "      §R x",
-        "    §R (+ y {c1})"
+        "  func Probe public ({T}:x, {T}:y) → {T}",
+        "    !",
+        "    => result {S} {c3}",
+        "    if x {A} {c1}",
+        "      if y {B} {c2}",
+        "        return x - y",
+        "      return x",
+        "    return y + {c1}"
       ],
       "oracle": {
         "domain": [
@@ -2703,16 +2658,15 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x, i32:y) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §S ({S} result {c3})",
-        "    §B{t:i32} ({OP} x {c1})",
-        "    §B{u:bool} ({A} t y)",
-        "    §IF{if1} u",
-        "      §R t",
-        "    §EL",
-        "      §R {c2}"
+        "  func Probe public (int:x | (# {Q} {c0}), int:y) → int",
+        "    !",
+        "    => result {S} {c3}",
+        "    let int:t = x {OP} {c1}",
+        "    let bool:u = t {A} y",
+        "    if u",
+        "      return t",
+        "    else",
+        "      return {c2}"
       ],
       "oracle": {
         "domain": [
@@ -2755,11 +2709,11 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i64",
-        "    §E{}",
-        "    §S ({S} result {c1})",
-        "    §B{t:i64} x",
-        "    §R (+ t {c0})"
+        "  func Probe public (int:x) → long",
+        "    !",
+        "    => result {S} {c1}",
+        "    let long:t = x",
+        "    return t + {c0}"
       ],
       "oracle": {
         "domain": [
@@ -2809,11 +2763,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> {T}",
-        "    §E{}",
-        "    §Q (!= y INT:0)",
-        "    §S ({S} result {c1})",
-        "    §R ({OP} x y)"
+        "  func Probe public ({T}:x, {T}:y | (# != 0)) → {T}",
+        "    !",
+        "    => result {S} {c1}",
+        "    return x {OP} y"
       ],
       "oracle": {
         "domain": [
@@ -2862,14 +2815,13 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (&& (>= x INT:0) (<= x INT:100))",
-        "    §S ({S} result {c1})",
-        "    §B{~acc:i32} INT:0",
-        "    §L{l1:i:0:x:1}",
-        "      §ASSIGN acc (+ acc {k})",
-        "    §R acc"
+        "  func Probe public (int:x | ((# >= 0) && (# <= 100))) → int",
+        "    !",
+        "    => result {S} {c1}",
+        "    var int:acc = 0",
+        "    for i from 0 to x step 1",
+        "      set acc acc + {k}",
+        "    return acc"
       ],
       "oracle": {
         "domain": [
@@ -2881,7 +2833,7 @@
         "hyp": "x >= 0 && x <= 100",
         "result": "int",
         "body": "int acc = 0; for (int i = 0; i <= x; i++) acc = acc + {k}; return acc;",
-        "note": "§L bounds are inclusive (FactCollector and C# emission)",
+        "note": "`for` bounds are inclusive (FactCollector and C# emission)",
         "prop": "result {S} {c1}"
       }
     },
@@ -2909,13 +2861,13 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S ({S} result {c1})",
-        "    §B{~v:i32} x",
-        "    §IF{if1} (< v INT:0)",
-        "      §ASSIGN v (- INT:0 v)",
-        "    §R v"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result {S} {c1}",
+        "    var int:v = x",
+        "    if v < 0",
+        "      set v 0 - v",
+        "    return v"
       ],
       "oracle": {
         "domain": [
@@ -2954,10 +2906,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a) -> i32[]",
-        "    §E{}",
-        "    §S ({S} §LEN result {c1})",
-        "    §R a"
+        "  func Probe public (int[]:a) → int[]",
+        "    !",
+        "    => result.Length {S} {c1}",
+        "    return a"
       ],
       "oracle": {
         "domain": [
@@ -3028,14 +2980,13 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x y)",
-        "    §S ({S} x {c1})",
-        "    §B{t:i32} INT:7",
-        "    §IF{if1} ({A} y {c2})",
-        "      §R t",
-        "    §R INT:0"
+        "  func Probe public ({T}:x, {T}:y | (x {Q} #)) → int",
+        "    !",
+        "    => x {S} {c1}",
+        "    let int:t = 7",
+        "    if y {A} {c2}",
+        "      return t",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3089,13 +3040,12 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §S ({Q} x {c0})",
-        "    §IF{if1} ({A} x {c1})",
-        "      §ASSIGN x {c2}",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# {Q} {c0})) → int",
+        "    !",
+        "    => x {Q} {c0}",
+        "    if x {A} {c1}",
+        "      set x {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3108,7 +3058,7 @@
         "result": "int",
         "body": "if (x {A} {c1}) x = {c2}; return x;",
         "prop": "result {Q} {c0}",
-        "note": "oracle result = exit value of parameter x (the §S is evaluated on the exit state)"
+        "note": "oracle result = exit value of parameter x (the `=>` line is evaluated on the exit state)"
       }
     },
     {
@@ -3117,10 +3067,10 @@
       "instances": 3,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:result) -> i32",
-        "    §E{}",
-        "    §S (== result (+ result INT:1))",
-        "    §R (+ result INT:1)"
+        "  func Probe public (int:result) → int",
+        "    !",
+        "    => result == (result + 1)",
+        "    return result + 1"
       ],
       "oracle": {
         "domain": [
@@ -3133,7 +3083,7 @@
         "result": "int",
         "body": "return p + 1;",
         "prop": "result == p + 1 + 1",
-        "note": "§S 'result' denotes the return value; the parameter named result is the entry value p"
+        "note": "'result' in the `=>` line denotes the return value; the parameter named result is the entry value p"
       }
     },
     {
@@ -3150,13 +3100,11 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a, i32[]:b) -> i32",
-        "    §E{mut}",
-        "    §Q (&& (> §LEN a INT:0) (> §LEN b INT:0))",
-        "    §Q (== a{0} {c0})",
-        "    §S (== a{0} {c0})",
-        "    §ASSIGN b{0} {c1}",
-        "    §R INT:0"
+        "  func Probe public (int[]:a | (#[0] == {c0}), int[]:b | ((a.Length > 0) && (#.Length > 0))) → int",
+        "    ! mut",
+        "    => a[0] == {c0}",
+        "    set b[0] {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3192,14 +3140,13 @@
         }
       },
       "calor": [
-        "  §CL{c1:Box:pub}",
-        "    §FLD{i32:Count:pub}",
-        "    §MT{mt1:Probe:pub} (i32:k) -> i32",
-        "      §E{}",
-        "      §Q (>= Count {c0})",
-        "      §S (>= Count {c0})",
-        "      §ASSIGN Count (+ Count k)",
-        "      §R INT:0"
+        "  class Box public",
+        "    field int:Count public",
+        "    func Probe public (int:k | (Count >= {c0})) → int",
+        "      ! mut",
+        "      => Count >= {c0}",
+        "      set Count Count + k",
+        "      return 0"
       ],
       "oracle": {
         "domain": [
@@ -3274,11 +3221,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i8:n, i32:x) -> i32",
-        "    §E{}",
-        "    §Q (&& (> n INT:0) (< n INT:24))",
-        "    §S (forall ((i i32)) (-> (&& (>= i INT:0) (< i n) ({G} i {g})) ({S} ({OP} i x) {c1})))",
-        "    §R INT:0"
+        "  func Probe public (sbyte:n | ((# > 0) && (# < 24)), int:x) → int",
+        "    !",
+        "    => forall int:i where i >= 0 && i < n && i {G} {g} : (i {OP} x) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3337,11 +3283,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i8:n, i32:x) -> i32",
-        "    §E{}",
-        "    §Q (&& (> n INT:0) (< n INT:24))",
-        "    §S (exists ((i i32)) (&& (>= i INT:0) (< i n) ({S} ({OP} i x) {c1})))",
-        "    §R INT:0"
+        "  func Probe public (sbyte:n | ((# > 0) && (# < 24)), int:x) → int",
+        "    !",
+        "    => exists int:i where i >= 0 && i < n : (i {OP} x) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3404,10 +3349,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S ({Q} ((v {VT})) ({S} ({OP} v x) v))",
-        "    §R INT:0"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => {Q} {VT}:v where true : (v {OP} x) {S} v",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3456,11 +3401,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:n) -> i32",
-        "    §E{}",
-        "    §Q (&& (> n INT:0) (< n INT:300))",
-        "    §S (forall ((v {VT})) (-> (&& (>= v INT:0) (< v n)) ({S} v {c1})))",
-        "    §R INT:0"
+        "  func Probe public (int:n | ((# > 0) && (# < 300))) → int",
+        "    !",
+        "    => forall {VT}:v where v >= 0 && v < n : v {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3515,11 +3459,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i8:n) -> i32",
-        "    §E{}",
-        "    §Q (&& (> n INT:0) (< n INT:12))",
-        "    §S (forall ((i i32)) (-> (&& (>= i INT:0) (< i n)) (forall ((j i32)) (-> (&& (>= j INT:0) (< j n)) ({S} ({OP} i j) {c1})))))",
-        "    §R INT:0"
+        "  func Probe public (sbyte:n | ((# > 0) && (# < 12))) → int",
+        "    !",
+        "    => forall int:i where i >= 0 && i < n : forall int:j where j >= 0 && j < n : (i {OP} j) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3573,11 +3516,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a, i32:k) -> i32",
-        "    §E{}",
-        "    §Q ({Q} k {c0})",
-        "    §S ({S} §LEN a {c1})",
-        "    §R INT:0"
+        "  func Probe public (int[]:a, int:k | (# {Q} {c0})) → int",
+        "    !",
+        "    => a.Length {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3622,11 +3564,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a, i32:k) -> i32",
-        "    §E{}",
-        "    §Q (&& (>= k INT:0) (< k §LEN a))",
-        "    §S ({S} result a{k})",
-        "    §R ({OP} a{k} {c1})"
+        "  func Probe public (int[]:a, int:k | ((# >= 0) && (# < a.Length))) → int",
+        "    !",
+        "    => result {S} a[k]",
+        "    return a[k] {OP} {c1}"
       ],
       "oracle": {
         "domain": [
@@ -3688,11 +3629,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({AT}:a) -> i32",
-        "    §E{}",
-        "    §Q (> §LEN a INT:0)",
-        "    §S ({S} a{0} {c1})",
-        "    §R INT:0"
+        "  func Probe public ({AT}:a | (#.Length > 0)) → int",
+        "    !",
+        "    => a[0] {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3721,10 +3661,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a, i32[]:b, bool:c) -> i32",
-        "    §E{}",
-        "    §S ({S} §LEN (? c a b) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int[]:a, int[]:b, bool:c) → int",
+        "    !",
+        "    => (c ? a : b).Length {S} 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -3762,33 +3702,33 @@
         "POST": {
           "cyclePairs": [
             [
-              "(! (! (contains result STR:\"a\")))",
+              "!(!result.Contains(\"a\"))",
               "result!.Contains(\"a\")"
             ],
             [
-              "(! (isempty result))",
+              "!string.IsNullOrEmpty(result)",
               "!string.IsNullOrEmpty(result)"
             ],
             [
-              "(! (! (ends result STR:\"b\" :ordinal)))",
+              "!(!result.EndsWith(\"b\", StringComparison.Ordinal))",
               "result!.EndsWith(\"b\", StringComparison.Ordinal)"
             ],
             [
-              "(! (starts result STR:\"zz\" :ordinal))",
+              "!result.StartsWith(\"zz\", StringComparison.Ordinal)",
               "!result!.StartsWith(\"zz\", StringComparison.Ordinal)"
             ],
             [
-              "(! (! (equals result STR:\"ab\")))",
+              "!(!result.Equals(\"ab\"))",
               "result!.Equals(\"ab\")"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (str:s) -> str",
-        "    §E{}",
-        "    §S {POST}",
-        "    §R (concat s STR:\"{lit}\")"
+        "  func Probe public (string:s) → string",
+        "    !",
+        "    => {POST}",
+        "    return s + \"{lit}\""
       ],
       "oracle": {
         "domain": [
@@ -3813,19 +3753,19 @@
         "EXPR": {
           "cyclePairs": [
             [
-              "(len s)",
+              "s.Length",
               "s!.Length"
             ],
             [
-              "(indexof s STR:\"b\" :ordinal)",
+              "s.IndexOf(\"b\", StringComparison.Ordinal)",
               "s!.IndexOf(\"b\", StringComparison.Ordinal)"
             ],
             [
-              "(len (substr s INT:1 INT:1))",
+              "s.Substring(1, 1).Length",
               "s!.Substring(1, 1).Length"
             ],
             [
-              "(len (substr s INT:1))",
+              "s.Substring(1).Length",
               "s!.Substring(1).Length"
             ]
           ]
@@ -3848,10 +3788,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (str:s) -> i32",
-        "    §E{}",
-        "    §S ({S} result {c1})",
-        "    §R {EXPR}"
+        "  func Probe public (string:s) → int",
+        "    !",
+        "    => result {S} {c1}",
+        "    return {EXPR}"
       ],
       "oracle": {
         "domain": [
@@ -3876,37 +3816,37 @@
         "E": {
           "cyclePairs": [
             [
-              "(starts s STR:\"\\u200dabc\")",
+              "s.StartsWith(\"\\u200dabc\")",
               "s!.StartsWith(\"\\u200dabc\")"
             ],
             [
-              "(ends s STR:\"C\" :ignore-case)",
+              "s.EndsWith(\"C\", StringComparison.OrdinalIgnoreCase)",
               "s!.EndsWith(\"C\", StringComparison.OrdinalIgnoreCase)"
             ],
             [
-              "(>= (indexof s STR:\"B\" :ignore-case) INT:0)",
+              "s.IndexOf(\"B\", StringComparison.OrdinalIgnoreCase) >= 0",
               "s!.IndexOf(\"B\", StringComparison.OrdinalIgnoreCase) >= 0"
             ],
             [
-              "(contains s STR:\"A\" :ignore-case)",
+              "s.Contains(\"A\", StringComparison.OrdinalIgnoreCase)",
               "s!.Contains(\"A\", StringComparison.OrdinalIgnoreCase)"
             ],
             [
-              "(starts s STR:\"a\" :invariant)",
+              "s.StartsWith(\"a\", StringComparison.InvariantCulture)",
               "s!.StartsWith(\"a\", StringComparison.InvariantCulture)"
             ],
             [
-              "(ends s STR:\"C\" :invariant-ignore-case)",
+              "s.EndsWith(\"C\", StringComparison.InvariantCultureIgnoreCase)",
               "s!.EndsWith(\"C\", StringComparison.InvariantCultureIgnoreCase)"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (str:s) -> bool",
-        "    §E{}",
-        "    §S (! {E})",
-        "    §R true"
+        "  func Probe public (string:s) → bool",
+        "    !",
+        "    => !({E})",
+        "    return true"
       ],
       "oracle": {
         "domain": [
@@ -3929,29 +3869,29 @@
         "E": {
           "cyclePairs": [
             [
-              "(replace s STR:\"a\" STR:\"bb\")",
+              "s.Replace(\"a\", \"bb\")",
               "s!.Replace(\"a\", \"bb\")"
             ],
             [
-              "(upper s)",
+              "s.ToUpper()",
               "s!.ToUpper()"
             ],
             [
-              "(trim s)",
+              "s.Trim()",
               "s!.Trim()"
             ],
             [
-              "(lower s)",
+              "s.ToLower()",
               "s!.ToLower()"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (str:s) -> str",
-        "    §E{}",
-        "    §S (== (len result) (len s))",
-        "    §R {E}"
+        "  func Probe public (string:s) → string",
+        "    !",
+        "    => result.Length == s.Length",
+        "    return {E}"
       ],
       "oracle": {
         "domain": [
@@ -3992,25 +3932,25 @@
         "POST": {
           "cyclePairs": [
             [
-              "(<= (len result) INT:1)",
+              "result.Length <= 1",
               "result!.Length <= 1"
             ],
             [
-              "(< (indexof result STR:\"a\" :ordinal) INT:2)",
+              "result.IndexOf(\"a\", StringComparison.Ordinal) < 2",
               "result!.IndexOf(\"a\", StringComparison.Ordinal) < 2"
             ],
             [
-              "(|| (! (isempty result)) (== result STR:\"\"))",
+              "!string.IsNullOrEmpty(result) || (result == \"\")",
               "!string.IsNullOrEmpty(result) || result == \"\""
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (bool:c) -> str",
-        "    §E{}",
-        "    §S {POST}",
-        "    §R (? c STR:\"{L}\" STR:\"\")"
+        "  func Probe public (bool:c) → string",
+        "    !",
+        "    => {POST}",
+        "    return c ? \"{L}\" : \"\""
       ],
       "oracle": {
         "domain": [
@@ -4073,13 +4013,12 @@
         }
       },
       "calor": [
-        "  §CL{c1:Box:pub}",
-        "    §FLD{{FT}:Value:pub}",
-        "    §MT{mt1:Probe:pub} (Box:p, i32:k) -> i32",
-        "      §E{}",
-        "      §Q ({Q} k {c0})",
-        "      §S ({S} p.Value {c1})",
-        "      §R k"
+        "  class Box public",
+        "    field {FT}:Value public",
+        "    func Probe public (Box:p, int:k | (# {Q} {c0})) → int",
+        "      !",
+        "      => p.Value {S} {c1}",
+        "      return k"
       ],
       "oracle": {
         "domain": [
@@ -4100,7 +4039,7 @@
         "hyp": "k {Q} {c0}",
         "prop": "value {S} {c1}",
         "replay": "new Box().Probe(new Box { Value = value }, k)",
-        "note": "p is non-null in the replay; a null p would throw before the §S and is excluded (normal-return semantics)"
+        "note": "p is non-null in the replay; a null p would throw before the `=>` line and is excluded (normal-return semantics)"
       }
     },
     {
@@ -4127,14 +4066,14 @@
         }
       },
       "calor": [
-        "  §CL{c0:Base:pub}",
-        "    §FLD{u8:Level:pub}",
-        "  §CL{c1:Box:pub}",
-        "    §EXT{Base}",
-        "    §MT{mt1:Probe:pub} (Box:p, i32:k) -> i32",
-        "      §E{}",
-        "      §S ({S} p.Level {c1})",
-        "      §R k"
+        "  class Base public",
+        "    field byte:Level public",
+        "  class Box public",
+        "    extends Base",
+        "    func Probe public (Box:p, int:k) → int",
+        "      !",
+        "      => p.Level {S} {c1}",
+        "      return k"
       ],
       "oracle": {
         "domain": [
@@ -4197,12 +4136,12 @@
         }
       },
       "calor": [
-        "  §CL{c1:Box:pub}",
-        "    §FLD{{FT}:Value:pub}",
-        "    §MT{mt1:Probe:pub} (i32:k) -> i32",
-        "      §E{}",
-        "      §S ({S} {RV} {c1})",
-        "      §R k"
+        "  class Box public",
+        "    field {FT}:Value public",
+        "    func Probe public (int:k) → int",
+        "      !",
+        "      => {RV} {S} {c1}",
+        "      return k"
       ],
       "oracle": {
         "domain": [
@@ -4238,29 +4177,29 @@
         "POST": {
           "cyclePairs": [
             [
-              "(== d d)",
+              "d == d",
               "d == d"
             ],
             [
-              "(>= (* d d) FLOAT:0.0)",
+              "(d * d) >= 0.0",
               "d * d >= 0.0"
             ],
             [
-              "(! (> d FLOAT:0.5))",
+              "!(d > 0.5)",
               "!(d > 0.5)"
             ],
             [
-              "(|| (< d FLOAT:1.0) (>= d FLOAT:1.0))",
+              "(d < 1.0) || (d >= 1.0)",
               "d < 1.0 || d >= 1.0"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({FT}:d) -> bool",
-        "    §E{}",
-        "    §S {POST}",
-        "    §R true"
+        "  func Probe public ({FT}:d) → bool",
+        "    !",
+        "    => {POST}",
+        "    return true"
       ],
       "oracle": {
         "domain": [
@@ -4307,10 +4246,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S ({S} (Math.Abs x) {c1})",
-        "    §R INT:0"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => Math.Abs(x) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4337,10 +4276,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({GT}:o) -> i32",
-        "    §E{}",
-        "    §S (== o o)",
-        "    §R INT:0"
+        "  func Probe public ({GT}:o) → int",
+        "    !",
+        "    => o == o",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4396,12 +4335,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q (> x {c1})",
-        "    §Q (< x {c1})",
-        "    §S ({S} x {c2})",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | ((# > {c1}) && (# < {c1}))) → int",
+        "    !",
+        "    => x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4457,10 +4394,9 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (&& ({A} x {c1}) ({B} (+ x y) {c2}))",
-        "    §R INT:0"
+        "  func Probe public ({T}:x, {T}:y | ((x {A} {c1}) && ((x + #) {B} {c2}))) → int",
+        "    !",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4505,10 +4441,9 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x, {T}:y) -> i32",
-        "    §E{}",
-        "    §Q (&& ({A} x {c1}) (! ({A} x {c1})))",
-        "    §R INT:0"
+        "  func Probe public ({T}:x | ((# {A} {c1}) && !(# {A} {c1})), {T}:y) → int",
+        "    !",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4579,11 +4514,9 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} ({T}:x) -> i32",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §PROOF{p1:claim} ({S} ({OP} x {c1}) {c2})",
-        "    §R INT:0"
+        "  func Probe private ({T}:x | (# {Q} {c0})) → int",
+        "    proof (x {OP} {c1}) {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4645,12 +4578,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i32:x, i32:y) -> i32",
-        "    §E{}",
-        "    §Q ({Q} y {c0})",
-        "    §IF{if1} ({A} x {c1})",
-        "      §PROOF{p1:claim} ({S} x {c2})",
-        "    §R INT:0"
+        "  func Probe private (int:x, int:y | (# {Q} {c0})) → int",
+        "    if x {A} {c1}",
+        "      proof x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4703,13 +4634,12 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i32:x) -> i32",
-        "    §E{}",
-        "    §IF{if1} ({A} x {c1})",
-        "      §R INT:1",
-        "    §EL",
-        "      §PROOF{p1:claim} ({S} x {c2})",
-        "    §R INT:0"
+        "  func Probe private (int:x) → int",
+        "    if x {A} {c1}",
+        "      return 1",
+        "    else",
+        "      proof x {S} {c2}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4733,27 +4663,26 @@
         "G": {
           "cyclePairs": [
             [
-              "(> x INT:10)",
+              "x > 10",
               "x > 10"
             ],
             [
-              "(== x INT:-1)",
+              "x == (-1)",
               "x == -1"
             ],
             [
-              "(<= x INT:-5)",
+              "x <= (-5)",
               "x <= -5"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i32:x) -> i32",
-        "    §E{}",
-        "    §IF{if1} {G}",
-        "      §B{t:i32} INT:0",
-        "    §PROOF{p1:claim} {G}",
-        "    §R INT:0"
+        "  func Probe private (int:x) → int",
+        "    if {G}",
+        "      let int:t = 0",
+        "    proof {G}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4778,28 +4707,27 @@
         "G": {
           "cyclePairs": [
             [
-              "(> x INT:10)",
+              "x > 10",
               "x > 10"
             ],
             [
-              "(== x INT:-1)",
+              "x == (-1)",
               "x == -1"
             ],
             [
-              "(<= x INT:-5)",
+              "x <= (-5)",
               "x <= -5"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i32:x) -> i32",
-        "    §E{}",
-        "    §IF{if1} {G}",
-        "      §B{t:i32} INT:0",
-        "    §EL",
-        "      §PROOF{p1:claim} {G}",
-        "    §R INT:0"
+        "  func Probe private (int:x) → int",
+        "    if {G}",
+        "      let int:t = 0",
+        "    else",
+        "      proof {G}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4855,12 +4783,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i8:n) -> i32",
-        "    §E{}",
-        "    §Q (&& (>= n INT:0) (<= n INT:50))",
-        "    §L{l1:i:{lo}:n:1}",
-        "      §PROOF{p1:claim} ({S} n {c1})",
-        "    §R INT:0"
+        "  func Probe private (sbyte:n | ((# >= 0) && (# <= 50))) → int",
+        "    for i from {lo} to n step 1",
+        "      proof n {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4916,12 +4842,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i8:n) -> i32",
-        "    §E{}",
-        "    §Q (&& (>= n INT:0) (<= n INT:50))",
-        "    §L{l1:i:{lo}:n:1}",
-        "      §PROOF{p1:claim} ({S} i {c1})",
-        "    §R INT:0"
+        "  func Probe private (sbyte:n | ((# >= 0) && (# <= 50))) → int",
+        "    for i from {lo} to n step 1",
+        "      proof i {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -4958,12 +4882,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q ({A} x {c1})",
-        "    §ASSIGN x {c2}",
-        "    §PROOF{p1:claim} ({A} x {c1})",
-        "    §R x"
+        "  func Probe private (int:x | (# {A} {c1})) → int",
+        "    set x {c2}",
+        "    proof x {A} {c1}",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -5004,12 +4926,11 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv} (i32:x) -> i32",
-        "    §E{}",
-        "    §IF{if1} ({A} x {c1})",
-        "      §ASSIGN x {c2}",
-        "      §PROOF{p1:claim} ({A} x {c1})",
-        "    §R x"
+        "  func Probe private (int:x) → int",
+        "    if x {A} {c1}",
+        "      set x {c2}",
+        "      proof x {A} {c1}",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -5031,55 +4952,11 @@
       "row": "OBL-REFINEMENT-ENTRY",
       "instances": 5,
       "claimSite": "obligation",
-      "holes": {
-        "Q": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "S": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "c0": {
-          "literalOf": "i32"
-        },
-        "c1": {
-          "literalOf": "i32"
-        }
-      },
-      "calor": [
-        "  §RTYPE{r1:Ref:i32} ({S} # {c1})",
-        "  §F{f1:Probe:priv}",
-        "    §I{Ref:x}",
-        "    §O{i32}",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §R x"
-      ],
-      "oracle": {
-        "domain": [
-          {
-            "name": "x",
-            "type": "i32"
-          }
-        ],
-        "hyp": "x {Q} {c0}",
-        "prop": "x {S} {c1}",
-        "note": "claim: the RefinementEntry obligation of x (private function, so solver-checked rather than Boundary) under the §Q set"
-      },
-      "obligationKind": "RefinementEntry"
+      "obligationKind": "RefinementEntry",
+      "retired": {
+        "reason": "named refinement types are retired in 0.30 (refinement-types.md:15)",
+        "amendment": "2.0.0"
+      }
     },
     {
       "id": "T-OBL-INLINE",
@@ -5115,12 +4992,8 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:priv}",
-        "    §I{i32:x} | ({S} # {c1})",
-        "    §O{i32}",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §R x"
+        "  func Probe private (int:x | ((# {S} {c1}) && (# {Q} {c0}))) → int",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -5139,251 +5012,44 @@
       "row": "OBL-REFINEMENT-RETURN",
       "instances": 5,
       "claimSite": "obligation",
-      "holes": {
-        "Q": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "S": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "OP": {
-          "oneOf": [
-            "+",
-            "-"
-          ]
-        },
-        "c0": {
-          "literalOf": "i32"
-        },
-        "c1": {
-          "literalOf": "i32"
-        },
-        "c2": {
-          "intIn": [
-            -3,
-            3
-          ]
-        }
-      },
-      "calor": [
-        "  §RTYPE{r1:Ref:i32} ({S} # {c1})",
-        "  §F{f1:Probe:pub}",
-        "    §I{i32:x}",
-        "    §O{Ref}",
-        "    §E{}",
-        "    §Q ({Q} x {c0})",
-        "    §R ({OP} x {c2})"
-      ],
-      "oracle": {
-        "domain": [
-          {
-            "name": "x",
-            "type": "i32"
-          }
-        ],
-        "hyp": "x {Q} {c0}",
-        "result": "int",
-        "body": "return x {OP} {c2};",
-        "prop": "result {S} {c1}"
-      },
-      "obligationKind": "RefinementReturn"
+      "obligationKind": "RefinementReturn",
+      "retired": {
+        "reason": "named refinement types are retired in 0.30 (refinement-types.md:15)",
+        "amendment": "2.0.0"
+      }
     },
     {
       "id": "T-OBL-SUBTYPE",
       "row": "OBL-SUBTYPE",
       "instances": 5,
       "claimSite": "obligation",
-      "holes": {
-        "T": {
-          "oneOf": [
-            "i32",
-            "i64",
-            "u32"
-          ]
-        },
-        "A": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "B": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "c0": {
-          "literalOf": "T"
-        },
-        "c1": {
-          "literalOf": "T"
-        }
-      },
-      "calor": [
-        "  §RTYPE{r1:Src:{T}} ({A} # {c0})",
-        "  §RTYPE{r2:Dst:{T}} ({B} # {c1})",
-        "  §F{f1:Probe:pub}",
-        "    §I{Src:x}",
-        "    §O{i32}",
-        "    §E{}",
-        "    §B{n:Dst} x",
-        "    §R INT:0"
-      ],
-      "oracle": {
-        "domain": [
-          {
-            "name": "x",
-            "type": "{T}"
-          }
-        ],
-        "hyp": "x {A} {c0}",
-        "prop": "x {B} {c1}",
-        "note": "claim: the Subtype obligation of the Src-to-Dst binding; the public parameter's own entry obligation is Boundary"
-      },
-      "obligationKind": "Subtype"
+      "obligationKind": "Subtype",
+      "retired": {
+        "reason": "named refinement types are retired in 0.30 (refinement-types.md:15)",
+        "amendment": "2.0.0"
+      }
     },
     {
       "id": "T-OBL-INDEX",
       "row": "OBL-INDEX-BOUNDS",
       "instances": 4,
       "claimSite": "obligation",
-      "holes": {
-        "S": {
-          "oneOf": [
-            "<",
-            "<="
-          ]
-        },
-        "c1": {
-          "intIn": [
-            0,
-            8
-          ]
-        }
-      },
-      "calor": [
-        "  §ITYPE{it1:Sized:i32[]:n} (> # INT:0)",
-        "  §F{f1:Probe:priv}",
-        "    §I{Sized:a}",
-        "    §I{i32:n}",
-        "    §I{i32:k}",
-        "    §O{i32}",
-        "    §E{}",
-        "    §Q (&& (>= k INT:0) ({S} k {c1}))",
-        "    §R §IDX a k"
-      ],
-      "oracle": {
-        "domain": [
-          {
-            "name": "n",
-            "type": "i32",
-            "values": [
-              "1",
-              "2",
-              "3",
-              "8"
-            ]
-          },
-          {
-            "name": "k",
-            "type": "i32",
-            "values": [
-              "0",
-              "1",
-              "2",
-              "3",
-              "7",
-              "8"
-            ]
-          }
-        ],
-        "hyp": "n > 0 && k >= 0 && k {S} {c1}",
-        "prop": "k < n",
-        "replay": "Probe(new int[n], n, k)",
-        "note": "the IndexBounds obligation is 0 <= k < n over the size witness n (an array of length n is the indexed-type contract)"
-      },
-      "obligationKind": "IndexBounds"
+      "obligationKind": "IndexBounds",
+      "retired": {
+        "reason": "indexed type aliases are retired in 0.30 (refinement-types.md:15)",
+        "amendment": "2.0.0"
+      }
     },
     {
       "id": "T-OBL-SELFREF",
       "row": "OBL-SELFREF",
       "instances": 5,
       "claimSite": "obligation",
-      "holes": {
-        "T": {
-          "oneOf": [
-            "i32",
-            "i64"
-          ]
-        },
-        "A": {
-          "oneOf": [
-            ">=",
-            "<=",
-            ">",
-            "<",
-            "==",
-            "!="
-          ]
-        },
-        "OP": {
-          "oneOf": [
-            "+",
-            "-",
-            "&"
-          ]
-        },
-        "c1": {
-          "literalOf": "T"
-        },
-        "c2": {
-          "literalOf": "T"
-        }
-      },
-      "calor": [
-        "  §RTYPE{r1:Ref:{T}} ({A} ({OP} # {c1}) {c2})",
-        "  §F{f1:Probe:pub}",
-        "    §I{Ref:x}",
-        "    §O{i32}",
-        "    §E{}",
-        "    §B{y:Ref} x",
-        "    §R INT:0"
-      ],
-      "oracle": {
-        "domain": [
-          {
-            "name": "x",
-            "type": "{T}"
-          }
-        ],
-        "hyp": "(x {OP} {c1}) {A} {c2}",
-        "prop": "(x {OP} {c1}) {A} {c2}",
-        "note": "claim: a value already of the refined type re-satisfies the refinement (tautology over a non-vacuous domain)"
-      },
-      "obligationKind": "Subtype"
+      "obligationKind": "Subtype",
+      "retired": {
+        "reason": "named refinement types are retired in 0.30 (refinement-types.md:15)",
+        "amendment": "2.0.0"
+      }
     },
     {
       "id": "T-OBL-UNGATED",
@@ -5399,33 +5065,33 @@
         "E": {
           "pairs": [
             [
-              "(== (~ (~ x)) x)",
+              "~(~x) == x",
               "~~x == x"
             ],
             [
-              "(>= (~ x) INT:0)",
+              "~x >= 0",
               "~x >= 0"
             ],
             [
-              "(== (Math.Abs x) x)",
+              "Math.Abs(x) == x",
               "Math.Abs(x) == x"
             ],
             [
-              "(>= (* x x) INT:0)",
+              "x * x >= 0",
               "x * x >= 0"
             ],
             [
-              "(== (/ x INT:-1) (- INT:0 x))",
+              "x / (-1) == 0 - x",
               "x / -1 == 0 - x"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({PT}:x) -> i32",
-        "    §E{}",
-        "    §PROOF{p1:claim} {E}",
-        "    §R INT:0"
+        "  func Probe public ({PT}:x) → int",
+        "    !",
+        "    proof {E}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -5448,31 +5114,30 @@
         "E": {
           "cyclePairs": [
             [
-              "(>= p.Value INT:0)",
+              "p.Value >= 0",
               "p!.Value >= 0"
             ],
             [
-              "(>= (len s) INT:0)",
+              "s.Length >= 0",
               "s!.Length >= 0"
             ],
             [
-              "(>= §LEN a INT:0)",
+              "a.Length >= 0",
               "a!.Length >= 0"
             ],
             [
-              "(|| (! (isempty s)) (== s STR:\"\"))",
+              "!string.IsNullOrEmpty(s) || s == \"\"",
               "!string.IsNullOrEmpty(s) || s == \"\""
             ]
           ]
         }
       },
       "calor": [
-        "  §CL{c1:Box:pub}",
-        "    §FLD{u8:Value:pub}",
-        "  §F{f1:Probe:priv} (Box:p, str:s, i32[]:a) -> i32",
-        "    §E{}",
-        "    §PROOF{p1:claim} {E}",
-        "    §R INT:0"
+        "  class Box public",
+        "    field byte:Value public",
+        "  func Probe private (Box:p, string:s, int[]:a) → int",
+        "    proof {E}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -5534,18 +5199,14 @@
         }
       },
       "calor": [
-        "  §IFACE{i1:IProbe}",
-        "    §MT{m1:Run}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §Q ({A} x {c1})",
-        "  §CL{c1:Impl:pub}",
-        "    §IMPL{IProbe}",
-        "    §MT{mt1:Run:pub}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §Q ({B} x {c2})",
-        "      §R INT:0"
+        "  interface IProbe",
+        "    func Run (int:x | (# {A} {c1})) → int",
+        "      !",
+        "  class Impl public",
+        "    implements IProbe",
+        "    func Run public (int:x | (# {B} {c2})) → int",
+        "      !",
+        "      return 0"
       ],
       "oracle": {
         "domain": [
@@ -5593,18 +5254,16 @@
         }
       },
       "calor": [
-        "  §IFACE{i1:IProbe}",
-        "    §MT{m1:Run}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §S ({A} result {c1})",
-        "  §CL{c1:Impl:pub}",
-        "    §IMPL{IProbe}",
-        "    §MT{mt1:Run:pub}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §S ({B} result {c2})",
-        "      §R x"
+        "  interface IProbe",
+        "    func Run (int:x) → int",
+        "      !",
+        "      => result {A} {c1}",
+        "  class Impl public",
+        "    implements IProbe",
+        "    func Run public (int:x) → int",
+        "      !",
+        "      => result {B} {c2}",
+        "      return x"
       ],
       "oracle": {
         "domain": [
@@ -5627,39 +5286,33 @@
         "E": {
           "cyclePairs": [
             [
-              "(>= (len s) INT:0)",
+              "int:x, string:s | (#.Length >= 0)",
               "s!.Length >= 0"
             ],
             [
-              "(> (+ x INT:1) x)",
+              "int:x | (# + 1 > #), string:s",
               "x + 1 > x"
             ],
             [
-              "(|| (! (isempty s)) (== s STR:\"\"))",
+              "int:x, string:s | (!string.IsNullOrEmpty(#) || # == \"\")",
               "!string.IsNullOrEmpty(s) || s == \"\""
             ],
             [
-              "(>= (* x x) INT:0)",
+              "int:x | (# * # >= 0), string:s",
               "x * x >= 0"
             ]
           ]
         }
       },
       "calor": [
-        "  §IFACE{i1:IProbe}",
-        "    §MT{m1:Run}",
-        "      §I{i32:x}",
-        "      §I{str:s}",
-        "      §O{i32}",
-        "      §Q (>= x INT:0)",
-        "  §CL{c1:Impl:pub}",
-        "    §IMPL{IProbe}",
-        "    §MT{mt1:Run:pub}",
-        "      §I{i32:x}",
-        "      §I{str:s}",
-        "      §O{i32}",
-        "      §Q {E}",
-        "      §R INT:0"
+        "  interface IProbe",
+        "    func Run (int:x | (# >= 0), string:s) → int",
+        "      !",
+        "  class Impl public",
+        "    implements IProbe",
+        "    func Run public ({E}) → int",
+        "      !",
+        "      return 0"
       ],
       "oracle": {
         "domain": [
@@ -5724,20 +5377,14 @@
         }
       },
       "calor": [
-        "  §IFACE{i1:IProbe}",
-        "    §MT{m1:Run}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §I{i32:y}",
-        "      §Q ({A} x {c1})",
-        "  §CL{c1:Impl:pub}",
-        "    §IMPL{IProbe}",
-        "    §MT{mt1:Run:pub}",
-        "      §I{i32:x}",
-        "      §I{i32:y}",
-        "      §O{i32}",
-        "      §Q ({B} ({OP} x y) {c2})",
-        "      §R INT:0"
+        "  interface IProbe",
+        "    func Run (int:x | (# {A} {c1}), int:y) → int",
+        "      !",
+        "  class Impl public",
+        "    implements IProbe",
+        "    func Run public (int:x, int:y | ((x {OP} #) {B} {c2})) → int",
+        "      !",
+        "      return 0"
       ],
       "oracle": {
         "domain": [
@@ -5786,17 +5433,15 @@
         }
       },
       "calor": [
-        "  §IFACE{i1:IProbe}",
-        "    §MT{m1:Run}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §S ({A} result {c1})",
-        "  §CL{c1:Impl:pub}",
-        "    §IMPL{IProbe}",
-        "    §MT{mt1:Run:pub}",
-        "      §I{i32:x}",
-        "      §O{i32}",
-        "      §R ({OP} x {c2})"
+        "  interface IProbe",
+        "    func Run (int:x) → int",
+        "      !",
+        "      => result {A} {c1}",
+        "  class Impl public",
+        "    implements IProbe",
+        "    func Run public (int:x) → int",
+        "      !",
+        "      return x {OP} {c2}"
       ],
       "oracle": {
         "domain": [
@@ -5827,20 +5472,16 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x INT:1000)",
-        "    §S (>= result INT:0)",
-        "    §R (- x {k})"
+        "  func Probe public (int:x | ((# >= 0) && (# < 1000))) → int",
+        "    !",
+        "    => result >= 0",
+        "    return x - {k}"
       ],
       "calorPrime": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x INT:1000)",
-        "    §S (>= result INT:0)",
-        "    §R x"
+        "  func Probe public (int:x | ((# >= 0) && (# < 1000))) → int",
+        "    !",
+        "    => result >= 0",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -5870,20 +5511,16 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x {k})",
-        "    §Q (< x INT:1000)",
-        "    §S (>= x INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | ((# >= {k}) && (# < 1000))) → int",
+        "    !",
+        "    => x >= 0",
+        "    return 0"
       ],
       "calorPrime": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x INT:1000)",
-        "    §S (>= x INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | ((# >= 0) && (# < 1000))) → int",
+        "    !",
+        "    => x >= 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -5912,20 +5549,20 @@
         }
       },
       "calor": [
-        "  §CL{c1:Box:pub}",
-        "    §FLD{{FT}:Value:pub}",
-        "    §MT{mt1:Probe:pub} (Box:p, i32:k) -> i32",
-        "      §E{}",
-        "      §S (>= p.Value INT:0)",
-        "      §R k"
+        "  class Box public",
+        "    field {FT}:Value public",
+        "    func Probe public (Box:p, int:k) → int",
+        "      !",
+        "      => p.Value >= 0",
+        "      return k"
       ],
       "calorPrime": [
-        "  §CL{c1:Box:pub}",
-        "    §FLD{u8:Value:pub}",
-        "    §MT{mt1:Probe:pub} (Box:p, i32:k) -> i32",
-        "      §E{}",
-        "      §S (>= p.Value INT:0)",
-        "      §R k"
+        "  class Box public",
+        "    field byte:Value public",
+        "    func Probe public (Box:p, int:k) → int",
+        "      !",
+        "      => p.Value >= 0",
+        "      return k"
       ],
       "oracle": {
         "domain": [
@@ -5957,11 +5594,11 @@
         "FIN": {
           "cyclePairs": [
             [
-              "INT:1",
+              "1",
               "1"
             ],
             [
-              "LONG:1",
+              "1L",
               "1L"
             ]
           ]
@@ -5969,29 +5606,27 @@
         "PRIME": {
           "cyclePairs": [
             [
-              "LONG:1",
+              "1L",
               "LONG:1"
             ],
             [
-              "INT:1",
+              "1",
               "INT:1"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (== x INT:2147483647)",
-        "    §S (> (+ x {FIN}) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# == 2147483647)) → int",
+        "    !",
+        "    => (x + {FIN}) > 0",
+        "    return 0"
       ],
       "calorPrime": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (== x INT:2147483647)",
-        "    §S (> (+ x {PRIME}) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# == 2147483647)) → int",
+        "    !",
+        "    => (x + {PRIME}) > 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6020,16 +5655,16 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S (> x {c1})",
-        "    §R INT:0"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => x > {c1}",
+        "    return 0"
       ],
       "calorPrime": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S (> x {c1})",
-        "    §R INT:0"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => x > {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6068,19 +5703,19 @@
         "k1": {
           "pairs": [
             [
-              "INT:2147483647",
+              "2147483647",
               "2147483647"
             ],
             [
-              "INT:-2147483648",
+              "(-2147483648)",
               "-2147483648"
             ],
             [
-              "INT:1",
+              "1",
               "1"
             ],
             [
-              "INT:65536",
+              "65536",
               "65536"
             ]
           ]
@@ -6088,29 +5723,29 @@
         "k2": {
           "pairs": [
             [
-              "INT:1",
+              "1",
               "1"
             ],
             [
-              "INT:-1",
+              "(-1)",
               "-1"
             ],
             [
-              "INT:65536",
+              "65536",
               "65536"
             ],
             [
-              "INT:31",
+              "31",
               "31"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i64:x) -> i32",
-        "    §E{}",
-        "    §S ({S} (+ x ({OP} {k1} {k2})) x)",
-        "    §R INT:0"
+        "  func Probe public (long:x) → int",
+        "    !",
+        "    => (x + ({k1} {OP} {k2})) {S} x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6143,37 +5778,37 @@
         "E": {
           "cyclePairs": [
             [
-              "(- LONG:1)",
+              "-1L",
               "(BigInteger)(-1L)"
             ],
             [
-              "(~ LONG:0)",
+              "~0L",
               "(BigInteger)(~0L)"
             ],
             [
-              "(~ INT:5)",
+              "~5",
               "(BigInteger)(~5)"
             ],
             [
-              "(- INT:-2147483648)",
+              "-(-2147483648)",
               "(BigInteger)(-MinI)"
             ],
             [
-              "(- UINT:1)",
+              "-(1U)",
               "(BigInteger)(-1L)"
             ],
             [
-              "(~ UINT:0)",
+              "~0U",
               "(BigInteger)(~0U)"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i64:x) -> i32",
-        "    §E{}",
-        "    §S ({S} x {E})",
-        "    §R INT:0"
+        "  func Probe public (long:x) → int",
+        "    !",
+        "    => x {S} {E}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6209,21 +5844,21 @@
         "E": {
           "cyclePairs": [
             [
-              "(~ ULONG:0)",
+              "~0UL",
               "(BigInteger)(~0UL)"
             ],
             [
-              "(~ UINT:0)",
+              "~0U",
               "(BigInteger)(~0U)"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (u64:x) -> i32",
-        "    §E{}",
-        "    §S ({S} x {E})",
-        "    §R INT:0"
+        "  func Probe public (ulong:x) → int",
+        "    !",
+        "    => x {S} {E}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6247,15 +5882,15 @@
         "PRE": {
           "cyclePairs": [
             [
-              "(== x INT:-1)",
+              "# == -1",
               "x == -1"
             ],
             [
-              "(== x LONG:4294967295)",
+              "# == 4294967295L",
               "x == 4294967295L"
             ],
             [
-              "(== x LONG:4294967290)",
+              "# == 4294967290L",
               "x == 4294967290L"
             ]
           ]
@@ -6263,26 +5898,25 @@
         "POST": {
           "cyclePairs": [
             [
-              "(== x (~ UINT:0))",
+              "x == ~0U",
               "x == ~0U"
             ],
             [
-              "(== x (- UINT:1))",
+              "x == -(1U)",
               "x == -1U"
             ],
             [
-              "(== x (~ INT:5))",
+              "x == ~5",
               "x == ~5"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i64:x) -> i32",
-        "    §E{}",
-        "    §Q {PRE}",
-        "    §S {POST}",
-        "    §R INT:0"
+        "  func Probe public (long:x | ({PRE})) → int",
+        "    !",
+        "    => {POST}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6322,21 +5956,21 @@
         "E": {
           "cyclePairs": [
             [
-              "(- ULONG:1)",
+              "-(1UL)",
               "-(BigInteger)1UL"
             ],
             [
-              "(- UINT:1)",
+              "-(1U)",
               "(BigInteger)(-1L)"
             ]
           ]
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (u64:x) -> i32",
-        "    §E{}",
-        "    §S ({S} x {E})",
-        "    §R INT:0"
+        "  func Probe public (ulong:x) → int",
+        "    !",
+        "    => x {S} {E}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6376,12 +6010,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a, i32:n) -> i32",
-        "    §E{}",
-        "    §Q (&& (>= n INT:0) (< n INT:10))",
-        "    §Q (<= n §LEN a)",
-        "    §S (forall ((i i32)) (-> (&& (>= i INT:0) (< i n)) ({S} a{i} {c1})))",
-        "    §R INT:0"
+        "  func Probe public (int[]:a, int:n | (((# >= 0) && (# < 10)) && (# <= a.Length))) → int",
+        "    !",
+        "    => forall int:i where i >= 0 && i < n : a[i] {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6429,10 +6061,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (str:s, bool:c) -> i32",
-        "    §E{}",
-        "    §S ({S} (? c (len s) INT:0) {c1})",
-        "    §R INT:0"
+        "  func Probe public (string:s, bool:c) → int",
+        "    !",
+        "    => (c ? s.Length : 0) {S} {c1}",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6479,10 +6111,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x, i32:y) -> i32",
-        "    §E{}",
-        "    §S (-> (!= y INT:0) ({S} ({OP} x y) {c1}))",
-        "    §R INT:0"
+        "  func Probe public (int:x, int:y) → int",
+        "    !",
+        "    => !(y != 0) || ((x {OP} y) {S} {c1})",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6513,12 +6145,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x {c1})",
-        "    §S (>= result INT:0)",
-        "    §R x"
+        "  func Probe public (int:x | ((# >= 0) && (# < {c1}))) → int",
+        "    !",
+        "    => result >= 0",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -6548,10 +6178,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (bool:a, bool:b, i8:x) -> i32",
-        "    §E{}",
-        "    §S (|| (|| a (! a)) (> x {c1}))",
-        "    §R INT:0"
+        "  func Probe public (bool:a, bool:b, sbyte:x) → int",
+        "    !",
+        "    => (a || !a) || (x > {c1})",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6589,10 +6219,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} ({T}:x) -> i32",
-        "    §E{}",
-        "    §S (> (+ x INT:1) x)",
-        "    §R INT:0"
+        "  func Probe public ({T}:x) → int",
+        "    !",
+        "    => (x + 1) > x",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6620,11 +6250,10 @@
         }
       },
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §S (< result {c1})",
-        "    §R x"
+        "  func Probe public (int:x | (# >= 0)) → int",
+        "    !",
+        "    => result < {c1}",
+        "    return x"
       ],
       "oracle": {
         "domain": [
@@ -6646,12 +6275,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x INT:1000)",
-        "    §S (> result x)",
-        "    §R (+ x INT:1)"
+        "  func Probe public (int:x | ((# >= 0) && (# < 1000))) → int",
+        "    !",
+        "    => result > x",
+        "    return x + 1"
       ],
       "oracle": {
         "domain": [
@@ -6674,12 +6301,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (< x INT:1000)",
-        "    §Q (>= x INT:0)",
-        "    §S (> result x)",
-        "    §R (+ INT:1 x)"
+        "  func Probe public (int:x | ((# < 1000) && (# >= 0))) → int",
+        "    !",
+        "    => result > x",
+        "    return 1 + x"
       ],
       "oracle": {
         "domain": [
@@ -6702,12 +6327,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x INT:1000)",
-        "    §S (<= result (+ x INT:2))",
-        "    §R (+ x INT:1)"
+        "  func Probe public (int:x | ((# >= 0) && (# < 1000))) → int",
+        "    !",
+        "    => result <= (x + 2)",
+        "    return x + 1"
       ],
       "oracle": {
         "domain": [
@@ -6730,12 +6353,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §Q (< x INT:1000)",
-        "    §S (! (> result (+ x INT:2)))",
-        "    §R (+ x INT:1)"
+        "  func Probe public (int:x | ((# >= 0) && (# < 1000))) → int",
+        "    !",
+        "    => !(result > (x + 2))",
+        "    return x + 1"
       ],
       "oracle": {
         "domain": [
@@ -6758,11 +6379,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (u64:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x ULONG:18446744073709551614)",
-        "    §S (>= x ULONG:18446744073709551614)",
-        "    §R INT:0"
+        "  func Probe public (ulong:x | (# >= 18446744073709551614UL)) → int",
+        "    !",
+        "    => x >= 18446744073709551614UL",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6794,11 +6414,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (u64:x) -> i32",
-        "    §E{}",
-        "    §Q (>= x INT:0)",
-        "    §S (<= x ULONG:18446744073709551614)",
-        "    §R INT:0"
+        "  func Probe public (ulong:x | (# >= 0)) → int",
+        "    !",
+        "    => x <= 18446744073709551614UL",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6831,11 +6450,10 @@
       "claimSite": "postcondition",
       "overflow": "unchecked",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (== x INT:2147483647)",
-        "    §S (< (+ x LONG:1) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# == 2147483647)) → int",
+        "    !",
+        "    => (x + 1L) < 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6868,11 +6486,10 @@
       "claimSite": "postcondition",
       "overflow": "unchecked",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (== x INT:2147483647)",
-        "    §S (> (+ x LONG:1) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# == 2147483647)) → int",
+        "    !",
+        "    => (x + 1L) > 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6905,11 +6522,10 @@
       "claimSite": "postcondition",
       "overflow": "unchecked",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (== x INT:2147483647)",
-        "    §S (< (+ x UINT:1) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# == 2147483647)) → int",
+        "    !",
+        "    => (x + 1U) < 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6942,11 +6558,10 @@
       "claimSite": "postcondition",
       "overflow": "unchecked",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (== x INT:2147483647)",
-        "    §S (> (+ x UINT:1) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# == 2147483647)) → int",
+        "    !",
+        "    => (x + 1U) > 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -6978,10 +6593,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (str:s) -> str",
-        "    §E{}",
-        "    §S (|| (! (isempty result)) (== result STR:\"\"))",
-        "    §R s"
+        "  func Probe public (string:s) → string",
+        "    !",
+        "    => !string.IsNullOrEmpty(result) || (result == \"\")",
+        "    return s"
       ],
       "oracle": {
         "domain": [
@@ -7007,10 +6622,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (str:s) -> str",
-        "    §E{}",
-        "    §S (! (starts result STR:\"\\u200dabc\"))",
-        "    §R s"
+        "  func Probe public (string:s) → string",
+        "    !",
+        "    => !result.StartsWith(\"\\u200dabc\")",
+        "    return s"
       ],
       "oracle": {
         "domain": [
@@ -7035,10 +6650,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x, i32:y) -> i32",
-        "    §E{}",
-        "    §S (-> (== y INT:0) (!= (/ x y) INT:5))",
-        "    §R INT:0"
+        "  func Probe public (int:x, int:y) → int",
+        "    !",
+        "    => !(y == 0) || ((x / y) != 5)",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -7067,11 +6682,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §Q (!= x INT:0)",
-        "    §S (== (<< x INT:32) INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int:x | (# != 0)) → int",
+        "    !",
+        "    => (x << 32) == 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -7094,10 +6708,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32[]:a) -> i32",
-        "    §E{}",
-        "    §S (>= §LEN a INT:0)",
-        "    §R INT:0"
+        "  func Probe public (int[]:a) → int",
+        "    !",
+        "    => a.Length >= 0",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -7121,11 +6735,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:n) -> i32",
-        "    §E{}",
-        "    §Q (&& (> n INT:4) (< n INT:20))",
-        "    §S (forall ((i i32)) (-> (&& (&& (>= i INT:0) (< i n)) (!= i INT:3)) (!= i INT:3)))",
-        "    §R INT:0"
+        "  func Probe public (int:n | ((# > 4) && (# < 20))) → int",
+        "    !",
+        "    => forall int:i where (i >= 0 && i < n) && i != 3 : i != 3",
+        "    return 0"
       ],
       "oracle": {
         "domain": [
@@ -7154,12 +6767,12 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:x) -> i32",
-        "    §E{}",
-        "    §S (== result (+ x INT:1))",
-        "    §B{~r:i32} x",
-        "    §ASSIGN r (+ r INT:2)",
-        "    §R r"
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == (x + 1)",
+        "    var int:r = x",
+        "    set r r + 2",
+        "    return r"
       ],
       "oracle": {
         "domain": [
@@ -7185,10 +6798,10 @@
       "instances": 1,
       "claimSite": "postcondition",
       "calor": [
-        "  §F{f1:Probe:pub} (i32:result) -> i32",
-        "    §E{}",
-        "    §S (== result (+ result INT:1))",
-        "    §R (+ result INT:1)"
+        "  func Probe public (int:result) → int",
+        "    !",
+        "    => result == (result + 1)",
+        "    return result + 1"
       ],
       "oracle": {
         "domain": [
@@ -7206,6 +6819,231 @@
       "guards": [
         "POST-RESULT-PARAM-COLLISION"
       ]
+    },
+    {
+      "id": "T-OBL-SUBTYPE-ASSIGN",
+      "row": "OBL-SUBTYPE",
+      "instances": 5,
+      "claimSite": "obligation",
+      "holes": {
+        "T": {
+          "oneOf": [
+            "i32",
+            "i64",
+            "u32"
+          ]
+        },
+        "A": {
+          "oneOf": [
+            ">=",
+            "<=",
+            ">",
+            "<",
+            "==",
+            "!="
+          ]
+        },
+        "B": {
+          "oneOf": [
+            ">=",
+            "<=",
+            ">",
+            "<",
+            "==",
+            "!="
+          ]
+        },
+        "c0": {
+          "literalOf": "T"
+        },
+        "c1": {
+          "literalOf": "T"
+        }
+      },
+      "calor": [
+        "  func Probe private ({T}:x | (# {A} {c0}), {T}:y | (# {B} {c1})) → int",
+        "    set y x",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "{T}"
+          }
+        ],
+        "hyp": "x {A} {c0}",
+        "prop": "x {B} {c1}",
+        "replay": "Probe(x, x)",
+        "note": "claim: the Subtype obligation of assigning x to the inline-refined parameter y; y's own entry refinement constrains only y, so it adds no hypothesis on x. The replay passes x for y as well, so a violating x fails y's guard"
+      },
+      "obligationKind": "Subtype",
+      "addedIn": "2.0.0"
+    },
+    {
+      "id": "T-OBL-SUBTYPE-CALL",
+      "row": "OBL-SUBTYPE",
+      "instances": 5,
+      "claimSite": "obligation",
+      "holes": {
+        "A": {
+          "oneOf": [
+            ">=",
+            "<=",
+            ">",
+            "<",
+            "==",
+            "!="
+          ]
+        },
+        "B": {
+          "oneOf": [
+            ">=",
+            "<=",
+            ">",
+            "<",
+            "==",
+            "!="
+          ]
+        },
+        "c0": {
+          "literalOf": "i32"
+        },
+        "c1": {
+          "literalOf": "i32"
+        }
+      },
+      "calor": [
+        "  func Callee private (int:v | (# {B} {c1})) → int",
+        "    return 0",
+        "  func Probe private (int:x | (# {A} {c0})) → int",
+        "    return Callee(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x {A} {c0}",
+        "prop": "x {B} {c1}",
+        "note": "claim: the Subtype obligation of passing x to Callee's inline-refined parameter v (same-module call)"
+      },
+      "obligationKind": "Subtype",
+      "addedIn": "2.0.0"
+    },
+    {
+      "id": "T-OBL-SELFREF-ASSIGN",
+      "row": "OBL-SELFREF",
+      "instances": 5,
+      "claimSite": "obligation",
+      "holes": {
+        "T": {
+          "oneOf": [
+            "i32",
+            "i64"
+          ]
+        },
+        "A": {
+          "oneOf": [
+            ">=",
+            "<=",
+            ">",
+            "<",
+            "==",
+            "!="
+          ]
+        },
+        "OP": {
+          "oneOf": [
+            "+",
+            "-",
+            "&"
+          ]
+        },
+        "c1": {
+          "literalOf": "T"
+        },
+        "c2": {
+          "literalOf": "T"
+        }
+      },
+      "calor": [
+        "  func Probe private ({T}:x | ((# {OP} {c1}) {A} {c2}), {T}:y | ((# {OP} {c1}) {A} {c2})) → int",
+        "    set y x",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "{T}"
+          }
+        ],
+        "hyp": "(x {OP} {c1}) {A} {c2}",
+        "prop": "(x {OP} {c1}) {A} {c2}",
+        "replay": "Probe(x, x)",
+        "note": "claim: the Subtype obligation of assigning x, which already satisfies the self-referential refinement, to y with the same refinement (tautology over a non-vacuous domain)"
+      },
+      "obligationKind": "Subtype",
+      "addedIn": "2.0.0"
+    },
+    {
+      "id": "T-OBL-INDEX-PLAIN",
+      "row": "OBL-INDEX-BOUNDS",
+      "instances": 4,
+      "claimSite": "obligation",
+      "holes": {
+        "S": {
+          "oneOf": [
+            "<",
+            "<="
+          ]
+        },
+        "c1": {
+          "intIn": [
+            0,
+            8
+          ]
+        }
+      },
+      "calor": [
+        "  func Probe private (int[]:a, int:n | (# > 0 && # == a.Length), int:k | (# >= 0 && # {S} {c1})) → int",
+        "    return a[k]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "n",
+            "type": "i32",
+            "values": [
+              "1",
+              "2",
+              "3",
+              "8"
+            ]
+          },
+          {
+            "name": "k",
+            "type": "i32",
+            "values": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "7",
+              "8"
+            ]
+          }
+        ],
+        "hyp": "n > 0 && k >= 0 && k {S} {c1}",
+        "prop": "k < n",
+        "replay": "Probe(new int[n], n, k)",
+        "note": "the IndexBounds obligation of a[k] is 0 <= k < a.Length; the oracle models a by its length n (the replay passes new int[n], so n == a.Length holds by construction)"
+      },
+      "obligationKind": "IndexBounds",
+      "addedIn": "2.0.0"
     }
   ],
   "oracleControls": [

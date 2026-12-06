@@ -10,6 +10,7 @@ Needs full git history for both commits (git fetch origin; the commits are on ma
 """
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -19,8 +20,10 @@ ROOT = HERE.parents[2]  # tests/TestData/SoundnessSweep -> repository root (#158
 TREES = ["src", "src/Calor.Compiler/Verification", "src/Calor.Compiler/Parsing", "src/Calor.Compiler/Binding",
          "src/Calor.Compiler/TypeChecking", "src/Calor.Compiler/CodeGen", "src/Calor.Runtime"]
 WHITELIST_DOC = "docs/verification-modeled-forms.md"
-# Front-end files whose B1 blobs gate the R1 case-validity test (it re-checks validity only while
-# the working tree still has B1's front end; the frozen cases target B1 and N1, not later trees).
+TRANSLATOR = "src/Calor.Compiler/Verification/Z3/ContractTranslator.cs"
+# Front-end files pinned at each baseline. Registration 1.0.0's case-validity test ran only while the
+# working tree still had B1's front end; from 2.0.0 the test checks the working tree on every run and
+# no longer reads these blobs, which keep describing the baselines.
 FRONT_END = ["src/Calor.Compiler/Parsing/Lexer.cs", "src/Calor.Compiler/Parsing/Parser.cs",
              "src/Calor.Compiler/Parsing/AttributeHelper.cs", "src/Calor.Compiler/Binding/Binder.cs",
              "src/Calor.Compiler/Binding/Scope.cs", "src/Calor.Compiler/TypeChecking/TypeChecker.cs",
@@ -32,12 +35,24 @@ def git(*args):
 
 
 def case_ids(templates):
+    # The generator's id rule: a retired template keeps its ids reserved (the per-row counter still
+    # advances) and produces no case, so retiring or appending a template moves no other case's id.
     per_row, ids = {}, {}
     for t in templates["templates"]:
         for _ in range(t["instances"]):
             per_row[t["row"]] = per_row.get(t["row"], 0) + 1
-            ids.setdefault(t["row"], []).append(f"R1-{t['row']}-{per_row[t['row']]:03d}")
+            if t.get("retired") is None:
+                ids.setdefault(t["row"], []).append(f"R1-{t['row']}-{per_row[t['row']]:03d}")
     return ids
+
+
+def semantics_version(commit):
+    # The translator semantics version of the baseline's own ContractTranslator.cs.
+    source = git("show", f"{commit}:{TRANSLATOR}")
+    versions = re.findall(r'SemanticsVersion = "([^"]+)"', source)
+    if len(versions) != 1:
+        sys.exit(f"{commit}:{TRANSLATOR} has {len(versions)} SemanticsVersion constants; expected 1")
+    return versions[0]
 
 
 def manifest(reg, templates, baseline):
@@ -59,7 +74,7 @@ def manifest(reg, templates, baseline):
         "trees": {path: git("rev-parse", f"{commit}:{path}") for path in TREES},
         "frontEndBlobs": {path: git("rev-parse", f"{commit}:{path}") for path in FRONT_END},
         "whitelistDocument": {"path": WHITELIST_DOC, "sha256": hashlib.sha256(doc_bytes).hexdigest()},
-        "translatorSemanticsVersion": "z3-executable-semantics-v2",
+        "translatorSemanticsVersion": semantics_version(commit),
         "rows": [{
             "id": f"{baseline['id']}:{row['id']}",
             "row": row["id"],

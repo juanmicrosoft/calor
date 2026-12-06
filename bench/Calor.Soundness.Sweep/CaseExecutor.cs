@@ -169,7 +169,7 @@ internal static partial class CaseExecutor
                 // CH-IMPLICATION: only the template's own direction is adjudicated: its Calor0815 text (Proven), its
                 // Calor0816 (TimeoutOrUnavailable), or its LSP-violation error (Failed); none means the heuristic ran
                 // (Unsupported). Any other Calor0815 (e.g. the vacuous other direction) is archived, not adjudicated.
-                var post = calorSource.Contains("§S (", StringComparison.Ordinal);
+                var post = calorSource.Split('\n').Any(l => l.TrimStart().StartsWith("=> ", StringComparison.Ordinal));
                 var dir = post ? "Postcondition" : "Precondition";
                 bool Has(JsonObject d, string text) => S(d["message"]).Contains(text, StringComparison.Ordinal);
                 var mine = diags.Where(d => Has(d, "'Impl.Run'")).ToList();
@@ -203,6 +203,13 @@ internal static partial class CaseExecutor
 
     private static int Count(string text, string marker) => text.Split(marker).Length - 1;
 
+    // Markers follow the 0.30 form each obligation kind has in the packet (only inline parameter refinements exist):
+    // - RefinementEntry: the parameter's entry guard, which is never elided (its obligation is Boundary).
+    // - Subtype: the assignment form emits its own "Value violates" guard; the call form emits no call-site guard and is
+    //   checked at run time by the callee's entry guard, so both texts are counted.
+    // - RefinementReturn: no 0.30 form and no active case; kept as the emitter's text.
+    // - IndexBounds: a plain array access emits no Calor guard (the emitter guards only retired indexed types); the CLR's
+    //   own bounds check cannot be elided, and R1-O2 still observes its IndexOutOfRangeException.
     private static JsonObject Guards(JsonObject elided, JsonObject forced, string claimSite, string? obligationKind, string? token)
     {
         var marker = claimSite switch
@@ -210,14 +217,19 @@ internal static partial class CaseExecutor
             "postcondition" or "guard-emission" => "Calor.Runtime.ContractKind.Ensures",
             "obligation" => obligationKind switch
             {
-                "ProofObligation" => "Proof obligation [", "IndexBounds" => "\"Indexed-type bound violated\"",
-                "RefinementEntry" => "\"Violation of refinement type|\"Violation of inline refinement",
-                "RefinementReturn" => "\"Return value violates refinement type", "Subtype" => "\"Value violates refinement type", _ => null,
+                "ProofObligation" => "Proof obligation [", "IndexBounds" => null,
+                "RefinementEntry" => "\"Violation of inline refinement",
+                "RefinementReturn" => "\"Return value violates refinement type", "Subtype" => "\"Value violates inline refinement|\"Violation of inline refinement", _ => null,
             },
             _ => null,
         };
         var g = new JsonObject { ["marker"] = marker };
-        if (marker == null) { g["applicable"] = false; return g; }
+        if (marker == null)
+        {
+            g["applicable"] = false;
+            if (obligationKind == "IndexBounds") g["reason"] = "plain array access: no emitted Calor guard; the CLR bounds check is not elidable";
+            return g;
+        }
         var (e, f) = (S(elided["emitted"]), S(forced["emitted"]));
         g["applicable"] = true;
         if (e.Length == 0 || f.Length == 0) { g["observed"] = false; g["reason"] = "no-emission (compile rejected)"; return g; }
