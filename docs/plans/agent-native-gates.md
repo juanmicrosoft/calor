@@ -99,7 +99,13 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.12 (additive A-1.12, 2026-08-27 — registers **PP-W-rows**, the 0.16
+**Annex version: A-1.13.1 (additive A-1.13.1, 2026-12-04 — activates the A-1.13 Stage 1
+registration with execution pins at `68c347c9f`, a 20-cell null preflight and the reviewed
+item-9 classifier; live runs still need the maintainer's subscription attestations;
+additive A-1.13, 2026-12-03 — registered option-B Stage 1 design:
+200 valid subscription-quota runs on `claude-opus-5-5`, macOS Seatbelt, $0 actual billing,
+$800 API-price-equivalent telemetry cap; execution and thresholds inactive pending A-1.13.1;
+additive A-1.12, 2026-08-27 — registers **PP-W-rows**, the 0.16
 rows-benefit probe, under the §A.2 key **`PP-W6`** (one proof point, two spellings — the guard's
 ASCII `PP-<LETTERS><DIGITS>` rule cannot key a row on the string `PP-W-rows`): six callback-heavy
 pairs with per-arm starters frozen by blob SHA, three blind cells with a floor of two, an
@@ -345,6 +351,272 @@ disclosures in the A-1.5 entry below.
 ### A.3 Annex revision log
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
+
+**A-1.13.1 — activation of the A-1.13 Stage 1 evaluation registration (2026-12-04).**
+Additive activation entry for #1770/#1605, as A-1.13 requires. It is not a result and adds
+no A.2 row; every prior entry, row and table header, including A-1.13, stays byte-identical.
+Activation is not a measurement: no live trial has run, and none is evidence until the
+registered epoch completes every cell.
+
+**Registration.** `bench/phase0-agent-native/registrations/eval-0.30.json` now has whole-file
+SHA-256 **`a96befff42225389c5e7ce2d26adb9452d3d86915262afc70cf5b5af02706eb0`**
+(UTF-8 bytes including the final newline). It replaces
+`879a2bd44622378425ce8b247fa1bc2640f05463f9d6c2f4e86e2c530914e036` from A-1.13. It sets
+`inForce`, `thresholdsInForce`, `executionAllowed` and every activation flag to true and
+names this entry as governing. Design, arms, pairs, counts, thresholds, item 5 to 11
+rules, the item-9 rubric and contract requirements, the subscription policy and the cost
+controls are unchanged. This entry governs if the copy differs.
+
+**Merged prerequisites** (all ancestors of the evaluation commit):
+
+| Prerequisite | Merge commits |
+|---|---|
+| A-1.13 design and registration | #1905 `222e39efc3ada879c541e71e2460e4ec5d4d8c96` |
+| #1762 arm isolation and subscription admission | #1919 `ac0712767519fec05f30f2b0113af74170798148`; #1926 `c351b123bdb7406cc24f979660180d94ab5f1b92` |
+| #1764 loop telemetry | #1920 `9922d5b9cd5e21b42703309007b577c7c8f9e5a1` |
+| #1772 teaching effect claims | #1904 `61ad2e13fa4ae3331d5199592cf272f01b54beee` |
+| #1771 primer access | #1899 `2ceb8ee2af268b72cdf6f794b091265989549920` |
+| #1745 teaching execution | #1902 `b2a0b250aca23e5140da19029c464036e47012a8`; #1903 `42b498b3cca7a629889b9ed3bd6c31c03bb9f4a8` |
+| #1766 arm-A and B′ primers | #1928 `554e00bc3911b870dfb6652b86dc3ea80adfeb7c` |
+| Archive reporter | #1921 `a28d6a06c024fadc80aabd9d8c946ac221f8e969` |
+| Item-9 attribution classifier | #1927 `892498685d6d7ccc0a24adee657951fa56fda38f` |
+| #1924 harness SDK selection | #1929 `296d2b414f5a6778d6dc1c4213b3368dd05688db` |
+| Stage-1 registered pair set | #1930 `e7735e19a25e4372140921d2dd0aecfac281c0c1` |
+| Item-9 pre-activation review fixes | #1931 `68c347c9fd713bd86747b5322c82c898a65e764f` |
+
+**Execution pins** (the JSON's `executionPins`). Evaluation commit
+`68c347c9fd713bd86747b5322c82c898a65e764f`; its Release `calor.dll` SHA-256
+`6724624cd0a07e0ac108e5aeb3849abd4f9d6bec4e0dd07406b7a7c7d121580e`. Arm A product:
+`v0.29.0` at `d82f3ae95175ecd09581c6922701706be72b0ca9`, `calor.dll`
+`4ad35bd1ba0bbd45e1fe554b7d5c7de058d53f19679a933d03dcb667258c70a6`. Agent client
+`2.1.326 (Claude Code)`; model `claude-opus-5-5`; .NET SDK `10.0.404`. Primer SHA-256:
+pre-0.30 (A) `3fc0f52017c6f8c9391fb9cd42e1544b62ccedabf5f7caef6143b95cac15d759`, translated
+(B′) `3676802f38b9972e493d381e36fe146fbf54504c82c5a1652974083d8bc0de48`, shipped (B)
+`e24d1fef627937dab5343cfc21b9ab65d157868fb38c317c8d09d0db92474d7e`. Reporter and observer
+SHA-256: `eval_habit.py` `50826306efe063880b10a6e9144fe34c08a4e78c70c1ea3d19db2a78a59185f7`,
+`eval-report.py` `b4bb533e3f70ec837779453604e0d098a37a87e505245da646878d2c59f9503b`,
+`eval_reference.py` `d44e50a71a1672b576b085421317851d2ac110df77ee8aa03d1c7139f69c11d2`,
+`observer-diagnostics.py` `4acf98c49dcdf1fb54f6ca737cee4353270b2b9c698f7dc1e56a2f4860fbc23e`.
+The live command runs from a clean checkout of that commit, in the README's Stage-1 SDK
+environment (a fresh `TMPDIR` outside the checkout holding a copy of `global.json`, plus
+`MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
+CALOR_TELEMETRY_OPTOUT=1`), with default Seatbelt isolation and raw edits:
+`CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh --epoch eval-030-stage1
+--arm-list <A, B-prime, B, csharp> --runs 10 --stage1-cost-guards --pairs "N1-003 W3-003
+W1-002 W2-003 W2-004" --oauth-token-file <0600 file>`. #1929 refuses a run whose workspace
+or Calor canary selects a different SDK; #1930 refuses a guarded epoch without exactly the
+five registered pairs. The report command is `python3 bench/phase0-agent-native/eval-report.py
+bench/phase0-agent-native/epochs/eval-030-stage1 --thresholds
+bench/phase0-agent-native/registrations/eval-0.30.json --habit-compiler <evaluation calor.dll>`.
+That dll must have the pinned SHA-256 above; otherwise every var reading is unknown.
+
+**Null preflight.** `bench/phase0-agent-native/epochs/eval-030-stage1-null/` holds `pins.json`
+(SHA-256 `24dc940d101eed90e8854ad5091440471c3b4a4b9c623bf35be7324b88dd308e`) and `rollup.json`
+(`e3e20246a82f4479bd299f35ff1b0963ed4277e1161891ba74bd94e60d97475e`). The epoch started
+2026-12-04T10:45:27Z at the evaluation commit with `--null-agent`, which runs reference
+solutions, and `CLAUDE_MODEL=claude-opus-5-5`, so `pins.json` records `modelPin`
+`claude-opus-5-5` and `sdkVersion` `10.0.404`. All 20 cells (4 arms × 5 pairs) had
+`taskSuccess: true`, Seatbelt mode, `sdkVersion` `10.0.404`, passing canaries (15 strict
+Calor arm canaries), no outside attempts and `deniedAttempts` 0. The 3,491 Seatbelt denial
+records (173 to 179 per cell) come from the isolation canary's deliberate forbidden-read
+probes and from operating-system reads by harness tools, not from agent attempts. Every arm
+has success rate 1, mean escaped 0 and censored fraction 0. An earlier null run at
+10:35:21Z omitted `CLAUDE_MODEL`, so it recorded `modelPin` `default`; it was discarded and
+rerun, and its rollup was identical. Recorded `compilerHash`: A `008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d`;
+B′ and B `69c7c17fae14b1e4b837a5c82d3504590042f6e2e7b1a1bc0e0216a3b2ef0575`, so A differs
+from B. Only `pins.json` and `rollup.json` are committed; local root paths in `pins.json`
+are replaced by `<arm-a-v0.29-root>` and `<eval-root>`, as in `epochs/active-syntax-030-null/`.
+It differs from the live command in `--runs 1`, no cost guards (a null `agent.json` has no
+`total_cost_usd`) and no token; arms, pairs, model pin, edits, isolation and commit match.
+It is a harness check, not evidence of agent performance.
+
+**Item 9.** The rubric and attribution contract are active on the #1927 classifier
+(`eval_habit.py`), as amended by #1931. It reconstructs edited ranges, applies lexical and
+callable context, ties diagnostic spans to newly edited sites and keeps unattributable
+events unknown. #1931 fixed three pre-activation review findings: a var event is true only
+when its native `var Type:name` repair compiles under the report command's
+`--habit-compiler`; a header arrow counts only when the same callable previously had exactly
+one declaration, with a body; and unmodeled C# statements (C# type-order bindings, embedded
+or nested mutations, C# brace blocks, `out`/`ref`/`in` declarations, `using var`) are unknown
+when newly edited with an error or possibly masked. These unknowns can undercount a real
+habit; they are never counted as zero. Its compiler-backed tests (including 95
+compiler-recorded controls) and `scripts/check_eval_habit_controls.py` (PASS, 26 controls)
+ran against the evaluation `calor.dll`. The registered reference coverage (40/30/40/50/10
+planned eligible B runs) reproduces exactly against the five hashed arm-B references in
+the active-syntax mirror. Two candidate reclassifications are recorded: under `type:name`,
+`csharp-later-parameter` and `partial-parameter-edit` are True for the classifier, while
+the inspection fixture leaves them unclassified. `each` stays not measurable by design.
+
+**Disclosures.** (1) Every "independent review" in this chain, including four rounds on
+#1927 and the review of this activation (#1932, which rechecked every pin against
+`68c347c9f`, the structural registration diff and the raw null-preflight results and found
+no High or Medium issue), was by separate AI review agents; no human review is claimed.
+(2) The #1901 roadmap text selects B, but #1901 is an unmerged draft awaiting unrelated
+maintainer decisions. (3) The merged admission route is verified with fake clients and
+dummy tokens. The Max subscription and paid-usage-credits OFF are maintainer attestations
+recorded per run, not machine-verified billing facts; no live run may start before the
+maintainer records them. (4) `run-epoch.sh` records but does not enforce the agent client
+version; a different recorded `agentVersion` invalidates the epoch. (5) This entry's
+commit changes documentation, the registration, one registration test, the preflight
+records and the regenerated `ppe1-turn-attribution.json` (which lists the new epoch
+directory as skipped, as it does `active-syntax-030-null`; its analyzed epochs are
+unchanged) only; no harness, reporter or compiler code changes, so the evaluation commit
+stays `68c347c9f`. A later change to the registration needs a new dated entry. (6) The SDK
+pin assumes the README Stage-1 environment; `run-pair.sh` (#1929) refuses mismatched SDKs,
+and a different recorded `sdkVersion` invalidates the epoch.
+
+**A-1.13 — registered 0.30 evaluation design, option B: Stage 1 only, subscription quota only (2026-12-03).**
+Additive planning registration for #1770/#1605, not a proof-point gate or a result.
+No A.2 row is added. Every prior frozen entry, row and table header remains byte-identical.
+Authority: the [2026-12-03 maintainer decision](https://github.com/juanmicrosoft/calor/issues/1770#issuecomment-7384817334)
+supersedes the 2026-12-01 D/no-run decision for this scope only. The new dated
+[spend record](0.31-evaluation-spend-authorisation.md) preserves the old decline as history.
+**This is a registered design entry with `inForce`, `thresholdsInForce` and
+`executionAllowed` false; activation is reserved exclusively for A-1.13.1.**
+Merging this entry registers arm A and satisfies the design-entry prerequisite for
+#1766 parts B and C, without activating evaluation collection or waiving any prerequisite.
+
+**Machine-readable copy and precedence.**
+`bench/phase0-agent-native/registrations/eval-0.30.json`, schema `calor-eval-registration/1`,
+whole-file SHA-256 **`879a2bd44622378425ce8b247fa1bc2640f05463f9d6c2f4e86e2c530914e036`**
+(UTF-8 file bytes including the final newline). This entry governs if the copy differs.
+The hash covers the design, billing controls and all items 5 to 11, including the explicitly
+inactive Stage 2 rules. No other registry or earlier epoch is amended. A later change to
+the copy, including activation flags or a reviewed rubric, requires a new dated entry
+citing its new hash; this entry is immutable once merged.
+
+**Items 1 to 4: arms, pairs, count and pins.** The 20 cells are the Cartesian product of:
+
+- **A:** `v0.29.0`, commit `d82f3ae95175ecd09581c6922701706be72b0ca9`, with its release
+  primer and original pre-0.30 starters. `--arm-repo-root` and `--calor-dll` must name
+  the same pinned checkout; `--exemplar` supplies that primer.
+- **B′** (machine label `B-prime`): the pinned 0.30 evaluation compiler, A's primer mechanically
+  translated to 0.30, and the translated starters.
+- **B:** the same 0.30 compiler and starters as B′, with the shipped 0.30 primer.
+- **C#** (machine label `csharp`): concurrent C# comparator, no primer, C# starters for the same tasks.
+
+Use `A`, `B-prime`, `B`, `csharp` in arm lists, epoch paths and report references;
+B′ and C# remain display names, not executable labels.
+
+The five pairs are `N1-003-csv-row`, `W3-003-kv-journal`, `W1-002-usage-billing`,
+`W2-003-window-stats`, and `W2-004-interval-clip`; the first two form the penalised pool.
+Ten valid runs per cell means **200 target valid runs**. An invalid slot gets at most two
+retries under #1770; all attempt costs count. No extra cell, top-up or additional epoch is
+approved. Arms interleave within one epoch on one machine.
+
+All arms explicitly request **`claude-opus-5-5`** through `CLAUDE_MODEL`; the reported model
+must match, with no `default`, alias or fallback. Platform: **macOS**; read isolation:
+**Seatbelt (`sandbox-exec`)**, with passing isolation canaries. The 0.30 compiler commit
+must contain #1766, #1762, #1764, #1772, #1745 and #1771; no Stage 1 prerequisite is waived.
+Its exact hash, agent client version, and SHA-256 of the pre-0.30, translated and shipped
+primers remain unrecorded in this design entry. #1605 records them in A-1.13.1 before activation;
+the design-registration checkout hash is not an execution pin.
+
+**Items 5 to 9: registered, inactive Stage 1 readings.** Item 5 reports per-pair/arm mean
+iterations-to-green (never-green = 11), `total_cost_usd`, uncached/cache-write/cache-read
+input tokens, output tokens and `num_turns`. Ratios use the concurrent C# arm; pools are
+the median of per-pair ratios over the two penalised pairs and over all five pairs.
+Intervals are 90% percentile bootstrap intervals over runs within each pair/arm, 10,000
+resamples, with the seed recorded at report time. Costs are API-price-equivalent telemetry,
+not actual subscription charges. These are not the section 6.1 proof-point gates.
+
+Item 6 compares machine labels `B / csharp` over the penalised pool: iterations margin 1.3, cost margin 1.5.
+Both upper bounds below their margins reads closed; either lower bound above its margin
+reads open; otherwise not resolved. Item 7 compares `B / A`, `B-prime / A` and `B / B-prime`, per pair and
+pooled, for iterations and cost: lower bound above 1.0 is regression, upper bound below
+1.0 is improvement, otherwise no difference resolved. None of those before/after
+readings holds the release.
+
+Item 8 counts distinct B runs with null, missing-case or resource-leak failed iterations
+or escaped defects. Fewer than five static opportunities or 30 valid runs on pairs with
+opportunities is not measurable; at least five event runs and at least 10% is above
+threshold; at least 30 runs and at most one event run is below threshold; the gap is held.
+The advance reading on this pair set remains **not measurable for all three classes**.
+Not measurable and held retain the dependent work's hold, not a drop or a zero base rate.
+
+Item 9 concerns a failed B iteration that wrote a C# spelling instead of `var`, header
+`=>`, `set`, `type:name`, or `each`. A spelling change becomes admissible at events in at
+least 20% and five valid B runs, on at least two pairs whose references use the form;
+fewer than 20 eligible runs reads not measurable. **The registration now contains an
+unreviewed candidate for all five forms, with ordinary compiler-control fixtures, not a
+validated event classifier.** The manually invoked `scripts/check_eval_habit_controls.py` compiles the 26 inputs
+in `tests/TestData/Evaluation/eval-0.30-habit-controls.json` and their native repairs without
+executing generated programs or agents. Candidate codes are `Calor0100` for wrong local,
+assignment, parameter and loop syntax, and header-specific `Calor0202` for a non-boolean
+postcondition. Codes alone are not evidence. Raw `var` and `=>` are native Calor too;
+an invalid postcondition's expression-body intent remains unclassified without edit
+context, as does a typed local without evidence distinguishing mutable `var` from `let`.
+This helper is not a CI gate or the final classifier's conformance suite.
+A-1.13.1 records the reviewed rubric and any candidate reclassifications, including
+`csharp-later-parameter` and `partial-parameter-edit` (unclassified here; True in the
+separate classifier under review, which is not imported by this entry).
+
+The current active-syntax reference inventory gives planned eligible B-run denominators
+of **40 (`var`), 30 (header `=>`), 40 (`set`), 50 (`type:name`), 10 (`each`)**.
+These are not observed runs and must be revalidated against final reference hashes.
+Only `W3-003-kv-journal` uses `each`: it cannot meet the 20-run or two-pair rule in this
+design, so its advance reading is **not measurable**, never zero or a negative finding.
+
+**Attribution remains blocked.** #1921's candidate reporter at
+`4aec038e11d3416a65d799bd0495eb53752f607b` only co-occurs codes and raw-edit regex matches,
+ignoring the registration's additional context/attribution requirements. The controls
+include a valid postcondition plus an unrelated `Calor0202`, and a `foreach` line inside
+a multiline string plus an unrelated `Calor0100`; neither is a habit event. Partial edits
+and later parameters also expose retrieval misses that must not become false/zero events.
+Require reconstructed source/changed ranges, lexical and scope context, diagnostic
+message/span attribution, and tri-state uncertainty before enabling the rubric.
+Independent review is not claimed. `habitRubricCommittedAndReviewed` and
+`habitAttributionContractVerified` remain false; no form has a measured count.
+Items 6 to 9 are planning judgements with no measurement behind them.
+No threshold reading is currently in force.
+
+**Items 10 to 13: exclusions and limits.** Stage 2 is not run: delivery and MCP rules
+(items 10/11) are not adopted and read **not measured, default unchanged**. Their values
+in the JSON are reference-only. Stage 1 loads no agent template or MCP server, reads only
+its registered primer, and retains the generated-C# write block. Limits: five fixture
+pairs, one agent, one model; the three parity pairs were at the C# floor in July. No
+cross-epoch or old-model comparison is made. The #1736 end-to-end leg, #1645 re-run,
+another epoch, issue cancellation and adopter fallback are not authorised here.
+
+**Decision 2: subscription authorization, telemetry cap and aborts.** Additional actual
+spend ceiling **$0**; API-billed runs **0**. Only verified existing subscription quota may
+be used. Reject API credentials, unverified billing routes, usage credits, extra usage,
+and provider/model fallback. Authentication failure or subscription limits pause the
+run; unverified subscription-only operation refuses start/resume. Do not enable paid
+usage to recover. Resumption requires quota, the same verified subscription route and
+model, and all other gates still satisfied.
+
+The Stage 1 and total cap is **$800 API-price-equivalent telemetry**; Stage 2 cap is $0.
+Use pinned-model `agent.json` / `total_cost_usd`, not hand pricing or an actual-billing
+claim. Count all attempts and evaluate after every interleaved round. Stop when:
+(a) after two valid runs in every cell, the sum of each cell's two-run mean times ten
+exceeds $800; (b) telemetry reaches $720 (90%) with any cell incomplete; (c) an arm or
+isolation canary fails, a cell has more than two invalid slots after retries, or A's
+`compilerHash` equals B's; (d) any individual run estimate exceeds $20; (e) cost telemetry
+is missing or invalid, including negative or non-finite values; or (f) any run is invalid
+or the runner fails. These are stops, not pauses: no automatic continuation or retry,
+even if the slot's retry allowance remains. Missing, invalid or mismatched model telemetry
+still pauses with no model fallback. Authentication failures and subscription limits
+remain pauses under the separate subscription policy. Repairs still count against the cap.
+A lower n for every cell after (a), or any
+top-up, requires a new dated entry before tabulating outcomes; otherwise record the
+stage not run. No automatic cost, model or billing fallback is allowed.
+
+**Preflight and explicit activation.** The design, hash-matched registration, spend record,
+execution pins, mandatory harness/telemetry changes and successful null-preflight
+evidence must be merged before any live run or evaluation evidence. Subscription-only
+checks must actually enforce this policy; this prose is not proof of enforcement.
+Every registered arm/pair (20 cells) needs a `--null-agent` pass with identical options
+and Seatbelt isolation, every `taskSuccess: true`, recorded in `<epoch>-null` before
+live collection. No such pass is asserted here. The JSON deliberately has `inForce:
+false`, `thresholdsInForce: false` and `executionAllowed: false`; the reporter therefore
+must not take threshold readings from it. **A-1.13.1 is the required dated activation
+entry:** record the merged prerequisites, exact execution pins and preflight evidence,
+and cite the new registration hash that explicitly activates `inForce` and
+`thresholdsInForce` after the rubric is independently reviewed and its attribution
+contract is verified against the final pinned compiler/reporter, before any live run.
+Merging this design entry alone never silently activates the file. The #1901 roadmap must
+select B; approval does not substitute for publishing Stage 1 results.
 
 **A-1.12 — the 0.16 rows-benefit proof point registers (2026-08-27); the entry-gate freeze event
 for the row family.** Additive: adds the **PP-W6 / PP-W-rows** row to §A.2 and alters no frozen

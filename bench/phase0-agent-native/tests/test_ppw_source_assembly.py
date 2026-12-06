@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 import test_ppw_instrument as instrument_tests
 from ppw_redesign_epoch import BENCH, instrument, save, synthetic_inspection
+import retired_syntax_probe
 
 assembly = instrument.helper("ppw-source-assembly.py")
 capture = instrument.helper("harness-capture.py")
@@ -313,9 +314,10 @@ class SourceAssemblyTests(unittest.TestCase):
                 entries = [json.loads(line) for line in (captured / "journal.jsonl").read_text().splitlines()]
                 self.assertEqual(1, sum(entry["edited"] for entry in entries))
                 self.assertTrue(all(entry["envelope_valid"] for entry in entries))
-                envelope = json.loads((captured / ".envelope.json").read_text())
-                self.assertEqual(arm == "A", envelope["syntheticPermissive"])
-                self.assertEqual(["Program.calr"], envelope["syntheticInputs"])
+                for snapshot in {entry["src_tree_hash"] for entry in entries}:
+                    envelope = json.loads((captured / "envelopes" / (snapshot + ".json")).read_text())
+                    self.assertEqual(arm == "A", envelope["syntheticPermissive"])
+                    self.assertEqual(["Program.calr"], envelope["syntheticInputs"])
                 self.assertFalse((captured / "final-src/Program.calr").exists())
                 instrument.stamp_run(captured / "result.json", pins)
                 target = self.fixture.result(instrument.ARMS[arm]["label"], run).parent
@@ -363,6 +365,10 @@ class SourceAssemblyTests(unittest.TestCase):
                          "real built Calor.Tasks Debug product required")
     def test_real_calor_build_consumes_generated_file_without_inlining_dependency_into_edit_surface(self):
         repo = BENCH.parent.parent
+        compiler = repo / "src/Calor.Compiler/bin/Debug/net10.0/calor.dll"
+        if compiler.is_file() and retired_syntax_probe.removes_retired_syntax(compiler):
+            self.skipTest(retired_syntax_probe.skip_reason(
+                compiler, "build Calor.Tasks Debug from a pre-0.30 checkout to run this"))
         workspace = self.root / "real-workspace"
         source = workspace / "src"
         source.mkdir(parents=True)

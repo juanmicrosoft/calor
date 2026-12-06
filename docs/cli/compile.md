@@ -62,6 +62,7 @@ narrowing, even when the foreign call remains unresolved.
 | `--input` | `-i` | Yes | Input Calor source file |
 | `--output` | `-o` | Yes | Output C# file path |
 | `--reference` | `-r` | No | Assembly reference used by Roslyn validation; repeat for multiple project or package assemblies |
+| `--nullable` | | No | The project's `Nullable` value (`enable`, `warnings`, `annotations`, `disable`; empty means `disable`). Whole-file preserved C# is compiled in this context; the targets `calor init` writes pass `$(Nullable)` |
 | `--verbose` | `-v` | No | Show detailed compilation output |
 | `--verify` | | No | Enable static contract verification with Z3 |
 | `--analyze` | | No | Enable static analysis (dataflow, bug patterns, taint tracking) |

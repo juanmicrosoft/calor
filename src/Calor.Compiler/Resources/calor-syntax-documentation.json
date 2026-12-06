@@ -424,7 +424,7 @@
         },
         {
           "csharp": "public class User { }\npublic class Admin : User, IAdmin { }\npublic abstract class BaseEntity { }",
-          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if (other == null)\n        return false\n      else\n        return true\n\n    op == (Point:left, Point:right) → bool\n      !\n      if (left == null)\n        return (right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point?:other) → bool\n      !\n      if ((object?)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    func Equals override (object?:obj) → bool\n      !\n      return this.Equals(obj as Point)\n\n    func GetHashCode override () → int\n      !\n      return (this._x ^ (this._y << 16))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
         }
       ]
     },
@@ -884,7 +884,7 @@
         "linq query"
       ],
       "calorSyntax": "System.Linq.Enumerable.Where(collection, predicate)",
-      "description": "LINQ calls use ordinary postfix syntax, but syntax and metadata resolution do not prove their effects. Enumerable.Where and Enumerable.ToArray currently remain unknown under strict checking, even with a pure typed predicate and fully qualified IEnumerable<T> result. The complete example instead traverses the input once into a private buffer, then copies the matched prefix into an exact-sized result. It preserves encounter order and duplicates without rereading caller-owned entries; it is not LINQ support or deferred enumeration. Its alloc and mut row covers constructing and filling both arrays. Do not relax effect policy or use casts to hide the LINQ boundary. Default to a loop for transformations and queries: it measured fewer tokens. It is not identical: the loop runs eagerly, not deferred, its row is alloc,mut where LINQ's is alloc, and a null source throws a different exception type.",
+      "description": "Calor accepts Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> in an empty effect row, including under strict checking. The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. Default to a loop for transformations and queries: it measured fewer tokens. The Positive example is eager: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.",
       "programs": [
         "complete_linq"
       ],
@@ -908,7 +908,7 @@
         "string interpolation"
       ],
       "calorSyntax": "Inline: \"text ${expression} text\"",
-      "description": "Ordinary strings use ${expression} for runtime interpolation. Use string, nullable-string, char or bool holes in native teaching examples; nameof also produces a string. Escape the opening marker as \\${0} to keep literal placeholder text. String alignment can use ${name,-8}. Numeric and arbitrary-object formatting can invoke culture or provider callbacks: neither ${value} nor a format clause supplies an authoritative effect contract. A numeric expression such as Math.Max still needs numeric formatting. Do not substitute interpolation for an unproven numeric ToString call or treat compiler admission as proof that formatting is pure.",
+      "description": "Ordinary strings use ${expression} for runtime interpolation. Escape the opening marker as \\${0} to keep literal placeholder text; ${name,-8} aligns a field. In the current BCL manifest, int, long and double ToString have pure rows: ${i}, ${l:D3} and ${d:F2} compile in an empty row under default and strict checking. This is the compiler's current contract, not proof that culture-sensitive formatting has no runtime effects. Do not generalize it to arbitrary objects or providers.",
       "programs": [
         "complete_interpolation"
       ],
@@ -1312,7 +1312,7 @@
       "examples": [
         {
           "csharp": "public static MyType operator+(MyType left, MyType right) { return new MyType(left.Value + right.Value); }\npublic static MyType operator-(MyType value) { return new MyType(-value.Value); }\npublic static implicit operator int(MyType value) { return value.Value; }\npublic static explicit operator MyType(int value) { return new MyType(value); }",
-          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point:other) → bool\n      !\n      if (other == null)\n        return false\n      else\n        return true\n\n    op == (Point:left, Point:right) → bool\n      !\n      if (left == null)\n        return (right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+          "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point?:other) → bool\n      !\n      if ((object?)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    func Equals override (object?:obj) → bool\n      !\n      return this.Equals(obj as Point)\n\n    func GetHashCode override () → int\n      !\n      return (this._x ^ (this._y << 16))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
         }
       ]
     },
@@ -1489,7 +1489,7 @@
       "examples": [
         {
           "csharp": "public class Repository<T> where T : class, IEntity { }\npublic T Create<T>() where T : new() { return new T(); }\npublic void Process<T>(T item) where T : struct { }",
-          "calor": "module AgentReference30\n  class Repository<T>\n    where T : class\n    field List<T>:_items private\n    func Add (T:item) → void\n      ! mut\n      _items.Add(item)"
+          "calor": "module AgentReference30\n  class Repository<T>\n    where T : class\n    field List<T>:_items private = new List<T>()\n    func Add (T:item) → void\n      ! mut\n      _items.Add(item)\n    func Count () → int\n      !\n      return _items.Count"
         }
       ]
     },
@@ -1826,8 +1826,8 @@
         "trim",
         "indexof"
       ],
-      "calorSyntax": "Pure string addition: left + right. Supported string access and char overloads: text.Length; text[index]; text.Contains(character); text.IndexOf(character). Ordinary syntax only (strict effect contract unavailable): string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal).",
-      "description": "Strings use ordinary C# properties, indexing and method syntax, but only selected overloads have authoritative effect contracts. Concatenation with left + right is supported and pure when both operands are strings. Length, UTF-16 character access, Contains(char), IndexOf(char), ToUpperInvariant() and ToLowerInvariant() are supported here. string.Concat(a, b) and comparison-mode searches such as text.IndexOf(value, StringComparison.Ordinal) are ordinary call syntax, but their strict effect contracts are unavailable. These calls, Contains(string), Substring and trimming remain unknown under strict checking; syntax is not permission. StringContains keeps its non-null string parameters and pure row by comparing UTF-16 code units directly, including an empty substring. FirstField scans for a comma and copies the prefix into a char array; its alloc and mut row covers that buffer. Neither algorithm substitutes culture-dependent comparison.",
+      "calorSyntax": "left + right; text.Length; text[index]; text.Contains(character); text.IndexOf(character); string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal)",
+      "description": "Strings use ordinary C# properties, UTF-16 indexing and method calls. With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking. StringContains demonstrates an ordinal UTF-16 scan, including the empty substring. FirstField demonstrates a scan and buffer copy; its alloc and mut row covers the buffer. Neither hand-written algorithm is required to call the string methods.",
       "programs": [
         "primer_strings",
         "task_37",

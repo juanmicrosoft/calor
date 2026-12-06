@@ -50,6 +50,7 @@ dotnet tool update -g calor
 | `calor import` | Generate effect manifests (and assumed-provenance contract facts) for a package's public surface |
 | `calor review-packet` | Assemble a per-change review packet that leads with the unproven remainder |
 | [`calor mcp`](/calor/cli/mcp/) | Start MCP server for AI agent tool integration |
+| `calor primer` | Print the bundled syntax primer to stdout. No project, MCP server, or network connection is required. |
 | [`calor self-check docs`](/calor/cli/self-check/) | Verify agent-facing docs against the implementation (keywords, diagnostic codes, effect codes, parseable examples, version); exits nonzero on drift |
 | `calor lsp` | Start Language Server Protocol server for IDE features |
 | [`calor hook`](/calor/cli/hook/) | Claude Code hook commands (internal) |

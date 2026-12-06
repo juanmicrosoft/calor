@@ -577,7 +577,7 @@ Complete example: [Container](#example-task_29).
 
 ## LINQ query
 
-LINQ calls use ordinary postfix syntax, but syntax and metadata resolution do not prove their effects. Enumerable.Where and Enumerable.ToArray currently remain unknown under strict checking, even with a pure typed predicate and fully qualified IEnumerable<T> result. The complete example instead traverses the input once into a private buffer, then copies the matched prefix into an exact-sized result. It preserves encounter order and duplicates without rereading caller-owned entries; it is not LINQ support or deferred enumeration. Its alloc and mut row covers constructing and filling both arrays. Do not relax effect policy or use casts to hide the LINQ boundary. Default to a loop for transformations and queries: it measured fewer tokens. It is not identical: the loop runs eagerly, not deferred, its row is alloc,mut where LINQ's is alloc, and a null source throws a different exception type.
+Calor accepts Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> in an empty effect row, including under strict checking. The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. Default to a loop for transformations and queries: it measured fewer tokens. The Positive example is eager: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.
 
 Syntax: `System.Linq.Enumerable.Where(collection, predicate)`
 
@@ -592,7 +592,7 @@ Complete example: [Stable positive-array filtering (native loop alternative, not
 
 ## string interpolation
 
-Ordinary strings use ${expression} for runtime interpolation. Use string, nullable-string, char or bool holes in native teaching examples; nameof also produces a string. Escape the opening marker as \${0} to keep literal placeholder text. String alignment can use ${name,-8}. Numeric and arbitrary-object formatting can invoke culture or provider callbacks: neither ${value} nor a format clause supplies an authoritative effect contract. A numeric expression such as Math.Max still needs numeric formatting. Do not substitute interpolation for an unproven numeric ToString call or treat compiler admission as proof that formatting is pure.
+Ordinary strings use ${expression} for runtime interpolation. Escape the opening marker as \${0} to keep literal placeholder text; ${name,-8} aligns a field. In the current BCL manifest, int, long and double ToString have pure rows: ${i}, ${l:D3} and ${d:F2} compile in an empty row under default and strict checking. This is the compiler's current contract, not proof that culture-sensitive formatting has no runtime effects. Do not generalize it to arbitrary objects or providers.
 
 Syntax: `Inline: "text ${expression} text"`
 
@@ -1150,9 +1150,9 @@ Complete example: [goto](#example-complete_goto).
 
 ## string operations
 
-Strings use ordinary C# properties, indexing and method syntax, but only selected overloads have authoritative effect contracts. Concatenation with left + right is supported and pure when both operands are strings. Length, UTF-16 character access, Contains(char), IndexOf(char), ToUpperInvariant() and ToLowerInvariant() are supported here. string.Concat(a, b) and comparison-mode searches such as text.IndexOf(value, StringComparison.Ordinal) are ordinary call syntax, but their strict effect contracts are unavailable. These calls, Contains(string), Substring and trimming remain unknown under strict checking; syntax is not permission. StringContains keeps its non-null string parameters and pure row by comparing UTF-16 code units directly, including an empty substring. FirstField scans for a comma and copies the prefix into a char array; its alloc and mut row covers that buffer. Neither algorithm substitutes culture-dependent comparison.
+Strings use ordinary C# properties, UTF-16 indexing and method calls. With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking. StringContains demonstrates an ordinal UTF-16 scan, including the empty substring. FirstField demonstrates a scan and buffer copy; its alloc and mut row covers the buffer. Neither hand-written algorithm is required to call the string methods.
 
-Syntax: `Pure string addition: left + right. Supported string access and char overloads: text.Length; text[index]; text.Contains(character); text.IndexOf(character). Ordinary syntax only (strict effect contract unavailable): string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal).`
+Syntax: `left + right; text.Length; text[index]; text.Contains(character); text.IndexOf(character); string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal)`
 
 C# equivalents (fragments):
 
@@ -1832,10 +1832,13 @@ Repository
 module AgentReference30
   class Repository<T>
     where T : class
-    field List<T>:_items private
+    field List<T>:_items private = new List<T>()
     func Add (T:item) → void
       ! mut
       _items.Add(item)
+    func Count () → int
+      !
+      return _items.Count
 ```
 
 ## Example task_31
@@ -2175,17 +2178,25 @@ module PointModule
       set this._x x
       set this._y y
 
-    func Equals (Point:other) → bool
+    func Equals (Point?:other) → bool
       !
-      if (other == null)
+      if ((object?)other == null)
         return false
       else
-        return true
+        return ((this._x == other._x) && (this._y == other._y))
+
+    func Equals override (object?:obj) → bool
+      !
+      return this.Equals(obj as Point)
+
+    func GetHashCode override () → int
+      !
+      return (this._x ^ (this._y << 16))
 
     op == (Point:left, Point:right) → bool
       !
-      if (left == null)
-        return (right == null)
+      if ((object)left == null)
+        return ((object)right == null)
       else
         return left.Equals(right)
 

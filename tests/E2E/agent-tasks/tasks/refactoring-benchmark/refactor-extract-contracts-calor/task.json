@@ -3,7 +3,7 @@
   "name": "Extract with contracts (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-extract-calor",
-  "prompt": "In Extract.calr, extract the bounds validation logic from `ProcessArray` (f002) into a new function called `ValidateIndex` with ID f006. The new function should:\n- Take parameters index (i32) and length (i32)\n- Return bool indicating if index is valid\n- Have contracts: §Q (>= length 0) and §S (== result (and (>= index 0) (< index length)))\n\nUpdate ProcessArray to call ValidateIndex and preserve its original contracts.\n\nNew function structure:\n§F{f006:ValidateIndex:pub}\n  §I{i32:index}\n  §I{i32:length}\n  §O{bool}\n  §Q (>= length 0)\n  §S (== result (and (>= index 0) (< index length)))\n  §R (and (>= index 0) (< index length))",
+  "prompt": "In Extract.calr, extract the bounds check from ProcessArray (f002) into a public bool function ValidateIndex (f006) taking int parameters index and length. Require length >= 0 and guarantee the result equals (index >= 0 && index < length). Have ProcessArray use that result to choose its return value. Preserve its identity and contracts.",
   "verification": {
     "compilation": {
       "mustSucceed": true

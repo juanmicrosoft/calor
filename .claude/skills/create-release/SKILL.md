@@ -196,6 +196,8 @@ gh release view "v$VER" --json tagName,isPrerelease,targetCommitish
 Report the release as shipped only after nuget.org lists **both** packages at the new version.
 If only one is there, say exactly which.
 
+When the release completes a milestone, follow the [milestone close-out checklist](../../../docs/release-policy.md#milestone-close-out) before closing it in the tracker.
+
 ## Failure modes
 
 | Where | Symptom | Cause and fix |

@@ -36,6 +36,26 @@ Before writing any teaching mirror, `--fix` validates that every authored teachi
 program declares a complete module and compiles to valid C#. Invalid examples leave
 all existing teaching mirrors unchanged and create no new ones.
 
+CI also runs `TeachingReferenceExecutionTests` against `programs[]` in the teaching
+source. Each program must have a nonempty `expectations` array or a `cannotRun`
+string explaining, in one line, why it cannot run. These fields are test metadata:
+no generated teaching output renders them, so they do not consume agent tokens.
+Runnable and non-runnable program IDs are pinned in the test; removing a program
+or changing its classification requires an explicit pin edit.
+
+Each expectation supplies a C# `call` expression against the emitted program and
+at least one of `returns` (a JSON value, including null), `throws` (the exact CLR
+exception type's full name), or `stdout` (exact text). `returns` and `throws` are
+mutually exclusive. Optional `setup` statements prepare objects or temporary files;
+`stdin` supplies console input (empty by default). Async calls use `await`, and
+iterators must be materialized in the call. Missing `stdout` means no output;
+unexpected exceptions and stderr always fail. Only CRLF-to-LF normalization is
+applied to captured console text, preserving trailing newlines and spaces.
+Each program runs in an isolated child process with a 30-second deadline and
+invariant culture. Each expectation has its own temporary working directory,
+cleaned up afterwards. The existing specialized runtime checks remain in place.
+This execution gate is separate from `self-check docs`, which does not run examples.
+
 Exit codes: `0` no drift, `1` drift findings, `2` no repository root found or
 requested regeneration could not complete.
 Findings use the `Calor1320`–`Calor1334` band (see

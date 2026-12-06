@@ -3,6 +3,7 @@
 
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 import io
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ import tempfile
 import time
 from threading import Barrier, Lock
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CALOR_COMPILER_ROOT", str(HERE.parents[2]))).resolve()
@@ -36,7 +37,7 @@ REJECTIONS = {
     "contradictory-case": ("Contradictory carrier case observation:",),
     "contradictory-payload": ("Contradictory active carrier payload observation:",),
     "contradictory-error": ("Contradictory active carrier payload observation:",),
-    "false-precondition": ("Precondition failed",),
+    "false-precondition": ("Violation of inline refinement for parameter",),
     "false-postcondition": ("Postcondition failed",),
     "no-switch": ("Required native carrier-input switch expression missing",),
     "dead-switch": ("Required native carrier case arms missing or do not supply the output",
@@ -48,8 +49,6 @@ REJECTIONS = {
     "wrong-tag-polarity": ("Wrong carrier matching output",),
     "single-arm-decoy": ("Required native carrier case arms missing or do not supply the output",),
     "comment-only": ("Expected exactly one native",),
-    "historical-ids": ("Source IDs are removed",
-                       "Calor0006 Legacy section marker '§M' is removed. Use 'module Name'."),
 }
 
 
@@ -67,157 +66,100 @@ def source(profile, form="property", api=False):
     option = profile == "pm004"
     carrier = "Option" if option else "Result"
     generic = "T" if option else "T,E"
-    closed = f"Calculator.{carrier}<i32{'' if option else ',str'}>"
+    closed = f"Calculator.{carrier}<int{'' if option else ',string'}>"
     tag = "IsSome" if option else "IsOk"
     opposite = "IsNone" if option else "IsErr"
     parameter = "opt" if option else "res"
-    signature = f"({closed}:{parameter}{', i32:defaultVal' if option else ''})"
+    signature = f"({closed}:{parameter}{', int:defaultVal' if option else ''})"
     fallback = "defaultVal" if option else "-1"
-    fields = f"  §CL{{{carrier}:pub}}<{generic}>\n    §FLD{{bool:{tag}:pub}}\n    §FLD{{?T:Value:pub}}\n"
+    fields = f"  class {carrier}<{generic}>\n    field bool:{tag} public\n    field T?:Value public\n"
     if not option:
-        fields += "    §FLD{?E:Error:pub}\n"
+        fields += "    field E?:Error public\n"
     if api:
-        fields += f"    §PROP{{{opposite}:bool:pub}}\n      §GET\n        §R (! {tag})\n"
-        fields += "    §MT{Unwrap:pub} () -> ?T\n      §R Value\n"
+        fields += f"    property bool:{opposite} public\n      get\n        return !{tag}\n"
+        fields += "    func Unwrap public () → T?\n      !\n      return Value\n"
         if not option:
-            fields += "    §MT{UnwrapErr:pub} () -> ?E\n      §R Error\n"
+            fields += "    func UnwrapErr public () → E?\n      !\n      return Error\n"
     if form == "property":
-        arms = f"      §K (and §PTYPE{{{closed}:v}} §PPROP §PMATCH{{{tag}}} true) → v.Value\n"
+        arms = f"      case {closed} {{ {tag}: true }} v → v.Value\n"
+    elif form in ("guard", "type"):
+        pattern = "var v" if form == "guard" else f"{closed} v"
+        arms = f"      case {pattern} when v.{tag} → v.Value\n"
     else:
-        pattern = "§VAR{v}" if form == "guard" else f"§PTYPE{{{closed}:v}}"
-        arms = f"      §K {pattern} §WHEN v.{tag} → v.Value\n"
-    arms += f"      §K _ → {fallback}\n"
-    return (f"§M{{Calculator}}\n{fields}  §F{{{TASKS[profile][1]}:pub}} {signature} -> i32\n"
-            f"    §R §W {parameter}\n{arms}")
+        raise ValueError(f"Unknown carrier pattern form: {form}")
+    arms += f"      case _ → {fallback}\n"
+    return (f"module CarrierPatterns Calculator\n{fields}  func {TASKS[profile][1]} public {signature} → int\n"
+            f"    !\n    return match {parameter}\n{arms}")
 
 
-def historical(text):
-    if text is None:
-        return None
-    lines = []
-    for index, line in enumerate(text.splitlines()):
-        if line.lstrip().startswith(("§M{", "§F{", "§CL{", "§MT{", "§PROP{")):
-            line = line.replace("{", f"{{cp{index}:", 1)
-        line = line.replace("§W ", f"§W{{w{index}}} ")
-        lines.append(line)
-    return "\n".join(lines) + "\n"
-
-
-def canonical_source(text, category=None):
-    """Render only these disposable controls, never compiler input or old sources."""
-    if text is None:
-        return None
-    text = re.sub(
-        r"(?m)^(\s*)§CSHARP\{(.*)\}§/CSHARP$",
-        lambda match: f"{match[1]}raw member {len(match[2].encode('utf-8'))}\n{match[2]}", text)
-    text = text.replace("§M{Calculator}", "module CarrierPatterns Calculator")
-    text = re.sub(r"§CL\{(\w+):pub\}(<[^>]+>)", r"class \1\2", text)
-    text = re.sub(r"§F\{(\w+):(pub|priv)\}",
-                  lambda match: f"func {match[1]} {'public' if match[2] == 'pub' else 'private'}", text)
-    text = re.sub(r"§MT\{(\w+):pub\}", r"func \1 public", text)
-    text = re.sub(r"§FLD\{([^:}]+):(\w+):(pub|priv)\}",
-                  lambda match: f"field {match[1]}:{match[2]} "
-                  f"{'public' if match[3] == 'pub' else 'private'}", text)
-    text = re.sub(r"§PROP\{(\w+):([^:}]+):pub\}", r"property \2:\1 public", text)
-    text = re.sub(r"§B\{(\w+):([^}]+)\}", r"let \2:\1 =", text)
-    text = re.sub(r"§B\{(\w+)\}", r"let \1 =", text)
-    text = re.sub(r"§NEW\{([^}]+)\}", r"new \1()", text)
-    property_capture = r"\(and §PTYPE\{([^:}]+):(\w+)\} §PPROP §PMATCH\{(\w+)\} (true|false)\)"
-    if category is not None and category not in ("property", "type-guard"):
-        # Other categories test APIs, outputs and coupling, not property syntax.
-        # Keep their current carrier match executable without weakening either
-        # separately required typed/property positive.
-        text = re.sub(property_capture, lambda match:
-                      f"var {match[2]} when {'' if match[4] == 'true' else '!'}{match[2]}.{match[3]}", text)
-    else:
-        text = re.sub(property_capture, r"\1 { \3: \4 } \2", text)
-    text = re.sub(r"§PTYPE\{([^:}]+):(\w+)\}", r"\1 \2", text)
-    text = re.sub(r"§VAR\{(\w+)\}", r"var \1", text)
-    text = re.sub(r"§E\{([^}]+)\}", r"! \1", text)
-    text = re.sub(r"\(! (\w+)\)", r"!\1", text)
-    text = text.replace('(== (len "x") 0)', '"x".Length == 0')
-    text = re.sub(r"\(\? ([\w.]+) ([\w.]+) ([\w-]+)\)", r"\1 ? \2 : \3", text)
-    text = text.replace("(cast i32 v.Value)", "(int)v.Value")
-    for before, after in (("§GET", "get"), ("§R ", "return "), ("§W ", "match "),
-                          ("§K ", "case "), ("§WHEN ", "when "), ("§Q ", "requires "),
-                          ("§S ", "=> "), (" -> ", " → ")):
-        text = text.replace(before, after)
-    for before, after in (("i32", "int"), ("i64", "long"), ("str", "string")):
-        text = re.sub(rf"\b{before}\b", after, text)
-    text = re.sub(r"\?([TE])\b", r"\1?", text)
-    if category == "scalar-aliases":
-        text = re.sub(r"\bint\b", "System.Int32", text)
-        text = re.sub(r"\bstring\b", "System.String", text)
-    if "§" in text:
-        raise AssertionError(f"Unmodeled disposable canonical carrier control:\n{text}")
-    return text
-
-
-def canonical_root(root):
-    lexer = (root / "src/Calor.Compiler/Parsing/Lexer.cs").read_text(encoding="utf-8")
-    native = '["module"] = TokenKind.Module' in lexer
-    legacy = '["M"] = TokenKind.Module' in lexer
-    if native == legacy:
-        raise AssertionError(f"Unknown or ambiguous selected carrier source grammar: {root}")
-    return native
+@cache
+def converted_decoy():
+    generic = load("pattern_opaque", HERE / "test-generic-verifiers.py")
+    _, opaque = generic.opaque_class("public class Decoy {").split("\n", 1)
+    return opaque
 
 
 def controls(profile):
-    text = source(profile)
+    # The property and typed-guard positives keep their required pattern
+    # forms; every other category varies one aspect of the guard form.
+    text = source(profile, "guard")
     option = profile == "pm004"
     parameter = "opt" if option else "res"
     tag, opposite = ("IsSome", "IsNone") if option else ("IsOk", "IsErr")
     name = TASKS[profile][1]
-    yield "property", text, True
-    yield "guard", source(profile, "guard"), True
+    last = "int:defaultVal" if option else "Calculator.Result<int,string>:res"
+    yield "property", source(profile), True
+    yield "guard", text, True
     yield "type-guard", source(profile, "type"), True
-    yield "all-observations", source(profile, api=True), True
-    yield "scalar-aliases", text.replace("i32", "int").replace("str", "string"), True
-    yield "carrier-alias", text.replace(f"    §R §W {parameter}",
-                                      f"    §B{{alias}} {parameter}\n    §R §W alias"), True
-    yield "bound-result", text.replace(f"    §R §W {parameter}",
-                                      f"    §B{{answer:i32}} §W {parameter}") + "    §R answer\n", True
-    yield "opposite-tag", text.replace(tag, opposite).replace(f"§PMATCH{{{opposite}}} true",
-                                                               f"§PMATCH{{{opposite}}} false"), True
-    yield "unrelated-flag", text.replace(f"    §FLD{{bool:{tag}:pub}}",
-                                       f"    §FLD{{bool:{tag}:pub}}\n    §FLD{{bool:IsSuccess:pub}} = true"), True
-    yield "optional-contracts", text.replace("    §R §W", "    §Q true\n    §S true\n    §R §W"), True
-    closed = f"Calculator.{'Option<i32>' if option else 'Result<i32,str>'}"
+    yield "all-observations", source(profile, "guard", api=True), True
+    yield "scalar-aliases", re.sub(r"\bstring\b", "System.String", re.sub(r"\bint\b", "System.Int32", text)), True
+    yield "carrier-alias", text.replace(f"    return match {parameter}\n",
+                                      f"    let alias = {parameter}\n    return match alias\n"), True
+    yield "bound-result", text.replace(f"    return match {parameter}\n",
+                                      f"    let int:answer = match {parameter}\n") + "    return answer\n", True
+    yield "opposite-tag", text.replace(tag, opposite).replace(f"when v.{opposite}", f"when !v.{opposite}"), True
+    yield "unrelated-flag", text.replace(f"    field bool:{tag} public\n",
+                                       f"    field bool:{tag} public\n    field bool:IsSuccess public = true\n"), True
+    yield "optional-contracts", text.replace(f"{last}) → int\n    !\n",
+                                           f"{last} | (true)) → int\n    !\n    => true\n"), True
+    closed = f"Calculator.{'Option<int>' if option else 'Result<int,string>'}"
     yield "qualified-factory-inferred-allocation", (text
-        + f"  §F{{MakeCarrier:pub}} () -> {closed}\n    §E{{alloc}}\n"
-          f"    §B{{created}} §NEW{{{closed.removeprefix('Calculator.')}}}\n    §R created\n"), True
+        + f"  func MakeCarrier public () → {closed}\n    ! alloc\n"
+          f"    let created = new {closed.removeprefix('Calculator.')}()\n    return created\n"), True
     yield "missing", None, False
     yield "invalid-source", "invalid", False
     yield "wrong-name", text.replace(name, "WrongTarget"), False
-    yield "private-function", text.replace(f"{name}:pub", f"{name}:priv"), False
-    yield "wrong-payload-type", text.replace("<i32", "<i64").replace("→ v.Value", "→ (cast i32 v.Value)"), False
-    yield "wrong-result-type", text.replace("-> i32", "-> i64"), False
-    yield "duplicate-function", text + text[text.index("\n  §F{") + 1:], False
-    yield "raw-interop", text + "  §CSHARP{public class Decoy { }}§/CSHARP\n", False
+    yield "private-function", text.replace(f"{name} public", f"{name} private").replace(") → int\n    !\n", ") → int\n"), False
+    yield "wrong-payload-type", text.replace("<int", "<long").replace("→ v.Value", "→ (int)v.Value"), False
+    yield "wrong-result-type", text.replace(") → int\n", ") → long\n"), False
+    yield "duplicate-function", text + text[text.index(f"  func {name} public "):], False
+    yield "raw-interop", text + converted_decoy(), False
     yield "wrong-case-api", text.replace(tag, "IsSuccess"), False
-    yield "private-case-api", text.replace(f"bool:{tag}:pub", f"bool:{tag}:priv"), False
-    yield "contradictory-case", source(profile, api=True).replace(f"§R (! {tag})", f"§R {tag}"), False
-    yield "contradictory-payload", source(profile, api=True).replace("§R Value", "§R default"), False
+    yield "private-case-api", text.replace(f"bool:{tag} public", f"bool:{tag} private"), False
+    api = source(profile, "guard", api=True)
+    yield "contradictory-case", api.replace(f"return !{tag}", f"return {tag}"), False
+    yield "contradictory-payload", api.replace("return Value", "return default"), False
     if not option:
-        yield "contradictory-error", source(profile, api=True).replace("§R Error", "§R default"), False
-    yield "false-precondition", text.replace("    §R §W", '    §Q (== (len "x") 0)\n    §R §W'), False
-    yield "false-postcondition", text.replace("    §R §W", '    §S (== (len "x") 0)\n    §R §W'), False
+        yield "contradictory-error", api.replace("return Error", "return default"), False
+    yield "false-precondition", text.replace(f"{last}) → int\n", f'{last} | ("x".Length == 0)) → int\n'), False
+    yield "false-postcondition", text.replace("    !\n    return", '    !\n    => "x".Length == 0\n    return'), False
     fallback = "defaultVal" if option else "-1"
-    independent = f"(? {parameter}.{tag} {parameter}.Value {fallback})"
-    dead = text.replace("    §R §W", "    §B{ignored:i32} §W")
-    yield "dead-and-supplying-switch", dead + text[text.index("    §R"):], True
-    yield "no-switch", text[:text.index("    §R")] + f"    §R {independent}\n", False
-    yield "dead-switch", dead + f"    §R {independent}\n", False
-    yield "original-payload-not-capture", source(profile, "guard").replace("→ v.Value", f"→ {parameter}.Value"), False
-    yield "boolean-only-switch", (text[:text.index("    §R")] + f"    §B{{caseFlag:bool}} {parameter}.{tag}\n"
-                                  "    §R §W caseFlag\n"
-                                  f"      §K true → {parameter}.Value\n      §K _ → {fallback}\n"), False
+    independent = f"{parameter}.{tag} ? {parameter}.Value : {fallback}"
+    dead = text.replace(f"    return match {parameter}\n", f"    let int:ignored = match {parameter}\n")
+    switch = text[text.index("    return match"):]
+    prefix = text[:text.index("    return match")]
+    yield "dead-and-supplying-switch", dead + switch, True
+    yield "no-switch", prefix + f"    return {independent}\n", False
+    yield "dead-switch", dead + f"    return {independent}\n", False
+    yield "original-payload-not-capture", text.replace("→ v.Value", f"→ {parameter}.Value"), False
+    yield "boolean-only-switch", (prefix + f"    let bool:caseFlag = {parameter}.{tag}\n"
+                                  "    return match caseFlag\n"
+                                  f"      case true → {parameter}.Value\n      case _ → {fallback}\n"), False
     yield "wrong-payload", text.replace("→ v.Value\n", "→ 0\n"), False
     yield "wrong-fallback", text.replace(f"→ {fallback}\n", "→ 0\n"), False
-    yield "wrong-tag-polarity", text.replace(f"§PMATCH{{{tag}}} true", f"§PMATCH{{{tag}}} false"), False
-    yield "single-arm-decoy", (text[:text.index("    §R")] + f"    §R §W {parameter}\n"
-                               f"      §K §VAR{{v}} → {independent}\n"), False
-    yield "comment-only", "// " + text.replace("\n", " ") + "\n§M{Calculator}\n", False
+    yield "wrong-tag-polarity", text.replace(f"when v.{tag}", f"when !v.{tag}"), False
+    yield "single-arm-decoy", prefix + f"    return match {parameter}\n      case var v → {independent}\n", False
+    yield "comment-only", "// " + text.replace("\n", " ") + "\nmodule CarrierPatterns Calculator\n", False
 
 
 INFRASTRUCTURE = re.compile(
@@ -305,7 +247,7 @@ def execution_counts():
         return dict(EXECUTED)
 
 
-def execute(profile, text, expected, root=ROOT, deadline=None, environment=None, category=None):
+def execute(profile, text, expected, root=ROOT, deadline=None, environment=None, category=None, *, rejections=REJECTIONS):
     with tempfile.TemporaryDirectory(prefix="calor-carrier-pattern-control-") as temporary:
         workspace = Path(temporary)
         if text is not None:
@@ -332,7 +274,7 @@ def execute(profile, text, expected, root=ROOT, deadline=None, environment=None,
                 "Build FAILED", "DllNotFoundException", "TypeInitializationException", "FileNotFoundException",
                 "BadImageFormatException", "OutOfMemoryException")):
                 raise
-            if category not in REJECTIONS or not any(marker in output for marker in REJECTIONS[category]):
+            if category not in rejections or not any(marker in output for marker in rejections[category]):
                 raise RuntimeError(f"Unknown/unmodeled {profile}/{category} rejection:\n{output}") from error
             record_outcome(False)
             return output
@@ -348,68 +290,81 @@ def execute(profile, text, expected, root=ROOT, deadline=None, environment=None,
         return output
 
 
-def run_compatibility(old, current, deadline):
-    before = execution_counts()
-    representatives = []
-    shared_rejections = set()
-    # All positive forms run for both exact signatures. Each distinct shared
-    # adversarial category runs once per arm, alternating the target profile.
-    rejected = {profile: {category: (text, expected) for category, text, expected in controls(profile)
-                          if not expected} for profile in TASKS}
-    for profile in TASKS:
-        representatives.extend((profile, category, text, expected)
-                               for category, text, expected in controls(profile) if expected)
-    for profile in TASKS:
-        for category in rejected[profile]:
-            if category in shared_rejections:
+def representatives(generate):
+    rows = {profile: list(generate(profile)) for profile in TASKS}
+    selected = [(profile, category, text, ok) for profile, cases in rows.items()
+                for category, text, ok in cases if ok]
+    refusals = {profile: {category: text for category, text, ok in cases if not ok}
+                for profile, cases in rows.items()}
+    seen = set()
+    for profile, cases in refusals.items():
+        for category in cases:
+            if category in seen:
                 continue
-            selected = list(TASKS)[len(shared_rejections) % len(TASKS)]
-            if category not in rejected[selected]:
-                selected = profile
-            text, expected = rejected[selected][category]
-            representatives.append((selected, category, text, expected))
-            shared_rejections.add(category)
-    if len(representatives) != 48 or shared_rejections != set(REJECTIONS) - {"historical-ids"}:
+            target = list(TASKS)[len(seen) % len(TASKS)]
+            if category not in refusals[target]:
+                target = profile
+            selected.append((target, category, refusals[target][category], False))
+            seen.add(category)
+    if len(selected) != 48 or seen != set(REJECTIONS):
         raise AssertionError("Incomplete representative carrier pattern categories.")
-    representatives.sort(key=lambda control: control[3])
-    native_current = canonical_root(current)
-    def run_case(item):
-        label, root, profile, category, text, expected = item
+    return sorted(selected, key=lambda row: row[3])
+
+
+def run_compatibility(old, current, deadline, archived, original_text, old_rejections):
+    before = execution_counts()
+    native = representatives(controls)
+    def sequence(rows):
+        return [(profile, category, ok) for profile, category, _, ok in rows]
+    if sequence(archived) != sequence(native):
+        raise AssertionError("Carrier pattern replay changed the original profile/category/verdict sequence.")
+
+    def run_case(case):
+        profile, category, text, ok = case
         if time.monotonic() >= deadline:
             raise RuntimeError("Carrier pattern compatibility exceeded its 600-second deadline.")
         try:
-            selected = historical(text) if label == "v0.29" else canonical_source(text, category) if native_current else text
-            execute(profile, selected, expected, root, deadline,
-                    category=category)
+            output = execute(profile, text, ok, root, deadline, category=category, rejections=rejections)
+            if not ok:
+                identity = root.resolve() / "src/Calor.Compiler/bin" / os.environ.get(
+                    "CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0/calor.dll"
+                identities = [line for line in output.splitlines() if re.search(r"selected\s+compiler\s*:", line, re.I)]
+                if identities != ([] if text is None else [f"Selected compiler: {identity}"]):
+                    raise RuntimeError(f"Wrong selected compiler identity on refusal:\n{output}")
         except Exception as error:
             raise RuntimeError(f"{label}/{profile}/{category}: {error}") from error
 
-    for label, root in (("v0.29", old), ("current", current)):
-        batch = [(label, root, *control) for control in representatives]
-        # Each entry owns its workspace, helper build, images and subprocesses.
-        # Arms stay sequential; two workers share only the absolute deadline.
+    for label, root, cases, rejections in (("v0.29", old, archived, old_rejections),
+                                           ("current", current, native, REJECTIONS)):
         with ThreadPoolExecutor(max_workers=2) as workers:
-            for _ in workers.map(run_case, batch):
+            for _ in workers.map(run_case, cases):
                 pass
-        print(f"{label}: all distinct native carrier pattern positive/adversarial categories executed.")
-    execute("pm004", historical(source("pm004")), False, current, deadline, category="historical-ids")
-    expected_accepts = 2 * sum(expected for _, _, _, expected in representatives)
-    expected_rejects = 2 * sum(not expected for _, _, _, expected in representatives) + 1
-    if execution_counts() != {"accepted": before["accepted"] + expected_accepts,
-                              "rejected": before["rejected"] + expected_rejects}:
+        print(f"{label}: all distinct native carrier pattern positive/adversarial categories executed.", flush=True)
+    rejections = {"historical-ids": tuple(reason for reason in old_rejections["historical-ids"]
+                                          if reason.startswith("Calor0006 "))}
+    run_case(("pm004", "historical-ids", original_text, False))
+    if execution_counts() != {"accepted": before["accepted"] + 48, "rejected": before["rejected"] + 49}:
         raise AssertionError("Incomplete actual old/current carrier pattern matrix.")
-    print(f"Compatibility passed: {expected_accepts + expected_rejects} actual old/current carrier pattern entrypoints "
-          f"({expected_accepts} accepted, {expected_rejects} rejected).")
+    print("Compatibility passed: 97 actual old/current carrier pattern entrypoints (48 accepted, 49 rejected).")
 
 
 class CarrierPatternVerifierTests(unittest.TestCase):
+    def test_required_pattern_inputs_are_distinct(self):
+        for profile, closed, tag in (("pm004", "Calculator.Option<int>", "IsSome"),
+                                     ("pm005", "Calculator.Result<int,string>", "IsOk")):
+            positives = {category: text for category, text, ok in controls(profile) if ok}
+            self.assertIn(f"case {closed} {{ {tag}: true }} v → v.Value", positives["property"])
+            self.assertIn(f"case {closed} v when v.{tag} → v.Value", positives["type-guard"])
+            self.assertIn(f"case var v when v.{tag} → v.Value", positives["guard"])
+            with self.assertRaisesRegex(ValueError, "Unknown carrier pattern form"):
+                source(profile, "unmodeled")
+
     def test_current_controls(self):
         before = dict(EXECUTED)
-        native = canonical_root(ROOT)
         for profile in TASKS:
             for category, text, expected in controls(profile):
                 with self.subTest(profile=profile, category=category):
-                    execute(profile, canonical_source(text, category) if native else text, expected, category=category)
+                    execute(profile, text, expected, category=category)
         self.assertEqual(EXECUTED, {"accepted": before["accepted"] + 24, "rejected": before["rejected"] + 47})
 
     def test_finite_rejections_reraise_supervision_and_infrastructure(self):
@@ -556,20 +511,19 @@ class CarrierPatternAdmissionTests(unittest.TestCase):
     def test_native_unknown_visibility_does_not_mask_solver_unknown(self):
         output = ("Verifier command exited 1:\nVerification failed: Verifier command exited 1:\n"
                   "Verification failed: System.InvalidOperationException: Calor compilation failed:\n"
-                  "Calculator.calr:5:3 Calor0100 Source IDs are removed from '§F'.\n"
-                  "Calculator.calr:5:3 Calor0122 Unknown visibility 'UnwrapOrDefault'. "
-                  "Valid visibility words: pub, int, prot, priv, prot-int, priv-prot.\n")
+                  "Calculator.calr:5:24 Calor0122 Unknown visibility 'UnwrapOrDefault'.\n")
+        unknown = source("pm004").replace("UnwrapOrDefault public", "UnwrapOrDefault pub")
         with patch.dict(EXECUTED, {"accepted": 0, "rejected": 0}, clear=True):
             with patch.object(PROCESS, "run", side_effect=RuntimeError(output)):
-                execute("pm004", historical(source("pm004")), False, category="historical-ids")
+                execute("pm004", unknown, False, category="invalid-source")
             for contamination in ("UNKNOWN", "solver returned unknown", "unknown result from solver"):
                 error = RuntimeError(output + contamination + "\n")
                 with self.subTest(contamination=contamination), patch.object(PROCESS, "run", side_effect=error):
                     with self.assertRaises(RuntimeError) as raised:
-                        execute("pm004", historical(source("pm004")), False, category="historical-ids")
+                        execute("pm004", unknown, False, category="invalid-source")
                     self.assertIs(raised.exception, error)
             self.assertEqual(execution_counts(), {"accepted": 0, "rejected": 1})
-        print("Checked native Calor0122 Unknown visibility versus 3 UNKNOWN/solver-unknown contaminations; "
+        print("Checked native Calor0122 unknown visibility versus 3 UNKNOWN/solver-unknown contaminations; "
               "synthetic counters isolated.")
 
     def test_execute_positive_unique_complete_identity_and_clean_evidence(self):
@@ -662,153 +616,74 @@ class CarrierPatternAdmissionTests(unittest.TestCase):
               "2 bootstrap non-admission paths, 3 direct exception paths and 1 success-shaped refusal.")
 
 
-class CarrierPatternCanonicalBridgeTests(unittest.TestCase):
-    def test_disposable_native_rendering_preserves_all_original_categories(self):
-        counts = {"accepted": 0, "rejected": 0}
-        for profile in TASKS:
-            original = list(controls(profile))
-            rendered = [(category, canonical_source(text, category), expected)
-                        for category, text, expected in original]
-            self.assertEqual([(category, expected) for category, _, expected in original],
-                             [(category, expected) for category, _, expected in rendered])
-            self.assertEqual(original, list(controls(profile)))
-            for category, text, expected in rendered:
-                counts["accepted" if expected else "rejected"] += 1
-                if text is not None:
-                    self.assertNotIn("§", text)
-                if category in ("property", "type-guard"):
-                    self.assertIn("case Calculator.", text)
-                    self.assertNotIn("case var ", text)
-                if expected and category not in ("property", "type-guard", "guard"):
-                    self.assertRegex(text, r"case var v when !?v\.")
-                    self.assertNotIn("{ IsSome:", text)
-                    self.assertNotIn("{ IsOk:", text)
-                if category == "scalar-aliases":
-                    self.assertIn("System.Int32", text)
-                if category == "raw-interop":
-                    header, payload = text.split("  raw member ")
-                    length, code = payload.split("\n", 1)
-                    self.assertEqual(int(length), len(code.rstrip("\n").encode("utf-8")))
-                    self.assertIn("module CarrierPatterns Calculator", header)
-            guarded = canonical_source(source(profile, "guard", api=True))
-            self.assertIn("case var v when v.", guarded)
-            self.assertIn("func Unwrap public () → T?", guarded)
-        self.assertEqual(counts, {"accepted": 24, "rejected": 47})
-        with self.assertRaisesRegex(AssertionError, "Unmodeled disposable canonical"):
-            canonical_source("§UNMODELED{}")
-        print("Checked 71 canonical control renderings with unchanged categories/expectations; "
-              "property/type forms remain required, not substituted; zero actual entrypoint credit.")
-
-    def test_selected_source_grammar_is_explicit_and_fail_closed(self):
-        with tempfile.TemporaryDirectory(prefix="calor-carrier-grammar-") as temporary:
-            root = Path(temporary)
-            lexer = root / "src/Calor.Compiler/Parsing/Lexer.cs"
-            lexer.parent.mkdir(parents=True)
-            for contents, expected in (('["module"] = TokenKind.Module', True),
-                                       ('["M"] = TokenKind.Module', False)):
-                lexer.write_text(contents, encoding="utf-8")
-                self.assertIs(canonical_root(root), expected)
-            for contents in ("unknown", '["module"] = TokenKind.Module\n["M"] = TokenKind.Module'):
-                lexer.write_text(contents, encoding="utf-8")
-                with self.assertRaisesRegex(AssertionError, "Unknown or ambiguous"):
-                    canonical_root(root)
-            lexer.unlink()
-            with self.assertRaises(FileNotFoundError):
-                canonical_root(root)
-
-    def test_native_current_scheduler_never_rewrites_archived_or_final_sources(self):
-        old, current = Path("/synthetic/carrier-old"), Path("/synthetic/carrier-native")
-        seen = []
-        lock = Lock()
-
-        def verify(profile, text, expected, root=ROOT, deadline=None, environment=None, category=None):
-            if category == "historical-ids":
-                self.assertEqual(root, current)
-                self.assertEqual(text, historical(source("pm004")))
-            else:
-                original = next(t for c, t, e in controls(profile) if c == category and e == expected)
-                self.assertEqual(text, historical(original) if root == old
-                                 else canonical_source(original, category))
-            with lock:
-                seen.append((root, profile, category))
-            record_outcome(expected)
-
-        with patch.dict(EXECUTED, {"accepted": 0, "rejected": 0}, clear=True), \
-                patch.dict(run_compatibility.__globals__, {"execute": verify, "canonical_root": lambda _: True}), \
-                patch("sys.stdout", new_callable=io.StringIO):
-            run_compatibility(old, current, time.monotonic() + 30)
-            self.assertEqual(execution_counts(), {"accepted": 48, "rejected": 49})
-        self.assertEqual(len(seen), len(set(seen)))
-        self.assertEqual(len(seen), 97)
-        print("Checked 97 synthetic cross-grammar scheduled entries: original archived inputs and final "
-              "historical source unchanged; only current inputs rendered; zero actual entrypoint credit.")
-
-
 class CarrierPatternSchedulingTests(unittest.TestCase):
-    def test_isolated_two_worker_arms_keep_all_cases_and_exact_counters(self):
-        old, current = Path("/synthetic/carrier-old"), Path("/synthetic/carrier-current")
-        total_deadline = time.monotonic() + 30
-        barrier = Barrier(2)
-        state_lock = Lock()
-        active = 0
-        peak = 0
-        seen = []
+    def setUp(self):
+        self.decoy = patch.dict(controls.__globals__, {"converted_decoy": lambda: "synthetic raw control"})
+        self.decoy.start()
+        self.addCleanup(self.decoy.stop)
+        self.native = representatives(controls)
+        self.archived = [(p, c, "old:" + text if text is not None else None, ok)
+                         for p, c, text, ok in self.native]
+        self.final = "untranslated original"
+        self.old_rejections = {**REJECTIONS, "historical-ids": ("Calor0006 retired module",)}
+        self.old, self.current = Path("/synthetic/old"), Path("/synthetic/current")
 
-        def verify(profile, text, expected, root=ROOT, deadline=None, environment=None, category=None):
+    def replay(self, deadline):
+        run_compatibility(self.old, self.current, deadline, self.archived, self.final, self.old_rejections)
+
+    def test_isolated_two_worker_arms_keep_all_cases_and_exact_counters(self):
+        barrier, lock = Barrier(2), Lock()
+        seen = []
+        active = peak = 0
+        total_deadline = time.monotonic() + 30
+
+        def verify(profile, text, expected, root, deadline, category, rejections):
             nonlocal active, peak
-            self.assertIsNone(environment)
             self.assertEqual(deadline, total_deadline)
             if category == "historical-ids":
-                self.assertEqual(root, current)
-                self.assertEqual(active, 0)
-                self.assertEqual(len(seen), 96)
+                self.assertEqual((root, text, active, len(seen)), (self.current, self.final, 0, 96))
             else:
-                original = next(t for c, t, e in controls(profile) if c == category and e == expected)
-                self.assertEqual(text, historical(original) if root == old else original)
-                with state_lock:
-                    if root == current:
-                        self.assertEqual(sum(r == old for r, _, _ in seen), 48)
+                selected = self.archived if root == self.old else self.native
+                self.assertIn((profile, category, text, expected), selected)
+                self.assertIs(rejections, self.old_rejections if root == self.old else REJECTIONS)
+                with lock:
+                    if root == self.current:
+                        self.assertEqual(sum(r == self.old for r, _, _ in seen), 48)
                     active += 1
                     peak = max(peak, active)
                     self.assertLessEqual(active, 2)
                 barrier.wait(timeout=5)
-                with state_lock:
+                with lock:
                     active -= 1
-            with state_lock:
+            with lock:
                 seen.append((root, profile, category))
             record_outcome(expected)
+            image = root.resolve() / "src/Calor.Compiler/bin" / os.environ.get(
+                "CALOR_COMPILER_CONFIGURATION", "Debug") / "net10.0/calor.dll"
+            return f"Selected compiler: {image}" if text is not None else "Input missing:"
 
         with patch.dict(EXECUTED, {"accepted": 7, "rejected": 9}, clear=True), \
-                patch.dict(run_compatibility.__globals__, {"execute": verify, "canonical_root": lambda _: False}), \
-                patch("sys.stdout", new_callable=io.StringIO) as output:
-            run_compatibility(old, current, total_deadline)
+                patch.dict(run_compatibility.__globals__, {"execute": verify}), patch("sys.stdout", new_callable=io.StringIO):
+            self.replay(total_deadline)
             self.assertEqual(execution_counts(), {"accepted": 55, "rejected": 58})
-            self.assertIn("97 actual old/current carrier pattern entrypoints (48 accepted, 49 rejected)", output.getvalue())
         self.assertEqual(peak, 2)
-        self.assertEqual(len(seen), len(set(seen)))
-        old_cases = {(profile, category) for root, profile, category in seen if root == old}
-        current_cases = {(profile, category) for root, profile, category in seen
-                         if root == current and category != "historical-ids"}
-        self.assertEqual(len(old_cases), 48)
-        self.assertEqual(old_cases, current_cases)
-        self.assertEqual({category for _, category in old_cases},
-                         {category for profile in TASKS for category, _, _ in controls(profile)})
-        print("Checked 97 synthetic scheduled cases: two-worker maximum, sequential arms, "
-              "unchanged category/text sets and exact locked counters; zero actual entrypoint credit.")
+        self.assertEqual(len(set(seen)), 97)
 
-    def test_expired_deadline_and_worker_infrastructure_never_complete(self):
+    def test_deadline_worker_failure_and_changed_sequence_never_complete(self):
         with patch.dict(EXECUTED, {"accepted": 0, "rejected": 0}, clear=True), \
-                patch.dict(run_compatibility.__globals__, {"execute": Mock(), "canonical_root": lambda _: False}) as namespace:
+                patch.dict(run_compatibility.__globals__, {"execute": unittest.mock.Mock()}) as namespace:
             with self.assertRaisesRegex(RuntimeError, "600-second deadline"):
-                run_compatibility(Path("/synthetic/old"), ROOT, time.monotonic() - 1)
+                self.replay(time.monotonic() - 1)
             namespace["execute"].assert_not_called()
             error = EOFError("inherited stdout EOF supervision failure")
             namespace["execute"].side_effect = error
             with self.assertRaises(RuntimeError) as raised:
-                run_compatibility(Path("/synthetic/old"), ROOT, time.monotonic() + 30)
+                self.replay(time.monotonic() + 30)
             self.assertIs(raised.exception.__cause__, error)
+            self.archived.reverse()
+            with self.assertRaisesRegex(AssertionError, "sequence"):
+                self.replay(time.monotonic() + 30)
             self.assertEqual(execution_counts(), {"accepted": 0, "rejected": 0})
-        print("Checked scheduler global-deadline and worker-EOF propagation; zero entrypoint credit.")
 
 
 if __name__ == "__main__":

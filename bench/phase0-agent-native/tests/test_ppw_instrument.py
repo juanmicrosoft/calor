@@ -379,6 +379,9 @@ class InstrumentTests(unittest.TestCase):
         fake_dotnet = executable / "dotnet"
         fake_dotnet.write_text("""#!/usr/bin/env python3
 import hashlib, json, pathlib, shlex, shutil, subprocess, sys, xml.etree.ElementTree as ET
+if sys.argv[1:] == ["--version"]:
+    print("10.0.100")
+    sys.exit(0)
 if "--help" in sys.argv:
     sys.exit(0)
 if any(a.endswith("PpwSourceInspector.csproj") for a in sys.argv):
@@ -466,6 +469,7 @@ print(json.dumps({"type":"result","result":"API error" if os.environ["SYNTHETIC_
                    SYNTHETIC_BUDGET_SUPPORT="1" if budget_support else "0",
                    CALOR_P0_SKIP_ARM_CANARY="0")
         argv = instrument.pair_command(task, instrument.ARMS[arm], compiler, output, run - 1)
+        argv += ["--no-isolation"]
         if spending_ticket is not None:
             argv += ["--ppw-spend-ticket", str(spending_ticket)]
         if gateway:

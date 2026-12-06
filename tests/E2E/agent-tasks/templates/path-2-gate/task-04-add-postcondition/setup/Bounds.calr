@@ -1,6 +1,6 @@
 module Bounds Bounds block
   func BoundsCheck (int:val, int:cap) → int
     !
-    let lo = ClampLowerBound(val)
+    let int:lo = ClampLowerBound(val)
     let hi = ClampScore(lo, cap)
     return hi

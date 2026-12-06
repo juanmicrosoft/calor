@@ -1,0 +1,11 @@
+module Probe
+  func Probe public (string?:text, int:kind) → int
+    ! cw
+    var int:n = 0
+    each c in "ab"
+      set n (n + 1)
+    System.Console.WriteLine(n)
+    match kind
+      case 0
+        return 0
+    return n

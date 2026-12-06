@@ -1,0 +1,9 @@
+class Probe {
+    public static int Run(string? text, int kind) {
+        int n = 0;
+        foreach (var c in "ab") n++;
+        System.Console.WriteLine(n);
+        switch (kind) { case 0: return 0; }
+        return n;
+    }
+}

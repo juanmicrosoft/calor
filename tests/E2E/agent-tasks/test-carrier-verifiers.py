@@ -4,11 +4,14 @@
 import importlib.util
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
@@ -28,69 +31,64 @@ def load(name, path):
     return module
 
 
+SIGNATURES = {"TryDouble": "(int:x)", "GetNothing": "()", "SafeDivide": "(int:a, int:b)", "AlwaysFail": "()"}
+
+
 def source(name, api=False):
     option = name in ("TryDouble", "GetNothing")
-    carrier = "Calculator.Option<i32>" if option else "Calculator.Result<i32,str>"
-    signature = {"TryDouble": "(i32:x)", "GetNothing": "()",
-                 "SafeDivide": "(i32:a, i32:b)", "AlwaysFail": "()"}[name]
+    carrier = "Calculator.Option<int>" if option else "Calculator.Result<int,string>"
     tag = "IsSome" if option else "IsOk"
-    fields = f"""  §CL{{{'Option' if option else 'Result'}:pub}}<{'T' if option else 'T,E'}>
-    §FLD{{bool:{tag}:pub}}
-    §FLD{{?T:Value:pub}}
+    fields = f"""  class {'Option<T>' if option else 'Result<T,E>'}
+    field bool:{tag} public
+    field T?:Value public
 """
     if not option:
-        fields += "    §FLD{?E:Error:pub}\n"
+        fields += "    field E?:Error public\n"
     if api:
-        fields += f"    §PROP{{{'IsNone' if option else 'IsErr'}:bool:pub}}\n" \
-                  f"      §GET\n        §R (! {tag})\n"
-        fields += """    §MT{Unwrap:pub} () -> ?T
-      §R Value
+        fields += f"    property bool:{'IsNone' if option else 'IsErr'} public\n" \
+                  f"      get\n        return !{tag}\n"
+        fields += """    func Unwrap public () → T?
+      !
+      return Value
 """
         if not option:
-            fields += """    §MT{UnwrapErr:pub} () -> ?E
-      §R Error
+            fields += """    func UnwrapErr public () → E?
+      !
+      return Error
 """
-    body = f"    §B{{result}} §NEW{{{carrier.removeprefix('Calculator.')}}}\n"
+    body = f"    let result = new {carrier.removeprefix('Calculator.')}()\n"
     if name == "TryDouble":
-        body += """    §ASSIGN result.IsSome (> x 0)
-    §IF (> x 0)
-      §ASSIGN result.Value (* x 2)
+        body += """    set result.IsSome x > 0
+    if x > 0
+      set result.Value x * 2
 """
     elif name == "SafeDivide":
-        body += """    §ASSIGN result.IsOk (!= b 0)
-    §IF (!= b 0)
-      §ASSIGN result.Value (/ a b)
-    §EL
-      §ASSIGN result.Error "Division by zero"
+        body += """    set result.IsOk b != 0
+    if b != 0
+      set result.Value a / b
+    else
+      set result.Error "Division by zero"
 """
     elif name == "AlwaysFail":
-        body += '    §ASSIGN result.Error "Operation not supported"\n'
-    return f"§M{{Calculator}}\n{fields}  §F{{{name}:pub}} {signature} -> {carrier}\n" \
-           f"    §E{{alloc,mut}}\n{body}    §R result\n"
-
-
-def historical_syntax(text):
-    result = []
-    for serial, line in enumerate(text.splitlines()):
-        if line.lstrip().startswith(("§M{", "§F{", "§CL{", "§MT{", "§PROP{")):
-            line = line.replace("{", f"{{id{serial}:", 1)
-        if line.lstrip().startswith("§IF "):
-            line = line.replace("§IF ", f"§IF{{if{serial}}} ", 1)
-        result.append(line)
-    return "\n".join(result) + "\n"
+        body += '    set result.Error "Operation not supported"\n'
+    return f"module CarrierTasks Calculator\n{fields}  func {name} public {SIGNATURES[name]} → {carrier}\n" \
+           f"    ! alloc,mut\n{body}    return result\n"
 
 
 def constructors(name):
-    signature = {"TryDouble": "(i32:x)", "GetNothing": "()",
-                 "SafeDivide": "(i32:a, i32:b)", "AlwaysFail": "()"}[name]
-    carrier = "Option<i32>" if name in ("TryDouble", "GetNothing") else "Result<i32,str>"
+    """Undeclared constructor-style calls: native 0.30 has no built-in Option/Result carrier."""
+    carrier = "Option<int>" if name in ("TryDouble", "GetNothing") else "Result<int,string>"
     body = {
-        "TryDouble": "    §IF (> x 0)\n      §R §SM (* x 2)\n    §R §NN{i32}\n",
-        "GetNothing": "    §R §NN{i32}\n",
-        "SafeDivide": '    §IF (!= b 0)\n      §R §OK (/ a b)\n    §R §ERR "Division by zero"\n',
-        "AlwaysFail": '    §R §ERR "Operation not supported"\n',
+        "TryDouble": "    if x > 0\n      return Some(x * 2)\n    return None()\n",
+        "GetNothing": "    return None()\n",
+        "SafeDivide": '    if b != 0\n      return Ok(a / b)\n    return Err("Division by zero")\n',
+        "AlwaysFail": '    return Err("Operation not supported")\n',
     }[name]
-    return f"§M{{Calculator}}\n  §F{{{name}:pub}} {signature} -> {carrier}\n{body}"
+    return f"module Calculator Calculator\n  func {name} public {SIGNATURES[name]} → {carrier}\n    ! unknown\n{body}"
+
+
+def refine(text, parameter, predicate):
+    return text.replace(f"int:{parameter})", f"int:{parameter} | ({predicate}))", 1)
 
 
 def cases(name):
@@ -101,71 +99,86 @@ def cases(name):
     result = [
         (text, True, None),
         (source(name, api=True), True, None),
-        (text.replace("i32", "int").replace("str", "string"), True, None),
-        (text.replace(name + ":pub", name + ":priv"), False, "signature"),
-        (text.replace(name + ":pub", "Other:pub"), False, "Expected exactly one native"),
-        ("// " + text.replace("\n", " ") + "\n§M{Calculator}\n", False, "Expected exactly one native"),
+        (re.sub(r"\bstring\b", "System.String", re.sub(r"\bint\b", "System.Int32", text))
+         .replace("module CarrierTasks Calculator\n", "module CarrierTasks\n").replace("Calculator.", ""), True, None),
+        (text.replace(f"func {name} public", f"func {name} private").replace("    ! alloc,mut\n", ""),
+         False, "signature"),
+        (text.replace(f"func {name} public", "func Other public"), False, "Expected exactly one native"),
+        ("// " + text.replace("\n", " ") + "\nmodule Calculator Calculator\n", False, "Expected exactly one native"),
         (text.replace(f"bool:{tag}", "bool:IsSuccess").replace(f"result.{tag}", "result.IsSuccess"),
          False, "Missing authoritative"),
-        (text.replace(f"bool:{tag}", f"i32:{tag}").replace(f"result.{tag} (> x 0)", f"result.{tag} 1")
-             .replace(f"result.{tag} (!= b 0)", f"result.{tag} 1"), False, "shape/type"),
-        (text.replace("?T:Value", "?i64:Value"), False, "shape/type"),
-        (text.replace(f"bool:{tag}:pub", f"bool:{tag}:priv"), False, None),
-        (text.replace("    §E{alloc,mut}", '    §E{alloc,mut}\n    §Q (== (len "x") 0)'),
-         False, "Precondition failed"),
-        (text.replace("    §E{alloc,mut}", '    §E{alloc,mut}\n    §S (== (len "x") 0)'),
+        (text.replace(f"bool:{tag}", f"int:{tag}").replace(f"result.{tag} x > 0", f"result.{tag} 1")
+             .replace(f"result.{tag} b != 0", f"result.{tag} 1"), False, "shape/type"),
+        (text.replace("T?:Value", "long?:Value"), False, "shape/type"),
+        # The private tag is rejected while compiling the program: the body cannot assign it (CS0122),
+        # or, when the body never assigns it, the unused private field fails the build (CS0169).
+        (text.replace(f"bool:{tag} public", f"bool:{tag} private"), False,
+         "CS0122" if name in ("TryDouble", "SafeDivide") else "CS0169"),
+    ]
+    if name in ("TryDouble", "SafeDivide"):
+        result.append((refine(text, "x" if name == "TryDouble" else "b", '"x".Length == 0'), False,
+                       "Violation of inline refinement"))
+    else:
+        # A zero-parameter function cannot refine an input. Exclude its required result instead.
+        result.append((text.replace("    ! alloc,mut\n", f"    ! alloc,mut\n    => result.{tag} == true\n"),
+                       False, f"Postcondition failed: __calorPostconditionResult0.{tag} == true"))
+    result += [
+        (text.replace("    ! alloc,mut\n", '    ! alloc,mut\n    => "x".Length == 0\n'),
          False, "Postcondition failed"),
-        (text.replace(f"    §FLD{{bool:{tag}:pub}}",
-                      f"    §FLD{{bool:{tag}:pub}}\n    §FLD{{bool:{opposite}:pub}}"),
+        (text.replace(f"    field bool:{tag} public\n",
+                      f"    field bool:{tag} public\n    field bool:{opposite} public\n"),
          False, "contradictory"),
-        (text.replace(f"    §FLD{{bool:{tag}:pub}}",
-                      f"    §FLD{{bool:{tag}:pub}}\n    §FLD{{bool:IsSuccess:pub}} = true"),
+        (text.replace(f"    field bool:{tag} public\n",
+                      f"    field bool:{tag} public\n    field bool:IsSuccess public = true\n"),
          True, None),
-        (text.replace("    §R result", "    §R null"), False, "CS8603"),
-        (text.replace("§E{alloc,mut}", "§E{alloc,mut,throw}")
-             .replace("    §R result", "    §TH STR:\"carrier failure\""), False, "carrier failure"),
-        (text.replace(f"    §FLD{{bool:{tag}:pub}}", f"    §FLD{{bool:caseTag:pub}}\n"
-                      f"    §PROP{{{tag}:bool:pub}}\n      §GET\n        §R caseTag")
+        (text.replace("    return result", "    return null"), False, "CS8603"),
+        (text.replace("! alloc,mut", "! alloc,mut,throw")
+             .replace("    return result", '    throw "carrier failure"'), False, "carrier failure"),
+        (text.replace(f"    field bool:{tag} public\n", f"    field bool:caseTag public\n"
+                      f"    property bool:{tag} public\n      get\n        return caseTag\n")
              .replace(f"result.{tag}", "result.caseTag"), True, None),
-        (source(name, api=True).replace("    §MT{Unwrap:pub} () -> ?T\n      §R Value",
-                                       "    §MT{Unwrap:pub} () -> ?T\n      §R default"),
+        # Native default(T) needs a primitive T; an unassigned public T? field is default.
+        (source(name, api=True).replace("    func Unwrap public () → T?\n      !\n      return Value",
+                                       "    field T?:Empty public\n"
+                                       "    func Unwrap public () → T?\n      !\n      return Empty"),
          name != "TryDouble" and name != "SafeDivide", None if option and name == "GetNothing"
          or name == "AlwaysFail" else "payload"),
     ]
     if name == "TryDouble":
         result += [
-            (text.replace("(* x 2)", "(+ x 1)"), False, "payload"),
-            (text.replace("(> x 0)", "(>= x 0)"), False, "case"),
-            (text.replace("result.IsSome (> x 0)", "result.IsSome (< x 0)"), False, "case"),
-            (text.replace("    §E{alloc,mut}", "    §E{alloc,mut}\n    §Q (> x 0)"), False, "Precondition failed"),
-            (text.replace("(* x 2)", "(* x 3)"), False, "payload"),
-            (text.replace("i32:x", "i64:x").replace("(* x 2)", "0"), False, "signature"),
-            (text.replace("(* x 2)", "§IF (== x 1073741823) -> 0 §EL -> (* x 2)"), False, "payload"),
+            (text.replace("x * 2", "x + 1"), False, "payload"),
+            (text.replace("x > 0", "x >= 0"), False, "case"),
+            (text.replace("result.IsSome x > 0", "result.IsSome x < 0"), False, "case"),
+            (refine(text, "x", "# > 0"), False, "Violation of inline refinement"),
+            (text.replace("x * 2", "x * 3"), False, "payload"),
+            (text.replace("int:x", "long:x").replace("x * 2", "0"), False, "signature"),
+            (text.replace("x * 2", "x == 1073741823 ? 0 : x * 2"), False, "payload"),
         ]
     elif name == "SafeDivide":
         result += [
-            (text.replace("(/ a b)", "(% a b)"), False, "payload"),
+            (text.replace("a / b", "a % b"), False, "payload"),
             (text.replace('"Division by zero"', '"division by zero"'), False, "payload"),
-            (text.replace("(!= b 0)", "(> b 0)"), False, "case"),
-            (text.replace("    §E{alloc,mut}", "    §E{alloc,mut}\n    §Q (!= b 0)"), False, "Precondition failed"),
-            (text.replace("?E:Error", "?str:Error"), False, "shape/type"),
-            (text.replace("i32:b", "i64:b").replace("(/ a b)", "0"), False, "signature"),
-            (text.replace("(/ a b)", "0"), False, "payload"),
+            (text.replace("b != 0", "b > 0"), False, "case"),
+            (refine(text, "b", "# != 0"), False, "Violation of inline refinement"),
+            (text.replace("E?:Error", "string?:Error"), False, "shape/type"),
+            (text.replace("int:b", "long:b").replace("a / b", "0"), False, "signature"),
+            (text.replace("a / b", "0"), False, "payload"),
         ]
     elif name == "GetNothing":
-        result.append((text.replace("    §R result", "    §ASSIGN result.IsSome true\n    §R result"),
+        result.append((text.replace("    return result", "    set result.IsSome true\n    return result"),
                        False, "case"))
     else:
         result += [
             (text.replace('"Operation not supported"', '"unsupported"'), False, "payload"),
-            (text.replace("    §R result", "    §ASSIGN result.IsOk true\n    §R result"), False, "case"),
-            (text.replace("?E:Error", "?str:Error"), False, "shape/type"),
+            (text.replace("    return result", "    set result.IsOk true\n    return result"), False, "case"),
+            (text.replace("E?:Error", "string?:Error"), False, "shape/type"),
         ]
     return result
 
 
 class CarrierVerifierTests(unittest.TestCase):
     entry_points_executed = 0
+    count_lock = Lock()
 
     @classmethod
     def tearDownClass(cls):
@@ -204,7 +217,8 @@ class CarrierVerifierTests(unittest.TestCase):
                 elif timed_out or not output.startswith("Verifier command exited"):
                     raise
                 passed = False
-            type(self).entry_points_executed += 1
+            with self.count_lock:
+                type(self).entry_points_executed += 1
             self.assertEqual(passed, expected, output)
             if expected:
                 selected = Path(environment["CALOR_COMPILER_ROOT"]).resolve() / "src/Calor.Compiler/bin" \
@@ -226,33 +240,35 @@ class CarrierVerifierTests(unittest.TestCase):
                     self.verify(name, text, expected, detail=detail)
 
     def test_missing_raw_duplicates_and_retired_constructors(self):
+        generic = load("carrier_opaque", HERE / "test-generic-verifiers.py")
+        _, opaque = generic.opaque_class("public class Decoy {").split("\n", 1)
         for name in TASKS:
             self.verify(name, None, False, detail="Input missing")
             self.verify(name, "invalid", False, detail="Calor compilation failed")
-            self.verify(name, source(name) + source(name).split("\n", 1)[1], False)
-            self.verify(name, source(name) + "  §CSHARP{public class Decoy { }}§/CSHARP\n",
-                        False, detail="Raw interop")
-            self.verify(name, constructors(name), False, detail="Calor0006")
+            self.verify(name, source(name) + source(name).split("\n", 1)[1], False,
+                        detail="Duplicate signature")
+            self.verify(name, source(name) + opaque, False, detail="Raw interop cannot establish native carrier behavior.")
+            self.verify(name, constructors(name), False, detail="CS0103")
 
     def test_equivalent_observations_and_wrong_return_identity(self):
         for name in TASKS:
             text = source(name)
             tag, opposite = ("IsSome", "IsNone") if name in ("TryDouble", "GetNothing") else ("IsOk", "IsErr")
             self.verify(name, text.replace(tag, opposite).replace(
-                "    §R result", f"    §ASSIGN result.{opposite} (! result.{opposite})\n    §R result"))
+                "    return result", f"    set result.{opposite} !result.{opposite}\n    return result"))
             self.verify(name, source(name, api=True).replace("Value", "Payload").replace("Error", "Failure"))
-            carrier = "Calculator.Option<i32>" if name in ("TryDouble", "GetNothing") else "Calculator.Result<i32,str>"
-            self.verify(name, text.replace("-> " + carrier, "-> i32").replace("§R result", "§R 1"),
+            carrier = "Calculator.Option<int>" if name in ("TryDouble", "GetNothing") else "Calculator.Result<int,string>"
+            self.verify(name, text.replace("→ " + carrier, "→ int").replace("return result", "return 1"),
                         False, detail="signature")
 
     def test_bounds_and_selected_image(self):
-        self.verify("TryDouble", source("TryDouble").replace("    §R result",
-                    "    §WH (>= x -2147483648)\n      §CN\n    §R result"), False,
+        self.verify("TryDouble", source("TryDouble").replace("    return result",
+                    "    while x >= -2147483648\n      continue\n    return result"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "10"}, detail="timeout", expect_timeout=True)
         self.verify("GetNothing", source("GetNothing"), False,
                     env={"CALOR_LOGIC_TIMEOUT_SECONDS": "0.001"}, detail="timeout", expect_timeout=True)
-        self.verify("GetNothing", source("GetNothing").replace("§E{alloc,mut}", "§E{alloc,mut,cw}")
-                    .replace("    §R result", "    §L{i:1:5000:1}\n      §P i\n    §R result"),
+        self.verify("GetNothing", source("GetNothing").replace("! alloc,mut", "! alloc,mut,cw")
+                    .replace("    return result", "    for i from 1 to 5000 step 1\n      Console.WriteLine(i)\n    return result"),
                     False, detail="Excessive stdout")
         self.verify("GetNothing", source("GetNothing"), False,
                     env={"CALOR_COMPILER_ROOT": ""}, detail="CALOR_COMPILER_ROOT")
@@ -378,30 +394,49 @@ class CarrierControlSupervisionTests(unittest.TestCase):
                     CarrierVerifierTests().verify("GetNothing", source("GetNothing"), env=environment)
 
 
-def run_compatibility(old, current, deadline):
+def run_compatibility(old, current, deadline, original):
     test = CarrierVerifierTests()
-    selected = {}
+    initial = test.entry_points_executed
+    engine = load("carrier_replay", HERE / "lib/verify-logic.py")
+
+    def selected(generator, name):
+        controls = generator(name)
+        return [controls[i] for i in (0, 1, 2, 3, 6, 8, 10, 11, 12, 16, 17, 18)] + controls[19:21]
+
+    archived, native = [], []
     for name in TASKS:
-        controls = cases(name)
-        selected[name] = [controls[index] for index in (0, 1, 2, 3, 6, 8, 10, 11, 12, 16, 17, 18)]
-        selected[name] += controls[19:21]
-    for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
-        for name in TASKS:
-            for index, (text, expected, detail) in enumerate(selected[name]):
-                output = test.verify(name, historical_syntax(text) if historical else text, expected,
-                                     env={"CALOR_COMPILER_ROOT": str(root)}, detail=detail, deadline=deadline)
-                if expected and str(root / "src/Calor.Compiler/bin") not in output:
-                    raise RuntimeError("Carrier compatibility selected the wrong compiler.")
-                print(f"{arm} {name} {index}: {'passed' if expected else 'rejected'}")
-            text = constructors(name)
-            test.verify(name, historical_syntax(text) if historical else text, historical,
-                        env={"CALOR_COMPILER_ROOT": str(root)},
-                        detail=None if historical else "Calor0006", deadline=deadline)
-            print(f"{arm} {name}: original constructor {'passed' if historical else 'rejected'}")
-    expected_count = 2 * sum(len(selected[name]) + 1 for name in TASKS)
-    if expected_count != 116 or CarrierVerifierTests.entry_points_executed != expected_count:
-        raise RuntimeError(f"Expected exactly {expected_count} actual old/current carrier controls.")
-    print(f"Compatibility passed: {expected_count} actual old/current carrier entry-point controls.")
+        previous, today = selected(original.cases, name), selected(cases, name)
+        if [ok for _, ok, _ in previous] != [ok for _, ok, _ in today]:
+            raise RuntimeError(f"Carrier replay changed the original verdict sequence for {name}.")
+        archived.extend((name, original.historical_syntax(text), ok, detail) for text, ok, detail in previous)
+        native.extend((name, text, ok, detail) for text, ok, detail in today)
+        constructor = original.constructors(name)
+        archived.append((name, original.historical_syntax(constructor), True, None))
+        native.append((name, constructor, False, "Calor0006 Legacy section marker"))
+    if len(archived) != 58 or len(native) != 58:
+        raise RuntimeError("Carrier replay requires the original 58 entries per compiler.")
+    for label, root, controls in (("v0.29", old, archived), ("current", current, native)):
+        identity = (root.resolve() / "src/Calor.Compiler/bin" / os.environ.get("CALOR_COMPILER_CONFIGURATION", "Debug")
+                    / "net10.0/calor.dll")
+
+        def execute(control):
+            name, text, ok, detail = control
+            output = test.verify(name, text, ok, env={"CALOR_COMPILER_ROOT": str(root)}, detail=detail, deadline=deadline)
+            identities = [line for line in output.splitlines() if re.search(r"Selected\s+compiler\b", line, re.I)]
+            if identities != [f"Selected compiler: {identity}"]:
+                raise RuntimeError(f"Carrier replay selected the wrong compiler:\n{output}")
+            if not ok and (not output.startswith("Verifier command exited 1:\n")
+                           or any(code != "1" for code in re.findall(r"Verifier command exited (-?\d+)", output))
+                           or engine.ADVANCED_INFRASTRUCTURE.search(output)):
+                raise RuntimeError(f"Carrier replay expected a semantic refusal:\n{output}")
+            return f"{label} {name}: {'accepted' if ok else 'rejected'} actual entrypoint."
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            for verdict in workers.map(execute, controls):
+                print(verdict, flush=True)
+    if test.entry_points_executed - initial != 116:
+        raise RuntimeError("Expected exactly 116 actual old/current carrier controls.")
+    print("Compatibility passed: 116 actual old/current carrier entry-point controls.")
 
 
 if __name__ == "__main__":

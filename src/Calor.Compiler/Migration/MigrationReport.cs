@@ -89,6 +89,8 @@ public sealed class FileMigrationResult
     public FileVerificationSummary? Verification { get; set; }
     internal string? ConvertedSource { get; set; }
     internal string? GeneratedCSharp { get; set; }
+    /// <summary>#1782: GeneratedCSharp is a preserved compilation unit emitted verbatim.</summary>
+    internal bool CompilesAsOriginal { get; set; }
 }
 
 /// <summary>

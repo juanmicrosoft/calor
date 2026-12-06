@@ -44,7 +44,7 @@ assuming names from pre-consolidation documentation.
 | `calor_analyze` | Bug/security analysis, migration assessment, or interop minimization |
 | `calor_convert` | Convert C# to Calor with issues and validation diagnostics |
 | `calor_batch` | Batch convert, analyze, or compile a project |
-| `calor_help` | Syntax, support, diagnostic, and example lookup |
+| `calor_help` | Syntax primer, support, diagnostic, and example lookup |
 | `calor_navigate` | Definition, reference, symbol, type, and scope queries |
 | `calor_structure` | Outline, call graph, and change-impact analysis |
 | `calor_query` | Ask the project index who calls a declaration, what it calls, what a change to it (or to its effects) could break, and what it declares versus what it really does — the same answer [`calor query`](/docs/cli/query/) gives, from the same index |
@@ -89,6 +89,8 @@ Ordinary `feature` responses now use `examples`, not prose `sections`.
 `calor://reference`. `CALOR_REFERENCE_FILE` overrides only this explicit full
 reference request; it cannot inject unchecked examples into topic results.
 The `features`, `error`, and `example` actions are unchanged.
+Use `{"action":"primer"}` without a query to read the same plain text as the
+`calor://primer` resource. Without MCP, run `calor primer` in any directory.
 
 The two-example limit is not a measured model-token budget.
 
@@ -105,7 +107,7 @@ The two-example limit is not a measured model-token budget.
 | `calor_convert` | `mode` | `convert`, `validate`, `roundtrip`, `assess` |
 | `calor_batch` | `action` | `convert`, `analyze`, `compile` |
 | `calor_batch` | `mode` | `standard`, `interop` (conversion only) |
-| `calor_help` | `action` | `syntax`, `features`, `error`, `example` |
+| `calor_help` | `action` | `syntax`, `features`, `error`, `example`, `primer` |
 | `calor_migrate` | `phase` | `assess`, `convert`, `compile`, `fix`, `full` |
 | `calor_query` | `facet` | `callers`, `callees`, `impact`, `effects` |
 | `calor_file_write` | `action` | `write`, `rename`, `move` |

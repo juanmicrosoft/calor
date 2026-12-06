@@ -107,6 +107,14 @@ def _write(path, data):
 
 
 def run(cmd, **kw):
+    # These are historical capture/admission controls. Isolation has its own
+    # end-to-end controls, including comparison against this explicit off path.
+    if RUN_PAIR in cmd and "--pair" in cmd:
+        cmd = [*cmd, "--no-isolation"]
+        env = kw.pop("env", os.environ)
+        with tempfile.TemporaryDirectory(dir=env.get("TMPDIR")) as tmp:
+            shutil.copyfile(os.path.join(REPO, "global.json"), os.path.join(tmp, "global.json"))
+            return subprocess.run(cmd, capture_output=True, text=True, env=dict(env, TMPDIR=tmp), **kw)
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
@@ -391,7 +399,7 @@ class CompilerHashIsSurfaced(unittest.TestCase):
 
     def test_run_pair_archives_before_deleting_the_workspace(self):
         src = _read(RUN_PAIR)
-        agent_stop = src.index('run_agent "$WS" "$WS_OUT" "$SHIM_DIR" "$run"\n\n')
+        agent_stop = src.index('run_agent "$WS" "$WS_OUT" "$SHIM_DIR" "$run"\n')
         archive = src.index('archive_build_state "$WS" "$WS_OUT" "agent-workspace"')
         final_src = src.index('reason="$(archive_final_src "$WS" "$WS_OUT")"')
         delete = src.index('extract_metrics "$WS" "$WS_OUT" "$run"\n        rm -rf "$WS"')
@@ -611,7 +619,9 @@ class CanaryRefusals(unittest.TestCase):
         os.makedirs(d, exist_ok=True)
         path = os.path.join(d, "dotnet")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write("#!/usr/bin/env bash\ncat <<'CANARY'\n%s\nCANARY\nexit %d\n" % (stdout_text, rc))
+            fh.write("#!/usr/bin/env bash\n"
+                     "if [[ \"${1:-}\" == --version ]]; then echo 10.0.100; exit 0; fi\n"
+                     "cat <<'CANARY'\n%s\nCANARY\nexit %d\n" % (stdout_text, rc))
         os.chmod(path, 0o755)
         return d
 
@@ -654,6 +664,16 @@ class CanaryRefusals(unittest.TestCase):
             self.assertIn("MSB4064", out.stderr)
             self.assertIn("product is stale", out.stderr)          # the cause, first
             self.assertIn("dotnet build-server shutdown", out.stderr)   # the fallback
+
+    @unittest.skipUnless(HAVE_JQ, "jq not on PATH")
+    def test_non_calor_build_failure_prints_first_three_error_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pair = self._pair(tmp)
+            errors = ["Compile.cs(%d): error CS0234: missing type" % i for i in range(1, 5)]
+            out = self._run(pair, tmp, self._fake_dotnet(tmp, "Build FAILED.\n" + "\n".join(errors), 1))
+            self.assertEqual(out.returncode, 3, out.stderr)
+            self.assertIn("\n".join(errors[:3]), out.stderr)
+            self.assertNotIn(errors[3], out.stderr)
 
     @unittest.skipUnless(HAVE_JQ, "jq not on PATH")
     def test_a_missing_task_assembly_is_diagnosed_as_MSB4062_not_as_a_policy_story(self):
@@ -959,7 +979,8 @@ class ExplicitCanarySelection(unittest.TestCase):
         original = Path(CANARY).read_bytes()
         result, _ = self.invoke(selected=False)
         self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertIn("error Calor0100", result.stderr)
+        # The original canary is retired syntax; the active product rejects it outright.
+        self.assertIn("error Calor0006", result.stderr)
         self.assertEqual(Path(CANARY).read_bytes(), original)
 
     def test_missing_mismatched_symlink_and_invalid_pins_are_rejected(self):
@@ -1546,12 +1567,15 @@ class NullAgentEndToEnd(unittest.TestCase):
 
     def test_calor_arm_null_agent_run(self):
         with tempfile.TemporaryDirectory() as tmp:
+            # The runner builds outside the checkout; grade with the same SDK as the product.
+            shutil.copyfile(os.path.join(REPO, "global.json"), os.path.join(tmp, "global.json"))
             pair = os.path.join(tmp, "current-pair")
             shutil.copytree(N1_001, pair)
             use_current_pair_sources(pair)
             output = os.path.join(tmp, "out")
             out = run(["bash", RUN_PAIR, "--pair", pair, "--arm", "calor", "--null-agent",
-                       "--out", output] + selected_canary_args(), timeout=900)
+                       "--out", output] + selected_canary_args(), cwd=REPO,
+                      env=dict(os.environ, TMPDIR=tmp), timeout=900)
             self.assertEqual(out.returncode, 0, out.stderr[-3000:])
             rd = os.path.join(output, "N1-001-string-utils", "calor", "run-1")
             for f in ("transcript.jsonl", "agent-builds.jsonl", "calor-build-state.json", "result.json", "agent.json"):

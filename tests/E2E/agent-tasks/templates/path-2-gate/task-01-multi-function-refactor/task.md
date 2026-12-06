@@ -7,10 +7,10 @@ performs three logically distinct operations: validate the input, scale
 it, and compute a running total. Refactor it into three smaller
 functions in the same module:
 
-1. `ValidateInput(val: i32) → i32` — returns the validated input or
+1. `ValidateInput(int:val) → int` — returns the validated input or
    throws if it is negative.
-2. `ScaleInput(val: i32) → i32` — returns `val * 2`.
-3. `RunningTotal(scaled: i32, prior: i32) → i32` — returns
+2. `ScaleInput(int:val) → int` — returns `val * 2`.
+3. `RunningTotal(int:scaled, int:prior) → int` — returns
    `scaled + prior`.
 
 Then replace `Calculate`'s body so it calls the three helpers in order.
@@ -19,12 +19,10 @@ functions live in the same module `MathOps`.
 
 ## Acceptance
 
-`acceptance.sh` checks:
-- `setup/Math.calr` contains four functions named `Calculate`,
-  `ValidateInput`, `ScaleInput`, `RunningTotal`.
-- `Calculate` body invokes all three helpers via `§C{...}`.
-- The compiled C# round-trip is byte-identical to `expected/Math.calr`'s
-  compiled output for input `(val=5, prior=0) → 10`.
+Use `calor://primer` or `calor_help` for the current syntax.
+`acceptance.sh` compiles the result, checks the contracts, and calls the
+helpers and `Calculate` on positive, zero and negative inputs. It also
+substitutes distinct helper results to check call order and data flow.
 
 ## Why this stresses the ID system
 

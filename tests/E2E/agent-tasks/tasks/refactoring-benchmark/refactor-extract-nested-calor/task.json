@@ -3,7 +3,7 @@
   "name": "Extract nested calculation (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-extract-calor",
-  "prompt": "In Extract.calr, refactor `ComputeNested` (f004) by extracting the sum-of-squares pattern into reusable functions. Create a `Square` function (f008) and update the computation to use it.\n\nNew Square function:\n§F{f008:Square:pub}\n  §I{i32:n}\n  §O{i32}\n  §S (>= result 0)\n  §R (* n n)\n\nUpdated ComputeNested using Square:\n§F{f004:ComputeNested:pub}\n  §I{i32:x}\n  §I{i32:y}\n  §I{i32:z}\n  §O{i32}\n  §R (+ §C{Square}\n        §A x\n      §/C\n      (+ §C{Square}\n          §A y\n        §/C\n        §C{Square}\n          §A z\n        §/C))\n\nNote: The function ID f004 stays the same after refactoring.",
+  "prompt": "In Extract.calr, add a public Square function (f008) that takes an int n, returns n * n, and guarantees a non-negative result. Use it for all three squares in ComputeNested (f004), preserving its identity and the order of addition: Square(x) + (Square(y) + Square(z)).",
   "verification": {
     "compilation": {
       "mustSucceed": true

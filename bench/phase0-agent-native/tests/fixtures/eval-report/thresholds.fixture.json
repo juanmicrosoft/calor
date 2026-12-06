@@ -1,0 +1,24 @@
+{
+  "schema": "calor-eval-fixture/1",
+  "items": {
+    "8": {
+      "armLabel": "B",
+      "classes": ["null","missing case","resource leak","effect"],
+      "outcomes": {
+        "notMeasurable": {"minStaticOpportunities":1,"minValidRunsOnPairsWithOpportunity":2},
+        "aboveThreshold": {"minDistinctRuns":2,"minRunShare":1},
+        "belowThreshold": {"minRuns":2,"maxRunsWithEvents":0}
+      }
+    },
+    "9": {
+      "armLabel": "B",
+      "forms": ["var","each"],
+      "notMeasurableBelowRuns": 2,
+      "admissible": {"minRunShare":0.5,"minRuns":1,"minPairs":1},
+      "rubric": {
+        "var": {"referencePattern":"^\\s*var\\s+\\w+:","editPattern":"\\bvar\\s+\\w+\\s*=","codes":["Calor0006"]},
+        "each": {"referencePattern":"^\\s*each\\s+","editPattern":"\\bforeach\\s*\\(","codes":["Calor0006"]}
+      }
+    }
+  }
+}

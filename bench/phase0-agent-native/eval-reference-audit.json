@@ -1,0 +1,30 @@
+{
+  "reviewedClasses": ["null", "missing case", "resource leak"],
+  "pairs": {
+    "N1-001-string-utils": {"digest":{"calor":"d9c00482dbb08c1c48a91f43f72596b5fa23bc19dba95f5b71978ed1c67fe641","csharp":"113f7f9ab9080c737686f8efc23dc4a1325d2790b9ec917ec6db2d33784eead8"}},
+    "N1-002-inventory": {"digest":{"calor":"116a7da70bbc76be97bd15320141d60e5908e6174c88d0b881c0784fba694393","csharp":"6e6848f872e6d557cac5a68f13420a3e7ba305662e8e4e357eb3f0837165bba4"}},
+    "N1-003-csv-row": {"digest":{"calor":"957c65553badcd22ddcfee15d71a4d2394fae2b29460a659e9bc26eeb8e14881","csharp":"3bc3fce7d0bf225bdee94958c69c0d6e3ef374e77ef32c5c1ec843934b549d50"}},
+    "N1-005-order-pipeline": {"digest":{"calor":"acc6cb9362814c93fac8dd511da2489cd2a8c0d625696eeb125f26313293053f","csharp":"43beb81b67681297966481e086e33ab35cf3c30e39ba09263929cb9512ef3330"}},
+    "W1-001-temperature-converter": {"digest":{"calor":"682014f07a322ae7c8acad33dd68c35e617d90138530c08b4d1f74d2e3cc8645","csharp":"2e240094fb253e8a3ff99547699e667a2a93b14c8f704ee9c1916f66ae2afbb8"}},
+    "W1-002-usage-billing": {"digest":{"calor":"1c9e00c69b32a030eae24ad77020914df8eb2e764f3d3a004f88aa532280ecf9","csharp":"80e6a113596057091d4b2de419658371e704773e6c88223c7ba12238026d0ef4"}},
+    "W1-003-ledger-rules": {"digest":{"calor":"546a1c2f6a4d0f33f88ead169eff747a38c0db4fcd953c9a666dc23ed7755c3c","csharp":"5b330674c8e7867f38f77d21d8ddd6553db361640d774ba32dffa6904cc4366d"}},
+    "W2-001-int-stats": {"digest":{"calor":"f5d02f5ff24dce731abf94326b177da48f874045f65b78bdf5dbae816b76c150","csharp":"f3a3ee39c09b71dcf7834c44b58c4c6290da115669fe6d827608305afff590c7"}},
+    "W2-002-parity-encoder": {"digest":{"calor":"c3e0693d4d245884caf7238c22a5d2072dd5c6d140497759310a1026388cff8f","csharp":"0c6a4e3364ab98582d79d5df23af31df1487ee4c4908614a23301d76072c1d9d"}},
+    "W2-003-window-stats": {"digest":{"calor":"82a053635b300c9aa3576ec11fbafb0b60d54121092f1123830b3f71a8a5d71a","csharp":"a05d8e447fc91a2e027f9dc10e0c98a40aa76863be1c59472d2e20b4296e8fa6"}},
+    "W2-004-interval-clip": {"digest":{"calor":"a3a6761172a4b8e1443afd238e4b6c1c0bae622eee61324c5f743b8a5133be8d","csharp":"cc061dafbd752edb99f985913f0be2e0706c44b0b3b0821cf67f49b711e9b1e8"}},
+    "W2-005-scheduler": {"digest":{"calor":"7aecfc7ab1dccb31bf8d9540469f5d340abc9318f632e21a319dabe70f828dbd","csharp":"9ce261cd911f67b9c85415102d5a05bba7acd0d5a4dee7b38c12c46573230d96"}},
+    "W3-001-audit-log": {"digest":{"calor":"c8ce1542d999750757486a210bebccd51c4910348093d2d9cab84505a9d66669","csharp":"7328cf0890ca2db5683f5f44df176ca96ec9e81ccacab3b99010dd291de5eae3"}},
+    "W3-002-config-store": {"digest":{"calor":"e797ebb17451e2b678684bb19cfd71fdb135de4c7a874247310211e34e00dc8c","csharp":"e48df62745d2b1266f20022e5db112762085c12ae7e8403ced56114665ea318f"}},
+    "W3-003-kv-journal": {"digest":{"calor":"ad9f98495ec60ce0330173f7ea07f5bf632a3b1153fbb8369d4fd2c6d858b541","csharp":"ddf0daf83f27b2567a12fb24609b81b5eeb2493592b37f36cf8f512c18130d26"}},
+    "W3-004-sync-folder": {"digest":{"calor":"f6ed6a351baf5bc9a1a0b4ee4877849119cbaac21d1cb39a0737b61728da6601","csharp":"329129d04b530a8c8ec9f346db392427b72377fb5cb22e82c29c298486c612be"}},
+    "W5A-001-report-audit": {"digest":{"calor":"849266f5b4563ec51c7ba99eeccedba8b7f874baa8f2be8281c5be48cdb8b9ff","csharp":"8832d7d8842dfd55d6d9c35d82de8e12630f8d650d6edd1b03745a9bf2c46c4a"}},
+    "W5A-002-inventory-log": {"digest":{"calor":"3410daa2d45d373afb486e978fac7033f0bcc0e49adf9a560cc6558c9cc0d990","csharp":"201435bb7e72f835b81c2c41ea1a362f8c1799079d8a075d21bd9febfe6d33fb"}},
+    "W5A-003-config-echo": {"digest":{"calor":"67ba0beb347b2c8235afea9c8b504648610e65eddec97ea52ccddf9cf02b8525","csharp":"7f5501c31633a12db844c9cd4be4e5fe3e54878347f5cc18280a4f338063f585"}},
+    "W5B-001-shipping-quote": {"digest":{"calor":"50a5eee925fedbeec6168087de8e3efe2d7408fa193a711044bd673c60e0af34","csharp":"fd3b79a4f237354a63bf7f37e57673f7e2e0adc7b903b29b5b97179df60682ef"}},
+    "W5B-002-loyalty-points": {"digest":{"calor":"c88ed295cf9690ad305c0ff4a40d76bf65803b01f28f4a1a186ea7290ec3a92c","csharp":"1cffab5906161b4e38424b721f254483569b54d338934cff74b3e9e44f1549d7"}},
+    "W5B-003-request-quota": {"digest":{"calor":"a56ccad92938cd517e7b5718ba327120a986e8d9944aed3ac03694dd5a7645a5","csharp":"85593d97d35f3ec37493511a1a0cdda43f0aa483b958da162812bd4b9dcc97ac"}},
+    "W5C-001-catalog-cache": {"digest":{"calor":"4b59173e7b6e2faea32a42657c2d94fbb41d63318621ae81829bf77d38608c0d","csharp":"93d287c87fd8a141ceb33e760256b00c2c962291f3532167a12d3f577d18db38"}},
+    "W5C-002-ledger-view": {"digest":{"calor":"037b2ebc7c003ff7b9eab53acd2d6b49c93dd883218a76a0bc2a5a67b0f91e93","csharp":"788b3c9b258b78b64baf053dc1bddb9557470dc1a6965fa9698b8240325d9a86"}},
+    "W5C-003-session-index": {"digest":{"calor":"b7c03409f9c55a1340af32fe8a99de4a0852134be440fcc8c743dfcd9e755e9a","csharp":"b32ac6816190ca5c305471750ff80ee899c3e75307c142b7985a6f6d9a477143"}}
+  }
+}
