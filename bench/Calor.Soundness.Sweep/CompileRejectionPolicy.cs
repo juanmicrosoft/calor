@@ -5,6 +5,11 @@ namespace Calor.Soundness.Sweep;
 
 internal static partial class CompileRejectionPolicy
 {
+    internal static bool HasGeneratedCodeError(JsonObject compile) =>
+        compile["diagnostics"]!.AsArray().Any(diagnostic =>
+            diagnostic!["severity"]!.GetValue<string>() == "Error"
+            && diagnostic["code"]!.GetValue<string>() == "Calor1002");
+
     internal static JsonObject Check(
         JsonNode? expected, JsonObject elided, string? elidedToken, JsonObject forced, string? forcedToken)
     {

@@ -245,8 +245,8 @@ internal static partial class CaseExecutor
     {
         var emitted = S(forced["emitted"]);
         var expectedRejection = template["compileRejections"]?[c.Id];
-        if (expectedRejection != null || emitted.Length > 0
-            && (elided["hasErrors"]!.GetValue<bool>() || forced["hasErrors"]!.GetValue<bool>()))
+        if (expectedRejection != null || CompileRejectionPolicy.HasGeneratedCodeError(elided)
+            || CompileRejectionPolicy.HasGeneratedCodeError(forced))
         {
             var rejection = CompileRejectionPolicy.Check(expectedRejection,
                 elided, Str(Claim(elided, claimSite, obligationKind, c.CalorSource)["token"]),

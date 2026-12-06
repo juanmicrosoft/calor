@@ -39,8 +39,9 @@ The full report is in `<out>/results/`:
 
 - **An invalid run.** A nonzero `run` or `report` exit, `invalid-run.jsonl`, or a run that is
   not `pinned`.
-- **An invalid case or replay.** A `harness-invalid` or crashed case, an unexpected compiler
-  rejection, or emitted C# that fails to compile. Retried and late observations count too.
+- **An invalid case or replay.** A `harness-invalid` or crashed case, an unexpected
+  generated-C# rejection, or replay code that fails to compile. Retried and late observations
+  count too.
 - **A failed control.** The 13 oracle controls, solver availability, the mutation pairs, or a
   CTRL-RETRO-845 or CTRL-RETRO-FIXED token that differs from its registered expected outcome.
 - **Any finding.** A false proof, stale-cache proof, spurious refutation, missing demotion, and

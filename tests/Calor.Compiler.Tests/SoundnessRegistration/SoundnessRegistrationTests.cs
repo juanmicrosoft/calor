@@ -45,6 +45,7 @@ public class SoundnessRegistrationTests
             CompileRejectionPolicy.Check(expectation, elided, elidedToken, forced, forcedToken)["matched"]!.GetValue<bool>();
 
         Assert.True(Matches(expected, compile, "Unsupported", compile, "Unsupported"));
+        Assert.True(CompileRejectionPolicy.HasGeneratedCodeError(compile));
         Assert.False(Matches(null, compile, "Unsupported", compile, "Unsupported"));
         foreach (var token in new[] { "Proven", "Assumed", "Failed", null })
         {
@@ -52,6 +53,9 @@ public class SoundnessRegistrationTests
             Assert.False(Matches(expected, compile, "Unsupported", compile, token));
         }
         var changed = compile.DeepClone().AsObject();
+        changed["diagnostics"]![0]!["code"] = "Calor1121";
+        Assert.False(CompileRejectionPolicy.HasGeneratedCodeError(changed));
+        changed = compile.DeepClone().AsObject();
         changed["diagnostics"]![0]!["message"] = "Generated C# failed compilation (CS0034): ambiguous";
         Assert.False(Matches(expected, changed, "Unsupported", compile, "Unsupported"));
         changed = compile.DeepClone().AsObject();
