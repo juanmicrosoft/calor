@@ -336,7 +336,20 @@ class PathScrubTests(unittest.TestCase):
                      ("Bash", {"command": "x=1; echo $((x+1)) %s/nothing.txt" % out}, None),
                      ("Bash", {"command": "x=1; cat <<EOF\n$x %s/nothing.txt\nEOF" % out}, None),
                      ("Bash", {"command": "x=1; case $x in 1) cat %s/nothing.txt;; esac" % out}, None),
-                     ("Bash", {"command": "x=1; echo $x | cat - %s/nothing.txt; echo $= " % out}, None)]
+                     ("Bash", {"command": "x=1; echo $x | cat - %s/nothing.txt; echo $= " % out}, None),
+                     # #1951 review: a substitution reads what the command feeds its input, and a
+                     # wrapper's options do not end the search for the program it runs.
+                     ("Bash", {"command": "echo %s/sec | cat \"$(cat)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "{ cat \"$(cat)ret.txt\"; } <<< %s/sec" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | { true; cat \"$(cat)ret.txt\"; }" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | while true; do cat \"$(cat)ret.txt\"; break; done" % out},
+                      None),
+                     ("Bash", {"command": "cat \"$(cat)ret.txt\" < <(echo %s/sec)" % out}, None),
+                     ("Bash", {"command": "echo %s/sec > >(cat \"$(cat)ret.txt\")" % out}, None),
+                     ("Bash", {"command": "x=s; time -p ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     ("Bash", {"command": "x=s; - ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     ("Bash", {"command": "echo %s/nothing.txt | grep x; cat \"$(echo a)\"" % out}, False),
+                     ("Bash", {"command": "cat \"$(echo a)\" 2>&1 | grep %s/nothing.txt" % out}, False)]
             events = []
             for index, (name, payload, _) in enumerate(cases):
                 events.append({"message": {"content": [{"type": "tool_use", "id": str(index),

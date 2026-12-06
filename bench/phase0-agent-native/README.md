@@ -208,8 +208,13 @@ assignment word in the same command sets. A use of any other parameter
 inside single quotes (`let`, `alias` and `trap` can run quoted text later), a
 builtin or syntax that writes variables (`read`, `printf -v`, `declare`, `for`,
 `case`, `=~`, function definitions) or an expansion that could name the
-program (a command's first word, or any word after `env`, `xargs`, `find
--exec` and similar wrappers) makes the whole command unknowable. With only
+program (a command's first word, or any word after `env`, `time`, `xargs`,
+`find -exec` and similar wrappers, matched by base name, or zsh's `-`
+modifier) makes the whole command unknowable. So does a `$(...)` or backquote
+substitution that the command could feed through its standard input: one
+after a pipe that no `;`, `&&`, `||`, `&` or newline at the same grouping level
+has ended, or any `<` redirection, here-string, here-document or `>(...)`
+outside substitution text. With only
 traced expansions, a literal is still unknowable inside `$(...)`, backquote
 or `${...}` text, in a here-document body or comment, or in a word that also
 expands something or assigns a variable; elsewhere it is judged as written,

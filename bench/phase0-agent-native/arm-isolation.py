@@ -880,11 +880,15 @@ VARIABLE_BUILTINS = re.compile(
 # whose unpaired `)` the parenthesis matching below cannot follow.
 UNTRACED_SYNTAX = re.compile(
     r"(?<![\w./-])(?:for|foreach|select|coproc|function|case)(?![\w./-])|=~|[\w.:-]\s*\(\s*\)")
-# Words after which the next word is still a program name, and wrappers whose later words may be one.
-RESERVED = {"if", "then", "else", "elif", "while", "until", "do", "!", "{", "time"}
+# Words after which the next word is still a program name (`-` is a zsh precommand modifier),
+# and wrappers, by base name, whose later words may be one (`time -p` takes an option).
+RESERVED = {"if", "then", "else", "elif", "while", "until", "do", "!", "{", "-"}
 WRAPPERS = {"exec", "command", "builtin", "nohup", "env", "nice", "timeout", "gtimeout", "sudo", "doas",
-            "xargs", "parallel", "stdbuf", "caffeinate", "noglob", "nocorrect", "-exec", "-execdir", "-ok",
-            "-okdir"}
+            "xargs", "parallel", "stdbuf", "caffeinate", "noglob", "nocorrect", "time", "arch", "xcrun",
+            "-exec", "-execdir", "-ok", "-okdir"}
+# Words that may open a compound command, and words that close one in command position.
+OPENERS = {"{", "if", "while", "until", "repeat", "select", "for", "foreach", "case", "coproc"}
+CLOSERS = {"}", "fi", "done", "esac", "end"}
 
 
 def shell_states(command, arithmetic=True):
@@ -1120,13 +1124,15 @@ def code_text(command, states, quoted):
 def expansion_starts(command, states, words):
     """Indexes of the `$` and backquote characters the shell expands, or None when untraceable.
 
-    A command substitution's value is the output of commands in its own text. A
-    variable is traced only when an assignment word in the same command sets it
-    and nothing else can: no builtin or syntax that writes variables, no
-    shell-maintained name. Special and positional parameters, arithmetic,
-    indirection, zsh flags, substitutions in single quotes that a later
-    evaluation could expand (let/[[ -eq ]] subscripts, PS4, alias or trap
-    bodies), and expansions that could name the program to run are untraceable.
+    A command substitution's value is the output of commands in its own text,
+    provided its input cannot come from elsewhere in the command. A variable is
+    traced only when an assignment word in the same command sets it and nothing
+    else can: no builtin or syntax that writes variables, no shell-maintained
+    name. Special and positional parameters, arithmetic, indirection, zsh flags,
+    substitutions in single quotes that a later evaluation could expand
+    (let/[[ -eq ]] subscripts, PS4, alias or trap bodies), substitutions the
+    command could feed, and expansions that could name the program to run are
+    untraceable.
     """
     starts, names = [], set()
     for i, c in enumerate(command):
@@ -1156,9 +1162,86 @@ def expansion_starts(command, states, words):
         return None
     if (VARIABLE_BUILTINS.search(code_text(command, states, True))
             or UNTRACED_SYNTAX.search(code_text(command, states, False))
-            or runs_expansion(command, states, set(starts))):
+            or runs_expansion(command, states, set(starts))
+            or fed_substitution(command, states, starts)):
         return None
     return starts
+
+
+def fed_substitution(command, states, starts):
+    """True when a command substitution's input could come from the command's own text.
+
+    A substitution inherits its command's standard input, so a pipe, here-string,
+    here-document, redirected descriptor or process substitution can hand it a
+    literal written elsewhere in the command. Any input redirection or `>(`
+    outside substitution text counts, as does a pipe before the substitution that
+    no list separator at the same grouping level has ended. Every opening word
+    counts, but a closing word only in command position, so errors only lengthen
+    a pipeline.
+    """
+    substitutions = {i for i in starts if command[i] == "`" or command[i + 1] == "("}
+    if not substitutions:
+        return False
+    mask = substitution_mask(command, states)
+    frames = [[False, False]]  # [fed by an enclosing pipeline, own pipe not yet ended]
+    word, plain, position, i, n = "", True, True, 0, len(command)
+
+    def finish():
+        nonlocal word, plain, position
+        if word:
+            if position and plain and word in CLOSERS and len(frames) > 1:
+                frames.pop()
+                position = False
+            elif word in OPENERS:
+                frames.append([any(frames[-1]), False])
+                position = True
+            else:
+                position = word in RESERVED
+        word, plain = "", True
+
+    def separate():
+        nonlocal position
+        finish()
+        frames[-1][1], position = False, True
+
+    while i < n:
+        c, state = command[i], states[i]
+        if i in substitutions and any(frames[-1]):
+            return True
+        if state in "HhC":
+            finish()
+        elif mask[i] or state != "P":
+            word += c
+            plain = False
+        elif c in " \t":
+            finish()
+        elif c == "<" or command.startswith(">(", i):
+            return True
+        elif c == ">" or (c == "&" and (command[i - 1:i] in ("<", ">") or command[i + 1:i + 2] == ">")):
+            finish()
+            position = False
+        elif c == "|" and command[i + 1:i + 2] == "|":
+            separate()
+            i += 1
+        elif c == "|":
+            finish()
+            frames[-1][1], position = True, True
+            i += command[i + 1:i + 2] == "&"
+        elif c in ";&\n":
+            separate()
+        elif c == "(":
+            finish()
+            frames.append([any(frames[-1]), False])
+            position = True
+        elif c == ")":
+            finish()
+            if len(frames) > 1:
+                frames.pop()
+            position = False
+        else:
+            word += c
+        i += 1
+    return False
 
 
 def runs_expansion(command, states, starts):
@@ -1177,7 +1260,7 @@ def runs_expansion(command, states, starts):
         frame = frames[-1]
         if word and target:
             target = False
-        elif word in WRAPPERS:
+        elif word.rpartition("/")[2] in WRAPPERS:
             frame[3] = True
         elif word and not frame[2] and word not in RESERVED and not ASSIGNMENT.match(word):
             frame[2] = True
