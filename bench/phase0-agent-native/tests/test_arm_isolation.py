@@ -206,17 +206,31 @@ class PathScrubTests(unittest.TestCase):
             (out / "secret.txt").write_text("synthetic")
             (out / ".hidden").write_text("synthetic")
             (out / "deep/x.conf").write_text("synthetic")
+            (out / "hosts").write_text("synthetic")
             context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/dev/null"],
                        "forbidden": [], "home": str(ws), "aliases": {}}
-            cases = [("Bash", {"command": "cat %s/sec*" % out}, True),
-                     ("Bash", {"command": "cat %s/.hid?en" % out}, True),
-                     ("Bash", {"command": "cat %s/{missing,secret.txt}" % out}, True),
+            # None ("unknowable") invalidates exactly as an existing target does.
+            cases = [("Bash", {"command": "cat %s/sec*" % out}, None),
+                     ("Bash", {"command": "cat %s/.hid?en" % out}, None),
+                     ("Bash", {"command": "cat %s/{missing,secret.txt}" % out}, None),
                      ("Bash", {"command": "cat %s/secret.txt&&echo ok" % out}, True),
                      ("Bash", {"command": "cat %s/$NAME" % out}, None),
                      ("Bash", {"command": "cat %s/secret{1..3}" % out}, None),
                      ("Glob", {"pattern": "%s/**/*.conf" % out}, None),
                      ("Bash", {"command": "sed -n '%s/$x/p' /dev/null" % out}, False),
-                     ("Bash", {"command": "cat %s/nothing*" % out}, False)]
+                     ("Bash", {"command": "cat %s/nothing*" % out}, False),
+                     ("Bash", {"command": "cat %s/host[^x]" % out}, None),
+                     ("Bash", {"command": "cat %s/host[[:alpha:]]" % out}, None),
+                     ("Bash", {"command": "x=secret.txt; echo '%s/$x' >/dev/null; cat %s/$x" % (out, out)}, None),
+                     ("Bash", {"command": "cat $(echo '%s/sec*')" % out}, None),
+                     ("Bash", {"command": "eval cat %s/nothing*" % out}, None),
+                     ("Bash", {"command": "cat %s/secret<->" % out}, None),
+                     ("Bash", {"command": "cat %s/sec(ret.txt|x)" % out}, None),
+                     ("Bash", {"command": "cat '%s/se'c*" % out}, None),
+                     ("Bash", {"command": "cat %s/se\\cret.txt" % out}, True),
+                     ("Bash", {"command": "cat <<EOF\n%s/secret.txt\nEOF" % out}, True),
+                     ("Bash", {"command": "grep -c x '%s/nothing*' /dev/null" % out}, False),
+                     ("Bash", {"command": "sed -n '/^unused$/p' %s/nothing.txt" % out}, False)]
             events = []
             for index, (name, payload, _) in enumerate(cases):
                 events.append({"message": {"content": [{"type": "tool_use", "id": str(index),
@@ -226,8 +240,12 @@ class PathScrubTests(unittest.TestCase):
             transcript = root / "transcript.jsonl"
             transcript.write_text("\n".join(map(json.dumps, events)))
             attempts = isolation.outside_attempts(transcript, context)
-            self.assertEqual([(x["toolUseId"], x["failed"], x["exists"]) for x in attempts],
-                             [(str(i), False, case[2]) for i, case in enumerate(cases)], attempts)
+            self.assertTrue(all(x["failed"] is False for x in attempts), attempts)
+            # run-pair.sh invalidates on any successful attempt whose `exists` is not false.
+            calls = [isolation.combine([x["exists"] for x in attempts if x["toolUseId"] == str(i)])
+                     for i in range(len(cases))]
+            self.assertEqual(list(enumerate(calls)), [(i, case[2]) for i, case in enumerate(cases)],
+                             attempts)
 
     def test_unsupported_live_platform_fails_before_client_or_product(self):
         with tempfile.TemporaryDirectory() as tmp:
