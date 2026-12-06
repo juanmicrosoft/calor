@@ -348,7 +348,13 @@ class PathScrubTests(unittest.TestCase):
                      ("Bash", {"command": "echo %s/sec > >(cat \"$(cat)ret.txt\")" % out}, None),
                      ("Bash", {"command": "x=s; time -p ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
                      ("Bash", {"command": "x=s; - ${x}h -c 'cat \"$0\"ret.txt' %s/sec" % out}, None),
+                     # A newline or comment after `|` continues the pipeline, and a closing word
+                     # cannot end a parenthesis level.
+                     ("Bash", {"command": "echo %s/sec |\ncat \"$(cat)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | # feed\ncat \"$(cat)ret.txt\"" % out}, None),
+                     ("Bash", {"command": "echo %s/sec | (end; cat \"$(cat)ret.txt\")" % out}, None),
                      ("Bash", {"command": "echo %s/nothing.txt | grep x; cat \"$(echo a)\"" % out}, False),
+                     ("Bash", {"command": "echo %s/nothing.txt | grep x\ncat \"$(echo a)\"" % out}, False),
                      ("Bash", {"command": "cat \"$(echo a)\" 2>&1 | grep %s/nothing.txt" % out}, False)]
             events = []
             for index, (name, payload, _) in enumerate(cases):

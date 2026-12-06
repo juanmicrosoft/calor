@@ -886,9 +886,10 @@ RESERVED = {"if", "then", "else", "elif", "while", "until", "do", "!", "{", "-"}
 WRAPPERS = {"exec", "command", "builtin", "nohup", "env", "nice", "timeout", "gtimeout", "sudo", "doas",
             "xargs", "parallel", "stdbuf", "caffeinate", "noglob", "nocorrect", "time", "arch", "xcrun",
             "-exec", "-execdir", "-ok", "-okdir"}
-# Words that may open a compound command, and words that close one in command position.
+# Words that may open a compound command, and the openers each closing word can close.
 OPENERS = {"{", "if", "while", "until", "repeat", "select", "for", "foreach", "case", "coproc"}
-CLOSERS = {"}", "fi", "done", "esac", "end"}
+CLOSES = {"}": {"{"}, "fi": {"if"}, "done": {"while", "until", "repeat", "select", "for"},
+          "esac": {"case"}, "end": {"foreach"}}
 
 
 def shell_states(command, arithmetic=True):
@@ -1175,69 +1176,82 @@ def fed_substitution(command, states, starts):
     here-document, redirected descriptor or process substitution can hand it a
     literal written elsewhere in the command. Any input redirection or `>(`
     outside substitution text counts, as does a pipe before the substitution that
-    no list separator at the same grouping level has ended. Every opening word
-    counts, but a closing word only in command position, so errors only lengthen
-    a pipeline.
+    no list separator at the same grouping level has ended. Newlines and comments
+    after `|` continue the pipeline. Every opening word opens a level; `)` closes
+    only the nearest parenthesis level, and a closing word in command position
+    only the nearest level it can end inside that parenthesis. Misreadings
+    therefore only lengthen a pipeline.
     """
     substitutions = {i for i in starts if command[i] == "`" or command[i + 1] == "("}
     if not substitutions:
         return False
     mask = substitution_mask(command, states)
-    frames = [[False, False]]  # [fed by an enclosing pipeline, own pipe not yet ended]
-    word, plain, position, i, n = "", True, True, 0, len(command)
+    frames = [[False, False, ""]]  # [fed by an enclosing pipeline, own pipe not yet ended, opener]
+    word, plain, position, continued, i, n = "", True, True, False, 0, len(command)
+
+    def fed():
+        return frames[-1][0] or frames[-1][1]
+
+    def close(openers):
+        for k in range(len(frames) - 1, 0, -1):
+            if frames[k][2] in openers:
+                del frames[k:]
+                return True
+            if frames[k][2] == "(":
+                return False
+        return False
 
     def finish():
-        nonlocal word, plain, position
+        nonlocal word, plain, position, continued
         if word:
-            if position and plain and word in CLOSERS and len(frames) > 1:
-                frames.pop()
+            continued = False
+            if position and plain and word in CLOSES and close(CLOSES[word]):
                 position = False
             elif word in OPENERS:
-                frames.append([any(frames[-1]), False])
+                frames.append([fed(), False, word])
                 position = True
             else:
                 position = word in RESERVED
         word, plain = "", True
 
     def separate():
-        nonlocal position
+        nonlocal position, continued
         finish()
-        frames[-1][1], position = False, True
+        frames[-1][1], position, continued = False, True, False
 
     while i < n:
         c, state = command[i], states[i]
-        if i in substitutions and any(frames[-1]):
+        if i in substitutions and fed():
             return True
         if state in "HhC":
             finish()
         elif mask[i] or state != "P":
             word += c
             plain = False
-        elif c in " \t":
+        elif c in " \t" or (c == "\n" and continued and not word):
             finish()
         elif c == "<" or command.startswith(">(", i):
             return True
         elif c == ">" or (c == "&" and (command[i - 1:i] in ("<", ">") or command[i + 1:i + 2] == ">")):
             finish()
-            position = False
+            position = continued = False
         elif c == "|" and command[i + 1:i + 2] == "|":
             separate()
             i += 1
         elif c == "|":
             finish()
-            frames[-1][1], position = True, True
+            frames[-1][1], position, continued = True, True, True
             i += command[i + 1:i + 2] == "&"
         elif c in ";&\n":
             separate()
         elif c == "(":
             finish()
-            frames.append([any(frames[-1]), False])
-            position = True
+            frames.append([fed(), False, "("])
+            position, continued = True, False
         elif c == ")":
             finish()
-            if len(frames) > 1:
-                frames.pop()
-            position = False
+            close({"("})
+            position = continued = False
         else:
             word += c
         i += 1

@@ -213,7 +213,9 @@ program (a command's first word, or any word after `env`, `time`, `xargs`,
 modifier) makes the whole command unknowable. So does a `$(...)` or backquote
 substitution that the command could feed through its standard input: one
 after a pipe that no `;`, `&&`, `||`, `&` or newline at the same grouping level
-has ended, or any `<` redirection, here-string, here-document or `>(...)`
+has ended (newlines and comments right after `|` continue the pipeline, and a
+closing word ends only the nearest grouping level it can close, never a
+parenthesis), or any `<` redirection, here-string, here-document or `>(...)`
 outside substitution text. With only
 traced expansions, a literal is still unknowable inside `$(...)`, backquote
 or `${...}` text, in a here-document body or comment, or in a word that also
