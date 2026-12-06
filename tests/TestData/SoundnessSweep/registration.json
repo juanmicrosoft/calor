@@ -13,8 +13,8 @@
   },
   "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
   "freeze": {
-    "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/1946; record the merge SHA after merge",
-    "frozenAtUtc": "2026-12-06T08:09:06Z",
+    "event": "8901e2ae5f6e891f3e66f645d0e72b518e578f33",
+    "frozenAtUtc": "2026-12-06T09:41:01Z",
     "reviewedPr": 1946,
     "recordedFrom": {
       "commit": "09246ed4586eb55a261d195b35faf8cf51944e75",
