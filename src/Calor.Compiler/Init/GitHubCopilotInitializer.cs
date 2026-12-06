@@ -21,6 +21,7 @@ public class GitHubCopilotInitializer : IAiInitializer
     private const string SectionEnd = "<!-- END CalorC SECTION -->";
 
     public string AgentName => "GitHub Copilot";
+    internal bool InlinePrimer { get; init; }
 
     public async Task<InitResult> InitializeAsync(string targetDirectory, bool force)
     {
@@ -32,9 +33,8 @@ public class GitHubCopilotInitializer : IAiInitializer
         {
             // Create or update copilot-instructions.md from template with section-aware handling
             var instructionsPath = Path.Combine(targetDirectory, ".github", "copilot-instructions.md");
-            var template = EmbeddedResourceHelper.ReadTemplate("copilot-instructions.md.template");
             var version = EmbeddedResourceHelper.GetVersion();
-            var calorSection = template.Replace("{{VERSION}}", version);
+            var calorSection = EmbeddedResourceHelper.AgentSection("copilot-instructions.md.template", version, InlinePrimer);
 
             var instructionsResult = await UpdateInstructionsAsync(instructionsPath, calorSection);
             if (instructionsResult == InstructionsUpdateResult.Created)
@@ -119,9 +119,7 @@ public class GitHubCopilotInitializer : IAiInitializer
         if (startIdx >= 0 && endIdx > startIdx)
         {
             // Replace existing section
-            var before = existingContent[..startIdx];
-            var after = existingContent[(endIdx + SectionEnd.Length)..];
-            newContent = before + calorSection + after;
+            newContent = EmbeddedResourceHelper.ReplaceAgentSection(existingContent, startIdx, endIdx + SectionEnd.Length, calorSection);
         }
         else
         {
