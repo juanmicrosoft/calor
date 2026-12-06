@@ -1,0 +1,9 @@
+class Beta {
+    public static int Count(int? value, int kind) {
+        int total = 0;
+        foreach (var c in "blue") total++;
+        System.Console.WriteLine(total);
+        switch (kind) { case 0: return 0; }
+        return total;
+    }
+}

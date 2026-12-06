@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -244,6 +245,34 @@ public class ExemplarCompilesTests
             """));
     }
 
+    [Theory]
+    [InlineData("int[]:xs", "System.Collections.Generic.IEnumerable<int>", "System.Linq.Enumerable.Where(xs, (int:x) => (x > 0))")]
+    [InlineData("System.Collections.Generic.IEnumerable<int>:xs", "int[]", "System.Linq.Enumerable.ToArray(xs)")]
+    [InlineData("int:i, long:l, double:d", "string", "\"${i},${l:D3},${d:F2}\"")]
+    [InlineData("string:a, string:b", "string", "string.Concat(a, b)")]
+    [InlineData("string:a, string:b", "int", "a.IndexOf(b, StringComparison.Ordinal)")]
+    [InlineData("string:a, string:b", "bool", "a.Contains(b)")]
+    [InlineData("string:a, int:n", "string", "a.Substring(n)")]
+    [InlineData("string:a", "string", "a.Trim()")]
+    [InlineData("string:a", "string", "a.TrimStart()")]
+    [InlineData("string:a", "string", "a.TrimEnd()")]
+    public void DocumentedMember_AdmittedInEmptyEffectRow(string parameters, string output, string expression)
+    {
+        var source = $$"""
+            module TeachingEffectProbe
+              using System
+              func Check public ({{parameters}}) → {{output}}
+                !
+                return {{expression}}
+            """;
+        foreach (var strict in new[] { false, true })
+        {
+            var result = Program.Compile(source, "teaching-effects.calr.txt", new CompilationOptions { StrictEffects = strict });
+            Assert.False(result.HasErrors, $"StrictEffects={strict}: {string.Join("\n", result.Diagnostics)}");
+            Assert.DoesNotContain(result.Diagnostics, d => d.Code is "Calor0410" or "Calor0411" or "Calor0419" or "Calor0425");
+        }
+    }
+
     private static string TeachingProgramSource(string id)
     {
         var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
@@ -296,6 +325,36 @@ public class ExemplarCompilesTests
 
     private static DocFile ExemplarDoc() =>
         new(ExemplarCompileChecker.RelativePath, ExemplarContent());
+
+    [Fact]
+    public void EvaluationPrimers_PreserveThePinnedArmAAndMatchTheirChecksums()
+    {
+        var directory = Path.Combine(TeachingRoot(), "bench", "phase0-agent-native",
+            "registrations", "eval-0.30-primers");
+        var armA = File.ReadAllBytes(Path.Combine(directory, "arm-a.md"));
+        // Exact resource bytes from v0.29.0 (d82f3ae95175ecd09581c6922701706be72b0ca9).
+        Assert.Equal("3fc0f52017c6f8c9391fb9cd42e1544b62ccedabf5f7caef6143b95cac15d759",
+            Convert.ToHexStringLower(SHA256.HashData(armA)));
+        var expected = new[] { "arm-a.md", "b-prime.md" }.Select(name =>
+            $"{Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(directory, name))))}  {name}");
+        Assert.Equal(expected, File.ReadAllLines(Path.Combine(directory, "SHA256SUMS")));
+    }
+
+    [Fact]
+    public void EvaluationBPrimePrimer_EveryCompleteProgramCompilesStrictlyToValidCSharp()
+    {
+        var path = Path.Combine(TeachingRoot(), "bench", "phase0-agent-native",
+            "registrations", "eval-0.30-primers", "b-prime.md");
+        var programs = ExemplarCompileChecker.ExtractCompletePrograms(File.ReadAllText(path));
+        Assert.Equal(9, programs.Count);
+        foreach (var program in programs)
+        {
+            Assert.False(program.Suppressed);
+            var result = Program.Compile(program.Source, path, new CompilationOptions { StrictEffects = true });
+            Assert.False(result.HasErrors, $"Primer line {program.FirstContentLine}:\n{string.Join("\n", result.Diagnostics)}");
+            Assert.Empty(ExemplarCompileChecker.RoslynErrors(result.GeneratedCode));
+        }
+    }
 
     [Fact]
     public void EveryCompleteProgram_CompilesToValidCSharp()

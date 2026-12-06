@@ -1,7 +1,7 @@
 # Soundness sweep
 
 `Calor.Soundness.Sweep` is the harness from the 0.24 soundness sweep (#1311, #1419). It
-generates 710 single-function cases from the packet in `tests/TestData/SoundnessSweep/`,
+generates 705 single-function cases from the packet in `tests/TestData/SoundnessSweep/`,
 compiles each one with a compiler loaded by path, and compares the verifier's claim with an
 independent oracle. A **false proof** is a contract the verifier reports as proven while the
 oracle finds an input that violates it.
@@ -21,7 +21,7 @@ dotnet build bench/Calor.Soundness.Sweep/Calor.Soundness.Sweep.csproj -c Release
 scripts/run-soundness-sweep.sh --out /tmp/sweep-$(date +%s)
 ```
 
-The run takes about 5 minutes (1,448 case executions). The script points `HOME`, `CALOR_HOME`
+The run takes about 5 minutes (1,438 case executions). The script points `HOME`, `CALOR_HOME`
 and `DOTNET_CLI_HOME` at a fresh directory under `--out`, so it does not touch your home
 directory. It then runs `scripts/soundness_sweep_gate.py gate`, prints the summary, and exits
 1 on failure. The harness's own `run` exits 0 even with findings, so always read the gate.
@@ -47,6 +47,11 @@ The full report is in `<out>/results/`:
   therefore fails the job even when the harness combines the attempts into `flaky`.
 - **A changed verdict.** A case whose `(class, token)` differs from
   `tests/TestData/SoundnessSweep/expected-verdicts.json`, or a case that did not run.
+
+The packet was ported to 0.30 syntax in #1781 (registration 2.0.0, status `PORTED-NOT-FROZEN`;
+the 1.0.0 packet is archived in `tests/TestData/SoundnessSweep/v1.0.0/`). Its 19 added cases
+carry the expected verdict `pending-freeze`, which matches no run, so the gate fails until #1778
+freezes the 2.0.0 verdicts.
 
 Timeouts count as verdicts. Main has 4 timed-out cases today. A case that newly times out, or
 an expected timeout that now completes, fails the job. The summary marks the changes that

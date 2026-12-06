@@ -6,23 +6,24 @@ The function `SumGrid` in `setup/Grid.calr` contains a nested 3-level
 loop computing the sum of all elements in a 3D virtual grid
 `(x, y, z)` where each dimension is bounded by `size`. Extract the
 innermost two loops (the `y`/`z` planes) into a helper function
-`SumPlane(x: i32, size: i32) → i32` and have `SumGrid` call that
+`SumPlane(int:x, int:size) → int` and have `SumGrid` call that
 helper inside its single remaining outer loop.
 
 The result of `SumGrid(size)` must be unchanged.
 
 ## Acceptance
 
-- A new function `SumPlane` exists with signature
-  `(x: i32, size: i32) → i32`.
-- `SumGrid` contains exactly one `§L{...}` loop.
-- `SumGrid` invokes `§C{SumPlane}` inside its loop body.
+Use `calor://primer` or `calor_help` for current loop syntax.
+`SumPlane` must contain the two nested loops, and `SumGrid` must call
+it from its one remaining loop. The check
+exercises both functions, including an empty grid, and changes the
+helper's returned values to verify they supply the grid total.
 
 ## Why this stresses the ID system
 
 Structural restructure: tests that without structural IDs, the agent
 can still navigate by name and position. The agent must understand
-where a `§L` block ends to extract it.
+where each loop body ends to extract it.
 
 ## Multi-edit qualifier
 

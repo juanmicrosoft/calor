@@ -1,24 +1,22 @@
-# task-03: Change a method from `prv` to `pub` and update 5 call sites
+# task-03: Make a private function public and update 5 call sites
 
 ## Prompt to the agent
 
-The method `ComputeTax` in `setup/TaxCalc.calr` is declared `prv`
-(private). Five call sites across three other files
+The function `ComputeTax` in `setup/TaxCalc.calr` is private.
+Five call sites across three other files
 (`setup/Order.calr`, `setup/Invoice.calr`, `setup/Receipt.calr`)
-incorrectly attempt to call `ComputeTax` and currently rely on a
-workaround (a public wrapper named `ComputeTaxWrapper`).
+currently call a public wrapper named `ComputeTaxWrapper`.
 
-Change `ComputeTax` to `pub` and update all 5 call sites to call
+Make `ComputeTax` public and update all 5 call sites to call
 `ComputeTax` directly. Delete the now-unused `ComputeTaxWrapper`
 function from `TaxCalc.calr`.
 
 ## Acceptance
 
-- `ComputeTax` is declared `pub` in `TaxCalc.calr`.
-- `ComputeTaxWrapper` no longer exists in `TaxCalc.calr`.
-- `Order.calr`, `Invoice.calr`, and `Receipt.calr` each contain at
-  least one `§C{ComputeTax}` and no `§C{ComputeTaxWrapper}`.
-- Total `§C{ComputeTax}` calls across the three callers == 5.
+Use `calor://primer` or `calor_help` for current visibility and calls.
+The check compiles the four files, verifies visibility and wrapper removal,
+and runs all callers. Two tax calls must supply `OrderTotal`, and one each
+must supply `InvoiceLine`, `InvoiceFooter` and `ReceiptTotal`.
 
 ## Why this stresses the ID system
 

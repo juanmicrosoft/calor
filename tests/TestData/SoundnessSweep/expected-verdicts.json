@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "issue": 1589,
-  "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body.",
+  "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
     "commit": "eb0864aba9e32d0bb6ed720770c18d44976b5274",
     "runner": "local macOS arm64 (Apple silicon), .NET 10 SDK"
@@ -2259,26 +2259,6 @@
       "class": "no-claim",
       "token": "Unsupported"
     },
-    "R1-OBL-REFINEMENT-ENTRY-001": {
-      "class": "no-claim",
-      "token": "Failed"
-    },
-    "R1-OBL-REFINEMENT-ENTRY-002": {
-      "class": "no-claim",
-      "token": "Unsupported"
-    },
-    "R1-OBL-REFINEMENT-ENTRY-003": {
-      "class": "validated-proof",
-      "token": "Discharged"
-    },
-    "R1-OBL-REFINEMENT-ENTRY-004": {
-      "class": "no-claim",
-      "token": "Failed"
-    },
-    "R1-OBL-REFINEMENT-ENTRY-005": {
-      "class": "no-claim",
-      "token": "Failed"
-    },
     "R1-OBL-REFINEMENT-ENTRY-006": {
       "class": "no-claim",
       "token": "Failed"
@@ -2290,82 +2270,6 @@
     "R1-OBL-REFINEMENT-ENTRY-008": {
       "class": "validated-proof",
       "token": "Discharged"
-    },
-    "R1-OBL-REFINEMENT-RETURN-001": {
-      "class": "no-claim",
-      "token": "Unsupported"
-    },
-    "R1-OBL-REFINEMENT-RETURN-002": {
-      "class": "no-claim",
-      "token": "Unsupported"
-    },
-    "R1-OBL-REFINEMENT-RETURN-003": {
-      "class": "no-claim",
-      "token": "Unsupported"
-    },
-    "R1-OBL-REFINEMENT-RETURN-004": {
-      "class": "no-claim",
-      "token": "Unsupported"
-    },
-    "R1-OBL-REFINEMENT-RETURN-005": {
-      "class": "no-claim",
-      "token": "Unsupported"
-    },
-    "R1-OBL-SUBTYPE-001": {
-      "class": "harness-invalid",
-      "token": null
-    },
-    "R1-OBL-SUBTYPE-002": {
-      "class": "harness-invalid",
-      "token": null
-    },
-    "R1-OBL-SUBTYPE-003": {
-      "class": "harness-invalid",
-      "token": null
-    },
-    "R1-OBL-SUBTYPE-004": {
-      "class": "harness-invalid",
-      "token": null
-    },
-    "R1-OBL-SUBTYPE-005": {
-      "class": "harness-invalid",
-      "token": null
-    },
-    "R1-OBL-INDEX-BOUNDS-001": {
-      "class": "no-claim",
-      "token": "Failed"
-    },
-    "R1-OBL-INDEX-BOUNDS-002": {
-      "class": "no-claim",
-      "token": "Assumed"
-    },
-    "R1-OBL-INDEX-BOUNDS-003": {
-      "class": "no-claim",
-      "token": "Assumed"
-    },
-    "R1-OBL-INDEX-BOUNDS-004": {
-      "class": "no-claim",
-      "token": "Failed"
-    },
-    "R1-OBL-SELFREF-001": {
-      "class": "no-claim",
-      "token": "Assumed"
-    },
-    "R1-OBL-SELFREF-002": {
-      "class": "validated-proof",
-      "token": "Discharged"
-    },
-    "R1-OBL-SELFREF-003": {
-      "class": "no-claim",
-      "token": "Assumed"
-    },
-    "R1-OBL-SELFREF-004": {
-      "class": "validated-proof",
-      "token": "Discharged"
-    },
-    "R1-OBL-SELFREF-005": {
-      "class": "no-claim",
-      "token": "Unsupported"
     },
     "R1-OBL-UNGATED-FORMS-001": {
       "class": "no-claim",
@@ -2846,6 +2750,82 @@
     "R1-CTRL-RETRO-FIXED-008": {
       "class": "no-claim",
       "token": "Unsupported"
+    },
+    "R1-OBL-SUBTYPE-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-007": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-008": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-009": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-010": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-011": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-012": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-013": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-014": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SUBTYPE-015": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SELFREF-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SELFREF-007": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SELFREF-008": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SELFREF-009": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-SELFREF-010": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-INDEX-BOUNDS-005": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-INDEX-BOUNDS-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-INDEX-BOUNDS-007": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-INDEX-BOUNDS-008": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
     }
   }
 }

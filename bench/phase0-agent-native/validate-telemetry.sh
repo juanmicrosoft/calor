@@ -5,7 +5,7 @@
 # Validates every line of the given telemetry file(s), dispatching on each
 # record's "schema" discriminator (loop plan D4.1/D4.2; latency streams per
 # WS3 D3.2):
-#   loop-telemetry/2            -> loop-telemetry.schema.json
+#   loop-telemetry/2 | /3       -> loop-telemetry.schema.json
 #   mcp-write/1 | mcp-write/2   -> mcp-write.schema.json
 #   watch-rebuild/1             -> watch-rebuild.schema.json
 #
@@ -17,7 +17,7 @@
 # Strategy (no new dependencies assumed):
 #   1. python3 + jsonschema installed  -> full JSON Schema validation
 #   2. python3 only                    -> hand-rolled check: full field
-#      semantics for loop-telemetry/2; generic required/allowed/type/enum
+#      semantics for loop-telemetry/2 and /3; generic required/allowed/type/enum
 #      checks (including const-discriminated if/then/else conditionals)
 #      derived from the schema file for the flat record types
 #   3. no python3                      -> clear failure message, exit 3
@@ -65,8 +65,10 @@ def load(name):
         return json.load(f)
 
 
+loop = load("loop-telemetry.schema.json")
 SCHEMAS = {
-    "loop-telemetry/2": load("loop-telemetry.schema.json"),
+    "loop-telemetry/2": loop,
+    "loop-telemetry/3": loop,
     "mcp-write/1": load("mcp-write.schema.json"),
     "mcp-write/2": load("mcp-write.schema.json"),
     "watch-rebuild/1": load("watch-rebuild.schema.json"),
@@ -94,41 +96,38 @@ except ImportError:
             return False
         return isinstance(v, int) or (isinstance(v, float) and v.is_integer())
 
-    def check_generic(record, schema):
-        """Required/allowed/type/enum checks for flat record schemas
-        (mcp-write, watch-rebuild) derived from the schema document,
-        including const-discriminated if/then/else conditionals."""
+    def check_generic(record, schema, extra=None):
+        """Check scalar properties, including version-specific requirements."""
         errs = []
-        allowed = set(schema["properties"].keys())
+        properties = dict(schema["properties"])
         required = list(schema["required"])
-        forbidden = set()
-
-        # if/then/else limited to the shape our schemas use: `if` matching
-        # a const on one property; `then` adding required fields; `else`
-        # forbidding fields via `"field": false`.
+        rules = [extra] if extra else []
         cond = schema.get("if")
         if cond:
             matches = all(
-                record.get(k) == spec.get("const")
+                k in record and record[k] == spec["const"]
                 for k, spec in cond.get("properties", {}).items())
-            branch = schema.get("then") if matches else schema.get("else")
-            if branch:
-                required += branch.get("required", [])
-                forbidden |= {k for k, spec in branch.get("properties", {}).items()
-                              if spec is False}
+            rules.append(schema.get("then" if matches else "else", {}))
+        for rule in rules:
+            required += rule.get("required", [])
+            for k, restriction in rule.get("properties", {}).items():
+                if properties[k] is False or restriction is False:
+                    properties[k] = False
+                else:
+                    properties[k] = {**properties[k], **restriction}
 
         for k in required:
             if k not in record:
                 errs.append(f"missing required field: {k}")
         for k in record:
-            if k not in allowed:
+            if k not in properties:
                 errs.append(f"unexpected field (additionalProperties=false): {k}")
-            elif k in forbidden:
+            elif properties[k] is False:
                 errs.append(f"field not allowed for this schema version: {k}")
         if errs:
             return errs
         for k, v in record.items():
-            spec = schema["properties"][k]
+            spec = properties[k]
             if "const" in spec and v != spec["const"]:
                 errs.append(f"{k} must be {spec['const']!r}, got {v!r}")
             if "enum" in spec and v not in spec["enum"]:
@@ -147,18 +146,23 @@ except ImportError:
                     continue
             if isinstance(v, str) and "minLength" in spec and len(v) < spec["minLength"]:
                 errs.append(f"{k} shorter than minLength {spec['minLength']}")
+            if isinstance(v, str) and "pattern" in spec and not re.search(spec["pattern"], v):
+                errs.append(f"{k} does not match {spec['pattern']}: {v!r}")
             if _is_integer(v) and "minimum" in spec and v < spec["minimum"]:
                 errs.append(f"{k} below minimum {spec['minimum']}")
         return errs
 
     def check_loop_telemetry(record, schema):  # noqa: C901 - deliberately exhaustive
         errs = []
-        for k in schema["required"]:
+        version = schema["then" if record["schema"] == "loop-telemetry/3" else "else"]
+        for k in schema["required"] + version.get("required", []):
             if k not in record:
                 errs.append(f"missing required field: {k}")
         for k in record:
             if k not in set(schema["properties"].keys()):
                 errs.append(f"unexpected field (additionalProperties=false): {k}")
+            elif version.get("properties", {}).get(k) is False:
+                errs.append(f"field not allowed for this schema version: {k}")
         if errs:
             return errs
         for k in ("ts", "pair", "arm", "src_tree_hash"):
@@ -186,24 +190,24 @@ except ImportError:
         ids = record.get("edit_target_ids", [])
         if not isinstance(ids, list) or any(not isinstance(i, str) or not i for i in ids):
             errs.append("edit_target_ids must be an array of non-empty strings")
-        diags = record.get("diagnostics", [])
-        if not isinstance(diags, list):
-            errs.append("diagnostics must be an array")
-        else:
-            if len(diags) > 50:
-                errs.append("diagnostics exceeds maxItems 50")
-            for d in diags:
-                if (not isinstance(d, dict) or "code" not in d
-                        or not isinstance(d["code"], str)
-                        or set(d) - {"code", "declarationId"}):
-                    errs.append(f"bad diagnostics entry: {d!r}")
-                    continue
-                if not re.fullmatch(r"Calor[0-9]{4}", d["code"]):
-                    errs.append(f"diagnostic code does not match ^Calor[0-9]{{4}}$: {d['code']!r}")
-                if "declarationId" in d and (not isinstance(d["declarationId"], str) or not d["declarationId"]):
-                    errs.append("diagnostic declarationId must be a non-empty string")
-        if "diagnostics_truncated" in record and not isinstance(record["diagnostics_truncated"], bool):
-            errs.append("diagnostics_truncated must be a boolean")
+        for field in ("diagnostics", "build_diagnostics"):
+            if field not in record:
+                continue
+            entries = record[field]
+            spec = schema["properties"][field]
+            if not isinstance(entries, list):
+                errs.append(f"{field} must be an array")
+                continue
+            if len(entries) > spec["maxItems"]:
+                errs.append(f"{field} exceeds maxItems {spec['maxItems']}")
+            extra = version["properties"].get(field, {}).get("items")
+            for index, entry in enumerate(entries):
+                problems = (check_generic(entry, spec["items"], extra) if isinstance(entry, dict)
+                            else ["entry must be an object"])
+                errs.extend(f"{field}[{index}]: {problem}" for problem in problems)
+        for field in ("diagnostics_truncated", "build_diagnostics_truncated"):
+            if field in record and not isinstance(record[field], bool):
+                errs.append(f"{field} must be a boolean")
         ev = record.get("envelope_valid")
         if ev is not None and not isinstance(ev, bool):
             errs.append("envelope_valid must be a boolean or null")
@@ -220,7 +224,7 @@ except ImportError:
 
     def check(record, discriminator):
         schema = SCHEMAS[discriminator]
-        if discriminator == "loop-telemetry/2":
+        if schema is loop:
             return check_loop_telemetry(record, schema)
         return check_generic(record, schema)
 

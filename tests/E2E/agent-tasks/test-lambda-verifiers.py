@@ -49,7 +49,7 @@ REJECTIONS = {
     "wrong-lambda-type": ("Calor compilation failed:", "Ambiguous native/bound/emitted lambda symbol"),
     "single-block-statement": ("Required native bound/called supplying lambda missing",),
     "expression-not-block": ("Required native bound/called supplying lambda missing",),
-    "false-precondition": ("Precondition failed",),
+    "false-precondition": ("Violation of inline refinement for parameter 'x'",),
     "false-postcondition": ("Postcondition failed",),
     "delegate-class-decoy": ("Expected exactly one native MathOperation delegate.",),
     "wrong-delegate-type": ("Wrong native MathOperation delegate signature.",),
@@ -64,7 +64,6 @@ REJECTIONS = {
     "duplicate-subscription": ("Wrong actual event subscriber state/order/duplicates/replacement",),
     "replacement-not-add": ("Wrong actual event subscriber state/order/duplicates/replacement",),
     "immediate-callback": ("Event Subscribe immediately invoked a handler.",),
-    "historical-ids": ("Source IDs are removed",),
 }
 
 
@@ -73,59 +72,31 @@ def source(profile):
     filename = "Calculator.calr" if profile in ("lam001", "lam002") else "Domain.calr"
     base = (HERE / "fixtures" / fixture / filename).read_text(encoding="utf-8").rstrip() + "\n"
     if profile in ("lam001", "lam002"):
-        text = f"  §F{{{TASKS[profile][1]}:pub}} (i32:x) -> i32\n"
-        text += "    §B{double:Func<i32,i32>} §LAM{n:i32}"
+        text = f"  func {TASKS[profile][1]} (int:x) → int\n    !\n"
+        text += "    let Func<int,int>:double = (int:n) =>"
         if profile == "lam001":
-            text += " (* n 2)\n"
+            text += " n * 2\n"
         else:
-            text += "\n      §IF (> n 0)\n        §R (* n 2)\n      §R 0\n    §/LAM\n"
-        return base + text + "    §R §C{double} §A x §/C\n"
+            text += "\n      if n > 0\n        return n * 2\n      return 0\n"
+        return base + text + "    return double(x)\n"
     if profile == "lam003":
-        return base + "  §DEL{MathOperation}\n    §I{i32:a}\n    §I{i32:b}\n    §O{i32}\n"
-    return (base + "  §CL{EventPublisher:pub}\n    §EVT{OnDataReceived:pub:EventHandler}\n"
-            "    §MT{Subscribe:pub} (EventHandler:handler) -> void\n"
-            "      §E{mut}\n"
-            "      §SUB OnDataReceived handler\n")
-
-
-def historical(text):
-    if text is None:
-        return None
-    lines = []
-    lambda_id = None
-    delegate_id = None
-    for index, line in enumerate(text.splitlines()):
-        stripped = line.lstrip()
-        if stripped.startswith(("§M{", "§F{", "§CL{", "§MT{", "§DEL{", "§EVT{", "§LAM{")):
-            line = line.replace("{", f"{{ld{index}:", 1)
-        elif "§LAM{" in line:
-            line = line.replace("§LAM{", f"§LAM{{lambda{index}:", 1)
-        if "§LAM{" in line:
-            lambda_id = line.split("§LAM{", 1)[1].split(":", 1)[0]
-        if stripped.startswith("§/LAM"):
-            line = line.replace("§/LAM", f"§/LAM{{{lambda_id}}}", 1)
-        if stripped.startswith("§DEL{"):
-            delegate_id = f"ld{index}"
-        if stripped.startswith("§IF "):
-            line = line.replace("§IF ", f"§IF{{if{index}}} ", 1)
-        lines.append(line)
-        if "§DEL{" in text and stripped.startswith("§O{"):
-            lines.append(f"  §/DEL{{{delegate_id}}}")
-    return "\n".join(lines) + "\n"
+        return base + "  delegate MathOperation (int:a, int:b) → int\n    ! unknown\n"
+    return (base + "  class EventPublisher\n    event EventHandler:OnDataReceived\n"
+            "    func Subscribe (EventHandler:handler ! unknown) → void\n"
+            "      ! mut\n"
+            "      set OnDataReceived OnDataReceived + handler\n")
 
 
 def event_construction_source(kind, marker):
     text = source("lam004")
-    probe = ("  §F{ConstructionProbe:pub} () -> i32\n    §E{fs:w}\n"
-             f"    §C{{System.IO.File.AppendAllText}} §A {json.dumps(str(marker))} §A \"constructed\\n\" §/C\n"
-             "    §R 1\n")
-    call = "§C{Domain.DomainModule.ConstructionProbe} §/C"
+    probe = ("  func ConstructionProbe () → int\n    ! fs:w\n"
+             f"    System.IO.File.AppendAllText({json.dumps(str(marker))}, \"constructed\\n\")\n"
+             "    return 1\n")
     if kind == "property":
-        text = text.replace("    §EVT", f"    §PROP{{Probe:i32:pub:get,set}} = {call}\n    §EVT")
+        text = text.replace("    event", "    property int:Probe = ConstructionProbe()\n      get\n      set\n    event")
     elif kind == "base":
-        text = text.replace("§CL{EventPublisher:pub}", "§CL{EventPublisher:pub}\n    §EXT{ConstructionBase}")
-        text += ("  §CL{ConstructionBase:pub}\n    §CTOR{pub} ()\n"
-                 "      §B{probe:i32} " + call + "\n")
+        text = text.replace("  class EventPublisher\n", "  class EventPublisher\n    extends ConstructionBase\n")
+        text += "  class ConstructionBase\n    ctor ()\n      ! fs:w\n      let int:probe = ConstructionProbe()\n"
     else:
         raise ValueError(kind)
     return text + probe
@@ -133,69 +104,72 @@ def event_construction_source(kind, marker):
 
 def event_custom_accessors_source():
     return source("lam004").replace(
-        "    §EVT{OnDataReceived:pub:EventHandler}\n",
-        "    §FLD{?EventHandler:handlers:priv}\n"
-        "    §EVT{OnDataReceived:pub:EventHandler}\n"
-        "    §EADD\n      §SUB handlers value\n"
-        "    §EREM\n      §UNSUB handlers value\n")
+        "    event EventHandler:OnDataReceived\n",
+        "    field EventHandler?:handlers private\n    event EventHandler:OnDataReceived\n"
+        "      add\n        set handlers handlers + value\n      remove\n        set handlers handlers - value\n"
+    ).replace("set OnDataReceived OnDataReceived + handler", "set handlers handlers + handler")
 
 
 def controls(profile):
     text = source(profile)
     name = TASKS[profile][1]
     yield "original-fixture", text, True
-    yield "scalar-aliases", text.replace("i32", "int"), True
+    aliases = (text.replace("→ void", "→ System.Int32") + "      return 0\n"
+               if profile == "lam004" else re.sub(r"\bint\b", "System.Int32", text))
+    yield "scalar-aliases", aliases, True
     if profile in ("lam001", "lam002"):
-        yield "qualified-func", text.replace("Func<i32,i32>", "System.Func<i32,i32>"), True
-        yield "bound-answer", text.replace("    §R §C{double}", "    §B{answer:i32} §C{double}") + "    §R answer\n", True
-        yield "captured-factor", text.replace("    §B{double", "    §B{factor:i32} 2\n    §B{double").replace("(* n 2)", "(* n factor)"), True
-        yield "static-lambda", text.replace("§LAM{n:i32}", "§LAM{static:n:i32}"), True
-        yield "optional-contracts", text.replace("    §B{double", "    §Q true\n    §S true\n    §B{double"), True
-        yield "exact-postcondition", text.replace("    §B{double", "    §S (== result " +
-            ("(* x 2)" if profile == "lam001" else "(? (> x 0) (* x 2) 0)") + ")\n    §B{double"), True
-        yield "implicit-lambda-parameter", text.replace("§LAM{n:i32}", "§LAM{n}"), True
+        doubled = "x * 2" if profile == "lam001" else "x > 0 ? x * 2 : 0"
+        block = "      if n > 0\n        return n * 2\n      return 0"
+        yield "qualified-func", text.replace("Func<int,int>", "System.Func<int,int>"), True
+        yield "bound-answer", text.replace("    return double(x)", "    let int:answer = double(x)") + "    return answer\n", True
+        yield "captured-factor", text.replace("    let Func", "    let int:factor = 2\n    let Func").replace("n * 2", "n * factor"), True
+        yield "static-lambda", text.replace("(int:n) =>", "static (int:n) =>"), True
+        yield "optional-contracts", text.replace("(int:x) → int\n    !\n", "(int:x | (true)) → int\n    !\n    => true\n"), True
+        yield "exact-postcondition", text.replace("(int:x) → int\n    !\n", f"(int:x) → int\n    !\n    => result == ({doubled})\n"), True
+        yield "implicit-lambda-parameter", text.replace("(int:n) =>", "(n) =>"), True
         if profile == "lam002":
             yield "conditional-block-binding", text.replace(
-                "      §IF (> n 0)\n        §R (* n 2)\n      §R 0",
-                "      §B{answer:i32} (? (> n 0) (* n 2) 0)\n      §R answer"), True
-        yield "private-function", text.replace(f"{name}:pub", f"{name}:priv"), False
-        yield "wrong-function-type", text.replace("(i32:x)", "(i64:x)").replace("§A x", "§A (cast i32 x)"), False
-        yield "wrong-function-parameter", text.replace("(i32:x)", "(i32:y)").replace("§A x", "§A y"), False
-        yield "wrong-output", text.replace("(* n 2)", "(* n 1)"), False
-        prefix = text[:text.index(f"  §F{{{name}")]
-        yield "no-lambda", prefix + f"  §F{{{name}:pub}} (i32:x) -> i32\n    §R " + ("(* x 2)\n" if profile == "lam001" else "(? (> x 0) (* x 2) 0)\n"), False
-        yield "unused-lambda", text.replace("§R §C{double} §A x §/C", "§R " + ("(* x 2)" if profile == "lam001" else "(? (> x 0) (* x 2) 0)")), False
-        yield "wrong-argument", text.replace("§A x", "§A 0").replace("    §R §C{double}", "    §B{ignored:i32} §C{double}") + ("    §R (* x 2)\n" if profile == "lam001" else "    §R (? (> x 0) (* x 2) 0)\n"), False
-        yield "capture-not-argument", text.replace("(* n 2)", "(* x 2)").replace("(> n 0)", "(> x 0)"), False
-        yield "wrong-lambda-type", text.replace("Func<i32,i32>", "Func<i64,i32>").replace("n:i32", "n:i64").replace("(* n 2)", "(cast i32 (* n 2))"), False
-        yield "false-precondition", text.replace("    §B{double", "    §Q false\n    §B{double"), False
-        yield "false-postcondition", text.replace("    §B{double", "    §S false\n    §B{double"), False
+                block, "      let int:answer = n > 0 ? n * 2 : 0\n      return answer"), True
+        yield "private-function", text.replace(f"func {name} (int:x) → int\n    !\n", f"func {name} private (int:x) → int\n"), False
+        yield "wrong-function-type", text.replace("(int:x)", "(long:x)").replace("double(x)", "double((int)x)"), False
+        yield "wrong-function-parameter", text.replace("(int:x)", "(int:y)").replace("double(x)", "double(y)"), False
+        yield "wrong-output", text.replace("n * 2", "n * 1"), False
+        prefix = text[:text.index(f"  func {name}")]
+        yield "no-lambda", prefix + f"  func {name} (int:x) → int\n    !\n    return {doubled}\n", False
+        yield "unused-lambda", text.replace("return double(x)", f"return {doubled}"), False
+        yield "wrong-argument", text.replace("double(x)", "double(0)").replace("    return double", "    let int:ignored = double") + f"    return {doubled}\n", False
+        yield "capture-not-argument", text.replace("n * 2", "x * 2").replace("n > 0", "x > 0"), False
+        yield "wrong-lambda-type", text.replace("Func<int,int>", "Func<long,int>").replace("(int:n)", "(long:n)").replace(
+            " n * 2", " (int)(n * 2)"), False
+        yield "false-precondition", text.replace("(int:x) → int\n    !\n", "(int:x | (false)) → int\n    !\n"), False
+        yield "false-postcondition", text.replace("(int:x) → int\n    !\n", "(int:x) → int\n    !\n    => false\n"), False
         if profile == "lam002":
-            yield "single-block-statement", text.replace("      §IF (> n 0)\n        §R (* n 2)\n      §R 0", "      §R (? (> n 0) (* n 2) 0)"), False
-            yield "expression-not-block", text.replace("§LAM{n:i32}\n      §IF (> n 0)\n        §R (* n 2)\n      §R 0\n    §/LAM", "§LAM{n:i32} (? (> n 0) (* n 2) 0)"), False
+            yield "single-block-statement", text.replace(block, "      return n > 0 ? n * 2 : 0"), False
+            yield "expression-not-block", text.replace("(int:n) =>\n" + block, "(int:n) => n > 0 ? n * 2 : 0"), False
     elif profile == "lam003":
-        yield "wrong-delegate-type", text.replace("§I{i32:a}", "§I{i64:a}"), False
-        yield "wrong-delegate-parameter", text.replace("§I{i32:a}", "§I{i32:x}"), False
-        yield "wrong-delegate-arity", text.replace("    §I{i32:b}\n", ""), False
-        yield "delegate-class-decoy", text[:text.index("  §DEL")] + "  §CL{MathOperation:pub}\n", False
+        yield "wrong-delegate-type", text.replace("(int:a", "(long:a"), False
+        yield "wrong-delegate-parameter", text.replace("(int:a", "(int:x"), False
+        yield "wrong-delegate-arity", text.replace("(int:a, int:b)", "(int:a)"), False
+        yield "delegate-class-decoy", text[:text.index("  delegate")] + "  class MathOperation\n", False
     else:
+        subscription = "      set OnDataReceived OnDataReceived + handler\n"
         yield "qualified-eventhandler", text.replace("EventHandler", "System.EventHandler"), True
-        yield "nullable-eventhandler", text.replace(":EventHandler}", ":?EventHandler}").replace("(EventHandler:handler)", "(?EventHandler:handler)"), True
+        yield "nullable-eventhandler", text.replace("EventHandler:", "EventHandler?:"), True
         yield "different-parameter-name", text.replace("handler", "listener"), True
-        yield "extra-return-value", text.replace("-> void", "-> i32") + "      §R 0\n", True
-        yield "private-class", text.replace("EventPublisher:pub", "EventPublisher:int"), False
-        yield "private-event", text.replace("OnDataReceived:pub", "OnDataReceived:priv"), False
-        yield "private-subscribe", text.replace("Subscribe:pub", "Subscribe:priv"), False
+        yield "extra-return-value", text.replace("→ void", "→ int") + "      return 0\n", True
+        yield "private-class", text.replace("class EventPublisher", "class EventPublisher internal"), False
+        yield "private-event", text.replace("OnDataReceived\n", "OnDataReceived private\n", 1), False
+        yield "private-subscribe", text.replace("func Subscribe (", "func Subscribe private (").replace("      ! mut\n", ""), False
         yield "wrong-event-type", text.replace("EventHandler", "EventHandler<EventArgs>"), False
-        yield "wrong-handler-type", text.replace("(EventHandler:handler)", "(EventHandler<EventArgs>:handler)").replace("      §SUB OnDataReceived handler", ""), False
-        yield "ignored-handler", text.replace("      §SUB OnDataReceived handler", ""), False
-        yield "duplicate-subscription", text + "      §SUB OnDataReceived handler\n", False
-        yield "replacement-not-add", text.replace("§SUB OnDataReceived handler", "§ASSIGN OnDataReceived handler"), False
-        yield "immediate-callback", text + "      §C{handler.Invoke} §A this §A EventArgs.Empty §/C\n", False
+        yield "wrong-handler-type", text.replace("(EventHandler:handler", "(EventHandler<EventArgs>:handler").replace(subscription, ""), False
+        yield "ignored-handler", text.replace(subscription, ""), False
+        yield "duplicate-subscription", text + subscription, False
+        yield "replacement-not-add", text.replace(subscription, "      set OnDataReceived handler\n"), False
+        yield "immediate-callback", text.replace("      ! mut\n", "      ! unknown\n") + "      handler.Invoke(this, EventArgs.Empty)\n", False
     yield "missing", None, False
     yield "invalid-source", "invalid", False
     yield "wrong-name", text.replace(name, "WrongTarget"), False
-    yield "raw-interop", text + "  §CSHARP{public class Decoy { }}§/CSHARP\n", False
+    yield "raw-interop", text + SHARED.converted_decoy(), False
 
 
 def expected_lines(profile, text, root, configuration):
@@ -214,7 +188,7 @@ def expected_lines(profile, text, root, configuration):
     return [identity, verdict]
 
 
-def execute(profile, text, expected, root=ROOT, deadline=None, environment=None, category=None):
+def execute(profile, text, expected, root=ROOT, deadline=None, environment=None, category=None, *, rejections=REJECTIONS):
     with tempfile.TemporaryDirectory(prefix="calor-lambda-control-") as temporary:
         workspace = Path(temporary)
         fixture = "basic-calor-project" if profile in ("lam001", "lam002") else "oop-project"
@@ -239,7 +213,7 @@ def execute(profile, text, expected, root=ROOT, deadline=None, environment=None,
             output = SHARED.control_failure(error)
             if re.search(r"\bfatal\b|\babnormal\b|\bsolver\b|process (?:error|failure|died)|success-shaped", output, re.IGNORECASE):
                 raise
-            if category not in REJECTIONS or not any(marker in output for marker in REJECTIONS[category]):
+            if category not in rejections or not any(marker in output for marker in rejections[category]):
                 raise RuntimeError(f"Unknown/unmodeled {profile}/{category} rejection:\n{output}") from error
             EXECUTED["rejected"] += 1
             return output
@@ -252,71 +226,72 @@ def execute(profile, text, expected, root=ROOT, deadline=None, environment=None,
         return output
 
 
-def run_compatibility(old, current, deadline):
-    before = dict(EXECUTED)
-    representatives = [(profile, "original-fixture", source(profile), True) for profile in TASKS]
-    # Compound positive sources exercise interacting forms in one real launch;
-    # the current matrix still isolates every form separately.
-    combined = source("lam001").replace("i32", "int").replace("Func<int,int>", "System.Func<int,int>")
-    combined = combined.replace("    §B{double", "    §Q true\n    §S true\n    §S (== result (* x 2))\n    §B{factor:int} 2\n    §B{double")
-    combined = combined.replace("(* n 2)", "(* n factor)")
-    combined = combined.replace("    §R §C{double}", "    §B{answer:int} §C{double}") + "    §R answer\n"
-    representatives.append(("lam001", "combined-capture-alias-result-contracts", combined, True))
-    representatives.append(("lam002", "combined-static-implicit",
-                            source("lam002").replace("§LAM{n:i32}", "§LAM{static:n}"), True))
-    representatives.append(("lam002", "conditional-block-binding", next(
-        text for category, text, expected in controls("lam002")
-        if category == "conditional-block-binding" and expected), True))
-    combined_event = source("lam004").replace("EventHandler", "System.EventHandler")
-    combined_event = combined_event.replace(":System.EventHandler}", ":?System.EventHandler}")
-    combined_event = combined_event.replace("(System.EventHandler:handler)", "(?System.EventHandler:listener)")
-    combined_event = combined_event.replace("OnDataReceived handler", "OnDataReceived listener")
-    combined_event = combined_event.replace("-> void", "-> i32") + "      §R 0\n"
-    representatives.append(("lam004", "combined-nullable-qualified-renamed-return", combined_event, True))
-    coverage = {
-        "original-fixture": {"original-fixture"},
-        "combined-capture-alias-result-contracts": {"scalar-aliases", "qualified-func", "bound-answer",
-            "captured-factor", "optional-contracts", "exact-postcondition"},
-        "combined-static-implicit": {"static-lambda", "implicit-lambda-parameter"},
-        "conditional-block-binding": {"conditional-block-binding"},
-        "combined-nullable-qualified-renamed-return": {"qualified-eventhandler", "nullable-eventhandler",
-            "different-parameter-name", "extra-return-value"},
-    }
-    covered = set().union(*(coverage[category] for _, category, _, _ in representatives))
-    positive_forms = {category for profile in TASKS for category, _, expected in controls(profile) if expected}
-    if covered != positive_forms or len(representatives) != 8:
-        raise AssertionError("Incomplete representative native positive forms.")
-    represented = set()
+def representatives(make_source, generate, combined):
+    rows = [(p, "original-fixture", make_source(p), True) for p in TASKS]
+    captured, implicit, event = combined
+    rows += [("lam001", "combined-capture-alias-result-contracts", captured, True),
+             ("lam002", "combined-static-implicit", implicit, True),
+             ("lam002", "conditional-block-binding", next(t for k, t, ok in generate("lam002")
+                                                          if k == "conditional-block-binding" and ok), True),
+             ("lam004", "combined-nullable-qualified-renamed-return", event, True)]
+    positives = {"original-fixture", "scalar-aliases", "qualified-func", "bound-answer", "captured-factor",
+                 "optional-contracts", "exact-postcondition", "static-lambda", "implicit-lambda-parameter",
+                 "conditional-block-binding", "qualified-eventhandler", "nullable-eventhandler",
+                 "different-parameter-name", "extra-return-value"}
+    seen, seen_positive = set(), set()
     for profile in TASKS:
-        for category, text, expected in controls(profile):
-            if not expected and category not in represented:
-                representatives.append((profile, category, text, expected))
-            if not expected:
-                represented.add(category)
-    if represented != set(REJECTIONS) - {"historical-ids"}:
-        raise AssertionError("Incomplete representative native lambda/delegate/event categories.")
-    for label, root in (("v0.29", old), ("current", current)):
-        arm_before = dict(EXECUTED)
-        for profile, category, text, expected in representatives:
-            try:
-                execute(profile, historical(text) if label == "v0.29" else text,
-                        expected, root, deadline, category=category)
-            except Exception as error:
-                raise RuntimeError(f"{label}/{profile}/{category}: {error}\n"
-                    f"Completed actual counters before refusal: {EXECUTED}.") from error
-        print(f"{label}: all original lambda/delegate/event positive/adversarial categories executed "
-              f"({EXECUTED['accepted'] - arm_before['accepted']} accepted, "
-              f"{EXECUTED['rejected'] - arm_before['rejected']} rejected).", flush=True)
-    execute("lam003", historical(source("lam003")), False, current, deadline, category="historical-ids")
-    accepts = 2 * sum(expected for _, _, _, expected in representatives)
-    rejects = 2 * sum(not expected for _, _, _, expected in representatives) + 1
-    if EXECUTED != {"accepted": before["accepted"] + accepts, "rejected": before["rejected"] + rejects}:
+        for key, text, ok in generate(profile):
+            if ok:
+                seen_positive.add(key)
+            elif key not in seen:
+                rows.append((profile, key, text, False))
+                seen.add(key)
+    if seen_positive != positives or seen != set(REJECTIONS) or len(rows) != 38:
+        raise AssertionError("Incomplete lambda/delegate/event replay categories.")
+    return rows
+
+
+def run_compatibility(old, current, deadline, archived, archived_final, archived_rejections):
+    captured = source("lam001").replace("(int:x)", "(System.Int32:x | (true))").replace("→ int", "→ System.Int32")
+    captured = captured.replace("    let Func<int,int>", "    => true\n    => result == x * 2\n"
+                                "    let System.Int32:factor = 2\n    let System.Func<System.Int32,System.Int32>")
+    captured = captured.replace("(int:n)", "(System.Int32:n)").replace("n * 2", "n * factor")
+    captured = captured.replace("    return double(x)", "    let System.Int32:answer = double(x)\n    return answer")
+    implicit = source("lam002").replace("(int:n) =>", "static (n) =>")
+    event = source("lam004").replace("EventHandler:", "System.EventHandler?:").replace("handler", "listener")
+    event = event.replace("→ void", "→ System.Int32") + "      return 0\n"
+    native = representatives(source, controls, (captured, implicit, event))
+    if [(p, k, ok) for p, k, _, ok in archived] != [(p, k, ok) for p, k, _, ok in native]:
+        raise AssertionError("Lambda replay selector, order or verdict changed.")
+    before = dict(EXECUTED)
+    for label, root, entries, reasons in (("v0.29", old, archived, archived_rejections),
+                                           ("current", current, native, REJECTIONS)):
+        for profile, key, text, ok in entries:
+            execute(profile, text, ok, root, deadline, category=key, rejections=reasons)
+            print(f"{label} {profile} {key}: {'passed' if ok else 'rejected'}", flush=True)
+    execute("lam003", archived_final, False, current, deadline, category="retired",
+            rejections={"retired": ("Calor0006 Legacy section marker",)})
+    if EXECUTED != {"accepted": before["accepted"] + 16, "rejected": before["rejected"] + 61}:
         raise AssertionError("Incomplete actual old/current lambda matrix.")
-    print(f"Compatibility passed: {accepts + rejects} actual old/current lambda/delegate/event entrypoints "
-          f"({accepts} accepted, {rejects} rejected).")
+    print("Compatibility passed: 77 actual old/current lambda/delegate/event entrypoints (16 accepted, 61 rejected).")
 
 
 class LambdaVerifierTests(unittest.TestCase):
+    def test_selected_qualified_scalar_arithmetic(self):
+        text = source("lam001")
+        start = text.index("  func ApplyDouble")
+        text = text[:start] + re.sub(r"\bint\b", "System.Int32", text[start:])
+        with tempfile.TemporaryDirectory(prefix="calor-qualified-lambda-") as directory:
+            work = Path(directory)
+            (work / "Calculator.calr").write_text(text, encoding="utf-8")
+            env = dict(os.environ, CALOR_COMPILER_ROOT=str(ROOT))
+            env.pop("CALOR_LOGIC_TIMEOUT_SECONDS", None)
+            output = PROCESS.run(["bash", str(HERE / "tasks/lambdas-delegates" / TASKS["lam001"][0] / "verify.sh"),
+                                  str(work)], HERE, time.monotonic() + 120, env)
+            SHARED.assert_selected_compiler(output, env)
+            self.assertEqual(output.splitlines(), expected_lines("lam001", text, ROOT,
+                             env.get("CALOR_COMPILER_CONFIGURATION", "Debug")))
+
     def test_event_construction_scope(self):
         before = dict(EXECUTED)
         accounted = {"accepted": 0, "refused": 0}
@@ -329,8 +304,8 @@ class LambdaVerifierTests(unittest.TestCase):
             positives = [
                 source("lam004"),
                 event_custom_accessors_source(),
-                source("lam004").replace("    §EVT", "    §PROP{Probe:i32:pub:get,set}\n    §EVT"),
-                source("lam004").replace("§CL{EventPublisher:pub}", "§CL{EventPublisher:pub}\n    §EXT{System.Object}"),
+                source("lam004").replace("    event", "    property int:Probe\n      get\n      set\n    event"),
+                source("lam004").replace("  class EventPublisher\n", "  class EventPublisher\n    extends System.Object\n"),
             ]
             for text in positives:
                 (workspace / "Domain.calr").write_text(text, encoding="utf-8")
@@ -354,18 +329,19 @@ class LambdaVerifierTests(unittest.TestCase):
         self.assertEqual(EXECUTED, before)
         print("Event construction scope: 4 actual positives, 2 prerequisite refusals with no owned IO; separate counters.")
 
-    def test_current_native_qualified_scalar_blocker(self):
-        text = source("lam001")
-        boundary = text.index("  §F{ApplyDouble:")
-        text = text[:boundary] + text[boundary:].replace("i32", "System.Int32")
-        before = dict(EXECUTED)
-        with self.assertRaises(RuntimeError) as refusal:
-            execute("lam001", text, True)
-        output = SHARED.failure_structure(refusal.exception)
-        self.assertIn("Calor compilation failed:", output)
-        self.assertIn("Calor0202 Arithmetic operators require numeric operands, got System.Int32 and i32", output)
-        self.assertEqual(EXECUTED, before)
-        print("Separate actual Program.Compile limitation: qualified System.Int32 lambda arithmetic rejects with Calor0202; not finite negative credit.")
+    def test_custom_event_uses_accessor_storage_and_supplied_handler(self):
+        source_text = event_custom_accessors_source()
+        statement = "set handlers handlers + handler\n"
+        self.assertEqual(source_text.count(statement), 1)
+        alternate_field = source_text.replace("    event EventHandler:OnDataReceived",
+                                              "    field EventHandler?:other private\n    event EventHandler:OnDataReceived")
+        for label, candidate in (
+            ("wrong-storage", alternate_field.replace(statement, "set other other + handler\n")),
+            ("wrong-handler", source_text.replace(statement, "set handlers handlers + handlers\n")),
+        ):
+            with self.subTest(label=label):
+                execute("lam004", candidate, False, category=label,
+                        rejections={label: REJECTIONS["ignored-handler"]})
 
     def test_preserved_profiles(self):
         preserved = load("lambda_preserved_effects", HERE / "test-effects-verifiers.py")

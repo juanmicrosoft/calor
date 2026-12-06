@@ -4,7 +4,7 @@ name: Soundness sweep
 # packet tests/TestData/SoundnessSweep/) against main on a schedule.
 #
 # Schedule: daily. On macos-15 the job takes about 10 minutes (the sweep itself is ~5 minutes,
-# 1,448 case executions), and macOS runner minutes are free for this public repository. Main takes
+# 1,438 case executions), and macOS runner minutes are free for this public repository. Main takes
 # several merges a day, so a daily run keeps a new false proof to at most one day of merges to
 # bisect; a weekly run would leave a week of them.
 #

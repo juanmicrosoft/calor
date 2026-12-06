@@ -64,6 +64,275 @@ compile multisets are frozen in `pairs/ppw-seeded-compiles.json` (regenerate wit
 
 Extends `tests/E2E/agent-tasks/run-agent-tests.sh` (live-agent harness, majority voting). Additions needed (tracked below): pair-manifest support, two-arm dispatch, held-out test execution via the calor-arm template, transcript capture for the `.g.cs` dead-end metric, per-epoch pins.
 
+### SDK selection for `run-pair.sh` and `run-epoch.sh`
+
+Launch from inside the harness checkout. Final scoring uses the SDK selected by
+`dotnet --version` in the launch directory. Before starting an agent, the harness
+requires the materialized workspace and the Calor arm canary (when run) to select
+that same version. Both `result.json` and epoch `pins.json` record it as `sdkVersion`.
+
+On a host with multiple SDKs, use a dedicated temporary directory **outside any
+checkout**. From the repository root, set up the Stage-1 environment as follows:
+
+```bash
+export TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/p0-sdk-XXXXXX")"
+cp global.json "$TMPDIR/global.json"
+export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+export UseSharedCompilation=false CALOR_TELEMETRY_OPTOUT=1
+```
+
+Keep that directory and its selector in place until the run finishes. Nothing
+needs to change in the host's .NET installation.
+
+### Ordinary-arm isolation (#1762)
+
+Ordinary runs stage a Release Tasks **publish closure** in a disposable directory
+outside the checkout, using the SDK package's `Sdk/` and `tasks/net10.0/` layout.
+This includes Roslyn and other transitive dependencies, the host Z3 native,
+runtime, and CLI. The CLI must match the compiler in the selected Tasks build.
+The workspace project has no `ProjectReference` and imports only staged targets.
+The Calor canary, wrapper, MCP binding and telemetry compile use the same staged
+image. The C# arm has no `calor` wrapper.
+`isolation.stagedProduct` records the source commit and every staged file's SHA-256.
+
+The PATH shim lives in the workspace, not the output tree. It runs only the
+agent-visible command and notifies a separate local observer. The existing silent
+rebuild, hidden tests and journal logic execute in that trusted process. Responses
+carry only an acknowledgement, never grading output. `feedback_latency_ms` still
+times only the visible command. Observer failure invalidates the run.
+
+After execution the harness scans workspace files (including `obj/` and `bin/`),
+the shim directory, prompt and actual child environment for checkout paths.
+Hits invalidate the run. The child has a disposable home and a minimal environment;
+it does not inherit credentials, shell startup files, global tool PATH entries or
+checkout-specific build overrides. Build servers/shared compilation are disabled
+in that disposable home so no compiler server can escape its lifetime.
+
+macOS with `sandbox-exec` (Seatbelt) is the implemented platform. The dated
+December 3 decision on #1770 selects it for Stage 1; that decision does not
+replace the required merged registration and execution prerequisites. There is
+**no Linux read-isolation mechanism**. Live runs on unsupported platforms exit 3
+before invoking a client unless `--no-isolation` is explicit. Null agents still
+run there, reporting `mode: "null-agent"` and an unexecuted canary, not a claim
+of OS isolation. On macOS, both live processes and null-agent visible builds use
+Seatbelt and report `mode: "seatbelt"`.
+
+The read allow-list contains the workspace, staged product, selected .NET
+installation, NuGet package cache, Python/tool executable and native-library
+dependencies, and OS runtime directories. Literal ancestor metadata and the
+root directory are readable for dynamic-loader traversal, but ancestor contents
+are not recursively granted. The macOS root links `/etc`, `/tmp` and `/var` have
+link metadata only, and listed system files also grant their resolved targets:
+`getaddrinfo` reaches the system resolver through `/var/run`, so without that
+metadata even `localhost` fails (`ENOTFOUND`). Checkouts, the hidden output
+directory and global `.dotnet/tools` are explicitly denied. Other home contents are denied by default.
+Client installation access is limited to the resolved executable; script clients
+can use the allowed Python/Node runtimes. `--agent-config-dir <directory>` permits
+a **dedicated** client configuration/credential directory and sets
+`CLAUDE_CONFIG_DIR`. The harness neither copies credentials nor grants the whole
+home, and tests use no credentials. Extra client dependencies or configuration
+requirements must be validated before any real run; a real provider client has
+not been exercised by these controls. Writes are limited to the workspace.
+Network access is not restricted. Guarded Stage-1 OAuth runs instead use a fresh
+configuration home and the inherited-token route documented below; they reject
+`agentConfigDir`.
+
+Before each attempt the same wrapper must read the workspace specification and
+staged targets and fail to read existing files in `reference/`, the active-syntax
+mirror, an archived epoch, `heldout/`, and the arm checkout. A no-op wrapper fails
+this canary with exit 3. The workspace pins the SDK that `dotnet --version` actually
+selected there, so the sandbox need not read an external `global.json`. The
+canary also confirms that SDK version inside the boundary, and that `localhost`
+resolves there; it makes no network request.
+
+Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
+`outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
+commands are joined to their stream `tool_result`, including failed/unknown
+outcomes. A successful outside call invalidates the run as `outside-read` and
+uses the existing capped retry loop, even with isolation off. Denied attempts are
+counted without invalidating the run. Paths use `$WORKSPACE`, `$OUTPUT`,
+`$CHECKOUTN` and `$HOME` aliases in the read log; no file contents or credentials
+are logged. Seatbelt denials are selected by a unique per-attempt tag, not a
+machine-wide log dump. OS logging can be unavailable/rate-limited; its status is
+explicit. Transcript parsing sees literal names, not dynamically assembled
+shell paths, and an ambiguous failed multi-path call has an unknown per-path
+outcome. This is not a complete syscall audit.
+
+`--no-isolation` explicitly retains the historical execution path and reports
+`mode: "off"` with a skipped scrub/canary. Historical PP-W controls require that
+flag; this work does not reactivate the collector. Frozen inputs and epoch
+records are unchanged.
+The observer is trusted grading infrastructure for ordinary coding-task
+fixtures, not a hostile-code execution service: it executes the existing
+build/hidden-test protocol outside the client's process tree. It returns no test
+output. Observation/transport failures invalidate rather than fabricate an
+iteration, and owned observer/client process groups are terminated at teardown.
+
+Local, zero-provider checks (product-backed cases require Release Compiler and
+Tasks; sandbox-specific cases skip off macOS):
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
+```
+
+The v0.29.0 product (`d82f3ae95175ecd09581c6922701706be72b0ca9`) has a separate
+product-backed control. Supply a built checkout in `CALOR_P0_ARM_A_ROOT`:
+
+```bash
+CALOR_P0_ARM_A_ROOT=/path/to/built-v0.29.0 \
+  python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_isolation.py -v
+```
+
+It checks the selected product's strict canary and an isolated `N1-003-csv-row`
+null run using the original syntax, with all 20 hidden tests passing. Explicit
+`--calor-dll` must belong to `--arm-repo-root` and match its Tasks compiler;
+without the override, isolated runs discover the CLI in that selected root, not
+the harness checkout. The staged targets and assemblies retain their selected
+product hashes. Both checkouts remain forbidden and are included in path
+scrubbing. This is implementation compatibility evidence only, not the
+registered multi-pair preflight or evidence of agent performance.
+
+### Registered pre-0.30 arm A and translated primer (#1766)
+
+The merged [A-1.13 design](registrations/eval-0.30.json) registers arm A as
+**v0.29.0, `d82f3ae95175ecd09581c6922701706be72b0ca9`**. Its five pairs are
+`N1-003-csv-row`, `W3-003-kv-journal`, `W1-002-usage-billing`,
+`W2-003-window-stats`, and `W2-004-interval-clip`. These local null controls do
+not activate the registration, execute agents, or replace the four-arm
+preflight. A-1.13.1 activated the design and thresholds. A-1.13.2 continued
+that activation at evaluation commit `0da6be1c3` after the stopped 2026-12-04
+attempt; its `executionPins` and the committed four-arm null preflight
+(`epochs/eval-030-stage1-c1-null/`) are the current activation evidence. The
+A-1.13.1 preflight (`epochs/eval-030-stage1-null/`) is kept unchanged.
+
+Build the exact release in a second checkout, not by changing this checkout:
+
+```bash
+HARNESS="$PWD"
+CONTROL="$(mktemp -d /tmp/calor-arm-a-XXXXXX)"
+ARM_A="$CONTROL/v0.29.0"
+ARM_A_COMMIT=d82f3ae95175ecd09581c6922701706be72b0ca9
+git fetch origin tag v0.29.0
+test "$(git rev-parse 'v0.29.0^{commit}')" = "$ARM_A_COMMIT"
+git worktree add --detach "$ARM_A" "$ARM_A_COMMIT"
+test "$(git -C "$ARM_A" rev-parse HEAD)" = "$ARM_A_COMMIT"
+bash "$ARM_A/src/Calor.Compiler/scripts/download-z3.sh"
+for project in Calor.Compiler Calor.Tasks Calor.Runtime; do
+  (cd "$ARM_A" &&
+    dotnet restore "src/$project/$project.csproj" --locked-mode &&
+    dotnet build "src/$project/$project.csproj" -c Release --no-restore \
+      -p:UseSharedCompilation=false -nodeReuse:false)
+done
+ARM_A_DLL="$ARM_A/src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+dotnet "$ARM_A_DLL" --version  # 0.29.0
+mkdir "$CONTROL/tmp"
+cp global.json "$CONTROL/tmp/global.json"
+export TMPDIR="$CONTROL/tmp" MSBUILDDISABLENODEREUSE=1 \
+  DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
+```
+
+Always bind both `--arm-repo-root` and `--calor-dll` to that checkout. Omit
+`--syntax`: arm A uses the original starters, references and retired canary.
+The explicit DLL also binds telemetry compilation and `calor ids index` to
+the old CLI; a 0.30 CLI rejects these inputs with `Calor0006`.
+
+Run the strict canary, then all five null controls with the plain `calor` label.
+Neither command invokes an agent:
+
+```bash
+bash bench/phase0-agent-native/run-pair.sh \
+  --pair bench/phase0-agent-native/pairs/N1-003-csv-row --arm calor --arm-label calor \
+  --arm-repo-root "$ARM_A" --calor-dll "$ARM_A_DLL" \
+  --canary-only --out "$CONTROL/canary"
+for pair in N1-003-csv-row W3-003-kv-journal W1-002-usage-billing \
+            W2-003-window-stats W2-004-interval-clip; do
+  bash bench/phase0-agent-native/run-pair.sh \
+    --pair "bench/phase0-agent-native/pairs/$pair" --arm calor --arm-label calor \
+    --arm-repo-root "$ARM_A" --calor-dll "$ARM_A_DLL" \
+    --null-agent --out "$CONTROL/null"
+done
+```
+
+Require `armCanary: "strict-ok"`, `taskSuccess: true`, `escapedBugs: 0`,
+`finalBuild.ok: true`, and `invalid: false` in every result. Require nonempty,
+valid `loop-telemetry/3` journals with no `Calor0006` in either diagnostic
+stream. Compare each `compilerHash` with a current 0.30 arm's result: they must
+differ. This field hashes the build's compiler closure; it is **not** the
+single `calor.dll` SHA-256.
+
+Under default isolation, `calorDll` intentionally names the disposable staged
+DLL, **not** a path under the old checkout. Verify `armRepoRoot`, the pinned
+`isolation.stagedProduct.commit`, its `compilerSha256` against `$ARM_A_DLL`,
+the canary and the empty path-scrub hits. For #1766's original literal-path
+criterion, repeat both commands with `--no-isolation` and fresh output paths:
+then every result's `calorDll` must equal `$ARM_A_DLL`. This is a separate
+historical-path compatibility check, not an isolation claim or permission to
+disable isolation for evaluation. Keep outputs outside `pairs/` and `epochs/`.
+
+#### Primer inputs and four-arm labels
+
+[`eval-0.30-primers/`](registrations/eval-0.30-primers/) contains:
+
+- `arm-a.md`: the exact 189-line, 6,303-byte exemplar from the pinned release,
+  including its 14 code blocks.
+- `b-prime.md`: that same sheet translated construct for construct, retaining
+  all nine complete programs and the direct string-method idioms. It is not
+  the shipped 0.30 sheet (which, for example, rewrites `FirstField` as a loop).
+- `SHA256SUMS`: only these two files. Arm B's primer is the shipped exemplar at
+  the **later pinned evaluation commit**, so its hash is deliberately absent.
+
+Translation changes only what the removed syntax requires: tags and source IDs,
+prefix operators, type/literal spellings, calls and collections become native
+forms; public pure callables gain explicit `!` rows; preconditions become
+parameter refinements. The removed custom precondition-message spelling has no
+refinement equivalent, so `Divide` retains its predicate but not that message.
+Obsolete ID/positional-tag mistakes disappear; the remaining wrong-result-name
+and brace-condition examples stay. No new teaching examples or algorithms are
+introduced. CI compiles all nine B-prime programs with strict effects and
+compiles their generated C# with Roslyn.
+
+```bash
+(cd bench/phase0-agent-native/registrations/eval-0.30-primers &&
+  shasum -a 256 -c SHA256SUMS)
+git show "$ARM_A_COMMIT:src/Calor.Compiler/Resources/agent-syntax-exemplar.md" |
+  cmp - bench/phase0-agent-native/registrations/eval-0.30-primers/arm-a.md
+dotnet test tests/Calor.Compiler.Tests/ \
+  --filter 'FullyQualifiedName~ExemplarCompilesTests.Evaluation'
+```
+
+A-1.13.1 recorded these two hashes plus the pinned arm-B hash in the
+registration's `executionPins.primerSha256`. Changing any primer after
+activation invalidates the epoch; it needs a new annex entry, not an edit.
+For the four-arm null preflight, create **one JSON document** with the exact
+labels `A`, `B-prime`, `B`, `csharp`. Calor labels must remain distinct even
+though all three use `--exemplar`; otherwise their default `calor+exemplar`
+output directories collide. `EVAL_ROOT` below must be the later pinned 0.30
+checkout, not an implicit main:
+
+```bash
+PRIMERS="$HARNESS/bench/phase0-agent-native/registrations/eval-0.30-primers"
+# Set EVAL_ROOT to the selected evaluation checkout before producing this list.
+: "${EVAL_ROOT:?select the pinned 0.30 evaluation checkout first}"
+jq -n --arg old "$ARM_A" --arg oldDll "$ARM_A_DLL" \
+  --arg current "$EVAL_ROOT" --arg primers "$PRIMERS" '
+  [
+    {label:"A", arm:"calor", armLabel:"A", armRepoRoot:$old, calorDll:$oldDll,
+     exemplar:($primers + "/arm-a.md")},
+    {label:"B-prime", arm:"calor", armLabel:"B-prime", syntax:"0.30",
+     armRepoRoot:$current,
+     calorDll:($current + "/src/Calor.Compiler/bin/Release/net10.0/calor.dll"),
+     exemplar:($primers + "/b-prime.md")},
+    {label:"B", arm:"calor", armLabel:"B", syntax:"0.30",
+     armRepoRoot:$current,
+     calorDll:($current + "/src/Calor.Compiler/bin/Release/net10.0/calor.dll"),
+     exemplar:($current + "/src/Calor.Compiler/Resources/agent-syntax-exemplar.md")},
+    {label:"csharp", arm:"csharp", armLabel:"csharp", syntax:"0.30"}
+  ]' > "$CONTROL/arms.json"
+```
+
+This only writes an arm list; it does not activate a registration or run an epoch.
+Any local smoke invocation must explicitly include `--null-agent`.
+
 ### Opt-in initialized workspace (unregistered plumbing)
 
 `run-pair.sh --initialized-workspace` adds a separate `calor+initialized` arm.
@@ -79,8 +348,8 @@ SDK/Tasks build pin. The adapter imports the selected arm's SDK after init's inl
 targets and disables its duplicate generated-C# inclusion target. This preserves
 effect enforcement, held-out tests, and `compilerHash` capture; it is not an evaluation
 of an unmodified global-tool build. The new arm has a separate current-syntax strict
-canary. Without the flag, the original template, canary, prompt, and result schema
-remain unchanged.
+canary. With `--no-isolation`, the historical template and bindings remain
+available for comparison; ordinary runs now use the staged binding above.
 
 Use an ordinary strict `calor`/`raw`, non-probe pair and an explicit **new**
 unregistered `--out` directory. Frozen/seeded/registered pairs, pinned epoch
@@ -154,10 +423,10 @@ Missing, empty, symlinked, or hash-mismatched input fails before admission.
 `arm-canary/` archives the selected bytes, input SHA-256, selected root/commit,
 CLI image SHA-256/version, rendered project, build output, and compiler build
 state. Explicit-selection preflight and run results carry `armCanaryInput`;
-each run retains the archive. Without these flags, original canary bytes,
-diagnostic classification, prompts, workspace inputs, and result schema stay
-unchanged, including the current compiler's rejection of the retired syntax
-(`Calor0006`).
+each run retains the archive. Without these flags, original canary bytes and
+diagnostic classification stay unchanged, including the current compiler's
+rejection of the retired syntax (`Calor0006`). Isolation independently changes
+the product binding and adds the `isolation` result record described above.
 
 The ordinary current known-effect fixture keeps the original forbidden console
 write: `Calor0410` is an error under both current policies. The separate
@@ -177,9 +446,11 @@ The pairs' Calor starters and references, and both historical canaries, use the
 retired section-tag syntax. A 0.30 compiler rejects them with `Calor0006`
 (retired syntax), so on a 0.30 product the default Calor arm stops at its arm
 canary before any agent runs. `--syntax 0.30` on `run-pair.sh`, `run-epoch.sh`
-and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option every input,
-prompt and result field is byte-identical to before; no existing file under
-`pairs/` or `epochs/`, and neither historical canary, changes.
+and `check-probe-pair.sh` swaps in 0.30 inputs. Without the option, syntax
+selection leaves the existing source and prompt content unchanged. Isolation
+independently changes workspace product bindings and adds result metadata.
+No existing file under `pairs/` or `epochs/`, and neither historical canary,
+changes.
 
 | Input | Default | `--syntax 0.30` |
 |-------|---------|-----------------|
@@ -273,8 +544,8 @@ that arm's `run-pair.sh` options:
 
 - `label` (unique, `[A-Za-z0-9][A-Za-z0-9._+-]*`) and `arm` (`calor` or `csharp`)
   are required. The optional keys are `armLabel`, `exemplar`, `armRepoRoot`,
-  `calorDll`, `syntax` (`0.30`) and `initializedWorkspace` (a boolean; only for a
-  `calor` entry without `armLabel`). Any other key is refused.
+  `calorDll`, `agentConfigDir`, `syntax` (`0.30`) and `initializedWorkspace`
+  (a boolean; only for a `calor` entry without `armLabel`). Any other key is refused.
 - Runs are interleaved: for each pair and each run *k*, every entry runs once, in
   list order, with `--runs 1 --run-offset k-1`, into
   `epochs/<id>/arms/<label>/<pair>/run-<k>/`. Model drift or machine load therefore
@@ -283,9 +554,15 @@ that arm's `run-pair.sh` options:
   selects. It is written as `pins.pending.json` and renamed after the last run,
   because `run-pair.sh` refuses an initialized workspace inside a pinned epoch.
 - `rollup.json` groups results by entry label.
-- The list must be valid. `--arms` or `--syntax` given with a list, a missing
+- The file must contain exactly one non-empty JSON array. Empty or whitespace-only
+  files and multiple top-level JSON values exit 2 before the epoch directory is
+  created. `--arms` or `--syntax` given with a list, a missing
   exemplar file, `--runs` below 1 or an existing epoch directory all exit 2
   before any run.
+- `agentConfigDir` forwards `--agent-config-dir` for that entry only. It must
+  name an existing dedicated directory; the pair runner retains its isolation
+  checks. Pins record the path, never credential/configuration contents or their
+  hashes. Omitting it keeps the clean disposable home, not the operator's login.
 - Every entry that selects a syntax is preflighted for every pair: a pair
   without 0.30 inputs (for example `W-001`) exits 3, naming each refused pair and
   arm, before the epoch directory is created. The same preflight covers
@@ -297,6 +574,126 @@ product-free tests; `pins.json` records them when set.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
+```
+
+### Stage-1 cost-stop controls and subscription admission
+
+`run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
+Stage-1 **API-price-equivalent telemetry** limits. These numbers do not establish
+actual charges, grant permission to run, or enable any paid-usage fallback.
+Configure the complete registered pair/arm set explicitly. The arm list must
+contain exactly the machine labels `A`, `B-prime`, `B` and `csharp` (displayed
+as A, B′, B and C#), each once and in any order. `csharp` must use arm `csharp`;
+`A`, `B-prime` and `B` must use arm `calor`. A missing, extra, misspelled or
+remapped label exits 2 before the epoch directory exists. `epoch-cost-guard.py
+init` repeats the same check and stops with exit 4. `B'` and duplicate labels
+already fail the general `--arm-list` validator.
+
+`--pairs` must select exactly the five registered pairs in `design.pairs` of
+`registrations/eval-0.30.json`: `N1-003-csv-row`, `W3-003-kv-journal`,
+`W1-002-usage-billing`, `W2-003-window-stats` and `W2-004-interval-clip`.
+Omitting `--pairs` selects every pair directory and is refused. A missing,
+extra, substituted or duplicated pair also exits 2 before the epoch directory
+exists, naming each problem. `epoch-cost-guard.py init` repeats this check and
+stops with exit 4. In the Stage-1 environment above, the guarded command is:
+
+```bash
+CLAUDE_MODEL=claude-opus-5-5 bench/phase0-agent-native/run-epoch.sh \
+  --epoch eval-030-stage1-c1 --arm-list ARMS.json --runs 10 --stage1-cost-guards \
+  --pairs "N1-003 W3-003 W1-002 W2-003 W2-004" \
+  --oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"
+```
+
+Unguarded epochs, including null preflights, keep any `--pairs` selection.
+
+Non-null guarded runs require `CLAUDE_MODEL=claude-opus-5-5` and
+`--oauth-token-file "$HOME/.config/calor-eval-031/claude-oauth-token"`.
+Missing prerequisites exit 3. This route relies on the maintainer's **Max
+subscription and paid usage credits OFF attestations**, not machine verification
+of either billing condition. It rejects a shared `agentConfigDir` and keychain
+authentication: the isolated environment has a fresh per-run `.agent-home/.claude`.
+Both `TMPDIR` and `CLAUDE_CODE_TMPDIR` point to that run's
+`.agent-home/tmp` inside the isolated workspace; Claude's scratch files therefore
+stay within Seatbelt's existing workspace write grant.
+
+The maintainer prepares the token locally, outside the harness:
+
+```bash
+umask 077
+mkdir -p "$HOME/.config/calor-eval-031"
+claude setup-token
+```
+
+Save only the generated long-lived token as one line in
+`~/.config/calor-eval-031/claude-oauth-token`, with mode exactly `0600`.
+Use a local editor; never put the token in chat, shell arguments, an environment
+variable, a repository or a run archive. Do not redirect the entire interactive
+`setup-token` output into the file. The file must be owned by the current uid,
+regular, single-link and not a symlink. It must be outside every checkout,
+epoch/output directory, workspace and readable tree. Token lines are ASCII and
+bounded by 4096 bytes and the pipe's atomic-write limit.
+
+`arm-isolation.py admit --oauth-token-file PATH ENVIRONMENT OUTPUT CLIENT`
+checks `claude auth status --json` inside Seatbelt with cwd set to the workspace.
+It requires exit 0, `loggedIn:true`, `authMethod:"oauth_token"`,
+`apiProvider:"firstParty"` and no `apiKeySource` field. Provider/backend,
+base-URL, proxy, ambient credential and `CLAUDE_CODE_REMOTE` overrides in the
+agent environment are refused. Authentication and the agent launch each receive
+a **fresh pipe**: only its read FD is inherited, through
+`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`; the write end is closed before launch.
+The policy adds only the literal `/dev/fd/N` read permission for that pipe, never
+the token file or `/dev/fd` directory. Reading consumes the pipe through EOF.
+The saved environment does not contain the FD or token, and launcher stdout and
+stderr redact any exact token echo before they reach archives.
+
+`client-admission.json` records the checked auth fields, CLI version, token
+file path and mode, **not its contents or hash**. `auth status` does not validate
+the token and does not report a subscription type for this route. Pins therefore
+record `billingAdmission` with `method:"oauth_token_fd"`,
+`subscription:"maintainer-attested Max"`, `creditsOff:"maintainer-attested"` and
+`cliVersion`; neither a first-party auth status nor these pins prove billing.
+Admission is an implementation control, not registered preflight or evaluation
+evidence. The tests use a fake client and dummy token, never a provider.
+
+After every non-null guarded run, `billing-check.json` must pass before the cost
+guard records a result. The transcript must contain a top-level `system/init`
+with `apiKeySource:"none"` and the exact pinned model. Side-call models in
+`modelUsage` are allowed. Paid-overage-in-use/enabled flags, overage status
+`allowed`/`allowed_warning`, rejected subscription quota, auth errors,
+`usage_limit_reached` or `model_requires_usage_credits` stop with exit 4.
+Missing or mismatched init and malformed billing data also stop. An absent
+`rate_limit_event` is recorded as **unobserved**, never as subscription proof.
+A quota/auth/billing failure pauses the study with pending pins; there is no
+retry, provider switch or billing-source fallback. Costs in an interrupted
+epoch remain partial, even if the last cost record predates the billing stop.
+
+The guarded driver runs round-first: every cell completes run 1, then every cell
+completes run 2, before any run 3. After exactly two valid runs per cell, it projects
+the configured total as `sum(first two estimates per cell) * runsPerCell / 2`.
+A projection above $800 stops before the next invocation. Independently, a
+completed run estimate above $20 stops, and cumulative estimates at or above
+$720 (90% of $800) stop while cells remain incomplete. Equality at $20 or at an
+$800 projection does not trigger those strict limits.
+
+Each estimate must be a finite, nonnegative JSON number in that run's archived
+`agent.json.total_cost_usd`. Missing, malformed, duplicate or invalid cost fields
+stop with exit 4; there is no zero fallback. Invalid runs and runner failures
+also stop. Guarded invocations use `run-pair.sh --no-invalid-retries` so an
+automatic replacement cannot discard an attempt's estimate or run before the
+guard inspects it. Ordinary invocations retain their existing retry behavior.
+
+`cost-guard.json` records estimates, the two-run projection and any stop reason.
+Incomplete cost totals are null. A stopped epoch keeps `pins.pending.json` and
+does not publish completed pins or a rollup. No automatic resume or top-up is
+implemented. Without the flag, scheduling and cost handling remain unchanged.
+These are between-run stops, not an in-flight limit or machine verification of
+credits OFF. Null-agent envelopes have no cost estimate, so they cannot prove
+these gates by substituting zero; provider-free tests use explicit synthetic
+archived estimates and are control evidence only.
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_epoch_cost_guard.py -v
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_subscription_admission.py -v
 ```
 
 ### Per-run capture (v0.16 W1 — roadmap §3.1, gate 8, #1094)
@@ -436,6 +833,90 @@ awaiting `ppw-analyze.py`.
 `run-ppw-epoch.sh` drives the six `W-001 … W-006` pairs (exact-id directory match; the `W1-`/`W2-`/`W3-`/`W5A-` directories cannot collide), interleaved, arm A = `v0.14.3` under `arms["calor-pre-rows"]`, arm B = `v0.15.0` under `arms.calor`, with the same rails as `run-ppe1-epoch.sh` (`--confirm-paid-epoch`, distinct `Calor.Tasks` hashes, run-once epoch ids, null-agent ids suffixed `-null`). It fails before any spend listing every missing or malformed pair. Its `pins.json` `ppW` block carries the registered leg-B denominator `legBPairs` (default `W-001 W-002 W-003 W-004 W-006`; W-005 is leg A only) and `blindPairs` (`W-001 W-004 W-006`); `ppw-analyze.py` (W2) reads them from there, never from a script default.
 
 `ppe1-margin-derivation.py` gained `--population {w5-parity-002,e1-rows-parity-001,pooled}`, `--sims`, `--boot`, `--seed`, `--grid {frozen,extended}` (adds 1.15/1.20) and `--half-width`; the defaults reproduce the committed `ppe1-margin-derivation.txt` byte for byte, and `ppw-margin-derivation.txt` is the PP-W-rows run (`--population e1-rows-parity-001 --sims 3000 --seed 4537 --grid extended`).
+
+## Archive evaluation report
+
+`python3 eval-report.py epochs/ws5-probe-001 >report.json 2>report.md`
+reads one epoch. Standard output is one JSON document; standard error contains a
+Markdown table for each arm/pair, or an error if the archive cannot be read.
+The report does not invoke an agent, test code, or change the archive. It
+compiles code only with `--habit-compiler <calor.dll>`: item 9 counts a var
+habit only if the native `var Type:name` repair compiles, so the reporter
+recompiles each repaired file with that dll, in a temporary directory with an
+empty `CALOR_HOME`. The dll's sha256 must equal the `compilerSha256` the
+observer recorded with that check. Without the option, with an older archive or
+another compiler, var is `not available`, never true. A missing dll exits 1.
+Both the ordinary `pair/arm/run-N` layout and the interleaved `arms/<label>/...`
+layout are supported. Group by configuration label, not by language. Report
+invalid slots separately; they do not supply reference evidence or enter
+numerators or denominators.
+
+Inputs are `result.json`, `journal.jsonl`, `transcript.jsonl`, `agent-builds.jsonl`
+and, where available, `initialization.json` and the observer's `build-logs/`.
+`final-src/` is the declared-done source, **not** a reference solution or a
+history of edits. Do not infer failed-test names, diagnostic severity, proposed
+fixes or tool attempts from that final snapshot. An absent observation is **not
+available**, not zero. A missing journal is different from a present empty one.
+July `/2` journals can answer first-build questions but cannot supply `/3` fix
+flags or non-Calor build diagnostics.
+
+### First-build pass rate
+
+The numerator is valid runs whose **first journal record with `edited: true`**
+has agent-visible `exit == 0`, whatever the invocation (`build`, `test`, `run`,
+or a journaled `check`). The denominator is all valid runs, including runs
+with a journal but no edited invocation. **First-try green** is a separate
+rate: `iterationsToGreen == 1` means the hidden suite passed after the first
+edit. An agent-visible build can pass while a hidden test still fails.
+
+### Evaluation columns
+
+| Column | Counting rule |
+|---|---|
+| Failed iterations | Count only edited invocations with `heldout_fail > 0`. Count each distinct **error** class in the compiler and silent-build arrays once per iteration. A successful build followed by a hidden failure, with no error diagnostic, is `logic`. A hash-keyed rebuild log describes only the first observation of that source. On a revisit, at least one passing hidden test independently establishes that the silent build succeeded; otherwise its success is unknown. An unobserved, invalid or truncated diagnostic stream is not evidence that the defect is logic. |
+| Failure classes | `diagnostic-classes.json` maps exact codes to unknown or removed syntax, type error, null, missing case, resource leak, effect, contract, logic or unclassified. List observed unmapped codes even if capture was incomplete; `diagnosticCodesComplete` distinguishes that list from a complete inventory. |
+| Removed-form attempts | Count each Write or Edit to `.calr` whose **new** text contains `§` or an `Option`/`Result` construction (`<`, `(` or `.`). Count attempts even if blocked or not followed by a build. Old text removed by an Edit does not count. |
+| Escaped defects | Use the names in `heldoutFinal.failedTests` from the final hidden-test log. An optional `test-classes/<pair>.json` in the archive maps a name to its class. No map: `logic`; name absent from a supplied map: `unclassified`. A non-building final state or incomplete list has no complete named count. |
+| Static opportunities | Review each language's reference separately. Count each nullable-typed value declaration, each match/switch on a non-bool value, and each local owning an `IDisposable` or `using` resource. Count a `using` binding once, not again as a disposable local. A namespace import, boolean test and ternary `?` do not qualify. Use the evaluated language's count once per **pair**; never double it for the other language or multiply it by repetitions. |
+| Class outcomes | Among valid agent runs on pairs with an opportunity, a run is an event if it has at least one failed iteration **or** named escape of the class. Count the run once. Read the opportunity/run minimums and event cutoffs from registration item 8: insufficient ⇒ `not measurable`; otherwise `above threshold`, `below threshold` or `held` per the cutoffs. Missing evidence cannot manufacture a below-threshold result. |
+| C# habits | The denominator is valid runs on pairs whose Calor reference uses the form; report eligible pairs as well. A run counts once if an accepted `.calr` edit wrote the registered spelling and its following failed iteration has a registered error code. Report event-bearing runs **and pairs**. Apply item 9's minimums and threshold, not the general diagnostic class table. Unmatched transcript/journal invocations cannot establish attribution. |
+| Generated-code dead ends | For Calor runs, count a Write/Edit attempt on `.g.cs`, blocked **or not** (broader than the original [gate definition](../../docs/plans/agent-native-gates.md)). Separately count consecutive compiles with identical error sets (code + message without source paths/coordinates), a repeated `.g.cs` error, and no intervening `.calr` edit. For a runtime exception, the next action must also name the generated stack frame. Report both component rates and the union; do not sum overlapping runs. |
+| Calor0006 and repeat rates | Count edited iterations containing `Calor0006` per run. Per arm/code, among runs that hit it, report the share hitting it in at least two iterations and mean hit iterations. Duplicate sites in the same iteration count once for this measure, not for fix coverage. |
+| Turns before first build | Distinct top-level assistant message IDs strictly before the first build, test or Calor invocation. Exclude its own message and subagent messages. No transcript or first invocation: not available. |
+| Fix coverage | Among observed Calor diagnostic **entries** on edited invocations, report the share with a fix and with a safe fix. Include warnings and info. Build diagnostics do not carry fix flags. A fix with null `isSafeToApply` (v0.29 has no flag) counts toward the fix share and a separate `safetyUnknown` share, never as unsafe; when any entry's safety is unknown the safe share is `not available`. Other flag values reject the archive. This is descriptive, not a target. |
+| Blocked test writes | Count Write calls on `.cs` in test directories or with Test(s)/Spec(s) filename suffixes. An initialized arm needs a matching failed tool result with the product's `BLOCKED: Cannot create C# file` refusal. On other arms the blocked count is `not observable`; report attempted writes, not confirmed file creations. |
+
+`referenceInventory` reports both reference solutions for each of the 25 translated
+pairs, separately from any epoch reading. `eval-reference-audit.json` identifies
+the reviewed source sets: all three structural counts are zero for these bytes.
+Do not silently reuse a review after a reference changes. An archived
+`reference-audit.json` with `references/<pair>/<language>/` can supply another
+set. `reviewedClasses` names exactly the classes reviewed; an empty site list
+for one of those classes means zero. `sites.<language>.<class>` lists
+`filename:line` sites; `digest` hashes the compact sorted JSON map of
+relative source filename to SHA-256. Archived references include both ordinary
+`.calr`/`.cs` files and `.calr.txt`/`.cs.txt` fixtures. The report strips the
+fixture suffix and rejects two files with the same resulting relative path.
+New `--syntax 0.30` runs pin the selected
+C# reference as well as the Calor reference. This does not change the starter
+or expose the solution to the agent. Older archives without either a per-run
+pin or an archived reference audit keep `not available` for that arm/pair;
+a matching pair name is not evidence that the source was the same.
+
+No evaluation thresholds are supplied by the report. With no `--thresholds FILE`,
+an unsigned proposal, or a no-run decision, the outcome is **threshold not
+registered**. An in-force registration supplies the exact `armLabel` for items
+8 and 9 and each form's `referencePattern`, `editPattern` and `codes` in
+`items.9.rubric`. Labels and thresholds are never inferred from results.
+Matching an edit pattern and an error code in the same iteration does not prove
+that the diagnostic refers to the changed source, so item 9 uses
+`eval_habit.py`. The reporter refuses an `items.9.attributionContract` that
+lacks its structural requirements, and reads item 9 only when the contract,
+review, controls and activation flags all pass; otherwise each form is `NA`.
+An inactive registration still yields no threshold readings. Omit `--thresholds` to report descriptive metrics alone.
+`tests/fixtures/eval-report/thresholds.fixture.json` is calibration data: it
+works only against an epoch explicitly marked `synthetic`. Null agents are
+reference solutions, not observations of agent behavior.
 
 ## Status / what remains before the baseline
 

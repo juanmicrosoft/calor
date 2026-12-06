@@ -3,7 +3,7 @@
   "name": "Add effect declaration (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-contract-calor",
-  "prompt": "In Contract.calr, add an effect declaration to the `PrintValue` function (f004) indicating it writes to the console. Add:\n\n§E{cw}\n\nThe function should look like:\n§F{f004:PrintValue:pub}\n  §I{i32:x}\n  §O{void}\n  §E{cw}\n  §C{Console.WriteLine}\n    §A x\n  §/C\n\nIMPORTANT: The function ID f004 must NOT change. The §E{cw} goes after §O{void} and before the §C call.",
+  "prompt": "In Contract.calr, add the console-write effect row `! cw` to PrintValue (f004). Keep the original function identity, its public signature and its call to Console.WriteLine(x).",
   "verification": {
     "compilation": {
       "mustSucceed": true

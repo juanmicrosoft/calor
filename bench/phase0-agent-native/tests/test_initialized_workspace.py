@@ -200,6 +200,7 @@ class CompilerBackedTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="p0-initialized-test-")
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
+        shutil.copyfile(REPO / "global.json", self.root / "global.json")
         self.ws = self.root / "workspace"
         self.out = self.root / "capture"
         self.ws.mkdir()
@@ -374,12 +375,12 @@ class CompilerBackedTests(unittest.TestCase):
             "'usage':{'input_tokens':0,'output_tokens':0}}))\n")
         executable.chmod(0o755)
         output = self.root / "local-invocation"
-        env = dict(os.environ, PATH=str(guard) + os.pathsep + os.environ["PATH"],
+        env = dict(os.environ, TMPDIR=str(self.root), PATH=str(guard) + os.pathsep + os.environ["PATH"],
                    CALOR_TELEMETRY_OPTOUT="1", CALOR_P0_SKIP_ARM_CANARY="0")
         self.assertEqual(shutil.which("claude", path=env["PATH"]), str(executable))
         command = ["bash", str(RUNNER), "--pair", str(pair), "--arm", "calor",
                    "--initialized-workspace", "--syntax", "0.30", "--out", str(output),
-                   "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
+                   "--arm-repo-root", str(REPO), "--calor-dll", str(DLL), "--no-isolation"]
         run = subprocess.run(command, capture_output=True, text=True, env=env, timeout=180)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         boundary = json.loads(capture.read_text())
@@ -445,7 +446,7 @@ class CompilerBackedTests(unittest.TestCase):
         (guard / "claude").write_text(
             "#!/bin/sh\nprintf attempted > '" + str(provider_marker) + "'\nexit 99\n")
         (guard / "claude").chmod(0o755)
-        env = dict(os.environ, PATH=str(guard) + os.pathsep + os.environ["PATH"],
+        env = dict(os.environ, TMPDIR=str(self.root), PATH=str(guard) + os.pathsep + os.environ["PATH"],
                    CALOR_TELEMETRY_OPTOUT="1")
         old_bench = self.root / "base/bench/phase0-agent-native"
         old_bench.mkdir(parents=True)
@@ -457,9 +458,6 @@ class CompilerBackedTests(unittest.TestCase):
             ["git", "show", BASE + ":bench/phase0-agent-native/run-pair.sh"],
             capture_output=True, text=True, check=True).stdout
         (old_bench / "run-pair.sh").write_text(baseline_script)
-        self.assertEqual(
-            re.search(r"^run_agent\(\) \{.*?^\}", baseline_script, re.S | re.M).group(),
-            re.search(r"^run_agent\(\) \{.*?^\}", RUNNER.read_text(), re.S | re.M).group())
         results = {}
         sources = {}
         for mode in ("base", "default", "initialized"):
@@ -469,6 +467,8 @@ class CompilerBackedTests(unittest.TestCase):
             command = ["bash", str(script), "--pair", str(pair), "--arm", "calor",
                        "--null-agent", "--out", str(output), "--arm-repo-root", str(REPO),
                        "--calor-dll", str(DLL)]
+            if mode != "base":
+                command.append("--no-isolation")
             if initialized:
                 # The retired inline initialized canary is unchanged; the option
                 # replaces it with the 0.30 canary on the 0.30 product.
@@ -515,6 +515,8 @@ class CompilerBackedTests(unittest.TestCase):
             command = ["bash", str(script), "--pair", str(PAIR), "--arm", "calor",
                        "--null-agent", "--out", str(self.root / "historical-null"),
                        "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
+            if script == RUNNER:
+                command.append("--no-isolation")
             run = subprocess.run(command, capture_output=True, text=True,
                                  env=dict(env, CALOR_P0_SKIP_ARM_CANARY="0"), timeout=30)
             self.assertEqual(run.returncode, 3, run.stdout + run.stderr)

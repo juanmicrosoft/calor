@@ -2,6 +2,66 @@
 
 End-to-end tests verifying Calor compilation and generated C# correctness.
 
+**The agent refactoring benchmark is after-only:** it reports task pass/fail
+counts for this checkout's Calor and C# arms, not a result for the pre-0.30
+Calor arm. Its results are excluded from language-advantage claims. Those
+claims require tasks written from a language-neutral specification, one
+verifier for both arms and an analysis registered before the run. The report
+control, `python3 tests/E2E/agent-tasks/test-refactoring-report.py`, does not
+invoke an agent.
+
+Neither arm uses a source-text count of functions, effects or contracts to
+score these refactoring tasks. The separate C# fixture check still counts
+contract comments (`Requires`, `Ensures`, `Precondition`, `Postcondition`,
+`Contract`), XML `requires`/`ensures` tags, contract attributes, and
+`Debug.Assert`/`Trace.Assert`. That check describes fixtures, not task outcomes;
+there is no corresponding Calor structural score.
+
+The six Calor refactoring fixture guides point to the generated primer. All
+20 Calor refactoring prompts describe their original requirements without
+retired syntax. Literal IDs in prose identify original benchmark targets,
+not IDs to write in source. **Prompt migration is not behavioral acceptance.**
+The live fixtures lack the original persisted identity sidecars required by
+the native verifier. Do not generate replacement IDs and count them as evidence
+of preservation. Three tasks have additional blockers before any agent run:
+`contract-effect` asks to add a console-write row the fixture already declares;
+`rename-shadow` requires an original local identity (`v001`) the fixture never
+had; and `sig-return` requires the original Option/None return type, not a
+nullable `int`. An unchanged fixture or a substituted task does not earn credit.
+
+### Retained old-release controls
+
+`tests/E2E/agent-tasks/test-logic-old-release.py` builds v0.29.0 from
+`d82f3ae95175ecd09581c6922701706be72b0ca9`. Its archived inputs deliberately
+use that release's syntax; they are not current prompts. Its default mode
+compares four scalar tasks using separate old and current sources. The enum,
+basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
+collection, carrier, carrier-pattern, async, OOP, lambda, refactoring and both
+control-flow replays use their original generators in Git for the old arm, not
+translations of current programs. The paired refactoring benchmark separately
+checks the independent C# and native comparisons. Their sections below give the commands,
+input counts and limits. Keep these compatibility checks separate from the
+after-only benchmark. To check native
+solver loading on the archived and selected current compiler without a provider, run
+`python3 tests/E2E/agent-tasks/test-logic-old-release.py --native-prerequisite`.
+That mode checks the two solver prerequisites, not the other compatibility
+modes, a task's behavior or a pre-0.30 benchmark score.
+
+### Registered path gates
+
+The six `template:` entries in `phase-2-gate-tasks.txt` are separate from
+those 20 prompts. Run `python3 tests/E2E/agent-tasks/test-path-gate.py`
+after building the compiler (`CALOR_COMPILER_CONFIGURATION=Release` for a
+Release build). It runs each template's `acceptance.sh` against its expected
+edit, its untouched setup and a deliberately wrong edit. The check copies
+only the registered Calor inputs, compiles the complete set with the selected
+CLI and default effect enforcement, compares native effect rows and contract
+predicates, and executes the emitted C#. The call checks substitute helper
+results so dead calls cannot pass just by appearing in the source. The remote
+gate injects exceptions into the compiled stubs; it never uses a network or
+database. These are bounded checks of scalar programs, not a proof of
+equivalence for every input or an agent measurement.
+
 The ten paired scenarios are also embedded in `calor self-test`. Canonical
 inputs and goldens live in `scenarios/`; synchronize embedded copies explicitly
 with `python3 scripts/sync-self-test-resources.py` and check parity with
@@ -279,7 +339,7 @@ must change successfully completed outputs. Case APIs must agree; all available
 active payload observations must agree. Original and contract-disabled candidates
 must preserve the C# behavior. Source-defined native `Option<T>` plus typed
 module-level `Some`/`None` factories are supported; this is not a claim that
-current Calor restored builtin `§SM`/`§NN`. The archived compiler also exercises
+current Calor restored the built-in Some/None constructors. The archived compiler also exercises
 its genuine builtin constructors. Static generic receiver substitution is not
 used to hide an unsupported current binding path.
 
@@ -292,15 +352,22 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --refactoring
 ```
 
 The full current matrix requires 97 actual wrappers: 22 accepted and 75 rejected.
+Each of the eight profiles has an alternate type-spelling positive using
+`System.Int32` or `System.String`. The file-read counterexample decodes bytes with
+a native helper instead of depending on an unmodeled encoding getter. The opaque
+decoy is output from the selected converter.
 The strict archived/current matrix retains canonical positives and combines
 alternate scalar bodies with integer aliases, keeping separate aliases for file
 IO and digit conversion. It covers all eight requirements and all 25 distinct
-adversarial categories, plus a genuine old builtin positive and current rejection
-of historical source IDs: 84 actual wrappers, 33 accepted and 51 rejected.
+adversarial categories, plus a genuine old builtin positive and a `Calor0006`
+rejection of the archived module on the current compiler: 84 actual wrappers,
+33 accepted and 51 rejected. The last rejection is about syntax, not ID reconciliation.
 Only disposable historical controls acquire IDs; protected fixture bytes,
 declaration identities and task flags do not change.
 
-The historical command archives unchanged `d82f3ae95175ecd09581c6922701706be72b0ca9`,
+The old samples, including all four starter files and the decoder, come from
+`fae94fd05735ffd883ebebd77e28f34f426ad076`. The historical command archives
+unchanged compiler `d82f3ae95175ecd09581c6922701706be72b0ca9`,
 verifies ignored native assets against that archived source's own manifest, then
 locked-restores exclusively from the local NuGet cache and builds its real source.
 No compiler image is copied from the current arm. Every entry recompiles the helper
@@ -374,7 +441,8 @@ including zero; Max runs 121 pairs including ties and integer boundaries.
 These finite runtime oracles are behavioral checks, not a universal proof of
 arbitrary function bodies. Statement and expression implementations both pass.
 Current controls author canonical `module`/`func` programs with infix expressions,
-`requires`, and `=>` postconditions. Integer signatures use `int`, `System.Int32`,
+a public `!` effect row, parameter refinements for entry conditions (for example
+`int:n | (# >= 0 && # <= 5)`), and `=>` postconditions. Integer signatures use `int`, `System.Int32`,
 and mixed spellings for the same CLR `Int32` signature; IsPositive still requires
 a CLR boolean result. The original 103-control oracle, including both statement
 and expression bodies, remains unchanged in scope. Retired section markers and
@@ -464,10 +532,12 @@ validates copied native build prerequisites against the old release's own
 manifest, restores locked packages, and builds the unchanged old compiler source.
 It runs 49 real verifier controls against actual old and current compilers:
 public integer/boolean signatures, statement and expression implementations,
-`int`/`i32` aliases, missing/weakened contracts, wrong signatures and runtime
-results, and current-parser rejection of historical source IDs.
-Historical IDs are used only in temporary old-parser inputs; current inputs
-remain ID-free. Both helpers link exclusively to their selected arm and use the
+integer aliases, missing/weakened postconditions, wrong signatures and runtime
+results, and the current lexer's `Calor0006` rejection of a v0.29 program.
+The old arm uses the 24 inputs rendered by the scalar controls at `d3c3a3dc6`,
+including their historical source IDs. The current arm uses the native programs
+from `test-logic-verifiers.py` without source IDs.
+Both helpers link exclusively to their selected arm and use the
 shared public `AttributeHelper.ExpandType` API; no reflection-based API fallback
 or integration-compiler substitution is used.
 
@@ -516,8 +586,13 @@ instances, and sender/argument identity. Thirty-two further complete-case checks
 replace the native subscription's handler or neutralize the subscription. No
 public raising method is required: backing storage is identified by the actual
 event add accessor before any `Subscribe` call and that same storage is observed
-throughout. Nullable/qualified handler types, different parameter names, and an
-extra method return value are permitted.
+throughout. The current controls use ordinary delegate addition and assignment
+inside the declaring class, not a native subscription statement. With custom
+accessors, `Subscribe` combines the handler into the field independently
+identified by the CLR add accessor. Interventions preserve the actual assignment:
+only the supplied handler changes, or the statement is neutralized.
+Nullable/qualified handler types, different parameter names, and an extra method
+return value are permitted.
 
 These are finite behavioral admissions, not universal proofs. Raw C# interop
 cannot establish a required feature. Nondelegate calls, arbitrary allocations,
@@ -530,11 +605,9 @@ publishers without usable parameterless construction are also explicitly
 unsupported, as are overloaded target identities; no public constructor is
 required. Null-handler cases apply to
 nullable handler parameters, not an invented nonnullable entry domain.
-Qualified primitive lambda arithmetic has a separate selected-current compiler
-limitation: changing only the new `ApplyDouble` declaration's `i32` spellings to
-`System.Int32` makes `Program.Compile` report `Calor0202` for `(* n 2)`
-(`System.Int32` and `i32` operands). A dedicated refusal control reports this
-without changing product code or crediting it as a finite task rejection.
+The earlier `Calor0202` refusal on qualified integer lambda arithmetic no longer
+reproduces. The isolated `ApplyDouble` signature and lambda use `System.Int32`;
+the control now requires the complete runtime and intervention verdict.
 Additional unexecuted APIs are not
 required or credited. The full current matrix contains 80 real entrypoints
 (27 accepted, 53 rejected); native/selection refusals, a deliberate timeout, and
@@ -554,11 +627,15 @@ property-initializer and implicit non-object base-constructor candidates call
 a native helper that appends to an owned temporary file. Both are refused
 before construction and must leave that file absent. These two prerequisite
 refusals have separate counters and do not count as finite behavior rejections.
+Two additional runtime controls reject custom events when `Subscribe` writes
+to a different field or combines the stored delegate instead of the supplied handler.
 
 The old mode archives exact commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies copied assets against its own
 manifest, restores locked packages from the local cache, and builds that source.
-Old and current arms execute sequentially with the same representative matrix:
+The old generator and original starter files come from
+`6dc83658cf41a59d34830ae2a3533ba58341b331`. The current arm constructs native
+sources directly. Both arms execute sequentially with the same representative matrix:
 every original positive, each distinct positive form, and each adversarial
 category. Four compound positives cover interacting aliases, captures, result
 bindings, contracts, static/implicit lambdas, block bindings, and nullable/
@@ -566,8 +643,8 @@ qualified/renamed event handlers with extra return values. No category is omitte
 the matrix asserts complete form coverage and retains every distinct negative.
 The full current matrix also isolates each positive form separately. The paired
 matrix has 77 actual entrypoints (16 accepted, 61 rejected), including the final
-current-parser historical-ID refusal. Historical IDs appear only in disposable
-old-parser inputs.
+current-parser `Calor0006` refusal of the original delegate program. This
+rejects retired syntax; it does not test identity reconciliation.
 Entrypoints retain their 120-second build/execution/process/EOF budget; the
 complete old/current run retains 600 seconds. Every finite rejection requires
 outer and nested exit 1 plus a known behavioral diagnostic. Infrastructure,
@@ -583,14 +660,15 @@ The four `advanced-001`..`advanced-004` tasks live under
 `MathUtils.calr` functions, not GitHub integrations. Their shell entrypoints
 select `advanced001`..`advanced004` in the shared native/CLR verifier.
 The task JSON and `advanced-calor-project` fixture are not rewritten.
-Current controls independently author canonical programs, including equivalent
-Add/Negate/IsEven scaffold declarations. Archived controls retain their original
-legacy programs and the existing archived-parser syntax adapter. The current
+Current controls append native functions to the task's actual `MathUtils.calr`.
+Their boundary rows are explicit and entry conditions are parameter refinements.
+The four opaque-target controls use validated C# conversion. The old arm loads
+the original generator, syntax adapter and fixture bytes from
+`7aa0180fc52176a83868d93acaf769d2c39e0629`. The current
 candidate entrypoints never translate section markers, prefix expressions, or
-retired scalar type names. Native and archived matrices must retain identical
-category/profile/positive-or-negative sequences; canonical semantic negatives
-also require their actual proof, behavior, or supplying-path diagnostic, not just
-any compilation failure.
+retired scalar type names. `--archived` compares all 108 category, profile and
+verdict entries in order before running 63 on each compiler. Current refusals
+must produce the expected diagnostic, not just a nonzero exit.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-advanced-math-verifiers.py
@@ -611,7 +689,7 @@ read is refused before an unrelated return-type error masks it. This policy
 model neither emits an assembly nor executes candidate code. Unresolved lookalikes
 and property names inside strings are not property-policy evidence. Ordinary
 compilation failures remain compilation failures, with no native admission credit;
-every accepted candidate still requires actual Debug compilation and execution.
+every accepted candidate still compiles and executes with Debug contracts.
 
 The full current and archived matrix commands verify the checkout's complete Z3
 assets against its own committed manifest, restore locked compiler dependencies from the local
@@ -708,7 +786,8 @@ basic `IsPositive` needs no contracts, while logic `IsPositive` still requires
 its original full contract proofs. Exact parsed public, non-async, non-generic
 signatures and generated public/static CLR signatures are checked. `GetZero`
 has zero parameters and an `Int32` result, not the loop profiles' inferred
-`void`. `int`, `i32`, and mixed aliases use selected-compiler type normalization.
+`void`. Current controls use `int`, `System.Int32`, and mixed spellings; the
+old controls use `i32` and `int`. Each uses the selected compiler's types.
 No new purity, body-shape, formatting, or mandatory contract requirements are
 imposed.
 
@@ -737,9 +816,13 @@ Captured output retains the shared 4096-character cap.
 
 The separate old-release mode archives and builds the actual unchanged
 v0.29.0 tree using the same verified-asset/locked-restore mechanism as the
-existing modes. It executes 49 actual old/current basic entrypoint controls;
-missing prerequisites or errors fail, never skip or substitute a current
-compiler. Current controls additionally exercise basic/logic selector collisions,
+existing modes. It executes 24 inputs per compiler and one current rejection
+of an old input. The original basic fixtures come from `4ecddf8c4`. One
+negative differs by design: v0.29 can put an always-false precondition on
+zero-argument `GetZero`. Current Calor has no parameter to refine there, so
+the current control rejects its return with `=> false`. The three tasks with
+parameters still reject input-excluding refinements. Missing prerequisites
+fail; neither arm substitutes a compiler. Current controls also exercise basic/logic selector collisions,
 optional unrelated/weakened contracts, narrowed guards, signatures, wrong
 behavior, raw effects, runtime errors, and bounded deadlines. This closes only
 four verifier prerequisites, not all agent tasks or release validation.
@@ -766,7 +849,9 @@ in that assembly. `Color` requires a native explicit assignment on each of
 `Priority` impose no numeric assignments, member ordering, underlying type,
 or exclusion of additional members.
 
-`Priority.IsUrgent` must belong to the native `Priority` enum extension.
+In current Calor, `IsUrgent` is a native function in a named module with an
+explicit `this Priority` receiver. The module name is not prescribed. The
+v0.29 verifier reads the historical enum extension node and its implicit receiver.
 Reflection requires a public, nongeneric static boolean extension method
 with one value parameter of the actual CLR `Priority` type. Parameter names
 and body constructs are not prescribed. All four required named inputs execute
@@ -778,12 +863,15 @@ execution errors fail explicitly.
 The actual-old mode archives unchanged v0.29.0 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its native prerequisites,
 and uses locked restore/build through the existing 600-second runner. It runs
-127 real old/current entrypoint controls, including current-parser rejection
-of historical IDs. Old IDs and native old refinement syntax appear only in
-temporary inputs. Missing assets, history, APIs, builds, or controls fail rather
+63 controls per arm and one current-parser rejection of a historical input:
+127 actual entry points. The old case generator comes from its original commit
+`d6afa267a803f7dc7757f6f2fec5ada5b186bd5b`; only the inputs are historical,
+not the verifier being tested. Missing assets, history, APIs, builds, or controls fail rather
 than skip or substitute a current compiler.
 
-Current controls also cover interop/comment/unrelated decoys, duplicate and
+Current controls convert conditional C# declarations with the selected CLI to
+exercise opaque enums, classes and methods without hand-authoring passthrough.
+They also cover comment/unrelated decoys, duplicate and
 missing declarations, explicit assignment omissions and wrong values,
 private/wrong signatures, wrong urgency for each named input, narrowed guards,
 runtime errors, infinite loops, deadlines, and selected native-asset failures.
@@ -801,11 +889,13 @@ The `cf-001` through `cf-004` entry points under
 fixtures remain unchanged.
 
 The selected compiler's parsed AST must contain the requested native `for`,
-`while`, `do-while`, or complete `if`/`elseif`/`else` construct inside the named
-public module function. The loop functions must declare console-write effects
-on that function. Effects are checked on the parsed declaration before compiler
-passes can synthesize them. Compilation and effect parsing share one immutable
-source string read by the helper. The AST walker accepts nested statement containers,
+`while`, `do-while`, or complete `if`/`else if`/`else` construct inside the named
+public module function. The samples use a counted `for index from 1 to 5 step 1`
+loop, a `while counter > 0` loop, a `do` body closed by `while counter < 3`, and
+an `if`/`else if`/`else` chain. The loop functions must declare console-write
+effects (`! cw`) on that function. Effects are checked on the parsed
+declaration before compiler passes can synthesize them. Compilation and effect
+parsing share one immutable source string read by the helper. The AST walker accepts nested statement containers,
 but does not count constructs in separate local functions or lambda expressions.
 Comments, unrelated functions, and source spellings are not structural evidence.
 
@@ -844,17 +934,58 @@ python3 tests/E2E/agent-tasks/test-control-flow-verifiers.py
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --control-flow
 ```
 
-The compatibility command reuses the unchanged v0.29 source archive, locked
-restore, verified native assets, and bounded build process described above. It
-runs 67 real old/current control-flow entry-point controls, with historical
-source IDs and do-while closer spellings only in temporary old-parser inputs.
-Current controls cover aliases, nesting, misleading comments, missing/private/
-stub functions, wrong signatures, misplaced constructs/effects, complete branch
-requirements, stdout errors, boundary misclassification, generated compilation
-and runtime failures, infinite loops, output limits, timeouts, and missing/corrupt
-selected roots. Both arms also reject dormant/unused construct witnesses while
-retaining nested and assigning implementations. The existing logic suite retains its contract proofs and shared
-escaped-output/cancellation cleanup controls.
+The first command runs 120 real control-flow entry points against the current
+compiler. They cover renamed variables, noncanonical indentation, nesting,
+misleading comments, missing/private/stub functions, wrong signatures,
+misplaced constructs/effects, complete branch requirements, stdout errors,
+boundary misclassification, generated compilation and runtime failures,
+infinite loops, output limits, timeouts, and missing/corrupt selected roots. A
+console write under a pure `!` or `! cr` row fails with the compiler's `Calor0410`
+effect error (a body effect that the declared row does not cover). The
+generated-compilation control divides a constant by zero, which the compiler
+emits and C# rejects with CS0020. The controls also reject dormant/unused
+construct witnesses while retaining nested and assigning implementations. The
+existing logic suite retains its contract proofs and shared escaped-output and
+cancellation cleanup controls.
+
+The second command reuses the v0.29 source archive, locked restore, verified
+native assets, and bounded build process described above. It runs 67 real
+control-flow entry points: 33 per arm plus one check that the current compiler
+rejects an archived input. The 33 old inputs are not translations of current
+programs. The dispatcher reads the original generator
+(`test-control-flow-verifiers.py` at commit
+`cf81fb40a655d1be46ee69779b6935ce283e0545`) with `git show`, loads it from a
+disposable directory, and calls its case generators. The release's source IDs and
+do-while closer spellings therefore come only from that pinned file; only the
+inputs are historical, not the verifier being tested. The 33 current inputs
+come from `compatibility_cases()` in the active script. Before anything runs, the two
+lists must agree position by position on task, verdict, and coupling label. Each
+arm runs two controls at a time inside the shared 600-second deadline, which also
+covers the v0.29 build, and prints its verdicts in a fixed order. The extra
+check runs the first archived accepted `Classify` input on the current compiler
+and requires its `Calor0006` error, the retired section marker.
+
+Every archived input has a current counterpart at the same position, with the
+same task, verdict and coupling label. Most are mechanical respellings: the
+retired section markers become indentation and keywords, and a public pure
+function gains the explicit `!` row. Seven inputs are not, because 0.30 retired
+or tightened what they exercised:
+
+- The accepted plain `Classify` input spells its types with the retired alias
+  `i32`. Its counterpart spells them `int`, like the nested accepted input, so
+  the current arm has no alias-spelled input.
+- Three private-signature inputs (`PrintNumbers`, `Countdown`, `DoWhileDemo`)
+  keep an own `cw` effect row in v0.29. A native private function infers its row
+  and rejects an own row (`Calor0125`), so each counterpart omits it. All three
+  stay rejected with `Wrong public signature`. The private `Classify` input has
+  no row in either arm.
+- Three loop inputs (`PrintNumbers`, `Countdown`, `DoWhileDemo`) declare no
+  effect. Native 0.30 requires a row on every public function (`Calor0124`), so
+  each counterpart declares the pure row `!`. The compiler then rejects the
+  console write with `Calor0410`. The current arm therefore checks that detail,
+  where the archived arm checks none.
+
+The v0.29 arm keeps the original details. No expectation was weakened.
 
 These are structural and finite executable checks, not universal proofs of
 arbitrary control-flow bodies or evidence of agent nonregression. No additional
@@ -887,19 +1018,20 @@ and computed-but-unused nested expressions are not behavior evidence.
 This is complete behavior coverage of the finite valid grade domain, not a
 proof of arbitrary bodies outside it.
 
-`PrintEvenNumbers()` must declare console-write effects, produce exactly
-`2,4,6,8,10` on separate lines, and produce that output inside native `for`
-iterations. At least one AST-mapped inner conditional must take both decisions
-and affect the output under both constant-decision counterfactuals. Inverted
-tests and `continue` guards are supported; dormant or executed unused tests
-plus independent correct printing are rejected. Every expected printed value
+`PrintEvenNumbers()` must declare console-write effects (`! cw`), produce
+exactly `2,4,6,8,10` on separate lines, and produce that output inside native
+`for` iterations. At least one AST-mapped inner conditional must take both
+decisions and affect the output under both constant-decision counterfactuals.
+Inverted tests and `continue` guards are supported; dormant or executed unused
+tests plus independent correct printing are rejected. Every expected printed value
 must disappear under at least one such decision counterfactual; gating just
 one value while independently printing the others is insufficient.
 
-`PrintDictionary(Dictionary<string,int>)` permits any parameter name, normalized
-string/integer aliases, native ordinary or deconstructing foreach, and any pair
-order. Five independent inputs cover empty/singleton/multiple dictionaries,
-changed key/value associations, zero, negatives, and both signed integer limits.
+`PrintDictionary(Dictionary<string,int>)` permits any parameter name, an
+unqualified or fully qualified dictionary type, native ordinary or
+deconstructing `each` iteration, and any pair order. Five independent inputs
+cover empty/singleton/multiple dictionaries, changed key/value associations,
+zero, negatives, and both signed integer limits.
 The oracle retains independent input copies even if the function mutates its
 argument. Instrumented native iterations must visit each actual input pair once
 and print that pair during its own iteration. An unrelated/dormant foreach or
@@ -917,23 +1049,96 @@ arbitrary prose labels unambiguously. Those formats and arbitrary dictionaries a
 claimed as universally verified. Ambiguous native binding/mapping, nested
 instrumented foreach scopes, or failed counterfactual compilation/runtime
 reject explicitly rather than becoming evidence.
-Compilation remains mandatory: the current selected compiler rejects
-`§EACHKV` over a fully-qualified `System.Collections.Generic.Dictionary` type
-with `Calor0202`; the verifier does not bypass that product limitation.
+Compilation remains mandatory. The current selected compiler accepts native
+`each key, value in items` over a fully qualified
+`System.Collections.Generic.Dictionary<string,int>` parameter, so that sample is
+a positive control. Reading `pair.Key` and `pair.Value` from a single-variable
+`each` fails the compiler's `Calor0410` effect check: the compiler reports the
+getter calls as unknown effects (`Calor0411`), and the function does not declare
+`unknown`. The verifier does not bypass that product limitation. Likewise, a
+console write under a pure `!` or `! cr` row fails with `Calor0410` before the
+verifier's declared-effect check. The original key/value iteration control over
+a fully qualified `System.Collections.Generic.Dictionary` received `Calor0202`;
+that observation is not a result for an equivalent 0.30 program.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-remaining-control-flow-verifiers.py
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --remaining-control-flow
 ```
 
-The second command builds actual released v0.29.0 using the same unchanged
-archive/manifest/locked-restore procedure and runs 117 real old/current entries.
-Temporary old controls use the released `§I` parameter-refinement form because
-v0.29 does not parse predicates inside compact signatures. Predicate bytes and
-domain expectations are unchanged; current controls retain compact signatures.
+The first command runs 161 real `cf-005..008` entry points against the current
+compiler. The second builds actual released v0.29.0 with the same archive,
+manifest, and locked-restore procedure described above. It runs 117 real
+entry-point controls: 58 per arm plus one check that the current compiler
+rejects an archived `PrintDictionary` input with `Calor compilation failed`.
+The 58 old inputs are not translations of current programs. The dispatcher reads
+the original generator (`test-remaining-control-flow-verifiers.py` at commit
+`51543fb1c8e74295795a5820cb9a5f37d5fc1466`) with `git show` and loads it from a
+disposable directory. That generator imports the `cf-001..004` generator, so the
+dispatcher also places the pinned control-flow original
+(`cf81fb40a655d1be46ee69779b6935ce283e0545`) beside it. Only the inputs are
+historical, not the verifier being tested. The 58 current inputs come from
+`compatibility_cases()` in the active script. Before anything runs, the two lists
+must agree position by position on task, verdict, and time limit. Each arm runs
+two controls at a time inside the shared 600-second deadline, which also covers
+the v0.29 build, and prints its verdicts in a fixed order. The three
+`PrintEvenNumbers` failure controls keep their limits (8, 120, and 120 seconds)
+and their `timeout`, `runtime failure`, and `Generated C# failed compilation`
+details.
+
+Every archived input has a current counterpart at the same position, with the
+same task, verdict and time limit. Most are mechanical respellings: the retired
+markers for sections, loops, branches, `continue`, `throw` and key/value
+iteration map directly onto indentation and 0.30 keywords, and a public pure
+function gains the explicit `!` row. These inputs are not respellings, because
+0.30 retired or tightened what they exercised:
+
+- Archived inputs spell types with the retired aliases `i32` and `str`. The
+  archived second accepted input per task swaps them for the C# keywords. The
+  current first accepted input uses the keywords, and the second uses
+  `System.Int32` for `Max` and `GradeToLetter` and the fully qualified
+  `System.Collections.Generic.Dictionary<string,int>` for `PrintDictionary`, so
+  each task still has two distinct spellings. `PrintEvenNumbers` has no
+  parameters to respell.
+- Fourteen archived inputs (13 for `GradeToLetter`, 1 for `Max`) state a
+  predicate as a separate precondition line. Native 0.30 has no separate
+  precondition clause, so each counterpart states the same predicate as an
+  inline parameter refinement, for example `(int:grade | (# >= 0 && # <= 100))`.
+  Three more `GradeToLetter` inputs are written as inline refinements in the
+  pinned generator. Its `historical_syntax` function rewrites them into the
+  released form, a separate parameter declaration, because v0.29 cannot parse a
+  predicate inside a compact signature. The dispatcher stops if that rewrite does
+  not happen.
+- The archived `Max` input that adds the precondition `a > b` has the
+  counterpart `func Max (int:a, int:b | (a > #)) → int`. Control-flow `Max`
+  admits no parameter refinement, so the verifier rejects it at the signature
+  check with `Wrong public signature`, one step before the entry-domain proof.
+  The verdict (rejected) is unchanged.
+- Two private-signature inputs (`PrintEvenNumbers`, `PrintDictionary`) keep an
+  own `cw` effect row in v0.29. A native private function infers its row and
+  rejects an own row (`Calor0125`), so each counterpart omits it. Both stay
+  rejected with `Wrong public signature`. The private `Max` and `GradeToLetter`
+  inputs have no row in either arm.
+- One `PrintDictionary` wrong-output input calls `items.Clear()` under `cw`.
+  v0.29 accepts that call. Native 0.30 requires the `mut` effect for it
+  (`Calor0410` otherwise), so the counterpart declares `cw,mut` and is still
+  rejected by the output check (`Wrong dictionary output`).
+- The generated-compilation failure called `Console.WriteLine` with two integer
+  arguments, which C# rejects. The counterpart divides a constant by zero, which
+  the compiler emits and C# rejects with CS0020, so the detail stays
+  `Generated C# failed compilation`.
+
+For 31 of the 58 cases the current arm checks an explicit failure detail where
+the archived arm checked none: 7 `Missing/wrong preconditions`, 6
+`Calor compilation failed`, 5 `Wrong public signature`, 5
+`Control-flow coupling failed`, 4 `Input missing`, 2
+`Wrong dictionary output`, 1 `expected`, and 1 `Wrong stdout`. The v0.29 arm
+keeps the original details. No expectation was weakened.
+
 The original 49 logic and 67 `cf-001..004` compatibility controls remain separate
 and unchanged. No task definitions, original fixtures, active corpus subjects,
-compiler product code, or release state are changed.
+compiler product code, or release state are changed. Missing assets, history,
+APIs, builds, or controls fail rather than skip or substitute a current compiler.
 
 ### Contract-writing prompts (`contract-001` through `contract-005`)
 
@@ -1030,9 +1235,11 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --contract-writing
 The strict compatibility mode archives unchanged released v0.29.0 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native size/hash
 pins, locked-restores and builds its source, then runs 97 actual old/current
-entry-point controls. Only disposable old-parser strings receive historical IDs
-and native `§I{i32:x} | (predicate)` / `§O{i32}` parameter spellings; predicates
-and current inputs are unchanged. Missing history, prerequisites, APIs, builds,
+entry-point controls. The 48 old inputs come from the original generator and
+parameter/ID adapter at `20d4666e4ddca2750d409f54f1f9fcf3fd323298`.
+The 48 current inputs use native parameter refinements, not a translation of
+the old source. The final control requires the current lexer to reject the
+original input. Missing history, prerequisites, APIs, builds,
 or controls fail without skips. No current compiler assemblies substitute for
 the released source build. The shared selected-root/configuration/native guards
 and 120-second process/EOF/cancellation cleanup remain unchanged.
@@ -1040,7 +1247,7 @@ All task definitions, original fixtures, TestData, active corpus and historical
 inputs remain byte-unchanged. No provider/model/count API, paid run, push,
 publication, version, ledger, floor, or release/workflow change is involved.
 
-The current suite executes 170 real contract entry points plus eight preserved
+The current suite executes 171 real contract entry points plus eight preserved
 mandatory logic entry points. It includes native alternatives, aliases,
 equivalent/inline predicates, optional-contract restrictions, foreign/lexical
 decoys, missing/private/wrong-signature/stub targets, signed/zero/boundary
@@ -1049,6 +1256,13 @@ dependencies, compilation/runtime failures, and bounded nontermination. Both
 arms include the formerly accepted `n == 46341` return-zero decoy and the native
 unused-formula/helper-precondition/ordinary-loop decoy. A separate mutant-only
 division-by-zero decoy also rejects; failed execution is never coupling success.
+The extra current control checks a helper parameter refinement, which still
+executes when postcondition checks are off. The Gauss probe looks up the
+selected function's actual CLR owner, including the global namespace.
+For `SafeDivide`, one valid argument pair and its mathematical quotient can
+refute a postcondition. No sample can establish validity: if none refutes it,
+the verifier still requires the full solver proof. A solver timeout is not a
+semantic rejection.
 
 ### Current idiom prompts (`idiom-001` and `idiom-002`)
 
@@ -1069,9 +1283,9 @@ clamp result. IsEven requires a mandatory postcondition equivalent to
 `result == (n % 2 == 0)`, using signed remainder, across the entire signed
 Int32 domain, including Int32.MinValue. One-way implications do not suffice.
 
-These profiles reuse the selected public contract translator and scoped
-inline-refinement entry mechanism. Explicit and inline predicates may describe
-the required domain equivalently; optional predicates cannot narrow it or
+These profiles reuse the selected public contract translator. Current controls
+express entry conditions as parameter refinements, for example
+`int:max | (# >= min)` in `Clamp`. Optional predicates cannot narrow the domain or
 exclude correct outputs. Arithmetic must be defined and representable in the
 evidence scope. Short-circuiting predicates are modeled with their evaluation
 guards. Unsupported nodes, foreign/scoped references, widths, calls, translator
@@ -1098,9 +1312,11 @@ The additive strict `--idioms` mode archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own pinned native
 manifest, locked-restores and builds that source, and links the same helper
 against each actual old/current arm. It executes 81 actual entry-point controls,
-including current-parser rejection of an old-ID input. Only temporary old
-controls receive historical IDs and native `§I` refinements through the existing
-adapter. Missing assets/history/APIs, build failures, skipped/empty controls and
+including current-parser rejection of an old-ID input. The 40 old inputs come
+from the original idiom generator and its contract-writing syntax adapter at
+`b835217620b8adedfac50c0d4faa70c8c6839ef4`, not from today's samples. Each
+compiler must accept 10 cases and refuse 30. Missing assets/history/APIs,
+build failures, skipped/empty controls and
 unknown proof results fail; no copied-current old arm or product API patch exists.
 The runner retains all old modes, its 600-second total bound and the shared
 120-second entry/process/EOF cleanup bound. Current controls also retain the
@@ -1154,7 +1370,8 @@ allowed. Every candidate field is tested using fresh real instances; at least
 one field must satisfy all state, identity, and isolation checks for each closed
 type. Storage is established by behavior, not declaration order or a guessed
 field name. Runtime errors still reject; they are not treated as unsuccessful
-field matches.
+field matches. The verifier resolves each CLR owner from its declaration, not
+from the file label. The controls include global and explicitly named namespaces.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-generic-verifiers.py
@@ -1168,9 +1385,15 @@ root/configuration/native-asset controls. It requires 26 successful controls
 and 77 rejections overall. The historical mode archives unchanged release
 commit `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native-asset
 manifest, restores locked dependencies, and builds that release's own compiler.
-Only disposable inputs acquire historical declaration IDs. The mode executes
-the same 77 cases in each actual old/current arm, plus rejection of historical
-syntax by the current compiler: exactly 155 controls (50 positive, 105 negative).
+The archived arm generates its 77 inputs from the original runner at
+`bd51c9002`; the current arm supplies the corresponding 77 native programs.
+Both execute the current verifier, with at most two workers per arm. Current
+rejection of the archived `Identity` input completes the 155 controls
+(50 positive, 105 negative). Opaque current fixtures come from `calor convert
+--validate`; the acceptance check requires a native declaration and behavior.
+For `Identity` with a non-null entry condition, v0.29 reports `Calor0200` while
+binding the predicate; current Calor rejects the null argument at invocation.
+The historical compile refusal is not counted as a runtime contract check.
 There is no copied-current baseline, fallback, skip, or empty successful run.
 The existing 120-second per-profile and 600-second historical total bounds,
 unconditional native prerequisite, other profiles, and measured no-admission
@@ -1192,7 +1415,9 @@ and builder method calls, not just one lexical spelling.
 
 The selected native/public AST and reflected public/static CLR method must
 have the exact names, parameter order, string parameters and int/bool/char/string
-return types. Debug public emission is independently compiled and compared
+return types. The file label does not determine the CLR owner: the verifier
+uses the selected function's namespace for both reflection and source mapping.
+An invocation is a witness; its method group is not. Debug public emission is independently compiled and compared
 against selected-public `#line` emission before mapping native witnesses.
 Length, contains, index-zero char access and pattern-`"@"` regex must contribute
 to returned outputs, through data or control dependence. Statement decisions,
@@ -1241,7 +1466,8 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --strings
 ```
 
 The current suite executes six tests and 135 real `verify.sh` controls. It
-checks success counts, equivalent native/BCL forms, exact native/CLR types,
+checks global, file-scoped and block namespaces, equivalent BCL overloads,
+CLR type aliases, exact native/CLR signatures,
 missing and narrowed contracts, builtin-dependent decisions, unused and
 output-independent builtins, dead/different builders, ambiguous mappings,
 counterfactual runtime errors, corrupt native
@@ -1251,7 +1477,11 @@ The additive strict `--strings` mode executes 137 actual old/current entrypoint
 controls: 68 against each arm and current rejection of an old-ID input. It uses
 the existing archive of `d82f3ae95175ecd09581c6922701706be72b0ca9`, its own
 native manifest verification, locked restore and unchanged compiler build.
-Only disposable old inputs receive IDs and old native `§I` refinements.
+The old input generator and its parameter/ID adapter both come from
+`05a8a6d99b38cb5eacc3fa1b303fbc2bc4244eec`. No v0.29 input is derived from
+a current fixture. The runner compares the profile and expected verdict in
+order before executing the two arms. Within each arm at most two independent
+entrypoints run at a time.
 Both arms exercise genuine positives (including statement, conditional-expression
 and immutable-binding decisions), signature/contract failures and behaviorally
 correct unused-builtin/dead-builder decoys. The tautological `length(s) >= 0`
@@ -1332,14 +1562,13 @@ Large allocations, large-input bodies and arbitrary unsampled behavior remain
 unproven. These checks are not a universal body proof.
 
 Unsupported native mappings, compilation failures, runtime failures, solver
-unknown/timeouts and unsuccessful mutants reject explicitly. The current native
-compiler rejects implicit `List<i32>` to `IList<i32>` assignments/native PUSH on
-that interface (`Calor0202`). A nested
-`Enumerable.ToList(Enumerable.Select(..., native lambda))` spelling also reports
-unknown effects (`Calor0411`/`Calor0410`); it is a failing control, not an accepted
-factory or a skipped proof. The valid List constructor taking the same Select
-sequence is exercised instead. No native-grammar/API or effect-enforcement patch
-works around these limitations. The unchanged collection fixture's initialized
+unknown/timeouts and unsuccessful mutants reject explicitly. A correctly typed
+`Enumerable.ToList(Enumerable.Select(...))` with a pure native callback now
+passes all 21 `HasValue` membership and coupling checks with default effects;
+the earlier unknown-effects result is not the current verdict. The suite also
+exercises a `List<int>` constructor taking the same sequence. Reflection uses
+the selected function's CLR owner, not the file label; the tracing probe is
+compiled outside the candidate's namespace. The unchanged fixture's initialized
 SumList is rejected for lacking the prompt's empty construction/Add sequence;
 its existing native initialized-list block is separately a HasValue positive.
 
@@ -1350,7 +1579,7 @@ python3 tests/E2E/agent-tasks/test-compiler-selection.py
 python3 tests/E2E/agent-tasks/test-logic-verifiers.py TimeoutWrapperTests LogicVerifierTests.test_selected_arm_has_no_parent_fallback LogicVerifierTests.test_shared_compilation_selects_same_arm
 ```
 
-The current suite requires exactly **122 real collection entrypoints**, plus
+The current suite requires exactly **123 real collection entrypoints**, plus
 26 preserved logic/basic/control-flow/enum/contract/idiom profile controls and
 one selected native-only control. It covers exact states, wrong values/keys,
 missing/reordered duplicate Adds, dead/unrelated collections, initialized versus
@@ -1364,8 +1593,12 @@ The additive strict `--collections` mode archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies its own native asset manifest,
 locked-restores and builds that source, and links the same helper to each actual
 old/current compiler arm. It requires exactly **109 actual entrypoints**, with
-old IDs/native `§I` refinements only in disposable historical inputs, and checks
-current-parser rejection of an old-ID input. No copied-current arm, skip,
+54 cases per compiler and one current-parser rejection of an original input.
+The historical generator and parameter adapter are from `f74ea9d341`; the old
+sources retain their original loop and lambda IDs. The four zero-parameter
+tasks retain their historical false preconditions. On current Calor they
+instead reject a postcondition that excludes the required output; there is no
+parameter to refine. No copied-current arm, skip,
 empty/unknown run, fallback evidence or historical fixture mutation is accepted.
 All previous strict modes and the 600-second total historical deadline remain.
 
@@ -1384,14 +1617,14 @@ python3 tests/E2E/agent-tasks/test-scalar-pattern-verifiers.py
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --scalar-patterns
 ```
 
-The controls exercise 79 current entrypoints (34 acceptance, 45 rejection).
-The strict historical mode requires 97 actual unchanged released/current
-entrypoints, including current rejection of an old declaration-ID input.
-Both compiler arms execute the same explicit bounded selection, covering every
-task's native behavior and coupling, aliases, contracts, and decisive decoys.
-It archives and builds release `d82f3ae95175ecd09581c6922701706be72b0ca9`
-using that tree's locked dependencies and verified native asset manifest.
-The 600-second total and 120-second entry/process/EOF bounds are unchanged.
+The standalone suite runs 79 current-language entrypoints: 34 accept, 37 reject
+at a behavioral or native-pattern check, four report a duplicate signature and
+four report a missing input. The strict replay runs the same 48 selected case
+indices on each compiler, then requires the current lexer to reject one archived
+input. Only the archived arm uses programs from the original generator at
+`926c24c76`. Both arms run **today's verifier**. It builds v0.29 from
+`d82f3ae95175ecd09581c6922701706be72b0ca9` using the release's locked
+dependencies and verified native asset manifest.
 
 Finite negative admission requires an exact outer exit-1 wrapper and the same
 exact status/format for every nested wrapper, plus the existing failure
@@ -1406,18 +1639,8 @@ do not contribute to the 79/97 real controls.
 The 97-entry strict replay uses two isolated workers per arm, with locked
 accounting and a fresh disposable helper for each actual entry. Both arms remain
 sequential; all 48 representatives per arm and the final old-syntax rejection
-are retained. The shared 600-second deadline is unchanged, and each outer entry
-is additionally capped at 120 seconds. Worker exceptions propagate. Synthetic
-worker tests contribute no real controls. Before this scheduling change, the
-parent current 79-entry suite passed on `8e970b45f` in 476.297 seconds, but the
-sequential strict replay exhausted its total deadline after the archived arm.
-That failed replay is not acceptance evidence.
-The bounded-worker replay subsequently passed all 97 actual old/current
-controls on `5f7062671`, under the unchanged deadline. The archived compiler's
-own manifest was verified and its source build completed with zero warnings or
-errors. Follow-up `926c24c76` only moves a synthetic accounting assertion before
-mock-global restoration; real execution and admission paths are unchanged.
-The four scalar prerequisites are restored, not whole-milestone acceptance.
+are retained. The shared 600-second deadline includes the archived build, and
+each replay entry is capped at 120 seconds. Worker exceptions propagate.
 
 Exact public native and reflected CLR scalar signatures are required. DayName
 and IsSingleDigit require their literal cases and wildcard default in a native
@@ -1426,7 +1649,11 @@ less-than threshold ordering is also supported. DescribeNumber supports native
 expression or statement switches with two executed variable-pattern guards and
 a wildcard default. Guards must reference their actual captured variables.
 Parameter names, integer aliases, immutable input/result aliases, harmless
-additional switches, and optional valid contracts are supported.
+additional switches, and optional valid contracts are supported. The verifier
+uses the native function's CLR namespace to find its emitted class, even if the
+namespace is global or differs from the file label. A dead match beside a match
+that supplies the return value is valid. A dead match beside an equivalent
+conditional return is not: changing that match's input cannot change the result.
 
 Baseline signatures each execute 1,031 signed, boundary and nearby-value cases.
 Other native integer literals add their representable neighbors to the pool.
@@ -1480,8 +1707,10 @@ The exact `Option<Entity>` spelling is retained. Disposable positive controls
 declare ordinary native `Option<T>` and `Entity` classes; no built-in option
 grammar, runtime feature, nullable substitution, or absence semantics is added.
 Native interfaces have no visibility slot and emit as public interfaces.
-Integer aliases are resolved by the selected public `AttributeHelper.ExpandType`
-API, then checked against actual CLR Int32 signatures. Parameter names
+The verifier resolves the declared namespace, not the file label. It normalizes
+`int` and `System.Int32`, then checks actual CLR Int32 signatures. The five
+integer-alias controls use a namespace distinct from the label; the canonical
+programs use the global namespace. Parameter names
 id/a/b/x/y and field names _count/_x/_y are checked where the prompts specify them.
 
 Add uses a long oracle and 13 independently chosen signed boundary values,
@@ -1515,8 +1744,11 @@ rejection of historical syntax: exactly 107 controls (32 positive, 75 negative).
 It archives unchanged Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that release's own
 native-asset manifest, restores locked dependencies, and builds its own compiler.
-Only disposable old input strings acquire historical IDs and section-form
-`§I` refinements. There are no copied-current baselines, skips, empty passes,
+The old-release dispatcher loads the original generator and its historic
+input adapter at `8e970b45f`. All 53 old inputs, their named selectors and
+the final incompatible original are retained. The current controls generate
+native programs directly; the opaque decoys come from `calor convert --validate`.
+There are no copied-current baselines, skips, empty passes,
 timeout-shaped negative successes, or fallback compiler roots. The existing
 120-second entry/process/EOF limit and 600-second historical total remain intact.
 No task.json, fixture, TestData, active .calr subject, corpus membership,
@@ -1653,6 +1885,9 @@ python3 tests/E2E/agent-tasks/test-logic-old-release.py --type-arithmetic
 The current suite requires exactly **59 real arithmetic entrypoints**
 (19 accepted, 40 rejected), including the unchanged basic fixture plus added
 disposable functions, missing inputs and root/configuration selection controls.
+The native programs cover the global namespace, a file-scoped `Arithmetic.Model`
+namespace independent of the file label, and the fixture's block namespace.
+Reflection and arithmetic tracing select the same generated owner.
 Python independently checks case uniqueness, representability and exact counts.
 All controls are Python strings or outside-repository temporary inputs.
 
@@ -1661,7 +1896,9 @@ The additive strict historical mode archives unchanged actual v0.29 commit
 locked-restores and source-builds it, then links this same test-only helper to
 each selected old/current arm. It requires exactly **71 real entrypoints**
 (22 accepted, 49 rejected), including current rejection of an old-ID input.
-Historical IDs appear only in disposable adapted inputs. The existing
+The 35 old inputs come from the original case generator and its own ID adapter
+at `9b22c424f1155962ed40e8c9ad227168210989dd`; current inputs use native
+bindings, assignments and refinements. The existing
 120-second per-entry/process/EOF bounds, 600-second historical total bound,
 process cleanup, native-only measured admission and all prior dispatch/proofs
 remain unchanged, including all 65,536 SumToN inputs/output-only mutants,
@@ -1676,7 +1913,7 @@ compiles the actual candidate source, and executes its complete original,
 contract-disabled, instrumented and applicable counterfactual cases. No
 compiler/body evidence is cached, substituted or shared across entrypoints.
 
-ComputeWithTemp retains `int` aliases with checked unrolled bindings, genuinely
+ComputeWithTemp retains an alternative Int32 spelling with checked unrolled bindings, genuinely
 widened algebra, long declarations with narrow initializer evaluation, unchecked
 narrow arithmetic, mutable and assigned-product aliases, overwritten/gated
 write-version decoys, admissible entry/output contracts, unused bindings beside
@@ -1692,10 +1929,10 @@ All accepted entries retain exact native/CLR signatures, independent signed
 oracles and complete 266 zero-binding or 51 +1-update counterfactual checks.
 
 Only redundant permutations are omitted from strict replay, and all remain
-in the unchanged full current suite: ComputeWithTemp's canonical `i32` positive
-(`int` positive retained), immutable alias (mutable/assigned aliases retained),
+in the full current suite: ComputeWithTemp's canonical `int` positive
+(`System.Int32` retained; v0.29 used `i32` and `int`), immutable alias (mutable/assigned aliases retained),
 direct conditional decoy (overwritten/gated alias retained), and binding-free
-return (unused/unreachable binding decoys retained). Accumulate omits `int`,
+return (unused/unreachable binding decoys retained). Accumulate omits the second Int32 spelling,
 unchecked and tautological-contract permutations (covered by ComputeWithTemp);
 its zero-weight and binding-free returns (other output/state decoys retained);
 and its admissible/narrowed refinements, narrowed precondition, excluded output,
@@ -1849,19 +2086,26 @@ The current suite requires exactly **137 real verify.sh entrypoints**, plus
 native fields/properties, accessor-only payloads, complementary-only tags,
 conflicting/decoy members, wrong cases and payloads, exact errors, signed
 division, boundary corruption, restrictive pre/postconditions, wrong signatures,
-missing/invalid/raw/duplicate source, retired constructors, missing/corrupt/
-foreign compiler/native assets and bounded nontermination/output. The four
-canonical current constructor controls reject with `Calor0006`; no retired
-`SM`/`NN`/`OK`/`ERR` lexer, parser or runtime support is restored.
+missing/invalid/raw/duplicate source, undeclared constructors, missing/corrupt/
+foreign compiler/native assets and bounded nontermination/output. Native controls
+use a file label distinct from the CLR namespace and also exercise global
+declarations with `System.Int32` and `System.String` signatures. The raw decoy
+comes from validated C# conversion. Calls to undeclared `Some`, `None`, `Ok` or
+`Err` are rejected; these functions are not built into current Calor.
 
 The additive strict `--carriers` mode requires exactly **116 representative
 actual old/current entrypoints**. It archives unchanged released Git commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that tree's own native asset
-manifest, locked-restores and builds its own source. Both real arms execute
-portable native auxiliary positives and negative controls; four historical
-native constructor positives remain positive on the old arm and reject on the
-current arm. No current-assembly substitution, skip, empty run or fixture
-mutation counts as compatibility.
+manifest, locked-restores and builds its own source. The old arm's 58 inputs
+come from the original generator and ID adapter at `8041c032e`. The current
+arm runs the corresponding native cases. `GetNothing()` and `AlwaysFail()`
+cannot refine a nonexistent parameter: v0.29 keeps its false entry condition,
+while current Calor rejects a postcondition requiring Some or Ok. Each arm also
+runs the four original constructor controls: they pass on v0.29 and the current
+compiler rejects the original inputs at `Calor0006`. At most two entries run
+concurrently under the original 600-second total and 120-second per-entry caps.
+No current-assembly substitution, skip, empty run or fixture mutation counts
+as compatibility.
 
 Carrier selection also checks the selected checkout's managed/native Z3 output
 against its own pinned manifest. It snapshots the top-level managed/native
@@ -1886,7 +2130,7 @@ The four `async-001..004` entrypoints use the same selected-root/configuration,
 native-only, bounded test engine as the prior profiles. They check the original
 task prompts, not additional behavior inferred from task titles. Parsed public
 native async declarations and independently compiled CLR `Task<int>` signatures
-with async state machines are both required. Native async `i32`/`int` outputs
+with async state machines are both required. Native async `int`/`System.Int32` outputs
 lower to `Task<int>`; explicit task outputs are also checked. DataService must
 be a public native class with a public instance async LoadAsync. Network-read
 rows on ProcessAsync/BackgroundProcessAsync and the network row on LoadAsync
@@ -1906,7 +2150,7 @@ mutation errors are rejection, not dependence evidence.
 LoadAsync's mapped GetAsync must resolve semantically to the real BCL HttpClient
 in the System.Net.Http assembly, not a same-named or namespace-spoofing class.
 The admitted HTTP fragment uses native local construction or a native private
-readonly HttpClient field initialized with parameterless `§NEW`. Immutable
+readonly HttpClient field initialized with its parameterless constructor. Immutable
 client/address aliases and a constant absolute HTTP(S) GetAsync(string) address
 are supported. The mapped BCL GetAsync call executes with its actual receiver
 and argument evaluation intact. Only validated client construction is changed:
@@ -1957,7 +2201,10 @@ mode requires exactly 139 selected actual controls: 69 per arm plus current
 rejection of an old-ID input. This bounded matrix retains every required behavior
 and adversarial category, plus all eight real-instance/readonly-field controls;
 redundant alias/signature permutations and supervision
-checks remain in the full current suite. It archives unchanged v0.29 commit
+checks remain in the full current suite. The dispatcher loads the original
+generator and its `historical_syntax` adapter at `ea4dedcee`. It compares
+the 69 ordered profiles and verdicts and retains every original required
+refusal. It archives unchanged v0.29 commit
 `d82f3ae95175ecd09581c6922701706be72b0ca9`, verifies that release's own native
 manifest, performs locked restore and builds its own compiler source. Only
 disposable old inputs receive old IDs and explicit native input/output syntax.
@@ -1986,8 +2233,13 @@ finite behavioral rejection.
 
 The integrated async callable-type repair accepts an explicitly typed
 Task<int> local initialized directly from a scalar-output native async function.
-The original current control retains its exact input and now requires native/CLR
-behavioral success instead of the former Calor0202 refusal. The 100/139 control
+The current control requires native/CLR behavioral success instead of the
+former Calor0202 refusal. The four accepted scalar-alias controls use
+`System.Int32` in a namespace distinct from the file label. The other
+canonical controls use the global namespace. The verifier resolves the
+declared CLR owner and recognizes a native receiver call to `HttpClient.GetAsync`.
+Its controlled task probe is a separate syntax tree, so a file-scoped
+namespace cannot change the probe's CLR identity. The 100/139 control
 counts and strict representatives are unchanged.
 On integrated parent `ea4dedcee`, all 100 current controls passed in 416.292
 seconds, followed by all 139 genuine archived old/current controls under the
@@ -2109,10 +2361,10 @@ Whole-module native rejection explicitly crosses `LocalFunctionStatementNode`
 boundaries with reference-identity visited-node protection. The general walker
 intentionally treats these nodes as separate-callable leaves; omitting this
 edge could hide raw statements or expressions in an archived native local
-helper. Actual v0.29 entry controls reject `§RAW` statements and `§CS` expressions
+helper. Actual v0.29 entry controls reject raw C# statements and expressions
 inside both one-level and two-level local helpers, including unused helpers.
-Current nested `§F` inputs instead hit its explicit parser retirement error
-(`Calor0100`); those are syntax blockers, not behavioral/raw-scan evidence.
+In the recorded comparison, nested function tags hit a parser retirement error
+(`Calor0100`); that syntax rejection is not evidence that the raw-code scan ran.
 A native nested helper passes with the genuine archived compiler, while a
 native lambda helper passes in both arms. The verifier admits only a resolved
 delegate invocation bound directly to a local lambda initializer. Raw
@@ -2204,7 +2456,7 @@ The original archived source arm bypasses current authoring explicitly and still
 uses the original scoped ID translator and genuine archived compiler. The strict
 139-entry matrix and 120/600-second bounds are unchanged. Archived-source rejection
 on the native arm is a retired-spelling blocker, not proof about ID reconciliation.
-Likewise, a retired `§CS` lambda expression is a syntax rejection; native raw
+Likewise, an old-spelling raw C# lambda expression is a syntax rejection; native raw
 statements still exercise whole-module interoperability rejection.
 
 Two namespace positives and 11 explicit retired-source negatives are additive.
@@ -2326,19 +2578,19 @@ combined type/property patterns. Positive controls include scalar aliases, compl
 tags, all active observations, immutable input/result bindings, an unused match
 beside a genuinely supplying match, and namespace-qualified factory return
 annotations with inferred allocations. In the unchanged archived compiler,
-bare property payload capture
-(`§PPROP §PMATCH{Value} §VAR{v}` with arm result `v`) currently fails with
+bare property payload capture (bind `Value` to `v`, then return `v` from the arm) fails with
 `Calor0200 Undefined variable 'v'`. These prerequisites use the supported native
 forms; no retired carrier grammar or built-in carrier runtime is restored.
 
-The canonical-current bridge renders only these disposable controls into
-word/infix syntax, using the explicitly selected checkout's lexer declaration.
-Unknown or mixed source grammars fail. The archived arm retains its original
-sigils and historical IDs; the mandatory final historical input is also unchanged.
-Current rejection must report source-ID removal or the exact `Calor0006` retired
-module-marker diagnostic, never merely a compilation failure. Canonical controls
-retain all 71 categories and expectations, including distinct property and typed
-patterns. Native `Type binding` and `Type { Member: pattern } binding` now
+The current generator writes native programs directly. The old-release dispatcher
+loads generator `1620337ff` and its historical adapter from Git; neither arm
+translates the other. The 48 historical source texts and the final incompatible
+original are unchanged. The latter must report the original `Calor0006` retired
+module-marker diagnostic. Both arms require the same sequence of profiles,
+categories and verdicts. The false-entry-condition control requires a
+precondition failure on v0.29 and an inline-refinement violation on current.
+The opaque negative uses output from `calor convert --validate`.
+Native `Type binding` and `Type { Member: pattern } binding`
 retain their tested types, captures and member predicates in the AST and emitted
 C#. Both required pattern forms pass the actual selected-root Option and Result
 profiles, including their complete independent case and counterfactual sets.
@@ -2361,7 +2613,7 @@ do not depend on support for the separately required typed/property syntax.
 Carrier reflection follows native declaration namespaces, not the compilation-unit
 label. The trace helper honors emitted file-scoped namespaces. Global-namespace
 functions and qualified `System.Int32`/`System.String` signatures retain exact CLR
-checks. The verifier bridge does not modify any other profile; the separate native
+checks. The separate native
 pattern prerequisite adds native parsing and type-pattern source emission,
 matched-input/member propagation through patterns, and declaration-backed
 generic member typing.
@@ -2402,12 +2654,10 @@ rejection of indented or mixed-prefix extra identities. Explicit prerequisite
 and timeout guards require their exact single declared refusal, not a matching
 substring amid other failures.
 
-The child's complete 71-current/97-strict results precede this final admission
-hardening. Its guard-only follow-up passed five targeted tests with isolated
-synthetic counters and one real positive per profile. Parent integration passed
-the same five guard tests with zero behavioral entrypoints; complete integrated
-current/strict matrices and preservation remain pending. No acceptance credit
-comes from the earlier weaker guard or these synthetic tests.
+Generator tests keep the required typed, property and guarded shapes distinct.
+The scheduler tests check the source selected for each arm, propagate worker
+failure and reject changed selections and expired deadlines. These checks use
+isolated counters and add no behavioral entrypoint credit.
 
 The additive `--carrier-patterns` mode executes **97 actual entrypoints**
 (**48 accepted, 49 rejected**). All positive forms run for both signatures;
@@ -2568,15 +2818,19 @@ all 129 prerequisites, agent evaluation, milestone acceptance or release readine
 ### Paired refactoring benchmark prerequisites
 
 The 40 original `refactoring-benchmark` entries invoke the selected-image
-supervised helper, not declaration greps. The controls implement **20 independent
-C# profiles**; **the complete 18-profile native control census has evidence only on explicit interim
-source `260f086936198c112b1cf0f4d4b053771809513a`**. Two original Calor
+supervised helper, not declaration greps. There are **20 independent C#
+profiles** and **18 native profiles with behavior controls**. Two original Calor
 requirements remain explicitly unadmitted: missing `v001` provenance and the
 retired `Option<i32>`/None signature. Default current-native controls and native
 compatibility use the actual `CALOR_COMPILER_ROOT` selection, never an implicit
-interim source build. Interim evidence is not parent integration or selected-root
-admission. This is a bounded prerequisite unit, not Calor
-0.30 milestone acceptance or a benchmark result.
+interim source build. With selected source
+`e5a2b69b1714a7818b84d62a0de6e696e1a646be`, all 11 tests passed, including
+200 native behavior controls (36 accepted, 164 rejected) and 167 independent
+C# controls (40 accepted, 127 rejected). The separate interim commands use generator
+`df1aeeda87ac8aff8f66a66ad311e9ee07f4f3a9` and compiler
+`260f086936198c112b1cf0f4d4b053771809513a`. The explicit interim full-native
+run also passed its 200 controls. None of these commands runs an agent or scores
+the original starting fixtures.
 
 ```bash
 python3 tests/E2E/agent-tasks/test-refactoring-benchmark-verifiers.py
@@ -2591,22 +2845,12 @@ python3 tests/E2E/agent-tasks/test-refactoring-benchmark-verifiers.py --interim-
 python3 tests/E2E/agent-tasks/test-logic-old-release.py --refactoring-benchmark-native-interim
 ```
 
-Initial `contract-pre` and `extract-simple` probes on parent source
-`e0ba25aae4e6e9a96a45d60c1db219ee1889054c` refused because disposable authoring
-had omitted the original namespace. Current authoring uses the supported
+Current authoring uses the supported
 `module Name Namespace` header without rewriting persisted anchors, IDs or
 expected CLR owners. The verifier admits exactly one named, file-scoped
 namespace matching the unchanged original owner and requires every function's
 namespace identity and scope ID to match it. Other, additional, global, nested,
 block or unmapped scopes remain rejected; legacy interim topology stays separate.
-On a fresh manifest-verified source build, those two focused positives then
-passed real native compilation, exact persisted/AST identity checks, contract-on/
-off CLR behavior and supplying-path interventions: 200 case inputs, two
-successful interventions, seven invalid entries rejected by native preconditions
-and the original one-proof floor for `contract-pre`. This is evidence for only
-two positives, not the complete selected-root matrix or final-parent acceptance.
-The physical test-path literal IDs passed persisted-state validation; no
-canonical-ID format rejection or replacement identity was involved.
 Default native validation stops at the first unavailable canonical positive,
 without running adversaries or claiming the unchanged required census passed.
 
@@ -2684,34 +2928,42 @@ explicitly and keep their runtime guards; a minimum proof floor is not a claim
 that every contract is proven. Predicate comparison is a signed-32-bit
 abstraction; checked arithmetic's definedness is not a universal proof claim.
 Native inline controls additionally check intermediate checked-overflow
-exceptions. Invalid native entry-domain cases must throw actual
-`ContractViolationException` precondition failures, not ordinary exceptions.
+exceptions. Invalid entry cases must throw a `ContractViolationException` of
+kind `Requires`, or an `ArgumentOutOfRangeException` with the inline-refinement
+message prefix and a parameter name from the selected method.
 Native equivalents reverse comparison operands and use supplying locals, rather
 than merely changing whitespace.
 
-Cross-module controls use the public `CrossModuleFunctionModules` target map,
+Cross-module controls use the public `CrossModuleFunctionModules` target map
+and the CLI driver's companion-module type registry,
 defer only per-file generated-output validation, and compile all actual emitted
 trees together. They run the existing cross-module effect registry/pass without
-changing the original rows or unknown-call policy. Original undeclared-public
-row warnings remain visible. Bare calls may resolve unambiguously to the moved
+changing the unknown-call policy. Current public declarations carry their own
+effect rows, including `!` for pure functions. Bare calls may resolve unambiguously to the moved
 function; resolved CLR identities and successful supplying-path interventions,
 not the spelling of a qualified call, establish the caller relationship.
 
-The suite separately requires **two current-native original-requirement
-refusals**, **20 baseline native refusals**, and **six shared selected-compiler/
-native/managed refusals**. The baseline `6dc83658cf41a59d34830ae2a3533ba58341b331`
-still refuses 19 literal-ID sidecars; its twentieth entry refuses absent
-`v001` lineage. `v001` is absent from both released and earliest tracked
+The suite separately checks **two current-native original-requirement
+refusals**, **six selected-compiler/image refusals**, and two different
+20-entry sets that earn no task credit. The current starting fixtures are
+copied as-is, without generating a sidecar: 19 lack a persisted sidecar and
+`rename-shadow` lacks original local identity `v001`. The source-built
+historical baseline `6dc83658cf41a59d34830ae2a3533ba58341b331` instead gets
+the original projected documents: 19 refuse the *supplied literal IDs* and
+one refuses absent `v001` lineage. `v001` is absent from both released and earliest tracked
 `OuterCalc` fixtures, despite its prompt. The archived `BindStatementNode` and
 its bases have no ID slot. Neither Sync success nor an unchanged local name
 establishes that missing identity.
 
-The native `sig-return` prompt requires actual `Calor.Runtime.Option<i32>` and
-`§NN`, with retained `f002`; it does not request a postcondition. The archived
+The `sig-return` task requires an actual `Calor.Runtime.Option<i32>` and its
+None case, with retained `f002`; it does not request a postcondition. The archived
 positive checks the real runtime struct, exact CLR generic argument and
 `IsNone`, with a successful Some-vs-None supplying-return intervention.
 Current `Nullable<int>` is a different signature and is not substituted.
-Actual current `Program.Compile` rejection of the retired construct is retained.
+The selected compiler must report exactly one `Calor0200 Undefined variable
+'None'` at the `None` reference returned by `Option<int> TryParse`. An extra
+diagnostic, a different identifier, or the same error in another function is
+not the signature refusal.
 No nullable compatibility projection, invented postcondition, source-defined
 lookalike or restored builtin earns credit. Both current refusals contribute
 zero behavioral positive or negative entries.
@@ -2725,8 +2977,10 @@ foreign-native executable-surface refusals. The separate native mode requires
 **77 actual entries**: 37 accepted native edits, 37 substantive rejections and
 three prerequisite refusals. The archived arm retains original grammar, IDs and
 the actual Option runtime; default current controls use the selected root.
-The 77-entry passing receipt applies only to the explicit interim source, not
-`e0ba25a` or a later parent. `v001` remains unadmitted in both arms, and exact Option/None
+The 82-entry C# and 77-entry selected-native comparisons both passed with
+selected source `e5a2b69b1714a7818b84d62a0de6e696e1a646be`. The separate
+77-entry archived/interim comparison also passed; it is not evidence for the
+selected compiler. `v001` remains unadmitted in both arms, and exact Option/None
 remains unadmitted only on current. Neither archived mode covers the full
 current adversarial matrix. Native compatibility runs two independent task
 controls at a time, with sequential archived/current arms. Every entry still

@@ -1,0 +1,2 @@
+{"index":1,"toolCallOrdinal":4,"toolUseId":"b1","kind":"dotnet-build","command":"dotnet build","exitCode":1,"hasResult":true,"outputTruncated":false,"output":"src/Probe.g.cs(4,3): error CS0029: Cannot convert string to int."}
+{"index":2,"toolCallOrdinal":6,"toolUseId":"b2","kind":"dotnet-test","command":"dotnet test","exitCode":1,"hasResult":true,"outputTruncated":false,"output":"src/Probe.g.cs(7,4): error CS0029: Cannot convert string to int."}

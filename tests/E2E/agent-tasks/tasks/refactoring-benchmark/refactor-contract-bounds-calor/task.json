@@ -3,7 +3,7 @@
   "name": "Add array bounds contract (Calor)",
   "category": "refactoring-benchmark",
   "fixture": "refactor-contract-calor",
-  "prompt": "In Contract.calr, add bounds-checking contracts to the `GetElement` function (f003). Add preconditions ensuring the index is within bounds:\n\n§Q (>= index 0)\n§Q (< index length)\n§Q (> length 0)\n\nThe function should look like:\n§F{f003:GetElement:pub}\n  §I{i32:index}\n  §I{i32:length}\n  §O{i32}\n  §Q (>= index 0)\n  §Q (< index length)\n  §Q (> length 0)\n  §R (? (and (>= index 0) (< index length)) index (- 0 1))\n\nIMPORTANT: The function ID f003 must NOT change.",
+  "prompt": "In Contract.calr, add parameter refinements to GetElement (f003) requiring index >= 0, index < length, and length > 0. Keep its identity and existing return behavior.",
   "verification": {
     "compilation": {
       "mustSucceed": true

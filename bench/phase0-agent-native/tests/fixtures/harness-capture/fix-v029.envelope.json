@@ -1,0 +1,37 @@
+{
+  "version": "2.0",
+  "diagnostics": [
+    {
+      "code": "Calor0410",
+      "message": "Function \u0027Leaf\u0027 uses effect \u0027cw\u0027 but does not declare it\n  Call chain: Leaf \u2192 Console.WriteLine",
+      "severity": "error",
+      "location": {
+        "file": "/work/.envelope-src/Leaf.calr",
+        "line": 3,
+        "column": 5,
+        "length": 2
+      },
+      "declarationId": "f001",
+      "suggestion": "Update effect declaration to \u00A7E{cw}",
+      "fix": {
+        "description": "Update effect declaration to \u00A7E{cw}",
+        "edits": [
+          {
+            "filePath": "/work/.envelope-src/Leaf.calr",
+            "startLine": 3,
+            "startColumn": 1,
+            "endLine": 4,
+            "endColumn": 1,
+            "newText": "  \u00A7E{cw}\n"
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "errors": 1,
+    "warnings": 0,
+    "info": 0
+  }
+}
