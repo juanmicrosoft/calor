@@ -51,14 +51,21 @@ The full report is in `<out>/results/`:
 - **A changed verdict.** A case whose `(class, token)` differs from
   `tests/TestData/SoundnessSweep/expected-verdicts.json`, or a case that did not run.
 
-The packet was ported to 0.30 syntax in #1781 (registration 2.0.0, status `PORTED-NOT-FROZEN`;
-the 1.0.0 packet is archived in `tests/TestData/SoundnessSweep/v1.0.0/`). Its 19 added cases
-carry the expected verdict `pending-freeze`, which matches no run, so the gate fails until #1778
-freezes the 2.0.0 verdicts.
+The packet was ported to 0.30 syntax in #1781. Registration PR #1946 (#1778) freezes
+version 2.0.0 at its reviewed merge; the 1.0.0 packet remains archived in
+`tests/TestData/SoundnessSweep/v1.0.0/`. Its 705 active cases retain 686 old IDs and
+add 19 new IDs; 24 old IDs are retired. The fixture comes from the PR's
+[first sweep](https://github.com/juanmicrosoft/calor/actions/runs/47619665980),
+which passed the unchanged `freeze` command. A subsequent PR sweep must reproduce
+it before merge. The [registration record](../../docs/plans/0.31-toolchain-and-sweep-record.md#successor-packet-registration)
+classifies all changed, retired and new cases.
 
-Timeouts count as verdicts. Main has 4 timed-out cases today. A case that newly times out, or
-an expected timeout that now completes, fails the job. The summary marks the changes that
-involve a timeout; check the runner's speed before suspecting the compiler.
+Timeouts count as verdicts. The successor has four observed timeout cases:
+`NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, `STR-NULL-NONASCII-005`, and
+`OBL-UNGATED-REFERENCE-002`. With eight retry executions, the complete run is
+1,438 executions (2 x 705 cases, 20 P845 controls, and eight retries).
+A new timeout, or an expected timeout that now completes, fails the job. The summary
+marks timeout changes; check the runner's speed before suspecting the compiler.
 
 CTRL-RETRO-845 checks the #845 fix (PR #961). With every slot on `main`, the control cannot
 show the pre-fix bug, so rows NUM-LITERAL-TYPED and NUM-ARITH-ADD stay INCOMPLETE. That is

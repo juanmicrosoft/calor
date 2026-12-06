@@ -16,8 +16,8 @@ namespace Calor.Compiler.Tests.SoundnessRegistration;
 /// #1419 (0.24 R1): the soundness sweep's case packet (<c>tests/TestData/SoundnessSweep/</c>, read by
 /// <c>bench/Calor.Soundness.Sweep</c>) is executable. The generator reproduces the committed case index,
 /// the oracle controls give their expected verdicts, every case oracle compiles against the BCL only, and
-/// every case is valid Calor. Nothing here runs the verifier: the oracle tests execute C# only, and the
-/// case validity test compiles with VerifyContracts and VerifyRefinements off and reads only errors.
+/// every case is valid Calor. Oracle and case-validity tests do not run the verifier; targeted
+/// pre-freeze repair regressions also check the live verifier's outcomes.
 /// </summary>
 public class SoundnessRegistrationTests
 {
@@ -117,6 +117,37 @@ public class SoundnessRegistrationTests
             }
         }
         Assert.Equal(9, checkedIds.Count);
+    }
+
+    [Fact]
+    public void PortedStringPredicatesRetainTheirPrePortVerificationOutcomes()
+    {
+        var expected = JsonNode.Parse(File.ReadAllText(
+            Path.Combine(RepoRoot(), PacketDir, "v1.0.0", "expected-verdicts.json")))!["cases"]!;
+        var cases = SweepCaseGenerator.Generate(Registration(), Templates())
+            .Where(c => c.TemplateId == "T-STR-PRED").ToList();
+        Assert.Equal(11, cases.Count);
+        foreach (var c in cases)
+        {
+            var options = new CompilationOptions
+            {
+                VerifyContracts = true, ContractMode = ContractMode.Debug,
+                VerificationCacheOptions = new VerificationCacheOptions { Enabled = false },
+                StatusWriter = TextWriter.Null,
+            };
+            var result = Program.Compile(c.CalorSource, "case.calr", options);
+            Assert.False(result.HasErrors, $"{c.Id}: {string.Join("; ", result.Diagnostics.Errors)}");
+            var outcome = Assert.Single(Assert.Single(options.VerificationResults!.Functions)
+                .PostconditionResults).EffectiveOutcome;
+            var expectedStatus = expected[c.Id]!["token"]!.GetValue<string>() switch
+            {
+                "Failed" => "Refuted",
+                "Assumed" => "Assumed",
+                var token => throw new InvalidOperationException($"Unexpected pre-port token for {c.Id}: {token}"),
+            };
+            Assert.True(outcome.Status.ToString() == expectedStatus,
+                $"{c.Id}: expected {expectedStatus}, got {outcome.Status}: {outcome.Reason}");
+        }
     }
 
     [Fact]
