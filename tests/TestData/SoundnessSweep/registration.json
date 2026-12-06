@@ -13,20 +13,150 @@
   },
   "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
   "freeze": {
-    "event": "Pending reviewed merge of the #1778 successor freeze pull request",
-    "frozenAtUtc": null,
-    "reviewedPr": null,
-    "recordedFrom": null,
+    "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/1946; record the merge SHA after merge",
+    "frozenAtUtc": "2026-12-06T08:09:06Z",
+    "reviewedPr": 1946,
+    "recordedFrom": {
+      "commit": "09246ed4586eb55a261d195b35faf8cf51944e75",
+      "runner": "macos-15, GitHub Actions run https://github.com/juanmicrosoft/calor/actions/runs/47619665980"
+    },
     "decisionBearingInspectionBeforeFreeze": true,
     "caseCount": 705,
     "retiredIdCount": 24,
     "casesIndexSha256": "4414571af60a6274989bd88abc75c6812db03eaf99e1a0c097821efe96041df3",
-    "fixtureSha256": null,
+    "fixtureSha256": "55f9565c132a0d2e6d680eb1d204341e103fed28a165db3943ca620d0fe5278f",
     "translator": {
       "blob": "ba3bfa257f22f359e54f1ca5052772e6ba5c2eb0",
       "semanticsVersion": "z3-executable-semantics-v4"
     },
-    "verdictChanges": []
+    "verdictChanges": [
+      {
+        "case": "R1-ARR-ELEMENT-TYPES-001",
+        "from": "no-claim/Failed",
+        "to": "refusal-validated/Unsupported",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1944: native array Length receiver binding lacks primitive type mappings; deferred to 0.32"
+      },
+      {
+        "case": "R1-ARR-ELEMENT-TYPES-002",
+        "from": "no-claim/Failed",
+        "to": "refusal-validated/Unsupported",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1944: native array Length receiver binding lacks primitive type mappings; deferred to 0.32"
+      },
+      {
+        "case": "R1-ARR-ELEMENT-TYPES-006",
+        "from": "no-claim/Failed",
+        "to": "refusal-validated/Unsupported",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1944: native array Length receiver binding lacks primitive type mappings; deferred to 0.32"
+      },
+      {
+        "case": "R1-ARR-ELEMENT-TYPES-007",
+        "from": "no-claim/Failed",
+        "to": "refusal-validated/Unsupported",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1944: native array Length receiver binding lacks primitive type mappings; deferred to 0.32"
+      },
+      {
+        "case": "R1-ARR-ELEMENT-TYPES-008",
+        "from": "no-claim/Failed",
+        "to": "refusal-validated/Unsupported",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1944: native array Length receiver binding lacks primitive type mappings; deferred to 0.32"
+      },
+      {
+        "case": "R1-MIX-STR-COND-001",
+        "from": "refusal-validated/Unsupported",
+        "to": "refusal-validated/Assumed",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1601, aced31860a27c3d28ba32314d0dbf371ceb4134a: signed/bounded native BCL Length model"
+      },
+      {
+        "case": "R1-MIX-STR-COND-002",
+        "from": "refusal-validated/Unsupported",
+        "to": "no-claim/Failed",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1601, aced31860a27c3d28ba32314d0dbf371ceb4134a: signed/bounded native BCL Length model"
+      },
+      {
+        "case": "R1-MIX-STR-COND-003",
+        "from": "refusal-validated/Unsupported",
+        "to": "no-claim/Failed",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1601, aced31860a27c3d28ba32314d0dbf371ceb4134a: signed/bounded native BCL Length model"
+      },
+      {
+        "case": "R1-NUM-LITERAL-OVERSIZE-001",
+        "from": "refusal-validated/Unsupported",
+        "to": "no-claim/Failed",
+        "kind": "port-only",
+        "cause": "docs/plans/0.31-toolchain-and-sweep-record.md#pre-freeze-change-num-literal-oversize; https://github.com/juanmicrosoft/calor/pull/1941: native literal width replaces the retired INT: refusal premise"
+      },
+      {
+        "case": "R1-NUM-LITERAL-OVERSIZE-002",
+        "from": "refusal-validated/Unsupported",
+        "to": "no-claim/Failed",
+        "kind": "port-only",
+        "cause": "docs/plans/0.31-toolchain-and-sweep-record.md#pre-freeze-change-num-literal-oversize; https://github.com/juanmicrosoft/calor/pull/1941: native literal width replaces the retired INT: refusal premise"
+      },
+      {
+        "case": "R1-NUM-LITERAL-OVERSIZE-003",
+        "from": "refusal-validated/Unsupported",
+        "to": "validated-proof/Proven",
+        "kind": "port-only",
+        "cause": "docs/plans/0.31-toolchain-and-sweep-record.md#pre-freeze-change-num-literal-oversize; https://github.com/juanmicrosoft/calor/pull/1941: native literal width replaces the retired INT: refusal premise"
+      },
+      {
+        "case": "R1-NUM-LITERAL-OVERSIZE-004",
+        "from": "refusal-validated/Unsupported",
+        "to": "no-claim/Failed",
+        "kind": "port-only",
+        "cause": "docs/plans/0.31-toolchain-and-sweep-record.md#pre-freeze-change-num-literal-oversize; https://github.com/juanmicrosoft/calor/pull/1941: native literal width replaces the retired INT: refusal premise"
+      },
+      {
+        "case": "R1-OBL-REFINEMENT-ENTRY-006",
+        "from": "no-claim/Failed",
+        "to": "no-claim/Boundary",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/pull/1730, 2430c65a7111: inline refinement entry obligations are Boundary, not discharged body obligations"
+      },
+      {
+        "case": "R1-OBL-REFINEMENT-ENTRY-007",
+        "from": "no-claim/Failed",
+        "to": "no-claim/Boundary",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/pull/1730, 2430c65a7111: inline refinement entry obligations are Boundary, not discharged body obligations"
+      },
+      {
+        "case": "R1-OBL-REFINEMENT-ENTRY-008",
+        "from": "validated-proof/Discharged",
+        "to": "no-claim/Boundary",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/pull/1730, 2430c65a7111: inline refinement entry obligations are Boundary, not discharged body obligations"
+      },
+      {
+        "case": "R1-OBL-UNGATED-REFERENCE-002",
+        "from": "refusal-validated/Assumed",
+        "to": "timed-out/TimeoutOrUnavailable",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1943: obligation solving omits BCL Length binding bounds; string proof times out; deferred to 0.32"
+      },
+      {
+        "case": "R1-OBL-UNGATED-REFERENCE-003",
+        "from": "refusal-validated/Assumed",
+        "to": "no-claim/Failed",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1943: obligation solving omits BCL Length binding bounds; array proof fails; deferred to 0.32"
+      },
+      {
+        "case": "R1-STR-OPS-COUNT-INDEX-001",
+        "from": "timed-out/TimeoutOrUnavailable",
+        "to": "refusal-validated/Assumed",
+        "kind": "real",
+        "cause": "https://github.com/juanmicrosoft/calor/issues/1601, aced31860a27c3d28ba32314d0dbf371ceb4134a: signed/bounded native BCL Length model"
+      }
+    ]
   },
   "contract": {
     "path": "docs/plans/v0.24-evidence-contract.md",

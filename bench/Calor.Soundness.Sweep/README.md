@@ -51,11 +51,14 @@ The full report is in `<out>/results/`:
 - **A changed verdict.** A case whose `(class, token)` differs from
   `tests/TestData/SoundnessSweep/expected-verdicts.json`, or a case that did not run.
 
-The packet was ported to 0.30 syntax in #1781. The #1778 registration PR freezes
+The packet was ported to 0.30 syntax in #1781. Registration PR #1946 (#1778) freezes
 version 2.0.0 at its reviewed merge; the 1.0.0 packet remains archived in
 `tests/TestData/SoundnessSweep/v1.0.0/`. Its 705 active cases retain 686 old IDs and
-add 19 new IDs; 24 old IDs are retired. The initial registration commit leaves the
-fixture unchanged until the PR's own sweep artifact passes `freeze`.
+add 19 new IDs; 24 old IDs are retired. The fixture comes from the PR's
+[first sweep](https://github.com/juanmicrosoft/calor/actions/runs/47619665980),
+which passed the unchanged `freeze` command. A subsequent PR sweep must reproduce
+it before merge. The [registration record](../../docs/plans/0.31-toolchain-and-sweep-record.md#successor-packet-registration)
+classifies all changed, retired and new cases.
 
 Timeouts count as verdicts. The successor has four observed timeout cases:
 `NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, `STR-NULL-NONASCII-005`, and

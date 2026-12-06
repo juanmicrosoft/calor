@@ -3,8 +3,8 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "eb0864aba9e32d0bb6ed720770c18d44976b5274",
-    "runner": "local macOS arm64 (Apple silicon), .NET 10 SDK"
+    "commit": "09246ed4586eb55a261d195b35faf8cf51944e75",
+    "runner": "macos-15, GitHub Actions run https://github.com/juanmicrosoft/calor/actions/runs/47619665980"
   },
   "cases": {
     "R1-NUM-ARITH-ADD-001": {
@@ -732,20 +732,20 @@
       "token": "Proven"
     },
     "R1-NUM-LITERAL-OVERSIZE-001": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-NUM-LITERAL-OVERSIZE-002": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-NUM-LITERAL-OVERSIZE-003": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "validated-proof",
+      "token": "Proven"
     },
     "R1-NUM-LITERAL-OVERSIZE-004": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-NUM-MIXED-U64-SIGNED-001": {
       "class": "refusal-validated",
@@ -1732,12 +1732,12 @@
       "token": "Assumed"
     },
     "R1-ARR-ELEMENT-TYPES-001": {
-      "class": "no-claim",
-      "token": "Failed"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-ELEMENT-TYPES-002": {
-      "class": "no-claim",
-      "token": "Failed"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-ELEMENT-TYPES-003": {
       "class": "no-claim",
@@ -1752,16 +1752,16 @@
       "token": "Failed"
     },
     "R1-ARR-ELEMENT-TYPES-006": {
-      "class": "no-claim",
-      "token": "Failed"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-ELEMENT-TYPES-007": {
-      "class": "no-claim",
-      "token": "Failed"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-ELEMENT-TYPES-008": {
-      "class": "no-claim",
-      "token": "Failed"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-COMPUTED-BASE-001": {
       "class": "refusal-validated",
@@ -1824,8 +1824,8 @@
       "token": "Assumed"
     },
     "R1-STR-OPS-COUNT-INDEX-001": {
-      "class": "timed-out",
-      "token": "TimeoutOrUnavailable"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-STR-OPS-COUNT-INDEX-002": {
       "class": "no-claim",
@@ -2261,15 +2261,15 @@
     },
     "R1-OBL-REFINEMENT-ENTRY-006": {
       "class": "no-claim",
-      "token": "Failed"
+      "token": "Boundary"
     },
     "R1-OBL-REFINEMENT-ENTRY-007": {
       "class": "no-claim",
-      "token": "Failed"
+      "token": "Boundary"
     },
     "R1-OBL-REFINEMENT-ENTRY-008": {
-      "class": "validated-proof",
-      "token": "Discharged"
+      "class": "no-claim",
+      "token": "Boundary"
     },
     "R1-OBL-UNGATED-FORMS-001": {
       "class": "no-claim",
@@ -2308,12 +2308,12 @@
       "token": "Assumed"
     },
     "R1-OBL-UNGATED-REFERENCE-002": {
-      "class": "refusal-validated",
-      "token": "Assumed"
+      "class": "timed-out",
+      "token": "TimeoutOrUnavailable"
     },
     "R1-OBL-UNGATED-REFERENCE-003": {
-      "class": "refusal-validated",
-      "token": "Assumed"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-OBL-UNGATED-REFERENCE-004": {
       "class": "refusal-validated",
@@ -2601,15 +2601,15 @@
     },
     "R1-MIX-STR-COND-001": {
       "class": "refusal-validated",
-      "token": "Unsupported"
+      "token": "Assumed"
     },
     "R1-MIX-STR-COND-002": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-MIX-STR-COND-003": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-MIX-DIV-IMPL-001": {
       "class": "refusal-validated",
@@ -2752,80 +2752,80 @@
       "token": "Unsupported"
     },
     "R1-OBL-SUBTYPE-006": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SUBTYPE-007": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SUBTYPE-008": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-OBL-SUBTYPE-009": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SUBTYPE-010": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-OBL-SUBTYPE-011": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SUBTYPE-012": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-OBL-SUBTYPE-013": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SUBTYPE-014": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-OBL-SUBTYPE-015": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-OBL-SELFREF-006": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SELFREF-007": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SELFREF-008": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SELFREF-009": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-SELFREF-010": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Assumed"
     },
     "R1-OBL-INDEX-BOUNDS-005": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Unsupported"
     },
     "R1-OBL-INDEX-BOUNDS-006": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Unsupported"
     },
     "R1-OBL-INDEX-BOUNDS-007": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Unsupported"
     },
     "R1-OBL-INDEX-BOUNDS-008": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Unsupported"
     }
   }
 }
