@@ -1,0 +1,51 @@
+{
+  "compilerCommit": "2feb7efd6a176b7a0b35b7168a00b1d4255145c3",
+  "suiteDirtyFiles": 0,
+  "sdkVersion": "10.0.404",
+  "agentVersion": "2.1.326 (Claude Code)",
+  "modelPin": "claude-opus-5-5",
+  "startedAt": "2026-12-06T16:06:17Z",
+  "mode": "--null-agent",
+  "editMechanism": "raw",
+  "telemetrySchema": "loop-telemetry/3",
+  "armList": [
+    {
+      "label": "A",
+      "arm": "calor",
+      "armLabel": "A",
+      "armRepoRoot": "<arm-a-v0.29-root>",
+      "calorDll": "<arm-a-v0.29-root>/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+      "exemplar": "<eval-root>/bench/phase0-agent-native/registrations/eval-0.30-primers/arm-a.md",
+      "exemplarSha256": "3fc0f52017c6f8c9391fb9cd42e1544b62ccedabf5f7caef6143b95cac15d759",
+      "calorDllSha256": "4ad35bd1ba0bbd45e1fe554b7d5c7de058d53f19679a933d03dcb667258c70a6"
+    },
+    {
+      "label": "B-prime",
+      "arm": "calor",
+      "armLabel": "B-prime",
+      "syntax": "0.30",
+      "armRepoRoot": "<eval-root>",
+      "calorDll": "<eval-root>/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+      "exemplar": "<eval-root>/bench/phase0-agent-native/registrations/eval-0.30-primers/b-prime.md",
+      "exemplarSha256": "3676802f38b9972e493d381e36fe146fbf54504c82c5a1652974083d8bc0de48",
+      "calorDllSha256": "47f2c8d093bd039ef49aca18d8d98e5e2e97a5a5d039334b1863818b294db39e"
+    },
+    {
+      "label": "B",
+      "arm": "calor",
+      "armLabel": "B",
+      "syntax": "0.30",
+      "armRepoRoot": "<eval-root>",
+      "calorDll": "<eval-root>/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+      "exemplar": "<eval-root>/src/Calor.Compiler/Resources/agent-syntax-exemplar.md",
+      "exemplarSha256": "e24d1fef627937dab5343cfc21b9ab65d157868fb38c317c8d09d0db92474d7e",
+      "calorDllSha256": "47f2c8d093bd039ef49aca18d8d98e5e2e97a5a5d039334b1863818b294db39e"
+    },
+    {
+      "label": "csharp",
+      "arm": "csharp",
+      "armLabel": "csharp",
+      "syntax": "0.30"
+    }
+  ]
+}
