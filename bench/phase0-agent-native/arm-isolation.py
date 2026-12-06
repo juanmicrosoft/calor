@@ -734,17 +734,23 @@ def path_spellings(tool, context):
         # Literal file names only. Shell-generated paths cannot be inferred
         # from a transcript; the OS boundary is the authority for those reads.
         candidates += quoted_paths(command)
+        # Unquoted operators end a shell word, so split there (`../.shim;` is the word
+        # `../.shim`); quoted operators stay inside their word (#1770 c5).
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split, lexer.commenters = True, ""
         try:
-            words = shlex.split(command)
+            words = list(lexer)
         except ValueError:
             words = []
         candidates += [word for word in words if word and not word.startswith("-")
                        and "://" not in word and not any(c in word for c in "()\n;|<>=&")]
         # Remove only whole words: a substring replace of a short word such as
         # `n` would also delete that letter from every path in the command.
+        # Operators bound a word too, so the absolute-path scan below cannot
+        # read `/.shim` out of `../.shim;`.
         unquoted = command
         for value in sorted(set(candidates), key=len, reverse=True):
-            unquoted = re.sub(r"""(?<![^\s"'])%s(?![^\s"'])""" % re.escape(value), " ", unquoted)
+            unquoted = re.sub(r"""(?<![^\s"'();|<>&])%s(?![^\s"'();|<>&])""" % re.escape(value), " ", unquoted)
         unquoted = re.sub(r"\w+://[^\s\"']+", "", unquoted)
         candidates += re.findall(r"""(?<![\w:])(/[^ \t\n"'();|<>&]+)""", unquoted)
     else:
