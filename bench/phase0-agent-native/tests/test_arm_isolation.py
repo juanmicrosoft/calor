@@ -195,6 +195,55 @@ class PathScrubTests(unittest.TestCase):
             attempts = isolation.outside_attempts(transcript, context)
             self.assertEqual([(x["failed"], x["exists"]) for x in attempts], [(False, False)], attempts)
 
+    def test_quoted_literals_need_paired_quote_marks(self):
+        # Stage 1 c3 (#1770): in a quoted here-document of XML documentation, the closing
+        # quote of name="units" and the opening quote of name="cap" were read as one literal.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws, out = root / "calor-ws", root / "outside"
+            (ws / "src").mkdir(parents=True)
+            out.mkdir()
+            (out / "secret file.txt").write_text("synthetic")
+            secret = out / "secret file.txt"
+            # Live contexts allow the root directory itself, which `///` resolves to.
+            context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/", "/dev/null"],
+                       "forbidden": [], "home": str(ws), "aliases": {}}
+            c3 = ("cd %s/src; cat > Billing.cs <<'EOF'\n"
+                  "/// <summary>Clamp <paramref name=\"units\"/> to [0, 100000].</summary>\n"
+                  "/// Pro price for <paramref name=\"units\"/>, never more than <paramref name=\"cap\"/>.\n"
+                  "/// <exception cref=\"ArgumentOutOfRangeException\">Negative.</exception>\n"
+                  "EOF\ndotnet build 2>&1 | tail -3") % ws
+            self.assertEqual(isolation.quoted_paths(c3), [])
+            self.assertEqual(isolation.quoted_paths('echo "a"/x y"b"'), [])
+            self.assertEqual(isolation.quoted_paths('echo "/x $(echo "y")"'), [])
+            # #1770 review: a triple-quoted string, an inch sign or a verbatim string ending in a
+            # backslash must not shift data-text pairing onto a cross-pair.
+            for line in ('    """Render <a href="x"/> and <img src="y"/>."""',
+                         '5" screen, see <a href="x"/> and <b c="d">',
+                         'var a = @"C:\\"; var s = "a"/>, b "c";',
+                         '/// Fits a 5" screen: <paramref name="units"/>, at most <paramref name="cap"/> (7").',
+                         '<see cref="M:F()"/> and <see cref="/>"/> x"y"z"'):
+                self.assertEqual(isolation.quoted_paths("cat <<'EOF'\n%s\nEOF" % line), [], line)
+            self.assertEqual(isolation.quoted_paths("cat <<'EOF'\n\"\"\"doc\"\"\" \"/a b\"\nEOF"), ["/a b"])
+            cases = [(c3, False),
+                     ('cat "%s"' % secret, True),
+                     ("cat <<'EOF'\n<p name=\"u\"/> \"%s\" <p name=\"c\"/>\nEOF" % secret, True),
+                     ('cat <<EOF\n"%s"\nEOF' % secret, True),
+                     ('true # see "%s"' % secret, True)]
+            events = []
+            for index, (command, _) in enumerate(cases):
+                events.append({"message": {"content": [{"type": "tool_use", "id": str(index), "name": "Bash",
+                                                        "input": {"command": command}}]}})
+                events.append({"message": {"content": [{"type": "tool_result", "tool_use_id": str(index),
+                                                        "content": "0 Error(s)"}]}})
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, events)))
+            attempts = isolation.outside_attempts(transcript, context)
+            calls = [isolation.combine([x["exists"] for x in attempts if x["toolUseId"] == str(i)])
+                     for i in range(len(cases))]
+            self.assertEqual(calls, [case[1] for case in cases], attempts)
+            self.assertTrue(any(x["path"] == str(secret) for x in attempts if x["toolUseId"] == "2"), attempts)
+
     def test_expanded_successful_outside_reads_still_invalidate(self):
         # #1945 review: `exists` must reflect what the shell or tool could
         # open, not only the literal text the agent typed.

@@ -733,7 +733,7 @@ def path_spellings(tool, context):
             return {}
         # Literal file names only. Shell-generated paths cannot be inferred
         # from a transcript; the OS boundary is the authority for those reads.
-        candidates += re.findall(r"""["']((?:/|~/|\$HOME/|\.\.?/)[^"'\n]+)["']""", command)
+        candidates += quoted_paths(command)
         try:
             words = shlex.split(command)
         except ValueError:
@@ -767,6 +767,94 @@ def path_spellings(tool, context):
         if not allowed(path, context) and name not in result.setdefault(str(path), []):
             result[str(path)].append(name)
     return {path: names for path, names in result.items() if names}
+
+
+QUOTED_PATH = re.compile(r"""["']((?:/|~/|\$HOME/|\.\.?/)[^"'\n]+)["']""")
+
+
+def quoted_paths(command):
+    """Quoted literals of a shell command that start like a path, where the quote marks pair.
+
+    A match that starts at a closing quote and ends at the next opening quote, such as the
+    text between `name="a"` and `name="b"`, is not a literal. In shell text the shell's
+    own quoting decides. In here-document bodies and comments quote marks are data whose
+    language is unknown: a literal there must pair as `data_literals` reads the line, must
+    not touch a letter, digit or underscore on either side, and must not start with `/>`.
+    Two unmatched marks, such as two inch signs, shift both reading directions alike, and
+    the gap between `name="units"` and `name="cap"` then pairs; these rules reject it.
+    """
+    readings = [shell_states(command, arithmetic) for arithmetic in ((True, False) if "((" in command else (True,))]
+    found, i, lines = [], 0, {}
+    while match := QUOTED_PATH.search(command, i):
+        a, b = match.start(), match.end() - 1
+        if any(quotes_pair(command, states, a, b, lines) for states in readings):
+            found.append(match[1])
+            i = match.end()
+        else:
+            i = a + 1
+    return found
+
+
+def quotes_pair(command, states, a, b, lines):
+    data = [states[k] in "HhC" for k in (a, b)]
+    if data[0] != data[1]:
+        return False
+    if not data[0]:
+        def opens(k):
+            return states[k] == "Q" and k + 1 < len(command) and states[k + 1] in "SDA"
+        return not (states[a] == "Q" and not opens(a)) and not opens(b)
+    word = [0 <= k < len(command) and (command[k].isalnum() or command[k] == "_") for k in (a - 1, b + 1)]
+    if any(word) or command.startswith("/>", a + 1):
+        return False
+    start, end = a, b
+    while start and command[start - 1] != "\n" and states[start - 1] in "HhC":
+        start -= 1
+    while end + 1 < len(command) and command[end + 1] != "\n" and states[end + 1] in "HhC":
+        end += 1
+    if (start, end) not in lines:
+        text = command[start:end + 1]
+        lines[start, end] = data_literals(text, False) & data_literals(text, True)
+    return (a - start, b - start) in lines[start, end]
+
+
+def data_literals(text, reverse):
+    """Spans of one-quote-mark literals in one line of here-document or comment text.
+
+    Marks pair as in most languages: a mark preceded by an odd run of backslashes is
+    escaped, and a run of three like marks opens or closes a triple-quoted string, inside
+    which single marks do not pair. One unmatched mark, such as an apostrophe or an inch
+    sign, shifts every later pair, so callers keep only spans found reading the line both
+    left to right and right to left.
+    """
+    def mark(k):
+        if not (0 <= k < len(text) and text[k] in "\"'"):
+            return False
+        n = 0
+        while k - n > 0 and text[k - n - 1] == "\\":
+            n += 1
+        return n % 2 == 0
+
+    step = -1 if reverse else 1
+    k = len(text) - 1 if reverse else 0
+    spans, opened, triple = set(), None, None
+    while 0 <= k < len(text):
+        if mark(k):
+            run = all(mark(k + n * step) and text[k + n * step] == text[k] for n in (1, 2))
+            if triple is not None:
+                if run and text[k] == triple:
+                    triple = None
+                    k += 2 * step
+            elif opened is not None:
+                if text[k] == text[opened]:
+                    spans.add((min(opened, k), max(opened, k)))
+                    opened = None
+            elif run:
+                triple = text[k]
+                k += 2 * step
+            else:
+                opened = k
+        k += step
+    return spans
 
 
 SHELL_TOOLS = ("Bash", "bash", "shell", "terminal")

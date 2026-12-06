@@ -207,6 +207,20 @@ names `eval`, `source`, `.`, `alias`, `trap`, `watch` or a shell. Only
 script naming no file does not invalidate, while `cat /etc/pass*` and
 `cat /etc/host[^x]` still do. Shell words are removed whole before the unquoted
 path scan, so short words never edit other paths, and `&` ends a path.
+A quoted literal is a path candidate only where its quote marks pair: text
+from a closing quote to the next opening quote, such as between
+`name="a"/>` and `name="b"`, is not a literal. In here-document bodies and
+comments, where quote marks are data, a backslash escapes the next mark and
+`"""` or `'''` delimits a triple-quoted string. A pair counts only if reading
+the line both left to right and right to left finds it, so one unmatched
+mark, such as an apostrophe or an inch sign, cannot shift the pairs. Two
+unmatched marks shift both directions alike, so a data literal must also not
+touch a letter, digit or underscore on either side and must not start with
+`/>`. A quoted path on a data line with an unmatched mark, or written with a
+prefix such as `r"/a b"`, therefore loses its quoted form; the unquoted scan
+still finds its first word. Two unmatched marks around literals that end and
+start with punctuation outside XML can still pair; none of the 65 replayed
+dry-run and Stage 1 transcripts has one.
 The transcript check is a tripwire, not the boundary. Paths that a program
 derives from its arguments or script (awk, `sed` `r`/`w`, Python, Perl, Node,
 osascript), a quoted script passed to another shell, obfuscated command names
