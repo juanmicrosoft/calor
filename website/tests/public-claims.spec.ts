@@ -24,6 +24,7 @@ const benchmarkRelease = '0.22.0';
 const benchmarkReleaseDate = '2026-09-15';
 const pauseHandoff = 'https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487';
 const pauseCheckpoint = 'https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747';
+const ppwDisposition = 'https://github.com/juanmicrosoft/calor/blob/main/docs/plans/0.31-ppw-rows-disposition.md';
 const execFileAsync = promisify(execFile);
 const calorParseCount = data.programs.filter(program => program.calorSuccess).length;
 const cSharpParseCount = data.programs.filter(program => program.cSharpSuccess).length;
@@ -211,7 +212,7 @@ test('nullability correction distinguishes binder diagnostics from CLI rejection
   }
 });
 
-test('paused effect-rows attempts and unknown charges stay separate from historical unrun evidence', async ({ page }) => {
+test('closed effect-rows attempts and unknown charges stay separate from historical unrun evidence', async ({ page }) => {
   const ledger = JSON.parse(await readFile('../bench/phase0-agent-native/effect-rows-benefit-ledger.json', 'utf8'));
   expect(ledger.epochRun).toBe(false);
   expect(ledger.verdict).toBe('UNDERPOWERED');
@@ -223,9 +224,11 @@ test('paused effect-rows attempts and unknown charges stay separate from histori
     await page.goto(`${base}/docs/${path}/`);
     await page.locator('article a[href$="/docs/benchmarking/results/#redesigned-pp-w-rows-deferred"]').click();
     await expect(page.getByRole('heading', {
-      name: 'Redesigned PP-W-rows: paused, not complete',
+      name: 'Redesigned PP-W-rows: closed without a verdict',
     })).toBeInViewport();
-    for (const text of ['paused by the user', 'two consumed invalid/censored attempts',
+    for (const text of ['closed without a verdict', '2026-12-01', '0.18 compiler', 'retired syntax',
+      'Calor0006', 'No redesigned pilot trial completed', 'not evidence for or against effect rows',
+      'not a null result', '28 valid dry runs', 'two consumed invalid/censored attempts',
       '442 untouched scheduled identities', 'single total experiment ceiling is USD1,000',
       'USD25.52 each', 'USD51.04 total', 'not measured spend or reconciled charges',
       'unknown', 'not been applied', 'There is no permission to resume',
@@ -245,8 +248,11 @@ test('paused effect-rows attempts and unknown charges stay separate from histori
       .toHaveAttribute('href', 'https://github.com/juanmicrosoft/calor/pull/1387');
     await expect(page.getByRole('link', { name: 'central pause handoff', exact: true }))
       .toHaveAttribute('href', pauseHandoff);
-    await expect(page.getByRole('link', { name: 'paused draft checkpoint', exact: true }))
+    await expect(page.getByRole('link', { name: 'inactive draft checkpoint', exact: true }))
       .toHaveAttribute('href', pauseCheckpoint);
+    await expect(page.getByRole('link', { name: 'disposition record', exact: true }))
+      .toHaveAttribute('href', ppwDisposition);
+    await expect(page.locator('article')).not.toContainText('paused by the user');
     await expect(page.getByRole('link', { name: 'recorded user decision', exact: true }))
       .toHaveAttribute('href', 'https://github.com/juanmicrosoft/calor/issues/1259#issuecomment-5618103570');
     await expect(page.locator('article')).toContainText('Null means uncollected');
@@ -255,11 +261,16 @@ test('paused effect-rows attempts and unknown charges stay separate from histori
   }
   await page.goto(`${base}/docs/benchmarking/evidence-status/`);
   for (const text of ['Local buildability passed on 2026-09-10', 'not an agent observation',
+    'closed without a verdict', 'not a null result', '28 valid dry runs',
     'two consumed invalid/censored attempts', '442 untouched scheduled identities',
     'USD1,000', 'USD51.04 total', 'not been applied', 'There is no permission to resume',
     'UNADJUDICATED', 'administrative stop', 'superseded ceiling', 'earlier pre-execution hold']) {
     await expect(page.locator('article')).toContainText(text);
   }
+  await expect(page.getByRole('link', { name: 'disposition record', exact: true }))
+    .toHaveAttribute('href', ppwDisposition);
+  await expect(page.getByRole('link', { name: 'inactive draft checkpoint', exact: true }))
+    .toHaveAttribute('href', pauseCheckpoint);
   await expect(page.getByRole('link', { name: 'reviewed gate closure', exact: true }))
     .toHaveAttribute('href', 'https://github.com/juanmicrosoft/calor/pull/1348');
   await expect(page.getByRole('link', { name: 'historical authorization receipt', exact: true }))
@@ -268,7 +279,7 @@ test('paused effect-rows attempts and unknown charges stay separate from histori
     .toHaveAttribute('href', pauseHandoff);
   await page.goto(`${base}/docs/benchmarking/results/#redesigned-pp-w-rows-approved-pilot-budget-collection-on-hold`);
   await expect(page.getByRole('heading', {
-    name: 'Redesigned PP-W-rows: paused, not complete',
+    name: 'Redesigned PP-W-rows: closed without a verdict',
   })).toBeInViewport();
 });
 
@@ -284,8 +295,9 @@ test('effect-rows methodology separates registration, tooling, observations and 
     await page.goto(`${base}/docs/${path}/`);
     await page.locator('article a[href$="/docs/benchmarking/effect-rows-study/"]').first().click();
     await expect(page).toHaveURL(/\/effect-rows-study\/$/);
-    for (const text of ['UNADJUDICATED', 'administrative stop', 'paused by the user',
-      'below 50%', 'UNDERPOWERED-CARRIED', 'Tooling is not collection evidence',
+    for (const text of ['UNADJUDICATED', 'administrative stop', 'closed without a verdict',
+      '0.18 compiler', 'Calor0006', 'not evidence for or against effect rows', 'not a null result',
+      '28 valid dry runs', 'below 50%', 'UNDERPOWERED-CARRIED', 'Tooling is not collection evidence',
       'Local buildability passed on 2026-09-10', 'not an agent observation',
       'two consumed invalid/censored attempts', '442 untouched scheduled identities',
       'USD1,000', 'USD51.04', 'Actual charges are unknown',
@@ -299,6 +311,9 @@ test('effect-rows methodology separates registration, tooling, observations and 
       .toHaveAttribute('href', 'https://github.com/juanmicrosoft/calor/pull/1387');
     await expect(page.getByRole('link', { name: 'central pause handoff', exact: true }))
       .toHaveAttribute('href', pauseHandoff);
+    await expect(page.getByRole('link', { name: 'disposition record', exact: true }))
+      .toHaveAttribute('href', ppwDisposition);
+    await expect(page.locator('article')).not.toContainText('paused by the user');
     await expect(page.locator('article')).not.toContainText('No redesigned agent collection or benefit result exists');
   }
 });
@@ -803,11 +818,13 @@ test('benchmark methodology distinguishes artifacts, failed runs and proposals',
       href: 'https://github.com/juanmicrosoft/calor/blob/16880d006db760d7b47d829fd4282b033c3158a0/docs/plans/2026-09-05-ppw-rows-fixture-redesign.md',
     },
     {
-      label: 'Paused redesigned PP-W-rows study',
-      text: ['2026-09-11', 'Two consumed invalid/censored attempts', '442 untouched identities out of 444',
+      label: 'Closed redesigned PP-W-rows study',
+      text: ['2026-09-11', 'closed without a verdict on 2026-12-01', '0.18 compiler and retired syntax',
+        'Two consumed invalid/censored attempts', '442 untouched identities out of 444',
         'USD1,000 total ceiling', 'USD51.04 total', 'actual charges are unknown',
         'not measured spend', 'exception not applied', 'No permission to resume',
-        'Neither pilot nor confirmation completed', 'no benefit or null result'],
+        'Neither pilot nor confirmation completed', 'no benefit or null result',
+        'not evidence for or against effect rows'],
       href: pauseHandoff,
     },
   ];
@@ -819,6 +836,8 @@ test('benchmark methodology distinguishes artifacts, failed runs and proposals',
     }
     await expect(row.locator(`a[href="${item.href}"]`)).toHaveCount(1);
   }
+  const closedRow = rows.filter({ hasText: 'Closed redesigned PP-W-rows study' });
+  await expect(closedRow.locator(`a[href="${ppwDisposition}"]`)).toHaveCount(1);
 });
 
 test('agent task snapshot keeps provenance, verifier levels and interpretation bounded', async ({ page }) => {

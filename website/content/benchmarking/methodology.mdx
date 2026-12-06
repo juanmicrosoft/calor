@@ -9,8 +9,11 @@ What Calor's benchmark runners calculate, which artifacts actually ran, and
 which questions remain proposals.
 
 The [proposed Effect Rows Study](/docs/benchmarking/effect-rows-study/) has a
-separate two-stage protocol. The user paused it on 2026-09-11 after two
-invalid/censored attempts; neither stage has completed. It is not this static
+separate two-stage protocol. It is closed without a verdict as of 2026-12-01;
+the [disposition record](https://github.com/juanmicrosoft/calor/blob/main/docs/plans/0.31-ppw-rows-disposition.md)
+explains why. The registered study is tied to the 0.18 compiler and retired
+syntax, and no redesigned pilot trial completed. Closure is not evidence for
+or against effect rows and is not a null result. The study is not this static
 evaluation framework or the outcome-based Effect Discipline runner.
 
 ---
@@ -51,7 +54,7 @@ the field.
 | [PP-E1 effect-row proof point](https://github.com/juanmicrosoft/calor/blob/3bb2601e3ff83597ddf2f27dcc334b6399ab97ea/bench/phase0-agent-native/effect-rows-probe-ledger.json) | 2026-08-27; artifact revision `3bb2601e3ff83597ddf2f27dcc334b6399ab97ea`, measured release commit `72d060f400b5787ba4ec11cb4dd8860c95173da3` | 10 seeded mutations plus 40 ordinary-task runs | `claude-opus-4-8`, Claude Code 2.1.243; v0.14.3 control versus v0.15.0 treatment, five runs per arm. Verdict **HIT** for its bounded toolchain-cost claim. | Separate proof point; no contribution to 1.32x. |
 | [PP-W-rows practice and sizing](https://github.com/juanmicrosoft/calor/blob/82a7c653cbf1ea2f6231e38cc328c74a34e6589b/bench/phase0-agent-native/effect-rows-benefit-ledger.json) | 2026-09-01; artifact revision `82a7c653cbf1ea2f6231e38cc328c74a34e6589b`. Its `measuredCommit` value `3bb2601e0cbd93fc25fdaaf2a0ea5183b8a2dd6a` does not resolve; the pins record arm commits `283ec9f9964ddd5b21da15b646a0dd77d53de99e` and `3bb2601e3ff83597ddf2f27dcc334b6399ab97ea`. | 28 valid practice runs; registered main epoch had zero runs | `claude-opus-4-8`, Claude Code 2.1.248 and 2.1.252; v0.14.3 pre-rows/permissive control versus v0.15.0 strict treatment, three runs per arm. The main `w-rows-001` epoch never ran; verdict **UNDERPOWERED**. | No effect-row safety-benefit headline. |
 | [Redesigned PP-W-rows protocol](https://github.com/juanmicrosoft/calor/blob/16880d006db760d7b47d829fd4282b033c3158a0/docs/plans/2026-09-05-ppw-rows-fixture-redesign.md) | 2026-09-08; revision `16880d006db760d7b47d829fd4282b033c3158a0` | Registered method, not collected observations | Local buildability [subsequently passed](https://github.com/juanmicrosoft/calor/pull/1348) on 2026-09-10. This document records the design rules; later attempts are tracked separately below. | No agent-benefit result follows from registration or buildability. |
-| [Paused redesigned PP-W-rows study](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487) | 2026-09-11 user-directed pause; [draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747) | Two consumed invalid/censored attempts; 442 untouched identities out of 444 | Single USD1,000 total ceiling. Two reservations hold USD51.04 total; actual charges are unknown, not measured spend. Permanent-retention exception not applied. No permission to resume. | Neither pilot nor confirmation completed; no benefit or null result. This is not the historical ledger's unrun epoch. |
+| [Closed redesigned PP-W-rows study](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487) | 2026-09-11 user-directed pause; closed without a verdict on 2026-12-01 per the [disposition record](https://github.com/juanmicrosoft/calor/blob/main/docs/plans/0.31-ppw-rows-disposition.md); [draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747) kept as history | Two consumed invalid/censored attempts; 442 untouched identities out of 444 | Registered on the 0.18 compiler and retired syntax. Single USD1,000 total ceiling. Two reservations hold USD51.04 total; actual charges are unknown, not measured spend. Permanent-retention exception not applied. No permission to resume. | Neither pilot nor confirmation completed; no benefit or null result. Closure is not evidence for or against effect rows. This is not the historical ledger's unrun epoch or the 28 valid practice runs above. |
 
 The [Results page](/docs/benchmarking/results/) explains the PP-W chronology
 and the [Effect Rows Study](/docs/benchmarking/effect-rows-study/) records the
@@ -521,7 +524,7 @@ advantage.
 
 Repository workflows may run selected benchmark and regression commands.
 Workflow availability does not establish a completed weekly multi-model LLM
-study, PP-W pilot, or confirmation. The paused PP-W attempts are recorded
+study, PP-W pilot, or confirmation. The closed PP-W attempts are recorded
 separately in the inventory above.
 
 ### Regression Detection
