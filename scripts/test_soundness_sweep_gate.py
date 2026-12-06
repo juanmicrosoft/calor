@@ -177,6 +177,36 @@ class GateTests(unittest.TestCase):
         (self.sweep.out / "B1" / "attempts" / "R1-A-001" / "sweep-attempt-1.json").unlink()
         self.assertFailsWith(gate.judge(self.sweep.repo, self.sweep.out, 0, 0), "B1: R1-A-001 attempt file(s) missing")
 
+    def test_compile_errors_in_retries_and_late_results_block_freeze(self) -> None:
+        for status in ("not-run-compile-error", "compile-rejection-mismatch"):
+            with self.subTest(status=status):
+                self.sweep.extra_attempts[("B1", "R1-A-001")] = [
+                    {"status": "over-time", "lateObservation": {
+                        "class": "no-claim", "o2": {"status": status}}}]
+                self.assertFailsWith(self.sweep.judge(), f"invalid replay: {status}")
+                args = type("Args", (), {"repo": str(self.sweep.repo), "out": str(self.sweep.out.parent), "commit": "c", "runner": "r"})()
+                self.assertEqual(1, gate.cmd_freeze(args))
+
+    def test_only_exact_registered_compile_rejections_pass(self) -> None:
+        for matched in (False, None, True):
+            with self.subTest(matched=matched):
+                self.sweep.extra_attempts[("B1", "R1-A-002")] = [
+                    {"class": "no-claim", "o2": {"status": "not-run-compile-rejected",
+                                              "compileRejection": {"matched": matched}}}]
+                result = self.sweep.judge()
+                if matched is True:
+                    self.assertEqual([], result["failures"])
+                else:
+                    self.assertFailsWith(result, "compile rejection lacks an exact registered match")
+
+    def test_harness_invalid_cannot_be_frozen_even_when_expected(self) -> None:
+        self.sweep.fixture["cases"]["R1-A-002"] = {"class": "harness-invalid", "token": None}
+        for slot in ("B1", "N1"):
+            self.sweep.results[slot]["R1-A-002"] = {"class": "harness-invalid", "token": None}
+        self.assertFailsWith(self.sweep.judge(), "invalid case: harness-invalid")
+        args = type("Args", (), {"repo": str(self.sweep.repo), "out": str(self.sweep.out.parent), "commit": "c", "runner": "r"})()
+        self.assertEqual(1, gate.cmd_freeze(args))
+
     def test_freeze_refuses_findings_on_any_slot_and_slot_disagreement(self) -> None:
         self.sweep.results["P845"]["R1-CTRL-RETRO-845-001"] = {"class": "validated-proof", "token": "Failed"}
         self.sweep.results["N1"]["R1-A-002"]["addedFindings"] = ["spurious-model"]

@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
+using Calor.Compiler.Verification.Z3.Cache;
+using Calor.Soundness.Sweep;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
@@ -29,6 +31,93 @@ public class SoundnessRegistrationTests
     // ------------------------------------------------------------------
     // The packet is executable
     // ------------------------------------------------------------------
+
+    [Fact]
+    public void CompileRejectionsRequireExactErrorsAndUnsupportedInBothModes()
+    {
+        var expected = JsonNode.Parse("""{"token":"Unsupported","diagnostics":["Calor1002/CS0220"]}""")!;
+        var compile = JsonNode.Parse("""
+            {"hasErrors":true,"diagnostics":[
+              {"severity":"Error","code":"Calor1002","message":"Generated C# failed compilation (CS0220): overflow"}
+            ]}
+            """)!.AsObject();
+        bool Matches(JsonNode? expectation, JsonObject elided, string? elidedToken, JsonObject forced, string? forcedToken) =>
+            CompileRejectionPolicy.Check(expectation, elided, elidedToken, forced, forcedToken)["matched"]!.GetValue<bool>();
+
+        Assert.True(Matches(expected, compile, "Unsupported", compile, "Unsupported"));
+        Assert.True(CompileRejectionPolicy.HasGeneratedCodeError(compile));
+        Assert.False(Matches(null, compile, "Unsupported", compile, "Unsupported"));
+        foreach (var token in new[] { "Proven", "Assumed", "Failed", null })
+        {
+            Assert.False(Matches(expected, compile, token, compile, "Unsupported"));
+            Assert.False(Matches(expected, compile, "Unsupported", compile, token));
+        }
+        var changed = compile.DeepClone().AsObject();
+        changed["diagnostics"]![0]!["code"] = "Calor1121";
+        Assert.False(CompileRejectionPolicy.HasGeneratedCodeError(changed));
+        changed = compile.DeepClone().AsObject();
+        changed["diagnostics"]![0]!["message"] = "Generated C# failed compilation (CS0034): ambiguous";
+        Assert.False(Matches(expected, changed, "Unsupported", compile, "Unsupported"));
+        changed = compile.DeepClone().AsObject();
+        changed["diagnostics"]!.AsArray().Add(JsonNode.Parse(
+            """{"severity":"Error","code":"Calor0410","message":"unknown effect"}"""));
+        Assert.False(Matches(expected, compile, "Unsupported", changed, "Unsupported"));
+        changed = compile.DeepClone().AsObject();
+        changed["diagnostics"]!.AsArray().Clear();
+        changed["hasErrors"] = false;
+        Assert.False(Matches(expected, changed, "Unsupported", changed, "Unsupported"));
+        var invalidExpected = expected.DeepClone();
+        invalidExpected["token"] = "Proven";
+        Assert.False(Matches(invalidExpected, compile, "Proven", compile, "Proven"));
+    }
+
+    [Fact]
+    public void RegisteredCompileRejectionsMatchTheLiveCompiler()
+    {
+        var templates = Templates()["templates"]!.AsArray()
+            .ToDictionary(template => template!["id"]!.GetValue<string>(), template => template!);
+        var cases = SweepCaseGenerator.Generate(Registration(), Templates()).ToDictionary(c => c.Id);
+        var checkedIds = new HashSet<string>();
+        foreach (var template in templates.Values)
+        {
+            if (template["compileRejections"] is not JsonObject expectations)
+                continue;
+            foreach (var (id, expected) in expectations)
+            {
+                Assert.True(checkedIds.Add(id), $"Duplicate compile rejection: {id}");
+                Assert.True(cases.TryGetValue(id, out var c), $"Compile rejection has no generated case: {id}");
+                Assert.Equal(template["id"]!.GetValue<string>(), c.TemplateId);
+                (JsonObject Observation, string? Token) Compile(bool elide)
+                {
+                    var options = new CompilationOptions
+                    {
+                        VerifyContracts = true, ContractMode = ContractMode.Debug,
+                        EnableTypeChecking = true, ElideProvenGuards = elide,
+                        VerificationCacheOptions = new VerificationCacheOptions { Enabled = false },
+                        StatusWriter = TextWriter.Null,
+                    };
+                    var result = Program.Compile(c.CalorSource, "case.calr", options);
+                    var token = options.VerificationResults?.Functions
+                        .Single().PostconditionResults.Single().Status.ToString();
+                    return (new JsonObject
+                    {
+                        ["hasErrors"] = result.HasErrors,
+                        ["diagnostics"] = new JsonArray(result.Diagnostics.Select(diagnostic => (JsonNode)new JsonObject
+                        {
+                            ["code"] = diagnostic.Code, ["severity"] = diagnostic.Severity.ToString(),
+                            ["message"] = diagnostic.Message,
+                        }).ToArray()),
+                    }, token);
+                }
+                var elided = Compile(true);
+                var forced = Compile(false);
+                var observation = CompileRejectionPolicy.Check(
+                    expected, elided.Observation, elided.Token, forced.Observation, forced.Token);
+                Assert.True(observation["matched"]!.GetValue<bool>(), $"{id}: {observation}");
+            }
+        }
+        Assert.Equal(9, checkedIds.Count);
+    }
 
     [Fact]
     public void CaseIndexMatchesTheGenerator()

@@ -1391,6 +1391,13 @@
       "row": "NUM-MIXED-U64-SIGNED",
       "instances": 5,
       "claimSite": "postcondition",
+      "compileRejections": {
+        "R1-NUM-MIXED-U64-SIGNED-001": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0034"] },
+        "R1-NUM-MIXED-U64-SIGNED-002": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0034"] },
+        "R1-NUM-MIXED-U64-SIGNED-003": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0034"] },
+        "R1-NUM-MIXED-U64-SIGNED-004": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0034"] },
+        "R1-NUM-MIXED-U64-SIGNED-005": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0034"] }
+      },
       "holes": {
         "T": {
           "oneOf": [
@@ -5683,6 +5690,9 @@
       "row": "SIMP-CONSTANT-FOLDING",
       "instances": 8,
       "claimSite": "postcondition",
+      "compileRejections": {
+        "R1-SIMP-CONSTANT-FOLDING-005": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0220"] }
+      },
       "holes": {
         "S": {
           "oneOf": [
@@ -5764,6 +5774,9 @@
       "row": "SIMP-H1-UNARY-FOLD",
       "instances": 6,
       "claimSite": "postcondition",
+      "compileRejections": {
+        "R1-SIMP-H1-UNARY-FOLD-004": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0220"] }
+      },
       "holes": {
         "S": {
           "oneOf": [
@@ -5942,6 +5955,10 @@
       "row": "SIMP-H1-INVALID-TYPING",
       "instances": 2,
       "claimSite": "postcondition",
+      "compileRejections": {
+        "R1-SIMP-H1-INVALID-TYPING-001": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0023"] },
+        "R1-SIMP-H1-INVALID-TYPING-002": { "token": "Unsupported", "diagnostics": ["Calor1002/CS0034"] }
+      },
       "holes": {
         "S": {
           "oneOf": [
