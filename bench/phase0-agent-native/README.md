@@ -150,9 +150,13 @@ Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
 commands are joined to their stream `tool_result`, including failed/unknown
 outcomes. A successful outside call invalidates the run as `outside-read` and
 uses the existing capped retry loop, even with isolation off. Each attempt
-records `exists`; a successful command naming a literal that is not a file (a
-quoted `sed` script, say) does not invalidate. Shell words are removed whole
-before the unquoted path scan, so short words never edit other paths.
+records `exists`: true when the literal, a brace expansion of it or a glob match
+of it exists; null when shell expansion (`$`, backticks outside single quotes),
+a `{1..9}` sequence or a `**` pattern makes the target unknowable. Only
+`exists: false` exempts a successful attempt, so a quoted `sed` script naming no
+file does not invalidate, while `cat /etc/pass*` still does. Shell words are
+removed whole before the unquoted path scan, so short words never edit other
+paths, and `&` ends a path.
 Denied attempts are
 counted without invalidating the run. Paths use `$WORKSPACE`, `$OUTPUT`,
 `$CHECKOUTN` and `$HOME` aliases in the read log; no file contents or credentials

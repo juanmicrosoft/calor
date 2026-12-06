@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import functools
+import glob
 import hashlib
 import http.server
 import json
@@ -733,14 +734,14 @@ def named_paths(tool, context):
         except ValueError:
             words = []
         candidates += [word for word in words if word and not word.startswith("-")
-                       and "://" not in word and not any(c in word for c in "()\n;|<>=")]
+                       and "://" not in word and not any(c in word for c in "()\n;|<>=&")]
         # Remove only whole words: a substring replace of a short word such as
         # `n` would also delete that letter from every path in the command.
         unquoted = command
         for value in sorted(set(candidates), key=len, reverse=True):
             unquoted = re.sub(r"""(?<![^\s"'])%s(?![^\s"'])""" % re.escape(value), " ", unquoted)
         unquoted = re.sub(r"\w+://[^\s\"']+", "", unquoted)
-        candidates += re.findall(r"""(?<![\w:])(/[^ \t\n"'();|<>]+)""", unquoted)
+        candidates += re.findall(r"""(?<![\w:])(/[^ \t\n"'();|<>&]+)""", unquoted)
     else:
         keys = ("file_path", "path", "directory", "target_file", "file")
         if tool.get("name") in ("Glob", "glob"):
@@ -761,6 +762,49 @@ def named_paths(tool, context):
         if not allowed(path, context):
             result[str(path)] = name
     return list(result.items())
+
+
+def brace_variants(text, limit=256):
+    """Bash/Glob-tool brace expansion of `text`; None when it cannot be bounded."""
+    pending, done = [text], []
+    while pending:
+        item = pending.pop()
+        group = next((m for m in re.finditer(r"\{([^{}]*)\}", item)
+                      if "," in m[1] or ".." in m[1]), None)
+        if group is None:
+            done.append(item)
+        elif "," not in group[1]:
+            return None  # sequence expressions such as {1..9}
+        else:
+            pending += [item[:group.start()] + part + item[group.end():] for part in group[1].split(",")]
+        if len(pending) + len(done) > limit:
+            return None
+    return done
+
+
+def literal_exists(path, spelling, command):
+    """False only when nothing the shell or tool could open from this literal exists.
+
+    True when the literal, a brace expansion of it or a glob match of it exists;
+    None when shell expansion ($, backticks) or an unbounded pattern makes the
+    target unknowable from the transcript. Callers treat None as existing.
+    `command` is the shell command, or None for file tools (no shell expansion).
+    """
+    if command is not None and re.search(r"[$`]", spelling) and ("'%s'" % spelling) not in command:
+        return None
+    variants = brace_variants(str(path))
+    if variants is None:
+        return None
+    for variant in variants:
+        if os.path.lexists(variant):
+            return True
+        if not re.search(r"[*?\[]", variant):
+            continue
+        if "**" in variant:
+            return None
+        if next(glob.iglob(variant, include_hidden=True), None) is not None:
+            return True
+    return False
 
 
 def outside_attempts(transcript, context):
@@ -800,9 +844,12 @@ def outside_attempts(transcript, context):
                     failed = True
                 elif not error:
                     failed = False
+            command = (tool.get("input") or {}).get("command") \
+                if tool.get("name") in ("Bash", "bash", "shell", "terminal") else None
             attempts.append({"tool": tool.get("name"), "toolUseId": tool.get("id"),
                              "path": display_path(path, context), "failed": failed,
-                             "exists": os.path.lexists(path), "source": "transcript"})
+                             "exists": literal_exists(path, spelling, command),
+                             "source": "transcript"})
     return attempts
 
 

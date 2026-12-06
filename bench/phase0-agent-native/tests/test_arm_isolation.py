@@ -195,6 +195,40 @@ class PathScrubTests(unittest.TestCase):
             attempts = isolation.outside_attempts(transcript, context)
             self.assertEqual([(x["failed"], x["exists"]) for x in attempts], [(False, False)], attempts)
 
+    def test_expanded_successful_outside_reads_still_invalidate(self):
+        # #1945 review: `exists` must reflect what the shell or tool could
+        # open, not only the literal text the agent typed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws, out = root / "calor-ws", root / "outside"
+            (ws / "src").mkdir(parents=True)
+            (out / "deep").mkdir(parents=True)
+            (out / "secret.txt").write_text("synthetic")
+            (out / ".hidden").write_text("synthetic")
+            (out / "deep/x.conf").write_text("synthetic")
+            context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/dev/null"],
+                       "forbidden": [], "home": str(ws), "aliases": {}}
+            cases = [("Bash", {"command": "cat %s/sec*" % out}, True),
+                     ("Bash", {"command": "cat %s/.hid?en" % out}, True),
+                     ("Bash", {"command": "cat %s/{missing,secret.txt}" % out}, True),
+                     ("Bash", {"command": "cat %s/secret.txt&&echo ok" % out}, True),
+                     ("Bash", {"command": "cat %s/$NAME" % out}, None),
+                     ("Bash", {"command": "cat %s/secret{1..3}" % out}, None),
+                     ("Glob", {"pattern": "%s/**/*.conf" % out}, None),
+                     ("Bash", {"command": "sed -n '%s/$x/p' /dev/null" % out}, False),
+                     ("Bash", {"command": "cat %s/nothing*" % out}, False)]
+            events = []
+            for index, (name, payload, _) in enumerate(cases):
+                events.append({"message": {"content": [{"type": "tool_use", "id": str(index),
+                                                        "name": name, "input": payload}]}})
+                events.append({"message": {"content": [{"type": "tool_result", "tool_use_id": str(index),
+                                                        "content": "ok"}]}})
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, events)))
+            attempts = isolation.outside_attempts(transcript, context)
+            self.assertEqual([(x["toolUseId"], x["failed"], x["exists"]) for x in attempts],
+                             [(str(i), False, case[2]) for i, case in enumerate(cases)], attempts)
+
     def test_unsupported_live_platform_fails_before_client_or_product(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
