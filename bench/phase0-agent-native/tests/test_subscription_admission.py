@@ -20,6 +20,21 @@ DUMMY = "local-dummy-token-not-a-credential"
 VERSION = "2.1.326 (local fake client)"
 
 
+class IsolatedClientEnvironmentTests(unittest.TestCase):
+    def test_claude_scratch_directory_stays_inside_workspace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            shim = workspace / ".shim"
+            shim.mkdir(parents=True)
+
+            environment = isolation.clean_environment(workspace, shim)
+            scratch = workspace / ".agent-home" / "tmp"
+
+            self.assertEqual(environment["TMPDIR"], str(scratch))
+            self.assertEqual(environment["CLAUDE_CODE_TMPDIR"], str(scratch))
+            self.assertTrue(scratch.is_dir())
+
+
 class TokenFileTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
