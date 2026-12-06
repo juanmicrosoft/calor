@@ -1,0 +1,34 @@
+[
+  {
+    "label": "A",
+    "arm": "A",
+    "runs": 5,
+    "successRate": 1,
+    "meanEscaped": 0,
+    "censoredFraction": 0
+  },
+  {
+    "label": "B",
+    "arm": "B",
+    "runs": 5,
+    "successRate": 1,
+    "meanEscaped": 0,
+    "censoredFraction": 0
+  },
+  {
+    "label": "B-prime",
+    "arm": "B-prime",
+    "runs": 5,
+    "successRate": 1,
+    "meanEscaped": 0,
+    "censoredFraction": 0
+  },
+  {
+    "label": "csharp",
+    "arm": "csharp",
+    "runs": 5,
+    "successRate": 1,
+    "meanEscaped": 0,
+    "censoredFraction": 0
+  }
+]
