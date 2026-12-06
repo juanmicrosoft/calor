@@ -8,11 +8,13 @@ using Xunit;
 namespace Calor.Verification.Tests;
 
 /// <summary>
-/// #1413 (0.24 S2, repair R-NUM): the frozen registration classifies NUM-NARROW-ARITH and
+/// #1413 (0.24 S2, repair R-NUM): registration 1.0.0 classified NUM-NARROW-ARITH and
 /// NUM-LITERAL-OVERSIZE as unsupported-refused (divergences D1 and D2) and NUM-OVERFLOW-CHECKED
 /// as assumed (checked-arithmetic). S1 found Proven on all three (F-B1/N1-001..005, class
 /// required-demotion-absent). The sources instantiate the registered templates T-NARROW-ARITH,
 /// T-LIT-OVERSIZE, and T-OVF-CHECKED-2/-3. The tests need Z3 and fail, not skip, without it.
+/// Registration 2.0.0 reclassifies NUM-LITERAL-OVERSIZE as modeled because 0.30 source has no
+/// int-typed oversize literal; the translator's D2 refusal stays tested here.
 /// </summary>
 public sealed class S2NumericRefusalTests
 {

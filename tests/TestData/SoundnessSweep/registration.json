@@ -1135,7 +1135,7 @@
       {
         "id": "NUM-LITERAL-OVERSIZE",
         "family": "numeric",
-        "classification": "unsupported-refused",
+        "classification": "modeled",
         "releaseCritical": true,
         "channel": "postcondition",
         "entryPoints": [
@@ -1146,11 +1146,10 @@
           "numeric-widths"
         ],
         "casesPerBaseline": 4,
-        "title": "INT: literals outside int32 range: refused (D2)",
+        "title": "Unsuffixed integer literals outside int32 range: modeled with the signed 64-bit type the 0.30 lexer infers. 0.30 source has no int-typed spelling, so the D2 refusal of 1.0.0 has no input (docs/plans/0.31-toolchain-and-sweep-record.md#pre-freeze-change-num-literal-oversize)",
         "templates": [
           "T-LIT-OVERSIZE"
-        ],
-        "frontEndRefusalCodes": []
+        ]
       },
       {
         "id": "NUM-MIXED-U64-SIGNED",
