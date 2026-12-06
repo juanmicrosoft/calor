@@ -231,6 +231,17 @@ Only
 script naming no file does not invalidate, while `cat /etc/pass*` and
 `cat /etc/host[^x]` still do. Shell words are removed whole before the unquoted
 path scan, so short words never edit other paths, and `&` ends a path.
+The words come from a shell-style lexer that splits unquoted `;`, `&`, `|`,
+`<`, `>`, `(` and `)` into their own tokens, while a quoted operator stays in
+its word. So `ls ../.shim;` removes the word `../.shim`, and the scan cannot
+read `/.shim` out of it (#1770 c5). Replaying 226 dry-run, null-preflight and
+Stage 1 transcripts (1,565 tool calls) removes 5 null attempts and changes no
+other attempt: that c5 read, `}§/CSHARP` text in a here-document, a quoted
+`find -path '*/obj/*'` pattern and the `/$f/...` tail of a variable-built path.
+In the recorded Stage 1 contexts only the c5 run changes, from invalid to
+valid. A command the lexer cannot split, such as one with an unpaired quote,
+keeps its unquoted words, so a relative `../name` there can still read as `/name`;
+that can stop an epoch but cannot admit a read.
 A quoted literal is a path candidate only where its quote marks pair: text
 from a closing quote to the next opening quote, such as between
 `name="a"/>` and `name="b"`, is not a literal. In here-document bodies and

@@ -195,6 +195,42 @@ class PathScrubTests(unittest.TestCase):
             attempts = isolation.outside_attempts(transcript, context)
             self.assertEqual([(x["failed"], x["exists"]) for x in attempts], [(False, False)], attempts)
 
+    def test_operators_glued_to_relative_words_do_not_make_absolute_paths(self):
+        # Stage 1 c5 (#1770): shlex left `;` on `../.shim;`, so the word was not removed and the
+        # absolute-path scan read `/.shim` out of the workspace's own `../.shim`.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws, out = root / "calor-ws", root / "outside"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            out.mkdir()
+            (out / "secret.txt").write_text("synthetic")
+            context = {"workspace": str(ws), "trees": [str(ws)], "files": ["/dev/null"],
+                       "forbidden": [], "home": str(ws), "aliases": {}}
+            c5 = ('dotnet build 2>&1 | grep -E "error|warn|Build succeeded" | head -20; '
+                  "ls ../.shim; cat ../.shim/* 2>/dev/null | head -30")
+            for command in (c5, "ls ../.shim; true", "ls ..;ls ../.shim&&true", "(ls ../.shim)"):
+                self.assertEqual(isolation.path_spellings({"name": "Bash", "input": {"command": command}}, context),
+                                 {}, command)
+            cases = [(c5, []),
+                     ("cat ../../outside/secret.txt;", [True]),
+                     ("(cat ../../outside/secret.txt)", [True]),
+                     ("cat ../../outside/nothing.txt&&true", [False]),
+                     ("cat %s/secret.txt;" % out, [True]),
+                     ("cat </dev/null >%s/secret.txt" % out, [True]),
+                     ("cat %s/secret.txt 2>/dev/null|head -1" % out, [True])]
+            events = []
+            for index, (command, _) in enumerate(cases):
+                events.append({"message": {"content": [{"type": "tool_use", "id": str(index), "name": "Bash",
+                                                        "input": {"command": command}}]}})
+                events.append({"message": {"content": [{"type": "tool_result", "tool_use_id": str(index),
+                                                        "content": "ok"}]}})
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, events)))
+            attempts = isolation.outside_attempts(transcript, context)
+            self.assertEqual([[x["exists"] for x in attempts if x["toolUseId"] == str(i)] for i in range(len(cases))],
+                             [case[1] for case in cases], attempts)
+
     def test_quoted_literals_need_paired_quote_marks(self):
         # Stage 1 c3 (#1770): in a quoted here-document of XML documentation, the closing
         # quote of name="units" and the opening quote of name="cap" were read as one literal.
