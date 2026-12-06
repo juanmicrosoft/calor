@@ -230,7 +230,25 @@ class PathScrubTests(unittest.TestCase):
                      ("Bash", {"command": "cat %s/se\\cret.txt" % out}, True),
                      ("Bash", {"command": "cat <<EOF\n%s/secret.txt\nEOF" % out}, True),
                      ("Bash", {"command": "grep -c x '%s/nothing*' /dev/null" % out}, False),
-                     ("Bash", {"command": "sed -n '/^unused$/p' %s/nothing.txt" % out}, False)]
+                     ("Bash", {"command": "sed -n '/^unused$/p' %s/nothing.txt" % out}, False),
+                     # Round 3: `<<` in a comment or arithmetic is not a here-document.
+                     ("Bash", {"command": "# <<true\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "true # notes <<END\ncat %s/hos[t]s | head -1\nEND() { :; }" % out}, None),
+                     ("Bash", {"command": "(( y = 1 <<true ))\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "((y=1<<true))\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "# <<END\ncat '/x\nEND\n' %s/host* ; true" % out}, None),
+                     ("Bash", {"command": "# don't\ncat %s/host*\n# it's" % out}, None),
+                     ("Bash", {"command": "cat <<<true\ncat %s/host*\ntrue" % out}, None),
+                     ("Bash", {"command": "setopt extendedglob\n(# '\ncat %s/host*\n)\n: \"'\"" % out}, None),
+                     ("Bash", {"command": "setopt extendedglob; ls (#i)x 'a\ncat %s/host*\n'" % out}, None),
+                     ("Bash", {"command": "ls (#i)x 'a\ncat %s/nothing*\n'" % out}, False),
+                     ("Bash", {"command": "echo $[1<<2] %s/nothing.txt" % out}, None),
+                     ("Bash", {"command": "let 'a[$(cat %s/nothing*)]=1'" % out}, None),
+                     ("Bash", {"command": "trap '%s/nothing*' EXIT" % out}, None),
+                     ("Bash", {"command": "cat <<'EOF' >/dev/null\n%s/sec*\nEOF" % out}, None),
+                     ("Bash", {"command": "true # see %s/nothing.txt" % out}, False),
+                     ("Bash", {"command": "cat <<<'%s/nothing.txt'" % out}, False),
+                     ("Bash", {"command": "echo a#'b\ncat %s/host*\n'" % out}, False)]
             events = []
             for index, (name, payload, _) in enumerate(cases):
                 events.append({"message": {"content": [{"type": "tool_use", "id": str(index),
