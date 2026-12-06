@@ -34,24 +34,39 @@ public static class InitCommand
             Description = "Overwrite existing files without prompting"
         };
 
+        var primerOption = new Option<string>("--primer")
+        {
+            Description = "Point agent instructions at the syntax primer or include its text",
+            DefaultValueFactory = _ => "pointer"
+        };
+        primerOption.AcceptOnlyFromAmong("pointer", "inline");
+        var starterOption = new Option<bool>("--starter")
+        {
+            Description = "Write the Branching.calr teaching example in one configured project"
+        };
+
         var command = new Command("init", "Initialize the current directory for Calor development with AI coding agents")
         {
             aiOption,
             projectOption,
             solutionOption,
-            forceOption
+            forceOption,
+            primerOption,
+            starterOption
         };
 
         command.SetAction((parseResult, cancellationToken) => ExecuteAsync(
             parseResult.GetValue(aiOption)!,
             parseResult.GetValue(projectOption),
             parseResult.GetValue(solutionOption),
-            parseResult.GetValue(forceOption)));
+            parseResult.GetValue(forceOption),
+            parseResult.GetValue(primerOption) == "inline",
+            parseResult.GetValue(starterOption)));
 
         return command;
     }
 
-    private static async Task ExecuteAsync(string[] ai, string? project, string? solution, bool force)
+    private static async Task ExecuteAsync(string[] ai, string? project, string? solution, bool force, bool inlinePrimer, bool starter)
     {
         var telemetry = CalorTelemetry.IsInitialized ? CalorTelemetry.Instance : null;
         telemetry?.SetCommand("init");
@@ -60,6 +75,13 @@ public static class InitCommand
         try
         {
             var targetDirectory = Directory.GetCurrentDirectory();
+
+            if (inlinePrimer && ai.Length == 0)
+            {
+                Console.Error.WriteLine("Error: --primer inline requires --ai to select an agent instructions file.");
+                Environment.ExitCode = 1;
+                return;
+            }
 
             // Validate mutual exclusivity of --project and --solution
             if (!string.IsNullOrEmpty(project) && !string.IsNullOrEmpty(solution))
@@ -83,7 +105,7 @@ public static class InitCommand
                         Environment.ExitCode = 1;
                         return;
                     }
-                    aiInitializers.Add(AiInitializerFactory.Create(agent));
+                    aiInitializers.Add(AiInitializerFactory.Create(agent, inlinePrimer));
                     agentNames.Add(agent.ToLowerInvariant());
                 }
             }
@@ -92,14 +114,14 @@ public static class InitCommand
             if (!string.IsNullOrEmpty(solution))
             {
                 // Explicit solution mode
-                await ExecuteSolutionModeAsync(targetDirectory, solution, force, aiInitializers, agentNames);
+                await ExecuteSolutionModeAsync(targetDirectory, solution, force, aiInitializers, agentNames, starter);
                 return;
             }
 
             if (!string.IsNullOrEmpty(project))
             {
                 // Explicit project mode
-                await ExecuteProjectModeAsync(targetDirectory, project, force, aiInitializers, agentNames);
+                await ExecuteProjectModeAsync(targetDirectory, project, force, aiInitializers, agentNames, starter);
                 return;
             }
 
@@ -110,7 +132,7 @@ public static class InitCommand
             if (solutionDetection.IsSuccess)
             {
                 // Found a solution - use solution mode
-                await ExecuteSolutionModeAsync(targetDirectory, solutionDetection.SolutionPath!, force, aiInitializers, agentNames);
+                await ExecuteSolutionModeAsync(targetDirectory, solutionDetection.SolutionPath!, force, aiInitializers, agentNames, starter);
                 return;
             }
 
@@ -123,7 +145,7 @@ public static class InitCommand
             }
 
             // No solution found - fall back to project mode
-            await ExecuteProjectModeAsync(targetDirectory, null, force, aiInitializers, agentNames);
+            await ExecuteProjectModeAsync(targetDirectory, null, force, aiInitializers, agentNames, starter);
         }
         catch (Exception ex)
         {
@@ -150,7 +172,8 @@ public static class InitCommand
         string solutionPathOrName,
         bool force,
         List<IAiInitializer> aiInitializers,
-        List<string> agentNames)
+        List<string> agentNames,
+        bool starter)
     {
         var solutionDetector = new SolutionDetector();
 
@@ -209,6 +232,14 @@ public static class InitCommand
 
         // Check if calor is available in PATH
         var warnings = new List<string>(result.Warnings);
+        var createdFiles = new List<string>(result.CreatedFiles);
+        var updatedFiles = new List<string>();
+        if (starter)
+        {
+            var project = result.ProjectResults.FirstOrDefault(p => p.Status is InitStatus.Initialized or InitStatus.AlreadyInitialized)
+                ?? throw new InvalidOperationException("No configured project in the solution can receive --starter.");
+            await WriteStarterAsync(project.ProjectPath, force, createdFiles, updatedFiles, warnings);
+        }
         if (!IsCalorcInPath())
         {
             warnings.Add("'calor' not found in PATH. Ensure calor is installed and accessible.");
@@ -229,9 +260,6 @@ public static class InitCommand
         Console.WriteLine($"Solution: {result.SolutionName} ({result.TotalProjects} projects)");
 
         // Build lists of created and updated files including .gitattributes and .calor/config.json
-        var createdFiles = new List<string>(result.CreatedFiles);
-        var updatedFiles = new List<string>();
-
         if (configCreated)
         {
             createdFiles.Add(CalorConfigManager.GetConfigPath(solutionDirectory));
@@ -360,7 +388,8 @@ public static class InitCommand
         string? specificProject,
         bool force,
         List<IAiInitializer> aiInitializers,
-        List<string> agentNames)
+        List<string> agentNames,
+        bool starter)
     {
         var createdFiles = new List<string>();
         var updatedFiles = new List<string>();
@@ -436,6 +465,9 @@ public static class InitCommand
         {
             updatedFiles.Add(projectPath);
         }
+
+        if (starter)
+            await WriteStarterAsync(projectPath, force, createdFiles, updatedFiles, warnings);
 
         // Step 4: Initialize .gitattributes for GitHub linguist
         var (gitAttrCreated, gitAttrUpdated) = await GitAttributesInitializer.InitializeAsync(targetDirectory);
@@ -553,6 +585,23 @@ public static class InitCommand
                 Console.WriteLine($"Configured agents: {string.Join(", ", currentConfig.Agents.Select(a => a.Name))}");
             }
         }
+    }
+
+    private static async Task WriteStarterAsync(string project, bool force, List<string> created, List<string> updated, List<string> warnings)
+    {
+        var path = Path.Combine(Path.GetDirectoryName(project)!, "Branching.calr");
+        var exists = File.Exists(path);
+        if (exists && !force)
+        {
+            warnings.Add($"Starter already exists: {path}. Left unchanged; use --force to replace it.");
+            return;
+        }
+
+        var source = EmbeddedResourceHelper.ReadResource("Calor.Compiler.Resources.starter.calr.txt");
+        using var stream = new FileStream(path, force ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(source);
+        (exists ? updated : created).Add(path);
     }
 
     private static bool IsCalorcInPath()

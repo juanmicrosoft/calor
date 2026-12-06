@@ -36,7 +36,7 @@ public class ExemplarCompilesTests
         var source = File.ReadAllText(Path.Combine(root, ExemplarCompileChecker.TeachingSourcePath));
         var outputs = ExemplarCompileChecker.GenerateTeachingResources(source);
         var again = ExemplarCompileChecker.GenerateTeachingResources(source);
-        Assert.Equal(16, outputs.Count);
+        Assert.Equal(17, outputs.Count);
         foreach (var (path, expected) in outputs)
         {
             Assert.Equal(expected, again[path]);

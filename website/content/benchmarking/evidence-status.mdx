@@ -2,26 +2,35 @@
 title: "Research Evidence Status"
 section: "benchmarking"
 order: 4
-description: "The paused PP-W-rows study, its unresolved evidence, and the separate historical M0 outcome"
+description: "The PP-W-rows study, closed without a verdict, its unresolved evidence, and the separate historical M0 outcome"
 ---
 
 Milestone 0.20 reviewed whether Calor had enough evidence and authority for a
 three-arm adopter study: ordinary C#, strong protected C#, and protected Calor.
 It was a planning and evidence tranche, not a compiler release.
 
-## Current PP-W-rows Status: Paused
+## Current PP-W-rows Status: Closed Without a Verdict
 
-**The user paused the separate PP-W-rows study on 2026-09-11.** The
+**The maintainer closed the separate PP-W-rows study without a verdict on
+2026-12-01.** The
+[disposition record](https://github.com/juanmicrosoft/calor/blob/main/docs/plans/0.31-ppw-rows-disposition.md)
+explains the decision. The registered study is tied to the 0.18 compiler and
+retired syntax, and no redesigned pilot trial completed. Closure is not
+evidence for or against effect rows and is not a null result.
+
+The user had paused collection on 2026-09-11. The
 [central pause handoff](https://github.com/juanmicrosoft/calor/issues/1254#issuecomment-5637070487)
 preserves **two consumed invalid/censored attempts** and **442 untouched
 scheduled identities** out of 444. Neither the pilot nor confirmation has
-completed; no benefit or null result exists.
+completed; no benefit or null result exists. These attempts are separate from
+the 28 valid dry runs of the first, practice fixture set.
 
 The single total experiment ceiling is **USD1,000**. Two reservations of
 USD25.52 each remain held, **USD51.04 total**. Actual provider charges are
-**unknown**, not reconciled or measured spend. The conditionally authorized
-permanent-retention exception has **not been applied**.
-The [paused draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747)
+**unknown**, not reconciled or measured spend; closure does not reconcile them.
+The conditionally authorized permanent-retention exception has **not been
+applied**.
+The [inactive draft checkpoint](https://github.com/juanmicrosoft/calor/pull/1438#issuecomment-5637787747)
 records unfinished implementation and reviews. **There is no permission to resume.**
 Product releases proceed independently; they do not complete the study,
 alter its protocol or accounting, or authorize more collection.
@@ -71,12 +80,13 @@ and [historical authorization receipt](https://github.com/juanmicrosoft/calor/pu
 accepted the registered stopping rules and publication of negative or null
 results. The quote left the stage choice unselected, so the recorded
 interpretation used the narrower pilot-only scope. Its **BUDGET_NOT_RUN**
-assessment describes an earlier pre-execution hold, not the current pause
-after two consumed attempts. Neither state is a pilot null/negative or the
-stage-2 **UNDERPOWERED-CARRIED** outcome.
+assessment describes an earlier pre-execution hold, not the later pause
+after two consumed attempts or the closure. Neither state is a pilot
+null/negative or the stage-2 **UNDERPOWERED-CARRIED** outcome.
 
 The old benefit ledger's `epochRun: false` and `UNDERPOWERED` describe a
-separate historical registration, not the current redesigned attempts.
+separate historical registration, not the redesigned attempts. The closure
+leaves that ledger unchanged.
 The M0 disposition and its separate human/participant approval boundaries
 are unchanged. See the [dated study chronology](/docs/benchmarking/results/#redesigned-pp-w-rows-deferred).
 

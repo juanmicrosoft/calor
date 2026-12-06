@@ -58,4 +58,29 @@ public static class EmbeddedResourceHelper
     {
         return ReadResource($"Calor.Compiler.Resources.Templates.{filename}");
     }
+
+    private const string InlineRule = "Rule 0: Read the primer below before writing Calor";
+
+    internal static string AgentSection(string filename, string version, bool inlinePrimer)
+    {
+        var template = ReadTemplate(filename).Replace("{{VERSION}}", version);
+        if (!inlinePrimer)
+            return template;
+
+        const string pointer = "Rule 0: Read `calor://primer` before writing Calor";
+        const string end = "<!-- END CalorC SECTION -->";
+        if (!template.Contains(pointer, StringComparison.Ordinal) || !template.Contains(end, StringComparison.Ordinal))
+            throw new InvalidDataException($"Cannot inline the primer: {filename} lacks the pointer or end marker.");
+        return template.Replace(pointer, InlineRule).Replace(end, Mcp.McpMessageHandler.GetPrimerContentPublic() + end);
+    }
+
+    internal static string ReplaceAgentSection(string existing, int start, int end, string section)
+    {
+        var suffix = existing[end..];
+        // The newline after the end marker belongs to the existing file. Do not double it on a mode switch.
+        if ((suffix.StartsWith('\n') || suffix.StartsWith('\r')) &&
+            (section.Contains(InlineRule, StringComparison.Ordinal) || existing.AsSpan(start, end - start).Contains(InlineRule, StringComparison.Ordinal)))
+            section = section.TrimEnd('\r', '\n');
+        return existing[..start] + section + suffix;
+    }
 }

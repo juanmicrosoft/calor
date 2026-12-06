@@ -111,6 +111,8 @@ calor init --ai claude --project MyApp.csproj
 | `--project` | `-p` | No | Target .csproj file (auto-detects if single .csproj exists) |
 | `--solution` | `-s` | No | Target .sln or .slnx file (initializes all projects in solution) |
 | `--force` | `-f` | No | Overwrite existing files without prompting |
+| `--primer` | | No | `pointer` (default) links to the primer; `inline` embeds it in each selected `--ai` instructions file. |
+| `--starter` | | No | Write the branching example as `Branching.calr` beside the configured project. In a solution, use the first successfully configured or already configured project in solution order. Keep an existing file unless `--force` is set. |
 
 ---
 

@@ -15,6 +15,7 @@ public class GeminiInitializer : IAiInitializer
     private const string SectionEnd = "<!-- END CalorC SECTION -->";
 
     public string AgentName => "Google Gemini";
+    internal bool InlinePrimer { get; init; }
 
     public async Task<InitResult> InitializeAsync(string targetDirectory, bool force)
     {
@@ -26,9 +27,8 @@ public class GeminiInitializer : IAiInitializer
         {
             // Create or update GEMINI.md from template with section-aware handling
             var geminiMdPath = Path.Combine(targetDirectory, "GEMINI.md");
-            var template = EmbeddedResourceHelper.ReadTemplate("GEMINI.md.template");
             var version = EmbeddedResourceHelper.GetVersion();
-            var calorSection = template.Replace("{{VERSION}}", version);
+            var calorSection = EmbeddedResourceHelper.AgentSection("GEMINI.md.template", version, InlinePrimer);
 
             var geminiMdResult = await UpdateGeminiMdAsync(geminiMdPath, calorSection);
             if (geminiMdResult == GeminiMdUpdateResult.Created)
@@ -126,9 +126,7 @@ public class GeminiInitializer : IAiInitializer
         if (startIdx >= 0 && endIdx > startIdx)
         {
             // Replace existing section
-            var before = existingContent[..startIdx];
-            var after = existingContent[(endIdx + SectionEnd.Length)..];
-            newContent = before + calorSection + after;
+            newContent = EmbeddedResourceHelper.ReplaceAgentSection(existingContent, startIdx, endIdx + SectionEnd.Length, calorSection);
         }
         else
         {
