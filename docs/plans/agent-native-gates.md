@@ -375,7 +375,7 @@ execution pins and live epoch `eval-030-stage1-c3`. Continuation is not a measur
 counted live trial has run.
 
 **Registration.** `bench/phase0-agent-native/registrations/eval-0.30.json` now has whole-file
-SHA-256 **`d647abc241aea854589cf8484c542cae3f46b32338fdfa49eff31ae8f8707a69`**
+SHA-256 **`381014f96d9213163fd297b4c029e4086b06aa3f49a3937a3f043e442c564b8b`**
 (UTF-8 bytes including the final newline). It replaces
 `881e4a03283dbe7d76ff6ee516ce47784e32f985f71b7d8977d9bc68c11ecf93` from A-1.13.3. It names
 this entry as governing, adds `decision.continuedThirdBy` (leaving `decision.continuedBy` and
@@ -498,7 +498,11 @@ recorded per run, not machine-verified billing facts. (3) `run-epoch.sh` still r
 not enforce the agent client version; a different recorded `agentVersion` invalidates the
 epoch. (4) The evaluation compiler differs from the A-1.13.3 one only by #1939 and #1906; the
 arm B′ and B products therefore carry a new `calor.dll` hash, while arm A's pinned v0.29.0
-product is unchanged. (5) This entry's commit changes documentation, the registration, the new
+product is unchanged. Because #1939 changed compiler diagnostics, both item-9 control sets were
+rerun against the new `calor.dll` (`47f2c8d0…`) at `723aa3515`:
+`scripts/check_eval_habit_controls.py` reported PASS, 26 controls, with the registered
+reference coverage reproduced, and `test_eval_habit.py` ran 55 tests OK with none skipped. The
+registration's item-9 `rubricStatus` and `controls.purpose` record this rerun. (5) This entry's commit changes documentation, the registration, the new
 preflight records and the regenerated `ppe1-turn-attribution.json` (which lists the new
 directory as skipped; its analyzed epochs are unchanged) only. No harness, reporter or compiler
 code changes, so the evaluation commit stays `723aa3515`. A later change to the registration
