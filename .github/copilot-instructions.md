@@ -175,6 +175,14 @@ docs/                    Syntax reference, guides, philosophy
 editors/                 VSCode extension
 ```
 
+## Working a milestone
+
+`AGENTS.md` at the repository root is the full instruction file; read its
+"Working a milestone (agents)" section before starting milestone work. In short: never write a
+decision or approval in the maintainer's voice, ask every maintainer question on day one with a
+default, start calendar-bound work first, and record test-count changes as a fragment in
+`eng/test-manifest.d/` and not in `eng/test-manifest.json`.
+
 ## Benchmarks
 
 Benchmarks live in `benchmarks/`. When writing or modifying benchmarks, ensure they are **not biased towards Calor** — benchmarks must be fair and representative comparisons.

@@ -9,6 +9,8 @@ import re
 import tempfile
 from pathlib import Path
 
+import manifest_counts
+
 
 TEST_PROJECT_MARKERS = ("Microsoft.NET.Test.Sdk", "<IsTestProject>true</IsTestProject>")
 SKIP_PATTERN = re.compile(
@@ -215,10 +217,21 @@ def check_vacuous_assertions(root: Path) -> list[str]:
     return errors
 
 
+def check_fragments(manifest_path: Path, manifest: dict) -> list[str]:
+    """Per-PR total fragments (scripts/manifest_counts.py) are well formed and leave a valid total."""
+    totals, errors = manifest_counts.effective_totals(manifest_path, manifest)
+    for item in manifest["projects"]:
+        total, skipped = totals.get(item["path"]), item.get("expectedSkipped")
+        if isinstance(total, int) and isinstance(skipped, int) and total <= skipped:
+            errors.append(f"fragments leave {item['path']} with total {total}, not above its {skipped} skips")
+    return errors
+
+
 def run_checks(root: Path, manifest_path: Path) -> list[str]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     return (
         check_manifest(root, manifest)
+        + check_fragments(manifest_path, manifest)
         + check_skips(root, manifest)
         + check_vacuous_assertions(root)
     )
@@ -241,9 +254,18 @@ def self_test(root: Path, manifest_path: Path) -> None:
         )
         fixture_manifest = fixture / "manifest.json"
         fixture_manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        fragments = manifest_counts.fragment_dir(fixture_manifest)
+        fragments.mkdir()
+        (fragments / "unknown-project.json").write_text(
+            json.dumps({"project": "tests/Nowhere/Nowhere.csproj", "totalDelta": 1, "note": "self-test"}),
+            encoding="utf-8",
+        )
+        (fragments / "notes.txt").write_text("not a fragment\n", encoding="utf-8")
         errors = run_checks(fixture, fixture_manifest)
         expected = (
             "omitted from manifest",
+            "project is not in the test manifest",
+            "only *.json fragments",
             "unapproved skipped tests",
             "always non-negative",
             "guaranteed non-null",
