@@ -260,11 +260,14 @@ def runtime_paths():
             binaries.add(path)
             if name == "dotnet":
                 trees.add(str(path.parent))
-    binaries.update(Path(sys.base_prefix).resolve().rglob("*.so"))
     python_library = Path(sys.base_prefix).resolve() / "Python"
     if python_library.exists():
         binaries.add(python_library)
     if supported():
+        # Extension modules feed only the library closure below. Without a
+        # sandbox there is no closure to compute, and a system Python's prefix
+        # is /usr, so the scan would walk the whole OS tree.
+        binaries.update(Path(sys.base_prefix).resolve().rglob("*.so"))
         pending = list(binaries)
         seen = set()
         while pending:
