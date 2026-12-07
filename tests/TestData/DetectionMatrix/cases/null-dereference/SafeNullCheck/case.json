@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/SafeNullCheck",
+  "class": "null-dereference",
+  "role": "control",
+  "origin": "subject",
+  "description": "Null check before use",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "SafeNullCheck"
+    }
+  },
+  "witness": null
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/SafeLoopWithinBounds",
+  "class": "index-out-of-bounds",
+  "role": "control",
+  "origin": "subject",
+  "description": "Loop bounded by array length",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "SafeLoopWithinBounds"
+    }
+  },
+  "witness": null
+}

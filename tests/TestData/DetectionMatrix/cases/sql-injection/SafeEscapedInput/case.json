@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/SafeEscapedInput",
+  "class": "sql-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Input properly escaped before concatenation",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "SafeEscapedInput"
+    }
+  },
+  "witness": null
+}

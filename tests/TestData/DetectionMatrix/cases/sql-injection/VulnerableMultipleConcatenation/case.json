@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/VulnerableMultipleConcatenation",
+  "class": "sql-injection",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Multiple concatenations with user input",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "VulnerableMultipleConcatenation"
+    }
+  },
+  "witness": null
+}

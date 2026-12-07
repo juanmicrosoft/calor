@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/SafeParameterizedQuery",
+  "class": "sql-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Parameterized query with placeholders",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "SafeParameterizedQuery"
+    }
+  },
+  "witness": null
+}

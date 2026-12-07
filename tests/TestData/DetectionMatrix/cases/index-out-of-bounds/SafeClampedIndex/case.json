@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/SafeClampedIndex",
+  "class": "index-out-of-bounds",
+  "role": "control",
+  "origin": "subject",
+  "description": "Index clamped to valid range",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "SafeClampedIndex"
+    }
+  },
+  "witness": null
+}

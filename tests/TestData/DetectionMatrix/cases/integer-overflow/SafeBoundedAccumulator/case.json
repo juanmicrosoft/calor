@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/SafeBoundedAccumulator",
+  "class": "integer-overflow",
+  "role": "control",
+  "origin": "subject",
+  "description": "Loop bound prevents overflow",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "SafeBoundedAccumulator"
+    }
+  },
+  "witness": null
+}

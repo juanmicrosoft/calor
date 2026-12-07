@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/VulnerableNegativeIndex",
+  "class": "index-out-of-bounds",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Index can be negative",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "VulnerableNegativeIndex"
+    }
+  },
+  "witness": null
+}

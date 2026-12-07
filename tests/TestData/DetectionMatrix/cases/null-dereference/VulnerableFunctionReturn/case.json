@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/VulnerableFunctionReturn",
+  "class": "null-dereference",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Function return may be null",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "VulnerableFunctionReturn"
+    }
+  },
+  "witness": null
+}

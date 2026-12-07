@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/SafeDivisionInLoopFromOne",
+  "class": "division-by-zero",
+  "role": "control",
+  "origin": "subject",
+  "description": "Loop starts from 1",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "SafeDivisionInLoopFromOne"
+    }
+  },
+  "witness": null
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/VulnerableLoopBeyondLength",
+  "class": "index-out-of-bounds",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Loop can exceed array bounds",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "VulnerableLoopBeyondLength"
+    }
+  },
+  "witness": null
+}

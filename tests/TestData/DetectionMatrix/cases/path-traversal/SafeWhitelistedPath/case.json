@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "path-traversal/SafeWhitelistedPath",
+  "class": "path-traversal",
+  "role": "control",
+  "origin": "subject",
+  "description": "Only whitelisted paths allowed",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
+      "function": "SafeWhitelistedPath"
+    }
+  },
+  "witness": null
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/VulnerableShellExec",
+  "class": "command-injection",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Direct shell execution with user input",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "VulnerableShellExec"
+    }
+  },
+  "witness": null
+}

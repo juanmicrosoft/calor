@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "path-traversal/VulnerableFileWrite",
+  "class": "path-traversal",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Writing to user-controlled path",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
+      "function": "VulnerableFileWrite"
+    }
+  },
+  "witness": null
+}

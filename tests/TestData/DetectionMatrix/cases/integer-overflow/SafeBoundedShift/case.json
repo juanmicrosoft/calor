@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/SafeBoundedShift",
+  "class": "integer-overflow",
+  "role": "control",
+  "origin": "subject",
+  "description": "Both the operand and shift amount are bounded",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "SafeBoundedShift"
+    }
+  },
+  "witness": null
+}

@@ -1,0 +1,808 @@
+{
+  "schema": "detection-matrix-calor-expectations/1",
+  "note": "Static outcomes of the two Calor conditions. An ordinary fixture: regenerate with \u0060dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\u0060 and review the diff.",
+  "cases": {
+    "command-injection/SafeArrayExec": {
+      "calor-default": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0410:error",
+          "Calor0411:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0410:error",
+          "Calor0411:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "command-injection/SafeEscapedCommand": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0982:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "command-injection/SafeWhitelistedCommand": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "command-injection/VulnerablePopen": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0982:warning"
+        ],
+        "otherAtSite": [
+          "Calor0902:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "command-injection/VulnerableShellExec": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0982:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "command-injection/VulnerableSystemCall": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0982:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/SafeDivisionByLiteral": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/SafeDivisionInLoopFromOne": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/SafeDivisionWithContract": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/SafeDivisionWithGuard": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/VulnerableDivision": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0920:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/VulnerableDivisionAfterDecrement": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0920:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/VulnerableDivisionInLoop": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0920:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/VulnerableModulo": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0920:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/SafeBoundsCheck": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/SafeClampedIndex": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/SafeLoopWithinBounds": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/SafeWithPrecondition": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/VulnerableArrayAccess": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/VulnerableLoopBeyondLength": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/VulnerableNegativeIndex": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "index-out-of-bounds/VulnerableOffByOne": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/SafeBoundedAccumulator": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/SafeBoundedShift": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0923:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/SafeCheckedAddition": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0419:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0419:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/SafeSmallValues": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0923:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/VulnerableAccumulator": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0923:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/VulnerableAddition": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0923:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/VulnerableLeftShift": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0923:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "integer-overflow/VulnerableMultiplication": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0923:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/RequiredNullableValue": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/SafeCoalesce": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/SafeNullCheck": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0900:error"
+        ],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/SafeNullableCheck": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0900:error"
+        ],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/SafeOrDefault": {
+      "calor-default": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0410:error",
+          "Calor0411:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0410:error",
+          "Calor0411:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/VulnerableChainedAccess": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0922:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/VulnerableFunctionReturn": {
+      "calor-default": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0410:error",
+          "Calor0411:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "invalid",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0410:error",
+          "Calor0411:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "null-dereference/VulnerableNullDeref": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0922:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "path-traversal/SafeConstantPath": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "path-traversal/SafeSanitizedPath": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0983:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "path-traversal/SafeWhitelistedPath": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "path-traversal/VulnerableFileRead": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0983:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "path-traversal/VulnerableFileWrite": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0983:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "path-traversal/VulnerablePathJoin": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0983:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "sql-injection/SafeConstantQuery": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "sql-injection/SafeEscapedInput": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0981:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "sql-injection/SafeParameterizedQuery": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "sql-injection/VulnerableIndirectTaint": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0981:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "sql-injection/VulnerableMultipleConcatenation": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0981:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "sql-injection/VulnerableQuery": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0981:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    }
+  }
+}

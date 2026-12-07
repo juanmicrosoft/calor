@@ -1,0 +1,125 @@
+using System.Text.Json.Nodes;
+
+namespace Calor.Evaluation.DetectionMatrix;
+
+/// <summary>A defect class: its arm-neutral property and the Calor diagnostics that count as a detection.</summary>
+public sealed record DetectionClass(
+    string Id,
+    bool SpecBearing,
+    string Property,
+    IReadOnlySet<string> CalorBuildCodes,
+    IReadOnlySet<string> CalorProofCodes);
+
+/// <summary>
+/// One program with a declared role. <see cref="CalorPath"/> is repository-relative and
+/// <see cref="CalorFunction"/> names one module-level function in it. The role is the author's
+/// declaration until a witness exists (docs/plans/detection-matrix-design.md, section 3).
+/// </summary>
+public sealed record DetectionCase(
+    string Id,
+    string Class,
+    string Role,
+    string Origin,
+    string Description,
+    string CalorPath,
+    string CalorFunction,
+    bool HasWitness)
+{
+    public const string Defect = "defect";
+    public const string Control = "control";
+}
+
+/// <summary>Reads <c>tests/TestData/DetectionMatrix</c>. Unknown or missing fields are errors, not defaults.</summary>
+public static class DetectionCases
+{
+    public const string RelativeRoot = "tests/TestData/DetectionMatrix";
+    private const string ClassSchema = "detection-matrix-classes/1";
+    private const string CaseSchema = "detection-matrix-case/1";
+    private static readonly string[] Origins = ["subject", "seeded-pair", "mutant", "external"];
+
+    public static IReadOnlyDictionary<string, DetectionClass> LoadClasses(string repoRoot)
+    {
+        var path = Path.Combine(repoRoot, RelativeRoot, "classes.json");
+        var root = Parse(path);
+        Require(root, path, "schema", "note", "classes");
+        Expect(Text(root, "schema", path) == ClassSchema, path, $"schema must be {ClassSchema}");
+        var classes = new Dictionary<string, DetectionClass>(StringComparer.Ordinal);
+        foreach (var node in root["classes"]!.AsArray())
+        {
+            var entry = node!.AsObject();
+            Require(entry, path, "id", "specBearing", "property", "calorBuildCodes", "calorProofCodes");
+            var detectionClass = new DetectionClass(
+                Text(entry, "id", path),
+                entry["specBearing"]!.GetValue<bool>(),
+                Text(entry, "property", path),
+                Codes(entry, "calorBuildCodes"),
+                Codes(entry, "calorProofCodes"));
+            Expect(classes.TryAdd(detectionClass.Id, detectionClass), path, $"duplicate class {detectionClass.Id}");
+            Expect(!detectionClass.CalorBuildCodes.Overlaps(detectionClass.CalorProofCodes), path,
+                $"{detectionClass.Id}: a code is both a build and a proof code");
+        }
+        return classes;
+    }
+
+    public static IReadOnlyList<DetectionCase> LoadCases(string repoRoot, IReadOnlyDictionary<string, DetectionClass> classes)
+    {
+        var casesRoot = Path.Combine(repoRoot, RelativeRoot, "cases");
+        var cases = new List<DetectionCase>();
+        foreach (var path in Directory.EnumerateFiles(casesRoot, "case.json", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
+        {
+            var root = Parse(path);
+            Require(root, path, "schema", "id", "class", "role", "origin", "description", "sources", "witness");
+            Expect(Text(root, "schema", path) == CaseSchema, path, $"schema must be {CaseSchema}");
+            var sources = root["sources"]!.AsObject();
+            Require(sources, path, "calor");
+            var calor = sources["calor"]!.AsObject();
+            Require(calor, path, "path", "function");
+            var detectionCase = new DetectionCase(
+                Text(root, "id", path),
+                Text(root, "class", path),
+                Text(root, "role", path),
+                Text(root, "origin", path),
+                Text(root, "description", path),
+                Text(calor, "path", path),
+                Text(calor, "function", path),
+                root["witness"] is not null);
+
+            Expect(classes.ContainsKey(detectionCase.Class), path, $"unknown class {detectionCase.Class}");
+            Expect(detectionCase.Role is DetectionCase.Defect or DetectionCase.Control, path, "role must be defect or control");
+            Expect(Origins.Contains(detectionCase.Origin), path, $"unknown origin {detectionCase.Origin}");
+            // The id is the case's directory under cases/, so a moved or copied case cannot keep a stale id.
+            var directoryId = Path.GetRelativePath(casesRoot, Path.GetDirectoryName(path)!).Replace('\\', '/');
+            Expect(detectionCase.Id == directoryId, path, $"id must equal its directory, {directoryId}");
+            Expect(File.Exists(Path.Combine(repoRoot, detectionCase.CalorPath)), path, $"missing source {detectionCase.CalorPath}");
+            cases.Add(detectionCase);
+        }
+        return cases;
+    }
+
+    private static JsonObject Parse(string path) =>
+        JsonNode.Parse(File.ReadAllText(path))?.AsObject() ?? throw new InvalidDataException($"{path}: not a JSON object");
+
+    private static string Text(JsonObject node, string name, string path)
+    {
+        var value = node[name]?.GetValue<string>();
+        Expect(!string.IsNullOrWhiteSpace(value), path, $"{name} must be a non-empty string");
+        return value!;
+    }
+
+    private static IReadOnlySet<string> Codes(JsonObject node, string name) =>
+        node[name]!.AsArray().Select(code => code!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+
+    private static void Require(JsonObject node, string path, params string[] names)
+    {
+        var actual = node.Select(property => property.Key).Order(StringComparer.Ordinal).ToArray();
+        Expect(actual.SequenceEqual(names.Order(StringComparer.Ordinal)), path,
+            $"fields must be exactly [{string.Join(", ", names)}], found [{string.Join(", ", actual)}]");
+    }
+
+    private static void Expect(bool condition, string path, string message)
+    {
+        if (!condition)
+            throw new InvalidDataException($"{path}: {message}");
+    }
+}

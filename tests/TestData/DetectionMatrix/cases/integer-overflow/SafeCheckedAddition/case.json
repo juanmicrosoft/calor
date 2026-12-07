@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/SafeCheckedAddition",
+  "class": "integer-overflow",
+  "role": "control",
+  "origin": "subject",
+  "description": "Addition with overflow check",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "SafeCheckedAddition"
+    }
+  },
+  "witness": null
+}

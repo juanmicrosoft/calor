@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/VulnerableNullDeref",
+  "class": "null-dereference",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Potential null dereference without check",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "VulnerableNullDeref"
+    }
+  },
+  "witness": null
+}

@@ -598,6 +598,9 @@ public static class Program
         foreach (var command in Equivalence.PairResultsCommand.Create())
             rootCommand.Subcommands.Add(command);
 
+        // Detection matrix, Calor conditions (docs/plans/detection-matrix-design.md)
+        rootCommand.Subcommands.Add(DetectionMatrix.DetectionMatrixCommand.Create());
+
         // Default: run benchmarks if no command specified
         rootCommand.SetAction(async (parseResult, cancellationToken) =>
         {

@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/VulnerablePopen",
+  "class": "command-injection",
+  "role": "defect",
+  "origin": "subject",
+  "description": "User input passed to popen",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "VulnerablePopen"
+    }
+  },
+  "witness": null
+}

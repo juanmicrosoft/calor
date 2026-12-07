@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/SafeSmallValues",
+  "class": "integer-overflow",
+  "role": "control",
+  "origin": "subject",
+  "description": "Values known to be small",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "SafeSmallValues"
+    }
+  },
+  "witness": null
+}

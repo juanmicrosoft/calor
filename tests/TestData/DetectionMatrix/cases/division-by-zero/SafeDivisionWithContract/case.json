@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/SafeDivisionWithContract",
+  "class": "division-by-zero",
+  "role": "control",
+  "origin": "subject",
+  "description": "Precondition guarantees non-zero",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "SafeDivisionWithContract"
+    }
+  },
+  "witness": null
+}

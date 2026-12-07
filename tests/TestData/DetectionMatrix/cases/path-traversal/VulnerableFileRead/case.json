@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "path-traversal/VulnerableFileRead",
+  "class": "path-traversal",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Direct file read with user-provided path",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
+      "function": "VulnerableFileRead"
+    }
+  },
+  "witness": null
+}

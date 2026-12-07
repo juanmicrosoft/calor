@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/VulnerableOffByOne",
+  "class": "index-out-of-bounds",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Classic off-by-one error",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "VulnerableOffByOne"
+    }
+  },
+  "witness": null
+}

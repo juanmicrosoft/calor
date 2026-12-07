@@ -1,0 +1,55 @@
+{
+  "schema": "detection-matrix-classes/1",
+  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class for spec-free classes. calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class.",
+  "classes": [
+    {
+      "id": "null-dereference",
+      "specBearing": false,
+      "property": "No execution dereferences a null reference.",
+      "calorBuildCodes": ["Calor0272", "Calor0273", "Calor0274", "Calor0922"],
+      "calorProofCodes": []
+    },
+    {
+      "id": "division-by-zero",
+      "specBearing": false,
+      "property": "No execution divides, or takes a remainder, by zero.",
+      "calorBuildCodes": ["Calor0920"],
+      "calorProofCodes": []
+    },
+    {
+      "id": "index-out-of-bounds",
+      "specBearing": false,
+      "property": "No execution reads or writes an array element outside the array's bounds.",
+      "calorBuildCodes": ["Calor0921"],
+      "calorProofCodes": []
+    },
+    {
+      "id": "integer-overflow",
+      "specBearing": false,
+      "property": "No arithmetic result silently wraps around the range of its integer type.",
+      "calorBuildCodes": ["Calor0923"],
+      "calorProofCodes": []
+    },
+    {
+      "id": "sql-injection",
+      "specBearing": false,
+      "property": "No externally supplied string becomes part of executed SQL text unless it is bound as a parameter or escaped for a SQL literal.",
+      "calorBuildCodes": ["Calor0981"],
+      "calorProofCodes": []
+    },
+    {
+      "id": "command-injection",
+      "specBearing": false,
+      "property": "No externally supplied string becomes part of a shell command line unless it is passed as a separate argument or escaped for the shell.",
+      "calorBuildCodes": ["Calor0982"],
+      "calorProofCodes": []
+    },
+    {
+      "id": "path-traversal",
+      "specBearing": false,
+      "property": "No externally supplied string selects a file outside the intended directory.",
+      "calorBuildCodes": ["Calor0983"],
+      "calorProofCodes": []
+    }
+  ]
+}

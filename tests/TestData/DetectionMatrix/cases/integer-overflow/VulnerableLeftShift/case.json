@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/VulnerableLeftShift",
+  "class": "integer-overflow",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Left shift may overflow",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "VulnerableLeftShift"
+    }
+  },
+  "witness": null
+}

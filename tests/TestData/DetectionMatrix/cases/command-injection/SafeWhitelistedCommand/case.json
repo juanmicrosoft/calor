@@ -1,0 +1,15 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/SafeWhitelistedCommand",
+  "class": "command-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Only whitelisted commands executed",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "SafeWhitelistedCommand"
+    }
+  },
+  "witness": null
+}
