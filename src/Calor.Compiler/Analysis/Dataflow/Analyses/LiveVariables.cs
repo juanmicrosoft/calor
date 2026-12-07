@@ -160,6 +160,10 @@ public sealed class LiveVariablesAnalysis
             VariableSymbol variable,
             bool isDead)
         {
+            // A write to a field or property can be read after the function returns.
+            if (!BoundNodeHelpers.IsFunctionLocalStorage(variable))
+                return;
+
             if (candidates.TryGetValue(statement, out var existing))
             {
                 candidates[statement] = (

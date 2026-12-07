@@ -96,6 +96,18 @@ public static class BoundNodeHelpers
     public static VariableSymbol GetStorage(VariableSymbol variable) => variable.StorageIdentity;
 
     /// <summary>
+    /// Whether a variable's storage belongs to one call of the function that names it:
+    /// a parameter or a local. A field or property does not. It holds a value before
+    /// the function starts, and a write to it can be read after the function returns,
+    /// so "used before initialization" and "dead store" do not apply to it.
+    /// </summary>
+    public static bool IsFunctionLocalStorage(VariableSymbol variable)
+    {
+        var storage = GetStorage(variable);
+        return !storage.IsField && !storage.IsProperty;
+    }
+
+    /// <summary>
     /// Gets all variable references (uses) in an expression, as storage symbols.
     /// </summary>
     public static IEnumerable<VariableSymbol> GetUsedVariables(BoundExpression? expression)
