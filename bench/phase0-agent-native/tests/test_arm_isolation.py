@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -426,6 +427,15 @@ class PathScrubTests(unittest.TestCase):
 
 
 class SdkSelectionTests(unittest.TestCase):
+    def test_unsandboxed_runtime_paths_do_not_scan_the_python_prefix(self):
+        # A system Python's prefix is /usr, and this scan ran ahead of the SDK
+        # refusal tested below, inside that test's deadline.
+        with patch.object(isolation, "supported", return_value=False), \
+                patch.object(Path, "rglob", side_effect=AssertionError("prefix scan")):
+            trees, files = isolation.runtime_paths.__wrapped__()
+        self.assertIn(str(Path(sys.base_prefix).resolve()), trees)
+        self.assertIn(str(Path(sys.executable).resolve()), files)
+
     @unittest.skipUnless(shutil.which("dotnet"), "requires two installed SDK versions")
     def test_workspace_and_canary_refuse_a_different_installed_sdk_before_agent(self):
         scoring = subprocess.check_output(["dotnet", "--version"], cwd=REPO, text=True).strip()
