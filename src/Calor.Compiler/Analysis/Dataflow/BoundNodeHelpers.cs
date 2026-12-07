@@ -85,7 +85,18 @@ public static class BoundNodeHelpers
     }
 
     /// <summary>
-    /// Gets all variable references (uses) in an expression.
+    /// Resolves a variable symbol to the storage it reads or writes.
+    ///
+    /// <para>The binder gives a flow-narrowed read its own symbol: after a successful
+    /// null test, <c>x</c> is read through a copy of <c>x</c> whose type is non-null and
+    /// whose <see cref="Symbol.Id"/> differs from the declaration's. Nothing ever
+    /// defines that copy. Dataflow facts (initialized, live, reaching definition)
+    /// belong to the storage, so every helper below reports the storage symbol.</para>
+    /// </summary>
+    public static VariableSymbol GetStorage(VariableSymbol variable) => variable.StorageIdentity;
+
+    /// <summary>
+    /// Gets all variable references (uses) in an expression, as storage symbols.
     /// </summary>
     public static IEnumerable<VariableSymbol> GetUsedVariables(BoundExpression? expression)
     {
@@ -105,14 +116,14 @@ public static class BoundNodeHelpers
         if (node is BoundVariableExpression variable)
         {
             if (!locallyBound.Contains(variable.Variable))
-                yield return variable.Variable;
+                yield return GetStorage(variable.Variable);
             yield break;
         }
 
         if (node is BoundCallExpression { ReceiverSymbol: not null } call
             && !locallyBound.Contains(call.ReceiverSymbol))
         {
-            yield return call.ReceiverSymbol;
+            yield return GetStorage(call.ReceiverSymbol);
         }
 
         var nestedLocals = locallyBound;
@@ -167,11 +178,11 @@ public static class BoundNodeHelpers
     }
 
     /// <summary>
-    /// Gets the variable being defined (if any) in a statement.
+    /// Gets the variable being defined (if any) in a statement, as a storage symbol.
     /// </summary>
     public static VariableSymbol? GetDefinedVariable(BoundStatement statement)
     {
-        return statement switch
+        var defined = statement switch
         {
             BoundBindStatement bind => bind.Variable,
             BoundAssignmentStatement assign when assign.Target is BoundVariableExpression varExpr => varExpr.Variable,
@@ -184,10 +195,11 @@ public static class BoundNodeHelpers
             BoundUsingStatement usingStmt => usingStmt.Resource,
             _ => null
         };
+        return defined == null ? null : GetStorage(defined);
     }
 
     public static VariableSymbol? GetDefinedVariable(SyntheticOperation operation) =>
-        operation.DefinedVariable;
+        operation.DefinedVariable == null ? null : GetStorage(operation.DefinedVariable);
 
     /// <summary>
     /// Gets all variables used in a statement (excluding the defined variable).
@@ -198,7 +210,7 @@ public static class BoundNodeHelpers
         if (statement is BoundCallStatement { ReceiverSymbol: not null } call
             && seen.Add(call.ReceiverSymbol))
         {
-            yield return call.ReceiverSymbol;
+            yield return GetStorage(call.ReceiverSymbol);
         }
 
         if (statement is BoundAssignmentStatement
@@ -228,10 +240,10 @@ public static class BoundNodeHelpers
     {
         var seen = new HashSet<VariableSymbol>(VariableSymbolIdentityComparer.Instance);
         if (operation.ReadsDefinedVariable
-            && operation.DefinedVariable != null
-            && seen.Add(operation.DefinedVariable))
+            && GetDefinedVariable(operation) is { } defined
+            && seen.Add(defined))
         {
-            yield return operation.DefinedVariable;
+            yield return defined;
         }
 
         foreach (var variable in GetUsedVariables(operation.Expression))
@@ -250,8 +262,16 @@ public static class BoundNodeHelpers
         return defined != null && SameSymbol(defined, variable);
     }
 
+    /// <summary>
+    /// Whether two symbols denote the same declaration. Variables compare by storage,
+    /// so a flow-narrowed copy is the same symbol as the variable it narrows.
+    /// </summary>
     public static bool SameSymbol(Symbol left, Symbol right)
     {
+        if (left is VariableSymbol leftVariable)
+            left = GetStorage(leftVariable);
+        if (right is VariableSymbol rightVariable)
+            right = GetStorage(rightVariable);
         if (!left.Id.IsNone && !right.Id.IsNone)
             return left.Id == right.Id;
         return ReferenceEquals(left, right);
@@ -304,10 +324,13 @@ public static class BoundNodeHelpers
         public bool Equals(VariableSymbol? x, VariableSymbol? y) =>
             x != null && y != null && SameSymbol(x, y);
 
-        public int GetHashCode(VariableSymbol obj) =>
-            obj.Id.IsNone
-                ? RuntimeHelpers.GetHashCode(obj)
-                : obj.Id.GetHashCode();
+        public int GetHashCode(VariableSymbol obj)
+        {
+            var storage = GetStorage(obj);
+            return storage.Id.IsNone
+                ? RuntimeHelpers.GetHashCode(storage)
+                : storage.Id.GetHashCode();
+        }
     }
 
     /// <summary>
