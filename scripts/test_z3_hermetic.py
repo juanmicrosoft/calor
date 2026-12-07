@@ -32,6 +32,8 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
+import manifest_counts
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = REPO_ROOT / "eng/z3-consumers.json"
@@ -260,7 +262,8 @@ class Z3HermeticTests(unittest.TestCase):
 
         performance = next(p for p in manifest["projects"] if "Calor.Performance.Tests" in p["path"])
         baseline = json.loads((REPO_ROOT / "eng/performance-baselines.json").read_text(encoding="utf-8"))
-        self.assertEqual(performance["expectedTotal"], baseline["expectedTestCount"])
+        expected = manifest_counts.expected_total(REPO_ROOT / "eng/test-manifest.json", performance["path"], manifest)
+        self.assertEqual(expected, baseline["expectedTestCount"])
 
     def test_workflows_seed_z3_only_through_the_owned_action(self) -> None:
         action = (REPO_ROOT / self.registry["bootstrap"]["action"]).read_text(encoding="utf-8")
@@ -465,7 +468,7 @@ def main() -> int:
         min_passed = args.min_passed
         if args.project:
             manifest = json.loads((REPO_ROOT / "eng/test-manifest.json").read_text(encoding="utf-8"))
-            total = next(p["expectedTotal"] for p in manifest["projects"] if p["path"] == args.project)
+            total = manifest_counts.expected_total(REPO_ROOT / "eng/test-manifest.json", args.project, manifest)
             min_passed = total - len(divergences(args.rid or "", args.project))
         if args.exact is not None:
             min_passed = args.exact
