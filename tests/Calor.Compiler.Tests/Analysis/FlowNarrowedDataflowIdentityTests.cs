@@ -85,7 +85,7 @@ public sealed class FlowNarrowedDataflowIdentityTests
     }
 
     [Fact]
-    public void NullGuardedLocalAssignedOnEveryPath_IsNotReportedUninitialized()
+    public void NullGuardedLocalAssignedOnEveryPath_IsNeitherUninitializedNorADeadStore()
     {
         var diagnostics = Analyze("""
             module Guarded Guarded
@@ -102,11 +102,7 @@ public sealed class FlowNarrowedDataflowIdentityTests
 
             """ + Types);
 
-        // Not AssertNoDataflowFindings: a declaration without an initializer that every
-        // path then assigns draws a Calor0902 warning with or without a null test.
-        Assert.DoesNotContain(diagnostics, diagnostic =>
-            diagnostic.Code == DiagnosticCode.UninitializedVariable);
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        AssertNoDataflowFindings(diagnostics);
     }
 
     [Fact]
