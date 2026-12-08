@@ -698,7 +698,7 @@ Answered by the maintainer in session on 2026-12-08, after the review and the pr
 |---|---|---|---|
 | 0. Prepare | Now. Needs no authorisation | Nothing. The pitch, the profile and the disclosures below are drafted; nothing is sent | — |
 | 1. Conversation | The merge date of the authorise entry | To look at whether one kernel in their repository fits. No adoption and no trial | A calendar date the maintainer supplies, no later than the planned 0.33 close, where #1833 reads the contact log |
-| 2. Trial | Gate v0 on `main` (a 0.34 exit criterion) and the first-run page of §12.5 | To run the gate on one kernel in a branch of their own repository. This is not the pilot, records no consent, and produces no evidence | A calendar date in a second dated entry |
+| 2. Trial | Gate v0 on `main` (a 0.34 exit criterion) and the first-run page of §12.5 | To run the gate on one kernel in a branch of their own repository. This is not the pilot, records no consent, and produces no evidence. If the `trustRoots: locked` clause has slipped to 0.35 (§12.3), a trial on 0.34 exercises change-only gating, its record reads `unlocked`, and no effect-containment claim is made | A calendar date in a second dated entry |
 | 3. Consent | Whenever a candidate agrees in writing | The complete consent entry of #1833, unchanged | — |
 
 **Why the stages fit the existing rules.** Stage 1 is likely to end at "interested", which #1833 reads as outcome F. The fallback then applies, and its 0.34 cut frees the capacity Gate v0 claims. An adopter of new kernels does not need the conversion coverage that cut removes. Consent arrives later as a dated entry in the #1833 record, and 0.36 is entered at the next milestone close. No entry criterion changes.
@@ -774,7 +774,7 @@ An approval record does not clear a lock finding. Only a policy change does, and
 
 **In the evidence record.** The gate's JSON carries one field, `trustRoots`, with the value `locked`, `unlocked` (no clause in force) or `violated`, and the reason codes. The #1853 header copies it in 0.35, and #1703 stores it unchanged. The effect-containment claim of §5.6 may be cited only from a record that reads `locked`.
 
-**Limits, to be stated with it.** The lock is not immutable. Whoever can write the policy or the CI configuration can remove it, so both need the host's protection (§5.4). The `extern` rule is a deny rule on a form. It does not rest on the reading that an `extern` row is self-attested, which is still unprobed (#1731). The clause is opt-in, so it is not breaking under #1800. It is not a runtime tier or a sandbox.
+**Limits, to be stated with it.** The lock is not immutable. Whoever can write the policy or the CI configuration can remove it, so both need the host's protection (§5.4). The `extern` rule is a deny rule on a form. It does not rest on how the effect pass treats `extern`. That reading was unprobed when the clause was written and was probed later the same day (§12.8): a caller is not charged an `extern` callee's declared row. The clause is opt-in, so it is not breaking under #1800. It is not a runtime tier or a sandbox.
 
 | Option | Meaning | Cost |
 |---|---|---|
@@ -812,12 +812,12 @@ The recommendation was to prioritise callee contracts (VC-5), collection and str
 
 **Proposed, and filed as #1973 after the selection below.** One new issue in 0.35, off the exit chain, with four parts.
 
-1. A fixture: an ordinary C# solution with one Calor kernel project, kept under test.
+1. A fixture: an ordinary C# solution with one Calor kernel project, kept under test. The kernel is converted from an existing C# class of that solution, and the original is kept as the `before` revision (§12.8).
 2. A page that takes a reader from that solution to a first gate verdict: add the kernel, write one contract and one effect row, make a change that widens the row, see the gate fail. The page follows step T0 of §9 and does not use "verified" in its title or text. It states the time from a clean clone to the first verdict as the CI job measures it. It makes no "five-minute" claim that the job does not support.
 3. A workflow file, shown in the documentation, that runs the gate with the base revision's policy and uploads the evidence record. It is a sample, not a published action; publishing one is a release step for the maintainer.
-4. Help: `calor --help` stops listing the commands whose audience is this repository's own CI and evaluation harness. Candidates: `benchmark`, `evaluation`, `self-test`, `self-check`, `coverage`, `feature-check`. They stay runnable, and a test pins the listing. This part follows #1642, which rewrites every command definition for the stable System.CommandLine.
+4. Help: `calor --help` stops listing the commands whose audience is this repository's own CI and evaluation harness. Candidates: `benchmark`, `evaluation`, `self-test`, `self-check`, `coverage`, `feature-check`. They stay runnable, and a test pins the listing. The remaining commands are shown in two groups, *Core workflow* (the commands the page uses) and *Inspection and advanced*; grouping is the first piece to drop (§12.8).
 
-It depends on the 0.34 half of #1702, on #1853 and #1868 for the summary it shows, and on #1642. Stage 2 of §12.2 waits for parts 1 to 3.
+It depends on the 0.34 half of #1702, and on #1853 and #1868 for the summary it shows. The first version of this section made part 4 wait for #1642; that was wrong, because `System.CommandLine` is already at stable 2.0.15 on `main` (`799b9a021`). Stage 2 of §12.2 waits for parts 1 to 3.
 
 | Option | Meaning | Cost |
 |---|---|---|
@@ -855,11 +855,35 @@ Applied after the maintainer's answer in session ("Yes, all four"), once #1972 w
 | #1703 | S9 | One sentence in the 2026-12-08 Work bullet: the record stores `trustRoots` unchanged, and a containment claim is shown to a reviewer only when it reads `locked` |
 | #1966 | S11 | One sentence in the close-out bullet: the by-cause table, its second column on the corpus inventory, its use as an input to D5, and that it may slip with the kill table |
 | #1705 | S10 | One sentence in Dependencies: the first-run path (#1973) is reused and not rewritten for the pilot |
-| #1973, filed | S10 | "[0.35] A first-run path for an existing C# repository: fixture, page, workflow sample and focused help". Milestone 0.35, off the exit chain, with the four parts, the dependencies and the displacement of §12.5 |
+| #1973, filed | S10 | "[0.35] A first-run path for an existing C# repository: fixture, page, workflow sample and focused help". Milestone 0.35, off the exit chain, with the four parts, the dependencies and the displacement of §12.5. Edited later the same day for the second round (§12.8) |
 
 **Not applied, and why.** #1833 and #1857 get a comment quoting the authorise entry only after the maintainer merges one in the outreach record (S7); none exists yet. #1777 is closed and is not edited. #1784, #1731 and #1793 need nothing: their 2026-12-08 text already carries the rows, and §12.6 only reads them.
 
 **Scope these edits add.** #1702's 0.34 half gains the lock clause, and #1973 is new work. Neither was sized against its milestone's capacity. Both carry a slip branch that does not hold a release.
+
+### 12.8 Second round, 2026-12-08: three follow-up edits and one probe
+
+The outside reviewer accepted S7, S9, S11 and the 0.32 table, and proposed three text edits. Each was checked before it was applied. The agent applied them on default; the maintainer may strike any of them.
+
+| Proposal | Applied as | What the check changed |
+|---|---|---|
+| Group the visible commands of `calor --help` into a core workflow and the rest | #1973 part 4, as the first piece to drop | The proposal fixed the core list as `init`, `verify`, `convert`/`migrate`, `mcp`. Membership is instead taken from the page: `verify` alone is not the workflow, since the root command compiles, `check` builds, tests and verifies, and the gate arrives with #1702. Grouping needs a custom help layout, so it is not free; the fallback is core commands listed first |
+| Make the fixture kernel a class migrated from the fixture's own C# | #1973 part 1 | Called "zero new scope"; it is not. It adds a `before` revision and ties the fixture to converter output. The class must convert with an empty `losses` list, because preserved C# is a `trustRoots` finding. The converter writes no contracts, so the contract is written by hand after conversion and the page says so. A "not in scope" line bars any claim about migrating an application |
+| State what a stage 2 trial can claim if the lock slips | The stage 2 row of §12.2, and the draft entry in #1974 | None. The sentence is correct as proposed |
+
+One correction of this record's own text was found on the way: §12.5 and #1973 made the help work wait for #1642, but `System.CommandLine` is already at 2.0.15 on `main`. Both are fixed.
+
+**The `extern` probe.** The reviewer asked that the `extern` probe stay on the 0.32 checklist. It was on no checklist: #1731 names `extern` as "a reading of the code that has not been probed". The probe was run instead. Debug build of `main` at `4fa3cbfb0` (0.31.0), `calor -i <file> -o <out> --no-cache`, isolated home directory. Each probe is one class with two public static methods; `Run` has a pure row (`!`) and returns the result of calling the other.
+
+| Probe | The callee | Result |
+|---|---|---|
+| a | `extern`, declared pure (`!`) | Compiles. Expected: an `extern` row cannot be checked against a body |
+| b | `extern`, declared `! fs:w` | **Compiles**, with default flags and with `--strict-effects`. The pure caller is not charged `fs:w` |
+| c | `extern`, no row | Calor0124: the boundary requires an explicit row |
+| d (control) | An ordinary method declared `! fs:w` whose body calls `System.IO.File.WriteAllText` | Calor0410: `Run` uses effect `fs:w` but does not declare it |
+| e | As b, called without the class qualifier | Compiles |
+
+So the defect is larger than "self-attested". The declared row of an `extern` method is required and then ignored at its call sites. #1731 admits `extern` to its sixth group "until a probe shows an accepted unsound program"; probe b is one. Posting this result on #1731, and what follows from it, is the maintainer's call and is not done here. Not probed: instance `extern` methods, `extern` constructors and operators, and other declaration-only members (abstract and interface methods).
 
 ---
 
