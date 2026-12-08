@@ -1,6 +1,6 @@
 {
   "schema": "detection-matrix-classes/1",
-  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class for spec-free classes. oracle names the run-time check that decides, from one execution, whether the property was violated (WitnessRunner). calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class.",
+  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class for spec-free classes. oracle names the run-time check that decides, from one execution, whether the property was violated (WitnessRunner). calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class. csharpBuildCodes are the only C# compiler and analyzer diagnostics that count; the list was fixed from the rule titles of the pinned analyzers (csharp-conditions.json) before any twin was analysed.",
   "classes": [
     {
       "id": "null-dereference",
@@ -8,7 +8,8 @@
       "property": "No execution dereferences a null reference.",
       "oracle": "throws:System.NullReferenceException",
       "calorBuildCodes": ["Calor0272", "Calor0273", "Calor0274", "Calor0922"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CS8600", "CS8601", "CS8602", "CS8603", "CS8604", "CS8625", "CA1062", "S2259", "S3900"]
     },
     {
       "id": "division-by-zero",
@@ -16,7 +17,8 @@
       "property": "No execution divides, or takes a remainder, by zero.",
       "oracle": "throws:System.DivideByZeroException",
       "calorBuildCodes": ["Calor0920"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CS0020"]
     },
     {
       "id": "index-out-of-bounds",
@@ -24,7 +26,8 @@
       "property": "No execution reads or writes an array element outside the array's bounds.",
       "oracle": "throws:System.IndexOutOfRangeException",
       "calorBuildCodes": ["Calor0921"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CS0251", "S4158"]
     },
     {
       "id": "integer-overflow",
@@ -32,7 +35,8 @@
       "property": "No arithmetic result silently wraps around the range of its integer type.",
       "oracle": "inexact-integer",
       "calorBuildCodes": ["Calor0923"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CS0220", "S2183", "S3949"]
     },
     {
       "id": "sql-injection",
@@ -40,7 +44,8 @@
       "property": "No externally supplied string becomes part of executed SQL text unless it is bound as a parameter or escaped for a SQL literal.",
       "oracle": "sql-shape",
       "calorBuildCodes": ["Calor0981"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CA2100", "CA3001", "S2077", "SCS0002"]
     },
     {
       "id": "command-injection",
@@ -48,7 +53,8 @@
       "property": "No externally supplied string becomes part of a shell command line unless it is passed as a separate argument or escaped for the shell.",
       "oracle": "shell-marker",
       "calorBuildCodes": ["Calor0982"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CA3006", "SCS0001"]
     },
     {
       "id": "path-traversal",
@@ -56,7 +62,8 @@
       "property": "No externally supplied string selects a file outside the intended directory.",
       "oracle": "outside-file",
       "calorBuildCodes": ["Calor0983"],
-      "calorProofCodes": []
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CA3003", "SCS0018"]
     }
   ]
 }

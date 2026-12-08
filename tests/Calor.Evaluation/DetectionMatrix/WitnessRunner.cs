@@ -13,7 +13,9 @@ namespace Calor.Evaluation.DetectionMatrix;
 /// What a case's witness inputs showed on one language's runnable build.
 /// <see cref="Verdict"/> is <c>violation</c> when any input violated the class property;
 /// otherwise <c>guarded</c> when a run-time check stopped an input that would have violated it;
-/// otherwise <c>holds</c>. It is <c>not-run</c> when there was nothing to run.
+/// otherwise <c>false-stop</c> when a check stopped an input that would not have; otherwise
+/// <c>holds</c>. It is <c>not-run</c> when there was nothing to run. <see cref="Readings"/> is
+/// the same reading per input, in the order of the case's inputs.
 /// </summary>
 public sealed record WitnessResult(
     string CaseId,
@@ -21,7 +23,8 @@ public sealed record WitnessResult(
     string Language,
     string Build,
     string Verdict,
-    IReadOnlyList<string> Observed);
+    IReadOnlyList<string> Observed,
+    IReadOnlyList<string> Readings);
 
 /// <summary>
 /// A case is admitted when its witness behaves as its role declares in both languages: a defect
@@ -33,8 +36,8 @@ public sealed record Admission(string CaseId, string Class, string Role, bool Ad
 /// Runs each case's witness inputs on both languages (docs/plans/detection-matrix-design.md,
 /// section 3). This is the ground truth of a case's role and belongs to neither toolchain: the
 /// class's oracle decides, from one execution, whether the class property was violated. It
-/// does not decide the <c>run</c> or <c>silent</c> outcome of a condition; that needs the C#
-/// conditions of step 3.
+/// does not decide the <c>run</c> or <c>silent</c> outcome of a condition;
+/// <see cref="MatrixBuilder"/> does, from the witness on each condition's own build.
 /// </summary>
 public static class WitnessRunner
 {
@@ -50,6 +53,12 @@ public static class WitnessRunner
     /// toolchain inserted from one the program wrote.
     /// </summary>
     public const string Guarded = "guarded";
+    /// <summary>
+    /// A check stopped a call that would not have violated the property: the exact result fits
+    /// the return type and the call throws <c>System.OverflowException</c>. Only the
+    /// integer-overflow oracle can read this.
+    /// </summary>
+    public const string FalseStop = "false-stop";
     public const string Holds = "holds";
     public const string NotRun = "not-run";
     public const string BuildOk = "ok";
@@ -75,6 +84,8 @@ public static class WitnessRunner
     /// <summary>How long a planted command gets to create its marker before the input reads as harmless.</summary>
     public static readonly TimeSpan MarkerWait = TimeSpan.FromSeconds(4);
 
+    private static int _builds;
+
     /// <summary>
     /// Every case on both languages. Builds and calls run one after another; only the waits for
     /// a shell marker overlap. <paramref name="calorOptions"/> defaults to the <c>calor-default</c> options.
@@ -92,22 +103,28 @@ public static class WitnessRunner
         return await Task.WhenAll(pending);
     }
 
+    /// <summary>
+    /// One case on one language. <paramref name="checkedArithmetic"/> applies to the C# twin only;
+    /// Calor's emitted C# states its own checked arithmetic and is always compiled unchecked.
+    /// </summary>
     public static async Task<WitnessResult> Run(
-        string repoRoot, DetectionClass detectionClass, DetectionCase detectionCase, string language, CompilationOptions? calorOptions = null)
+        string repoRoot, DetectionClass detectionClass, DetectionCase detectionCase, string language,
+        CompilationOptions? calorOptions = null, bool checkedArithmetic = false)
     {
-        WitnessResult Result(string build, string verdict, IReadOnlyList<string> observed) =>
-            new(detectionCase.Id, detectionCase.Role, language, build, verdict, observed);
+        WitnessResult Result(string build, string verdict, IReadOnlyList<string> observed, IReadOnlyList<string> readings) =>
+            new(detectionCase.Id, detectionCase.Role, language, build, verdict, observed, readings);
 
         if (NeedsPosix(detectionClass.Oracle) && OperatingSystem.IsWindows())
-            return Result("not built: the oracle needs a POSIX system", NotRun, []);
+            return Result("not built: the oracle needs a POSIX system", NotRun, [], []);
 
         // A name of its own per build: two loaded assemblies with one name make a proxy bind to the wrong one.
-        var name = $"witness-{language}-{detectionCase.Id.Replace('/', '-')}";
+        // The same case is built once per condition, hence the counter.
+        var name = $"witness-{language}-{detectionCase.Id.Replace('/', '-')}-{Interlocked.Increment(ref _builds)}";
         var (image, build) = language == CalorLanguage
             ? BuildCalor(repoRoot, detectionCase, calorOptions ?? CalorDetectionRunner.Options(CalorDetectionRunner.DefaultCondition), name)
-            : BuildCSharp(File.ReadAllText(Path.Combine(repoRoot, detectionCase.CSharpPath)), name);
+            : BuildTwin(File.ReadAllText(Path.Combine(repoRoot, detectionCase.CSharpPath)), detectionCase.CSharpPath, name, checkedArithmetic);
         if (image is null)
-            return Result(build, NotRun, []);
+            return Result(build, NotRun, [], []);
 
         // DispatchProxy cannot implement an interface from a collectible context, so the SQL cases'
         // small assemblies stay loaded for the life of the process.
@@ -119,10 +136,12 @@ public static class WitnessRunner
             // Each call is made here, in order; only the waits for a shell marker run side by side.
             var observations = await Task.WhenAll(detectionCase.Witness
                 .Select(input => Observe(detectionClass.Oracle, method, input, detectionCase.Id)).ToArray());
-            var readings = observations.Select(o => o.Reading).ToHashSet();
+            var readings = observations.Select(o => o.Reading).ToArray();
             return Result(build,
-                readings.Contains(Violation) ? Violation : readings.Contains(Guarded) ? Guarded : Holds,
-                observations.Select(o => o.Reading == Holds ? o.Text : $"{o.Text} [{o.Reading}]").ToArray());
+                readings.Contains(Violation) ? Violation : readings.Contains(Guarded) ? Guarded
+                : readings.Contains(FalseStop) ? FalseStop : Holds,
+                observations.Select(o => o.Reading == Holds ? o.Text : $"{o.Text} [{o.Reading}]").ToArray(),
+                readings);
         }
         finally
         {
@@ -138,7 +157,7 @@ public static class WitnessRunner
         {
             bool AsDeclared(string verdict) => detectionCase.Role == DetectionCase.Defect
                 ? verdict is Violation or Guarded
-                : verdict is Holds or Guarded;
+                : verdict is Holds or Guarded or FalseStop;
             var problems = byCase[detectionCase.Id].Where(result => !AsDeclared(result.Verdict)).Select(result =>
                 result.Verdict == NotRun ? $"{result.Language}: not run ({result.Build})"
                 : $"{result.Language}: {result.Verdict}, declared {detectionCase.Role}").ToArray();
@@ -160,8 +179,19 @@ public static class WitnessRunner
     }
 
     /// <summary>
-    /// Roslyn with the pair oracle's settings: nullable enabled, arithmetic unchecked (the C#
-    /// default), the SDK's implicit usings. Both languages' C# goes through this one call.
+    /// The twin with the settings the C# conditions analyse it under
+    /// (<see cref="CSharpDetectionRunner.Compilation"/>): nullable enabled, the SDK's implicit
+    /// usings, arithmetic unchecked unless the condition says otherwise.
+    /// </summary>
+    private static (byte[]? Image, string Build) BuildTwin(string source, string path, string name, bool checkedArithmetic)
+    {
+        var (image, errors) = CSharpDetectionRunner.Emit(source, path, name, checkedArithmetic);
+        return image is null ? (null, "failed: " + string.Join(",", errors)) : (image, BuildOk);
+    }
+
+    /// <summary>
+    /// Calor's emitted C#, through Roslyn with the pair oracle's settings: nullable enabled,
+    /// arithmetic unchecked (the C# default), the SDK's implicit usings.
     /// </summary>
     private static (byte[]? Image, string Build) BuildCSharp(string source, string name)
     {
@@ -195,8 +225,8 @@ public static class WitnessRunner
         {
             if (input.Exact is not { } exact || method.ReturnType != typeof(int))
                 throw new InvalidDataException($"{caseId}: the {oracle} oracle needs exact on every input and an int result");
-            if (call.Thrown == typeof(OverflowException).FullName && (exact < int.MinValue || exact > int.MaxValue))
-                return (call.Text, Guarded);
+            if (call.Thrown == typeof(OverflowException).FullName)
+                return (call.Text, exact < int.MinValue || exact > int.MaxValue ? Guarded : FalseStop);
             violation = call.Thrown is null && (int)call.Returned! != exact;
         }
         else if (oracle == SqlShapeOracle)

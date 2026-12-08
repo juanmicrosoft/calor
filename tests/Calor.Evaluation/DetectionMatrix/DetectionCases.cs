@@ -5,8 +5,8 @@ namespace Calor.Evaluation.DetectionMatrix;
 
 /// <summary>
 /// A defect class: its arm-neutral property, the run-time oracle that decides whether one
-/// execution violated it (<see cref="WitnessRunner"/>), and the Calor diagnostics that count as
-/// a detection.
+/// execution violated it (<see cref="WitnessRunner"/>), and the diagnostics that count as a
+/// detection: Calor's, and those of the C# compiler and the pinned C# analyzers.
 /// </summary>
 public sealed record DetectionClass(
     string Id,
@@ -14,7 +14,8 @@ public sealed record DetectionClass(
     string Property,
     string Oracle,
     IReadOnlySet<string> CalorBuildCodes,
-    IReadOnlySet<string> CalorProofCodes);
+    IReadOnlySet<string> CalorProofCodes,
+    IReadOnlySet<string> CSharpBuildCodes);
 
 /// <summary>
 /// One call of the case's function. <see cref="Arguments"/> is one JSON value per parameter;
@@ -63,14 +64,15 @@ public static class DetectionCases
         foreach (var node in root["classes"]!.AsArray())
         {
             var entry = node!.AsObject();
-            Require(entry, path, "id", "specBearing", "property", "oracle", "calorBuildCodes", "calorProofCodes");
+            Require(entry, path, "id", "specBearing", "property", "oracle", "calorBuildCodes", "calorProofCodes", "csharpBuildCodes");
             var detectionClass = new DetectionClass(
                 Text(entry, "id", path),
                 entry["specBearing"]!.GetValue<bool>(),
                 Text(entry, "property", path),
                 Text(entry, "oracle", path),
                 Codes(entry, "calorBuildCodes"),
-                Codes(entry, "calorProofCodes"));
+                Codes(entry, "calorProofCodes"),
+                Codes(entry, "csharpBuildCodes"));
             Expect(classes.TryAdd(detectionClass.Id, detectionClass), path, $"duplicate class {detectionClass.Id}");
             Expect(!detectionClass.CalorBuildCodes.Overlaps(detectionClass.CalorProofCodes), path,
                 $"{detectionClass.Id}: a code is both a build and a proof code");

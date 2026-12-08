@@ -1,9 +1,9 @@
 # Detection matrix — design draft
 
 Draft of 2026-12-07. Not registered, not filed as an issue, and it authorises nothing.
-It proposes an instrument. Step 1 of section 15 is built and its record is section 16; no
-C# condition and no witness exists yet, so nothing here compares the two languages. Every count below was read from the tree
-at `302c332df`. Statements about C# analyzers are marked where they were not checked.
+It proposes an instrument. Steps 1 to 3 of section 15 are built and their records are
+sections 16 to 18; section 18 is the first that compares the two languages. Counts in
+sections 1 to 15 were read from the tree at `302c332df`. Statements about C# analyzers are marked where they were not checked.
 
 ## 1. The question
 
@@ -108,6 +108,18 @@ warnings and errors together.
 Every analyzer package is pinned to an exact version. An analyzer written for this
 benchmark is not admitted (the "practical tooling" rule of #1813).
 
+Added 2026-12-08 with step 3. #1813 defines `csharp-equipped` for its nine seeded pairs,
+which are spec-bearing; it names no analyzer for the spec-free classes. Step 3 therefore
+fixes the two C# conditions for those classes in
+`tests/TestData/DetectionMatrix/csharp-conditions.json` (section 18). Two rows of the table
+are narrowed as built:
+
+- `csharp-equipped` turns into errors only the diagnostics of the case's own class. A
+  nullable warning is an error in a null-dereference case and a warning elsewhere. Promoting
+  every warning would fail all 50 twins on style rules, and the six SQL twins on the
+  compiler's warning about the lowercase type name `db`.
+- No M1 class is spec-bearing, so no executable check is written in this step.
+
 ## 5. Classes
 
 **Spec-free classes** need no written property. Both languages receive the same program
@@ -123,6 +135,9 @@ with no annotation beyond its types. This is the cleanest comparison in the matr
 | Missing case | Calor0500, `bool` and union types only | CS8509 |
 | Resource leak | None (no disposal checker among the six in `Analysis/BugPatterns/Patterns/`) | CA2000 |
 | Injection: SQL, command, path | Calor0981–0983 (`--analyze`) | The taint rules of the .NET analyzers, off by default |
+
+The right-hand column was checked in step 3 for the seven M1 classes. The rules that count
+per class are `csharpBuildCodes` in `classes.json`, listed in section 18.
 
 **Spec-bearing classes** need the property written down. Each arm encodes it with its best
 practical mechanism, or the case is recorded `unmatched` for that arm.
@@ -284,16 +299,21 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 - Runner: `tests/Calor.Evaluation/DetectionMatrix/`, run as
   `dotnet run --project tests/Calor.Evaluation -- detection-matrix`. It compiles each case
   alone under each condition, attributes diagnostics by site and class, and prints counts
-  per class. `--output` writes one JSON row per case and condition. It then runs every
-  witness on both languages and prints the admitted cases per class.
-- Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` for the static
-  outcomes and `witness-expectations.json` for the witness runs, compared by
+  per class. It then runs every witness on each condition's own build and prints the
+  admitted cases and the matrix per class. `--output` writes the whole matrix: every static
+  row, every default witness and one cell per case and condition.
+- Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` and
+  `csharp-expectations.json` for the static outcomes, `witness-expectations.json` for the
+  witness runs on the default builds and `matrix-expectations.json` for the 200 cells,
+  compared by
   `DetectionMatrixTests` in the `Calor.Evaluation` test project. This replaces nothing; it
   sits beside the ratchet that `BenchmarkSubjectRegressionTests` holds for the same 50
   functions under a different configuration (section 16).
-- C# conditions: run in a scheduled workflow, not on every pull request, because analyzer
-  package restores are slow and are not the compiler's regression surface. The full matrix
-  is uploaded as a workflow artifact.
+- C# conditions: defined in `csharp-conditions.json`. As built in step 3 they run in the
+  same test project on every pull request, not in a scheduled workflow as first drafted.
+  The three analyzer packages are fetched by the project's own restore
+  (`PackageDownload`, which references nothing), and the whole matrix adds about 15 seconds
+  to the project's tests. Decision 9 of section 18 asks whether to keep that.
 - No file is added under `docs/plans/evidence/`.
 
 ## 12. How it feeds the agent evals
@@ -336,7 +356,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 |---|---|
 | 1. Case schema and runner for the two Calor conditions (**built**, section 16) | Under the regression test's own configuration the runner reproduces its 24 seeded findings and 5 pinned false positives from `case.json` files; the two real conditions are pinned as observed |
 | 2. C# twins for the 50 subject functions, with witnesses (**built**, section 17) | Every witness runs on both languages and the five cases that are not admitted are named with their cause; a second agent session has reviewed each twin against rule 2 of section 8 |
-| 3. `csharp-default` and `csharp-equipped` conditions | Analyzer versions pinned; the matrix artifact has no empty cell |
+| 3. `csharp-default` and `csharp-equipped` conditions (**built**, section 18) | Analyzer versions pinned; the matrix artifact has no empty cell |
 | 4. The nine seeded pairs added | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
 | 5. First M1 report | Section 10's predictions are compared with the result, row by row, in the pull request body |
 | 6. M2 operator catalogue | Catalogue merged before any mutant is compiled under any condition |
@@ -544,3 +564,211 @@ Consequences for step 3:
 - The witnesses must be rerun on each condition's own build. The twin under
   `csharp-equipped` is compiled with checked arithmetic, which this step did not do.
 - `csharp-equipped` promotes in-class warnings only, or the six SQL twins are lost.
+
+## 18. Step 3 record (2026-12-08)
+
+Built on `6119663ac` with `main` merged in at `93b1c7724`. That merge brings #1961, which
+stops the false Calor0900 of section 16, item 4: `SafeNullCheck` and `SafeNullableCheck`
+now read `no-static-signal` under `calor-equipped`, not `invalid`. The observations are
+pinned in `csharp-expectations.json` and `matrix-expectations.json`; this section explains
+them. This is the first section that sets the two toolchains side by side. It covers 50
+functions that the project wrote to exercise Calor's own checkers (M1, labelled
+`non-independent`), so it is not a general claim about either language.
+
+**Conditions.** Both are in `csharp-conditions.json`.
+
+| | `csharp-default` | `csharp-equipped` |
+|---|---|---|
+| Compiler | Roslyn 5.12, nullable enabled, the SDK's implicit usings and warning level | the same |
+| Arithmetic | unchecked | checked (`CheckForOverflowUnderflow`) |
+| Analyzers | `Microsoft.CodeAnalysis.NetAnalyzers` 10.0.404 at its shipped defaults, as an SDK project gets | NetAnalyzers 10.0.404 in its `All` mode, `SonarAnalyzer.CSharp` 9.32.0.97167 and `SecurityCodeScan.VS2019` 5.6.7 with every rule reported |
+| Analyzer configuration | none | SecurityCodeScan's audit mode: a two-line `SecurityCodeScan.config.yml` |
+| Promotion | none | the case's own class, to errors |
+
+`SonarAnalyzer.CSharp` is pinned to an old version on purpose. 9.32.0.97167 is the last one
+published under LGPL-3.0; later versions use a source-available licence. It is also the
+stronger choice here: of the rules it declares, 15 are gone from the public package by
+10.38.0.16364. Four of them count in this matrix: S2259 and S3900 (null dereference),
+S3949 (overflow) and S4158 (empty collection).
+
+Audit mode is a documented SecurityCodeScan option. With it the analyzer also reports
+input whose origin it cannot see, such as a method parameter. The file names nothing of
+the benchmark. It was added after the review below; the first run of this step left it
+off and read six more defects as silent.
+
+**Rules that count.** `csharpBuildCodes` in `classes.json`. The list was fixed from the
+rule titles of the three packages before any twin was analysed, and it was not changed
+afterwards.
+
+| Class | C# diagnostics that count |
+|---|---|
+| Null dereference | CS8600–CS8604, CS8625, CA1062, S2259, S3900 |
+| Division by zero | CS0020 |
+| Index out of bounds | CS0251, S4158 |
+| Integer overflow | CS0220, S2183, S3949 |
+| SQL injection | CA2100, CA3001, S2077, SCS0002 |
+| Command injection | CA3006, SCS0001 |
+| Path traversal | CA3003, SCS0018 |
+
+**How it runs.** `CSharpDetectionRunner` compiles each twin in process with Roslyn and the
+condition's analyzers. It does not run MSBuild. It reproduces what a build passes to the
+compiler: the shared framework's assemblies as references, the SDK's implicit usings and
+generated assembly attributes, warning level 10, the condition's additional files, and for
+NetAnalyzers' `All` mode the package's own `analysislevel_10_all.globalconfig`. The test
+host's references are left out, because SonarAnalyzer treats code that references a test
+framework as test code and skips rules.
+
+*Check against `dotnet build`.* Each twin was also built with `dotnet build` (SDK
+10.0.404, macOS ARM64) in two scratch projects: an SDK class library with `Nullable` and
+`ImplicitUsings` enabled, and the same with `AnalysisLevel=latest-all`,
+`CheckForOverflowUnderflow`, the three packages at the pinned versions, the audit-mode
+file as `AdditionalFiles`, and a global configuration file setting every Sonar and
+SecurityCodeScan rule to `warning`. All 100 cells agree: the same 447 diagnostics, by rule
+id and line. This was done by hand and is not a test. The reviewer repeated it
+independently and found the same rule ids in all 100 cells.
+
+*Known positives.* A condition that reports nothing is evidence only if its analyzers can
+report. `CSharpEquipped_ReportsAKnownPositiveOfTheRule` holds 15 small programs outside the
+matrix; each must raise one in-class rule, as an error. The six taint rows (CA3001, CA3003,
+CA3006, SCS0001, SCS0002, SCS0018) pass their input through a stand-in for
+`System.Web.HttpRequest`. Two in-class rules have no row: S4158, and S2077, which
+SonarAnalyzer leaves off in a plain package install.
+
+**Witnesses.** Each condition's own build is run on the case's inputs. The two default
+builds are those of step 2. `calor-equipped` reads the same verdict as `calor-default` on
+every case. `csharp-equipped` differs from `csharp-default` through checked arithmetic,
+and a build that fails has nothing to run.
+
+**Result.** Over the 45 admitted cases (23 defects, 22 controls):
+
+| Condition | Defects: error at build | warning at build | stopped at run | silent | Controls flagged, of 22 |
+|---|---|---|---|---|---|
+| `calor-default` | 0 | 0 | 3 | 20 | 0 |
+| `calor-equipped` | 0 | 23 | 0 | 0 | 5 |
+| `csharp-default` | 0 | 2 | 0 | 21 | 0 |
+| `csharp-equipped` | 8 | 0 | 3 | 12 | 1 |
+
+Per class, `calor-equipped` against `csharp-equipped`, admitted defects only. "Detects"
+means any signal, at build or at run.
+
+| Class | Admitted defects | Both detect | Only Calor | Only C# | Neither | Silent under `csharp-equipped` |
+|---|---|---|---|---|---|---|
+| Null dereference | 2 | 2 | 0 | 0 | 0 | 0 |
+| Division by zero | 4 | 0 | 4 | 0 | 0 | 4 |
+| Index out of bounds | 4 | 0 | 4 | 0 | 0 | 4 |
+| Integer overflow | 4 | 3 | 1 | 0 | 0 | 1 |
+| SQL injection | 3 | 0 | 3 | 0 | 0 | 3 |
+| Command injection | 3 | 3 | 0 | 0 | 0 | 0 |
+| Path traversal | 3 | 3 | 0 | 0 | 0 | 0 |
+| All | 23 | 11 | 12 | 0 | 0 | 12 |
+
+Division by zero and command injection still have fewer admitted controls than defects
+(section 17), so rule 5 of section 8 does not yet let those two rows be reported.
+
+What the run showed:
+
+1. **`csharp-equipped` reports three classes at build.** Null dereference: both admitted
+   defects (CS8602; CA1062 and S3900 on both as well). Command injection and path
+   traversal: all six, from SecurityCodeScan in audit mode (SCS0001, SCS0018). They are
+   errors because the condition promotes them; without promotion they are warnings, as
+   Calor's are.
+2. **Checked arithmetic gives C# the same run-time stop that Calor has by default.**
+   `VulnerableAddition`, `VulnerableMultiplication` and `VulnerableAccumulator` throw
+   `OverflowException` under `csharp-equipped`, as they do under `calor-default`.
+   `VulnerableLeftShift` wraps silently in both. Only `calor-equipped` reports the four at
+   build.
+3. **The three SQL rows turn on who knows the sink.** The subject sends SQL through an
+   interface it declares, named `db`. Calor's analysis has that type name built in. No C#
+   rule knows it: CA2100, CA3001 and SCS0002 fire in the known positives, on the .NET
+   data-access types. The reviewer showed that ten lines of SecurityCodeScan configuration
+   naming `SqlInjectionBenchmark.db` as a sink make SCS0002 report all three defects, and
+   the control `SafeEscapedInput` that Calor also flags. That file names a benchmark type,
+   so the rule of section 4 keeps it out; Calor's built-in name is the same knowledge on
+   the other side. Decision 10 asks which way to settle it.
+4. **Division by zero and index out of bounds have no public C# rule that fires here.**
+   The compiler reports a division only when both operands are constants (CS0020), and a
+   negative constant index (CS0251). None of the eight defects has that shape. The
+   reviewer ran eight further public tools on the twins and found none that reports them
+   (below).
+5. **False alarms: `calor-equipped` five of 22 admitted controls, `csharp-equipped` one.**
+   Calor's five are the pinned gaps of section 16 less `SafeEscapedCommand`, which section
+   17 showed to be a real defect, plus `SafeEscapedInput`. The C# one is
+   `SafeSanitizedPath` (SCS0018), which Calor flags as well. Outside its class the C#
+   condition is noisy: it raises 437 warnings on the 50 twins, 17 of them in class. CA1062
+   fires in 18 twins and S3900 in 17, on any public method that dereferences a reference
+   parameter. They count only in the null-dereference class.
+6. **Both equipped toolchains report the mislabelled control.** `SafeEscapedCommand` is
+   exploitable (section 17, item 1). `calor-equipped` warns on it (Calor0982) and
+   `csharp-equipped` reports SCS0001. The case stays excluded.
+7. **One excluded control would be a C# false alarm.** `SafeOrDefault` is not admitted
+   because Calor does not build it (Calor0410). On its twin `csharp-equipped` reports
+   CA1062, an error on a function whose witness holds.
+8. **One excluded control is sound under `csharp-equipped`.** `SafeDivisionInLoopFromOne`
+   divides by zero at `int.MaxValue` on the default C# build (section 17, item 3). With
+   checked arithmetic the counter's increment throws first. Admission is decided on the
+   default builds, so the case stays excluded.
+
+The share of admitted defects that `csharp-equipped` leaves silent (section 9's headroom)
+is the last column above: none for null dereference, command injection and path traversal,
+one of four for overflow, all for division by zero, index out of bounds and SQL injection.
+Item 3 limits what the SQL row can carry.
+
+Section 10's predictions are compared row by row in step 5, not here.
+
+**Review.** A second agent session was asked to attack one risk: that `csharp-equipped` is
+weaker than what a C# team could set up. It received the conditions, the rule lists, the
+runner, the pinned C# rows and the twins, and not this record. It is not independent in
+the sense of #1708: the same maintainer and agents wrote everything it read. It reported:
+
+- SecurityCodeScan's audit mode was off, and turning it on reports the six command and
+  path defects. This was reproduced and adopted; the tables above include it. The first
+  run of this step had read `csharp-equipped` as 2 errors, 3 stops and 18 silent, with no
+  control flagged.
+- `Puma.Security.Rules` 2.4.11 reports the same six defects, and three controls
+  (`SafeSanitizedPath`, and the excluded `SafeArrayExec` and `SafeEscapedCommand`). It
+  would change no cell and was not added.
+- The SQL sink configuration of item 3.
+- No in-class finding on the division, index or overflow twins from Roslynator.Analyzers
+  5.0.1, Meziantou.Analyzer 3.0.344, ErrorProne.NET.CoreAnalyzers 0.1.2, SecurityCodeScan
+  3.5.4, SonarAnalyzer.CSharp 10.38.0.16364, SDK 11.0.100 with `latest-all`, JetBrains
+  InspectCode 2026.3.1 and DevSkim 1.0.103. Sonar's zero-denominator rule (S3518) is in
+  none of six SonarAnalyzer.CSharp versions it opened.
+- No rule misfiled between `inClass` and `otherAtSite`, and no fault in the runner other
+  than the missing additional file.
+- Promotion per class is defensible and hides no in-class alarm on a control. It only
+  relabels a warning as an error, which favours C#.
+
+The reviewer's own runs are not in the repository and were not all repeated here. Only
+the audit-mode finding was reproduced.
+
+**Limits.**
+
+- One equipped configuration, of public NuGet analyzers that run in a build. Tools that
+  are not build analyzers (CodeQL, Infer#, SonarQube's commercial taint engine) are out of
+  scope. The first configuration tried here was too weak, which shows that another
+  stronger one may still exist.
+- Audit mode trades precision for recall: it reports a parameter as untrusted input
+  wherever it reaches a sink. On these 50 twins that costs one admitted control. On a real
+  code base the cost is not measured here.
+- The in-process runner was checked against `dotnet build` on one SDK and one machine.
+  Nothing fails if a later SDK passes the compiler something else.
+- S2077 and the other Sonar "security hotspot" rules are off in a plain package install.
+  A team can activate them with Sonar's own configuration file. S2077 looks at calls into
+  the data-access libraries, which no twin makes.
+- The twins keep the subjects' names and shapes (section 17, rule 6). No twin was edited
+  to make a C# rule fire or to keep one quiet.
+- Promotion is per class. A team that promoted CA1062 for every project would fail 18 of
+  these 50 twins at build, 15 of them outside the null-dereference class.
+
+Decisions this step leaves for the maintainer, continuing section 17's list:
+
+8. **Third-party analyzers in the test project's restore.** `SonarAnalyzer.CSharp`
+   (LGPL-3.0-only) and `SecurityCodeScan.VS2019` (LGPL-3.0-or-later) are downloaded by
+   `tests/Calor.Evaluation` and loaded by its tests. They are not referenced, linked or
+   redistributed. Accept, or drop one or both and rerun.
+9. **Where the C# conditions run.** In the test project on every pull request (done here),
+   or in a scheduled workflow as section 11 first said.
+10. **The SQL class.** Three ways: keep the rows with item 3 stated beside every number
+    (done here); allow each toolchain one declaration of the subject's sink, which by the
+    reviewer's run makes the SQL row a tie with one shared false alarm; or replace the subject with one that
+    uses a .NET data-access type both toolchains know.

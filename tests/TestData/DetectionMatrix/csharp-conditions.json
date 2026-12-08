@@ -1,0 +1,29 @@
+{
+  "schema": "detection-matrix-csharp-conditions/1",
+  "note": "The two C# conditions of the detection matrix (docs/plans/detection-matrix-design.md, sections 4 and 18). Every analyzer is a public NuGet package at one exact version; tests/Calor.Evaluation/Calor.Evaluation.csproj downloads the same versions and a test compares the two lists. ruleIds is the number of distinct rule ids the package's C# analyzers declare, pinned so that an analyzer that fails to load cannot read as silence. rules is 'default' (each rule at the severity its analyzer ships with) or 'all'. Under 'all', a package with an allRulesConfig takes its severities from that file of the package, which is what the SDK passes for AnalysisMode=All; a package without one has every rule reported as a warning. additionalFiles are passed to the analyzers as a project's AdditionalFiles are; the one file here turns on SecurityCodeScan's documented audit mode, which also reports input whose origin it cannot see, and it names nothing of the benchmark. promoteInClass turns the diagnostics of the case's own class (csharpBuildCodes in classes.json) into errors. SonarAnalyzer.CSharp is pinned to the last version published under LGPL-3.0. By 10.38.0.16364 the public package no longer declares 15 of its rules, four of which count here: S2259, S3900, S3949 and S4158.",
+  "analyzers": [
+    { "package": "Microsoft.CodeAnalysis.NetAnalyzers", "version": "10.0.404", "license": "MIT", "ruleIds": 317, "allRulesConfig": "analysislevel_10_all.globalconfig" },
+    { "package": "SonarAnalyzer.CSharp", "version": "9.32.0.97167", "license": "LGPL-3.0-only", "ruleIds": 469, "allRulesConfig": null },
+    { "package": "SecurityCodeScan.VS2019", "version": "5.6.7", "license": "LGPL-3.0-or-later", "ruleIds": 32, "allRulesConfig": null }
+  ],
+  "conditions": [
+    {
+      "id": "csharp-default",
+      "checkedArithmetic": false,
+      "analyzers": ["Microsoft.CodeAnalysis.NetAnalyzers"],
+      "rules": "default",
+      "additionalFiles": [],
+      "promoteInClass": false
+    },
+    {
+      "id": "csharp-equipped",
+      "checkedArithmetic": true,
+      "analyzers": ["Microsoft.CodeAnalysis.NetAnalyzers", "SonarAnalyzer.CSharp", "SecurityCodeScan.VS2019"],
+      "rules": "all",
+      "additionalFiles": [
+        { "name": "SecurityCodeScan.config.yml", "text": "Version: 3.1\nAuditMode: true\n" }
+      ],
+      "promoteInClass": true
+    }
+  ]
+}

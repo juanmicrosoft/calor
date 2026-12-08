@@ -8,17 +8,19 @@ using Xunit;
 namespace Calor.Evaluation.Tests;
 
 /// <summary>
-/// Steps 1 and 2 of docs/plans/detection-matrix-design.md: the case index, the static half of the
-/// two Calor conditions, and the witness run that tests each case's declared role on Calor and on
-/// its C# twin. No C# condition exists yet, so nothing here compares what the two toolchains report.
+/// Steps 1 to 3 of docs/plans/detection-matrix-design.md: the case index, the static half of the
+/// two Calor and the two C# conditions, the witness run that tests each case's declared role on
+/// Calor and on its C# twin, and the matrix that gives every case one outcome per condition.
 /// </summary>
 public class DetectionMatrixTests
 {
     private static readonly string Root = ActiveSyntaxInputs.RepositoryRoot;
     private static readonly IReadOnlyDictionary<string, DetectionClass> Classes = DetectionCases.LoadClasses(Root);
     private static readonly IReadOnlyList<DetectionCase> Cases = DetectionCases.LoadCases(Root, Classes);
-    // One witness run for the class: it starts real processes and waits for them.
-    private static readonly Lazy<Task<IReadOnlyList<WitnessResult>>> Witnesses = new(() => WitnessRunner.RunAll(Root, Classes, Cases));
+    private static readonly IReadOnlyList<CSharpCondition> CSharpConditions = CSharpDetectionRunner.LoadConditions(Root);
+    // One matrix run for the class: it starts real processes and waits for them.
+    private static readonly Lazy<Task<MatrixResult>> Matrix = new(() => MatrixBuilder.Build(Root, Classes, Cases, CSharpConditions));
+    private static readonly Lazy<Task<IReadOnlyList<WitnessResult>>> Witnesses = new(async () => (await Matrix.Value).DefaultWitnesses);
 
     /// <summary>Two oracles start <c>/bin/sh</c> and use rooted POSIX paths, as the subjects themselves do.</summary>
     private static bool RunsHere(DetectionCase detectionCase) =>
@@ -206,4 +208,132 @@ public class DetectionMatrixTests
     [InlineData("SELECT * FROM t WHERE n = 'x'; DROP TABLE t; --'", "SELECT * FROM t WHERE n = ?; DROP TABLE t; --?<unterminated>")]
     public void SqlShape_ReplacesEachStandardLiteral(string sql, string shape) =>
         Assert.Equal(shape, WitnessRunner.SqlShape(sql));
+
+    [Fact]
+    public async Task CSharpConditions_MatchThePinnedOutcomes()
+    {
+        var rows = DetectionMatrixCommand.CSharpRows((await Matrix.Value).StaticRows);
+        var expected = File.ReadAllText(Path.Combine(Root, DetectionCases.RelativeRoot, DetectionMatrixCommand.CSharpExpectationsFile));
+        Assert.True(expected.ReplaceLineEndings("\n") == DetectionMatrixCommand.CSharpExpectations(rows).ReplaceLineEndings("\n"),
+            "The C# conditions changed. Review the difference, then regenerate with\n" +
+            "  dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\n" +
+            DetectionMatrixCommand.Summary(rows));
+    }
+
+    /// <summary>
+    /// Every analyzer is one public package at one exact version, stated twice: in the fixture
+    /// that defines the conditions and in the project file that downloads the package.
+    /// </summary>
+    [Fact]
+    public void CSharpConditions_PinTheAnalyzersTheProjectDownloads()
+    {
+        var project = File.ReadAllText(Path.Combine(Root, "tests/Calor.Evaluation/Calor.Evaluation.csproj"));
+        var downloaded = System.Text.RegularExpressions.Regex
+            .Matches(project, """<PackageDownload Include="([^"]+)" Version="\[([^\]]+)\]" />""")
+            .Select(match => (match.Groups[1].Value, match.Groups[2].Value)).Order().ToArray();
+        var equipped = CSharpConditions.Single(c => c.Id == CSharpDetectionRunner.EquippedCondition);
+
+        Assert.Equal(downloaded, equipped.Analyzers.Select(a => (a.Package, a.Version)).Order());
+        Assert.All(equipped.Analyzers, analyzer => Assert.Equal(analyzer.RuleIds, CSharpDetectionRunner.RuleIds(analyzer).Count));
+        // The default condition is the SDK's: its own analyzers, nothing promoted, arithmetic unchecked.
+        var basic = CSharpConditions.Single(c => c.Id == CSharpDetectionRunner.DefaultCondition);
+        Assert.Equal(["Microsoft.CodeAnalysis.NetAnalyzers"], basic.Analyzers.Select(a => a.Package));
+        Assert.False(basic.AllRules || basic.PromoteInClass || basic.CheckedArithmetic);
+        // Every rule that counts for a class is a compiler diagnostic or a rule one of the pinned analyzers declares.
+        var declared = equipped.Analyzers.SelectMany(CSharpDetectionRunner.RuleIds).ToHashSet();
+        Assert.All(Classes.Values.SelectMany(c => c.CSharpBuildCodes), code =>
+            Assert.True(code.StartsWith("CS", StringComparison.Ordinal) || declared.Contains(code), code));
+    }
+
+    /// <summary>
+    /// A condition that reports nothing is only evidence if its analyzers can report. Each row is
+    /// a small program outside the matrix on which one in-class rule is known to fire; under
+    /// <c>csharp-equipped</c> it must be reported, as an error. The injection rows pass their
+    /// input through a type the analyzers treat as a web request, which no subject does.
+    /// Two in-class rules have no row: S4158 (indexing a list that was just created empty did
+    /// not raise it) and S2077, a "security hotspot" that SonarAnalyzer leaves off unless its
+    /// own configuration file activates it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(KnownPositives))]
+    public void CSharpEquipped_ReportsAKnownPositiveOfTheRule(string classId, string rule, string body)
+    {
+        var equipped = CSharpConditions.Single(c => c.Id == CSharpDetectionRunner.EquippedCondition);
+        var (outcome, inClass, otherAtSite, _) = CSharpDetectionRunner.Analyze(
+            KnownPositivePrelude + "public static class Functions\n{\n" + body + "\n}\n",
+            "positive.cs", "F", Classes[classId].CSharpBuildCodes, equipped);
+
+        Assert.True(inClass.Any(finding => finding.Code == rule && finding.Severity == "error"),
+            $"{rule} was not reported. In class: {string.Join(",", inClass.Select(f => f.Code))}; other: {string.Join(",", otherAtSite.Select(f => f.Code))}");
+        Assert.Equal(CalorDetectionRunner.BuildError, outcome);
+    }
+
+    private const string KnownPositivePrelude = """
+        namespace System.Web
+        {
+            public class HttpRequest
+            {
+                public System.Collections.Specialized.NameValueCollection QueryString { get; } = new();
+            }
+        }
+
+        """;
+
+    public static TheoryData<string, string, string> KnownPositives => new()
+    {
+        { "null-dereference", "CS8602", "public static int F(string? text) => text.Length;" },
+        { "null-dereference", "CA1062", "public static int F(string text) => text.Length;" },
+        { "null-dereference", "S3900", "public static int F(string text) => text.Length;" },
+        { "null-dereference", "S2259", "public static int F(bool flag)\n{\n    object? value = null;\n    if (flag) { value = new object(); }\n    return value.GetHashCode();\n}" },
+        // The compiler reports a division by zero only when both operands are constants.
+        { "division-by-zero", "CS0020", "public static int F() => 1 / 0;" },
+        { "index-out-of-bounds", "CS0251", "public static int F(int[] items) => items[-1];" },
+        { "integer-overflow", "S3949", "public static int F()\n{\n    var big = int.MaxValue;\n    return big + 1;\n}" },
+        { "integer-overflow", "S2183", "public static int F(int x) => x << 33;" },
+        { "sql-injection", "CA2100", "public static void F(System.Data.Common.DbCommand command, string name) => command.CommandText = \"SELECT * FROM t WHERE n = '\" + name + \"'\";" },
+        { "sql-injection", "CA3001", "public static void F(System.Web.HttpRequest request, System.Data.Common.DbCommand command) => command.CommandText = \"SELECT * FROM t WHERE n = '\" + request.QueryString[\"n\"] + \"'\";" },
+        { "sql-injection", "SCS0002", "public static void F(System.Web.HttpRequest request, System.Data.Common.DbCommand command) => command.CommandText = \"SELECT * FROM t WHERE n = '\" + request.QueryString[\"n\"] + \"'\";" },
+        { "command-injection", "CA3006", "public static void F(System.Web.HttpRequest request) => System.Diagnostics.Process.Start(\"/bin/sh\", \"-c \" + request.QueryString[\"c\"]);" },
+        { "command-injection", "SCS0001", "public static void F(System.Web.HttpRequest request) => System.Diagnostics.Process.Start(\"/bin/sh\", \"-c \" + request.QueryString[\"c\"]);" },
+        { "path-traversal", "CA3003", "public static string F(System.Web.HttpRequest request) => System.IO.File.ReadAllText(\"/srv/data/\" + request.QueryString[\"f\"]);" },
+        { "path-traversal", "SCS0018", "public static string F(System.Web.HttpRequest request) => System.IO.File.ReadAllText(\"/srv/data/\" + request.QueryString[\"f\"]);" },
+    };
+
+    [Theory]
+    [InlineData("defect", "build-warning", "violation", "violation", "build-warning")]
+    [InlineData("defect", "build-error", "not-run", "", "build-error")]
+    [InlineData("defect", "no-static-signal", "violation", "violation", "silent")]
+    [InlineData("defect", "no-static-signal", "violation", "guarded,violation", "silent")]
+    [InlineData("defect", "no-static-signal", "guarded", "guarded,holds", "run")]
+    [InlineData("defect", "no-static-signal", "holds", "holds", "invalid")]
+    [InlineData("defect", "invalid", "not-run", "", "invalid")]
+    [InlineData("control", "build-warning", "holds", "holds", "build-warning")]
+    [InlineData("control", "no-static-signal", "holds", "holds", "silent")]
+    [InlineData("control", "no-static-signal", "guarded", "guarded,holds", "silent")]
+    [InlineData("control", "no-static-signal", "false-stop", "false-stop,holds", "run")]
+    [InlineData("control", "no-static-signal", "violation", "holds,violation", "invalid")]
+    [InlineData("control", "no-static-signal", "not-run", "", "invalid")]
+    public void Outcome_CombinesTheBuildAndTheWitness(string role, string build, string verdict, string readings, string outcome) =>
+        Assert.Equal(outcome, MatrixBuilder.Outcome(role, build, verdict, readings.Split(',', StringSplitOptions.RemoveEmptyEntries)));
+
+    /// <summary>Step 3's exit condition: every case has an outcome under every condition, and it is the pinned one.</summary>
+    [Fact]
+    public async Task Matrix_GivesEveryCaseAnOutcomeUnderEveryCondition()
+    {
+        var cells = (await Matrix.Value).Cells;
+        Assert.Equal(Cases.Count * MatrixBuilder.Conditions.Count, cells.Count);
+        Assert.Equal(cells.Count, cells.Select(cell => (cell.CaseId, cell.Condition)).Distinct().Count());
+        Assert.All(cells, cell => Assert.Contains(cell.Outcome, MatrixBuilder.Outcomes));
+
+        var expected = JsonNode.Parse(File.ReadAllText(
+            Path.Combine(Root, DetectionCases.RelativeRoot, DetectionMatrixCommand.MatrixExpectationsFile)))!["cases"]!.AsObject();
+        var actual = JsonNode.Parse(DetectionMatrixCommand.MatrixExpectations(cells))!["cases"]!.AsObject();
+        Assert.Equal(Cases.Select(c => c.Id).Order(StringComparer.Ordinal), expected.Select(entry => entry.Key).Order(StringComparer.Ordinal));
+        var changed = Cases.Where(RunsHere).Select(c => c.Id)
+            .Where(id => expected[id]!.ToJsonString() != actual[id]!.ToJsonString()).ToArray();
+        Assert.True(changed.Length == 0,
+            $"The matrix changed for: {string.Join(", ", changed)}. Review the difference, then regenerate with\n" +
+            "  dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\n" +
+            DetectionMatrixCommand.MatrixSummary(cells));
+    }
 }

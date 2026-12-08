@@ -524,11 +524,9 @@
         "outsideSite": []
       },
       "calor-equipped": {
-        "outcome": "invalid",
+        "outcome": "no-static-signal",
         "inClass": [],
-        "otherAtSite": [
-          "Calor0900:error"
-        ],
+        "otherAtSite": [],
         "outsideSite": []
       }
     },
@@ -540,11 +538,9 @@
         "outsideSite": []
       },
       "calor-equipped": {
-        "outcome": "invalid",
+        "outcome": "no-static-signal",
         "inClass": [],
-        "otherAtSite": [
-          "Calor0900:error"
-        ],
+        "otherAtSite": [],
         "outsideSite": []
       }
     },

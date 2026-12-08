@@ -58,4 +58,35 @@
     <!-- #1564: pins CALOR_HOME to an empty directory so in-process conversion never reads ~/.calor/manifests. -->
     <Compile Include="..\Shared\HermeticCalorHome.cs" Link="Shared\HermeticCalorHome.cs" />
   </ItemGroup>
+
+  <!-- Detection matrix (docs/plans/detection-matrix-design.md, section 18): the public C# analyzers
+       the two C# conditions load, each at one exact version. PackageDownload fetches a package
+       without referencing it, so none of these analyses this project. The versions are repeated in
+       tests/TestData/DetectionMatrix/csharp-conditions.json, and a test compares the two. -->
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="[10.0.404]" />
+    <PackageDownload Include="SonarAnalyzer.CSharp" Version="[9.32.0.97167]" />
+    <PackageDownload Include="SecurityCodeScan.VS2019" Version="[5.6.7]" />
+    <None Include="$(NuGetPackageRoot)microsoft.codeanalysis.netanalyzers/10.0.404/analyzers/dotnet/cs/*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>DetectionMatrixAnalyzers\Microsoft.CodeAnalysis.NetAnalyzers\10.0.404\%(FileName)%(Extension)</Link>
+      <Visible>false</Visible>
+    </None>
+    <!-- What the SDK passes for AnalysisMode=All: the package's own list of rules and severities. -->
+    <None Include="$(NuGetPackageRoot)microsoft.codeanalysis.netanalyzers/10.0.404/buildTransitive/config/analysislevel_10_all.globalconfig">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>DetectionMatrixAnalyzers\Microsoft.CodeAnalysis.NetAnalyzers\10.0.404\%(FileName)%(Extension)</Link>
+      <Visible>false</Visible>
+    </None>
+    <None Include="$(NuGetPackageRoot)sonaranalyzer.csharp/9.32.0.97167/analyzers/*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>DetectionMatrixAnalyzers\SonarAnalyzer.CSharp\9.32.0.97167\%(FileName)%(Extension)</Link>
+      <Visible>false</Visible>
+    </None>
+    <None Include="$(NuGetPackageRoot)securitycodescan.vs2019/5.6.7/analyzers/dotnet/*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>DetectionMatrixAnalyzers\SecurityCodeScan.VS2019\5.6.7\%(FileName)%(Extension)</Link>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
 </Project>

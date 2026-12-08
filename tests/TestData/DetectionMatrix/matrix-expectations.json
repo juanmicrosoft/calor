@@ -1,0 +1,1206 @@
+{
+  "schema": "detection-matrix-expectations/1",
+  "note": "One outcome per case and condition: the static outcome of the build, the verdict of the witness on that condition\u0027s own build, and the two combined (MatrixBuilder.Outcome). admitted is decided on the two default builds. An ordinary fixture: regenerate with \u0060dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\u0060 and review the diff.",
+  "cases": {
+    "command-injection/SafeArrayExec": {
+      "role": "control",
+      "admitted": false,
+      "calor-default": {
+        "static": "invalid",
+        "witness": "not-run",
+        "outcome": "invalid"
+      },
+      "calor-equipped": {
+        "static": "invalid",
+        "witness": "not-run",
+        "outcome": "invalid"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "command-injection/SafeEscapedCommand": {
+      "role": "control",
+      "admitted": false,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "invalid"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "invalid"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "command-injection/SafeWhitelistedCommand": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "command-injection/VulnerablePopen": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "command-injection/VulnerableShellExec": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "command-injection/VulnerableSystemCall": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "division-by-zero/SafeDivisionByLiteral": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/SafeDivisionInLoopFromOne": {
+      "role": "control",
+      "admitted": false,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "invalid"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/SafeDivisionWithContract": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/SafeDivisionWithGuard": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/VulnerableDivision": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/VulnerableDivisionAfterDecrement": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/VulnerableDivisionInLoop": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "division-by-zero/VulnerableModulo": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/SafeBoundsCheck": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/SafeClampedIndex": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/SafeLoopWithinBounds": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/SafeWithPrecondition": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "holds",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/VulnerableArrayAccess": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/VulnerableLoopBeyondLength": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/VulnerableNegativeIndex": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "index-out-of-bounds/VulnerableOffByOne": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "integer-overflow/SafeBoundedAccumulator": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "integer-overflow/SafeBoundedShift": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "holds",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "integer-overflow/SafeCheckedAddition": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "silent"
+      }
+    },
+    "integer-overflow/SafeSmallValues": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "holds",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "integer-overflow/VulnerableAccumulator": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "guarded",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      }
+    },
+    "integer-overflow/VulnerableAddition": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "guarded",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      }
+    },
+    "integer-overflow/VulnerableLeftShift": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "integer-overflow/VulnerableMultiplication": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "guarded",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      }
+    },
+    "null-dereference/RequiredNullableValue": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "null-dereference/SafeCoalesce": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "null-dereference/SafeNullCheck": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "null-dereference/SafeNullableCheck": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "null-dereference/SafeOrDefault": {
+      "role": "control",
+      "admitted": false,
+      "calor-default": {
+        "static": "invalid",
+        "witness": "not-run",
+        "outcome": "invalid"
+      },
+      "calor-equipped": {
+        "static": "invalid",
+        "witness": "not-run",
+        "outcome": "invalid"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "null-dereference/VulnerableChainedAccess": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "null-dereference/VulnerableFunctionReturn": {
+      "role": "defect",
+      "admitted": false,
+      "calor-default": {
+        "static": "invalid",
+        "witness": "not-run",
+        "outcome": "invalid"
+      },
+      "calor-equipped": {
+        "static": "invalid",
+        "witness": "not-run",
+        "outcome": "invalid"
+      },
+      "csharp-default": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "null-dereference/VulnerableNullDeref": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "path-traversal/SafeConstantPath": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "path-traversal/SafeSanitizedPath": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "holds",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "path-traversal/SafeWhitelistedPath": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "path-traversal/VulnerableFileRead": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "path-traversal/VulnerableFileWrite": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "path-traversal/VulnerablePathJoin": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "sql-injection/SafeConstantQuery": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "sql-injection/SafeEscapedInput": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "holds",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "sql-injection/SafeParameterizedQuery": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      }
+    },
+    "sql-injection/VulnerableIndirectTaint": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "sql-injection/VulnerableMultipleConcatenation": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    },
+    "sql-injection/VulnerableQuery": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "violation",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      }
+    }
+  }
+}
