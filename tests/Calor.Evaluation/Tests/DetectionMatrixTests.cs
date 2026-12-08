@@ -8,10 +8,10 @@ using Xunit;
 namespace Calor.Evaluation.Tests;
 
 /// <summary>
-/// Steps 1 to 4 of docs/plans/detection-matrix-design.md: the case index, the static half of the
+/// Steps 1 to 5 of docs/plans/detection-matrix-design.md: the case index, the static half of the
 /// two Calor and the two C# conditions, the witness run that tests each case's declared role on
-/// Calor and on its C# twin, the matrix that gives every case one outcome per condition, and
-/// the nine seeded pairs as spec-bearing cases.
+/// Calor and on its C# twin, the matrix that gives every case one outcome per condition, the
+/// nine seeded pairs as spec-bearing cases, and the report computed from the matrix.
 /// </summary>
 public class DetectionMatrixTests
 {
@@ -442,6 +442,86 @@ public class DetectionMatrixTests
         Assert.All(cells.Where(cell => cell.Condition == CSharpDetectionRunner.EquippedCondition), cell => Assert.Equal(CalorDetectionRunner.Unmatched, cell.Outcome));
         Assert.All(cells.Where(cell => cell.Role == DetectionCase.Control && CalorDetectionRunner.Conditions.Contains(cell.Condition)),
             cell => Assert.Equal(MatrixBuilder.Silent, cell.Outcome));
+    }
+
+    /// <summary>
+    /// The report's arithmetic on a hand-made matrix: the paired table has all four cells, a
+    /// class with fewer admitted controls than defects is not reportable, a case that is not
+    /// admitted is counted beside the class and nowhere in it, and a class the C# condition
+    /// does not state gets no paired table and counts as headroom.
+    /// </summary>
+    [Fact]
+    public void Report_CountsPairsHeadroomAndRuleFive()
+    {
+        var cells = new List<MatrixCell>();
+        void Case(string classId, string id, string role, bool admitted, string calorEquipped, string csharpEquipped)
+        {
+            foreach (var condition in MatrixBuilder.Conditions)
+                cells.Add(new MatrixCell($"{classId}/{id}", classId, role, condition, admitted, "", "",
+                    condition == CalorDetectionRunner.EquippedCondition ? calorEquipped
+                    : condition == CSharpDetectionRunner.EquippedCondition ? csharpEquipped : MatrixBuilder.Silent));
+        }
+        Case("a", "d1", DetectionCase.Defect, true, "build-warning", "build-error");
+        Case("a", "d2", DetectionCase.Defect, true, "proof", "silent");
+        Case("a", "d3", DetectionCase.Defect, true, "silent", "run");
+        Case("a", "d4", DetectionCase.Defect, true, "silent", "silent");
+        Case("a", "d5", DetectionCase.Defect, false, "build-warning", "build-error");
+        Case("a", "c1", DetectionCase.Control, true, "build-warning", "silent");
+        Case("a", "c2", DetectionCase.Control, true, "silent", "run");
+        Case("a", "c3", DetectionCase.Control, true, "silent", "silent");
+        Case("b", "d1", DetectionCase.Defect, true, "build-error", "unmatched");
+        Case("b", "c1", DetectionCase.Control, true, "silent", "unmatched");
+        DetectionClass Class(string id, bool specBearing) =>
+            new(id, specBearing, "", "", new HashSet<string>(), new HashSet<string>(), new HashSet<string>());
+        var conditions = CSharpConditions.Select(condition => condition.Id == CSharpDetectionRunner.EquippedCondition
+            ? condition with { Unmatched = new Dictionary<string, string> { ["b"] = "pending" } }
+            : condition with { Unmatched = new Dictionary<string, string>() }).ToArray();
+
+        var reports = DetectionMatrixReport.Build([Class("a", false), Class("b", true), Class("no-case", false)], cells, conditions);
+
+        Assert.Equal(new[] { "a", "b" }, reports.Select(report => report.Class));
+        var a = reports[0];
+        Assert.Equal((4, 3, 1, false), (a.Defects, a.Controls, a.Excluded, a.Reportable));
+        Assert.Equal(new PairedReport(Both: 1, OnlyCalor: 1, OnlyCSharp: 1, Neither: 1), a.Paired);
+        Assert.Equal((2, 0), (a.HeadroomSilent, a.HeadroomUnmatched));
+        Assert.Equal((2, 1, 3), (a.Conditions[CalorDetectionRunner.EquippedCondition].Detected,
+            a.Conditions[CalorDetectionRunner.EquippedCondition].ControlsFlagged, a.Conditions[CalorDetectionRunner.EquippedCondition].ControlsRead));
+        Assert.Equal((2, 1), (a.Conditions[CSharpDetectionRunner.EquippedCondition].Detected, a.Conditions[CSharpDetectionRunner.EquippedCondition].ControlsFlagged));
+        var b = reports[1];
+        Assert.True(b.Reportable);
+        Assert.Null(b.Paired);
+        Assert.Equal((0, 1), (b.HeadroomSilent, b.HeadroomUnmatched));
+        Assert.Equal(0, b.Conditions[CSharpDetectionRunner.EquippedCondition].ControlsRead);
+
+        var markdown = DetectionMatrixReport.Markdown(reports);
+        Assert.Contains("| a † | 4 | 1 | 1 | 1 | 1 |", markdown);
+        Assert.Contains("| b | 1 | not drawn: C# is unmatched (pending) | | | |", markdown);
+        // The marked class is in no total: the paired total has no class left to add up.
+        Assert.Contains("| Total, without † and without the classes not drawn | 0 | 0 | 0 | 0 | 0 |", markdown);
+    }
+
+    /// <summary>
+    /// Step 5's report on the real matrix. Two classes fail rule 5 and are kept out of the
+    /// totals. Over the rest, the C# equipped condition detects nothing that the Calor one
+    /// misses, and the three spec-bearing classes have no paired table yet.
+    /// </summary>
+    [Fact]
+    public async Task Report_OfTheMatrixNamesWhatIsReportable()
+    {
+        var reports = DetectionMatrixReport.Build(Classes.Values, (await Matrix.Value).Cells, CSharpConditions);
+        if (OperatingSystem.IsWindows()) return; // two classes are not run there, so their counts differ
+
+        Assert.Equal(Classes.Keys, reports.Select(report => report.Class));
+        Assert.Equal(new[] { "division-by-zero", "command-injection" }, reports.Where(report => !report.Reportable).Select(report => report.Class));
+        Assert.Equal(Classes.Values.Where(c => c.SpecBearing).Select(c => c.Id), reports.Where(report => report.Paired is null).Select(report => report.Class));
+
+        var paired = reports.Where(report => report.Reportable && report.Paired is not null).ToArray();
+        Assert.Equal(new[] { "null-dereference", "index-out-of-bounds", "integer-overflow", "sql-injection", "path-traversal" }, paired.Select(report => report.Class));
+        Assert.Equal((16, 8, 8, 0, 0), (paired.Sum(r => r.Defects), paired.Sum(r => r.Paired!.Both), paired.Sum(r => r.Paired!.OnlyCalor),
+            paired.Sum(r => r.Paired!.OnlyCSharp), paired.Sum(r => r.Paired!.Neither)));
+        Assert.Equal(
+            new[] { 0, 4, 4, 1, 3, 0, 0, 3, 3, 3 },
+            reports.Select(report => report.HeadroomSilent + report.HeadroomUnmatched));
     }
 
     /// <summary>Step 3's exit condition: every case has an outcome under every condition, and it is the pinned one.</summary>

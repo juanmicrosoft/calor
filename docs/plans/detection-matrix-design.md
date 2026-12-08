@@ -1,9 +1,10 @@
 # Detection matrix — design draft
 
 Draft of 2026-12-07. Not registered, not filed as an issue, and it authorises nothing.
-It proposes an instrument. Steps 1 to 4 of section 15 are built and their records are
-sections 16 to 19; section 18 is the first that compares the two languages, and section 19
-adds the nine seeded pairs. Counts in
+It proposes an instrument. Steps 1 to 5 of section 15 are built and their records are
+sections 16 to 20; section 18 is the first that compares the two languages, section 19
+adds the nine seeded pairs, and section 20 is the first M1 report, set against the
+predictions of section 10. Counts in
 sections 1 to 15 were read from the tree at `302c332df`. Statements about C# analyzers are marked where they were not checked.
 
 ## 1. The question
@@ -316,7 +317,8 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
   alone under each condition, attributes diagnostics by site and class, and prints counts
   per class. It then runs every witness on each condition's own build and prints the
   admitted cases and the matrix per class. `--output` writes the whole matrix: every static
-  row, every default witness and one cell per case and condition.
+  row, every default witness and one cell per case and condition. `--report` writes the
+  report of section 9 as Markdown (section 20).
 - Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` and
   `csharp-expectations.json` for the static outcomes, `witness-expectations.json` for the
   witness runs on the default builds and `matrix-expectations.json` for the 272 cells,
@@ -373,7 +375,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 | 2. C# twins for the 50 subject functions, with witnesses (**built**, section 17) | Every witness runs on both languages and the five cases that are not admitted are named with their cause; a second agent session has reviewed each twin against rule 2 of section 8 |
 | 3. `csharp-default` and `csharp-equipped` conditions (**built**, section 18) | Analyzer versions pinned; the matrix artifact has no empty cell |
 | 4. The nine seeded pairs added (**built**, section 19) | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
-| 5. First M1 report | Section 10's predictions are compared with the result, row by row, in the pull request body |
+| 5. First M1 report (**built**, section 20) | Section 10's predictions are compared with the result, row by row, in the pull request body |
 | 6. M2 operator catalogue | Catalogue merged before any mutant is compiled under any condition |
 
 ## 16. Step 1 record (2026-12-07)
@@ -954,3 +956,108 @@ Decisions this step leaves for the maintainer, continuing section 18's list:
     for the three subject cases of section 17 that Calor refuses for an unrelated
     Calor0410. That would admit them and change section 18's counts from 45 to 48 cases.
     Not done.
+
+## 20. Step 5 record (2026-12-08)
+
+The first M1 report, and section 10's predictions set against it. Every number is
+`non-independent` (rule 7) and none may be quoted in `README.md`, `CHANGELOG.md` or the
+website (rule 8).
+
+**Where the report comes from.** `detection-matrix --report <file>` writes the report of
+section 9 from the matrix: defects by outcome, controls flagged, the paired table of the
+two equipped conditions, headroom and net detection, per class. It is computed
+(`DetectionMatrixReport`), not typed, and it holds counts only. The full report is in the
+pull request body. The cells behind it are `matrix-expectations.json`.
+
+**Rule 5 as applied.** Two classes have fewer admitted controls than defects: division by
+zero (3 controls, 4 defects) and command injection (1 control, 3 defects). The report
+marks both and leaves them out of every total. Their rows are still printed. Hiding them
+would remove one row where only Calor detects and one where both do.
+
+**Paired table, `calor-equipped` against `csharp-equipped`.** Detected means any signal,
+at build or at run. † marks the two classes that fail rule 5.
+
+| Class | Defects | Both detect | Only Calor | Only C# | Neither | Headroom |
+|---|---|---|---|---|---|---|
+| Null dereference | 2 | 2 | 0 | 0 | 0 | 0 of 2 |
+| Division by zero † | 4 | 0 | 4 | 0 | 0 | 4 of 4 |
+| Index out of bounds | 4 | 0 | 4 | 0 | 0 | 4 of 4 |
+| Integer overflow | 4 | 3 | 1 | 0 | 0 | 1 of 4 |
+| SQL injection | 3 | 0 | 3 | 0 | 0 | 3 of 3 |
+| Command injection † | 3 | 3 | 0 | 0 | 0 | 0 of 3 |
+| Path traversal | 3 | 3 | 0 | 0 | 0 | 0 of 3 |
+| Scalar postcondition | 3 | not drawn: C# is `unmatched (pending #1813)` | | | | 3 of 3, pending |
+| Undeclared effect | 3 | not drawn | | | | 3 of 3, pending |
+| Laundered effect | 3 | not drawn | | | | 3 of 3, pending |
+| Total, without † and without the classes not drawn | 16 | 8 | 8 | 0 | 0 | |
+
+Controls flagged over the same five classes: `calor-equipped` 5 of 18, `csharp-equipped`
+1 of 18. Neither default condition flags a control.
+
+**Section 10, row by row.**
+
+| Class | Predicted | Observed | Reading |
+|---|---|---|---|
+| Null dereference | Tie, or near it | Both detect both defects. Neither flags any of 4 controls. | Holds, on 2 defects. With defaults C# is ahead: plain C# warns on both and `calor-default` is silent. |
+| Division by zero | Calor detects more at build, with more false alarms | Calor 4 of 4, C# 0 of 4. Neither flags any of 3 controls. | Detection part holds on data that rule 5 withholds. No false alarm was seen. |
+| Index out of bounds | The same | Calor 4 of 4 at build, C# 0 of 4. Calor flags 1 of 4 controls, C# none. | Holds, both parts. |
+| Integer overflow | The same | At build: Calor 4, C# 0. With the run: Calor 4, C# 3, because checked arithmetic stops the same three. Calor flags 2 of 4 controls, C# none. | Holds at build. The gap is one defect, the left shift, once run-time stops count. |
+| Off by one | The same | No case in M1. | Not tested. |
+| Missing case | C# ahead | No case in M1. | Not tested. |
+| Resource leak | C# ahead; Calor detects none | No case in M1. | Not tested. |
+| Injection | Unknown | Path: both 3 of 3, and both flag the same control. Command †: both 3 of 3. SQL: Calor 3 of 3, C# 0 of 3; Calor flags 1 of 3 controls. | Two classes tie. The SQL row depends on who knows the subject's sink (section 18, item 3). |
+| Scalar contract | Both detect; `proof` at build for Calor, `run` for C# | Calor: 3 `proof` under `--verify`, 3 `run` by default, no reference flagged. C#: fixtures not written. | Calor half holds. C# half pending #1813. |
+| Effects, direct and laundered | `unmatched` for C#, unless a public analyzer is found | Calor: 6 `build-error` with its defaults, no reference flagged. C#: fixtures not written. | Pending #1813. Nothing here says C# cannot state it. |
+
+Section 10 closed with a conditional summary: if the effect rows read `unmatched` and the
+spec-free rows read tie or C# ahead, Calor's measured advantage is effect checking and
+build-time contract proof. Its second premise is false. In three spec-free classes that
+pass rule 5, only Calor detects: index out of bounds (4), SQL injection (3) and one
+overflow. So that summary is not the one M1 supports.
+
+**What M1 supports.**
+
+1. Over the five paired classes that pass rule 5, `csharp-equipped` detects nothing that
+   `calor-equipped` misses: 8 both, 8 only Calor, 0 only C#, of 16 defects.
+2. The eight Calor-only detections cost false alarms: 5 of 18 controls flagged, against 1.
+3. Every Calor-only detection is a warning from `--analyze`. None fails the `calor` build,
+   and `calor` with its defaults reports none of them.
+4. Three of the eight rest on the SQL subject's sink name, which Calor's analysis has built
+   in and no C# rule knows.
+5. With defaults, the only build-time detections are plain C#'s two null warnings and
+   Calor's six effect errors. Calor's guards and checked arithmetic stop six more at run.
+
+**What M1 cannot show.**
+
+- **A class where C# leads.** Section 5 added missing case and resource leak because
+  Calor is expected to lose them. M1 has no case in either, nor in off by one. The zero in
+  the "Only C#" column is partly a fact about which subjects exist.
+- **Anything about the nine seeded pairs on the C# side**, until #1813.
+- **A rate.** 32 defects in 10 classes, two to four per class, written by this project to
+  exercise its own checkers. The counts describe these programs.
+
+**Headroom, for section 12.** A class has headroom when `csharp-equipped` leaves a defect
+without a signal.
+
+| Reading | Classes |
+|---|---|
+| Headroom, reportable | Index out of bounds (4 of 4), SQL injection (3 of 3, with the sink caveat), integer overflow (1 of 4) |
+| Headroom, withheld by rule 5 | Division by zero (4 of 4) |
+| No headroom | Null dereference, path traversal; command injection (withheld) |
+| Not known | The three spec-bearing classes, pending #1813 |
+
+On this evidence an agent benefit run could be built on index out of bounds now, and on
+division by zero once it has a fourth control. In both, what Calor adds is a warning, so
+such a run would measure whether an agent acts on a warning it can ignore.
+
+**Checks.** `DetectionMatrixTests`, 51 tests. Step 5 adds two: the report's arithmetic on
+a hand-made matrix with all four paired cells, an excluded case and an unmatched class;
+and the real report's reportable classes, paired totals and headroom per class.
+
+Decisions this step leaves for the maintainer, continuing section 19's list:
+
+14. **Cases for the three empty classes.** Off by one, missing case and resource leak have
+    no M1 case, and two of them are the classes where C# is expected to lead. Add subject
+    cases for them before any M1 number is cited (recommended), or leave them to M2.
+15. **Rule 5 in the report.** Marked and kept out of totals (done here), or left out of
+    the report altogether as the rule's wording says.

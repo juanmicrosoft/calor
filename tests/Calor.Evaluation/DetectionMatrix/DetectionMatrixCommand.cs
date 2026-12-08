@@ -9,8 +9,9 @@ namespace Calor.Evaluation.DetectionMatrix;
 /// <summary>
 /// <c>detection-matrix</c>: runs every case under the two Calor and the two C# conditions and
 /// runs every witness on each condition's own build, then prints counts per class.
-/// <c>--output</c> writes the whole matrix; <c>--write-expectations</c> rewrites the four
-/// ordinary fixtures that <c>DetectionMatrixTests</c> compares against.
+/// <c>--output</c> writes the whole matrix; <c>--report</c> writes the report of the design's
+/// section 9 as Markdown; <c>--write-expectations</c> rewrites the four ordinary fixtures that
+/// <c>DetectionMatrixTests</c> compares against.
 /// </summary>
 public static class DetectionMatrixCommand
 {
@@ -31,7 +32,9 @@ public static class DetectionMatrixCommand
         var command = new Command("detection-matrix", "Run the detection matrix for the Calor and C# conditions");
         var output = new Option<string?>("--output") { Description = "Write the matrix (every cell, static row and default witness) as JSON to this file" };
         var write = new Option<bool>("--write-expectations") { Description = $"Rewrite the four expectation fixtures in {DetectionCases.RelativeRoot}" };
+        var report = new Option<string?>("--report") { Description = "Write the report (counts per class and condition, the paired table, headroom, net detection) as Markdown to this file" };
         command.Options.Add(output);
+        command.Options.Add(report);
         command.Options.Add(write);
         command.SetAction(async (parseResult, _) =>
         {
@@ -48,6 +51,8 @@ public static class DetectionMatrixCommand
             Console.Write(UnmatchedSummary(conditions));
             if (parseResult.GetValue(output) is { } path)
                 File.WriteAllText(path, JsonSerializer.Serialize(matrix, Relaxed) + "\n");
+            if (parseResult.GetValue(report) is { } reportPath)
+                File.WriteAllText(reportPath, DetectionMatrixReport.Markdown(DetectionMatrixReport.Build(classes.Values, matrix.Cells, conditions)));
             if (parseResult.GetValue(write))
             {
                 string Fixture(string name) => Path.Combine(root, DetectionCases.RelativeRoot, name);
