@@ -1,6 +1,6 @@
 # Strategy review: from agent-first language to verifiable software engineering
 
-**Status:** Decision record and proposal. It takes effect only when the maintainer merges it. In session on 2026-12-08 the maintainer chose S1 and selected S2 to S5 at their recommended defaults (§10.3, §11). S6 to S8 are open. No issue has been filed or edited, and no compiler file was changed.
+**Status:** Decision record and proposal. It takes effect only when the maintainer merges it. In session on 2026-12-08 the maintainer chose S1 and selected S2 to S5 at their recommended defaults (§10.3, §11). S6 to S8 are open. On the maintainer's approval of this text in session, the issue edits of §11 were applied the same day. No issue was filed and no compiler file was changed.
 **Date:** 2026-12-08
 **Baseline:** worktree at `93b1c7724` (`Directory.Build.props` reads `0.30.0`; 0.31 is at close-out with one open issue, #1644). Every code reference was read at that commit. Nothing was built or run for the first draft. Five probes were then run on 2026-12-08 with a Debug build of that commit (appendix); they confirmed two readings and corrected one. Where a conclusion is still an inference from reading code, it says "read, not run".
 **Prompted by:** the maintainer's brief of 2026-12-08, "Calor: From Agent First Programming to Verifiable Software Engineering". The presentation it cites (*Faster devs, slower delivery*, Crispín Velez, 18 slides) was read after the first draft; §1.1 records what it changed.
@@ -646,23 +646,26 @@ Answered by the maintainer in session on 2026-12-08, after the review and the pr
 | Depth plan §4, rule 7 | From 0.34 the frozen-layer comparison is the #1702 command | S3 |
 | `0.37-comparison-protocol.md` | New section "Proposed additions"; open questions 16 to 19 | S5 |
 
-**Not changed here, and waiting for the maintainer's approval of the pull request** (issue text; nothing is edited or filed before that):
+**Applied to the issues on 2026-12-08**, after the maintainer approved this text in session ("Approved, edit issues"). Each edit is an insertion in the issue body marked "Added 2026-12-08 (direction decision, #1970, S*n*)". No milestone, label or state changed, and no issue was filed.
 
-| Issue | Action | Text |
-|---|---|---|
-| #1784 | Add three rows to the batch table | (1) Module-level `invariant`: parsed, emitted as a comment, checked nowhere. Decision: a warning on every use from the cut-over; the promise lists `invariant` as a form whose enforcement may arrive only by per-module opt-in (#1084). Changes `.calr` source: no. (2) Namespace defaults that read pure (`System.Reflection`, `System.Threading`, `System.Threading.Tasks`): owner #1731. (3) Soundness-exemption scope for effect manifests: owner #1805 |
-| #1805 | One clause in the promise, if the exemption is adopted | "A correction to a built-in effect manifest or namespace default that withdraws an unsound pure reading is a soundness fix under this exemption." |
-| #1731 | Add to scope | The three namespace defaults above, with the `Assembly.LoadFrom` probe as a seeded unsound control; `extern` rows as a named item, read and not yet probed |
-| new, 0.32 | File the `invariant` warning | S. Under planning rule 1 it must name what it displaces or ride an existing batch; recommended: the #1803 cut-over batch. Not checked: whether #1803 has room |
-| #1702 | Amend Dependencies and Work | The pilot-independent half is delivered in 0.34 ("Gate v0", §10.2). Scope adds: manifest, flag and raw-C# changes; `indeterminate` is obligation-changing; contracts addressed by normalized hash |
-| #1868 | Amend option A | The strict rule's frozen-layer comparison calls the #1702 command once it exists |
-| #1853 | Amend "Columns" | Add the per-obligation `guard` field (§5.3) and the header fields of §5.3. State that this JSON is the single evidence record |
-| #1703 | Amend Work | The evidence record is the #1853 JSON plus artifact digests; no second schema. `calor verify --format json`, the review packet and SARIF render from it, and their proven counts exclude satisfiable refinements and vacuous proofs |
-| #1708, #1709, #1710, #1711 | Link | The "Proposed additions" section of the protocol draft |
+| Issue | What was added |
+|---|---|
+| #1784 | Three rows in the batch table: module-level `invariant` (owner #1793; a warning on every use, and the promise names it as a form whose enforcement arrives only by per-module opt-in or a new edition); the three pure namespace defaults (owner #1731); the soundness-exemption scope (owner #1805) |
+| #1805 | One sentence in point 6. Point 6 already named "an unsound built-in effect contract"; the sentence says that this includes a namespace default and records the selection "yes". The declaration record still carries the settled wording |
+| #1731 | A sixth member group, the three pure namespace defaults, with the `Assembly.LoadFrom` probe as its seeded control. `extern` rows are named as a reading that has not been probed and are not part of the group |
+| #1793 | One sentence in the gate: the `invariant` warning row is a candidate. **This replaces the new 0.32 issue first proposed here.** The staging rule of #1784 already sends a decided row with no implementing issue to #1793, so the row rides an existing batch and planning rule 1 needs no displacement |
+| #1702 | The pilot-independent half is delivered in 0.34. One Acceptance bullet: manifest, enforcement-setting and preserved-C# changes and an `indeterminate` comparison are obligation-changing; contracts are matched by ID and normalized hash; four more tests |
+| #1868 | Item 7 of the strict rule: the frozen-layer comparison is the #1702 command once it is on `main`, and `--weakening-check` with its limits if that half slips |
+| #1853 | Two columns (the per-obligation guard, and the header of §5.3 with a count of module-level `invariant` clauses), a paragraph stating that this JSON is the single evidence record, and one Done-when clause |
+| #1703 | One Work bullet: the evidence record stores the #1853 JSON unchanged and defines no second stored status. The issue's own five words (proved, tested, assumed, unknown, unchecked) become a reading of that JSON, with the mapping written out |
+| #1708 | The protocol draft's "Proposed additions" are named as proposals this issue accepts or rejects with a reason |
+| #1709, #1710, #1711 | One conditional bullet each, applying only if #1708 adopts the matching proposal: parity for equipped C#'s protected paths; how 3a and 3b run in the harness; who authors controls for the two new task classes |
+
+**Scope these edits add.** #1731 gains a member group and #1853 gains two columns and a test. Neither was checked against its milestone's capacity. #1731's text lets the group fall to a later fix under point 6 of the promise if it does not fit 0.32.
 
 **How S5 was written.** §8.3 proposes a fourth arm. #1710 already applies the #1702 command to every 0.37 run as a grader, so the protocol text splits condition 3 instead: 3a is Calor as shipped and is reported; 3b puts the command in the acceptance path and is the gating condition. Equipped C# gets the same protection of its specification and test paths, or the comparison is unfair.
 
-**Displacement (planning rule 1).** Gate v0 claims the 0.34 capacity that the fallback cut of #1654–#1658 and #1850 frees. That cut applies only once #1833 records the fallback. If #1833 records consent instead, the maintainer names in that record what moves out of 0.34. Everything else above is text-only or changes an existing issue's body without adding work, except the `invariant` warning, which is flagged in its row.
+**Displacement (planning rule 1).** Gate v0 claims the 0.34 capacity that the fallback cut of #1654–#1658 and #1850 frees. That cut applies only once #1833 records the fallback. If #1833 records consent instead, the maintainer names in that record what moves out of 0.34. The `invariant` warning rides #1793, a conditional issue that takes capacity only if its gate opens.
 
 **Not done by these decisions.** No run is registered or authorised. No outreach is authorised. No public page changes: the README edits of §9 wait for the accounting fixes that make the T0 sentence true. No compiler behaviour changes.
 
