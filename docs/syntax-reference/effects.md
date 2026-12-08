@@ -69,7 +69,9 @@ This does not remove rows from callback types in its signature.
 
 Public/protected functions and methods, public operators, interface and abstract methods, extern
 methods, and delegate declarations require an explicit own row. A missing row
-reports `Calor0124`; write `!` for Pure. A constructor's
+reports `Calor0124`; write `!` for Pure. An abstract, interface or extern method
+has no body, so its callers are charged the row it declares. The compiler cannot
+check an extern row against native code. A constructor's
 body may always initialize (`mut`, `alloc`); anything more is `Calor0422` unless
 the constructor declares an optional own row after its header (for example
 `! throw` or `! unknown`), which then admits those effects too. Callers of `new`

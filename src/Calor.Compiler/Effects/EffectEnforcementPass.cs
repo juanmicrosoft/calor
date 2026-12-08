@@ -371,7 +371,10 @@ public sealed class EffectEnforcementPass
             foreach (var method in CallGraphAnalysis.EnumerateMethods(cls))
             {
                 _ownerClassByFunctionId[$"{cls.Name}.{method.Id}"] = cls;
-                if (method.IsAbstract)
+                // An extern method has no body either: its row is all a caller can be
+                // charged. Left out, its inferred effects were empty and a pure caller
+                // of an `extern ... ! fs:w` compiled (#1731).
+                if (method.IsAbstract || method.IsExtern)
                     _declarationOnlyRows[$"{cls.Name}.{method.Id}"] = method.Effects;
             }
             foreach (var ctor in CallGraphAnalysis.EnumerateConstructors(cls))
@@ -741,8 +744,11 @@ public sealed class EffectEnforcementPass
         var declarationOnly = _declarationOnlyRows.TryGetValue(function.Id, out var row);
         if (declarationOnly && UsesInferredEffects(function))
             return EffectSet.Unknown;
+        // A static extern method can still run its type's initialization, so it takes
+        // the full path below, which adds that trigger to its declared row.
         if (declarationOnly && RefinementPreconditions.Effective(function.Parameters, function.Preconditions).Count == 0
-            && function.Postconditions.Count == 0)
+            && function.Postconditions.Count == 0
+            && !_typeInitializationTriggers.ContainsKey(function.Id))
             return GetDeclaredEffects(row);
         var assumptions = new List<string>();
         var context = CreateInferenceContext(function.Id, sccMembers,

@@ -10,6 +10,10 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- A caller of an `extern` method is now charged the effect row that method declares (#1731). An effect row is the list of effects a function may perform, written after `!`. An `extern` method has no body, so the compiler cannot infer its effects; before this fix it charged callers nothing, and a function with a pure row (`!`) could call an `extern` method declared `! fs:w`. That call now reports `Calor0410` ("uses effect `fs:w` but does not declare it"). To fix it, add the effect to the caller's row. An `extern` method declared pure (`!`) still costs its callers nothing. The compiler cannot check an `extern` row against native code: the row is the declaration's own statement. `calor convert` writes a pure row for every `[DllImport]` method, so converted code compiles as before. None of the 1,823 `.calr` files in this repository declares an `extern` method, and neither does any of the 281 files that `calor migrate` writes for the three benchmark libraries (MediatR, Serilog, FluentValidation).
+
 ## [0.31.0] - 2026-12-08
 
 Calor 0.31 changes no syntax: 0.30 source compiles as before. You can now install the
