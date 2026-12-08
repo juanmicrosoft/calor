@@ -113,7 +113,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Exit criteria**
 
-- Proof yield (Proven, Assumed, Unsupported) reported before and after on a named set of native modules; or, if fewer than six corpus modules qualify under the selection rule of #1843, the outcome the maintainer recorded on #1662 (a relaxed rule fixed before measuring, or "not measurable on the corpus" with the yield reported under that caveat).
+- Proof yield (Proven, Assumed, Unsupported) reported before and after on a named set of native modules; or, if fewer than six corpus modules qualify under the selection rule of #1843, the outcome the maintainer recorded on #1662 (a relaxed rule fixed before measuring, or "not measurable on the corpus" with the yield reported under that caveat). The same report carries the kernel stratum (#1966) with its kill table at the entry and release commits, or "not measurable" under that issue's rule. The kill table may slip without holding the release; the before and after yield on the kernel stratum may not.
 - Every new verifier step has seeded unsound controls and safe controls in the registered instrument for that analysis (the sweep for the contract and obligation engines; BenchmarkSubjectRegressionTests and BugPatternRuntimeOracleTests for the bug-pattern and taint analyses), and that instrument is green.
 - The release is not earlier than the last freeze in the milestone that changed an existing sweep verdict plus the proof-claim count in days.
 
@@ -391,6 +391,7 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | Tests written in the language | None. `calor test` and `calor check` run `tests/*.cs` xUnit files (`Commands/TestCommand.cs:19-21`), and the write hook that `calor init` installs blocks every `.cs` file except `*.g.cs` and files under `obj/` (`Commands/HookCommand.cs:283-312`) | #1809 (0.32), #1825 (0.33) |
 | One command that builds, tests and checks | `calor check` (`Commands/TestCommand.cs:65`) | #1818 (0.32) |
 | Fast warm feedback | Not measured on 0.30; the last latency record, `bench/phase0-agent-native/latency/ml1-003/`, predates it (`CHANGELOG.md:3787`). The index build is about 8–15x its 0.29 cost (`eng/performance-baselines.json`, `performance-suite-seconds.noisePolicy`) | #1738 (0.31), #1818 (0.32), #1836 (0.33) |
+| A run that fails unless contracts are proven | None. `calor verify` exits 0 on unknown, timeout and unsupported (`Commands/VerifyCommand.cs:150-154`); obligation verification has no CLI surface. | #1868 (0.35) |
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
 | A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
 | Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |

@@ -1,10 +1,10 @@
 # Roadmap amendment: a strict verified core
 
-**Status:** Approved by the maintainer on 2026-12-07; §8 records the seven decisions. Every recommendation in the body was accepted, so where the body says "recommended", read "decided". Not yet done: the two new issues are not filed, and none of the text changes in §6 is applied.
+**Status:** Approved by the maintainer on 2026-12-07; §8 records the seven decisions. Every recommendation in the body was accepted, so where the body says "recommended", read "decided". Applied the same day: #1966 (VC-1) and #1967 (VC-3) are filed, and every text change in §6 is made. One reading in VC-4 was wrong and is corrected there.
 **Date:** 2026-12-07
 **Baseline:** `origin/main` at `8282b7d73` (version `0.30.0` in `Directory.Build.props`). Every code and document reference below was read at that commit. Nothing was built or run for this draft.
 **Author:** Juan Rivera (with Claude Code)
-**Amends:** [`roadmap-0.31-0.39.md`](roadmap-0.31-0.39.md) (one 0.35 exit criterion, one scorecard row), [`2026-11-30-verification-depth-loops-old-termination.md`](2026-11-30-verification-depth-loops-old-termination.md) (§4 and §6), and the bodies of #1868 and #1843.
+**Amends:** [`roadmap-0.31-0.39.md`](roadmap-0.31-0.39.md) (one 0.35 exit criterion, one scorecard row), [`2026-11-30-verification-depth-loops-old-termination.md`](2026-11-30-verification-depth-loops-old-termination.md) (§4, §6 and §7 item 4), and the bodies of #1662, #1843, #1868, #1881, #1888, #1889 and #1890. Files #1966 and #1967.
 **Prompted by:** a Copilot proposal of 2026-12-07 for an "enforceable verified subset", and the Stage 1 report published 2026-12-06 (`bench/phase0-agent-native/epochs/eval-030-stage1-c6/`).
 
 ---
@@ -76,13 +76,13 @@ Three readings follow.
 
 ## 3. Items
 
-Placeholders `NEW-VC-nn` follow the bundle's convention until an issue is filed.
+The two new items were filed on 2026-12-07 as #1966 and #1967.
 
 | Item | Action | Milestone | Size | Depends on | Displaces |
 |---|---|---|---|---|---|
-| VC-1 Kernel stratum, frozen contracts and kill table | new (`NEW-VC-01`), extends #1843 | 0.35 | M | #1853, #1843 | see below |
+| VC-1 Kernel stratum, frozen contracts and kill table | new (#1966), extends #1843 | 0.35 | M | #1853, #1843 | see below |
 | VC-2 Strict mode on `calor verify` | amend #1868 (option A gains a strict rule) | 0.35 | S | #1853, #1868 | decision-only; implementation is the issue #1868 already files |
-| VC-3 Admission rule for the verified core | new decision record (`NEW-VC-02`) | 0.35 | S | VC-1 before value | decision-only |
+| VC-3 Admission rule for the verified core | new decision record (#1967) | 0.35 | S | VC-1 before value | decision-only |
 | VC-4 Clause keywords and the edition | amend #1784, or #1881, #1888 and #1890 | 0.32 | S | — | text-only |
 | VC-5 Callee contracts inside bodies | named follow-up, not scheduled | after 0.35 | L | VC-1 after value, #1864 | none until scheduled |
 | VC-6 Exception freedom as a separate label | named follow-up, not scheduled | after VC-5 | L | VC-5 | none until scheduled |
@@ -236,6 +236,15 @@ the 0.30 parser can accept them contextually in clause position without reservin
 Recommended: (a), with (b) as the fallback if the parser cannot do it. Either is a text change to
 existing issues.
 
+**Correction, 2026-12-07.** The first bullet above is wrong about `invariant`. It is already in
+the 0.30 keyword table (`Parsing/Lexer.cs:76` at `8282b7d73`), where it introduces a type-level
+invariant (`Parsing/Parser.cs:1039`), so #1881 reserves nothing. The conflict is real for
+`decreases` and `old` only; neither is in the table. The decision (D4, contextual) is unchanged.
+Still not verified: that the parser can recognise `decreases` and `old` by position. The ambiguous
+shape is a first loop statement that calls a function named `decreases`. That check has to
+happen before the 0.32 cut-off, because the fallback (b) is gone after it; it is recorded on
+#1784.
+
 ### VC-5 and VC-6 — Named follow-ups, not scheduled
 
 - **VC-5, callee contracts inside bodies.** By the encoder's own summary
@@ -304,10 +313,10 @@ authorised (§8, D6), the row reads "not measured". An unmeasured item is not a 
    #1886: a contract form enters `ModeledForms` only with a fixture in which a seeded bug is
    `refuted`.
 
-## 6. Text to change (approved 2026-12-07, not yet applied)
+## 6. Text changed (approved and applied 2026-12-07)
 
 - **`roadmap-0.31-0.39.md`, 0.35 exit criteria, first bullet.** Append: "The same report carries
-  the kernel stratum (`NEW-VC-01`) with its kill table at the entry and release commits, or 'not
+  the kernel stratum (#1966) with its kill table at the entry and release commits, or 'not
   measurable' under that issue's rule. The kill table may slip without holding the release; the
   before and after yield on the kernel stratum may not."
 - **`roadmap-0.31-0.39.md`, §3 scorecard, new row.** Capability: "A run that fails unless
@@ -317,8 +326,9 @@ authorised (§8, D6), the row reads "not measured". An unmeasured item is not a 
 - **Depth plan §4.** Add the four rules of §5 above.
 - **Depth plan §6, coverage.** Add the kernel stratum beside the corpus and `samples/`.
 - **#1868.** Add the strict rule of VC-2 to option A's row and to "What the record contains".
-- **#1843.** Add the stratum `kernel` to step 1 and to `before.json`; link `NEW-VC-01`.
-- **#1784, or #1881, #1888 and #1890.** The outcome of VC-4.
+- **#1843.** Add the stratum `kernel` to step 1 and to `before.json`; link #1966.
+- **#1881, #1888, #1889 and #1890.** The outcome of VC-4: contextual, with the parser check and its fallback recorded on #1784. The depth plan's §7 item 4 carries the same note.
+- **#1662.** Two rows in the work table, for #1966 and #1967.
 
 No Annex A entry changes. No exit criterion is removed.
 
@@ -326,7 +336,7 @@ No Annex A entry changes. No exit criterion is removed.
 
 - It authorises no paid run and changes no registration.
 - It adds no default-on check, no hard error and no change to emitted C#.
-- It files no issue and edits no issue body. Those follow §8 as separate steps.
+- As drafted it filed no issue and edited no issue body. After §8 was answered, #1966 and #1967 were filed and the bodies of #1662, #1843, #1868, #1881, #1888, #1889 and #1890 were amended.
 - It does not claim that Calor code is verified, proven or bug-free in any public text. If a
   public sentence is ever written, the form is: "N of M frozen contracts in the named modules are
   proven at commit X; the rest are checked at run time."
