@@ -883,7 +883,7 @@ One correction of this record's own text was found on the way: §12.5 and #1973 
 | d (control) | An ordinary method declared `! fs:w` whose body calls `System.IO.File.WriteAllText` | Calor0410: `Run` uses effect `fs:w` but does not declare it |
 | e | As b, called without the class qualifier | Compiles |
 
-So the defect is larger than "self-attested". The declared row of an `extern` method is required and then ignored at its call sites. #1731 admits `extern` to its sixth group "until a probe shows an accepted unsound program"; probe b is one. Posting this result on #1731, and what follows from it, is the maintainer's call and is not done here. Not probed: instance `extern` methods, `extern` constructors and operators, and other declaration-only members (abstract and interface methods).
+So the defect is larger than "self-attested". The declared row of an `extern` method is required and then ignored at its call sites. #1731 admits `extern` to its sixth group "until a probe shows an accepted unsound program"; probe b is one. The result was posted on #1731 at the maintainer's request on 2026-12-08, and the one sentence on #1702 that called the reading unprobed was corrected. No issue body on #1731 or #1784 changed. Whether `extern` joins the sixth group or gets its own row, which outcome it takes, and whether the fix fits 0.32 are the maintainer's decisions. Likely cause, read and not run: `Effects/EffectEnforcementPass.cs:374-375` registers a declared row as a callee's summary only for abstract methods. Not probed: instance `extern` methods, `extern` constructors and operators, and other declaration-only members (abstract and interface methods).
 
 ---
 
