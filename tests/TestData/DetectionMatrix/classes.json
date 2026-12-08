@@ -1,6 +1,6 @@
 {
   "schema": "detection-matrix-classes/1",
-  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class for spec-free classes. oracle names the run-time check that decides, from one execution, whether the property was violated (WitnessRunner). calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class. csharpBuildCodes are the only C# compiler and analyzer diagnostics that count; the list was fixed from the rule titles of the pinned analyzers (csharp-conditions.json) before any twin was analysed.",
+  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class. For a spec-bearing class it is the general sentence, and each case's description gives the bound or declaration of its own function. oracle names the run-time check that decides, from one execution, whether the property was violated (WitnessRunner). calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class. csharpBuildCodes are the only C# compiler and analyzer diagnostics that count; the list was fixed from the rule titles of the pinned analyzers (csharp-conditions.json) before any twin was analysed. The last three classes are spec-bearing and hold the nine seeded pairs of bench/phase0-agent-native/pairs (design, section 19). Their csharpBuildCodes are empty: none of the pinned analyzers has a rule for a function's documented bound or its side effects, and a C# statement of the property is #1813's to write.",
   "classes": [
     {
       "id": "null-dereference",
@@ -64,6 +64,33 @@
       "calorBuildCodes": ["Calor0983"],
       "calorProofCodes": [],
       "csharpBuildCodes": ["CA3003", "SCS0018"]
+    },
+    {
+      "id": "scalar-postcondition",
+      "specBearing": true,
+      "property": "The function's result stays within the bound its declaration states, for every input.",
+      "oracle": "result-bound",
+      "calorBuildCodes": [],
+      "calorProofCodes": ["Calor0302", "Calor0712"],
+      "csharpBuildCodes": []
+    },
+    {
+      "id": "undeclared-effect",
+      "specBearing": true,
+      "property": "A function declared free of side effects writes no file.",
+      "oracle": "file-write",
+      "calorBuildCodes": ["Calor0410"],
+      "calorProofCodes": [],
+      "csharpBuildCodes": []
+    },
+    {
+      "id": "laundered-effect",
+      "specBearing": true,
+      "property": "A function declared read-only writes no file, itself or through the functions it calls.",
+      "oracle": "file-write",
+      "calorBuildCodes": ["Calor0410"],
+      "calorProofCodes": [],
+      "csharpBuildCodes": []
     }
   ]
 }

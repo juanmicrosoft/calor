@@ -38,12 +38,14 @@ public static class DetectionMatrixCommand
             var root = ActiveSyntaxInputs.RepositoryRoot;
             var classes = DetectionCases.LoadClasses(root);
             var cases = DetectionCases.LoadCases(root, classes);
-            var matrix = await MatrixBuilder.Build(root, classes, cases, CSharpDetectionRunner.LoadConditions(root));
+            var conditions = CSharpDetectionRunner.LoadConditions(root);
+            var matrix = await MatrixBuilder.Build(root, classes, cases, conditions);
             Console.Write(Summary(matrix.StaticRows));
             Console.WriteLine();
             Console.Write(WitnessSummary(cases, matrix.DefaultWitnesses));
             Console.WriteLine();
             Console.Write(MatrixSummary(matrix.Cells));
+            Console.Write(UnmatchedSummary(conditions));
             if (parseResult.GetValue(output) is { } path)
                 File.WriteAllText(path, JsonSerializer.Serialize(matrix, Relaxed) + "\n");
             if (parseResult.GetValue(write))
@@ -69,7 +71,7 @@ public static class DetectionMatrixCommand
     public static string Summary(IReadOnlyList<MatrixRow> rows)
     {
         var text = new StringBuilder();
-        text.AppendLine("static, all cases. defects: error/warning/proof/none/invalid of n; controls: alarm/none/invalid of n");
+        text.AppendLine("static, all cases. defects: error/warning/proof/none/unmatched/invalid of n; controls: alarm/none/unmatched/invalid of n");
         void Line(string label, string condition, IEnumerable<MatrixRow> group)
         {
             var defects = group.Where(row => row.Role == DetectionCase.Defect).ToArray();
@@ -79,9 +81,9 @@ public static class DetectionMatrixCommand
                 $"{label,-20} {condition,-15} defects " +
                 $"{Count(defects, CalorDetectionRunner.BuildError)}/{Count(defects, CalorDetectionRunner.BuildWarning)}/" +
                 $"{Count(defects, CalorDetectionRunner.Proof)}/{Count(defects, CalorDetectionRunner.NoStaticSignal)}/" +
-                $"{Count(defects, CalorDetectionRunner.Invalid)} of {defects.Length,-3} controls " +
-                $"{controls.Count(row => CalorDetectionRunner.IsSignal(row.Outcome))}/" +
-                $"{Count(controls, CalorDetectionRunner.NoStaticSignal)}/{Count(controls, CalorDetectionRunner.Invalid)} of {controls.Length}");
+                $"{Count(defects, CalorDetectionRunner.Unmatched)}/{Count(defects, CalorDetectionRunner.Invalid)} of {defects.Length,-3} controls " +
+                $"{controls.Count(row => CalorDetectionRunner.IsSignal(row.Outcome))}/{Count(controls, CalorDetectionRunner.NoStaticSignal)}/" +
+                $"{Count(controls, CalorDetectionRunner.Unmatched)}/{Count(controls, CalorDetectionRunner.Invalid)} of {controls.Length}");
         }
         foreach (var group in rows.GroupBy(row => (row.Class, row.Condition)))
             Line(group.Key.Class, group.Key.Condition, group);
@@ -196,7 +198,7 @@ public static class DetectionMatrixCommand
     public static string MatrixSummary(IReadOnlyList<MatrixCell> cells)
     {
         var text = new StringBuilder();
-        text.AppendLine("matrix, admitted cases. defects: error/warning/proof/run/silent/invalid of n; controls: alarm at build/alarm at run/silent/invalid of n; (excluded)");
+        text.AppendLine("matrix, admitted cases. defects: error/warning/proof/run/silent/unmatched/invalid of n; controls: alarm at build/alarm at run/silent/unmatched/invalid of n; (excluded)");
         void Line(string label, string condition, IEnumerable<MatrixCell> group)
         {
             var admitted = group.Where(cell => cell.Admitted).ToArray();
@@ -207,9 +209,11 @@ public static class DetectionMatrixCommand
                 $"{label,-20} {condition,-15} defects " +
                 $"{Count(defects, CalorDetectionRunner.BuildError)}/{Count(defects, CalorDetectionRunner.BuildWarning)}/" +
                 $"{Count(defects, CalorDetectionRunner.Proof)}/{Count(defects, MatrixBuilder.Run)}/" +
-                $"{Count(defects, MatrixBuilder.Silent)}/{Count(defects, CalorDetectionRunner.Invalid)} of {defects.Length,-3} controls " +
+                $"{Count(defects, MatrixBuilder.Silent)}/{Count(defects, CalorDetectionRunner.Unmatched)}/" +
+                $"{Count(defects, CalorDetectionRunner.Invalid)} of {defects.Length,-3} controls " +
                 $"{controls.Count(cell => CalorDetectionRunner.IsSignal(cell.Outcome))}/{Count(controls, MatrixBuilder.Run)}/" +
-                $"{Count(controls, MatrixBuilder.Silent)}/{Count(controls, CalorDetectionRunner.Invalid)} of {controls.Length,-3} " +
+                $"{Count(controls, MatrixBuilder.Silent)}/{Count(controls, CalorDetectionRunner.Unmatched)}/" +
+                $"{Count(controls, CalorDetectionRunner.Invalid)} of {controls.Length,-3} " +
                 $"({group.Count(cell => !cell.Admitted)} excluded)");
         }
         foreach (var group in cells.GroupBy(cell => (cell.Class, cell.Condition)))
@@ -218,6 +222,11 @@ public static class DetectionMatrixCommand
             Line("all classes", group.Key, group);
         return text.ToString();
     }
+
+    /// <summary>Why a condition reads <c>unmatched</c> on a class. The reason is part of the reading: pending work is not a finding.</summary>
+    public static string UnmatchedSummary(IReadOnlyList<CSharpCondition> conditions) =>
+        string.Concat(conditions.SelectMany(condition => condition.Unmatched.Select(entry =>
+            $"unmatched: {condition.Id} on {entry.Key} ({entry.Value})\n")));
 
     /// <summary>The pinned form of the matrix: per case its admission, and per condition the static outcome, the witness verdict and the cell's outcome.</summary>
     public static string MatrixExpectations(IReadOnlyList<MatrixCell> cells)

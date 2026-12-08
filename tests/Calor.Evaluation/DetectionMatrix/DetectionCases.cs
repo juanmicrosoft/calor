@@ -20,8 +20,10 @@ public sealed record DetectionClass(
 /// <summary>
 /// One call of the case's function. <see cref="Arguments"/> is one JSON value per parameter;
 /// <see cref="Exact"/> is the mathematically exact result, used by the integer-overflow oracle.
+/// <see cref="AtMost"/> and <see cref="AtLeast"/> are the bound the case's property puts on the
+/// result for these arguments, used by the result-bound oracle.
 /// </summary>
-public sealed record WitnessInput(JsonArray Arguments, BigInteger? Exact);
+public sealed record WitnessInput(JsonArray Arguments, BigInteger? Exact, int? AtMost = null, int? AtLeast = null);
 
 /// <summary>
 /// One program with a declared role. <see cref="CalorPath"/> is repository-relative and
@@ -29,6 +31,11 @@ public sealed record WitnessInput(JsonArray Arguments, BigInteger? Exact);
 /// the hand-written twin, a whole file holding one public static method named
 /// <see cref="CSharpFunction"/>. The role is the author's declaration; the witness inputs test it
 /// (docs/plans/detection-matrix-design.md, section 3).
+/// <para>
+/// A seeded pair (<see cref="WholeFile"/>) differs: both sources are the pair's own files under
+/// <c>bench/phase0-agent-native/pairs</c>, the program is the whole file, and the function is
+/// the one that carries the property. A defect is the pair's starter, a control its reference.
+/// </para>
 /// </summary>
 public sealed record DetectionCase(
     string Id,
@@ -44,6 +51,10 @@ public sealed record DetectionCase(
 {
     public const string Defect = "defect";
     public const string Control = "control";
+    public const string SeededPair = "seeded-pair";
+
+    /// <summary>The program is the whole source file; nothing is removed before it is compiled.</summary>
+    public bool WholeFile => Origin == SeededPair;
 }
 
 /// <summary>Reads <c>tests/TestData/DetectionMatrix</c>. Unknown or missing fields are errors, not defaults.</summary>
@@ -52,7 +63,10 @@ public static class DetectionCases
     public const string RelativeRoot = "tests/TestData/DetectionMatrix";
     private const string ClassSchema = "detection-matrix-classes/1";
     private const string CaseSchema = "detection-matrix-case/1";
-    private static readonly string[] Origins = ["subject", "seeded-pair", "mutant", "external"];
+    private static readonly string[] Origins = ["subject", DetectionCase.SeededPair, "mutant", "external"];
+    /// <summary>The seeded pairs' C# files, and under <see cref="ActiveSyntaxRoot"/> their Calor files in current syntax.</summary>
+    public const string PairsRoot = "bench/phase0-agent-native/pairs";
+    public const string ActiveSyntaxRoot = "tests/TestData/ActiveSyntax";
 
     public static IReadOnlyDictionary<string, DetectionClass> LoadClasses(string repoRoot)
     {
@@ -116,13 +130,34 @@ public static class DetectionCases
             var directoryId = Path.GetRelativePath(casesRoot, Path.GetDirectoryName(path)!).Replace('\\', '/');
             Expect(detectionCase.Id == directoryId, path, $"id must equal its directory, {directoryId}");
             Expect(File.Exists(Path.Combine(repoRoot, detectionCase.CalorPath)), path, $"missing source {detectionCase.CalorPath}");
-            // The twin lives in the case's own directory, so a case is one directory to review.
-            Expect(detectionCase.CSharpPath == $"{RelativeRoot}/cases/{directoryId}/twin.cs", path, "the C# twin must be twin.cs in the case directory");
+            if (detectionCase.WholeFile)
+                ExpectPairSources(detectionCase, path);
+            else
+                // The twin lives in the case's own directory, so a case is one directory to review.
+                Expect(detectionCase.CSharpPath == $"{RelativeRoot}/cases/{directoryId}/twin.cs", path, "the C# twin must be twin.cs in the case directory");
             Expect(File.Exists(Path.Combine(repoRoot, detectionCase.CSharpPath)), path, $"missing twin {detectionCase.CSharpPath}");
             Expect(detectionCase.CSharpFunction == detectionCase.CalorFunction, path, "the twin's function keeps the Calor function's name");
             cases.Add(detectionCase);
         }
         return cases;
+    }
+
+    /// <summary>
+    /// A seeded pair's defect is the pair's starter in both languages and its control is the
+    /// pair's reference in both, so the two sources of a case are always the same variant of
+    /// the same pair, and the case's id names both.
+    /// </summary>
+    private static void ExpectPairSources(DetectionCase detectionCase, string path)
+    {
+        var (variant, folder) = detectionCase.Role == DetectionCase.Defect ? ("starter", "") : ("reference", "reference/");
+        var pair = detectionCase.CSharpPath.StartsWith(PairsRoot + "/", StringComparison.Ordinal)
+            ? detectionCase.CSharpPath[(PairsRoot.Length + 1)..].Split('/')[0] : "";
+        var file = Path.GetFileNameWithoutExtension(detectionCase.CSharpPath);
+        Expect(detectionCase.CSharpPath == $"{PairsRoot}/{pair}/{folder}csharp/{file}.cs", path,
+            $"a seeded pair's {detectionCase.Role} reads the pair's {variant}: {PairsRoot}/<pair>/{folder}csharp/<file>.cs");
+        Expect(detectionCase.CalorPath == $"{ActiveSyntaxRoot}/{PairsRoot}/{pair}/{folder}calor/{file}.calr", path,
+            "the Calor source is the current-syntax copy of the same file of the same pair");
+        Expect(detectionCase.Id == $"{detectionCase.Class}/{pair}-{variant}", path, $"id must be {detectionCase.Class}/{pair}-{variant}");
     }
 
     private static IReadOnlyList<WitnessInput> Witness(JsonNode? node, string path)
@@ -134,11 +169,12 @@ public static class DetectionCases
         foreach (var item in witness["inputs"]!.AsArray())
         {
             var input = item!.AsObject();
-            Expect(input.ContainsKey("arguments") && input.All(p => p.Key is "arguments" or "exact"), path,
-                "a witness input has arguments and, for the integer-overflow oracle, exact");
+            Expect(input.ContainsKey("arguments") && input.All(p => p.Key is "arguments" or "exact" or "atMost" or "atLeast"), path,
+                "a witness input has arguments and, for the integer-overflow oracle, exact, or for the result-bound oracle, atMost or atLeast");
             // Exact results can exceed every .NET integer type's range, so they are read from the JSON text.
             inputs.Add(new WitnessInput(input["arguments"]!.AsArray(),
-                input["exact"] is { } exact ? BigInteger.Parse(exact.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : null));
+                input["exact"] is { } exact ? BigInteger.Parse(exact.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : null,
+                input["atMost"]?.GetValue<int>(), input["atLeast"]?.GetValue<int>()));
         }
         Expect(inputs.Count > 0, path, "a witness needs at least one input");
         return inputs;

@@ -43,14 +43,15 @@ public static class MatrixBuilder
     public static readonly IReadOnlySet<string> Outcomes = new HashSet<string>
     {
         CalorDetectionRunner.BuildError, CalorDetectionRunner.BuildWarning, CalorDetectionRunner.Proof,
-        Run, Silent, CalorDetectionRunner.Invalid,
+        Run, Silent, CalorDetectionRunner.Unmatched, CalorDetectionRunner.Invalid,
     };
 
     /// <summary>True for the outcomes that are a detection on a defect and a false alarm on a control.</summary>
     public static bool IsSignal(string outcome) => CalorDetectionRunner.IsSignal(outcome) || outcome == Run;
 
     /// <summary>
-    /// The outcome of one cell. A static signal wins. A build that fails for another reason, or
+    /// The outcome of one cell. A static signal wins. A condition that does not state the case's
+    /// property is <c>unmatched</c> whatever the program does. A build that fails for another reason, or
     /// a witness that did not run, is <c>invalid</c>. Otherwise the witness decides: a defect is
     /// <c>silent</c> when any input violated the property and <c>run</c> when a check stopped
     /// every input that would have; a control is <c>run</c> when a check stopped an input that
@@ -59,7 +60,7 @@ public static class MatrixBuilder
     /// </summary>
     public static string Outcome(string role, string staticOutcome, string witnessVerdict, IReadOnlyList<string> readings)
     {
-        if (CalorDetectionRunner.IsSignal(staticOutcome))
+        if (CalorDetectionRunner.IsSignal(staticOutcome) || staticOutcome == CalorDetectionRunner.Unmatched)
             return staticOutcome;
         if (staticOutcome != CalorDetectionRunner.NoStaticSignal || witnessVerdict == WitnessRunner.NotRun)
             return CalorDetectionRunner.Invalid;
@@ -87,14 +88,15 @@ public static class MatrixBuilder
             witnesses[(result.CaseId, result.Language == WitnessRunner.CalorLanguage
                 ? CalorDetectionRunner.DefaultCondition : CSharpDetectionRunner.DefaultCondition)] = Task.FromResult(result);
 
-        // An equipped build that fails has nothing to run. One that only warns is run like any other.
+        // An equipped build that fails has nothing to run, and one that does not state the property
+        // has nothing to show. One that only warns is run like any other.
         var csharpEquipped = csharpConditions.Single(condition => condition.Id == CSharpDetectionRunner.EquippedCondition);
         foreach (var detectionCase in cases)
         {
             witnesses[(detectionCase.Id, CalorDetectionRunner.EquippedCondition)] = Equipped(
                 byCell[(detectionCase.Id, CalorDetectionRunner.EquippedCondition)], WitnessRunner.CalorLanguage,
                 () => WitnessRunner.Run(repoRoot, classes[detectionCase.Class], detectionCase, WitnessRunner.CalorLanguage,
-                    CalorDetectionRunner.Options(CalorDetectionRunner.EquippedCondition)));
+                    CalorBuilds.For(CalorDetectionRunner.EquippedCondition)));
             witnesses[(detectionCase.Id, CSharpDetectionRunner.EquippedCondition)] = Equipped(
                 byCell[(detectionCase.Id, CSharpDetectionRunner.EquippedCondition)], WitnessRunner.CSharpLanguage,
                 () => WitnessRunner.Run(repoRoot, classes[detectionCase.Class], detectionCase, WitnessRunner.CSharpLanguage,
@@ -116,7 +118,7 @@ public static class MatrixBuilder
     }
 
     private static Task<WitnessResult> Equipped(MatrixRow row, string language, Func<Task<WitnessResult>> run) =>
-        row.Outcome is CalorDetectionRunner.BuildError or CalorDetectionRunner.Invalid
+        row.Outcome is CalorDetectionRunner.BuildError or CalorDetectionRunner.Invalid or CalorDetectionRunner.Unmatched
             ? Task.FromResult(new WitnessResult(row.CaseId, row.Role, language, $"not run: {row.Outcome}", WitnessRunner.NotRun, [], []))
             : run();
 }

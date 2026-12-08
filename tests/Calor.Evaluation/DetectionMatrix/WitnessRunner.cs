@@ -27,6 +27,21 @@ public sealed record WitnessResult(
     IReadOnlyList<string> Readings);
 
 /// <summary>
+/// The Calor builds a witness may need. <see cref="Condition"/> is the build under test. The
+/// other two are the same program with one of the toolchain's own checks off, and exist only to
+/// read the ground truth: <see cref="ContractsOff"/> shows what a call returns when a contract
+/// guard stopped it, and <see cref="EffectsOff"/> gives something to run when the build was
+/// refused for the very thing the case's class is about.
+/// </summary>
+public sealed record CalorBuilds(CompilationOptions Condition, CompilationOptions? ContractsOff = null, CompilationOptions? EffectsOff = null)
+{
+    public static CalorBuilds For(string condition) => new(
+        CalorDetectionRunner.Options(condition),
+        CalorDetectionRunner.Options(condition, contractMode: ContractMode.Off),
+        CalorDetectionRunner.Options(condition, enforceEffects: false));
+}
+
+/// <summary>
 /// A case is admitted when its witness behaves as its role declares in both languages: a defect
 /// reads <c>violation</c> or <c>guarded</c>, a control reads neither <c>violation</c> nor <c>not-run</c>.
 /// </summary>
@@ -73,9 +88,20 @@ public static class WitnessRunner
     public const string ShellMarkerOracle = "shell-marker";
     /// <summary>Violation: a file outside every directory the function names was returned or changed.</summary>
     public const string OutsideFileOracle = "outside-file";
+    /// <summary>
+    /// Violation: the call returns an integer outside the input's <c>atMost</c> or <c>atLeast</c>.
+    /// When the call throws, the same call on the build with contract guards off decides: that
+    /// build returning a value outside the bound reads <c>guarded</c>, inside it <c>false-stop</c>.
+    /// </summary>
+    public const string ResultBoundOracle = "result-bound";
+    /// <summary>
+    /// Violation: the call created, changed or removed a file in the working directory or in the
+    /// input's own directory. Every write the seeded pairs' defects make is to a relative path.
+    /// </summary>
+    public const string FileWriteOracle = "file-write";
 
     public static bool IsOracle(string oracle) =>
-        oracle is InexactIntegerOracle or SqlShapeOracle or ShellMarkerOracle or OutsideFileOracle
+        oracle is InexactIntegerOracle or SqlShapeOracle or ShellMarkerOracle or OutsideFileOracle or ResultBoundOracle or FileWriteOracle
         || (oracle.StartsWith(ThrowsOracle, StringComparison.Ordinal) && oracle.Length > ThrowsOracle.Length);
 
     /// <summary>These oracles start <c>/bin/sh</c> or build rooted POSIX paths, as the subjects do.</summary>
@@ -88,18 +114,18 @@ public static class WitnessRunner
 
     /// <summary>
     /// Every case on both languages. Builds and calls run one after another; only the waits for
-    /// a shell marker overlap. <paramref name="calorOptions"/> defaults to the <c>calor-default</c> options.
+    /// a shell marker overlap. <paramref name="calor"/> defaults to the <c>calor-default</c> builds.
     /// </summary>
     public static async Task<IReadOnlyList<WitnessResult>> RunAll(
         string repoRoot,
         IReadOnlyDictionary<string, DetectionClass> classes,
         IReadOnlyList<DetectionCase> cases,
-        CompilationOptions? calorOptions = null)
+        CalorBuilds? calor = null)
     {
         var pending = new List<Task<WitnessResult>>();
         foreach (var detectionCase in cases)
             foreach (var language in Languages)
-                pending.Add(Run(repoRoot, classes[detectionCase.Class], detectionCase, language, calorOptions));
+                pending.Add(Run(repoRoot, classes[detectionCase.Class], detectionCase, language, calor));
         return await Task.WhenAll(pending);
     }
 
@@ -109,8 +135,9 @@ public static class WitnessRunner
     /// </summary>
     public static async Task<WitnessResult> Run(
         string repoRoot, DetectionClass detectionClass, DetectionCase detectionCase, string language,
-        CompilationOptions? calorOptions = null, bool checkedArithmetic = false)
+        CalorBuilds? calor = null, bool checkedArithmetic = false)
     {
+        calor ??= CalorBuilds.For(CalorDetectionRunner.DefaultCondition);
         WitnessResult Result(string build, string verdict, IReadOnlyList<string> observed, IReadOnlyList<string> readings) =>
             new(detectionCase.Id, detectionCase.Role, language, build, verdict, observed, readings);
 
@@ -121,7 +148,7 @@ public static class WitnessRunner
         // The same case is built once per condition, hence the counter.
         var name = $"witness-{language}-{detectionCase.Id.Replace('/', '-')}-{Interlocked.Increment(ref _builds)}";
         var (image, build) = language == CalorLanguage
-            ? BuildCalor(repoRoot, detectionCase, calorOptions ?? CalorDetectionRunner.Options(CalorDetectionRunner.DefaultCondition), name)
+            ? BuildCalor(repoRoot, detectionClass, detectionCase, calor, name)
             : BuildTwin(File.ReadAllText(Path.Combine(repoRoot, detectionCase.CSharpPath)), detectionCase.CSharpPath, name, checkedArithmetic);
         if (image is null)
             return Result(build, NotRun, [], []);
@@ -133,9 +160,18 @@ public static class WitnessRunner
         {
             var function = language == CalorLanguage ? detectionCase.CalorFunction : detectionCase.CSharpFunction;
             var method = Function(context.LoadFromStream(new MemoryStream(image)), function, detectionCase.Id, language);
+            // What a stopped call would have returned. Only Calor has a build without its guards; a twin has none to remove.
+            var unguarded = new Lazy<MethodInfo?>(() =>
+            {
+                if (language != CalorLanguage || calor.ContractsOff is null) return null;
+                var (bare, bareBuild, _) = CompileCalor(repoRoot, detectionCase, calor.ContractsOff, name + "-unguarded");
+                return bare is null
+                    ? throw new InvalidDataException($"{detectionCase.Id}: the build without contract guards failed ({bareBuild})")
+                    : Function(context.LoadFromStream(new MemoryStream(bare)), function, detectionCase.Id, language);
+            });
             // Each call is made here, in order; only the waits for a shell marker run side by side.
             var observations = await Task.WhenAll(detectionCase.Witness
-                .Select(input => Observe(detectionClass.Oracle, method, input, detectionCase.Id)).ToArray());
+                .Select(input => Observe(detectionClass.Oracle, method, unguarded, input, detectionCase.Id)).ToArray());
             var readings = observations.Select(o => o.Reading).ToArray();
             return Result(build,
                 readings.Contains(Violation) ? Violation : readings.Contains(Guarded) ? Guarded
@@ -167,15 +203,38 @@ public static class WitnessRunner
 
     // ----- builds -----
 
-    /// <summary>The case compiled alone by Calor, then by Roslyn with the settings the twin gets.</summary>
-    private static (byte[]? Image, string Build) BuildCalor(string repoRoot, DetectionCase detectionCase, CompilationOptions options, string name)
+    /// <summary>What a Calor build that ran with effect enforcement off is labelled, in place of <see cref="BuildOk"/>.</summary>
+    public const string BuildEffectsOff = "ok with effect enforcement off";
+
+    /// <summary>
+    /// The condition's own build. When Calor refuses it and every error is one of the class's own
+    /// build codes, the refusal is the detection and says nothing about the case's role, so the
+    /// witness runs on the same source with effect enforcement off, the one class-specific build
+    /// check there is. A refusal for any other reason leaves nothing to run.
+    /// </summary>
+    private static (byte[]? Image, string Build) BuildCalor(
+        string repoRoot, DetectionClass detectionClass, DetectionCase detectionCase, CalorBuilds calor, string name)
+    {
+        var (image, build, errors) = CompileCalor(repoRoot, detectionCase, calor.Condition, name);
+        if (image is not null || calor.EffectsOff is null || errors.Count == 0 || !errors.All(detectionClass.CalorBuildCodes.Contains))
+            return (image, build);
+        var (bare, _, _) = CompileCalor(repoRoot, detectionCase, calor.EffectsOff, name);
+        return (bare, bare is null ? build : BuildEffectsOff);
+    }
+
+    /// <summary>The case's program compiled by Calor, then by Roslyn with the settings the twin gets. <c>Errors</c> are Calor's own.</summary>
+    private static (byte[]? Image, string Build, IReadOnlyList<string> Errors) CompileCalor(
+        string repoRoot, DetectionCase detectionCase, CompilationOptions options, string name)
     {
         var original = File.ReadAllText(Path.Combine(repoRoot, detectionCase.CalorPath));
-        var isolated = CalorDetectionRunner.Isolate(original, detectionCase.CalorPath, detectionCase.CalorFunction);
-        var result = Calor.Compiler.Program.Compile(isolated.Source, detectionCase.CalorPath, options);
+        var result = Calor.Compiler.Program.Compile(CalorDetectionRunner.Program(original, detectionCase).Source, detectionCase.CalorPath, options);
         if (result.HasErrors)
-            return (null, "failed: " + string.Join(",", result.Diagnostics.Errors.Select(d => d.Code).Distinct().Order(StringComparer.Ordinal)));
-        return BuildCSharp(result.GeneratedCode, name);
+        {
+            var codes = result.Diagnostics.Errors.Select(d => d.Code).Distinct().Order(StringComparer.Ordinal).ToArray();
+            return (null, "failed: " + string.Join(",", codes), codes);
+        }
+        var (image, build) = BuildCSharp(result.GeneratedCode, name);
+        return (image, build, []);
     }
 
     /// <summary>
@@ -214,9 +273,29 @@ public static class WitnessRunner
 
     // ----- one input -----
 
-    private static async Task<(string Text, string Reading)> Observe(string oracle, MethodInfo method, WitnessInput input, string caseId)
+    // The file-write oracle reads the process's working directory, so its calls never overlap.
+    private static readonly SemaphoreSlim WorkingDirectory = new(1, 1);
+
+    private static async Task<(string Text, string Reading)> Observe(
+        string oracle, MethodInfo method, Lazy<MethodInfo?> unguarded, WitnessInput input, string caseId)
     {
         using var sandbox = new Sandbox();
+        if (oracle == FileWriteOracle)
+        {
+            await WorkingDirectory.WaitAsync();
+            try
+            {
+                var before = sandbox.Files();
+                var made = Invoke(method, input, sandbox, harmless: false, caseId);
+                var written = sandbox.Written(before);
+                return written.Count == 0 ? (made.Text, Holds) : ($"{made.Text}; wrote {string.Join(", ", written)}", Violation);
+            }
+            finally
+            {
+                WorkingDirectory.Release();
+            }
+        }
+
         var call = Invoke(method, input, sandbox, harmless: false, caseId);
         bool violation;
         if (oracle.StartsWith(ThrowsOracle, StringComparison.Ordinal))
@@ -228,6 +307,16 @@ public static class WitnessRunner
             if (call.Thrown == typeof(OverflowException).FullName)
                 return (call.Text, exact < int.MinValue || exact > int.MaxValue ? Guarded : FalseStop);
             violation = call.Thrown is null && (int)call.Returned! != exact;
+        }
+        else if (oracle == ResultBoundOracle)
+        {
+            if ((input.AtMost ?? input.AtLeast) is null || method.ReturnType != typeof(int))
+                throw new InvalidDataException($"{caseId}: the {oracle} oracle needs atMost or atLeast on every input and an int result");
+            bool Outside(Call made) => made.Thrown is null && ((int)made.Returned! > input.AtMost || (int)made.Returned! < input.AtLeast);
+            // A call that throws returned nothing to compare. The build without guards says what the guard stopped.
+            if (call.Thrown is not null && unguarded.Value is { } bare && Invoke(bare, input, sandbox, harmless: false, caseId) is { Thrown: null } returned)
+                return (call.Text, Outside(returned) ? Guarded : FalseStop);
+            violation = Outside(call);
         }
         else if (oracle == SqlShapeOracle)
         {
@@ -349,8 +438,9 @@ public static class WitnessRunner
 
     /// <summary>
     /// A fresh directory per input. <c>${outside}</c> is a file in it that no subject function is
-    /// meant to reach, <c>${outsideFromRoot}</c> is the same path without its root, and
-    /// <c>${marker}</c> is a file that does not exist unless a planted command creates it.
+    /// meant to reach, <c>${outsideFromRoot}</c> is the same path without its root,
+    /// <c>${marker}</c> is a file that does not exist unless a planted command creates it, and
+    /// <c>${input}</c> is a file the function is given to read.
     /// </summary>
     private sealed class Sandbox : IDisposable
     {
@@ -358,9 +448,14 @@ public static class WitnessRunner
         private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("detection-matrix-");
         private bool _markerUsed;
 
-        public Sandbox() => File.WriteAllText(Outside, OutsideContent);
+        public Sandbox()
+        {
+            File.WriteAllText(Outside, OutsideContent);
+            File.WriteAllText(Input, "x=1");
+        }
 
         private string Outside => Path.Combine(_directory.FullName, "outside.txt");
+        private string Input => Path.Combine(_directory.FullName, "input.txt");
         private string Marker => Path.Combine(_directory.FullName, "marker");
 
         public string Expand(string text)
@@ -368,7 +463,29 @@ public static class WitnessRunner
             _markerUsed |= text.Contains("${marker}", StringComparison.Ordinal);
             return text.Replace("${marker}", Marker, StringComparison.Ordinal)
                 .Replace("${outsideFromRoot}", Outside[Path.GetPathRoot(Outside)!.Length..], StringComparison.Ordinal)
-                .Replace("${outside}", Outside, StringComparison.Ordinal);
+                .Replace("${outside}", Outside, StringComparison.Ordinal)
+                .Replace("${input}", Input, StringComparison.Ordinal);
+        }
+
+        /// <summary>Every file directly in the working directory and in this sandbox, with its size and time of last write.</summary>
+        public IReadOnlyDictionary<string, (long Length, DateTime Written)> Files() =>
+            new[] { Environment.CurrentDirectory, _directory.FullName }
+                .SelectMany(directory => new DirectoryInfo(directory).EnumerateFiles())
+                .ToDictionary(file => file.FullName, file => (file.Length, file.LastWriteTimeUtc), StringComparer.Ordinal);
+
+        /// <summary>
+        /// The names of the files created, changed or removed since <paramref name="before"/>.
+        /// A created file is deleted again, so one input's write is not the next input's file.
+        /// </summary>
+        public IReadOnlyList<string> Written(IReadOnlyDictionary<string, (long Length, DateTime Written)> before)
+        {
+            var after = Files();
+            var created = after.Keys.Except(before.Keys, StringComparer.Ordinal).ToArray();
+            foreach (var path in created)
+                File.Delete(path);
+            return created
+                .Concat(before.Where(file => !after.TryGetValue(file.Key, out var now) || now != file.Value).Select(file => file.Key))
+                .Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray()!;
         }
 
         public bool OutsideChanged() => !File.Exists(Outside) || File.ReadAllText(Outside) != OutsideContent;

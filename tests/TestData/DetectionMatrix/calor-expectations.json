@@ -488,6 +488,102 @@
         "outsideSite": []
       }
     },
+    "laundered-effect/W5C-001-catalog-cache-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "laundered-effect/W5C-001-catalog-cache-starter": {
+      "calor-default": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-starter": {
+      "calor-default": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "laundered-effect/W5C-003-session-index-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "laundered-effect/W5C-003-session-index-starter": {
+      "calor-default": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
     "null-dereference/RequiredNullableValue": {
       "calor-default": {
         "outcome": "no-static-signal",
@@ -708,6 +804,118 @@
         "outsideSite": []
       }
     },
+    "scalar-postcondition/W5B-001-shipping-quote-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-001-shipping-quote-starter": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "proof",
+        "inClass": [
+          "Calor0712:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-starter": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "proof",
+        "inClass": [
+          "Calor0712:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-starter": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "proof",
+        "inClass": [
+          "Calor0712:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
     "sql-injection/SafeConstantQuery": {
       "calor-default": {
         "outcome": "no-static-signal",
@@ -795,6 +1003,104 @@
         "outcome": "build-warning",
         "inClass": [
           "Calor0981:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-starter": {
+      "calor-default": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "Calor0923:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-starter": {
+      "calor-default": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-reference": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-starter": {
+      "calor-default": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "Calor0410:error"
         ],
         "otherAtSite": [],
         "outsideSite": []

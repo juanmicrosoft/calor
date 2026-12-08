@@ -24,7 +24,9 @@ public sealed record AnalyzerPackage(string Package, string Version, string Lice
 /// Otherwise each rule keeps the severity its analyzer ships with.
 /// <see cref="AdditionalFiles"/> are analyzer configuration files, passed as a project's
 /// <c>AdditionalFiles</c> are. <see cref="PromoteInClass"/> turns the diagnostics of the case's
-/// own class into errors.
+/// own class into errors. <see cref="Unmatched"/> names the spec-bearing classes whose property
+/// the condition does not state, each with the reason; a case of such a class reads
+/// <c>unmatched</c> under the condition.
 /// </summary>
 public sealed record CSharpCondition(
     string Id,
@@ -32,7 +34,8 @@ public sealed record CSharpCondition(
     IReadOnlyList<AnalyzerPackage> Analyzers,
     bool AllRules,
     IReadOnlyList<(string Name, string Text)> AdditionalFiles,
-    bool PromoteInClass);
+    bool PromoteInClass,
+    IReadOnlyDictionary<string, string> Unmatched);
 
 /// <summary>
 /// The two C# conditions of the detection matrix (docs/plans/detection-matrix-design.md,
@@ -88,8 +91,10 @@ public static class CSharpDetectionRunner
         foreach (var node in root["conditions"]!.AsArray())
         {
             var entry = node!.AsObject();
-            Expect(Keys(entry).SequenceEqual(["additionalFiles", "analyzers", "checkedArithmetic", "id", "promoteInClass", "rules"]), path,
-                "a condition has id, checkedArithmetic, analyzers, rules, additionalFiles, promoteInClass");
+            Expect(Keys(entry).SequenceEqual(["additionalFiles", "analyzers", "checkedArithmetic", "id", "promoteInClass", "rules", "unmatched"]), path,
+                "a condition has id, checkedArithmetic, analyzers, rules, additionalFiles, promoteInClass, unmatched");
+            var unmatched = entry["unmatched"]!.AsArray().Select(item => item!.AsObject()).ToArray();
+            Expect(unmatched.All(item => Keys(item).SequenceEqual(["class", "reason"])), path, "an unmatched entry has class and reason");
             var files = entry["additionalFiles"]!.AsArray().Select(file => file!.AsObject()).ToArray();
             Expect(files.All(file => Keys(file).SequenceEqual(["name", "text"])), path, "an additional file has name and text");
             var rules = entry["rules"]!.GetValue<string>();
@@ -99,7 +104,8 @@ public static class CSharpDetectionRunner
             conditions.Add(new CSharpCondition(entry["id"]!.GetValue<string>(), entry["checkedArithmetic"]!.GetValue<bool>(),
                 names.Select(name => packages[name]).ToArray(), rules == "all",
                 files.Select(file => (file["name"]!.GetValue<string>(), file["text"]!.GetValue<string>())).ToArray(),
-                entry["promoteInClass"]!.GetValue<bool>()));
+                entry["promoteInClass"]!.GetValue<bool>(),
+                unmatched.ToDictionary(item => item["class"]!.GetValue<string>(), item => item["reason"]!.GetValue<string>(), StringComparer.Ordinal)));
         }
         Expect(conditions.Select(c => c.Id).SequenceEqual([DefaultCondition, EquippedCondition]), path,
             $"conditions must be {DefaultCondition} then {EquippedCondition}");
@@ -119,6 +125,9 @@ public static class CSharpDetectionRunner
         var source = File.ReadAllText(Path.Combine(repoRoot, detectionCase.CSharpPath));
         var (outcome, inClass, otherAtSite, outsideSite) =
             Analyze(source, detectionCase.CSharpPath, detectionCase.CSharpFunction, detectionClass.CSharpBuildCodes, condition);
+        // The analyzers still run, so the row lists what they said at the site; none of it is about the property.
+        if (outcome == CalorDetectionRunner.NoStaticSignal && condition.Unmatched.ContainsKey(detectionClass.Id))
+            outcome = CalorDetectionRunner.Unmatched;
         return new MatrixRow(detectionCase.Id, detectionCase.Class, detectionCase.Role, condition.Id, outcome, inClass, otherAtSite, outsideSite);
     }
 

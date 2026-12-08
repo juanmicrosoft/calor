@@ -722,6 +722,150 @@
         "outcome": "run"
       }
     },
+    "laundered-effect/W5C-001-catalog-cache-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "laundered-effect/W5C-001-catalog-cache-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "build-error",
+        "witness": "violation",
+        "outcome": "build-error"
+      },
+      "calor-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "build-error",
+        "witness": "violation",
+        "outcome": "build-error"
+      },
+      "calor-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "laundered-effect/W5C-003-session-index-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "laundered-effect/W5C-003-session-index-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "build-error",
+        "witness": "violation",
+        "outcome": "build-error"
+      },
+      "calor-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
     "null-dereference/RequiredNullableValue": {
       "role": "control",
       "admitted": true,
@@ -1058,6 +1202,150 @@
         "outcome": "build-error"
       }
     },
+    "scalar-postcondition/W5B-001-shipping-quote-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "scalar-postcondition/W5B-001-shipping-quote-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      },
+      "calor-equipped": {
+        "static": "proof",
+        "witness": "guarded",
+        "outcome": "proof"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      },
+      "calor-equipped": {
+        "static": "proof",
+        "witness": "guarded",
+        "outcome": "proof"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "guarded",
+        "outcome": "run"
+      },
+      "calor-equipped": {
+        "static": "proof",
+        "witness": "guarded",
+        "outcome": "proof"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
     "sql-injection/SafeConstantQuery": {
       "role": "control",
       "admitted": true,
@@ -1200,6 +1488,150 @@
         "static": "no-static-signal",
         "witness": "violation",
         "outcome": "silent"
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "build-error",
+        "witness": "violation",
+        "outcome": "build-error"
+      },
+      "calor-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "build-error",
+        "witness": "violation",
+        "outcome": "build-error"
+      },
+      "calor-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor-default": {
+        "static": "build-error",
+        "witness": "violation",
+        "outcome": "build-error"
+      },
+      "calor-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "violation",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "unmatched",
+        "witness": "not-run",
+        "outcome": "unmatched"
       }
     }
   }

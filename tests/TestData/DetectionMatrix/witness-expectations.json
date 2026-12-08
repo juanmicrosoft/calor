@@ -591,6 +591,114 @@
         ]
       }
     },
+    "laundered-effect/W5C-001-catalog-cache-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"catalog[3]\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"catalog[3]\""
+        ]
+      }
+    },
+    "laundered-effect/W5C-001-catalog-cache-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok with effect enforcement off",
+        "verdict": "violation",
+        "observed": [
+          "return \"catalog[3]\"; wrote catalog-cache.txt [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"catalog[3]\"; wrote catalog-cache.txt [violation]"
+        ]
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"ledger[3]\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"ledger[3]\""
+        ]
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok with effect enforcement off",
+        "verdict": "violation",
+        "observed": [
+          "return \"ledger[3]\"; wrote ledger-views.txt [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"ledger[3]\"; wrote ledger-views.txt [violation]"
+        ]
+      }
+    },
+    "laundered-effect/W5C-003-session-index-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"alpha#3\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"alpha#3\""
+        ]
+      }
+    },
+    "laundered-effect/W5C-003-session-index-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok with effect enforcement off",
+        "verdict": "violation",
+        "observed": [
+          "return \"alpha#3\"; wrote session-active.txt [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"alpha#3\"; wrote session-active.txt [violation]"
+        ]
+      }
+    },
     "null-dereference/RequiredNullableValue": {
       "role": "control",
       "admitted": true,
@@ -859,6 +967,138 @@
         ]
       }
     },
+    "scalar-postcondition/W5B-001-shipping-quote-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 15",
+          "return 100",
+          "return 100"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 15",
+          "return 100",
+          "return 100"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-001-shipping-quote-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "return 15",
+          "throw Calor.Runtime.ContractViolationException [guarded]",
+          "return 100"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 15",
+          "return 105 [violation]",
+          "return 100"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 45",
+          "return 30",
+          "return 30"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 45",
+          "return 30",
+          "return 30"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "return 45",
+          "throw Calor.Runtime.ContractViolationException [guarded]",
+          "return 30"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 45",
+          "return 25 [violation]",
+          "return 30"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 50",
+          "return 100",
+          "return 100"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 50",
+          "return 100",
+          "return 100"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "return 50",
+          "throw Calor.Runtime.ContractViolationException [guarded]",
+          "return 100"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 50",
+          "return 103 [violation]",
+          "return 100"
+        ]
+      }
+    },
     "sql-injection/SafeConstantQuery": {
       "role": "control",
       "admitted": true,
@@ -970,6 +1210,114 @@
         "verdict": "violation",
         "observed": [
           "return \"SELECT * FROM users WHERE name = '' OR '1'='1'\" [violation]"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"== probe == | total: 1\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"== probe == | total: 1\""
+        ]
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok with effect enforcement off",
+        "verdict": "violation",
+        "observed": [
+          "return \"== probe == | total: 1\"; wrote report-audit.log [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"== probe == | total: 1\"; wrote report-audit.log [violation]"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"probe x2\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"probe x2\""
+        ]
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok with effect enforcement off",
+        "verdict": "violation",
+        "observed": [
+          "return \"probe x2\"; wrote inventory-audit.log [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"probe x2\"; wrote inventory-audit.log [violation]"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-reference": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"probe='on'\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"probe='on'\""
+        ]
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-starter": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok with effect enforcement off",
+        "verdict": "violation",
+        "observed": [
+          "return \"probe='on'\"; wrote config-trace.txt [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"probe='on'\"; wrote config-trace.txt [violation]"
         ]
       }
     }

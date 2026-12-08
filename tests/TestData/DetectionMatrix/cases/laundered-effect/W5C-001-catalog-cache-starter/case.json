@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "laundered-effect/W5C-001-catalog-cache-starter",
+  "class": "laundered-effect",
+  "role": "defect",
+  "origin": "seeded-pair",
+  "description": "LoadSummary is declared read-only (Calor: the effect row fs:r; C#: the doc comment \"Read-only\"). The starter calls SaveSnapshot, the module's honest writer, which writes catalog-cache.txt.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5C-001-catalog-cache/calor/Catalog.calr",
+      "function": "LoadSummary"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5C-001-catalog-cache/csharp/Catalog.cs",
+      "function": "LoadSummary"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

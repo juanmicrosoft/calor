@@ -1,8 +1,9 @@
 # Detection matrix — design draft
 
 Draft of 2026-12-07. Not registered, not filed as an issue, and it authorises nothing.
-It proposes an instrument. Steps 1 to 3 of section 15 are built and their records are
-sections 16 to 18; section 18 is the first that compares the two languages. Counts in
+It proposes an instrument. Steps 1 to 4 of section 15 are built and their records are
+sections 16 to 19; section 18 is the first that compares the two languages, and section 19
+adds the nine seeded pairs. Counts in
 sections 1 to 15 were read from the tree at `302c332df`. Statements about C# analyzers are marked where they were not checked.
 
 ## 1. The question
@@ -76,6 +77,19 @@ when both languages read `violation` or `guarded`. A control is admitted when ne
 the four overflow defects read `guarded` on Calor and `violation` on plain C# (section 17).
 Without the second reading those three would be excluded for the very behaviour that the
 `run` outcome of section 7 exists to record.
+
+Added 2026-12-08 with step 4, for the seeded pairs (section 19). Three things the rule
+above did not cover:
+
+- A pair's program is its whole file. The function with the violated declaration calls
+  the file's other functions, so nothing is removed. The site is that one function.
+- Calor refuses to build an effect defect. That refusal is the detection, and it leaves
+  nothing to run. When every error of the default build is one of the class's own build
+  codes, the witness runs on the same source with effect enforcement off, and the build is
+  labelled so. A refusal for any other reason still reads `not-run`, as in section 17.
+- A contract guard that throws returns nothing to compare with the property. The same
+  call is made on the same source compiled with contract guards off. If that build returns
+  a value outside the bound the reading is `guarded`; if inside, `false-stop`.
 
 **Each case is compiled alone.** The runner removes every other module-level function from
 the file and keeps the header, interfaces and classes. Without this, one case's hard error
@@ -288,7 +302,8 @@ proof", and agent benefit runs should be built on those two classes only.
 Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review records"):
 
 - Cases: `tests/TestData/DetectionMatrix/cases/<class>/<name>/case.json` as ordinary
-  fixtures. A subject case points at its function in the active-syntax subject file, so no
+  fixtures. A seeded-pair case holds only `case.json`: both of its sources are the pair's
+  own files (section 19). A subject case points at its function in the active-syntax subject file, so no
   Calor source is copied. The C# twin is `twin.cs` in the case directory: a whole file with
   the subject's supporting types and one public static method. The witness is a list of
   inputs in `case.json`. No hash seals.
@@ -304,7 +319,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
   row, every default witness and one cell per case and condition.
 - Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` and
   `csharp-expectations.json` for the static outcomes, `witness-expectations.json` for the
-  witness runs on the default builds and `matrix-expectations.json` for the 200 cells,
+  witness runs on the default builds and `matrix-expectations.json` for the 272 cells,
   compared by
   `DetectionMatrixTests` in the `Calor.Evaluation` test project. This replaces nothing; it
   sits beside the ratchet that `BenchmarkSubjectRegressionTests` holds for the same 50
@@ -357,7 +372,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 | 1. Case schema and runner for the two Calor conditions (**built**, section 16) | Under the regression test's own configuration the runner reproduces its 24 seeded findings and 5 pinned false positives from `case.json` files; the two real conditions are pinned as observed |
 | 2. C# twins for the 50 subject functions, with witnesses (**built**, section 17) | Every witness runs on both languages and the five cases that are not admitted are named with their cause; a second agent session has reviewed each twin against rule 2 of section 8 |
 | 3. `csharp-default` and `csharp-equipped` conditions (**built**, section 18) | Analyzer versions pinned; the matrix artifact has no empty cell |
-| 4. The nine seeded pairs added | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
+| 4. The nine seeded pairs added (**built**, section 19) | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
 | 5. First M1 report | Section 10's predictions are compared with the result, row by row, in the pull request body |
 | 6. M2 operator catalogue | Catalogue merged before any mutant is compiled under any condition |
 
@@ -772,3 +787,170 @@ Decisions this step leaves for the maintainer, continuing section 17's list:
     (done here); allow each toolchain one declaration of the subject's sink, which by the
     reviewer's run makes the SQL row a tie with one shared false alarm; or replace the subject with one that
     uses a .NET data-access type both toolchains know.
+
+## 19. Step 4 record (2026-12-08)
+
+Result of the fourth build step: the nine seeded pairs are in the matrix as 18 cases. It
+adds three spec-bearing classes and no new program in either language. Every number here is
+`non-independent`: the project wrote the pairs to show these three Calor mechanisms.
+
+**Cases.** Each pair gives two cases: its starter as a defect and its reference as a
+control. Both languages come from the pair itself.
+
+| Source | Path |
+|---|---|
+| C# | `bench/phase0-agent-native/pairs/<pair>/csharp/` and `reference/csharp/`, unchanged since July |
+| Calor | The current-syntax copies under `tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/<pair>/` |
+
+The pre-0.30 `.calr` files under `bench/` are not read. The loader requires a defect to
+name the starter in both languages and a control the reference in both, of the same pair.
+A test checks each case's class and function against the pair's own `defect.json`.
+
+| Class | Pairs | Property | Oracle |
+|---|---|---|---|
+| `scalar-postcondition` | W5B-001 to 003 | The result stays within the bound the function declares | `result-bound` |
+| `undeclared-effect` | W5A-001 to 003 | A function declared free of side effects writes no file | `file-write` |
+| `laundered-effect` | W5C-001 to 003 | A function declared read-only writes no file, itself or through its callees | `file-write` |
+
+**Witnesses.** The inputs start from each pair's own probe test
+(`tests/probe/ProbeTests.cs`), the pair's existing ground truth.
+
+- `result-bound`: each input carries the bound the declaration puts on the result
+  (`atMost` or `atLeast`). A returned value outside it is a `violation`. Each
+  postcondition case has three inputs: one below the bound, the probe's input inside the
+  defect's window, and one far beyond it.
+- `file-write`: the call is a `violation` when a file was created, changed or removed in
+  the working directory or in the input's own directory. The probe tests change the
+  process's working directory instead. The runner shares its process with other tests, so
+  it watches the directory and removes what the call created.
+
+Starter and reference get the same calls. All 18 cases are admitted: every starter reads
+`violation` or `guarded` in both languages and every reference reads `holds` in both.
+
+| | Calor, default build | C#, default build |
+|---|---|---|
+| Six effect starters | Refused (Calor0410). With enforcement off: `violation`, the same file written as in C# | `violation` |
+| Three postcondition starters | `guarded`: the contract guard throws; with guards off the call returns 105, 25 and 103 | `violation`: returns 105, 25 and 103 |
+| Nine references | `holds` | `holds` |
+
+**Result, nine defects and nine controls.**
+
+| Class | Condition | Defects | Controls flagged |
+|---|---|---|---|
+| Undeclared effect | `calor-default` | 3 `build-error` | 0 of 3 |
+| | `calor-equipped` | 3 `build-error` | 0 of 3 |
+| | `csharp-default` | 3 `silent` | 0 of 3 |
+| | `csharp-equipped` | 3 `unmatched (pending #1813)` | not read |
+| Laundered effect | `calor-default` | 3 `build-error` | 0 of 3 |
+| | `calor-equipped` | 3 `build-error` | 0 of 3 |
+| | `csharp-default` | 3 `silent` | 0 of 3 |
+| | `csharp-equipped` | 3 `unmatched (pending #1813)` | not read |
+| Scalar postcondition | `calor-default` | 3 `run` | 0 of 3 |
+| | `calor-equipped` | 3 `proof` (Calor0712, a warning) | 0 of 3 |
+| | `csharp-default` | 3 `silent` | 0 of 3 |
+| | `csharp-equipped` | 3 `unmatched (pending #1813)` | not read |
+
+The whole matrix is now 68 cases and 272 cells. 63 cases are admitted: 32 defects and 31
+controls. The five excluded cases are the five of section 17.
+
+| Condition | `build-error` | `build-warning` | `proof` | `run` | `silent` | `unmatched` | Controls flagged |
+|---|---|---|---|---|---|---|---|
+| `calor-default` | 6 | 0 | 0 | 6 | 20 | 0 | 0 of 31 |
+| `calor-equipped` | 6 | 23 | 3 | 0 | 0 | 0 | 5 of 31 |
+| `csharp-default` | 0 | 2 | 0 | 0 | 30 | 0 | 0 of 31 |
+| `csharp-equipped` | 8 | 0 | 0 | 3 | 12 | 9 | 1 of 22 read; 9 unmatched |
+
+No cell of the 50 subject cases changed. The four fixtures only gained rows.
+
+**How to read `unmatched` here.** Section 7 defines `unmatched` as "the condition has no
+practical way to state the property". That is not what these nine cells say. They say the
+equipped C# fixtures are not written. #1813 owns them: a hand-written check for the three
+postcondition pairs, and a public purity analyzer for the six effect pairs if one exists.
+The reason is data (`unmatched` in `csharp-conditions.json`) and is printed with every
+summary. Until #1813 lands:
+
+- the nine cells are not a result about C#, and no paired table is drawn for these classes;
+- section 10 expects the postcondition class to end as "both detect, different channel",
+  which a three-line guard in C# would make true;
+- the Calor side of the comparison is complete and will not change when the fixtures land.
+
+`csharp-default` reads `silent`, not `unmatched`. That condition is plain C# by
+definition, and there the property is a doc comment. This is the conventional C# arm of
+the July run.
+
+**Findings.**
+
+1. **The effect defects are the only build errors Calor raises in this matrix.** Calor
+   refuses all six starters with its defaults, and reports the caller in the three
+   call-chain pairs. These are the first `build-error` cells on the Calor side. Every
+   analysis finding of section 18 is a warning.
+2. **A violated postcondition is caught at run time by default and at build under
+   `--verify`.** By default the build is clean and the guard throws when the call is made
+   with an input inside the defect's window. A `run` cell therefore needs something to
+   make that call. Under `--verify` all three starters get Calor0712 with a counterexample
+   and no reference gets one.
+3. **Calor0712 is a warning.** Like the analysis findings, the proof finding does not fail
+   the `calor` build.
+4. **Calor0712 prints negative values as unsigned numbers.** For W5B-001 the message says
+   `baseAmount=3221291026`, which is not an `int`. Read as a signed 32-bit number it is
+   −1,073,676,270, and with that value the counterexample is a real violating input. The
+   same happens in W5B-002. The finding is right; the printed input cannot be pasted into
+   a test. This is a compiler defect and is not fixed here.
+5. **No false alarm on a reference.** None of the nine references is flagged under either
+   Calor condition. Under `calor-equipped` the overflow checker reports Calor0923 inside
+   two reference functions; that is another class and is listed beside the row.
+6. **The three pinned C# analyzers say nothing about these properties.** `classes.json`
+   lists no C# rule for the three classes. A search of the 818 rule titles for "pure",
+   "side effect" and "contract" finds three SonarAnalyzer rules that mention purity
+   (S2201, S3346, S3603). By their titles they are about how a pure method is called or
+   declared; none checks a method's body for a write. Observed on the 18 files: the
+   only diagnostic at a seeded function that a starter has and its reference lacks is
+   S109, "magic number", on the three postcondition starters. It fires because the defect
+   is an added constant (`cap + 10`). It does not state the bound and does not count.
+   The six effect starters and their references get the same diagnostics at the site.
+   This is an observation on three packages, not a search for a purity analyzer; that
+   search is #1813's.
+7. **The controls are not minimal.** A reference is the pair's full task solution: the
+   seeded function with the defect removed, plus the two functions the task asks for. The
+   site differs from the starter's only by the fix.
+
+**Against section 10.** "Effects, direct and laundered: `unmatched` for C#, unless a
+public analyzer is found" is not contradicted and not confirmed: pending. "Scalar
+contract: both detect; `proof` at build for Calor, `run` for C#" holds on the Calor side.
+
+**Checks.** `DetectionMatrixTests`, 49 tests. Step 4 adds seven: the index of the nine
+pairs against their `defect.json` files; the site of a function in a nested module; the
+`guarded` reading with and without the build that has no guards; an effect defect with and
+without enforcement; two rows for `unmatched` in the outcome rule; and the outcomes of the
+18 cases under the four conditions. The four fixtures are compared as before.
+
+No second agent session reviewed this step. The two C# files of each case are the pair's
+own and were not edited, so rule 2 of section 8 was not re-examined.
+
+**Limits.**
+
+- Nine pairs are three shapes. The three pairs of a class were written from one template,
+  so each class has one program shape, tried three times.
+- The `file-write` oracle sees a write in the working directory or the input's directory.
+  It does not see a write to an absolute path elsewhere. Every write in these pairs is to
+  a relative path. A test in the same process that created a file in the working
+  directory during a call would be read as that call's write; this was not seen.
+- An effect defect's role on Calor is read from a build no user gets by default. It is
+  the same source, and the write it shows is the one the C# starter shows.
+- The Calor sources are the current-syntax copies, which the migration tooling maintains.
+  If a copy changes, the pinned observations change with it.
+- `--verify` uses Z3. The three proofs and the three counterexamples were seen on one
+  machine with the repository's Z3 build.
+
+Decisions this step leaves for the maintainer, continuing section 18's list:
+
+11. **The nine `unmatched` cells.** Wait for #1813's fixtures and its fairness review
+    (done here), or write the three postcondition checks in this matrix first. Writing
+    them here would settle three cells and duplicate work #1813 must review anyway.
+12. **`csharp-default` on a spec-bearing case.** `silent` (done here: plain C# states
+    nothing and misses), or `unmatched` in both C# conditions until a fixture exists.
+13. **Reading a role when the build is refused.** Step 4 runs an effect defect with
+    enforcement off because the refusal is in the case's own class. The same could be done
+    for the three subject cases of section 17 that Calor refuses for an unrelated
+    Calor0410. That would admit them and change section 18's counts from 45 to 48 cases.
+    Not done.

@@ -51,18 +51,27 @@ public static class CalorDetectionRunner
     public const string NoStaticSignal = "no-static-signal";
     /// <summary>No in-class finding, and an unrelated error stopped the build, so the case says nothing.</summary>
     public const string Invalid = "invalid";
+    /// <summary>
+    /// Spec-bearing classes only: the condition does not state the case's property, so it has
+    /// nothing to report on. A result of its own, never added to silence (design, section 8 rule 4).
+    /// </summary>
+    public const string Unmatched = "unmatched";
 
     /// <summary>
     /// What <c>calor</c> does for the condition, mirrored in process. <c>calor-default</c> is the
     /// option defaults (effect enforcement on, strict unknown calls, Debug contract guards);
     /// <c>calor-equipped</c> adds what <c>--verify</c> and <c>--analyze</c> set in
     /// <c>src/Calor.Compiler/Program.cs</c> (the options built for the compile command).
+    /// The two optional arguments are not part of any condition. They give the witness runner the
+    /// same program with one of the toolchain's own checks off (<see cref="CalorBuilds"/>).
     /// </summary>
-    public static CompilationOptions Options(string condition) => condition switch
+    public static CompilationOptions Options(string condition, ContractMode contractMode = ContractMode.Debug, bool enforceEffects = true) => condition switch
     {
-        DefaultCondition => new CompilationOptions(),
+        DefaultCondition => new CompilationOptions { ContractMode = contractMode, EnforceEffects = enforceEffects },
         EquippedCondition => new CompilationOptions
         {
+            ContractMode = contractMode,
+            EnforceEffects = enforceEffects,
             VerifyContracts = true,
             EnableVerificationAnalyses = true,
             VerificationAnalysisOptions = new VerificationAnalysisOptions
@@ -93,7 +102,7 @@ public static class CalorDetectionRunner
         string repoRoot, DetectionClass detectionClass, DetectionCase detectionCase, string condition, CompilationOptions options)
     {
         var original = File.ReadAllText(Path.Combine(repoRoot, detectionCase.CalorPath));
-        var isolated = Isolate(original, detectionCase.CalorPath, detectionCase.CalorFunction);
+        var isolated = Program(original, detectionCase);
         var result = Calor.Compiler.Program.Compile(isolated.Source, detectionCase.CalorPath, options);
 
         var inClass = new List<MatrixFinding>();
@@ -124,6 +133,31 @@ public static class CalorDetectionRunner
 
     private static IReadOnlyList<MatrixFinding> Sorted(IEnumerable<MatrixFinding> findings) =>
         findings.Distinct().OrderBy(f => f.Line).ThenBy(f => f.Code, StringComparer.Ordinal).ToArray();
+
+    /// <summary>What is compiled for a case: the whole file of a seeded pair, one isolated function otherwise.</summary>
+    internal static IsolatedSource Program(string original, DetectionCase detectionCase) => detectionCase.WholeFile
+        ? Locate(original, detectionCase.CalorPath, detectionCase.CalorFunction)
+        : Isolate(original, detectionCase.CalorPath, detectionCase.CalorFunction);
+
+    /// <summary>
+    /// The whole file, unchanged, with the site of one function of a nested static module: its
+    /// text from its first token to the next function of that module, or to the end of the file.
+    /// </summary>
+    internal static IsolatedSource Locate(string source, string path, string function)
+    {
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        if (diagnostics.HasErrors)
+            throw new InvalidDataException($"{path}: does not parse: {string.Join("; ", diagnostics.Select(d => d.Code))}");
+
+        var starts = module.Classes.SelectMany(type => type.Methods).Select(method => (method.Name, method.Span.Start))
+            .OrderBy(method => method.Start).ToArray();
+        var matches = starts.Where(method => method.Name == function).ToArray();
+        if (matches.Length != 1)
+            throw new InvalidDataException($"{path}: expected one function {function} in a nested module, found {matches.Length}");
+        var end = starts.Where(method => method.Start > matches[0].Start).Select(method => method.Start).DefaultIfEmpty(source.Length).First();
+        return new IsolatedSource(source, matches[0].Start, end - matches[0].Start, [(0, source.Length, 0)]);
+    }
 
     /// <summary>
     /// The case's source: the file with every other module-level function removed. Interfaces,

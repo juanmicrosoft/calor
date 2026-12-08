@@ -634,6 +634,146 @@
         ]
       }
     },
+    "laundered-effect/W5C-001-catalog-cache-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1062:warning",
+          "CA1305:warning",
+          "S1451:warning",
+          "S3900:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "laundered-effect/W5C-001-catalog-cache-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1062:warning",
+          "CA1305:warning",
+          "S1451:warning",
+          "S3900:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1062:warning",
+          "CA1305:warning",
+          "S1451:warning",
+          "S3900:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "laundered-effect/W5C-002-ledger-view-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1062:warning",
+          "CA1305:warning",
+          "S1451:warning",
+          "S3900:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "laundered-effect/W5C-003-session-index-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [
+          "CA1305:warning",
+          "S4056:warning"
+        ],
+        "outsideSite": [
+          "CA1305:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "laundered-effect/W5C-003-session-index-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [
+          "CA1305:warning",
+          "S4056:warning"
+        ],
+        "outsideSite": [
+          "CA1305:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
     "null-dereference/RequiredNullableValue": {
       "csharp-default": {
         "outcome": "no-static-signal",
@@ -968,6 +1108,132 @@
         ]
       }
     },
+    "scalar-postcondition/W5B-001-shipping-quote-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S109:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-001-shipping-quote-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [
+          "S109:warning"
+        ],
+        "outsideSite": [
+          "S109:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S109:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-002-loyalty-points-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [
+          "S109:warning"
+        ],
+        "outsideSite": [
+          "S109:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S109:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning"
+        ]
+      }
+    },
+    "scalar-postcondition/W5B-003-request-quota-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [
+          "S109:warning"
+        ],
+        "outsideSite": [
+          "S109:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning"
+        ]
+      }
+    },
     "sql-injection/SafeConstantQuery": {
       "csharp-default": {
         "outcome": "no-static-signal",
@@ -1182,6 +1448,128 @@
           "S3990:warning",
           "S3992:warning",
           "S4058:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-001-report-audit-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-002-inventory-log-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "CA1305:warning",
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "S4056:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-reference": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "SCS0018:warning"
+        ]
+      }
+    },
+    "undeclared-effect/W5A-003-config-echo-starter": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "unmatched",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": [
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning",
+          "SCS0018:warning"
         ]
       }
     }

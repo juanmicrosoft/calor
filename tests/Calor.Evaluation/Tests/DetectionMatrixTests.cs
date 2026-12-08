@@ -8,9 +8,10 @@ using Xunit;
 namespace Calor.Evaluation.Tests;
 
 /// <summary>
-/// Steps 1 to 3 of docs/plans/detection-matrix-design.md: the case index, the static half of the
+/// Steps 1 to 4 of docs/plans/detection-matrix-design.md: the case index, the static half of the
 /// two Calor and the two C# conditions, the witness run that tests each case's declared role on
-/// Calor and on its C# twin, and the matrix that gives every case one outcome per condition.
+/// Calor and on its C# twin, the matrix that gives every case one outcome per condition, and
+/// the nine seeded pairs as spec-bearing cases.
 /// </summary>
 public class DetectionMatrixTests
 {
@@ -26,19 +27,69 @@ public class DetectionMatrixTests
     private static bool RunsHere(DetectionCase detectionCase) =>
         !OperatingSystem.IsWindows() || !WitnessRunner.NeedsPosix(Classes[detectionCase.Class].Oracle);
 
+    private static readonly IReadOnlyList<DetectionCase> Subjects = Cases.Where(c => c.Origin == "subject").ToArray();
+    private static readonly IReadOnlyList<DetectionCase> Pairs = Cases.Where(c => c.Origin == DetectionCase.SeededPair).ToArray();
+
     [Fact]
     public void SubjectCases_IndexEveryFunctionOfTheSevenSubjects()
     {
-        Assert.Equal(50, Cases.Count);
-        Assert.Equal(24, Cases.Count(c => c.Role == DetectionCase.Defect));
-        Assert.Equal(26, Cases.Count(c => c.Role == DetectionCase.Control));
-        Assert.All(Cases, c => Assert.Equal("subject", c.Origin));
+        Assert.Equal(50, Subjects.Count);
+        Assert.Equal(24, Subjects.Count(c => c.Role == DetectionCase.Defect));
+        Assert.Equal(26, Subjects.Count(c => c.Role == DetectionCase.Control));
+        Assert.Equal(Cases.Count, Subjects.Count + Pairs.Count);
+        Assert.All(Subjects, c => Assert.False(Classes[c.Class].SpecBearing, c.Id));
         Assert.All(Cases, c => Assert.NotEmpty(c.Witness));
         Assert.Equal(Classes.Keys.Order(), Cases.Select(c => c.Class).Distinct().Order());
         Assert.Equal(Cases.Count, Cases.Select(c => (c.CalorPath, c.CalorFunction)).Distinct().Count());
         // A control is mandatory for every class, and never fewer controls than defects (design, section 8 rule 5).
         Assert.All(Cases.GroupBy(c => c.Class), g =>
             Assert.True(g.Count(c => c.Role == DetectionCase.Control) >= g.Count(c => c.Role == DetectionCase.Defect), g.Key));
+    }
+
+    /// <summary>
+    /// Every seeded pair under <c>bench/phase0-agent-native/pairs/W5*</c> is in the matrix twice:
+    /// its starter as a defect and its reference as a control, in the class its own
+    /// <c>defect.json</c> names, at the function that file says carries the declaration.
+    /// </summary>
+    [Fact]
+    public void SeededPairs_IndexTheStarterAndTheReferenceOfAllNine()
+    {
+        var classOf = new Dictionary<string, string>
+        {
+            ["W5-A"] = "undeclared-effect", ["W5-B"] = "scalar-postcondition", ["W5-C"] = "laundered-effect",
+        };
+        var directories = Directory.GetDirectories(Path.Combine(Root, DetectionCases.PairsRoot), "W5*").Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(9, directories.Length);
+        Assert.Equal(18, Pairs.Count);
+        Assert.All(Pairs, c => Assert.True(Classes[c.Class].SpecBearing, c.Id));
+
+        foreach (var directory in directories)
+        {
+            var pair = Path.GetFileName(directory);
+            var defect = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "defect.json")))!;
+            var cases = Pairs.Where(c => c.CSharpPath.StartsWith($"{DetectionCases.PairsRoot}/{pair}/", StringComparison.Ordinal)).ToArray();
+
+            Assert.Equal([DetectionCase.Control, DetectionCase.Defect], cases.Select(c => c.Role).Order());
+            Assert.All(cases, c => Assert.Equal(classOf[defect["class"]!.GetValue<string>()], c.Class));
+            // The pair's own record opens with the function that carries the violated declaration.
+            Assert.All(cases, c => Assert.StartsWith(c.CalorFunction + " ", defect["description"]!.GetValue<string>()));
+            // Both roles are given the same calls, so the reference is tested on the very input that breaks the starter.
+            Assert.Equal(cases[0].Witness.Select(i => i.Arguments.ToJsonString()), cases[1].Witness.Select(i => i.Arguments.ToJsonString()));
+        }
+    }
+
+    [Fact]
+    public void Location_FindsOneFunctionOfANestedModuleAndKeepsTheWholeFile()
+    {
+        var path = $"{DetectionCases.ActiveSyntaxRoot}/{DetectionCases.PairsRoot}/W5C-003-session-index/calor/Session.calr";
+        var source = File.ReadAllText(Path.Combine(Root, path));
+        var located = CalorDetectionRunner.Locate(source, path, "LookupSession");
+
+        Assert.Equal(source, located.Source);
+        Assert.StartsWith("func LookupSession", located.Source[located.CaseStart..]);
+        Assert.Contains("MarkActive(sessionId)", located.Source.Substring(located.CaseStart, located.CaseLength));
+        Assert.DoesNotContain("func HasIndex", located.Source.Substring(located.CaseStart, located.CaseLength));
+        Assert.Throws<InvalidDataException>(() => CalorDetectionRunner.Locate(source, path, "NoSuchFunction"));
     }
 
     [Fact]
@@ -96,7 +147,7 @@ public class DetectionMatrixTests
             };
         }
 
-        var rows = Cases.Select(c => CalorDetectionRunner.Run(Root, Classes[c.Class], c, "analysis-only", AnalysisOnly(c))).ToArray();
+        var rows = Subjects.Select(c => CalorDetectionRunner.Run(Root, Classes[c.Class], c, "analysis-only", AnalysisOnly(c))).ToArray();
 
         Assert.DoesNotContain(rows, row => row.Outcome == CalorDetectionRunner.Invalid);
         Assert.All(rows.Where(row => row.Role == DetectionCase.Defect),
@@ -172,8 +223,51 @@ public class DetectionMatrixTests
                 "integer-overflow/VulnerableAccumulator",
                 "integer-overflow/VulnerableAddition",
                 "integer-overflow/VulnerableMultiplication",
+                // Calor's contract guard throws where the C# starter returns the out-of-bound value.
+                "scalar-postcondition/W5B-001-shipping-quote-starter",
+                "scalar-postcondition/W5B-002-loyalty-points-starter",
+                "scalar-postcondition/W5B-003-request-quota-starter",
             },
             differing);
+    }
+
+    /// <summary>
+    /// A call that throws returned nothing to compare with the bound. It reads <c>guarded</c>
+    /// only because the same call on the build without contract guards returns a value outside
+    /// the bound; without that build the oracle has no ground for the reading.
+    /// </summary>
+    [Fact]
+    public async Task ResultBound_ReadsAStopAsGuardedFromTheBuildWithoutGuards()
+    {
+        var starter = Cases.Single(c => c.Id == "scalar-postcondition/W5B-001-shipping-quote-starter");
+        var condition = CalorDetectionRunner.Options(CalorDetectionRunner.DefaultCondition);
+
+        var alone = await WitnessRunner.Run(Root, Classes[starter.Class], starter, WitnessRunner.CalorLanguage, new CalorBuilds(condition));
+        var withBare = await WitnessRunner.Run(Root, Classes[starter.Class], starter, WitnessRunner.CalorLanguage);
+
+        Assert.Equal(alone.Observed.Select(text => text.Replace(" [guarded]", "")), withBare.Observed.Select(text => text.Replace(" [guarded]", "")));
+        Assert.Equal([WitnessRunner.Holds, WitnessRunner.Holds, WitnessRunner.Holds], alone.Readings);
+        Assert.Equal([WitnessRunner.Holds, WitnessRunner.Guarded, WitnessRunner.Holds], withBare.Readings);
+    }
+
+    /// <summary>
+    /// Calor refuses to build an effect defect, which is the detection. The case's role is then
+    /// read from the same source with effect enforcement off, and only when every error is one of
+    /// the class's own codes: the three subject cases refused for an unrelated Calor0410 stay
+    /// unbuilt (<see cref="Witnesses_AdmitEveryCaseExceptTheFiveNamed"/>).
+    /// </summary>
+    [Fact]
+    public async Task EffectDefects_AreRunWithEnforcementOffToReadTheirRole()
+    {
+        var starter = Cases.Single(c => c.Id == "laundered-effect/W5C-003-session-index-starter");
+        var condition = CalorDetectionRunner.Options(CalorDetectionRunner.DefaultCondition);
+
+        var refused = await WitnessRunner.Run(Root, Classes[starter.Class], starter, WitnessRunner.CalorLanguage, new CalorBuilds(condition));
+        var bare = await WitnessRunner.Run(Root, Classes[starter.Class], starter, WitnessRunner.CalorLanguage);
+
+        Assert.Equal(("failed: Calor0410", WitnessRunner.NotRun), (refused.Build, refused.Verdict));
+        Assert.Equal((WitnessRunner.BuildEffectsOff, WitnessRunner.Violation), (bare.Build, bare.Verdict));
+        Assert.Equal(["return \"alpha#3\"; wrote session-active.txt [violation]"], bare.Observed);
     }
 
     /// <summary>
@@ -194,7 +288,7 @@ public class DetectionMatrixTests
         foreach (var detectionCase in Cases.Where(c => expected.ContainsKey(c.Id)).Where(RunsHere))
         {
             var calor = await WitnessRunner.Run(Root, Classes[detectionCase.Class], detectionCase, WitnessRunner.CalorLanguage,
-                new CompilationOptions { EnforceEffects = false });
+                new CalorBuilds(new CompilationOptions { EnforceEffects = false }));
             Assert.Equal(WitnessRunner.BuildOk, calor.Build);
             Assert.Equal(expected[detectionCase.Id], calor.Verdict);
             Assert.Equal(twins[detectionCase.Id].Observed, calor.Observed);
@@ -239,6 +333,10 @@ public class DetectionMatrixTests
         var basic = CSharpConditions.Single(c => c.Id == CSharpDetectionRunner.DefaultCondition);
         Assert.Equal(["Microsoft.CodeAnalysis.NetAnalyzers"], basic.Analyzers.Select(a => a.Package));
         Assert.False(basic.AllRules || basic.PromoteInClass || basic.CheckedArithmetic);
+        // Until a C# statement of a spec-bearing property exists, the equipped condition says so for every such class, with a reason.
+        Assert.Empty(basic.Unmatched);
+        Assert.Equal(Classes.Values.Where(c => c.SpecBearing).Select(c => c.Id).Order(), equipped.Unmatched.Keys.Order());
+        Assert.All(equipped.Unmatched.Values, reason => Assert.Equal("pending #1813", reason));
         // Every rule that counts for a class is a compiler diagnostic or a rule one of the pinned analyzers declares.
         var declared = equipped.Analyzers.SelectMany(CSharpDetectionRunner.RuleIds).ToHashSet();
         Assert.All(Classes.Values.SelectMany(c => c.CSharpBuildCodes), code =>
@@ -313,8 +411,38 @@ public class DetectionMatrixTests
     [InlineData("control", "no-static-signal", "false-stop", "false-stop,holds", "run")]
     [InlineData("control", "no-static-signal", "violation", "holds,violation", "invalid")]
     [InlineData("control", "no-static-signal", "not-run", "", "invalid")]
+    [InlineData("defect", "unmatched", "not-run", "", "unmatched")]
+    [InlineData("control", "unmatched", "not-run", "", "unmatched")]
     public void Outcome_CombinesTheBuildAndTheWitness(string role, string build, string verdict, string readings, string outcome) =>
         Assert.Equal(outcome, MatrixBuilder.Outcome(role, build, verdict, readings.Split(',', StringSplitOptions.RemoveEmptyEntries)));
+
+    /// <summary>
+    /// Step 4's exit condition, stated on the nine pairs. Calor refuses the six effect starters
+    /// at build and stops the three postcondition starters, at run time by default and with a
+    /// proof finding under <c>--verify</c>; plain C# says nothing; equipped C# is not written
+    /// yet. No condition raises anything on a reference.
+    /// </summary>
+    [Fact]
+    public async Task Matrix_ReadsTheNineSeededPairs()
+    {
+        var cells = (await Matrix.Value).Cells.Where(cell => Classes[cell.Class].SpecBearing).ToArray();
+        Assert.All(cells, cell => Assert.True(cell.Admitted, cell.CaseId));
+        string[] Outcomes(string classId, string role, string condition) => cells
+            .Where(cell => cell.Class == classId && cell.Role == role && cell.Condition == condition).Select(cell => cell.Outcome).ToArray();
+
+        foreach (var effects in new[] { "undeclared-effect", "laundered-effect" })
+        {
+            Assert.Equal(new[] { "build-error", "build-error", "build-error" }, Outcomes(effects, DetectionCase.Defect, CalorDetectionRunner.DefaultCondition));
+            Assert.Equal(new[] { "build-error", "build-error", "build-error" }, Outcomes(effects, DetectionCase.Defect, CalorDetectionRunner.EquippedCondition));
+        }
+        Assert.Equal(new[] { "run", "run", "run" }, Outcomes("scalar-postcondition", DetectionCase.Defect, CalorDetectionRunner.DefaultCondition));
+        Assert.Equal(new[] { "proof", "proof", "proof" }, Outcomes("scalar-postcondition", DetectionCase.Defect, CalorDetectionRunner.EquippedCondition));
+
+        Assert.All(cells.Where(cell => cell.Condition == CSharpDetectionRunner.DefaultCondition), cell => Assert.Equal(MatrixBuilder.Silent, cell.Outcome));
+        Assert.All(cells.Where(cell => cell.Condition == CSharpDetectionRunner.EquippedCondition), cell => Assert.Equal(CalorDetectionRunner.Unmatched, cell.Outcome));
+        Assert.All(cells.Where(cell => cell.Role == DetectionCase.Control && CalorDetectionRunner.Conditions.Contains(cell.Condition)),
+            cell => Assert.Equal(MatrixBuilder.Silent, cell.Outcome));
+    }
 
     /// <summary>Step 3's exit condition: every case has an outcome under every condition, and it is the pinned one.</summary>
     [Fact]
