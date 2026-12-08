@@ -1,6 +1,6 @@
 # Strategy review: from agent-first language to verifiable software engineering
 
-**Status:** Decision record and proposal. It takes effect only when the maintainer merges it. In session on 2026-12-08 the maintainer chose S1 and selected S2 to S5 at their recommended defaults (§10.3, §11). S6 to S8 are open. On the maintainer's approval of this text in session, the issue edits of §11 were applied the same day. No issue was filed and no compiler file was changed.
+**Status:** Decision record and proposal. It takes effect only when the maintainer merges it. In session on 2026-12-08 the maintainer chose S1 and selected S2 to S5 at their recommended defaults (§10.3, §11). S6 and S8 are open. In a second session the same day the maintainer selected S7 and S9 to S11 at their recommended options (§12); for S7 that selects the staged plan, and no contact is authorised until the maintainer completes and merges the outreach entry. On the maintainer's approval of this text in session, the issue edits of §11 were applied the same day. No issue was filed and no compiler file was changed.
 **Date:** 2026-12-08
 **Baseline:** worktree at `93b1c7724` (`Directory.Build.props` reads `0.30.0`; 0.31 is at close-out with one open issue, #1644). Every code reference was read at that commit. Nothing was built or run for the first draft. Five probes were then run on 2026-12-08 with a Debug build of that commit (appendix); they confirmed two readings and corrected one. Where a conclusion is still an inference from reading code, it says "read, not run".
 **Prompted by:** the maintainer's brief of 2026-12-08, "Calor: From Agent First Programming to Verifiable Software Engineering". The presentation it cites (*Faster devs, slower delivery*, Crispín Velez, 18 slides) was read after the first draft; §1.1 records what it changed.
@@ -623,8 +623,11 @@ Listed once, each with the default that applies if nothing is said.
 | S4 | Make the #1853 counter schema the single evidence record | **Selected by the maintainer, 2026-12-08** |
 | S5 | Add the integrity stratum and the fourth arm to the 0.37 preparation | **Selected by the maintainer, 2026-12-08** (with the concurrent-changes class; preparation text only) |
 | S6 | Whether "1.25×" is a goal, and on which metric | Treated as undefined |
-| S7 | Revisit outreach (#1777) in light of a narrower pitch: a change gate for agent-written .NET kernels | No change: "not decided, treated as decline" |
+| S7 | Revisit outreach (#1777) in light of a narrower pitch: a change gate for agent-written .NET kernels | **Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): option B of §12.2, authorise both items, staged. The default line in the outreach record still governs until the maintainer merges a completed authorise entry there |
 | S8 | After the 0.35 reading, a bounded spike on agent-written, kernel-checked proofs for obligations Z3 cannot decide (P3-7) | Not run |
+| S9 | A `trustRoots: locked` policy clause in Gate v0, and the matching field in the evidence record (§12.3) | **Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): option (a), in the 0.34 half of #1702 |
+| S10 | A first-run path for an existing C# repository: fixture, page, workflow sample, focused help (§12.5) | **Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): option (a), a new 0.35 issue off the exit chain |
+| S11 | The D5 decision reads a by-cause table of non-proven obligations on the kernel stratum (§12.4) | **Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): option (a), text only |
 
 S7 is the one that bounds everything else. The direction can be built under the fallback. Its central claim, that organizations deliver more trustworthy software with less human attention, cannot be tested under it.
 
@@ -668,6 +671,196 @@ Answered by the maintainer in session on 2026-12-08, after the review and the pr
 **Displacement (planning rule 1).** Gate v0 claims the 0.34 capacity that the fallback cut of #1654–#1658 and #1850 frees. That cut applies only once #1833 records the fallback. If #1833 records consent instead, the maintainer names in that record what moves out of 0.34. The `invariant` warning rides #1793, a conditional issue that takes capacity only if its gate opens.
 
 **Not done by these decisions.** No run is registered or authorised. No outreach is authorised. No public page changes: the README edits of §9 wait for the accounting fixes that make the T0 sentence true. No compiler behaviour changes.
+
+---
+
+## 12. Second review, 2026-12-08: adoption and trust-root gaps
+
+**Status:** Written as a proposal, then decided in session on 2026-12-08: asked "Apply the recommended options for S7, S9, S10 and S11?", the maintainer answered "Yes, all four". The record takes effect when the pull request that carries it is merged. No one was contacted, and this section authorises no contact, run, spend or public claim. An outside review (AntiGravity), forwarded by the maintainer on 2026-12-08, made five recommendations. Each was checked against `origin/main` at `4fa3cbfb0`, against this pull request, and against the live issues. Decisions S7 and S9 to S11 are the maintainer's. Each has its options and a default below (planning rule 8), followed by the selection. No compiler file was changed and nothing was built or run.
+
+### 12.1 What the check found
+
+| Recommendation | Already in place | What is left |
+|---|---|---|
+| 1. Unblock outreach | The plan is not deadlocked. An authorise entry may follow the default line at any time (#1777, "Changing it"), and a later consent entry lifts the hold (roadmap §4, "Lifting the hold"). The outreach record holds a prepared, unsent invitation | The authorisation, which only the maintainer can give. The prepared invitation pitches ownership of a component, not the narrower gate. No candidate profile is written. The methods-reviewer seat is a second blocker the recommendation does not name: #1712 does not start while it is vacant, adopter or not |
+| 2. Trust-root lock | The 0.34 command exits non-zero when the head *changes* a manifest, an enforcement setting or preserved C# (#1702, added 2026-12-08). The #1853 header reports every waiving option, each manifest's digest and layer, and the preserved-C# share | A check of the head's *state*. A repository whose base already carries an override, a permissive setting or raw C# passes a change-only gate on every later change. `extern` declarations and hand-written C# files beside a kernel are in neither check. No single field says whether a record was produced under locked trust roots |
+| 3. Non-scalar proofs in 0.35 | 0.35 already holds the candidates: strings (#875, #1660), arrays and collections (#1851, #1880, #1660, #1723), null (#1860, #1869), call sites (#1863, #1864). Heap, aliasing and `async` are out of scope with no follow-up (amendment §3) | An ordering rule. VC-5 is unscheduled by decision D5 ("decide at the 0.35 close") and gated on the "core viable" reading, whose thresholds D7 fixed before any number exists. No measurement says where agents ship defects: escaped defects are zero in every arm (§2.5) |
+| 4. 0.32 checklist | Applied on 2026-12-08 (§11): three rows on #1784, point 6 of #1805, a sixth group on #1731, the gate of #1793. The 0.32 exit criterion on #1784 covers every row of the record, so it covers these | #1805 does not contain the word `invariant`, though the #1784 row says the promise names it. Nothing says which parts must land before the cut-off and which may slip. Capacity on #1793 and #1731 is still unchecked (§11) |
+| 5. Adopter path | `guides/adding-calor-to-existing-projects.mdx` and `getting-started/github-integration.mdx` exist. #1705 owns install-to-deploy instructions for the pilot, and is held | No page takes an existing C# repository to a first gate verdict. `calor --help` lists 30 subcommands and hides none (`Program.cs:376-407`; read, not run) |
+
+### 12.2 S7: staged outreach under the narrower pitch
+
+**The pitch.** "A deterministic change gate and statically checked effect rows for agent-written .NET kernels." The forwarded wording said "effect boundary". §2.3 states that the effect check is not a security boundary, so the word is not used.
+
+**Stages.** Only the maintainer makes contact. An agent may draft text and never sends it (#1777).
+
+| Stage | Opens | What a candidate is asked | Ends |
+|---|---|---|---|
+| 0. Prepare | Now. Needs no authorisation | Nothing. The pitch, the profile and the disclosures below are drafted; nothing is sent | — |
+| 1. Conversation | The merge date of the authorise entry | To look at whether one kernel in their repository fits. No adoption and no trial | A calendar date the maintainer supplies, no later than the planned 0.33 close, where #1833 reads the contact log |
+| 2. Trial | Gate v0 on `main` (a 0.34 exit criterion) and the first-run page of §12.5 | To run the gate on one kernel in a branch of their own repository. This is not the pilot, records no consent, and produces no evidence | A calendar date in a second dated entry |
+| 3. Consent | Whenever a candidate agrees in writing | The complete consent entry of #1833, unchanged | — |
+
+**Why the stages fit the existing rules.** Stage 1 is likely to end at "interested", which #1833 reads as outcome F. The fallback then applies, and its 0.34 cut frees the capacity Gate v0 claims. An adopter of new kernels does not need the conversion coverage that cut removes. Consent arrives later as a dated entry in the #1833 record, and 0.36 is entered at the next milestone close. No entry criterion changes.
+
+**Candidate profile.** These say whom the maintainer may ask. They are not consent criteria.
+
+1. Maintains an existing .NET application or library outside the project. A willing open-source project first, then an internal Microsoft team (the strategy's order). The maintainer's own projects do not count.
+2. Has one kernel that fits native Calor today: scalar rule code such as money, quotas, units, limits or validation, behind an ordinary .NET interface, with no `async` and no shared mutable state inside it.
+3. Coding agents already write changes in that repository, so the gate has something to gate.
+4. Has a reviewer other than the Calor maintainer.
+5. Controls its own CI and branch protection. The gate depends on host permissions (§5.4).
+
+At most two candidates are in stage 2 at once. The bound is the maintainer's support hours.
+
+**Told to every contact, beyond #1777's list.** The gate does not exist before 0.34. The effect check is static, over categories, against manifests; it is not a sandbox. No public text calls the result "verified" before the 0.35 reading (D1). Stage 1 measured Calor at 1.43 to 1.57 times the agent cost of C#, with zero escaped defects in every arm, C# included.
+
+**What does not change.** The registered adopter condition (`agent-native-gates.md:73`), the consent fields and the definition of "external" in #1833, the rule that lifts the hold, F1 and F2, and the 0.38 entry criterion. A trial is not a pilot, and an interested candidate is not an adopter.
+
+| Option | Meaning | Cost |
+|---|---|---|
+| A. No change | The default line stands: "not decided, treated as decline until changed" | None now. 0.36 to 0.39 stay held, and #1833 finds the same vacancy at the 0.33 close |
+| B. Authorise both items, staged | The adopter stages above, and the methods-reviewer outreach of #1777 item 2 | The maintainer's hours for contacts and up to two trials. Candidates hear about a pre-1.0 language. The reserved crossing (naming an adopter) is not taken before stage 3 |
+| C. Authorise the adopter item only | The stages above; the reviewer seat stays vacant | As B. #1712 still cannot start |
+| D. Explicit decline | "Demand unproven" is written | The fallback's closures and the 0.34 cut apply from that date |
+
+**Recommended: B.** A reply from outside is the longest clock in the plan, and the 0.32 and 0.33 work does not need the maintainer's contact hours. #1777 itself recommended authorising both. D is the better choice if the maintainer will not have hours to support an external maintainer through 0.36. **Default if nothing is said: A.**
+
+**Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): **B**. The selection chooses the plan. It is not the authorise entry: candidates, the stage 1 end date and any offer are fields only the maintainer can supply, and until that entry is merged in the outreach record the default line governs and no contact is made.
+
+**Draft entry**, for the maintainer to complete and append under "Later entries" of `docs/plans/0.31-outreach-decision.md`, in a pull request that changes that one file. Fields in angle brackets are the maintainer's. This draft authorises nothing.
+
+```markdown
+<date>:
+
+Adopter outreach: authorised, staged.
+
+- Pitch: a deterministic change gate and statically checked effect rows for agent-written .NET kernels.
+- Candidates permitted to be contacted: <named projects or organisations, or opaque references>.
+- Candidate profile: section 12.2 of the strategy review (2026-12-08).
+- Who may make contact: the maintainer only. Agents draft text and never send it.
+- Stage 1 window (conversation): from this entry's merge date to <calendar date, no later than the planned 0.33 close>.
+- Stage 2 (trial) is not authorised by this entry. It needs a later dated entry after Gate v0 is on main.
+- What a contact is told: the list in #1777, and: the gate does not exist before 0.34; the effect check is static and is not a sandbox; no public text calls the result "verified" before the 0.35 reading; Stage 1 measured Calor at 1.43 to 1.57 times the agent cost of C#.
+- What may be offered: <hours of maintainer support>; payment: <amount, or none>.
+- This entry names no adopter, records no consent and lifts no hold.
+
+| Date | Candidate reference | Channel | Who | Outcome | Next step |
+|---|---|---|---|---|---|
+
+<date>:
+
+Methods reviewer outreach: authorised.
+
+- Candidates permitted to be contacted: <named, or opaque references>.
+- Independence conditions, scope and allowance ceiling: as #1777 lists them; allowance <hours and fee, or none>.
+- Window: from this entry's merge date to <calendar date, before #1708 is frozen in 0.37>.
+- This entry appoints nobody. The seat stays vacant until a later entry names a consenting reviewer.
+```
+
+### 12.3 S9: locked trust roots
+
+**Proposed.** A clause in the #1702 policy file, `trustRoots: locked`, applied to the paths the policy names as kernels. It is a policy clause and not a compiler option, because a switch in the checked project's own build can be dropped by the party being checked. The command reads the policy from the base revision or from a path argument, never from the head.
+
+Under the clause the command checks the head's state, not only the change. It exits non-zero, with a reason code per finding, when:
+
+1. a user, solution or project `.calor-effects.json` replaces an entry of a built-in manifest. An entry for a type that no built-in manifest lists is allowed only if the file's digest is pinned in the policy;
+2. `CalorPermissiveEffects` is on or `CalorEnforceEffects` is off;
+3. a locked path declares `extern`;
+4. a locked path holds preserved C#, or a hand-written `.cs` file that is not generated output;
+5. any of these cannot be decided.
+
+An approval record does not clear a lock finding. Only a policy change does, and a policy change is already obligation-changing under #1702.
+
+**In the evidence record.** The gate's JSON carries one field, `trustRoots`, with the value `locked`, `unlocked` (no clause in force) or `violated`, and the reason codes. The #1853 header copies it in 0.35, and #1703 stores it unchanged. The effect-containment claim of §5.6 may be cited only from a record that reads `locked`.
+
+**Limits, to be stated with it.** The lock is not immutable. Whoever can write the policy or the CI configuration can remove it, so both need the host's protection (§5.4). The `extern` rule is a deny rule on a form. It does not rest on the reading that an `extern` row is self-attested, which is still unprobed (#1731). The clause is opt-in, so it is not breaking under #1800. It is not a runtime tier or a sandbox.
+
+| Option | Meaning | Cost |
+|---|---|---|
+| (a) Add to the 0.34 half of #1702 | The clause and its five tests ride Gate v0 | S, on an M item whose capacity was not checked (§11). It is the first part to drop on a slip |
+| (b) Record only | 0.34 ships the change-only gate; the `trustRoots` field arrives with #1853 in 0.35 and reads `unlocked` or `violated`, with no failing exit | Smaller. A pre-existing override is reported but passes |
+| (c) Decline | The gate stays change-only | None. The §5.6 containment claim keeps its long condition list |
+
+**Recommended: (a). Default if nothing is said: (c).**
+
+**Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): **(a)**.
+
+**Displacement (rule 1).** Under (a) the clause claims the same 0.34 capacity as Gate v0: the fallback cut of #1654–#1658 and #1850. If it has not merged at the 0.34 close, the gate ships change-only, the record reads `unlocked`, the clause moves to 0.35 beside #1853, and the slip is recorded on #1702.
+
+### 12.4 S11: order the non-scalar work by a count (text only)
+
+The recommendation was to prioritise callee contracts (VC-5), collection and string bounds, and null checks in 0.35. It is not taken as written, for three reasons.
+
+- D5 (2026-12-07) places VC-5 at the 0.35 close, and D7 fixed the reading that gates it before any number exists. Scheduling VC-5 now reverses both. It is size L, needs termination for functions called from contracts (#1889), and 0.35 has 39 open issues.
+- Planning rule 3 asks for the defect class to be measured before a guarantee is added. No instrument has shown where agents ship defects.
+- The string, collection and null items are already 0.35 issues (§12.1).
+
+**Proposed.** The D5 decision at the 0.35 close reads one table. On the `hand` layer of the kernel stratum (#1966), count the obligations that are not `proven` by cause: a call to another function, a string, an array or collection, a reference that may be null, other. The #1853 counter already reports unsupported reasons; the table groups them. A second column gives the same count on the corpus inventory. The largest cause names the next investment: VC-5 for calls, #1660 for strings and collections, #1860 for null. The kernel stratum was selected as scalar rule code, so the table ranks causes inside that code. It is not a base rate of agent defects, and it adds no guarantee.
+
+| Option | Meaning | Cost |
+|---|---|---|
+| (a) Text only | The table above is an input to D5. No issue moves | One grouping of counts the counter already produces. The table may slip without holding the release |
+| (b) Schedule VC-5 in 0.35 now | Reverses D5 and the D7 gate | L. Planning rule 1 then needs a named 0.35 issue to move out; none is proposed here |
+| (c) No change | D5 is decided at the 0.35 close on the readings alone | None |
+
+**Recommended: (a). Default if nothing is said: (c).**
+
+**Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): **(a)**.
+
+### 12.5 S10: a first-run path for an existing C# repository
+
+**Proposed.** One new issue in 0.35, off the exit chain, with four parts.
+
+1. A fixture: an ordinary C# solution with one Calor kernel project, kept under test.
+2. A page that takes a reader from that solution to a first gate verdict: add the kernel, write one contract and one effect row, make a change that widens the row, see the gate fail. The page follows step T0 of §9 and does not use "verified" in its title or text. It states the time from a clean clone to the first verdict as the CI job measures it. It makes no "five-minute" claim that the job does not support.
+3. A workflow file, shown in the documentation, that runs the gate with the base revision's policy and uploads the evidence record. It is a sample, not a published action; publishing one is a release step for the maintainer.
+4. Help: `calor --help` stops listing the commands whose audience is this repository's own CI and evaluation harness. Candidates: `benchmark`, `evaluation`, `self-test`, `self-check`, `coverage`, `feature-check`. They stay runnable, and a test pins the listing. This part follows #1642, which rewrites every command definition for the stable System.CommandLine.
+
+It depends on the 0.34 half of #1702, on #1853 and #1868 for the summary it shows, and on #1642. Stage 2 of §12.2 waits for parts 1 to 3.
+
+| Option | Meaning | Cost |
+|---|---|---|
+| (a) New 0.35 issue | As above | S to M. See displacement |
+| (b) Fold into #1705 | It becomes a pilot-independent part of #1705, delivered in 0.37 with the parts of #1703 and #1704 | No 0.35 capacity. A stage 2 trial waits for 0.37 |
+| (c) Decline | No first-run path before a pilot | None. Outreach has nothing a candidate can try |
+
+**Recommended: (a) if S7 is B or C; otherwise (b). Default if nothing is said: (c).**
+
+**Selected by the maintainer, 2026-12-08** (answer in session: "Yes, all four"): **(a)**.
+
+**Displacement (rule 1).** Under (a) the issue claims the 0.35 capacity of the repeat of the proof-status inventory on the pilot component (#1703), which the fallback records as not run. If #1833 records consent instead, that repeat runs, the pilot needs this path, and it rides #1705. The two sizes were not compared. The issue may slip without holding the 0.35 release.
+
+### 12.6 0.32: what must land before the cut-off
+
+The three rows of §10.1 are on the issues (§11). This table separates text, which the edition fixes, from code, which may follow.
+
+| Row | Must be in before the cut-off | May slip, and how |
+|---|---|---|
+| Module-level `invariant` | The decided row in the window record, and a clause in the promise (#1805): `invariant` is a form whose enforcement arrives only by the per-module opt-in of #1084 or in a new edition | The warning itself (#1793). A warning is not a default-on hard error, so planning rule 6 lets it land after the edition. A build that treats warnings as errors would fail on it, and the release note must say so |
+| Pure namespace defaults | The decided row in the window record | The fix (#1731, sixth group). Its text already lets it follow 0.32 under point 6 of the promise |
+| Soundness-exemption scope | The sentence in point 6 of the promise | Nothing. It is text only |
+
+So only text is on the 0.32 path, and one piece is missing: #1805 has no `invariant` clause. The edit is in §12.7. It completes S2, which the maintainer selected, and adds no capacity.
+
+### 12.7 Issue edits
+
+Approved by the maintainer on 2026-12-08 with the selections above. Each is an insertion marked "Added 2026-12-08 (strategy review §12, S*n*)" with the number of the pull request that carries this section. No milestone, label or state changes on an existing issue.
+
+| Issue | Decision | Text to add |
+|---|---|---|
+| #1805 | S2, completed | In "What is recorded", with the promise points: "The promise names module-level `invariant` as a form that the edition accepts and does not enforce. Enforcement may arrive only through the per-module opt-in of #1084 or in a new edition. A warning on its use may be added inside the edition (#1784 row, #1793)." |
+| #1702 | S9 (a) | One Acceptance bullet: "The policy may set `trustRoots: locked` for the paths it names. The command then checks the head's state as well as the change, and exits non-zero when a user, solution or project effect manifest replaces a built-in entry; when a manifest that adds entries has no digest pinned in the policy; when `CalorPermissiveEffects` is on or `CalorEnforceEffects` is off; when a locked path declares `extern`, holds preserved C#, or holds a hand-written `.cs` file; and when any of these cannot be decided. An approval record does not clear these findings. The command reads the policy from the base revision or an argument, never from the head. Its JSON carries `trustRoots` as `locked`, `unlocked` or `violated`, with a reason code per finding. Five tests, one per finding, and one for a base that already carries an override. If this bullet has not merged at the 0.34 close it moves to 0.35 and the slip is recorded here." |
+| #1853 | S9 | In the Header row: "and `trustRoots` (`locked`, `unlocked` or `violated`, with reason codes), copied from the #1702 command when a policy is given and `unlocked` otherwise". In Done when: "a test covers each `trustRoots` value". |
+| #1703 | S9 | In the 2026-12-08 Work bullet: "The record stores `trustRoots` unchanged. A reviewer-facing claim of effect containment is shown only when it reads `locked`." |
+| #1966 | S11 (a) | In the close-out bullet: "The close-out also groups the obligations on the `hand` layer that are not `proven` by cause (call to another function, string, array or collection, possibly-null reference, other), from the unsupported reasons the #1853 counter reports. It is an input to decision D5 and may slip with the kill table." |
+| #1705 | S10 (a) | In Dependencies: "The first-run path for an existing C# repository (`<new issue>`, 0.35) is reused here and not rewritten for the pilot." |
+| New issue | S10 (a) | "[0.35] A first-run path for an existing C# repository: fixture, page, workflow sample and focused help", with the four parts, the dependencies and the displacement of §12.5. Part of #1662's milestone, not of its exit chain |
+| #1833, #1857 | S7 (B or C) | After the maintainer merges an authorise entry: one comment on each quoting that entry, as #1777's Done-when asks for any entry. #1777 is closed and is not edited |
+
+No edit is proposed for #1777, #1784, #1731 or #1793. Their 2026-12-08 text already carries the rows, and §12.6 only reads them.
+
+On S11 (a), decision D5 in §8 of the amendment gains one sentence: "Input: the by-cause table of the #1966 close-out."
 
 ---
 
