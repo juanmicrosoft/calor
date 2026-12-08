@@ -141,7 +141,8 @@ public sealed class LiveVariablesAnalysis
                     ? null
                     : BoundNodeHelpers.GetDefinedVariable(stmt);
 
-                if (defined != null)
+                // A declaration without an initializer stores no value.
+                if (defined != null && stmt is not BoundBindStatement { Initializer: null })
                     RecordCandidate(stmt, block, defined, !liveAfter.Contains(defined.Id));
 
                 liveAfter = _transfer.Transfer(block, i, stmt, liveAfter);
@@ -160,6 +161,10 @@ public sealed class LiveVariablesAnalysis
             VariableSymbol variable,
             bool isDead)
         {
+            // A write to a field or property can be read after the function returns.
+            if (!BoundNodeHelpers.IsFunctionLocalStorage(variable))
+                return;
+
             if (candidates.TryGetValue(statement, out var existing))
             {
                 candidates[statement] = (

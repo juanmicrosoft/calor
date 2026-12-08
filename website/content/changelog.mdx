@@ -63,6 +63,28 @@ arms, source and limits (#1774).
   overflow error** instead of an unknown-effect error (#1938). The expression is still
   rejected; arithmetic semantics are unchanged.
 
+- **`calor --analyze` no longer rejects a variable that is read after a null test** (#1961).
+  `if x != null` followed by a read of `x` reported `Calor0900` ("used before
+  initialization") as an error, even when `x` was a parameter. It could also report
+  `Calor0902` (dead store) for the assignment that the guarded read uses. After a null test
+  the binder reads `x` through a second symbol with a non-null type, and the dataflow
+  analyses treated that symbol as a separate variable that nothing had written. They now
+  track the storage the two symbols share. A variable that really is read before any write
+  is still reported, with or without a null test.
+
+- **`calor --analyze` no longer applies its local-variable checks to fields and
+  properties** (#1961). A class member that read a field or property by its bare name
+  (`return Count`, not `return this.Count`) reported `Calor0900` as an error, and every
+  write to a field or property reported `Calor0902` as a warning. A field has a value
+  before the function starts and can be read after it returns, so neither check applies.
+  Parameters and locals are checked as before.
+
+- **`calor --analyze` no longer reports a dead store on a declaration that has no
+  initializer** (#1961). `var int:total`, followed by an assignment on every path, reported
+  `Calor0902` ("assignment is never read") as a warning on the declaration line. The
+  declaration stores no value. A declaration with an initializer that is overwritten before
+  any read, and an assignment that is never read, are still reported.
+
 - **The teaching reference matches the compiler.** CI now runs the examples in the reference
   and the primers, not only compiles them: 86 of 87 examples execute (the other only
   declares a delegate) (#1745). The string and LINQ calls it
