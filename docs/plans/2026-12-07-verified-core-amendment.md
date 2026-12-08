@@ -1,10 +1,10 @@
-# Roadmap amendment (proposed): a strict verified core
+# Roadmap amendment: a strict verified core
 
-**Status:** Draft, proposed for maintainer approval. Not a decision. Nothing here is filed, scheduled or authorised until §8 is answered.
+**Status:** Approved by the maintainer on 2026-12-07; §8 records the seven decisions. Every recommendation in the body was accepted, so where the body says "recommended", read "decided". Not yet done: the two new issues are not filed, and none of the text changes in §6 is applied.
 **Date:** 2026-12-07
 **Baseline:** `origin/main` at `8282b7d73` (version `0.30.0` in `Directory.Build.props`). Every code and document reference below was read at that commit. Nothing was built or run for this draft.
 **Author:** Juan Rivera (with Claude Code)
-**Amends, if approved:** [`roadmap-0.31-0.39.md`](roadmap-0.31-0.39.md) (one 0.35 exit criterion, one scorecard row), [`2026-11-30-verification-depth-loops-old-termination.md`](2026-11-30-verification-depth-loops-old-termination.md) (§4 and §6), and the bodies of #1868 and #1843.
+**Amends:** [`roadmap-0.31-0.39.md`](roadmap-0.31-0.39.md) (one 0.35 exit criterion, one scorecard row), [`2026-11-30-verification-depth-loops-old-termination.md`](2026-11-30-verification-depth-loops-old-termination.md) (§4 and §6), and the bodies of #1868 and #1843.
 **Prompted by:** a Copilot proposal of 2026-12-07 for an "enforceable verified subset", and the Stage 1 report published 2026-12-06 (`bench/phase0-agent-native/epochs/eval-030-stage1-c6/`).
 
 ---
@@ -269,9 +269,9 @@ consequence applied. The outcomes of #1810 map as follows.
 | S, specifications were present | Proceeds, and VC-1's kill table becomes the main 0.35 evidence for the one difference outcome S leaves: `proven`. |
 | N, not adjudicated, or D, declined | Proceeds as measurement only. No release text cites the kill table as a benefit. |
 
-**Readings at the 0.35 release commit**, on the `hand` layer of the kernel stratum. Thresholds are
-recommended values; the maintainer confirms or replaces each before the entry-commit run, and
-none changes after it.
+**Readings at the 0.35 release commit**, on the `hand` layer of the kernel stratum. The maintainer
+confirmed these thresholds on 2026-12-07 (§8, D7), before the entry-commit run. None changes
+after that run.
 
 | Reading | Rule | Consequence |
 |---|---|---|
@@ -304,7 +304,7 @@ authorised (§8, D6), the row reads "not measured". An unmeasured item is not a 
    #1886: a contract form enters `ModeledForms` only with a fixture in which a seeded bug is
    `refuted`.
 
-## 6. Text to change if approved
+## 6. Text to change (approved 2026-12-07, not yet applied)
 
 - **`roadmap-0.31-0.39.md`, 0.35 exit criteria, first bullet.** Append: "The same report carries
   the kernel stratum (`NEW-VC-01`) with its kill table at the entry and release commits, or 'not
@@ -326,23 +326,25 @@ No Annex A entry changes. No exit criterion is removed.
 
 - It authorises no paid run and changes no registration.
 - It adds no default-on check, no hard error and no change to emitted C#.
-- It files no issue and edits no issue body. Those are maintainer actions after §8.
+- It files no issue and edits no issue body. Those follow §8 as separate steps.
 - It does not claim that Calor code is verified, proven or bug-free in any public text. If a
   public sentence is ever written, the form is: "N of M frozen contracts in the named modules are
   proven at commit X; the rest are checked at run time."
 - It does not reopen #1800, the edition promise, the adopter fallback or the F1/F2 choice.
 
-## 8. Maintainer decisions requested
+## 8. Maintainer decisions (2026-12-07)
 
-| # | Decision | Options | Recommended |
+The maintainer answered all seven on 2026-12-07 and took the recommended option each time.
+
+| # | Decision | Options | Decided |
 |---|---|---|---|
-| D1 | Adopt the claim in §0 as the framing for 0.35 proof work | adopt; adopt as measurement only; decline | adopt as measurement only until the §4 reading exists |
-| D2 | Kernel stratum (VC-1) and its displacement | add, claiming #1871's held capacity; add as "may slip"; decline | add, claiming #1871's held capacity |
-| D3 | Strict rule in #1868 option A (VC-2), including whether `uncovered` exits 3 | add with `uncovered` failing; add with `uncovered` reported only; decline | add with `uncovered` failing |
-| D4 | Clause keywords (VC-4) | contextual; reserve in the window; leave as filed | contextual |
-| D5 | Where VC-5 and VC-6 go if the reading is "core viable" | a new milestone after 0.35; inside held 0.36 capacity under the fallback; decide at the 0.35 close | decide at the 0.35 close |
-| D6 | A paid run for agent cost under strict mode | register with #1816 Part B; register separately later; none | none until the entry-commit kill table exists |
-| D7 | Thresholds in §4 | confirm; replace | confirm, before the entry-commit run |
+| D1 | Adopt the claim in §0 as the framing for 0.35 proof work | adopt; adopt as measurement only; decline | **Adopt as measurement only** until the §4 reading exists. No public text claims a verified core before then. |
+| D2 | Kernel stratum (VC-1) and its displacement | add, claiming #1871's held capacity; add as "may slip"; decline | **Add, claiming #1871's held capacity.** |
+| D3 | Strict rule in #1868 option A (VC-2), including whether `uncovered` exits 3 | add with `uncovered` failing; add with `uncovered` reported only; decline | **Add with `uncovered` failing** (exit 3), with the counted per-function exemption of VC-2. |
+| D4 | Clause keywords (VC-4) | contextual; reserve in the window; leave as filed | **Contextual.** Option (a) of VC-4: `invariant` and `decreases` are recognised only as a clause line under a loop or function header, and `old` only inside a postcondition. The spelling decided in the depth plan's §7 item 4 stands. |
+| D5 | Where VC-5 and VC-6 go if the reading is "core viable" | a new milestone after 0.35; inside held 0.36 capacity under the fallback; decide at the 0.35 close | **Decide at the 0.35 close.** Neither is scheduled now. |
+| D6 | A paid run for agent cost under strict mode | register with #1816 Part B; register separately later; none | **None** until the entry-commit kill table exists. Agent cost reads "not measured". |
+| D7 | Thresholds in §4 | confirm; replace | **Confirmed** as written in §4. |
 
 ---
 
