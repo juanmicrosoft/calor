@@ -1,19 +1,33 @@
+using System.Numerics;
 using System.Text.Json.Nodes;
 
 namespace Calor.Evaluation.DetectionMatrix;
 
-/// <summary>A defect class: its arm-neutral property and the Calor diagnostics that count as a detection.</summary>
+/// <summary>
+/// A defect class: its arm-neutral property, the run-time oracle that decides whether one
+/// execution violated it (<see cref="WitnessRunner"/>), and the Calor diagnostics that count as
+/// a detection.
+/// </summary>
 public sealed record DetectionClass(
     string Id,
     bool SpecBearing,
     string Property,
+    string Oracle,
     IReadOnlySet<string> CalorBuildCodes,
     IReadOnlySet<string> CalorProofCodes);
 
 /// <summary>
+/// One call of the case's function. <see cref="Arguments"/> is one JSON value per parameter;
+/// <see cref="Exact"/> is the mathematically exact result, used by the integer-overflow oracle.
+/// </summary>
+public sealed record WitnessInput(JsonArray Arguments, BigInteger? Exact);
+
+/// <summary>
 /// One program with a declared role. <see cref="CalorPath"/> is repository-relative and
-/// <see cref="CalorFunction"/> names one module-level function in it. The role is the author's
-/// declaration until a witness exists (docs/plans/detection-matrix-design.md, section 3).
+/// <see cref="CalorFunction"/> names one module-level function in it. <see cref="CSharpPath"/> is
+/// the hand-written twin, a whole file holding one public static method named
+/// <see cref="CSharpFunction"/>. The role is the author's declaration; the witness inputs test it
+/// (docs/plans/detection-matrix-design.md, section 3).
 /// </summary>
 public sealed record DetectionCase(
     string Id,
@@ -23,7 +37,9 @@ public sealed record DetectionCase(
     string Description,
     string CalorPath,
     string CalorFunction,
-    bool HasWitness)
+    string CSharpPath,
+    string CSharpFunction,
+    IReadOnlyList<WitnessInput> Witness)
 {
     public const string Defect = "defect";
     public const string Control = "control";
@@ -47,16 +63,18 @@ public static class DetectionCases
         foreach (var node in root["classes"]!.AsArray())
         {
             var entry = node!.AsObject();
-            Require(entry, path, "id", "specBearing", "property", "calorBuildCodes", "calorProofCodes");
+            Require(entry, path, "id", "specBearing", "property", "oracle", "calorBuildCodes", "calorProofCodes");
             var detectionClass = new DetectionClass(
                 Text(entry, "id", path),
                 entry["specBearing"]!.GetValue<bool>(),
                 Text(entry, "property", path),
+                Text(entry, "oracle", path),
                 Codes(entry, "calorBuildCodes"),
                 Codes(entry, "calorProofCodes"));
             Expect(classes.TryAdd(detectionClass.Id, detectionClass), path, $"duplicate class {detectionClass.Id}");
             Expect(!detectionClass.CalorBuildCodes.Overlaps(detectionClass.CalorProofCodes), path,
                 $"{detectionClass.Id}: a code is both a build and a proof code");
+            Expect(WitnessRunner.IsOracle(detectionClass.Oracle), path, $"{detectionClass.Id}: unknown oracle {detectionClass.Oracle}");
         }
         return classes;
     }
@@ -72,9 +90,11 @@ public static class DetectionCases
             Require(root, path, "schema", "id", "class", "role", "origin", "description", "sources", "witness");
             Expect(Text(root, "schema", path) == CaseSchema, path, $"schema must be {CaseSchema}");
             var sources = root["sources"]!.AsObject();
-            Require(sources, path, "calor");
+            Require(sources, path, "calor", "csharp");
             var calor = sources["calor"]!.AsObject();
             Require(calor, path, "path", "function");
+            var csharp = sources["csharp"]!.AsObject();
+            Require(csharp, path, "path", "function");
             var detectionCase = new DetectionCase(
                 Text(root, "id", path),
                 Text(root, "class", path),
@@ -83,7 +103,9 @@ public static class DetectionCases
                 Text(root, "description", path),
                 Text(calor, "path", path),
                 Text(calor, "function", path),
-                root["witness"] is not null);
+                Text(csharp, "path", path),
+                Text(csharp, "function", path),
+                Witness(root["witness"], path));
 
             Expect(classes.ContainsKey(detectionCase.Class), path, $"unknown class {detectionCase.Class}");
             Expect(detectionCase.Role is DetectionCase.Defect or DetectionCase.Control, path, "role must be defect or control");
@@ -92,9 +114,32 @@ public static class DetectionCases
             var directoryId = Path.GetRelativePath(casesRoot, Path.GetDirectoryName(path)!).Replace('\\', '/');
             Expect(detectionCase.Id == directoryId, path, $"id must equal its directory, {directoryId}");
             Expect(File.Exists(Path.Combine(repoRoot, detectionCase.CalorPath)), path, $"missing source {detectionCase.CalorPath}");
+            // The twin lives in the case's own directory, so a case is one directory to review.
+            Expect(detectionCase.CSharpPath == $"{RelativeRoot}/cases/{directoryId}/twin.cs", path, "the C# twin must be twin.cs in the case directory");
+            Expect(File.Exists(Path.Combine(repoRoot, detectionCase.CSharpPath)), path, $"missing twin {detectionCase.CSharpPath}");
+            Expect(detectionCase.CSharpFunction == detectionCase.CalorFunction, path, "the twin's function keeps the Calor function's name");
             cases.Add(detectionCase);
         }
         return cases;
+    }
+
+    private static IReadOnlyList<WitnessInput> Witness(JsonNode? node, string path)
+    {
+        Expect(node is JsonObject, path, "witness must be an object");
+        var witness = node!.AsObject();
+        Require(witness, path, "inputs");
+        var inputs = new List<WitnessInput>();
+        foreach (var item in witness["inputs"]!.AsArray())
+        {
+            var input = item!.AsObject();
+            Expect(input.ContainsKey("arguments") && input.All(p => p.Key is "arguments" or "exact"), path,
+                "a witness input has arguments and, for the integer-overflow oracle, exact");
+            // Exact results can exceed every .NET integer type's range, so they are read from the JSON text.
+            inputs.Add(new WitnessInput(input["arguments"]!.AsArray(),
+                input["exact"] is { } exact ? BigInteger.Parse(exact.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : null));
+        }
+        Expect(inputs.Count > 0, path, "a witness needs at least one input");
+        return inputs;
     }
 
     private static JsonObject Parse(string path) =>

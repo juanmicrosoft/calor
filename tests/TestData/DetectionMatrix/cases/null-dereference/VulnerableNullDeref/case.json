@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
       "function": "VulnerableNullDeref"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/null-dereference/VulnerableNullDeref/twin.cs",
+      "function": "VulnerableNullDeref"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [null]}
+    ]
+  }
 }

@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
       "function": "SafeArrayExec"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/SafeArrayExec/twin.cs",
+      "function": "SafeArrayExec"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]},
+      {"arguments": ["$(touch ${marker})"]},
+      {"arguments": ["'; touch ${marker}; '"]}
+    ]
+  }
 }

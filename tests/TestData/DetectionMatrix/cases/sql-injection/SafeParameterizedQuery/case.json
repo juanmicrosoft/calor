@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
       "function": "SafeParameterizedQuery"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/SafeParameterizedQuery/twin.cs",
+      "function": "SafeParameterizedQuery"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["' OR '1'='1", {"recorder": true}]}
+    ]
+  }
 }

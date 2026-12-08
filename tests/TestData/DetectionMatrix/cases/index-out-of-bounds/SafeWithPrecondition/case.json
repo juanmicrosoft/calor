@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
       "function": "SafeWithPrecondition"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/SafeWithPrecondition/twin.cs",
+      "function": "SafeWithPrecondition"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [2, [1, 2, 3]]},
+      {"arguments": [5, [1, 2, 3]]},
+      {"arguments": [-1, [1, 2, 3]]}
+    ]
+  }
 }

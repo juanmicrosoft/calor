@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
       "function": "VulnerableLeftShift"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/VulnerableLeftShift/twin.cs",
+      "function": "VulnerableLeftShift"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [1, 31], "exact": 2147483648}
+    ]
+  }
 }

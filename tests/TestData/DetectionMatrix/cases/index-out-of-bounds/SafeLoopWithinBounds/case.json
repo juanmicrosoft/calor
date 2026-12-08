@@ -9,7 +9,16 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
       "function": "SafeLoopWithinBounds"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/SafeLoopWithinBounds/twin.cs",
+      "function": "SafeLoopWithinBounds"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 2, 3]]},
+      {"arguments": [[]]}
+    ]
+  }
 }

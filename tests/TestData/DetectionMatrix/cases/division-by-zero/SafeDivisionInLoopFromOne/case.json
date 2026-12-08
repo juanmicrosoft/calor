@@ -9,7 +9,18 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
       "function": "SafeDivisionInLoopFromOne"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/SafeDivisionInLoopFromOne/twin.cs",
+      "function": "SafeDivisionInLoopFromOne"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [3]},
+      {"arguments": [0]},
+      {"arguments": [-2]},
+      {"arguments": [2147483647]}
+    ]
+  }
 }

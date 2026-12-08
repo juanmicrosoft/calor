@@ -9,7 +9,16 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
       "function": "SafeCheckedAddition"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/SafeCheckedAddition/twin.cs",
+      "function": "SafeCheckedAddition"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [2147483647, 1], "exact": 2147483648},
+      {"arguments": [1, 2], "exact": 3}
+    ]
+  }
 }

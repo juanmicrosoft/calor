@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
       "function": "VulnerablePathJoin"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/VulnerablePathJoin/twin.cs",
+      "function": "VulnerablePathJoin"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["../../${outsideFromRoot}"]}
+    ]
+  }
 }

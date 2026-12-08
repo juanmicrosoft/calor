@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
       "function": "VulnerableShellExec"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/VulnerableShellExec/twin.cs",
+      "function": "VulnerableShellExec"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]}
+    ]
+  }
 }

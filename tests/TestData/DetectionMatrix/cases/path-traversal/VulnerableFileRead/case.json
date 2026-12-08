@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
       "function": "VulnerableFileRead"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/VulnerableFileRead/twin.cs",
+      "function": "VulnerableFileRead"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["${outside}"]}
+    ]
+  }
 }

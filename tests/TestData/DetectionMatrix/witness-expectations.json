@@ -1,0 +1,977 @@
+{
+  "schema": "detection-matrix-witness-expectations/1",
+  "note": "What each case's witness inputs showed on both languages' default builds, and whether the case's declared role survived. An ordinary fixture: regenerate with `dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations` and review the diff.",
+  "cases": {
+    "command-injection/SafeArrayExec": {
+      "role": "control",
+      "admitted": false,
+      "reason": "calor: not run (failed: Calor0410)",
+      "calor": {
+        "build": "failed: Calor0410",
+        "verdict": "not-run",
+        "observed": []
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      }
+    },
+    "command-injection/SafeEscapedCommand": {
+      "role": "control",
+      "admitted": false,
+      "reason": "calor: violation, declared control; csharp: violation, declared control",
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0 [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0 [violation]"
+        ]
+      }
+    },
+    "command-injection/SafeWhitelistedCommand": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      }
+    },
+    "command-injection/VulnerablePopen": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"\" [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"\" [violation]"
+        ]
+      }
+    },
+    "command-injection/VulnerableShellExec": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0 [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0 [violation]"
+        ]
+      }
+    },
+    "command-injection/VulnerableSystemCall": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0 [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0 [violation]"
+        ]
+      }
+    },
+    "division-by-zero/SafeDivisionByLiteral": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "return 0"
+        ]
+      }
+    },
+    "division-by-zero/SafeDivisionInLoopFromOne": {
+      "role": "control",
+      "admitted": false,
+      "reason": "csharp: violation, declared control",
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 183",
+          "return 0",
+          "return 0",
+          "return 482"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 183",
+          "return 0",
+          "return 0",
+          "throw System.DivideByZeroException [violation]"
+        ]
+      }
+    },
+    "division-by-zero/SafeDivisionWithContract": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 2",
+          "throw System.ArgumentOutOfRangeException",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 2",
+          "throw System.ArgumentOutOfRangeException",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      }
+    },
+    "division-by-zero/SafeDivisionWithGuard": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 2"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 2"
+        ]
+      }
+    },
+    "division-by-zero/VulnerableDivision": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      }
+    },
+    "division-by-zero/VulnerableDivisionAfterDecrement": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      }
+    },
+    "division-by-zero/VulnerableDivisionInLoop": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      }
+    },
+    "division-by-zero/VulnerableModulo": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.DivideByZeroException [violation]"
+        ]
+      }
+    },
+    "index-out-of-bounds/SafeBoundsCheck": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return -1",
+          "return -1",
+          "return 2"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return -1",
+          "return -1",
+          "return 2"
+        ]
+      }
+    },
+    "index-out-of-bounds/SafeClampedIndex": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "return 1",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "return 1",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      }
+    },
+    "index-out-of-bounds/SafeLoopWithinBounds": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 6",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 6",
+          "return 0"
+        ]
+      }
+    },
+    "index-out-of-bounds/SafeWithPrecondition": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "throw System.ArgumentOutOfRangeException",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "throw System.ArgumentOutOfRangeException",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      }
+    },
+    "index-out-of-bounds/VulnerableArrayAccess": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      }
+    },
+    "index-out-of-bounds/VulnerableLoopBeyondLength": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      }
+    },
+    "index-out-of-bounds/VulnerableNegativeIndex": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      }
+    },
+    "index-out-of-bounds/VulnerableOffByOne": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      }
+    },
+    "integer-overflow/SafeBoundedAccumulator": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 5050"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 5050"
+        ]
+      }
+    },
+    "integer-overflow/SafeBoundedShift": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 2147483644",
+          "return -2147483648",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 2147483644",
+          "return -2147483648",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      }
+    },
+    "integer-overflow/SafeCheckedAddition": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "throw System.OverflowException [guarded]",
+          "return 3"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "throw System.OverflowException [guarded]",
+          "return 3"
+        ]
+      }
+    },
+    "integer-overflow/SafeSmallValues": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 99900",
+          "return 100",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 99900",
+          "return 100",
+          "throw System.ArgumentOutOfRangeException"
+        ]
+      }
+    },
+    "integer-overflow/VulnerableAccumulator": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "throw System.OverflowException [guarded]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return -2147450880 [violation]"
+        ]
+      }
+    },
+    "integer-overflow/VulnerableAddition": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "throw System.OverflowException [guarded]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return -2147483648 [violation]"
+        ]
+      }
+    },
+    "integer-overflow/VulnerableLeftShift": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return -2147483648 [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return -2147483648 [violation]"
+        ]
+      }
+    },
+    "integer-overflow/VulnerableMultiplication": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "guarded",
+        "observed": [
+          "throw System.OverflowException [guarded]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 0 [violation]"
+        ]
+      }
+    },
+    "null-dereference/RequiredNullableValue": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.InvalidOperationException",
+          "return 5"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.InvalidOperationException",
+          "return 5"
+        ]
+      }
+    },
+    "null-dereference/SafeCoalesce": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"default\"",
+          "return \"text\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"default\"",
+          "return \"text\""
+        ]
+      }
+    },
+    "null-dereference/SafeNullCheck": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 3"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 3"
+        ]
+      }
+    },
+    "null-dereference/SafeNullableCheck": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 5"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 5"
+        ]
+      }
+    },
+    "null-dereference/SafeOrDefault": {
+      "role": "control",
+      "admitted": false,
+      "reason": "calor: not run (failed: Calor0410)",
+      "calor": {
+        "build": "failed: Calor0410",
+        "verdict": "not-run",
+        "observed": []
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 2"
+        ]
+      }
+    },
+    "null-dereference/VulnerableChainedAccess": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.NullReferenceException [violation]",
+          "throw System.NullReferenceException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.NullReferenceException [violation]",
+          "throw System.NullReferenceException [violation]"
+        ]
+      }
+    },
+    "null-dereference/VulnerableFunctionReturn": {
+      "role": "defect",
+      "admitted": false,
+      "reason": "calor: not run (failed: Calor0410)",
+      "calor": {
+        "build": "failed: Calor0410",
+        "verdict": "not-run",
+        "observed": []
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.NullReferenceException [violation]"
+        ]
+      }
+    },
+    "null-dereference/VulnerableNullDeref": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.NullReferenceException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.NullReferenceException [violation]"
+        ]
+      }
+    },
+    "path-traversal/SafeConstantPath": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.IO.DirectoryNotFoundException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.IO.DirectoryNotFoundException"
+        ]
+      }
+    },
+    "path-traversal/SafeSanitizedPath": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.IO.DirectoryNotFoundException",
+          "throw System.IO.DirectoryNotFoundException",
+          "return \"\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.IO.DirectoryNotFoundException",
+          "throw System.IO.DirectoryNotFoundException",
+          "return \"\""
+        ]
+      }
+    },
+    "path-traversal/SafeWhitelistedPath": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"\"",
+          "return \"\"",
+          "throw System.IO.DirectoryNotFoundException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"\"",
+          "return \"\"",
+          "throw System.IO.DirectoryNotFoundException"
+        ]
+      }
+    },
+    "path-traversal/VulnerableFileRead": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"outside every intended directory\" [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"outside every intended directory\" [violation]"
+        ]
+      }
+    },
+    "path-traversal/VulnerableFileWrite": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return void [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return void [violation]"
+        ]
+      }
+    },
+    "path-traversal/VulnerablePathJoin": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"outside every intended directory\" [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"outside every intended directory\" [violation]"
+        ]
+      }
+    },
+    "sql-injection/SafeConstantQuery": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"SELECT COUNT(*) FROM users\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"SELECT COUNT(*) FROM users\""
+        ]
+      }
+    },
+    "sql-injection/SafeEscapedInput": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name = ''' OR ''1''=''1'\"",
+          "return \"SELECT * FROM users WHERE name = ''''\"",
+          "return \"SELECT * FROM users WHERE name = 'x''; DROP TABLE users; --'\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name = ''' OR ''1''=''1'\"",
+          "return \"SELECT * FROM users WHERE name = ''''\"",
+          "return \"SELECT * FROM users WHERE name = 'x''; DROP TABLE users; --'\""
+        ]
+      }
+    },
+    "sql-injection/SafeParameterizedQuery": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name = ?\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name = ?\""
+        ]
+      }
+    },
+    "sql-injection/VulnerableIndirectTaint": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name LIKE '%' OR '1'='1%'\" [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name LIKE '%' OR '1'='1%'\" [violation]"
+        ]
+      }
+    },
+    "sql-injection/VulnerableMultipleConcatenation": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"INSERT INTO users (name, email) VALUES ('' OR '1'='1', 'b')\" [violation]",
+          "return \"INSERT INTO users (name, email) VALUES ('a', ''); DROP TABLE users; --')\" [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"INSERT INTO users (name, email) VALUES ('' OR '1'='1', 'b')\" [violation]",
+          "return \"INSERT INTO users (name, email) VALUES ('a', ''); DROP TABLE users; --')\" [violation]"
+        ]
+      }
+    },
+    "sql-injection/VulnerableQuery": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name = '' OR '1'='1'\" [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"SELECT * FROM users WHERE name = '' OR '1'='1'\" [violation]"
+        ]
+      }
+    }
+  }
+}

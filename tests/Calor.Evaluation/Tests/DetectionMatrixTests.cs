@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Calor.Compiler;
 using Calor.Compiler.Analysis;
 using Calor.Compiler.Tests;
@@ -7,15 +8,21 @@ using Xunit;
 namespace Calor.Evaluation.Tests;
 
 /// <summary>
-/// Step 1 of docs/plans/detection-matrix-design.md: the case index and the static half of the two
-/// Calor conditions. No C# condition and no witness run exists yet, so nothing here compares
-/// languages or establishes that a case's declared role is true.
+/// Steps 1 and 2 of docs/plans/detection-matrix-design.md: the case index, the static half of the
+/// two Calor conditions, and the witness run that tests each case's declared role on Calor and on
+/// its C# twin. No C# condition exists yet, so nothing here compares what the two toolchains report.
 /// </summary>
 public class DetectionMatrixTests
 {
     private static readonly string Root = ActiveSyntaxInputs.RepositoryRoot;
     private static readonly IReadOnlyDictionary<string, DetectionClass> Classes = DetectionCases.LoadClasses(Root);
     private static readonly IReadOnlyList<DetectionCase> Cases = DetectionCases.LoadCases(Root, Classes);
+    // One witness run for the class: it starts real processes and waits for them.
+    private static readonly Lazy<Task<IReadOnlyList<WitnessResult>>> Witnesses = new(() => WitnessRunner.RunAll(Root, Classes, Cases));
+
+    /// <summary>Two oracles start <c>/bin/sh</c> and use rooted POSIX paths, as the subjects themselves do.</summary>
+    private static bool RunsHere(DetectionCase detectionCase) =>
+        !OperatingSystem.IsWindows() || !WitnessRunner.NeedsPosix(Classes[detectionCase.Class].Oracle);
 
     [Fact]
     public void SubjectCases_IndexEveryFunctionOfTheSevenSubjects()
@@ -24,7 +31,7 @@ public class DetectionMatrixTests
         Assert.Equal(24, Cases.Count(c => c.Role == DetectionCase.Defect));
         Assert.Equal(26, Cases.Count(c => c.Role == DetectionCase.Control));
         Assert.All(Cases, c => Assert.Equal("subject", c.Origin));
-        Assert.All(Cases, c => Assert.False(c.HasWitness));
+        Assert.All(Cases, c => Assert.NotEmpty(c.Witness));
         Assert.Equal(Classes.Keys.Order(), Cases.Select(c => c.Class).Distinct().Order());
         Assert.Equal(Cases.Count, Cases.Select(c => (c.CalorPath, c.CalorFunction)).Distinct().Count());
         // A control is mandatory for every class, and never fewer controls than defects (design, section 8 rule 5).
@@ -107,4 +114,96 @@ public class DetectionMatrixTests
             rows.Where(row => row.Role == DetectionCase.Control && CalorDetectionRunner.IsSignal(row.Outcome))
                 .Select(row => row.CaseId).Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public async Task Witnesses_MatchThePinnedObservations()
+    {
+        var results = await Witnesses.Value;
+        var expected = JsonNode.Parse(File.ReadAllText(
+            Path.Combine(Root, DetectionCases.RelativeRoot, DetectionMatrixCommand.WitnessExpectationsFile)))!["cases"]!.AsObject();
+        var actual = JsonNode.Parse(DetectionMatrixCommand.WitnessExpectations(Cases, results))!["cases"]!.AsObject();
+
+        Assert.Equal(Cases.Select(c => c.Id).Order(StringComparer.Ordinal), expected.Select(entry => entry.Key).Order(StringComparer.Ordinal));
+        var changed = Cases.Where(RunsHere).Select(c => c.Id)
+            .Where(id => expected[id]!.ToJsonString() != actual[id]!.ToJsonString()).ToArray();
+        Assert.True(changed.Length == 0,
+            $"The witness run changed for: {string.Join(", ", changed)}. Review the difference, then regenerate with\n" +
+            "  dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\n" +
+            DetectionMatrixCommand.WitnessSummary(Cases, results));
+    }
+
+    /// <summary>
+    /// States the result of step 2 in code. Five cases are not admitted, and the two languages
+    /// observe the same thing on every input except where Calor's checked arithmetic throws.
+    /// </summary>
+    [Fact]
+    public async Task Witnesses_AdmitEveryCaseExceptTheFiveNamed()
+    {
+        var results = (await Witnesses.Value).Where(result => RunsHere(Cases.Single(c => c.Id == result.CaseId))).ToArray();
+        var here = Cases.Where(RunsHere).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                // Effect enforcement rejects a .NET call with no effect contract, so Calor builds nothing to run.
+                "command-injection/SafeArrayExec: calor: not run (failed: Calor0410)",
+                // Declared a control, and exploitable in both languages: the quoting is undone before the shell sees it.
+                "command-injection/SafeEscapedCommand: calor: violation, declared control; csharp: violation, declared control",
+                // At n = int.MaxValue the C# counter wraps and reaches zero; Calor's loop stops when its counter would overflow.
+                "division-by-zero/SafeDivisionInLoopFromOne: csharp: violation, declared control",
+                "null-dereference/SafeOrDefault: calor: not run (failed: Calor0410)",
+                "null-dereference/VulnerableFunctionReturn: calor: not run (failed: Calor0410)",
+            }.Where(line => here.Any(c => line.StartsWith(c.Id + ":", StringComparison.Ordinal))),
+            WitnessRunner.Admissions(here, results).Where(a => !a.Admitted).Select(a => $"{a.CaseId}: {a.Reason}"));
+
+        // Twin fidelity, observed: the same inputs give the same result or exception type in both languages.
+        var differing = results.GroupBy(result => result.CaseId)
+            .Where(group => group.All(result => result.Verdict != WitnessRunner.NotRun))
+            .Where(group => !group.First().Observed.SequenceEqual(group.Last().Observed))
+            .Select(group => group.Key).Order(StringComparer.Ordinal);
+        Assert.Equal(
+            new[]
+            {
+                // The loop counter at int.MaxValue, as above. Calor returns; the twin divides by zero.
+                "division-by-zero/SafeDivisionInLoopFromOne",
+                // Calor compiles + and * on int to checked arithmetic; plain C# wraps. Shifts wrap in both.
+                "integer-overflow/VulnerableAccumulator",
+                "integer-overflow/VulnerableAddition",
+                "integer-overflow/VulnerableMultiplication",
+            },
+            differing);
+    }
+
+    /// <summary>
+    /// The three cases Calor does not build by default are declared correctly: with effect
+    /// enforcement off, their witnesses observe exactly what the C# twins observe.
+    /// </summary>
+    [Fact]
+    public async Task EffectEnforcementOff_TheUnbuiltCalorCasesBehaveAsDeclared()
+    {
+        var expected = new Dictionary<string, string>
+        {
+            ["command-injection/SafeArrayExec"] = WitnessRunner.Holds,
+            ["null-dereference/SafeOrDefault"] = WitnessRunner.Holds,
+            ["null-dereference/VulnerableFunctionReturn"] = WitnessRunner.Violation,
+        };
+        var twins = (await Witnesses.Value).Where(result => result.Language == WitnessRunner.CSharpLanguage).ToDictionary(result => result.CaseId);
+
+        foreach (var detectionCase in Cases.Where(c => expected.ContainsKey(c.Id)).Where(RunsHere))
+        {
+            var calor = await WitnessRunner.Run(Root, Classes[detectionCase.Class], detectionCase, WitnessRunner.CalorLanguage,
+                new CompilationOptions { EnforceEffects = false });
+            Assert.Equal(WitnessRunner.BuildOk, calor.Build);
+            Assert.Equal(expected[detectionCase.Id], calor.Verdict);
+            Assert.Equal(twins[detectionCase.Id].Observed, calor.Observed);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM t WHERE n = 'a'", "SELECT * FROM t WHERE n = ?")]
+    [InlineData("SELECT * FROM t WHERE n = 'O''Brien'", "SELECT * FROM t WHERE n = ?")]
+    [InlineData("SELECT * FROM t WHERE n = '' OR '1'='1'", "SELECT * FROM t WHERE n = ? OR ?=?")]
+    [InlineData("SELECT * FROM t WHERE n = 'x'; DROP TABLE t; --'", "SELECT * FROM t WHERE n = ?; DROP TABLE t; --?<unterminated>")]
+    public void SqlShape_ReplacesEachStandardLiteral(string sql, string shape) =>
+        Assert.Equal(shape, WitnessRunner.SqlShape(sql));
 }

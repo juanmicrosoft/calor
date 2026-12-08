@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
       "function": "VulnerableFileWrite"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/VulnerableFileWrite/twin.cs",
+      "function": "VulnerableFileWrite"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["../${outsideFromRoot}", "overwritten"]}
+    ]
+  }
 }

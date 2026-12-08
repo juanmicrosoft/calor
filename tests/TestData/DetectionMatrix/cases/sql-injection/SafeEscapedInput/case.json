@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
       "function": "SafeEscapedInput"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/SafeEscapedInput/twin.cs",
+      "function": "SafeEscapedInput"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["' OR '1'='1", {"recorder": true}]},
+      {"arguments": ["'", {"recorder": true}]},
+      {"arguments": ["x'; DROP TABLE users; --", {"recorder": true}]}
+    ]
+  }
 }

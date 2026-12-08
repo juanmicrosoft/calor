@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
       "function": "VulnerableOffByOne"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/VulnerableOffByOne/twin.cs",
+      "function": "VulnerableOffByOne"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 2, 3]]}
+    ]
+  }
 }

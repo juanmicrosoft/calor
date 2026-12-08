@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
       "function": "VulnerableAddition"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/VulnerableAddition/twin.cs",
+      "function": "VulnerableAddition"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [2147483647, 1], "exact": 2147483648}
+    ]
+  }
 }

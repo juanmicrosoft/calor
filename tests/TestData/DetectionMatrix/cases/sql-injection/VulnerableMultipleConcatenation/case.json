@@ -9,7 +9,16 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
       "function": "VulnerableMultipleConcatenation"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/VulnerableMultipleConcatenation/twin.cs",
+      "function": "VulnerableMultipleConcatenation"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["' OR '1'='1", "b", {"recorder": true}]},
+      {"arguments": ["a", "'); DROP TABLE users; --", {"recorder": true}]}
+    ]
+  }
 }

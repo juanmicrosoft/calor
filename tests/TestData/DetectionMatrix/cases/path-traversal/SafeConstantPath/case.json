@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
       "function": "SafeConstantPath"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/SafeConstantPath/twin.cs",
+      "function": "SafeConstantPath"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": []}
+    ]
+  }
 }

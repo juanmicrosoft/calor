@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
       "function": "SafeSanitizedPath"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/SafeSanitizedPath/twin.cs",
+      "function": "SafeSanitizedPath"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["${outside}"]},
+      {"arguments": ["../../${outsideFromRoot}"]},
+      {"arguments": [".."]}
+    ]
+  }
 }

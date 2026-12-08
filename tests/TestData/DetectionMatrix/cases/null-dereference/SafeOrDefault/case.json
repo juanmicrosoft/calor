@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
       "function": "SafeOrDefault"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/null-dereference/SafeOrDefault/twin.cs",
+      "function": "SafeOrDefault"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [1, {"new": {}}, {"new": {"Size": 2}}]}
+    ]
+  }
 }

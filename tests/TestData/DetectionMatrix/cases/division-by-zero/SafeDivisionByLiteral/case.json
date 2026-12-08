@@ -9,7 +9,16 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
       "function": "SafeDivisionByLiteral"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/SafeDivisionByLiteral/twin.cs",
+      "function": "SafeDivisionByLiteral"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [7]},
+      {"arguments": [0]}
+    ]
+  }
 }

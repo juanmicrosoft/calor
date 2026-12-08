@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
       "function": "SafeBoundedAccumulator"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/SafeBoundedAccumulator/twin.cs",
+      "function": "SafeBoundedAccumulator"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [], "exact": 5050}
+    ]
+  }
 }

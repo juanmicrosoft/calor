@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
       "function": "VulnerableDivisionInLoop"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/VulnerableDivisionInLoop/twin.cs",
+      "function": "VulnerableDivisionInLoop"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [3]}
+    ]
+  }
 }

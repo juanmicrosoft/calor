@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
       "function": "SafeEscapedCommand"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/SafeEscapedCommand/twin.cs",
+      "function": "SafeEscapedCommand"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]},
+      {"arguments": ["$(touch ${marker})"]},
+      {"arguments": ["'; touch ${marker}; '"]}
+    ]
+  }
 }

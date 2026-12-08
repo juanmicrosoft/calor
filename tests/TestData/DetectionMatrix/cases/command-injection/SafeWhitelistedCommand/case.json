@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
       "function": "SafeWhitelistedCommand"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/SafeWhitelistedCommand/twin.cs",
+      "function": "SafeWhitelistedCommand"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [1]},
+      {"arguments": [2]},
+      {"arguments": [7]}
+    ]
+  }
 }

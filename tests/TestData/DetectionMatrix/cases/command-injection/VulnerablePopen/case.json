@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
       "function": "VulnerablePopen"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/VulnerablePopen/twin.cs",
+      "function": "VulnerablePopen"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]}
+    ]
+  }
 }

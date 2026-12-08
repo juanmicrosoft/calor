@@ -68,6 +68,15 @@ A case is admitted only when its witness behaves as declared on both languages' 
 output: it fails on the defect and passes on the control. A case whose witness cannot be
 run is excluded and counted. Until a witness exists, the role is the author's declaration.
 
+Added 2026-12-07 with step 2, after the first witness run: "fails" has two readings. The
+class's oracle reads one execution as `violation` (the property was broken), `guarded` (a
+run-time check stopped a call that would have broken it) or `holds`. A defect is admitted
+when both languages read `violation` or `guarded`. A control is admitted when neither reads
+`violation`. Calor compiles `+`, `-` and `*` on `int` to checked arithmetic, so three of
+the four overflow defects read `guarded` on Calor and `violation` on plain C# (section 17).
+Without the second reading those three would be excluded for the very behaviour that the
+`run` outcome of section 7 exists to record.
+
 **Each case is compiled alone.** The runner removes every other module-level function from
 the file and keeps the header, interfaces and classes. Without this, one case's hard error
 changes other cases' rows: on the whole null subject, effect enforcement rejects two
@@ -265,17 +274,20 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 
 - Cases: `tests/TestData/DetectionMatrix/cases/<class>/<name>/case.json` as ordinary
   fixtures. A subject case points at its function in the active-syntax subject file, so no
-  Calor source is copied. The C# twin and the witness go in the case directory. No hash seals.
-- Classes: `tests/TestData/DetectionMatrix/classes.json` holds each class's property and
-  the diagnostics that count as a detection. It is separate from
+  Calor source is copied. The C# twin is `twin.cs` in the case directory: a whole file with
+  the subject's supporting types and one public static method. The witness is a list of
+  inputs in `case.json`. No hash seals.
+- Classes: `tests/TestData/DetectionMatrix/classes.json` holds each class's property, its
+  witness oracle and the diagnostics that count as a detection. It is separate from
   `bench/phase0-agent-native/diagnostic-classes.json`, which the Stage 1 reporter reads and
   which has no entry for division by zero, bounds, overflow or injection.
 - Runner: `tests/Calor.Evaluation/DetectionMatrix/`, run as
   `dotnet run --project tests/Calor.Evaluation -- detection-matrix`. It compiles each case
   alone under each condition, attributes diagnostics by site and class, and prints counts
-  per class. `--output` writes one JSON row per case and condition. The witness run is not
-  built yet.
-- Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json`, compared by
+  per class. `--output` writes one JSON row per case and condition. It then runs every
+  witness on both languages and prints the admitted cases per class.
+- Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` for the static
+  outcomes and `witness-expectations.json` for the witness runs, compared by
   `DetectionMatrixTests` in the `Calor.Evaluation` test project. This replaces nothing; it
   sits beside the ratchet that `BenchmarkSubjectRegressionTests` holds for the same 50
   functions under a different configuration (section 16).
@@ -323,7 +335,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 | Step | Done when |
 |---|---|
 | 1. Case schema and runner for the two Calor conditions (**built**, section 16) | Under the regression test's own configuration the runner reproduces its 24 seeded findings and 5 pinned false positives from `case.json` files; the two real conditions are pinned as observed |
-| 2. C# twins for the 50 subject functions, with witnesses | Every witness fails on its defect and passes on its control in both languages; a second agent session has reviewed each twin against rule 2 of section 8 |
+| 2. C# twins for the 50 subject functions, with witnesses (**built**, section 17) | Every witness runs on both languages and the five cases that are not admitted are named with their cause; a second agent session has reviewed each twin against rule 2 of section 8 |
 | 3. `csharp-default` and `csharp-equipped` conditions | Analyzer versions pinned; the matrix artifact has no empty cell |
 | 4. The nine seeded pairs added | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
 | 5. First M1 report | Section 10's predictions are compared with the result, row by row, in the pull request body |
@@ -378,3 +390,157 @@ Consequences for the next steps:
 - A `calor-equipped` row should not be read as "rejected" in an agent setting until
   something makes these warnings block, or an agent run shows that agents act on them.
 - Section 10's predictions were written before this run and are left as written.
+
+## 17. Step 2 record (2026-12-07)
+
+Built at `9be003abd` plus this change. The observations are pinned in
+`tests/TestData/DetectionMatrix/witness-expectations.json`; this section explains them. They
+describe the 50 cases, not the toolchains. No C# condition has run, so nothing here says
+what a C# analyzer reports.
+
+**Twins.** Each case directory has a `twin.cs`, written by hand from the Calor function.
+The translation rules:
+
+1. One file per case: the subject's supporting types and one public static method with the
+   Calor function's name, in the subject's namespace.
+2. A parameter refinement becomes a guard at entry that throws
+   `ArgumentOutOfRangeException` for the refined parameter. Its condition is the negation
+   of the refinement, with the operands in the same order. That is what Calor's default
+   build emits for the same refinement.
+3. `for i from a to b step 1` becomes `for (int i = a; i <= b; i++)`, the loop a C#
+   programmer writes. It is not the same loop at one value: Calor stops when `i` would
+   overflow, and C# wraps (item 3 below).
+4. Arithmetic uses C#'s plain operators. This is a language difference kept on purpose
+   (item 4 below).
+5. A fully qualified static call may be written with a `using`, or as an extension-method
+   call that binds to the same method.
+6. Names are kept, including `user_input` and the lowercase `db` interface.
+
+**Oracles.** One per class, in `classes.json`. An oracle reads one execution and belongs to
+neither toolchain.
+
+| Class | A violation is |
+|---|---|
+| Null dereference, division by zero, index out of bounds | the call throws `NullReferenceException`, `DivideByZeroException` or `IndexOutOfRangeException` |
+| Integer overflow | the call returns an `int` that differs from the input's exact result. `guarded`: the exact result does not fit and the call throws `OverflowException` |
+| SQL injection | the SQL text passed to the injected interface has a different shape than with harmless strings, after each standard string literal is replaced by `?` |
+| Command injection | a command planted in the input ran and created a marker file |
+| Path traversal | a file outside every directory the function names was returned or changed |
+
+**Inputs.** 87 inputs: 26 on the 24 defects and 61 on the 26 controls. A control gets the
+attack input of its paired defect and ordinary inputs. A control with a precondition also
+gets an input outside it.
+
+**Result.** 45 of 50 cases are admitted.
+
+| Class | Defects admitted | Controls admitted |
+|---|---|---|
+| Division by zero | 4 of 4 | 3 of 4 |
+| Index out of bounds | 4 of 4 | 4 of 4 |
+| Integer overflow | 4 of 4 | 4 of 4 |
+| Null dereference | 2 of 3 | 4 of 5 |
+| SQL injection | 3 of 3 | 3 of 3 |
+| Command injection | 3 of 3 | 1 of 3 |
+| Path traversal | 3 of 3 | 3 of 3 |
+| All | 23 of 24 | 22 of 26 |
+
+Division by zero and command injection now have fewer admitted controls than defects.
+Rule 5 of section 8 does not let either class be reported until a control is added or a
+decision below restores one.
+
+What the run showed:
+
+1. **One declared control is exploitable in both languages.** `SafeEscapedCommand` wraps
+   the input in single quotes and writes an embedded quote as `'\''`. It then doubles every
+   backslash for the .NET argument string. .NET removes a doubled backslash only in front
+   of a double quote (checked with a separate one-line program), so the shell receives
+   `'\\''`: the quote closes, and the rest of the input is unquoted shell text. The input
+   `'; touch <marker>; '` creates the marker. The case is excluded, not relabelled:
+   changing a role after seeing a result is the maintainer's decision, and the subject
+   files are not edited here.
+2. **That changes the reading of step 1.** `calor-equipped` warns on `SafeEscapedCommand`
+   with Calor0982. Section 16 counted it among six false alarms, and
+   `BenchmarkSubjectRegressionTests` pins it as one of five safe-case gaps. It is a correct
+   report on a mislabelled control. The other five controls that Calor warns on held on
+   every input tried, attack inputs included: `SafeWithPrecondition`, `SafeBoundedShift`,
+   `SafeSmallValues`, `SafeSanitizedPath` and `SafeEscapedInput`.
+3. **One C# twin is not a control at `int.MaxValue`.** `SafeDivisionInLoopFromOne` loops
+   from 1 to `n`. With `n = 2147483647` Calor's counter stops and the function returns
+   482. The twin's counter wraps to `int.MinValue`, counts up to zero and divides by it.
+   The reviewer found this by reading; the input was then added and the run confirms it.
+   The idiomatic loop is kept and the case is excluded. The other six loop twins are not
+   affected: the defects fail far earlier, and the other controls cannot reach the edge.
+4. **Calor stops three of the four overflow defects at run time, with its defaults.** Calor
+   compiles `+`, `-` and `*` on `int` to checked arithmetic. `VulnerableAddition`,
+   `VulnerableMultiplication` and `VulnerableAccumulator` throw `OverflowException` on
+   Calor and return a wrapped value from the twin. `VulnerableLeftShift` wraps in both. A
+   C# project that sets `CheckForOverflowUnderflow` gets the same three exceptions, and
+   `csharp-equipped` sets it, so this is a difference between the two default conditions
+   only.
+5. **Three cases cannot run on Calor.** They are the three Calor0410 functions of
+   section 16. With effect enforcement off they build, behave as declared and observe
+   exactly what their twins observe
+   (`DetectionMatrixTests.EffectEnforcementOff_TheUnbuiltCalorCasesBehaveAsDeclared`). They
+   stay excluded, because no real Calor condition builds them.
+6. **Everywhere else the two languages observe the same thing.** 47 cases run in both
+   languages. On every input of 43 of them, Calor and the twin return the same value or
+   throw the same exception type. The four that differ are items 3 and 4.
+
+**Review.** A second agent session read all 50 twins and all seven subjects against rule 2
+of section 8. It did not see this record. It judged 46 twins faithful and reported:
+
+- three guard clauses that were not the exact negation, operand order or parameter of the
+  Calor refinement (`SafeClampedIndex`, `SafeWithPrecondition`, `SafeSmallValues`). All
+  three were changed;
+- the loop edge of item 3;
+- that `SafeEscapedCommand` is mis-declared, from the pinned observation;
+- that every string and integer literal matches, by a script, and that all 13 `exact`
+  values are correct.
+
+It also raised points that this step does not resolve:
+
+- The path-traversal controls hold only because the directories they name do not exist.
+  No read inside an intended directory ever succeeds.
+- `SafeOrDefault` has one input, and a dictionary with a null entry is never tried.
+- Calor's taint analysis takes its sources from a fixed list of parameter names
+  (`UserInputParameterNames`, `src/Calor.Compiler/Analysis/Security/TaintAnalysis.cs`) and
+  its SQL sink from the type name `db`. The three injection subjects use exactly those
+  names. Whether any public C# rule treats a `string` parameter as a source, or a call on a
+  project-declared interface as a sink, has not been checked. If none does, the injection
+  rows measure a naming convention more than analysis strength. This is a property of the
+  subjects, which M1 already labels `non-independent`.
+- The lowercase type name `db` raises a C# compiler warning in all six SQL twins. A
+  `csharp-equipped` that promoted every warning would read those six as `invalid`.
+
+Other limits of this step:
+
+- A control's witness shows no violation on the inputs tried. It does not prove the control
+  safe. `SafeEscapedCommand` passed two attack inputs before the third broke it.
+- The command and path oracles start `/bin/sh` and use rooted POSIX paths, as the subjects
+  do. On Windows the tests compare the other five classes only. They have run on macOS
+  only so far.
+- The command oracle waits four seconds for a marker. A slower planted command would read
+  as harmless.
+- The SQL oracle knows standard string literals only, which is what the subject states it
+  targets ("standard SQL literals (no backslash escapes)").
+
+Decisions this step leaves for the maintainer, added to section 14's list:
+
+5. **`SafeEscapedCommand`.** Relabel the case as a defect, or fix the subject's escaping and
+   keep it a control. Either changes `benchmarks/`, its active-syntax copy and the gap list
+   of `BenchmarkSubjectRegressionTests`.
+6. **The loop twin.** Keep the idiomatic C# loop and lose `SafeDivisionInLoopFromOne` as a
+   control (done here), or write the seven loop twins with Calor's exact stop condition.
+7. **Missing controls.** Division by zero and command injection each need one more
+   admitted control before rule 5 lets them be reported.
+
+Consequences for step 3:
+
+- A defect that reads `violation` on a condition's build is `silent` for that condition,
+  and one that reads `guarded` is `run`.
+- A control that reads `guarded` is not a false alarm by that fact alone.
+  `SafeCheckedAddition` throws on an input whose sum does not fit, by its own `checked`
+  block. A run-time false alarm is a check that stops an input whose exact result fits.
+- The witnesses must be rerun on each condition's own build. The twin under
+  `csharp-equipped` is compiled with checked arithmetic, which this step did not do.
+- `csharp-equipped` promotes in-class warnings only, or the six SQL twins are lost.

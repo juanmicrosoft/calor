@@ -9,7 +9,15 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
       "function": "VulnerableNegativeIndex"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/VulnerableNegativeIndex/twin.cs",
+      "function": "VulnerableNegativeIndex"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [5, 0, [1, 2, 3]]}
+    ]
+  }
 }

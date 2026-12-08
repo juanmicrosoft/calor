@@ -9,7 +9,17 @@
     "calor": {
       "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
       "function": "SafeClampedIndex"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/SafeClampedIndex/twin.cs",
+      "function": "SafeClampedIndex"
     }
   },
-  "witness": null
+  "witness": {
+    "inputs": [
+      {"arguments": [5, [1, 2, 3]]},
+      {"arguments": [-5, [1, 2, 3]]},
+      {"arguments": [0, []]}
+    ]
+  }
 }
