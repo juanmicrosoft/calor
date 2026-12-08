@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-08
+
 Calor 0.31 changes no syntax: 0.30 source compiles as before. You can now install the
 `calor` tool and build a `Calor.Sdk` project on a machine that has only the .NET 11 SDK.
 The converter reads C# 15. `calor primer` prints the syntax primer, and `calor init` can put
@@ -18,6 +20,15 @@ the end-to-end leg were not run. This release publishes no new benchmark results
 README's benchmark paragraph now separates seeded-fixture results from production
 detection, and `docs/benchmarking/evidence-ledger.md` lists each published result with its
 arms, source and limits (#1774).
+
+### Release health
+
+- **Silent wrong-output reports since 0.30.0: 0 new reports** in the repository issue
+  inventory checked on 2026-12-08 (153 issues opened since 2026-11-21). This is a report
+  count, not proof that the package has no defects.
+- **Merge-to-publication lag: not measured** as a median. Compiler fixes merged to `main`
+  between 0.30.0 and this release; their merge dates were not tabulated against this
+  publication date. Package availability is checked separately after publication.
 
 ### Changes
 
