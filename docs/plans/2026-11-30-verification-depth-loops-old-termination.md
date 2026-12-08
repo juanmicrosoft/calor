@@ -289,11 +289,14 @@ The maintainer accepted all four proposals on 2026-11-30.
 4. **Clause spelling.** **Decided:** bare `invariant` and `decreases` keywords, written as clause
    lines directly under the loop or function header. They read naturally in the native syntax
    and match what agents already know from Dafny, Verus and Truss.
-   **Amended 2026-12-07** (verified-core amendment, D4): the spelling stands, and the words are
-   contextual. `decreases` and `old` are not added to the reserved-word set, because #1800
-   counts a newly reserved word as breaking once the edition is declared at the 0.32 exit.
-   `invariant` is already a 0.30 keyword (`Parsing/Lexer.cs:76` at `8282b7d73`), so the loop
-   clause reserves nothing. The parser check and its fallback are recorded on #1784.
+   **Amended 2026-12-07** (verified-core amendment, D4 as revised): the spelling stands. #1800
+   counts a newly reserved word as breaking once the edition is declared at the 0.32 exit, so
+   each word is settled before then. `invariant` is already a 0.30 keyword
+   (`Parsing/Lexer.cs:76` at `8282b7d73`), so the loop clause reserves nothing. `decreases` is
+   reserved inside the 0.32 window, because `decreases (n - i)` is already a valid call
+   statement and the parser alone cannot tell the clause from it. `old` is not reserved:
+   inside `=>`, `old(e)` is the entry value unless `old` binds to a declared callable. The
+   two 0.32 rows this needs are recorded on #1784.
 
 ## 8. What we are deliberately not taking from Truss
 

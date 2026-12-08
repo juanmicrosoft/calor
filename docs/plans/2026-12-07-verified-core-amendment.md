@@ -246,10 +246,15 @@ position an identifier followed by `(` is a call, so `decreases (n - i)` already
 function of that name exists. Only the form without outer parentheses is free, and `CalorEmitter`
 writes every binary expression with them (`Migration/CalorEmitter.cs:2308-2318`). `old(x)` needs
 no parser change; inside `=>` it is a question of what the call means, and a declared function
-named `old` compiles there today. Three options are on #1784. Recommended: reserve `decreases`
-inside the 0.32 window, which is the fallback D4 named, and keep `old` contextual by a
-resolution rule with one narrow row. This is a new maintainer decision, due before the 0.32
-cut-off. D4 as recorded in §8 is not changed by this paragraph.
+named `old` compiles there today. Three options are on #1784.
+
+**Decided 2026-12-07, revising D4 for `decreases` only.** `decreases` is reserved inside the 0.32
+window, which is the fallback D4 named: one row in the window record, compiler support under
+#1793, a rewriter rule under #1806, and the keyword-table entry at #1803. `old` is not reserved.
+Inside `=>`, `old(e)` is the entry value unless `old` binds to a declared callable, and one
+narrow 0.32 row makes an unbound call to `old` inside `=>` an error from #1803, so that no
+compiling program changes meaning in 0.35. Both rows are on #1784 and have to be in the window
+record at the cut-off. Not checked: whether #1793 has room for them.
 
 ### VC-5 and VC-6 — Named follow-ups, not scheduled
 
@@ -333,7 +338,7 @@ authorised (§8, D6), the row reads "not measured". An unmeasured item is not a 
 - **Depth plan §6, coverage.** Add the kernel stratum beside the corpus and `samples/`.
 - **#1868.** Add the strict rule of VC-2 to option A's row and to "What the record contains".
 - **#1843.** Add the stratum `kernel` to step 1 and to `before.json`; link #1966.
-- **#1881, #1888, #1889 and #1890.** The outcome of VC-4: contextual, with the parser check and its fallback recorded on #1784. The depth plan's §7 item 4 carries the same note.
+- **#1881, #1888, #1889 and #1890.** The outcome of VC-4 as revised: `decreases` reserved in the 0.32 window, `old` contextual, with both rows recorded on #1784. The depth plan's §7 item 4 carries the same note.
 - **#1662.** Two rows in the work table, for #1966 and #1967.
 
 No Annex A entry changes. No exit criterion is removed.
@@ -357,7 +362,7 @@ The maintainer answered all seven on 2026-12-07 and took the recommended option 
 | D1 | Adopt the claim in §0 as the framing for 0.35 proof work | adopt; adopt as measurement only; decline | **Adopt as measurement only** until the §4 reading exists. No public text claims a verified core before then. |
 | D2 | Kernel stratum (VC-1) and its displacement | add, claiming #1871's held capacity; add as "may slip"; decline | **Add, claiming #1871's held capacity.** |
 | D3 | Strict rule in #1868 option A (VC-2), including whether `uncovered` exits 3 | add with `uncovered` failing; add with `uncovered` reported only; decline | **Add with `uncovered` failing** (exit 3), with the counted per-function exemption of VC-2. |
-| D4 | Clause keywords (VC-4) | contextual; reserve in the window; leave as filed | **Contextual.** Option (a) of VC-4: `invariant` and `decreases` are recognised only as a clause line under a loop or function header, and `old` only inside a postcondition. The spelling decided in the depth plan's §7 item 4 stands. |
+| D4 | Clause keywords (VC-4) | contextual; reserve in the window; leave as filed | **Contextual**, then revised the same day after the parser check in VC-4: `decreases` is reserved inside the 0.32 window (option (b), for that word only); `old` stays contextual, by a resolution rule inside `=>`; `invariant` is already a 0.30 keyword. The spelling decided in the depth plan's §7 item 4 stands. |
 | D5 | Where VC-5 and VC-6 go if the reading is "core viable" | a new milestone after 0.35; inside held 0.36 capacity under the fallback; decide at the 0.35 close | **Decide at the 0.35 close.** Neither is scheduled now. |
 | D6 | A paid run for agent cost under strict mode | register with #1816 Part B; register separately later; none | **None** until the entry-commit kill table exists. Agent cost reads "not measured". |
 | D7 | Thresholds in §4 | confirm; replace | **Confirmed** as written in §4. |
