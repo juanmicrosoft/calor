@@ -1,6 +1,6 @@
 # Strategy review: from agent-first language to verifiable software engineering
 
-**Status:** Decision record and proposal. It takes effect only when the maintainer merges it. In session on 2026-12-08 the maintainer chose S1 and selected S2 to S5 at their recommended defaults (§10.3, §11). S6 and S8 are open. In a second session the same day the maintainer selected S7 and S9 to S11 at their recommended options (§12); for S7 that selects the staged plan, and no contact is authorised until the maintainer completes and merges the outreach entry. On the maintainer's approval of this text in session, the issue edits of §11 were applied the same day. No issue was filed and no compiler file was changed.
+**Status:** Decision record and proposal. It takes effect only when the maintainer merges it. In session on 2026-12-08 the maintainer chose S1 and selected S2 to S5 at their recommended defaults (§10.3, §11). S6 and S8 are open. In a second session the same day the maintainer selected S7 and S9 to S11 at their recommended options (§12); for S7 that selects the staged plan, and no contact is authorised until the maintainer completes and merges the outreach entry. The issue edits of §12.7 were applied the same day and #1973 was filed. On the maintainer's approval of this text in session, the issue edits of §11 were applied the same day. No issue was filed and no compiler file was changed.
 **Date:** 2026-12-08
 **Baseline:** worktree at `93b1c7724` (`Directory.Build.props` reads `0.30.0`; 0.31 is at close-out with one open issue, #1644). Every code reference was read at that commit. Nothing was built or run for the first draft. Five probes were then run on 2026-12-08 with a Debug build of that commit (appendix); they confirmed two readings and corrected one. Where a conclusion is still an inference from reading code, it says "read, not run".
 **Prompted by:** the maintainer's brief of 2026-12-08, "Calor: From Agent First Programming to Verifiable Software Engineering". The presentation it cites (*Faster devs, slower delivery*, Crispín Velez, 18 slides) was read after the first draft; §1.1 records what it changed.
@@ -686,7 +686,7 @@ Answered by the maintainer in session on 2026-12-08, after the review and the pr
 | 2. Trust-root lock | The 0.34 command exits non-zero when the head *changes* a manifest, an enforcement setting or preserved C# (#1702, added 2026-12-08). The #1853 header reports every waiving option, each manifest's digest and layer, and the preserved-C# share | A check of the head's *state*. A repository whose base already carries an override, a permissive setting or raw C# passes a change-only gate on every later change. `extern` declarations and hand-written C# files beside a kernel are in neither check. No single field says whether a record was produced under locked trust roots |
 | 3. Non-scalar proofs in 0.35 | 0.35 already holds the candidates: strings (#875, #1660), arrays and collections (#1851, #1880, #1660, #1723), null (#1860, #1869), call sites (#1863, #1864). Heap, aliasing and `async` are out of scope with no follow-up (amendment §3) | An ordering rule. VC-5 is unscheduled by decision D5 ("decide at the 0.35 close") and gated on the "core viable" reading, whose thresholds D7 fixed before any number exists. No measurement says where agents ship defects: escaped defects are zero in every arm (§2.5) |
 | 4. 0.32 checklist | Applied on 2026-12-08 (§11): three rows on #1784, point 6 of #1805, a sixth group on #1731, the gate of #1793. The 0.32 exit criterion on #1784 covers every row of the record, so it covers these | #1805 does not contain the word `invariant`, though the #1784 row says the promise names it. Nothing says which parts must land before the cut-off and which may slip. Capacity on #1793 and #1731 is still unchecked (§11) |
-| 5. Adopter path | `guides/adding-calor-to-existing-projects.mdx` and `getting-started/github-integration.mdx` exist. #1705 owns install-to-deploy instructions for the pilot, and is held | No page takes an existing C# repository to a first gate verdict. `calor --help` lists 30 subcommands and hides none (`Program.cs:376-407`; read, not run) |
+| 5. Adopter path | `guides/adding-calor-to-existing-projects.mdx` covers converting existing C# files in phases. `getting-started/github-integration.mdx` is about GitHub Copilot, not CI. #1705 owns install-to-deploy instructions for the pilot, and is held | No page takes an existing C# repository to a first gate verdict, and none shows a CI workflow. `calor --help` lists 30 subcommands and hides none (`Program.cs:376-407`; read, not run) |
 
 ### 12.2 S7: staged outreach under the narrower pitch
 
@@ -810,7 +810,7 @@ The recommendation was to prioritise callee contracts (VC-5), collection and str
 
 ### 12.5 S10: a first-run path for an existing C# repository
 
-**Proposed.** One new issue in 0.35, off the exit chain, with four parts.
+**Proposed, and filed as #1973 after the selection below.** One new issue in 0.35, off the exit chain, with four parts.
 
 1. A fixture: an ordinary C# solution with one Calor kernel project, kept under test.
 2. A page that takes a reader from that solution to a first gate verdict: add the kernel, write one contract and one effect row, make a change that widens the row, see the gate fail. The page follows step T0 of §9 and does not use "verified" in its title or text. It states the time from a clean clone to the first verdict as the CI job measures it. It makes no "five-minute" claim that the job does not support.
@@ -843,24 +843,23 @@ The three rows of §10.1 are on the issues (§11). This table separates text, wh
 
 So only text is on the 0.32 path, and one piece is missing: #1805 has no `invariant` clause. The edit is in §12.7. It completes S2, which the maintainer selected, and adds no capacity.
 
-### 12.7 Issue edits
+### 12.7 Issue edits applied on 2026-12-08
 
-Approved by the maintainer on 2026-12-08 with the selections above. Each is an insertion marked "Added 2026-12-08 (strategy review §12, S*n*)" with the number of the pull request that carries this section. No milestone, label or state changes on an existing issue.
+Applied after the maintainer's answer in session ("Yes, all four"), once #1972 was open. Each edit is an insertion in the issue body marked "Added 2026-12-08 (strategy review §12, #1972, S*n*)". No milestone, label or state changed on an existing issue. One issue was filed.
 
-| Issue | Decision | Text to add |
+| Issue | Decision | What was added |
 |---|---|---|
-| #1805 | S2, completed | In "What is recorded", with the promise points: "The promise names module-level `invariant` as a form that the edition accepts and does not enforce. Enforcement may arrive only through the per-module opt-in of #1084 or in a new edition. A warning on its use may be added inside the edition (#1784 row, #1793)." |
-| #1702 | S9 (a) | One Acceptance bullet: "The policy may set `trustRoots: locked` for the paths it names. The command then checks the head's state as well as the change, and exits non-zero when a user, solution or project effect manifest replaces a built-in entry; when a manifest that adds entries has no digest pinned in the policy; when `CalorPermissiveEffects` is on or `CalorEnforceEffects` is off; when a locked path declares `extern`, holds preserved C#, or holds a hand-written `.cs` file; and when any of these cannot be decided. An approval record does not clear these findings. The command reads the policy from the base revision or an argument, never from the head. Its JSON carries `trustRoots` as `locked`, `unlocked` or `violated`, with a reason code per finding. Five tests, one per finding, and one for a base that already carries an override. If this bullet has not merged at the 0.34 close it moves to 0.35 and the slip is recorded here." |
-| #1853 | S9 | In the Header row: "and `trustRoots` (`locked`, `unlocked` or `violated`, with reason codes), copied from the #1702 command when a policy is given and `unlocked` otherwise". In Done when: "a test covers each `trustRoots` value". |
-| #1703 | S9 | In the 2026-12-08 Work bullet: "The record stores `trustRoots` unchanged. A reviewer-facing claim of effect containment is shown only when it reads `locked`." |
-| #1966 | S11 (a) | In the close-out bullet: "The close-out also groups the obligations on the `hand` layer that are not `proven` by cause (call to another function, string, array or collection, possibly-null reference, other), from the unsupported reasons the #1853 counter reports. It is an input to decision D5 and may slip with the kill table." |
-| #1705 | S10 (a) | In Dependencies: "The first-run path for an existing C# repository (`<new issue>`, 0.35) is reused here and not rewritten for the pilot." |
-| New issue | S10 (a) | "[0.35] A first-run path for an existing C# repository: fixture, page, workflow sample and focused help", with the four parts, the dependencies and the displacement of §12.5. Part of #1662's milestone, not of its exit chain |
-| #1833, #1857 | S7 (B or C) | After the maintainer merges an authorise entry: one comment on each quoting that entry, as #1777's Done-when asks for any entry. #1777 is closed and is not edited |
+| #1805 | S2, completed | One sentence at the end of promise point 9 ("What is not promised"): the promise names module-level `invariant` as a form the edition accepts and does not enforce; enforcement arrives only by the per-module opt-in of #1084 or in a new edition; a warning on its use may be added inside the edition |
+| #1702 | S9 | One Acceptance bullet: the `trustRoots: locked` policy clause, its findings, the rule that an approval record does not clear them, the policy read from the base revision or an argument, the `trustRoots` field in the command's JSON, tests for each finding and for a base that already carries an override, the stated limits, and the slip branch to 0.35 |
+| #1853 | S9 | `trustRoots` in the Header row, and one Done-when sentence: a test covers each value |
+| #1703 | S9 | One sentence in the 2026-12-08 Work bullet: the record stores `trustRoots` unchanged, and a containment claim is shown to a reviewer only when it reads `locked` |
+| #1966 | S11 | One sentence in the close-out bullet: the by-cause table, its second column on the corpus inventory, its use as an input to D5, and that it may slip with the kill table |
+| #1705 | S10 | One sentence in Dependencies: the first-run path (#1973) is reused and not rewritten for the pilot |
+| #1973, filed | S10 | "[0.35] A first-run path for an existing C# repository: fixture, page, workflow sample and focused help". Milestone 0.35, off the exit chain, with the four parts, the dependencies and the displacement of §12.5 |
 
-No edit is proposed for #1777, #1784, #1731 or #1793. Their 2026-12-08 text already carries the rows, and §12.6 only reads them.
+**Not applied, and why.** #1833 and #1857 get a comment quoting the authorise entry only after the maintainer merges one in the outreach record (S7); none exists yet. #1777 is closed and is not edited. #1784, #1731 and #1793 need nothing: their 2026-12-08 text already carries the rows, and §12.6 only reads them.
 
-On S11 (a), decision D5 in §8 of the amendment gains one sentence: "Input: the by-cause table of the #1966 close-out."
+**Scope these edits add.** #1702's 0.34 half gains the lock clause, and #1973 is new work. Neither was sized against its milestone's capacity. Both carry a slip branch that does not hold a release.
 
 ---
 
