@@ -240,10 +240,16 @@ existing issues.
 the 0.30 keyword table (`Parsing/Lexer.cs:76` at `8282b7d73`), where it introduces a type-level
 invariant (`Parsing/Parser.cs:1039`), so #1881 reserves nothing. The conflict is real for
 `decreases` and `old` only; neither is in the table. The decision (D4, contextual) is unchanged.
-Still not verified: that the parser can recognise `decreases` and `old` by position. The ambiguous
-shape is a first loop statement that calls a function named `decreases`. That check has to
-happen before the 0.32 cut-off, because the fallback (b) is gone after it; it is recorded on
-#1784.
+**Parser check, 2026-12-07** (`origin/main` at `069bd3ace`, Debug build, ten probes, no compiler
+change; full table on #1784). The parser alone cannot make `decreases` contextual. In statement
+position an identifier followed by `(` is a call, so `decreases (n - i)` already compiles when a
+function of that name exists. Only the form without outer parentheses is free, and `CalorEmitter`
+writes every binary expression with them (`Migration/CalorEmitter.cs:2308-2318`). `old(x)` needs
+no parser change; inside `=>` it is a question of what the call means, and a declared function
+named `old` compiles there today. Three options are on #1784. Recommended: reserve `decreases`
+inside the 0.32 window, which is the fallback D4 named, and keep `old` contextual by a
+resolution rule with one narrow row. This is a new maintainer decision, due before the 0.32
+cut-off. D4 as recorded in §8 is not changed by this paragraph.
 
 ### VC-5 and VC-6 — Named follow-ups, not scheduled
 
