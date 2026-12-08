@@ -15,8 +15,9 @@ jobs:
   # gate that one job on `has_non_docs_changes`. The filter is negative — it
   # matches any file OUTSIDE the docs paths — so if compiler code is ever
   # smuggled under `docs/` (or a new top-level directory appears), the job
-  # still runs. Other jobs (`test`, `remaining-tests`, etc.) are NOT gated on
-  # this and continue to run on docs-only PRs.
+  # still runs. `quality-ratchets` and `member-oracle` use the same gate. Other
+  # jobs (`test`, `remaining-tests`, etc.) are NOT gated on this and continue
+  # to run on docs-only PRs.
   detect-changes:
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -84,6 +85,7 @@ jobs:
         run: |
           python3 scripts/check_test_quality.py --self-test
           python3 scripts/check_trx.py --self-test
+          python3 scripts/test_manifest_counts.py
           python3 scripts/test_roundtrip_baselines.py
           python3 scripts/test_default_migrate_report.py
           python3 scripts/test_corpus_report.py
@@ -342,6 +344,15 @@ jobs:
           fi
 
   quality-ratchets:
+    # 0.31 audit: this is the longest job in the workflow (about 39 minutes). Everything it measures
+    # (component coverage, the mutation gate, the LSP flake gate) is a function of src/, tests/ and
+    # scripts/, none of which a docs-only change touches, and the test suites themselves still run
+    # in the other jobs. So it is skipped on docs-only changes, with the same fail-safe gate as
+    # roundtrip-verification: `!= 'false'` runs the job when `detect-changes` failed or gave no
+    # output. Known limit: a docs change that removes examples the compiler tests execute can
+    # lower coverage, and that would first show on the next non-docs change.
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.has_non_docs_changes != 'false'
     runs-on: ubuntu-latest
     # 2026-09-02: was 20, and this job runs 17.8-19.9 min (13 consecutive
     # successful runs sampled). It had no headroom at all, so a run that drifted

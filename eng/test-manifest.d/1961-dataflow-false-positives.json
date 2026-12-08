@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 25,
+  "note": "#1961: +7 FlowNarrowedDataflowIdentityTests (null-guarded reads report no Calor0900; an uninitialized local still does), +13 MemberStorageDataflowTests (field and property reads and writes report no Calor0900 or Calor0902; local controls still report), +5 DeclarationDeadStoreTests (a declaration without an initializer is not a dead store; a dead initializer and a dead assignment still are). No new skipped cases."
+}

@@ -4,19 +4,103 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-- `calor --analyze` no longer rejects a variable that is read after a null test. `if x != null` followed by a read of `x` reported `Calor0900` ("used before initialization") as an error, even when `x` was a parameter, and could report `Calor0902` (dead store) for the assignment that the guarded read uses. After a null test the binder reads `x` through a second symbol with a non-null type, and the dataflow analyses tracked that symbol as a separate, never-assigned variable. They now track the variable's storage. A local that really is read before any assignment still reports `Calor0900`, with or without a null test.
+Calor 0.31 changes no syntax: 0.30 source compiles as before. You can now install the
+`calor` tool and build a `Calor.Sdk` project on a machine that has only the .NET 11 SDK.
+The converter reads C# 15. `calor primer` prints the syntax primer, and `calor init` can put
+it in the agent instructions file and write a starter example. Preserved C# keeps its
+nullable annotations, and project index builds are about four times faster than in 0.30.0.
 
-- `calor --analyze` no longer applies its local-variable checks to fields and properties. A class member that read a field or property by its bare name (`return Count`, not `return this.Count`) reported `Calor0900` as an error, and every write to a field or property reported `Calor0902` (dead store) as a warning. A field has a value before the function starts and can be read after it returns, so neither check applies. Parameters and locals are checked as before.
+This release also publishes Stage 1 of the agent evaluation of the 0.30 language (#1605).
+It found no measurable difference in whether the agent finished the task: all 200 runs
+passed their hidden tests, in all four arms (v0.29, 0.30 with the translated v0.29 primer,
+0.30 with the shipped 0.30 primer, and C#). Stage 2 (how the primer reaches the agent) and
+the end-to-end leg were not run. This release publishes no new benchmark results. The
+README's benchmark paragraph now separates seeded-fixture results from production
+detection, and `docs/benchmarking/evidence-ledger.md` lists each published result with its
+arms, source and limits (#1774).
 
-- `calor --analyze` no longer reports a dead store on a declaration that has no initializer. `var int:total`, followed by an assignment on every path, reported `Calor0902` ("assignment is never read") as a warning on the declaration line. The declaration stores no value, so there is nothing to be dead. A declaration with an initializer that is overwritten before any read, and an assignment that is never read, are still reported.
+### Changes
 
-- Checked constant overflow inside an integral contract addition now reports the actual C# overflow error instead of an unknown-effect error (#1938). The expression is still rejected; arithmetic semantics are unchanged.
+- **The `calor` tool and `Calor.Sdk` work on a machine with only the .NET 11 SDK**
+  (#1639). Both packages are still built with .NET 10. The tool uses .NET 10 when both
+  runtimes are installed; `calor run`, `test` and `check` target the runtime the tool is
+  using. This does not add C# 15 language support to Calor itself.
 
-- Preserved C# now compiles in the project's nullable context (#1782). The build compiles generated C# from `*.g.cs` files, and the C# compiler treats those as generated code with nullable annotations off. So every `?` in a whole-file preserved original reported CS8669, project-mode `calor migrate` marked every file unverified, and a build with `TreatWarningsAsErrors` failed. The compiled text of such a file now starts with `#nullable restore`; the `.calr` file is unchanged. In project-mode migration of MediatR and Serilog, all 32 and all 110 written files are now verified (none were before), and the builds report no CS8669. Both builds still fail on other errors, tracked in #1647. Not covered: under `<Nullable>warnings</Nullable>` a `?` reports CS8669 instead of CS8632, and projects set up by an earlier `calor init` need `calor init --force` to pass the new `--nullable` option.
+- **The converter parses C# 15** (#1638). Six new C# 15 constructs have no Calor form yet:
+  unions, closed hierarchies, collection-expression arguments, extension indexers, labeled
+  loop jumps and the updated memory-safety rules. `calor convert` and `calor migrate` keep
+  them as preserved C# with a reason instead of dropping them. Unions and closed types also
+  need .NET 11 reference assemblies to build. Native support is #1643.
 
-- You can use the `calor` tool and build a `Calor.Sdk` project on a machine with only the .NET 11 SDK. Both packages are still built with .NET 10. The tool uses .NET 10 when both runtimes are installed; `calor run`, `test`, and `check` target the runtime the tool is using. This does not add C# 15 converter support.
+- **`calor primer` prints the bundled syntax primer** (#1771). It needs no project, MCP
+  server or network. It prints the same text as the `calor://primer` MCP resource and
+  `calor_help` with `{"action":"primer"}`.
 
-- The Stage 1 report of the agent evaluation of the 0.30 language (#1605) is in [`bench/phase0-agent-native/epochs/eval-030-stage1-c6/`](bench/phase0-agent-native/epochs/eval-030-stage1-c6/README.md). It compares the 0.30 compiler with v0.29 and with C# under a design registered before the runs. These notes do not summarise its results; read the report for them and their limits. Stage 2 and the end-to-end leg were not run.
+- **`calor init --primer inline` puts the primer in the agent instructions file**, and
+  **`calor init --starter` writes a `Branching.calr` example** beside the configured
+  project. The default, `--primer pointer`, links to the primer as before. `--starter`
+  keeps an existing file unless `--force` is set.
+
+- **Preserved C# compiles in the project's nullable context** (#1782). Before, every `?`
+  in a whole-file preserved original reported CS8669, project-mode `calor migrate` marked
+  every such file unverified, and a build with `TreatWarningsAsErrors` failed. The compiled
+  text of the file now starts with `#nullable restore`; the `.calr` file is unchanged. In
+  project-mode migration of MediatR and Serilog, all 32 and all 110 written files are now
+  verified (none were before).
+
+- **Project index builds are faster** (#1738). On the 10,000-function fixture the CI index
+  build went from about 10 s in 0.30.0 to about 2–2.6 s, with byte-identical output. It is
+  still slower than 0.29 (about 0.4 s) because it now computes the call edges and effect
+  rows that 0.29's index did not.
+
+- **Checked constant overflow inside an integral contract addition reports the actual C#
+  overflow error** instead of an unknown-effect error (#1938). The expression is still
+  rejected; arithmetic semantics are unchanged.
+
+- **`calor --analyze` no longer rejects a variable that is read after a null test** (#1961).
+  `if x != null` followed by a read of `x` reported `Calor0900` ("used before
+  initialization") as an error, even when `x` was a parameter. It could also report
+  `Calor0902` (dead store) for the assignment that the guarded read uses. After a null test
+  the binder reads `x` through a second symbol with a non-null type, and the dataflow
+  analyses treated that symbol as a separate variable that nothing had written. They now
+  track the storage the two symbols share. A variable that really is read before any write
+  is still reported, with or without a null test.
+
+- **`calor --analyze` no longer applies its local-variable checks to fields and
+  properties** (#1961). A class member that read a field or property by its bare name
+  (`return Count`, not `return this.Count`) reported `Calor0900` as an error, and every
+  write to a field or property reported `Calor0902` as a warning. A field has a value
+  before the function starts and can be read after it returns, so neither check applies.
+  Parameters and locals are checked as before.
+
+- **`calor --analyze` no longer reports a dead store on a declaration that has no
+  initializer** (#1961). `var int:total`, followed by an assignment on every path, reported
+  `Calor0902` ("assignment is never read") as a warning on the declaration line. The
+  declaration stores no value. A declaration with an initializer that is overwritten before
+  any read, and an assignment that is never read, are still reported.
+
+- **The teaching reference matches the compiler.** CI now runs the examples in the reference
+  and the primers, not only compiles them: 86 of 87 examples execute (the other only
+  declares a delegate) (#1745). The string and LINQ calls it
+  teaches are the ones the compiler accepts with default and strict effects (#1772). The
+  `Point` example overrides `Equals(object)` and `GetHashCode`, so `HashSet` and
+  `List.Contains` use its equality. The `calor_compile` MCP tool description no longer
+  claims it auto-fixes effect errors.
+
+### Evaluation
+
+- **Stage 1 of the 0.30-language agent evaluation is published** in
+  `bench/phase0-agent-native/epochs/eval-030-stage1-c6/` (#1605), under the design
+  registered in #1770 before the runs. 5 tasks × 4 arms × 10 runs: 200 valid runs, none
+  invalid or censored, every run passed, no escaped defects. Pass rate cannot separate
+  the arms. Iterations and cost per run did differ in places: with the shipped 0.30 primer,
+  the agent needed about 1.3 times as many build-and-test iterations as with v0.29
+  (90% interval 1.1–1.5 over all five tasks), at about the same cost. The registered close
+  rule against C# is not resolved, and none of the readings holds the release. The report
+  lists every reading and its limits.
+- **Not run:** Stage 2 (delivery variants: whether the primer is linked, inlined or served
+  over MCP) and the end-to-end leg (#1736). Their registered reading is "not measured,
+  default unchanged". `calor init` keeps its 0.30 default.
 
 ## [0.30.0] - 2026-11-21
 
