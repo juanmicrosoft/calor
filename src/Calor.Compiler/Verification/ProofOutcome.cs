@@ -1,6 +1,8 @@
 using Calor.Compiler.Verification.Obligations;
 using Calor.Compiler.Verification.Z3;
 using Microsoft.Z3;
+using System.Globalization;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Calor.Verification.Tests")]
@@ -71,7 +73,7 @@ public sealed record Counterexample(IReadOnlyList<CounterexampleBinding> Binding
         IReadOnlyDictionary<string, (Expr Expr, string Type)> variables)
     {
         var bindings = new List<CounterexampleBinding>();
-        foreach (var (name, (expr, _)) in variables)
+        foreach (var (name, (expr, type)) in variables)
         {
             // Internal solver variables carry no meaning for the user-facing model
             if (name.Contains('$') || name.StartsWith("__"))
@@ -80,7 +82,7 @@ public sealed record Counterexample(IReadOnlyList<CounterexampleBinding> Binding
             try
             {
                 var value = model.Evaluate(expr, true);
-                bindings.Add(new CounterexampleBinding(name, value.ToString()));
+                bindings.Add(new CounterexampleBinding(name, FormatValue(value, type)));
             }
             catch (Exception ex)
             {
@@ -88,6 +90,29 @@ public sealed record Counterexample(IReadOnlyList<CounterexampleBinding> Binding
             }
         }
         return new Counterexample(bindings);
+    }
+
+    /// <summary>
+    /// Renders one model value of a variable declared with Calor type <paramref name="type"/>.
+    /// Z3 prints a bit-vector numeral as its unsigned value, so a negative <c>int</c> would
+    /// show as a number no <c>int</c> holds. A numeral of a signed integer type is therefore
+    /// printed in two's complement at the type's width. Unsigned types and every other sort
+    /// keep Z3's own text.
+    /// </summary>
+    internal static string FormatValue(Expr value, string type)
+    {
+        if (value is BitVecNum numeral
+            && ContractTranslator.TryGetIntegerType(type, out var width, out var isSigned)
+            && isSigned
+            && width == numeral.SortSize)
+        {
+            var bits = numeral.BigInteger;
+            var signBit = BigInteger.One << (int)(width - 1);
+            if (bits >= signBit)
+                bits -= signBit << 1;
+            return bits.ToString(CultureInfo.InvariantCulture);
+        }
+        return value.ToString();
     }
 }
 

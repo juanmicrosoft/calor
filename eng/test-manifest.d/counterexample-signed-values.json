@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 25,
+  "note": "counterexample bindings print signed integer values: 13 signed, 5 unsigned, 2 fallback, 5 end-to-end Calor0712 cases"
+}

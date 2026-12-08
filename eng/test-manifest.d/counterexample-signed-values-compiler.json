@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 1,
+  "note": "k-induction loop-entry counterexample prints the signed loop variable: +1 KInductionTests case"
+}
