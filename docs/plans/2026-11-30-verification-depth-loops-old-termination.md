@@ -219,6 +219,9 @@ form of `calor verify` (#1868, option A) and to the kernel stratum (#1966).
 7. **Frozen contracts are compared, not trusted.** A strict run on a kernel also runs
    `--weakening-check` against the frozen layer and fails on a weakened `requires` or `=>`
    conjunction.
+   Direction decision, 2026-12-08: once the pilot-independent half of #1702 is on `main`
+   (a 0.34 exit criterion), that comparison is the #1702 command, which also covers effect
+   rows and members and exits non-zero. If it slips, this rule stands as written.
 8. **Every new form needs a killed mutant.** This extends rule 4 and #1886: a contract form
    enters `ModeledForms` only with a fixture in which a seeded bug is `refuted`.
 
