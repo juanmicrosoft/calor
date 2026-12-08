@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import manifest_counts
+
 
 @dataclass
 class Report:
@@ -172,7 +174,12 @@ def validate(trx, project: str, manifest_path: Path,
     # --partial. Only the summed counts are skipped; every per-part check above still applies.
     if partial:
         return part_errors
-    expected_total = int(entry["expectedTotal"])
+    # The expected total is the manifest's number plus the per-PR fragments beside it
+    # (scripts/manifest_counts.py). The comparison below stays exact; a malformed fragment fails.
+    try:
+        expected_total = manifest_counts.expected_total(manifest_path, project, manifest)
+    except ValueError as error:
+        return [f"{project}: test manifest fragments are invalid: {error}"]
     # A project that declares `corpusDependent` MUST declare both skip counts.
     # Falling back silently is how this bug class reappears: add a corpus-gated
     # Skip.IfNot to some project, watch test.yml (submodules: false) fail on the
@@ -372,6 +379,24 @@ def self_test() -> None:
         if validate([first], "tests/Missing.Tests/Missing.Tests.csproj", manifest, partial=True) != [
                 "project is not in test manifest: tests/Missing.Tests/Missing.Tests.csproj"]:
             raise AssertionError("--partial accepted a project that is not in the manifest")
+        # Fragments beside the manifest move the expected total, exactly: four tests plus a
+        # fragment of +2 expects six, so the same four now fail and six pass.
+        fragments = manifest_counts.fragment_dir(manifest)
+        fragments.mkdir()
+        (fragments / "README.md").write_text("fragments\n", encoding="utf-8")
+        (fragments / "add-two.json").write_text(
+            json.dumps({"project": split, "totalDelta": 2, "note": "self-test: two more"}), encoding="utf-8")
+        third = part("p3.trx", range(4, 6))
+        if not any("total 4, expected 6" in e for e in validate([first, second], split, manifest)):
+            raise AssertionError("a fragment did not raise the expected total")
+        if validate([first, second, third], split, manifest):
+            raise AssertionError("the total with its fragment was rejected")
+        # A fragment that cannot be read fails the check; it is never skipped.
+        (fragments / "broken.json").write_text('{"project": "' + split + '", "totalDelta": "2"}', encoding="utf-8")
+        if not any("fragments are invalid" in e for e in validate([first, second, third], split, manifest)):
+            raise AssertionError("a malformed fragment was ignored")
+        (fragments / "broken.json").unlink()
+        (fragments / "add-two.json").unlink()
         # A committed TRX is not a report this run wrote.
         if subprocess.run(["git", "init", "-q", str(root)], capture_output=True, check=False).returncode == 0:
             subprocess.run(["git", "-C", str(root), "add", "p1.trx"], capture_output=True, check=True)

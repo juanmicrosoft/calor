@@ -252,7 +252,9 @@ internal sealed class ReachingDefinitionsTransfer : ITransferFunction<ImmutableH
         return ReferenceEquals(
             definition.Statement != null
                 ? BoundNodeHelpers.GetDefinedVariable(definition.Statement)
-                : definition.SyntheticOperation?.DefinedVariable,
+                : definition.SyntheticOperation is { } operation
+                    ? BoundNodeHelpers.GetDefinedVariable(operation)
+                    : null,
             variable);
     }
 

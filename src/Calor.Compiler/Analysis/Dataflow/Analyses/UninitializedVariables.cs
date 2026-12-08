@@ -63,9 +63,15 @@ public sealed class UninitializedVariablesAnalysis
 
         var lattice = new InitializationLattice(_allVariables.Keys.ToHashSet());
         _transfer = new UninitializedVariablesTransfer();
+        // Fields and properties hold a value before the function starts.
+        var initializedAtEntry = _allVariables
+            .Where(pair => !BoundNodeHelpers.IsFunctionLocalStorage(pair.Value))
+            .Select(pair => pair.Key)
+            .Concat(_parameters)
+            .ToHashSet();
         var entryBoundary = InitializationFacts.Create(
             _allVariables.Keys,
-            _parameters);
+            initializedAtEntry);
         var analysis = new DataflowAnalysis<InitializationFacts>(
             lattice,
             _transfer,

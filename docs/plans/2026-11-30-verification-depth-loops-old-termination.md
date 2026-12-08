@@ -207,6 +207,21 @@ The agent loop is where Calor can clearly beat Truss, which has no counterexampl
    true-positive (proven), a seeded-bug (refuted with a counterexample), and an
    out-of-surface case (unsupported, guard kept).
 
+Rules 5 to 8 were added on 2026-12-07 by the
+[verified-core amendment](2026-12-07-verified-core-amendment.md) (§5). They apply to the strict
+form of `calor verify` (#1868, option A) and to the kernel stratum (#1966).
+
+5. **Strict never elides.** Any build that opts in to strict keeps all runtime guards. A proven
+   guard that fires is then a verifier defect found at run time, not a silent wrong answer.
+   Guard elision stays available outside strict mode, under its existing rule and the hold of
+   rule 3.
+6. **`assumed` fails strict.** A named assumption is a disclosed gap, not a proof.
+7. **Frozen contracts are compared, not trusted.** A strict run on a kernel also runs
+   `--weakening-check` against the frozen layer and fails on a weakened `requires` or `=>`
+   conjunction.
+8. **Every new form needs a killed mutant.** This extends rule 4 and #1886: a contract form
+   enters `ModeledForms` only with a fixture in which a seeded bug is `refuted`.
+
 ## 5. Sequencing and sizing
 
 | Item | Depends on | Relative size | Unblocks |
@@ -251,7 +266,11 @@ Pre-register these before W0 starts:
 - **Coverage.** In the round-trip corpus and `samples/`, the share of functions with at least
   one `=>` whose verdict is `unsupported` *because of* `var`/`set`/loops. Measure it at
   baseline, then after each issue in #1876 lands (#1887). Target: halve it by the time #1876
-  closes. Report the actual number whatever it is.
+  closes. Report the actual number whatever it is. The kernel stratum (#1966, added
+  2026-12-07) is measured beside the corpus and `samples/`: 11 benchmark modules with frozen
+  contracts, reported as proof yield and as a mutant kill table at the 0.35 entry and release
+  commits. It has no target; its readings are fixed in §4 of the
+  [verified-core amendment](2026-12-07-verified-core-amendment.md).
 - **Soundness.** Zero false `Proven` results in the differential gate, measured per
   milestone, not averaged.
 - **Agent cost.** On a fixed set of loop-bearing tasks, the iterations needed to reach green
@@ -270,6 +289,14 @@ The maintainer accepted all four proposals on 2026-11-30.
 4. **Clause spelling.** **Decided:** bare `invariant` and `decreases` keywords, written as clause
    lines directly under the loop or function header. They read naturally in the native syntax
    and match what agents already know from Dafny, Verus and Truss.
+   **Amended 2026-12-07** (verified-core amendment, D4 as revised): the spelling stands. #1800
+   counts a newly reserved word as breaking once the edition is declared at the 0.32 exit, so
+   each word is settled before then. `invariant` is already a 0.30 keyword
+   (`Parsing/Lexer.cs:76` at `8282b7d73`), so the loop clause reserves nothing. `decreases` is
+   reserved inside the 0.32 window, because `decreases (n - i)` is already a valid call
+   statement and the parser alone cannot tell the clause from it. `old` is not reserved:
+   inside `=>`, `old(e)` is the entry value unless `old` binds to a declared callable. The
+   two 0.32 rows this needs are recorded on #1784.
 
 ## 8. What we are deliberately not taking from Truss
 

@@ -395,6 +395,34 @@ thing to avoid, not vocabulary.
 Test: would a second-year CS student skim the entry and know what changed and whether it
 affects them?
 
+## Working a milestone (agents)
+
+These rules come from the 0.31 audit (2026-12-06). They bind any agent driving a milestone.
+
+- **Decisions belong to whoever made them.** Never post a comment headed "Maintainer decision",
+  and never record an approval or acceptance in the maintainer's voice, even under a standing
+  delegation. When a choice is yours under delegation, write "Agent proceeding on default: …"
+  with the reason. Spend, releases, outreach, repository settings and irreversible steps are
+  never yours: ask once, state the default you will take, and continue with other work.
+- **Ask on day one.** Before the first PR, list every maintainer decision the milestone needs in
+  one comment on its epic, each with a recommended default. Do not park finished PRs behind a
+  question you could have asked up front.
+- **Start the longest clock first.** Anything with a calendar wait (consecutive green days, a
+  published package, a reply from outside) starts before work that only needs CI.
+- **Product before process.** Do not add a registry, ledger, seal, annex entry or guard unless an
+  issue asks for it. Record a rerun or continuation as one line in the existing record.
+- **Pilot before a registered measurement.** Run a small unregistered live batch through the
+  real agent path first; a null-agent preflight makes no model call and cannot find sandbox,
+  network or transcript-parsing defects. New registrations should let an invalid trial retry or
+  exclude its own slot, resume instead of restarting from slot 1, and treat a heuristic check as
+  a flag for review when the sandbox itself denied nothing. Existing registrations keep their
+  rules.
+- **Small PRs that do not collide.** One issue per PR. Record test-count changes as a fragment
+  in `eng/test-manifest.d/` (see its README), not by editing `eng/test-manifest.json`. Keep
+  docs-only changes in their own PR: CI skips the coverage and mutation job for them.
+- **CI on the PR is the acceptance check**, not a local evidence bundle or a self-review round.
+- **A scheduled job that is red two days running gets an issue** naming the failing step.
+
 ## Evidence and review records
 
 `docs/plans/evidence/` is archived (#1584) on orphan branch `evidence/archive-2026-10`; only its
