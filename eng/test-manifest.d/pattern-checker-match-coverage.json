@@ -1,5 +1,0 @@
-{
-  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 39,
-  "note": "+39 PatternCheckerCompileTests: a missing bool arm is reported as a Calor0500 warning in every position a match can appear (12), complete and unmodeled bool matches stay silent (7), a guarded arm covers nothing (1), no verdict without the type checker or for non-bool and enum targets (5), enum-member, char, null, relational, property and type arms are not unreachable or duplicate (7), and a repeated arm or an arm after the catch-all is reported once (7). No new skipped cases."
-}
