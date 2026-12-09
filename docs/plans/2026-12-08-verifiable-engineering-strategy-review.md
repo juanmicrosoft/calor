@@ -863,7 +863,7 @@ Applied after the maintainer's answer in session ("Yes, all four"), once #1972 w
 
 ### 12.8 Second round, 2026-12-08: three follow-up edits and one probe
 
-The outside reviewer accepted S7, S9, S11 and the 0.32 table, and proposed three text edits. Each was checked before it was applied. The agent applied them on default; the maintainer may strike any of them.
+The outside reviewer accepted S7, S9, S11 and the 0.32 table, and proposed three text edits. Each was checked before it was applied. The agent applied them on default. The maintainer kept them on 2026-12-09 (§12.9).
 
 | Proposal | Applied as | What the check changed |
 |---|---|---|
@@ -884,6 +884,21 @@ One correction of this record's own text was found on the way: §12.5 and #1973 
 | e | As b, called without the class qualifier | Compiles |
 
 So the defect is larger than "self-attested". The declared row of an `extern` method is required and then ignored at its call sites. #1731 admits `extern` to its sixth group "until a probe shows an accepted unsound program"; probe b is one. The result was posted on #1731 at the maintainer's request on 2026-12-08, and the one sentence on #1702 that called the reading unprobed was corrected. No issue body on #1731 or #1784 changed. Whether `extern` joins the sixth group or gets its own row, which outcome it takes, and whether the fix fits 0.32 are the maintainer's decisions. Likely cause, read and not run: `Effects/EffectEnforcementPass.cs:374-375` registers a declared row as a callee's summary only for abstract methods. Not probed: instance `extern` methods, `extern` constructors and operators, and other declaration-only members (abstract and interface methods).
+
+### 12.9 Decisions of 2026-12-09
+
+Recorded by the agent from the maintainer's answers in session. The agent had listed five open items; the answers are quoted.
+
+| Item | Answer | What it changes |
+|---|---|---|
+| Merge the strategy review (#1970) and this section's pull request (#1972) | "Merge" | Both are merged on the maintainer's instruction, #1970 first |
+| Where the `extern` fix lands (§12.8, #1975) | "Yes .32" | The fix lands in 0.32. It newly rejects a pure caller of an `extern` method that declares an effect, so under #1731's rule it merges with the #1803 cut-over and stays a draft until then. #1975 reports 0 `extern` declarations in the 1,823 tracked `.calr` files and the 281 migrated corpus files, so no known program is rejected |
+| The two scope edits on #1973 (help grouping, migrated-class fixture) | "Keep" | Both stay. The issue no longer marks them as strikeable |
+| A date for 0.32 | "we want to complete .32 by next Monday" | The target for completing 0.32 is Monday 2026-12-14. This is a completion target. The cut-off date and the payload date of the window record (#1784, part 2) are separate calendar dates, both earlier, and neither is set by this answer |
+
+**Agent proceeding on default:** the `extern` decision is recorded as its own row in the #1784 batch table, not as a member of #1731's sixth group. The reason: the sixth group is manifest entries and namespace defaults, and this fix touches neither; it charges a row the source already declares. The maintainer may move it.
+
+**Not decided.** The outreach entry (#1974) is still a draft with empty fields. The maintainer asked why it is needed; no contact is authorised, and nothing in 0.32 to 0.35 waits on it.
 
 ---
 
