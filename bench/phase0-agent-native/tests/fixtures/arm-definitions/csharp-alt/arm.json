@@ -1,0 +1,12 @@
+{
+  "key": "csharp-alt",
+  "label": "csharp-alt",
+  "language": "csharp",
+  "fixtures": "pair",
+  "project": "Src.csproj",
+  "sideFiles": ["BannedSymbols.txt"],
+  "catchChannels": {
+    "build-block": ["RS0030"],
+    "runtime-guard": ["InvalidOperationException"]
+  }
+}

@@ -20,6 +20,7 @@ pairs/<ID>/              One directory per fixture pair:
   calor/                 Idiomatic Calor starting fixture
 pairs/W-00N-<slug>/      PP-W-rows pairs (roadmap v0.16 §4.1) — see the carve-out below
 active-syntax/pairs/<ID>/  0.30 copies of agent-visible pair inputs for `--syntax 0.30` (#1766)
+active-syntax/arms/<key>/  Arm definitions for keys a pair.json lacks (#1815)
 epochs/<epoch-id>/       Per-epoch pins.json + raw results (created by runs, never edited)
 ```
 
@@ -705,6 +706,66 @@ product-free tests; `pins.json` records them when set.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
+```
+
+### Arm definitions outside `pair.json` (`--arm-config`, #1815)
+
+`run-pair.sh --arm-config <key>` first looks for `arms[<key>]` in the pair's
+`pair.json`. When the pair lacks the key, it reads the arm definition
+`active-syntax/arms/<key>/arm.json` (`--arm-definitions <dir>` replaces the
+root). No file under `pairs/` changes. A key in neither place exits 3 before
+any build. `arm-definitions.py` validates and resolves definitions; its
+docstring is the schema.
+
+```
+active-syntax/arms/<key>/
+  arm.json                         the definition
+  Src.csproj (or any name)         project file written as the workspace's Src.csproj
+  <side files>                     copied beside it (for example a banned-symbols list)
+  pairs/<PAIR-DIR>/starter/        per-pair starter    (fixtures "per-pair")
+  pairs/<PAIR-DIR>/reference/      per-pair reference  (fixtures "per-pair")
+  pairs/<PAIR-DIR>/overlay.json    seeded function and starter state (see check-probe-pair.sh)
+```
+
+```json
+{"key": "csharp-alt", "label": "csharp-alt", "language": "csharp", "fixtures": "pair",
+ "project": "Src.csproj", "sideFiles": ["BannedSymbols.txt"],
+ "catchChannels": {"build-block": ["RS0030"], "runtime-guard": ["InvalidOperationException"]}}
+```
+
+- `language` (`csharp` or `calor`) selects the shims and the grader. `label` is
+  the arm label in results; `--arm-label` still overrides it.
+- `fixtures` is `per-pair` (directories beside the definition) or `pair` (the
+  pair's own `<language>/` starter and `reference/<language>/`, or the 0.30
+  mirror for a Calor arm under `--syntax 0.30`).
+- `project` and `sideFiles` are for C# arms only. `materialize()` copies them in
+  place of the inline project and runs `dotnet restore` before the agent starts.
+  The restore runs outside the sandbox; the agent's client home shares
+  `NUGET_PACKAGES`, so its own builds restore from the cache.
+- `catchChannels` lists the evidence the channel analyzer reads: diagnostic codes
+  for `build-proof` and `build-block`, exception type names for `runtime-guard`.
+- `armRepoRoot`, `calorDll`, `exemplar` and `syntax` are the arm's product binding
+  and prompt inputs. The epoch driver passes them as `run-pair.sh` options;
+  `run-pair.sh` itself does not apply them. The pre-0.30 arm A sets the first two
+  and no `syntax`.
+- A definition that takes a starter, a reference or project content from outside
+  the pair directory (`fixtures: "per-pair"`, or any `project`) is honoured only
+  with `--syntax 0.30`.
+- A Calor definition runs the strict pin and the strict arm canary of `arms.calor`.
+
+`result.json` gains `armDefinition`: the definition's path and SHA-256, its
+channels, binding and overlay, and `projectFiles.start` / `projectFiles.declaredDone`,
+the SHA-256 of `Src.csproj` and each side file in the workspace after restore and
+when the agent stopped. The committed test definition is
+`tests/fixtures/arm-definitions/csharp-alt/`: the pairs' own C# fixtures with a
+project that restores `Microsoft.CodeAnalysis.BannedApiAnalyzers` and reads a side
+file.
+
+```bash
+bash bench/phase0-agent-native/run-pair.sh --pair bench/phase0-agent-native/pairs/W5B-001-shipping-quote \
+  --arm csharp --arm-config csharp-alt --syntax 0.30 --null-agent \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions --out /tmp/csharp-alt-null
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_definitions.py -v
 ```
 
 ### Stage-1 cost-stop controls and subscription admission
