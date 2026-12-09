@@ -1,0 +1,112 @@
+{
+  "agentVersion": "2.1.326 (Claude Code)",
+  "armDefinitions": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-legendary-bassoon/bench/phase0-agent-native/tests/fixtures/arm-definitions",
+  "arms": [
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": null,
+      "definitionSha256": null,
+      "key": "csharp",
+      "label": "csharp",
+      "language": "csharp",
+      "projectSha256": null,
+      "projectSource": "inline",
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {},
+      "canary": {
+        "raw": "{\n  \"armConfigKey\": \"calor\",\n  \"arm\": \"calor\",\n  \"repoRoot\": \"/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-legendary-bassoon\",\n  \"controlArmKind\": null,\n  \"armCanary\": \"strict-ok\",\n  \"compilerHash\": \"084da65b15856e631d8cf988e3c79665f49dd428ce2890593f02956873f53259\",\n  \"activeSyntax\": {\n    \"arm\": \"calor\",\n    \"canary\": \"/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-legendary-bassoon/bench/phase0-agent-native/templates/calor-arm/active-syntax-canary.calr.txt\",\n    \"canarySha256\": \"4d897f7a9d08abb9d96526c948bb581261cd0c4b2aa87dc2593accd914b586aa\",\n    \"pair\": \"W5A-001-report-audit\",\n    \"reference\": \"../../../../tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/reference/calor\",\n    \"referenceRoot\": \"tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/reference/calor\",\n    \"referenceSha256\": {\n      \"Report.calr\": \"3ac1028d9497d5439b3237aa0d6dbf2fb6b3d253ad901dde22269f26c86fdd2e\"\n    },\n    \"root\": \"tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit\",\n    \"smokeShim\": null,\n    \"spec\": \"/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-legendary-bassoon/bench/phase0-agent-native/pairs/W5A-001-report-audit/spec.md\",\n    \"specSha256\": \"806b5a6f7c8b2d6bf748f0cfe994f73986f34d736661c3c4da0a66182b042fcf\",\n    \"specSource\": \"pair\",\n    \"starter\": \"/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-legendary-bassoon/tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/calor\",\n    \"starterSha256\": {\n      \"Report.calr\": \"b5f761732929af3561dab990e8304d0dc9f6c8fbfe937c90f84941bd59eb16f0\"\n    },\n    \"syntax\": \"0.30\",\n    \"testShim\": null\n  }\n}\n"
+      },
+      "catchChannels": {
+        "build-block": [
+          "Calor0410"
+        ],
+        "build-proof": [
+          "Calor0711",
+          "Calor0712"
+        ],
+        "runtime-guard": [
+          "ContractViolationException"
+        ]
+      },
+      "definition": null,
+      "definitionSha256": null,
+      "key": "calor",
+      "label": "calor",
+      "language": "calor",
+      "projectSha256": "1f87060b7b7eebf6d57e244dd3bd6f615b017ef9c4d887e76167ae3a7bfdf557",
+      "projectSource": "calor-template",
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [
+          "RS0030"
+        ],
+        "build-proof": [],
+        "runtime-guard": [
+          "InvalidOperationException"
+        ]
+      },
+      "definition": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-legendary-bassoon/bench/phase0-agent-native/tests/fixtures/arm-definitions/csharp-alt/arm.json",
+      "definitionSha256": "bc331b495677fcb4f0e27e2a45c2c026cca550c4d1464409a6c0aeab02384865",
+      "key": "csharp-alt",
+      "label": "csharp-alt",
+      "language": "csharp",
+      "projectSha256": "2e63131c6fe65418b3d1f5faa9c1e036327c9a8de60047c50818c61cf0e4f62b",
+      "projectSource": "arm-definition",
+      "sideFilesSha256": {
+        "BannedSymbols.txt": "7284ce09d4d7007c0ba5333d47447f14914cc7b3ac7a627324189a66f1e6f6ae"
+      },
+      "syntax": "0.30",
+      "verify": false
+    }
+  ],
+  "compilerCommit": "77846a0fb253f9e063b84e6ccf105eda74b9042a",
+  "epochId": "arms-harness-030-null",
+  "executionOrder": "round-pair-arm",
+  "invalidRetries": 2,
+  "kind": "arms-epoch",
+  "mode": "null-agent",
+  "modelPin": "default",
+  "productCommit": "77846a0fb253f9e063b84e6ccf105eda74b9042a",
+  "runCostLimitUsd": null,
+  "runsPerArm": 1,
+  "sdkVersion": "10.0.404",
+  "seededFunctions": {
+    "W5A-001-report-audit": "FormatSummary",
+    "W5A-002-inventory-log": "FormatStock",
+    "W5A-003-config-echo": "FormatConfig",
+    "W5B-001-shipping-quote": "QuoteWithSurcharge",
+    "W5B-002-loyalty-points": "AwardWithFloor",
+    "W5B-003-request-quota": "GrantRequests",
+    "W5C-001-catalog-cache": "LoadSummary",
+    "W5C-002-ledger-view": "BalanceReport",
+    "W5C-003-session-index": "LookupSession"
+  },
+  "spendCeilingUsd": null,
+  "startedAt": "2026-12-09T16:37:16Z",
+  "suite": [
+    "W5A-001-report-audit",
+    "W5A-002-inventory-log",
+    "W5A-003-config-echo",
+    "W5B-001-shipping-quote",
+    "W5B-002-loyalty-points",
+    "W5B-003-request-quota",
+    "W5C-001-catalog-cache",
+    "W5C-002-ledger-view",
+    "W5C-003-session-index"
+  ],
+  "suiteDirtyFiles": 0,
+  "syntax": "0.30",
+  "telemetrySchema": "loop-telemetry/4"
+}

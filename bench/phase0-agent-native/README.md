@@ -880,7 +880,7 @@ counted as `unlocatedEntries`. `guarantees-analyze.py` is not changed; its
 instruments are frozen in Annex A-1.3.
 
 **Null epoch.** `epochs/arms-harness-030-null/` keeps the `pins.json`,
-`collection.json` and analyzer output of a three-arm null epoch over the nine
+`collection.json`, `rollup.json` and analyzer output (`catch-channels.json`, `.md`) of a three-arm null epoch over the nine
 `W5*` pairs (`csharp`, `calor`, and the test arm `csharp-alt`). Every result has
 `taskSuccess: true` and `defect.caught: true`. The Calor cells of the six `W5A` and
 `W5C` pairs read `build-block`: a null run builds the defective starter once
