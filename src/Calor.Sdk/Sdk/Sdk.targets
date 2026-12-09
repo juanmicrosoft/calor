@@ -107,7 +107,8 @@
         RuntimeDirectory="$(_CalorRuntimeDir)"
         NuGetPackageRoot="$(NuGetPackageRoot)"
         DepsFilePath="$(ProjectDepsFilePath)"
-        ExperimentalFlags="$(CalorExperimentalFlags)">
+        ExperimentalFlags="$(CalorExperimentalFlags)"
+        UnknownEffectReportDirectory="$(CalorUnknownEffectReport)">
       <Output TaskParameter="GeneratedFiles" ItemName="CalorGeneratedFiles" />
     </CompileCalor>
 

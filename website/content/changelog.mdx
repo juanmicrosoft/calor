@@ -10,6 +10,18 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+### Added
+
+- **Unknown-effect share (#1802, part 1).** Set the MSBuild property
+  `CalorUnknownEffectReport` to a directory and the build writes one JSON record per
+  `.calr` file. A record lists the callables the effect pass checked, how many declare
+  `! unknown` (a row that admits every effect, so the body is not effect-checked), and how
+  many have assumed effects (`Calor0419`). It also lists every call site that was charged
+  `unknown`, with its callee. The recording build turns effect checking on with the strict
+  unknown-call policy and recompiles every file. Recording is off by default and changes
+  no diagnostics or generated C#. The nightly corpus report now has an
+  `unknown_effect_share` column for MediatR, Serilog and FluentValidation.
+
 ## [0.31.0] - 2026-12-08
 
 Calor 0.31 changes no syntax: 0.30 source compiles as before. You can now install the
