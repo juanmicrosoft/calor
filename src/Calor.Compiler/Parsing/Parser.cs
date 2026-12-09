@@ -1100,6 +1100,10 @@ public sealed class Parser
                 var message = invAttrs["message"];
                 var condition = ParseExpression();
                 var invSpan = invStartToken.Span.Union(condition.Span);
+                _diagnostics.ReportWarning(invStartToken.Span, DiagnosticCode.ModuleInvariantUnchecked,
+                    "A module-level 'invariant' is not checked: it is emitted as a C# comment, and "
+                    + "neither the runtime nor the verifier enforces it. State the condition as a "
+                    + "parameter refinement or a '=>' postcondition on the functions it constrains.");
                 invariants.Add(new InvariantNode(invSpan, condition, message, invAttrs));
             }
             else if (Check(TokenKind.CSharpInterop))

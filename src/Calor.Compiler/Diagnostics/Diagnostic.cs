@@ -418,6 +418,12 @@ public static class DiagnosticCode
     public const string InvalidPostcondition = "Calor0301";
     public const string ContractViolation = "Calor0302";
 
+    /// <summary>
+    /// Warning (0.32 window, #1784): a module-level <c>invariant</c> is parsed and emitted
+    /// as a C# comment, and nothing checks it. Reported on every use.
+    /// </summary>
+    public const string ModuleInvariantUnchecked = "Calor0303";
+
     // Quantifier diagnostics (Calor0320-0329)
     /// <summary>
     /// Error: Quantifier has no bound variables.
