@@ -12,80 +12,75 @@ public sealed class PatternChecker
 {
     private readonly DiagnosticBag _diagnostics;
     private readonly TypeEnvironment _typeEnv;
+    private readonly IReadOnlyDictionary<AstNode, CalorType>? _matchTargetTypes;
 
-    public PatternChecker(DiagnosticBag diagnostics, TypeEnvironment? typeEnv = null)
+    /// <param name="diagnostics">Receives Calor0500, Calor0501 and Calor0502.</param>
+    /// <param name="typeEnv">Fallback variable types for a match the type checker did not see.</param>
+    /// <param name="matchTargetTypes">
+    /// The target type of each match statement and match expression, as the type checker
+    /// resolved it (<see cref="TypeChecker.MatchTargetTypes"/>). Without it only a literal
+    /// target, or a variable defined in <paramref name="typeEnv"/>, has a known type.
+    /// </param>
+    public PatternChecker(
+        DiagnosticBag diagnostics,
+        TypeEnvironment? typeEnv = null,
+        IReadOnlyDictionary<AstNode, CalorType>? matchTargetTypes = null)
     {
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         _typeEnv = typeEnv ?? new TypeEnvironment();
+        _matchTargetTypes = matchTargetTypes;
     }
 
     /// <summary>
-    /// Check all match expressions and statements in a module for exhaustiveness.
+    /// Severity of <see cref="DiagnosticCode.NonExhaustiveMatch"/>. The design intent is an
+    /// error; the compile pipeline reports a warning until #1800 decides whether a default
+    /// build may reject a non-exhaustive match that compiled before.
+    /// </summary>
+    public DiagnosticSeverity NonExhaustiveSeverity { get; init; } = DiagnosticSeverity.Error;
+
+    /// <summary>
+    /// Check every match statement and match expression in a module: in functions, class
+    /// members and lambdas, and wherever an expression can appear.
     /// </summary>
     public void Check(ModuleNode module)
     {
-        foreach (var func in module.Functions)
+        // An explicit stack, visited in source order: patterns nest deeply in converted code.
+        var checkedMatches = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<AstNode>();
+        pending.Push(module);
+        var children = new List<AstNode>();
+        while (pending.TryPop(out var node))
         {
-            CheckFunction(func);
-        }
-    }
+            switch (node)
+            {
+                case MatchStatementNode match when checkedMatches.Add(match):
+                    CheckMatchExhaustiveness(match, match.Target, match.Cases, match.Span);
+                    break;
+                case MatchExpressionNode match when checkedMatches.Add(match):
+                    CheckMatchExhaustiveness(match, match.Target, match.Cases, match.Span);
+                    break;
+            }
 
-    private void CheckFunction(FunctionNode func)
-    {
-        foreach (var stmt in func.Body)
-        {
-            CheckStatement(stmt);
-        }
-    }
-
-    private void CheckStatement(StatementNode stmt)
-    {
-        switch (stmt)
-        {
-            case MatchStatementNode match:
-                CheckMatchExhaustiveness(match.Target, match.Cases, match.Span);
-                foreach (var c in match.Cases)
-                {
-                    foreach (var s in c.Body)
-                        CheckStatement(s);
-                }
-                break;
-
-            case IfStatementNode ifStmt:
-                foreach (var s in ifStmt.ThenBody)
-                    CheckStatement(s);
-                foreach (var elseIf in ifStmt.ElseIfClauses)
-                    foreach (var s in elseIf.Body)
-                        CheckStatement(s);
-                if (ifStmt.ElseBody != null)
-                    foreach (var s in ifStmt.ElseBody)
-                        CheckStatement(s);
-                break;
-
-            case ForStatementNode forStmt:
-                foreach (var s in forStmt.Body)
-                    CheckStatement(s);
-                break;
-
-            case WhileStatementNode whileStmt:
-                foreach (var s in whileStmt.Body)
-                    CheckStatement(s);
-                break;
+            children.Clear();
+            children.AddRange(RecursiveAstWalker.GetAllChildren(node));
+            for (var i = children.Count - 1; i >= 0; i--)
+                pending.Push(children[i]);
         }
     }
 
     /// <summary>
-    /// Check a match for exhaustiveness and unreachable patterns. Non-exhaustive
-    /// matches over known sum types emit <see cref="DiagnosticCode.NonExhaustiveMatch"/>
-    /// at Error severity.
+    /// Check a match for exhaustiveness and unreachable patterns. A non-exhaustive match
+    /// over a known sum type emits <see cref="DiagnosticCode.NonExhaustiveMatch"/> at
+    /// <see cref="NonExhaustiveSeverity"/>.
     /// </summary>
     private void CheckMatchExhaustiveness(
+        AstNode match,
         ExpressionNode target,
         IReadOnlyList<MatchCaseNode> cases,
         Parsing.TextSpan matchSpan)
     {
         // Step 1: Detect the target type
-        var targetType = InferTargetType(target);
+        var targetType = InferTargetType(match, target);
 
         // Step 2: Check for unreachable patterns (patterns after wildcard/catch-all)
         CheckUnreachablePatterns(cases);
@@ -94,8 +89,11 @@ public sealed class PatternChecker
         CheckTypeExhaustiveness(targetType, cases, matchSpan);
     }
 
-    private CalorType InferTargetType(ExpressionNode target)
+    private CalorType InferTargetType(AstNode match, ExpressionNode target)
     {
+        if (_matchTargetTypes != null && _matchTargetTypes.TryGetValue(match, out var resolved))
+            return resolved;
+
         // Simple type inference for pattern matching targets
         return target switch
         {
@@ -114,8 +112,7 @@ public sealed class PatternChecker
     private void CheckUnreachablePatterns(IReadOnlyList<MatchCaseNode> cases)
     {
         var seenCatchAll = false;
-        var seenLiterals = new HashSet<string>();
-        var seenPatternSignatures = new HashSet<string>();
+        var seenPatternSignatures = new HashSet<string>(StringComparer.Ordinal);
 
         for (var i = 0; i < cases.Count; i++)
         {
@@ -135,81 +132,78 @@ public sealed class PatternChecker
                     "This pattern is unreachable because a previous pattern already matches all values");
             }
 
-            // Get the signature of this pattern for duplicate detection
+            // A pattern the checker cannot identify has no signature and is never a duplicate.
             var signature = GetPatternSignature(pattern);
-
-            // Check for duplicate patterns
-            if (!string.IsNullOrEmpty(signature) && !seenPatternSignatures.Add(signature))
+            if (signature != null && !seenPatternSignatures.Add(signature))
             {
                 _diagnostics.ReportWarning(
                     pattern.Span,
                     DiagnosticCode.DuplicatePattern,
-                    $"Duplicate pattern: this pattern was already handled above");
+                    "Duplicate pattern: this pattern was already handled above");
             }
 
-            // Update state based on pattern type
-            switch (pattern)
-            {
-                case WildcardPatternNode:
-                    seenCatchAll = true;
-                    break;
-
-                case VariablePatternNode:
-                case VarPatternNode:
-                    seenCatchAll = true;
-                    break;
-
-                case LiteralPatternNode litPat:
-                    var litValue = GetLiteralValue(litPat.Literal);
-                    if (litValue != null && !seenLiterals.Add(litValue))
-                    {
-                        _diagnostics.ReportWarning(
-                            pattern.Span,
-                            DiagnosticCode.DuplicatePattern,
-                            $"Duplicate literal pattern: '{litValue}' was already handled");
-                    }
-                    break;
-
-                case ConstantPatternNode constPat:
-                    var constValue = GetLiteralValue(constPat.Value);
-                    if (constValue != null && !seenLiterals.Add(constValue))
-                    {
-                        _diagnostics.ReportWarning(
-                            pattern.Span,
-                            DiagnosticCode.DuplicatePattern,
-                            $"Duplicate constant pattern: '{constValue}' was already handled");
-                    }
-                    break;
-            }
+            if (IsCatchAll(pattern))
+                seenCatchAll = true;
         }
     }
 
-    private string GetPatternSignature(PatternNode pattern)
-    {
-        return pattern switch
+    /// <summary>
+    /// A bare identifier binds the value and matches everything. A dotted name
+    /// (<c>Signal.Red</c>) is a constant: the parser keeps it as a
+    /// <see cref="VariablePatternNode"/>, and the binder and the emitter read it by the dot too.
+    /// </summary>
+    private static bool IsMemberConstant(VariablePatternNode pattern)
+        => pattern.Name.Contains('.', StringComparison.Ordinal);
+
+    private static bool IsCatchAll(PatternNode pattern)
+        => pattern switch
         {
-            WildcardPatternNode => "_",
-            VariablePatternNode => "var:_",
-            VarPatternNode => "var:_",
-            LiteralPatternNode lit => $"lit:{GetLiteralValue(lit.Literal)}",
-            ConstantPatternNode c => $"const:{GetLiteralValue(c.Value)}",
-            PositionalPatternNode pos => $"pos:{pos.TypeName}",
-            PropertyPatternNode prop => $"prop:{prop.TypeName}",
-            _ => ""
+            WildcardPatternNode or VarPatternNode => true,
+            VariablePatternNode variable => !IsMemberConstant(variable),
+            _ => false
         };
+
+    /// <summary>
+    /// A key that is equal for two patterns only when they match the same values, or null
+    /// when the checker does not model the pattern.
+    /// </summary>
+    private static string? GetPatternSignature(PatternNode pattern)
+    {
+        switch (pattern)
+        {
+            case WildcardPatternNode:
+                return "_";
+            case VarPatternNode:
+                return "var:_";
+            case VariablePatternNode variable:
+                return IsMemberConstant(variable) ? $"const:reference:{variable.Name}" : "var:_";
+            case LiteralPatternNode literal:
+                return GetConstantSignature(literal.Literal);
+            case ConstantPatternNode constant:
+                return GetConstantSignature(constant.Value);
+            case PositionalPatternNode positional:
+                var parts = new List<string>(positional.Patterns.Count);
+                foreach (var sub in positional.Patterns)
+                {
+                    if (GetPatternSignature(sub) is not { } part) return null;
+                    parts.Add(part);
+                }
+                return $"pos:{positional.TypeName}({string.Join(",", parts)})";
+            case PropertyPatternNode property:
+                var members = new List<string>(property.Matches.Count);
+                foreach (var member in property.Matches)
+                {
+                    if (GetPatternSignature(member.Pattern) is not { } part) return null;
+                    members.Add($"{member.PropertyName}:{part}");
+                }
+                return $"prop:{property.TypeName}{{{string.Join(",", members)}}}";
+            default:
+                return null;
+        }
     }
 
-    private string? GetLiteralValue(ExpressionNode expr)
-    {
-        return expr switch
-        {
-            IntLiteralNode i => i.Value.ToString(),
-            FloatLiteralNode f => f.Value.ToString(),
-            BoolLiteralNode b => b.Value.ToString(),
-            StringLiteralNode s => $"\"{s.Value}\"",
-            _ => null
-        };
-    }
+    private static string? GetConstantSignature(ExpressionNode value)
+        => TypeChecker.GetCaseKey(value) is { } key ? $"const:{key}" : null;
 
     /// <summary>
     /// Check if the match is exhaustive for the given target type.
@@ -227,17 +221,16 @@ public sealed class PatternChecker
 
         if (!coverage.IsExhaustive)
         {
-            // Exhaustive match on known sum types (Bool/Union) is
-            // mandatory per docs/design/calor-direction.md — non-exhaustive is an
-            // error, regardless of whether the match is in statement or expression
-            // position.
+            // Exhaustive match on known sum types (Bool/Union) is mandatory per
+            // docs/design/calor-direction.md, in statement and in expression position.
+            // The caller chooses the severity (see NonExhaustiveSeverity).
             var missingCases = string.Join(", ", coverage.MissingPatterns);
 
             _diagnostics.Report(
                 matchSpan,
                 DiagnosticCode.NonExhaustiveMatch,
                 $"Match is not exhaustive. Missing cases: {missingCases}",
-                DiagnosticSeverity.Error);
+                NonExhaustiveSeverity);
         }
     }
 
@@ -248,7 +241,7 @@ public sealed class PatternChecker
         {
             if (matchCase.Guard != null) continue;
 
-            if (matchCase.Pattern is WildcardPatternNode or VariablePatternNode or VarPatternNode)
+            if (IsCatchAll(matchCase.Pattern))
             {
                 return new CoverageResult(true, Array.Empty<string>());
             }
@@ -263,7 +256,7 @@ public sealed class PatternChecker
         };
     }
 
-    private CoverageResult CheckBoolCoverage(IReadOnlyList<MatchCaseNode> cases)
+    private static CoverageResult CheckBoolCoverage(IReadOnlyList<MatchCaseNode> cases)
     {
         var hasTrue = false;
         var hasFalse = false;
@@ -272,16 +265,10 @@ public sealed class PatternChecker
         {
             if (matchCase.Guard != null) continue;
 
-            if (matchCase.Pattern is LiteralPatternNode lit && lit.Literal is BoolLiteralNode boolLit)
-            {
-                if (boolLit.Value) hasTrue = true;
-                else hasFalse = true;
-            }
-            else if (matchCase.Pattern is ConstantPatternNode constPat && constPat.Value is BoolLiteralNode constBool)
-            {
-                if (constBool.Value) hasTrue = true;
-                else hasFalse = true;
-            }
+            // A case this check does not model (a type test, a negation, a named constant)
+            // may cover either value: no verdict.
+            if (!TryAddBoolCoverage(matchCase.Pattern, ref hasTrue, ref hasFalse))
+                return new CoverageResult(true, Array.Empty<string>());
         }
 
         var missing = new List<string>();
@@ -289,6 +276,26 @@ public sealed class PatternChecker
         if (!hasFalse) missing.Add("false");
 
         return new CoverageResult(hasTrue && hasFalse, missing);
+    }
+
+    private static bool TryAddBoolCoverage(PatternNode pattern, ref bool hasTrue, ref bool hasFalse)
+    {
+        switch (pattern)
+        {
+            case LiteralPatternNode { Literal: BoolLiteralNode literal }:
+                if (literal.Value) hasTrue = true;
+                else hasFalse = true;
+                return true;
+            case ConstantPatternNode { Value: BoolLiteralNode constant }:
+                if (constant.Value) hasTrue = true;
+                else hasFalse = true;
+                return true;
+            case OrPatternNode or:
+                return TryAddBoolCoverage(or.Left, ref hasTrue, ref hasFalse)
+                    && TryAddBoolCoverage(or.Right, ref hasTrue, ref hasFalse);
+            default:
+                return false;
+        }
     }
 
     private CoverageResult CheckUnionCoverage(UnionType unionType, IReadOnlyList<MatchCaseNode> cases)

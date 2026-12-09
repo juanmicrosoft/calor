@@ -950,6 +950,7 @@ public class Program
                 diagnostic.Code == DiagnosticCode.QuantifierRuntimeLoweringUnsupported);
 
         // Type checking (optional)
+        IReadOnlyDictionary<Ast.AstNode, TypeChecking.CalorType>? matchTargetTypes = null;
         if (options.EnableTypeChecking && !options.UnsafeTranspileOnly)
         {
             phaseSw.Restart();
@@ -965,6 +966,7 @@ public class Program
                 ProjectionContractMode = options.ContractMode
             };
             typeChecker.Check(ast);
+            matchTargetTypes = typeChecker.MatchTargetTypes;
             phaseSw.Stop();
             telemetry?.TrackPhase("TypeChecker", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
 
@@ -985,7 +987,12 @@ public class Program
 
         // Pattern exhaustiveness checking
         phaseSw.Restart();
-        var patternChecker = new PatternChecker(diagnostics);
+        var patternChecker = new PatternChecker(diagnostics, matchTargetTypes: matchTargetTypes)
+        {
+            // #1800 (candidate 5) decides whether a default build may reject a non-exhaustive
+            // match that compiled before. Until then the verdict is a warning.
+            NonExhaustiveSeverity = DiagnosticSeverity.Warning
+        };
         patternChecker.Check(ast);
         phaseSw.Stop();
         telemetry?.TrackPhase("PatternChecker", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
