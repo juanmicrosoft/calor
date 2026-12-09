@@ -795,6 +795,7 @@ Decisions this step leaves for the maintainer, continuing section 17's list:
    (LGPL-3.0-only) and `SecurityCodeScan.VS2019` (LGPL-3.0-or-later) are downloaded by
    `tests/Calor.Evaluation` and loaded by its tests. They are not referenced, linked or
    redistributed. Accept, or drop one or both and rerun.
+   Answered by the maintainer on 2026-12-09: keep both.
 9. **Where the C# conditions run.** In the test project on every pull request (done here),
    or in a scheduled workflow as section 11 first said.
 10. **The SQL class.** Three ways: keep the rows with item 3 stated beside every number
