@@ -1265,7 +1265,7 @@ decisions 5 and 6 are still open.
 | New control | Repairs | The repair |
 |---|---|---|
 | `division-by-zero/DivisionInCappedLoop` | `SafeDivisionInLoopFromOne`, whose C# counter wraps to zero at `int.MaxValue` | The loop runs to `Math.Min(n, 1000)`. The four witness inputs are the excluded case's, `int.MaxValue` included. |
-| `command-injection/QuotedEcho` | `SafeEscapedCommand`, whose `'\''` is undone by the backslash doubling | An embedded single quote is written `'"'"'`, which survives it. Seven attack inputs, the three that broke the original among them. |
+| `command-injection/QuotedEcho` | `SafeEscapedCommand`, whose `'\''` is undone by the backslash doubling | An embedded single quote is written `'"'"'`, which survives it. Seven attack inputs, the one that broke the original among them. |
 | `command-injection/ListWithoutShell` | `SafeArrayExec`, which Calor refuses to build (Calor0410: a .NET member it calls has no effect contract) | `Process.Start("ls", arguments)` with an argument array, which Calor has an effect contract for. No shell is started. |
 
 As in section 21, programs, twins and witnesses were written before any condition ran,
