@@ -799,6 +799,61 @@ bash bench/phase0-agent-native/check-probe-pair.sh --syntax 0.30 --arm csharp-al
   --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions bench/phase0-agent-native/pairs/W5*
 ```
 
+### Multi-arm epoch driver with a spend stop (`run-arms-epoch.py`, #1815)
+
+`run-arms-epoch.py` runs an epoch over any ordered list of arm keys: `calor` and
+`csharp` from `pair.json`, and arm-definition keys.
+
+```bash
+python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
+  --arms "csharp csharp-equipped calor" --runs 5 --syntax 0.30 \
+  --pairs "W5A-001 W5A-002 W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003" \
+  [--verify calor] [--arm-definitions DIR] \
+  (--null-agent | --confirm-live --spend-ceiling USD --run-cost-limit USD)
+```
+
+- **Order.** Before any run, each Calor arm proves its product with
+  `run-pair.sh --canary-only` (output in `canary/<label>/`, record in `pins.json`).
+  Then, for run *k* = 1…N, for each pair, for each arm in list order, it starts one
+  `run-pair.sh --runs 1 --run-offset k-1` into `<epoch>/<pair>/<label>/run-<k>/`.
+  A stop therefore leaves whole rounds.
+- **Binding.** A definition's `armRepoRoot`, `calorDll`, `exemplar` and `syntax`
+  become `--arm-repo-root`, `--calor-dll`, `--exemplar` and `--syntax 0.30`. Every
+  run gets `--arm-label <label>`.
+- **Verification.** `--verify <key>` turns build-time verification on for that
+  Calor arm: its canary and runs get `CALOR_P0_VERIFY_EXPECTED=1` and
+  `CALOR_P0_VERIFY_GATE=1`, as `run-guarantees-epoch.sh` does. Every other arm runs
+  with both unset, whatever the caller's environment holds.
+- **Spend stop.** Before starting any run, including a retry, the driver sums
+  `total_cost_usd` over the `agent.json` of every finished attempt, voided ones
+  included (`spend.jsonl` lists each attempt). It starts no run once that sum
+  reaches `--spend-ceiling`. It stops after any attempt that cost more than
+  `--run-cost-limit`. A run already started can still overshoot: the client
+  timeout is not a provider spending guarantee. A stopped collection exits 4, and
+  `collection.json` gives the status (`complete`, `stopped-spend-ceiling`,
+  `stopped-run-cost-limit`, `stopped-run-error`, `stopped-canary`), the reason and
+  the spend.
+- **Invalid runs.** The driver passes `--no-invalid-retries` and retries a slot
+  itself, at most twice (gates §0.2). Each voided attempt moves to
+  `void/<pair>.<label>.run-<k>.attempt-<n>/`, so its cost stays counted.
+- **Live runs.** Without `--null-agent` the driver refuses (exit 3) unless
+  `--confirm-live`, `--spend-ceiling` and `--run-cost-limit` are all given. A live
+  epoch may incur charges and needs a dated authorisation before it starts.
+- **`pins.json`** holds `epochId`, `mode` (`live` or `null-agent`), `startedAt`,
+  `modelPin`, `agentVersion`, `runsPerArm`, `productCommit` (also as
+  `compilerCommit`), `sdkVersion`, `suite`, `syntax`, the two spend limits,
+  `seededFunctions` (from the definitions' overlays) and, per arm, `key`, `label`,
+  `language`, `verify`, `projectSha256` with `projectSource`, the definition and
+  its SHA-256, `catchChannels`, `binding` and the canary record. `rollup.json`
+  counts results per label.
+
+`CALOR_P0_RUN_PAIR` and `CALOR_P0_EPOCHS_DIR` replace `run-pair.sh` and the
+`epochs/` root for product-free tests; `pins.json` records them when set.
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arms_epoch.py -v
+```
+
 ### Stage-1 cost-stop controls and subscription admission
 
 `run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
