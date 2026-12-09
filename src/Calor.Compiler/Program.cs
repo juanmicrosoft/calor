@@ -854,7 +854,7 @@ public class Program
 
         // Lexical analysis
         phaseSw.Restart();
-        var lexer = new Lexer(source, diagnostics);
+        var lexer = new Lexer(source, diagnostics) { ReserveDecreases = options.ReserveDecreases };
         var tokens = lexer.TokenizeAllForParser();
         phaseSw.Stop();
         telemetry?.TrackPhase("Lexer", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors,
@@ -873,7 +873,7 @@ public class Program
 
         // Parsing
         phaseSw.Restart();
-        var parser = new Parser(tokens, diagnostics);
+        var parser = new Parser(tokens, diagnostics) { ReserveDecreases = options.ReserveDecreases };
         var ast = parser.Parse();
         RawCSharpFrame.ValidateInteropReasons(tokens, diagnostics);
         if (!diagnostics.HasErrors)
@@ -1430,6 +1430,12 @@ public sealed class CompilationOptions
     /// Enable verbose output.
     /// </summary>
     public bool Verbose { get; init; }
+
+    /// <summary>
+    /// Internal 0.32 window option (#1793), off by default: reserve the word <c>decreases</c>
+    /// (see <see cref="Parsing.Lexer.ReserveDecreases"/>). The cut-over (#1803) turns it on.
+    /// </summary>
+    internal bool ReserveDecreases { get; init; }
 
     /// <summary>
     /// Bare or explicit function target → actual emitted namespace/static-class

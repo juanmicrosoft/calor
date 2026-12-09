@@ -111,6 +111,13 @@ public sealed class Lexer
 
     private readonly int _baseOffset;
 
+    /// <summary>
+    /// Internal 0.32 window option (#1793), off by default: reject <c>decreases</c> as an
+    /// unescaped identifier. <c>@decreases</c> stays an identifier. The word enters the
+    /// keyword table only in the cut-over (#1803).
+    /// </summary>
+    internal bool ReserveDecreases { get; init; }
+
     private char Current => Peek(0);
     private char Lookahead => Peek(1);
 
@@ -952,6 +959,10 @@ public sealed class Lexer
             }
             return MakeToken(keyword);
         }
+
+        if (ReserveDecreases && text == "decreases")
+            _diagnostics.ReportError(CurrentSpan(), DiagnosticCode.ReservedWordDecreases,
+                "'decreases' is a reserved word. Rename the identifier or escape it as '@decreases'.");
 
         return MakeToken(TokenKind.Identifier);
     }
