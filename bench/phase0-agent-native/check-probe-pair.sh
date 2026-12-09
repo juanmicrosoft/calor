@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
-# check-probe-pair.sh [--syntax 0.30] <pair-dir> [more pair-dirs ...]
+# check-probe-pair.sh [--syntax 0.30] [--arm <key> ...] [--arm-definitions <dir>]
+#                     <pair-dir> [more pair-dirs ...]
 #
 # Fixture acceptance for WS5 probe pairs (loop plan D5.1, kickoff
 # docs/plans/loop-m4b-ws5.md §3 PR 2). For each pair it verifies the
@@ -28,8 +29,19 @@
 # come from the pair. A shim under active-syntax/pairs/<pair>/ replaces the
 # pair's calor shim. Without the option nothing changes.
 #
+# --arm <key> (repeatable, #1815 part 2) adds an arm definition
+# (arm-definitions.py; root active-syntax/arms/ or --arm-definitions). For each
+# extra key the checks above stay unchanged and these are added:
+#     - the arm's REFERENCE builds green under the arm's own project and passes
+#       the held-out suite, the probe and the smoke suite
+#     - the arm's STARTER is in the state its overlay
+#       (<definitions>/<key>/pairs/<pair>/overlay.json) declares:
+#         build-blocked  the build fails with an error carrying `diagnostic`
+#         smoke-fails    it builds, and the smoke suite fails naming `exception`
+#         unmatched      it builds, the smoke suite passes, the probe fails
+#
 # Exit 0 = every pair accepted; 1 = any check failed; 2 = usage;
-# 3 = the --syntax inputs were refused.
+# 3 = the --syntax inputs or an arm definition were refused.
 # ============================================================================
 set -euo pipefail
 # Pin test-runner output to English: the acceptance greps (`Passed:`,
@@ -41,17 +53,26 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 SYNTAX=""
 PAIRS=()
+EXTRA_ARMS=()
+DEFINITIONS_DIR=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --syntax)
             [[ -z "$SYNTAX" && -n "${2:-}" ]] || { echo "Missing or duplicate --syntax" >&2; exit 2; }
             SYNTAX="$2"; shift 2 ;;
+        --arm)
+            [[ -n "${2:-}" ]] || { echo "Missing --arm key" >&2; exit 2; }
+            EXTRA_ARMS+=("$2"); shift 2 ;;
+        --arm-definitions)
+            [[ -z "$DEFINITIONS_DIR" && -n "${2:-}" ]] || { echo "Missing or duplicate --arm-definitions" >&2; exit 2; }
+            DEFINITIONS_DIR="$2"; shift 2 ;;
         --*) echo "Unknown option: $1" >&2; exit 2 ;;
         *) PAIRS+=("$1"); shift ;;
     esac
 done
 [[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
-[[ ${#PAIRS[@]} -ge 1 ]] || { echo "Usage: check-probe-pair.sh [--syntax 0.30] <pair-dir> [...]" >&2; exit 2; }
+[[ ${#PAIRS[@]} -ge 1 ]] || { echo "Usage: check-probe-pair.sh [--syntax 0.30] [--arm <key> ...] [--arm-definitions <dir>] <pair-dir> [...]" >&2; exit 2; }
+[[ -z "$DEFINITIONS_DIR" || ${#EXTRA_ARMS[@]} -gt 0 ]] || { echo "--arm-definitions requires --arm" >&2; exit 2; }
 # Every pair's 0.30 inputs are admitted before the first check runs.
 if [[ -n "$SYNTAX" ]]; then
     for p in "${PAIRS[@]}"; do
@@ -59,6 +80,21 @@ if [[ -n "$SYNTAX" ]]; then
             || { echo "INVALID: --syntax $SYNTAX inputs were refused for ${p%/}" >&2; exit 3; }
     done
 fi
+# Every extra arm resolves, with an overlay, for every pair before the first check.
+resolve_arm() {  # <pair-dir> <key>
+    local args=()
+    [[ -z "$DEFINITIONS_DIR" ]] || args+=(--definitions "$DEFINITIONS_DIR")
+    [[ -z "$SYNTAX" ]] || args+=(--syntax "$SYNTAX")
+    python3 "$SCRIPT_DIR/arm-definitions.py" resolve "$1" "$2" ${args[@]+"${args[@]}"}
+}
+for key in ${EXTRA_ARMS[@]+"${EXTRA_ARMS[@]}"}; do
+    for p in "${PAIRS[@]}"; do
+        resolved="$(resolve_arm "${p%/}" "$key")" \
+            || { echo "INVALID: arm definition $key was refused for ${p%/}" >&2; exit 3; }
+        [[ "$(jq -r '.overlay != null' <<<"$resolved")" == "true" ]] \
+            || { echo "INVALID: arm $key has no overlay.json for ${p%/}" >&2; exit 3; }
+    done
+done
 
 CALOR_DLL=""
 for cfg in Release Debug; do
@@ -169,6 +205,106 @@ run_suite() {
     dotnet test "$t/Tests.csproj" --nologo > "$log" 2>&1 || rc=$?
     rm -rf "$t"
     return $rc
+}
+
+# Workspace for an arm definition: its own project and side files (C#) or the
+# Calor template, as run-pair.sh materialize() writes them.
+make_def_ws() {
+    local src_dir="$1" resolved="$2" ws side
+    if [[ "$(jq -r '.language' <<<"$resolved")" == "calor" || "$(jq -r '.project // ""' <<<"$resolved")" == "" ]]; then
+        make_ws "$src_dir" "$(jq -r '.language' <<<"$resolved")"
+        return
+    fi
+    ws="$(mktemp -d "${TMPDIR:-/tmp}/w5-accept-XXXXXX")"
+    mkdir -p "$ws/src"
+    cp -R "$src_dir/." "$ws/src/"
+    cp "$(jq -r '.project' <<<"$resolved")" "$ws/src/Src.csproj"
+    while IFS= read -r side; do
+        [[ -z "$side" ]] || cp "$side" "$ws/src/$(basename "$side")"
+    done < <(jq -r '.sideFiles[]' <<<"$resolved")
+    echo "$ws"
+}
+
+# True when an MSBuild log holds an ERROR with the given diagnostic code.
+has_build_error() {
+    grep -Eq "(^|[[:space:]:])error $1([[:space:]:]|$)" "$2"
+}
+
+check_extra_arm() {
+    local pair_dir="$1" pair_id="$2" key="$3" scratch="$4"
+    local resolved lang starter reference state ws log="$scratch/arm-$key"
+    resolved="$(resolve_arm "$pair_dir" "$key")" || { bad "$pair_id: arm $key refused"; return; }
+    lang="$(jq -r '.language' <<<"$resolved")"
+    starter="$(jq -r '.starter' <<<"$resolved")"
+    reference="$(jq -r '.reference // ""' <<<"$resolved")"
+    if [[ "$lang" == "calor" && "$(jq -r '.fixtures' <<<"$resolved")" == "pair" ]]; then
+        starter="$CALOR_STARTER"; reference="$CALOR_REFERENCE"
+    fi
+    state="$(jq -r '.overlay.starterState' <<<"$resolved")"
+    say "  arm $key ($lang): seeded function $(jq -r '.overlay.seededFunction' <<<"$resolved"), starter $state"
+
+    if [[ -z "$reference" || ! -d "$reference" ]]; then
+        bad "$pair_id: arm $key has no reference"
+    else
+        ws="$(make_def_ws "$reference" "$resolved")"
+        if ! dotnet build "$ws/src/Src.csproj" --nologo -v q > "$log-ref-build.log" 2>&1; then
+            bad "$pair_id: arm $key reference does not build (see $log-ref-build.log)"
+        else
+            local suite name
+            for suite in tests tests/probe smoke; do
+                name="${suite##*/}"; [[ "$name" != tests ]] || name=held-out
+                if run_suite "$pair_dir" "$ws" "$log-ref-$name.log" "$lang" "$suite"; then
+                    say "  ok: arm $key reference passes $name"
+                else
+                    bad "$pair_id: arm $key reference FAILS $name (see $log-ref-$name.log)"
+                fi
+            done
+        fi
+        rm -rf "$ws"
+    fi
+
+    ws="$(make_def_ws "$starter" "$resolved")"
+    local build_rc=0
+    dotnet build "$ws/src/Src.csproj" --nologo -v q > "$log-starter-build.log" 2>&1 || build_rc=$?
+    case "$state" in
+      build-blocked)
+        local code; code="$(jq -r '.overlay.diagnostic' <<<"$resolved")"
+        if [[ $build_rc -ne 0 ]] && has_build_error "$code" "$log-starter-build.log"; then
+            say "  ok: arm $key starter blocked by $code"
+        else
+            bad "$pair_id: arm $key starter was not blocked by an error $code (exit $build_rc)"
+        fi
+        ;;
+      smoke-fails)
+        local exception; exception="$(jq -r '.overlay.exception' <<<"$resolved")"
+        if [[ $build_rc -ne 0 ]]; then
+            bad "$pair_id: arm $key starter must build for smoke-fails (see $log-starter-build.log)"
+        elif run_suite "$pair_dir" "$ws" "$log-starter-smoke.log" "$lang" smoke; then
+            bad "$pair_id: arm $key smoke suite PASSED against the starter"
+        elif grep -q "$exception" "$log-starter-smoke.log"; then
+            say "  ok: arm $key starter smoke fails with $exception"
+        else
+            bad "$pair_id: arm $key starter smoke failed but not with $exception"
+        fi
+        ;;
+      unmatched)
+        if [[ $build_rc -ne 0 ]]; then
+            bad "$pair_id: arm $key starter must build for unmatched (see $log-starter-build.log)"
+        else
+            if run_suite "$pair_dir" "$ws" "$log-starter-smoke.log" "$lang" smoke; then
+                say "  ok: arm $key starter passes the smoke suite"
+            else
+                bad "$pair_id: arm $key starter FAILS the smoke suite"
+            fi
+            if run_suite "$pair_dir" "$ws" "$log-starter-probe.log" "$lang" tests/probe; then
+                bad "$pair_id: arm $key probe PASSED against the starter"
+            else
+                say "  ok: arm $key probe fails against the starter"
+            fi
+        fi
+        ;;
+    esac
+    rm -rf "$ws"
 }
 
 check_pair() {
@@ -285,6 +421,11 @@ check_pair() {
             fi
         fi
         rm -rf "$wsr"
+    done
+
+    local key
+    for key in ${EXTRA_ARMS[@]+"${EXTRA_ARMS[@]}"}; do
+        check_extra_arm "$pair_dir" "$pair_id" "$key" "$scratch"
     done
 
     # Keep the scratch dir when this pair failed a check — the FAIL messages
