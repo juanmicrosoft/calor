@@ -934,6 +934,11 @@ public class Program
             ProjectionContractMode = options.ContractMode
         };
         binder.Bind(ast);
+        foreach (var span in binder.UnboundOldCalls)
+            diagnostics.ReportWarning(span, DiagnosticCode.UnboundOldInPostcondition,
+                "This call to 'old' in a postcondition binds to no declaration. In a later release "
+                + "'old(e)' in a '=>' postcondition means the value of e on entry, and this call "
+                + "will be an error. Declare the 'old' you mean, or rename the call.");
         binder.ValidateCallableEffectRows(diagnostics);
         if (diagnostics.HasErrors)
         {
