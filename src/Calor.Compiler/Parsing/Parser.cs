@@ -434,6 +434,46 @@ public sealed class Parser
     private static string KeywordAsNameHint(string keyword)
         => $"'{keyword}' is a keyword; write '@{keyword}' to use it as a name";
 
+    private static readonly HashSet<string> CSharpLeadingModifiers = new(StringComparer.Ordinal)
+    {
+        "public", "private", "protected", "internal", "static", "sealed", "abstract",
+        "virtual", "override", "async", "readonly", "partial", "extern",
+    };
+
+    /// <summary>
+    /// Reports C# modifier order (<c>private func Name</c>) in a member list and skips the
+    /// leading modifiers so the declaration that follows still parses. Calor writes
+    /// modifiers after the declaration name: <c>func Name private (…)</c>.
+    /// </summary>
+    private bool TryReportLeadingModifiers()
+    {
+        var count = 0;
+        while (Peek(count).Kind == TokenKind.Identifier
+               && Peek(count).Span.Line == Current.Span.Line
+               && CSharpLeadingModifiers.Contains(Peek(count).Text))
+            count++;
+        var declaration = Peek(count);
+        if (count == 0 || declaration.Span.Line != Current.Span.Line
+            || declaration.Kind is not (TokenKind.Func or TokenKind.Class or TokenKind.Record
+                or TokenKind.Interface or TokenKind.Enum or TokenKind.Delegate or TokenKind.Module
+                or TokenKind.Property or TokenKind.FieldDef or TokenKind.Constructor
+                or TokenKind.OperatorOverload or TokenKind.Event))
+            return false;
+
+        var modifiers = string.Join(" ", Enumerable.Range(0, count).Select(i => Peek(i).Text));
+        var name = Peek(count + 1);
+        var corrected = declaration.Kind is TokenKind.Func or TokenKind.Class or TokenKind.Record
+                or TokenKind.Interface or TokenKind.Enum or TokenKind.Delegate or TokenKind.Module
+            && name.Kind == TokenKind.Identifier
+            ? $"write '{declaration.Text} {name.Text} {modifiers} …'"
+            : "write them after the declaration's name";
+        _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
+            $"Modifiers follow the declaration name in Calor: {corrected}, not '{modifiers} {declaration.Text} …'");
+        for (var i = 0; i < count; i++)
+            Advance();
+        return true;
+    }
+
     /// <summary>
     /// Phase 3 (indent-aware) -- returns true if the current token is a block
     /// terminator: either the explicit closer (e.g. EndFunc) or a Dedent
@@ -1079,7 +1119,7 @@ public sealed class Parser
                 typePreprocessorBlocks.Add(node);
                 moduleItems.Add(node);
             }
-            else
+            else if (!TryReportLeadingModifiers())
             {
                 _diagnostics.ReportUnexpectedToken(Current.Span, "SEMVER, USING, NS, IFACE, CLASS, DEL, FUNC, CSHARP, RTYPE, ITYPE, PP, or END_MODULE", Current.Kind);
                 Advance();
@@ -6295,7 +6335,7 @@ public sealed class Parser
                 preprocessorBlocks.Add(node);
                 interfaceItems.Add(node);
             }
-            else
+            else if (!TryReportLeadingModifiers())
             {
                 _diagnostics.ReportUnexpectedToken(Current.Span, "EXT, METHOD, PROP, IXER, or END_IFACE", Current.Kind);
                 Advance();
@@ -6770,7 +6810,7 @@ public sealed class Parser
                     $"'{bindingToken.Text}' is a local binding and cannot appear in a class body; " +
                     "declare a field or property with an inline initializer instead.");
             }
-            else
+            else if (!TryReportLeadingModifiers())
             {
                 _diagnostics.ReportUnexpectedToken(Current.Span, "TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS", Current.Kind);
                 Advance();
