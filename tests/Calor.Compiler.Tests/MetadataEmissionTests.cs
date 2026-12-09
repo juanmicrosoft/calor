@@ -67,7 +67,9 @@ public class MetadataEmissionTests
     }
 
     [Fact]
-    public void ModuleDocumentationComment_IsParsedButOmittedFromGeneratedCSharp()
+    // #1894: a module is a file label, not a C# declaration, so its documentation is kept
+    // as ordinary comments rather than XML documentation.
+    public void ModuleDocumentationComment_IsEmittedAsOrdinaryComments()
     {
         var module = Parse("""
             /// Billing context. Totals are in cents.
@@ -80,7 +82,8 @@ public class MetadataEmissionTests
         var emitted = new CSharpEmitter().Emit(module);
 
         Assert.Equal("Billing context. Totals are in cents.", module.DocComment);
-        Assert.DoesNotContain("Billing context", emitted);
+        Assert.Contains("// Billing context. Totals are in cents.", emitted);
+        Assert.DoesNotContain("/// Billing", emitted);
     }
 
     [Theory]
