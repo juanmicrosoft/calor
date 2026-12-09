@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.RoundTrip.Harness.Tests/Calor.RoundTrip.Harness.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1795: three strict-compile canaries (effect error, postcondition check, inherited refinement exception type)"
+}

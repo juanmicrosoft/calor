@@ -25,6 +25,10 @@ namespace Calor.RoundTrip.Harness;
 /// the leg. Raise them as the converter improves; lowering one needs a reason in
 /// the PR that does it.
 ///
+/// <c>StrictCompileMinimum*Fraction</c> gate the strict-compile leg (#1795): default
+/// conversion, then the Calor compile with the default contract mode and effects enforced.
+/// Only Synthetic runs that leg in CI, so only Synthetic sets them; elsewhere they are 0.
+///
 /// Member-oracle coverage (#1587) is per file: <c>eng/member-oracle-expected.json</c> lists
 /// the files each project must exercise and the member comparisons each made.
 /// </summary>
@@ -78,6 +82,9 @@ public static class ProjectConfigs
             MinimumNativeFraction = 0.625,
             DefaultModeMinimumCoverageFraction = 5.0 / 5,
             DefaultModeMinimumNativeFraction = 5.0 / 5,
+            // #1795: what the strict-compile leg measured on main when it landed (2026-12-09).
+            StrictCompileMinimumCoverageFraction = 5.0 / 5,
+            StrictCompileMinimumNativeFraction = 5.0 / 5,
         };
     }
 

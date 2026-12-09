@@ -22,6 +22,28 @@ public sealed class RoundTripPipeline
     /// <summary>
     /// Run the full round-trip pipeline for a target project.
     /// </summary>
+    /// <summary>
+    /// The options of the per-file Calor → C# compile. Permissive (contracts off, effects not
+    /// enforced) unless <paramref name="strictCompile"/> is set (#1795); then
+    /// <see cref="Compiler.CompilationOptions.EnforceEffects"/> and
+    /// <see cref="Compiler.CompilationOptions.ContractMode"/> keep the compiler's defaults.
+    /// </summary>
+    public static Compiler.CompilationOptions CreateCalorCompileOptions(
+        bool strictCompile, CancellationToken token = default)
+        => strictCompile
+            ? new Compiler.CompilationOptions
+            {
+                DeferGeneratedOutputValidation = true,
+                CancellationToken = token,
+            }
+            : new Compiler.CompilationOptions
+            {
+                EnforceEffects = false,
+                ContractMode = Compiler.ContractMode.Off,
+                DeferGeneratedOutputValidation = true,
+                CancellationToken = token,
+            };
+
     public async Task<RoundTripReport> RunAsync(
         RoundTripConfig config,
         CancellationToken cancellationToken = default)
@@ -32,6 +54,7 @@ public sealed class RoundTripPipeline
         {
             ProjectName = config.ProjectName,
             ConversionMode = config.ConversionMode,
+            StrictCompile = config.StrictCompile,
             CalorVersion = GetCalorVersion(),
             StartedAt = DateTimeOffset.UtcNow,
             MinimumCoverageFraction = config.MinimumCoverageFraction,
@@ -733,14 +756,9 @@ public sealed class RoundTripPipeline
 
                 if (conversionResult.Success && conversionResult.CalorSource != null)
                 {
-                    // Step 3b: Compile Calor → C# with permissive options
-                    var compileOptions = new Compiler.CompilationOptions
-                    {
-                        EnforceEffects = false,
-                        ContractMode = Compiler.ContractMode.Off,
-                        DeferGeneratedOutputValidation = true,
-                        CancellationToken = token,
-                    };
+                    // Step 3b: Compile Calor → C#: permissive options, or the compiler's
+                    // defaults for contracts and effects on the strict-compile leg (#1795)
+                    var compileOptions = CreateCalorCompileOptions(config.StrictCompile, token);
                     candidate.CompilerOptions = ReportGenerator.SnapshotOptions(compileOptions);
                     var compileResult = Compiler.Program.Compile(
                         conversionResult.CalorSource, csFile, compileOptions);

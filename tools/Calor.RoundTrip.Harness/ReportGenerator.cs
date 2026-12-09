@@ -40,6 +40,8 @@ public static class ReportGenerator
         sb.AppendLine($"# {report.ProjectName} — Round-Trip Verification Report");
         sb.AppendLine();
         sb.AppendLine($"**Conversion mode:** {ConversionModeName(report.ConversionMode)} ({ConversionModeDescription(report.ConversionMode)})");
+        if (report.StrictCompile)
+            sb.AppendLine("**Calor compile:** strict (default contract mode, effects enforced)");
         sb.AppendLine($"**Calor Version:** {report.CalorVersion}");
         sb.AppendLine($"**Date:** {report.StartedAt:yyyy-MM-dd}");
         sb.AppendLine($"**Duration:** {report.Duration.TotalSeconds:F1}s");
@@ -327,6 +329,7 @@ public static class ReportGenerator
             report_schema_version = 2,
             project = report.ProjectName,
             conversion_mode = ConversionModeName(report.ConversionMode),
+            strict_compile = report.StrictCompile,
             calor_version = report.CalorVersion,
             timestamp = report.StartedAt.ToString("o"),
             duration_seconds = report.Duration.TotalSeconds,
