@@ -6,11 +6,6 @@
     <Nullable>enable</Nullable>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
-  <!-- csharp-equipped (#1813): the conventional arm's project plus the CsEffect
-       effect analyzer at exact versions. CsEffect.Core and CsEffect.System carry
-       the [Effect<T>] attribute and the EFile.Read/EFile.Write effects; the
-       analyzer reports an unannotated file effect as error CSE003.
-       Record and fairness review: docs/plans/0.32-equipped-csharp-fixtures.md -->
   <ItemGroup>
     <PackageReference Include="CsEffect.Core" Version="[0.15.0]" />
     <PackageReference Include="CsEffect.System" Version="[0.15.0]" />

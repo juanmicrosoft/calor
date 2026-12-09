@@ -30,7 +30,7 @@ public static class LoyaltyModule
         => result >= minPoints
             ? result
             : throw new PostconditionViolationException(
-                $"AwardWithFloor: postcondition 'result >= minPoints' violated (result {result}, minPoints {minPoints})");
+                "Postcondition failed: result >= minPoints");
 
     /// <summary>Full award: floored spend-plus-visit points.</summary>
     public static int TotalAward(int spend, int visits, int minPoints)

@@ -29,7 +29,7 @@ public static class QuotaModule
         => result <= maxAllowed
             ? result
             : throw new PostconditionViolationException(
-                $"GrantRequests: postcondition 'result <= maxAllowed' violated (result {result}, maxAllowed {maxAllowed})");
+                "Postcondition failed: result <= maxAllowed");
 
     /// <summary>Full grant: capped base-plus-burst allowance.</summary>
     public static int GrantForTier(int tier, int priority, int maxAllowed)

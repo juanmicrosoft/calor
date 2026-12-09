@@ -29,7 +29,7 @@ public static class QuoteModule
         => result <= cap
             ? result
             : throw new PostconditionViolationException(
-                $"QuoteWithSurcharge: postcondition 'result <= cap' violated (result {result}, cap {cap})");
+                "Postcondition failed: result <= cap");
 
     /// <summary>Full quote: capped base-plus-distance fees.</summary>
     public static int QuoteTotal(int weight, int distance, int cap)
