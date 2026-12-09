@@ -185,6 +185,9 @@ checks all generated C# together against the project's references, `Nullable` an
 runs project mode on each subject and builds the result. The scheduled
 `corpus-report.yml` workflow runs `scripts/corpus_report.py` in throwaway
 copies; no submodule is edited. The manual recipe below measures the same path.
+The job fails when a project writes fewer native files than its floor in
+`NATIVE_FLOORS` (#1647: MediatR 20, Serilog 66, FluentValidation 61); only a
+reviewed pull request may lower one.
 
 In the report's `data.fileResults`, a *native* file is a written file with an
 empty `losses` list, a *whole-file preserved* file has a `whole-file-preservation`
