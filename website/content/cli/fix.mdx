@@ -35,3 +35,27 @@ emits a schema 2.0 envelope. Without `--apply` the command is a usage error.
 The archived section-tag migrations (`--heal-closers`, `--elide-call-closers`,
 `--revert`, `--log`) were removed in 0.30 with the `§` syntax, as were
 `--compact-ids` and `--drop-structural-ids`. Passing one is an error.
+
+## Breaking-window migration
+
+`calor fix --migrate 0.32` rewrites 0.30 source to the forms decided in the 0.32
+breaking window. It applies only that batch's rules, never a safe patch, so
+`--apply`, `calor lint --fix` and the MCP tools never apply a batch rule.
+
+```bash
+calor fix src/ --migrate 0.32 --dry-run
+calor fix src/ --migrate 0.32 --exclude-file migrate-exclude.txt
+calor fix --migrate 0.32 --stdin < Module.calr > Module.migrated.calr
+```
+
+The 0.32 batch has two rules. `reserve-decreases` escapes an identifier named
+`decreases` as `@decreases`, which keeps its name and its generated C#.
+`old-in-postcondition` is report-only: it lists each call to `old` in a `=>`
+postcondition that binds to no declaration, and edits nothing.
+
+A file that fails to lex or parse is never written. Files on the repository's
+legacy-dialect allowlist or in the exclusion file are skipped, and each skipped
+file is printed with its reason. `--dry-run` prints edit counts per rule and per
+file. `--stdin` reads one module and writes the rewritten module to standard
+output. The mode does not read pre-0.30 (`§`) source; regenerate it with
+`calor convert` or rewrite it by hand.

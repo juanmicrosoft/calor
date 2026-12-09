@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 35,
+  "note": "#1806: breaking-window rewriter rule contract, batch mode and text mode"
+}

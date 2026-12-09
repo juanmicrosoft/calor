@@ -211,6 +211,25 @@ If any gate regresses, CLI and LSP writes must fail closed. Parseable inputs tha
 already have semantic or generated-C# errors may use the documented conservative
 fallback: report unsupported, change no bytes, and return non-zero.
 
+## Breaking changes
+
+A change is breaking when it does one of these:
+
+- removes or changes an accepted spelling;
+- changes what a compiling program does at run time;
+- reserves a word;
+- adds a hard error that is on by default.
+
+A breaking change adds a rule, with before and after fixtures, to the batch-migration mode of
+[`calor fix --migrate`](cli/fix.md) (#1806). In the same change it runs that mode over this
+repository. A change that cannot be migrated mechanically adds a report-only rule, which lists
+each site and edits nothing.
+
+Once an edition is declared (#1805), a breaking change is also a new edition.
+
+A soundness fix admitted under the exemption of the compatibility promise, if one is adopted,
+follows the terms written there and adds at least a report-only rule.
+
 ## Milestone close-out
 
 After publishing the release that completes a milestone, and before closing its tracker milestone, post the completed checklist on the release pull request.
