@@ -678,6 +678,12 @@ public sealed class ConversionContext
     public ConversionStats Stats { get; } = new();
 
     /// <summary>
+    /// #1647: parameters and outputs whose original type is a delegate per the semantic model.
+    /// Effect-row synthesis gives any of them it left unrowed an explicit <c>! unknown</c>.
+    /// </summary>
+    internal HashSet<Ast.AstNode> SemanticCallbackPositions { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     /// Structured semantic-loss accounting (#770): every interop preservation,
     /// fallback, dropped construct, and stripped preprocessor branch, each with a
     /// file:line location. Empty means the output is fully native with no known loss.

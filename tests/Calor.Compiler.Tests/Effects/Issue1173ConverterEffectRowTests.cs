@@ -613,6 +613,41 @@ public class Issue1173ConverterEffectRowTests
         }
     }
 
+    // #1647: MediatR's RequestPostProcessorBehavior takes a RequestHandlerDelegate declared in
+    // another file. Synthesis only saw the module, wrote no row, and the project build then
+    // rejected the parameter with Calor0407.
+    [Fact]
+    public void CallbackParameterOfDelegateDeclaredInAnotherFile_GetsUnknownRow()
+    {
+        const string sibling = "namespace Lib; public delegate System.Threading.Tasks.Task<T> Next<T>();";
+        const string source = """
+            namespace Lib;
+            public class Behavior
+            {
+                public async System.Threading.Tasks.Task<int> Handle(Next<int> next) => await next();
+                public void Chain(params System.Action<int>[] rest) { }
+            }
+            """;
+        string ConvertWith(params Microsoft.CodeAnalysis.SyntaxTree[] siblings)
+        {
+            var conversion = new CSharpToCalorConverter(new ConversionOptions
+            {
+                AdditionalSemanticSyntaxTrees = siblings,
+                // As project migration does: the generated files are validated together.
+                ValidateRoundTripCSharp = false,
+            }).Convert(source, "Behavior.cs");
+            Assert.True(conversion.Success, string.Join("\n", conversion.Issues));
+            return conversion.CalorSource!;
+        }
+
+        var withSibling = ConvertWith(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(sibling,
+                new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview), "Next.cs"));
+        Assert.True(withSibling.Contains("Next<int>:next ! unknown", StringComparison.Ordinal), withSibling);
+        // Serilog's FallbackChain: the build binder treats a params array of delegates as a callback.
+        Assert.True(withSibling.Contains("[]:rest ! unknown", StringComparison.Ordinal), withSibling);
+        Assert.DoesNotContain("! unknown", ConvertWith().Split('\n').Single(line => line.Contains(":next")));
+    }
+
     private static ConversionResult Convert(string csharp)
     {
         var conversion = new CSharpToCalorConverter(new ConversionOptions

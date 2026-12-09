@@ -2771,7 +2771,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
             // Convert return type
             var returnType = MapDeclarationType(node.ReturnType);
-            var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+            var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
 
             var delegateNode = new DelegateDefinitionNode(
                 GetTextSpan(node),
@@ -3906,7 +3906,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var typeParameters = ConvertTypeParameters(node.TypeParameterList, node.ConstraintClauses);
         var parameters = ConvertParameters(node.ParameterList);
         var returnType = MapDeclarationType(node.ReturnType);
-        var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+        var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
         var csharpAttrs = ConvertAttributes(node.AttributeLists);
 
         return new MethodSignatureNode(
@@ -3969,7 +3969,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var returnType = isAsync
             ? MapAsyncReturnType(node, returnTypeStr)
             : MapDeclarationType(node.ReturnType);
-        var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+        var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
         var body = modifiers.HasFlag(MethodModifiers.Extern)
             ? Array.Empty<StatementNode>()  // extern methods have no body
             : ConvertMethodBody(node.Body, node.ExpressionBody);
@@ -4039,7 +4039,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var id = _context.GenerateId("m");
         var parameters = ConvertParameters(node.ParameterList);
         var returnType = MapDeclarationType(node.ReturnType);
-        var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+        var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
         var body = ConvertMethodBody(node.Body, node.ExpressionBody);
         var csharpAttrs = ConvertAttributes(node.AttributeLists);
 
@@ -4157,7 +4157,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var visibility = GetVisibility(node.Modifiers);
         var parameters = ConvertParameters(node.ParameterList);
         var returnType = MapDeclarationType(node.ReturnType);
-        var output = new OutputNode(GetTextSpan(node.ReturnType), returnType);
+        var output = MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType);
         var body = ConvertMethodBody(node.Body, node.ExpressionBody);
         var csharpAttrs = ConvertAttributes(node.AttributeLists);
 
@@ -16939,7 +16939,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     _context.RecordFeatureUsage("default-parameter");
                 }
                 var paramAttrs = ConvertAttributes(p.AttributeLists);
-                return new ParameterNode(
+                var parameter = new ParameterNode(
                     GetTextSpan(p),
                     p.Identifier.ValueText,
                     p.Type == null
@@ -16949,8 +16949,32 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     new AttributeCollection(),
                     paramAttrs,
                     defaultValue);
+                MarkSemanticCallback(parameter, p.Type, isParams: modifier.HasFlag(ParameterModifier.Params));
+                return parameter;
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// #1647: records a callback position whose type the original compilation resolves to a
+    /// delegate. Effect-row synthesis rows the delegate spellings it can see in the module, but a
+    /// delegate declared in another file (MediatR's <c>RequestHandlerDelegate</c>) is visible only
+    /// here, through the project's semantic model. A recorded position that synthesis leaves
+    /// without a row gets <c>! unknown</c>; otherwise the project build rejects it (Calor0407).
+    /// The build binder also treats a <c>params</c> array of delegates as a callback position
+    /// (Serilog's <c>FallbackChain</c>), which synthesis does not.
+    /// </summary>
+    private T MarkSemanticCallback<T>(T node, TypeSyntax? type, bool isParams = false) where T : AstNode
+    {
+        if (type == null || _semanticModel == null
+            || !ReferenceEquals(type.SyntaxTree, _semanticModel.SyntaxTree))
+            return node;
+        var symbol = _semanticModel.GetTypeInfo(type).Type;
+        if (isParams && symbol is IArrayTypeSymbol array)
+            symbol = array.ElementType;
+        if (symbol is INamedTypeSymbol { TypeKind: TypeKind.Delegate })
+            _context.SemanticCallbackPositions.Add(node);
+        return node;
     }
 
     /// <summary>
