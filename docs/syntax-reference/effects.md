@@ -708,6 +708,33 @@ Because unknown calls are counted as doing nothing, permissive mode gives up
 the effect guarantee. [Review packets](https://calor.dev/docs/cli/review-packet/) disclose that
 waiver on their first line.
 
+### Measuring how much code is unknown
+
+`CalorUnknownEffectReport` records how much of a project is outside effect
+checking because of `unknown`. Set it to a directory:
+
+```bash
+dotnet build -p:CalorUnknownEffectReport=obj/unknown-effects
+```
+
+The build writes `<file>.calr.unknown-effects.json` for each source file. Each
+record lists:
+
+- every callable the effect pass checked, with its span and two flags: it
+  declares `! unknown`, or its effects are assumed (`Calor0419`);
+- every call, constructor, member access or operator site for which the pass
+  looked up an effect contract or charged `unknown`;
+- each callee charged `unknown`: the declaring type and member, or the source
+  text when the receiver has no type.
+
+A charge is counted where the pass makes it, so the calls inside a callable
+that declares `! unknown` are counted although they report no `Calor0411`.
+This build always checks effects with the strict policy, whatever
+`CalorEnforceEffects` and `CalorPermissiveEffects` say, and recompiles every
+file. A file whose compile stops before the effect pass gets a record with
+`"measured": false`. Without the property nothing is recorded, and diagnostics
+and generated C# are the same either way.
+
 ---
 
 ## Next
