@@ -1,0 +1,9 @@
+{"argv": ["mcp", "--stdio"], "cwd": "<project>", "effectiveArgv": ["mcp", "--stdio", "--verbose"], "kind": "start", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 0, \"method\": \"initialize\", \"params\": {\"protocolVersion\": \"2025-03-26\", \"capabilities\": {}, \"clientInfo\": {\"name\": \"sample-client\", \"version\": \"1.0.0\"}}}", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "log", "line": "[MCP] Handling initialize", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/list\"}", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "log", "line": "[MCP] Handling tools/list (12 tools)", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"tools/call\", \"params\": {\"name\": \"calor_help\", \"arguments\": {\"action\": \"syntax\", \"query\": \"overview\"}}}", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "log", "line": "[MCP] Tool calor_help completed in 12ms (isError: False)", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "stdin-eof", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"code": 0, "kind": "exit", "pid": 4242, "time": "2026-12-09T12:00:00Z"}

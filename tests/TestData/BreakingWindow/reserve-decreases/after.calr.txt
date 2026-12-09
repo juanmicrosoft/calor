@@ -1,0 +1,30 @@
+module ReserveDecreases
+  /// Every bare `decreases` below is an identifier in 0.30 source.
+  enum @decreases
+    @decreases
+    Other
+
+  class Holder<@decreases>
+    field @decreases:_v private
+
+  class Ops
+    field int:@decreases private
+
+    // decreases in a comment stays as written
+    func decreasesBy (int:@decreases) → int
+      !
+      return @decreases + this.@decreases
+
+  func Run public (int:@decreases | (# >= 0)) → int
+    ! cw,alloc,mut
+    => (result >= @decreases)
+
+    var int:total = @decreases
+    let Func<int,int>:twice = (int:@decreases) => (@decreases * 2)
+    for i from 1 to @decreases step 1
+      set total total + twice(i)
+    System.Console.WriteLine("decreases=${@decreases}")
+    let int:z = match total
+      case var decreases2 when (decreases2 > 1) → decreases2
+      case _ → 0
+    return total + new Ops().decreasesBy(@decreases) + z

@@ -1,0 +1,30 @@
+{"argv": ["mcp", "--stdio"], "cwd": "<project>", "effectiveArgv": ["mcp", "--stdio", "--verbose"], "kind": "start", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", \"params\": {\"protocolVersion\": \"2024-11-05\", \"capabilities\": {}, \"clientInfo\": {\"name\": \"calor-1820-dry-pass\", \"version\": \"1\"}}}", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"method\": \"notifications/initialized\"}", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"resources/list\"}", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 3, \"method\": \"resources/read\", \"params\": {\"uri\": \"calor://primer\"}}", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 4, \"method\": \"tools/call\", \"params\": {\"name\": \"calor_help\", \"arguments\": {\"action\": \"syntax\", \"query\": \"overview\"}}}", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "stdin-eof", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] MCP server starting...", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 179 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Received request: initialize", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Handling initialize", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 1466 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 57 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Received request: notifications/initialized", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 55 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Received request: resources/list", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Handling resources/list (9 resources)", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 1728 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 92 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Received request: resources/read", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Handling resources/read: calor://primer", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 7438 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 141 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Received request: tools/call", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Handling tools/call: calor_help", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP] Tool calor_help completed in 3ms (isError: False)", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 2481 bytes", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] End of input stream, shutting down", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"kind": "log", "line": "[MCP Server] MCP server stopped", "pid": 48690, "time": "2026-12-09T15:27:52Z"}
+{"code": 0, "kind": "exit", "pid": 48690, "time": "2026-12-09T15:27:52Z"}

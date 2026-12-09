@@ -16,6 +16,8 @@
 #   CALOR_PACKAGE_FEED             consume an already packed SDK instead of packing
 #   CALOR_CONSUMER_TFM             target framework for both projects (default net10.0)
 set -euo pipefail
+# shellcheck source=zip-util.sh
+source "$(dirname "${BASH_SOURCE[0]}")/zip-util.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -77,7 +79,7 @@ if [ -n "${CALOR_SDK_EXPECTED_RID:-}" ]; then
       ;;
   esac
 
-  if ! unzip -Z1 "$NUPKG" | grep -qxF "$NATIVE_ENTRY"; then
+  if ! zip_list "$NUPKG" | grep -qxF "$NATIVE_ENTRY"; then
     echo "ERROR: package is missing current runner native: $NATIVE_ENTRY" >&2
     exit 1
   fi

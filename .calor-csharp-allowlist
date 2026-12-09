@@ -142,5 +142,4 @@ src/Calor.Compiler/Effects/CrossModuleTypeRegistry.cs
 # #1803, and recompile through Program.Compile to check generated C#. Calor
 # application source cannot inspect its own tokens or AST. Approve only this
 # exact path on protected main before the #1806 implementation PR.
-# pending
 src/Calor.Compiler/Migration/BreakingWindowRewriter.cs

@@ -7,6 +7,8 @@
 #               (used by release publishing; a local dev pack only carries the
 #               RIDs present in src/Calor.Compiler/runtimes).
 set -euo pipefail
+# shellcheck source=zip-util.sh
+source "$(dirname "${BASH_SOURCE[0]}")/zip-util.sh"
 
 NUPKG="${1:?usage: inspect-sdk-nupkg.sh <nupkg> [--all-rids]}"
 ALL_RIDS="${2:-}"
@@ -16,7 +18,7 @@ if [ ! -f "$NUPKG" ]; then
   exit 1
 fi
 
-LISTING="$(unzip -Z1 "$NUPKG")"
+LISTING="$(zip_list "$NUPKG")"
 
 require() {
   local entry="$1"
@@ -43,11 +45,11 @@ require "tasks/net10.0/Calor.Tasks.deps.json"
 
 # Self-contained topology: task dependencies are bundled, never left for the
 # consumer's NuGet graph to resolve in an isolated MSBuild load context.
-NUSPEC="$(unzip -Z1 "$NUPKG" | grep -E '^Calor\.Sdk(\.[^/]+)?\.nuspec$' | head -1 || true)"
+NUSPEC="$(zip_list "$NUPKG" | grep -E '^Calor\.Sdk(\.[^/]+)?\.nuspec$' | head -1 || true)"
 if [ -z "$NUSPEC" ]; then
   echo "ERROR: Calor.Sdk package contains no nuspec" >&2
   MISSING=1
-elif unzip -p "$NUPKG" "$NUSPEC" | grep -q '<dependency '; then
+elif zip_cat "$NUPKG" "$NUSPEC" | grep -q '<dependency '; then
   echo "ERROR: self-contained Calor.Sdk package must not declare external package dependencies" >&2
   MISSING=1
 fi
