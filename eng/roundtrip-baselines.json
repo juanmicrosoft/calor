@@ -14,19 +14,19 @@
       "FluentValidation": {
         "round_trip_passed": 865,
         "round_trip_total": 866,
-        "native_fraction": 0.4172661870503597,
+        "native_fraction": 0.60431654676259,
         "coverage_fraction": 0.7338129496402878
       },
       "MediatR": {
         "round_trip_passed": 155,
         "round_trip_total": 157,
-        "native_fraction": 0.3125,
+        "native_fraction": 0.625,
         "coverage_fraction": 0.71875
       },
       "Serilog": {
         "round_trip_passed": 811,
         "round_trip_total": 811,
-        "native_fraction": 0.32142857142857145,
+        "native_fraction": 0.5892857142857143,
         "coverage_fraction": 0.6517857142857143
       },
       "Synthetic": {
