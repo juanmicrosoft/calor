@@ -29,6 +29,11 @@ public static class TestCommand
     /// </summary>
     public const int NoTestsExitCode = 3;
 
+    internal const string CreateTestsHint =
+        "Create tests/<Name>Tests.cs (xUnit). " +
+        "A C# test reaches a Calor function through its container class: root functions are emitted in GlobalModule, " +
+        "or, under namespace N, in N.<last segment of N>Module (for example MathUtil.MathUtilModule.Add).";
+
     public static Command Create()
     {
         var pathArgument = new Argument<string>("path")
@@ -239,7 +244,7 @@ public static class TestCommand
             {
                 output.ExitCode = NoTestsExitCode;
                 output.Stages.Add(new("test", "no_tests", NoTestsExitCode));
-                output.Failures.Add(new("test", "No tests found: expected tests/*.cs in the target directory."));
+                output.Failures.Add(new("test", "No tests found: expected tests/*.cs in the target directory. " + CreateTestsHint));
             }
             else
             {
@@ -379,7 +384,7 @@ public static class TestCommand
 
                 Console.Error.WriteLine(
                     "No tests found: no tests/ directory with .cs files next to the sources. " +
-                    "The generated C# builds successfully.");
+                    "The generated C# builds successfully. " + CreateTestsHint);
                 return NoTestsExitCode;
             }
 

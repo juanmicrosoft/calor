@@ -229,7 +229,8 @@ public static class HookCommand
                                 $"Calor has formal semantics v{SemanticsVersion.VersionString}. Key rules:\n" +
                                 "- Overflow traps, evaluation is left-to-right\n" +
                                 "- Native source uses the installed compiler's semantics; pin the compiler version\n\n" +
-                                "Use @calor for syntax, @calor-semantics for behavior rules.";
+                                $"{TestFilesSentence}\n\n" +
+                                "For syntax, use the calor_help tool of the calor MCP server, or the Calor section of GEMINI.md.";
             response = new GeminiDenyResponse
             {
                 Decision = "deny",
@@ -296,6 +297,12 @@ public static class HookCommand
                 return (0, null, null);
             }
 
+            // Allow C# test files: any .cs path with a directory segment spelled exactly "tests"
+            if (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && IsUnderTestsDirectory(path))
+            {
+                return (0, null, null);
+            }
+
             // Block new .cs files
             if (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
             {
@@ -309,7 +316,8 @@ public static class HookCommand
                                   "  - Evaluation is strictly left-to-right\n" +
                                   $"  - This compiler implements semantics v{SemanticsVersion.VersionString}\n" +
                                   $"  - Pin the compiler version and declare semver \"{SemanticsVersion.VersionString}\" in the module\n\n" +
-                                  "Use /calor skill for syntax, /calor-semantics for behavior rules.";
+                                  $"{TestFilesSentence}\n\n" +
+                                  "For syntax, use the calor_help tool of the calor MCP server, or the Calor section of your agent file (CLAUDE.md, AGENTS.md or GEMINI.md).";
 
                 return (1, blockReason, suggestedPath);
             }
@@ -322,6 +330,28 @@ public static class HookCommand
             // If we can't parse the JSON, allow the operation
             return (0, null, null);
         }
+    }
+
+    internal const string TestFilesSentence =
+        "C# test files are allowed under tests/ (for example tests/MathTests.cs).";
+
+    /// <summary>
+    /// True when a directory segment of <paramref name="path"/> (never the file name) is exactly
+    /// <c>tests</c>. The match is ordinal: <c>tests</c> is the only spelling <c>calor check</c>
+    /// discovers on a case-sensitive file system.
+    /// </summary>
+    private static bool IsUnderTestsDirectory(string path)
+    {
+        var segments = path.Split('/', '\\');
+        for (var i = 0; i < segments.Length - 1; i++)
+        {
+            if (string.Equals(segments[i], "tests", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Command CreateValidateEditCommand()

@@ -171,7 +171,7 @@ See [`calor mcp`](/calor/cli/mcp/) for full tool documentation.
 
 #### Calor-First Enforcement
 
-The `.claude/settings.json` file configures a `PreToolUse` hook that **blocks Claude from creating `.cs` files** (MCP servers are in the separate `.mcp.json` file). When Claude tries to write a C# file, it will see:
+The `.claude/settings.json` file configures a `PreToolUse` hook that **blocks Claude from creating or editing `.cs` files outside `tests/`** (MCP servers are in the separate `.mcp.json` file). When Claude tries to write a C# file, it will see:
 
 ```
 BLOCKED: Cannot create C# file 'MyClass.cs'
@@ -179,7 +179,9 @@ BLOCKED: Cannot create C# file 'MyClass.cs'
 This is an Calor-first project. Create an .calr file instead:
   MyClass.calr
 
-Use /calor skill for Calor syntax help.
+C# test files are allowed under tests/ (for example tests/MathTests.cs).
+
+For syntax, use the calor_help tool of the calor MCP server, or the Calor section of your agent file (CLAUDE.md, AGENTS.md or GEMINI.md).
 ```
 
 Claude will then automatically retry with an `.calr` file. This enforcement ensures all new code is written in Calor.
@@ -188,6 +190,7 @@ Claude will then automatically retry with an `.calr` file. This enforcement ensu
 - `.calr` files (always allowed)
 - `.g.cs` generated files (build output)
 - Files in `obj/` directory (build artifacts)
+- C# test files: `.cs` paths with a directory segment spelled exactly `tests` (for example `tests/MathTests.cs`)
 
 After initialization, use these Claude Code commands:
 
@@ -259,7 +262,7 @@ Creates the following files:
 
 #### Calor-First Enforcement
 
-Like Claude Code, **Gemini CLI supports hooks** (since its v0.26 release). The `.gemini/settings.json` file configures a `BeforeTool` hook that **blocks Gemini from creating `.cs` files**.
+Like Claude Code, **Gemini CLI supports hooks** (since its v0.26 release). The `.gemini/settings.json` file configures a `BeforeTool` hook that **blocks Gemini from creating or editing `.cs` files outside `tests/`**. C# test files under `tests/` are allowed.
 
 When Gemini tries to write a C# file, the hook returns a JSON response that blocks the operation and provides guidance:
 
@@ -267,7 +270,7 @@ When Gemini tries to write a C# file, the hook returns a JSON response that bloc
 {
   "decision": "deny",
   "reason": "BLOCKED: Cannot create C# file 'MyClass.cs'",
-  "systemMessage": "This is an Calor-first project. Create an .calr file instead: MyClass.calr\n\nUse @calor skill for Calor syntax help."
+  "systemMessage": "This is an Calor-first project. Create an .calr file instead: MyClass.calr\n\n...\n\nC# test files are allowed under tests/ (for example tests/MathTests.cs).\n\nFor syntax, use the calor_help tool of the calor MCP server, or the Calor section of GEMINI.md."
 }
 ```
 

@@ -352,6 +352,9 @@ public class RunTestCommandTests : IDisposable
 
         Assert.True(exitCode == 3, $"expected exit 3 (no tests found), got {exitCode}. stderr: {stdErr}\nstdout: {stdOut}");
         Assert.Contains("No tests found", stdErr);
+        Assert.Contains("tests/<Name>Tests.cs", stdErr);
+        Assert.Contains("GlobalModule", stdErr);
+        Assert.Contains("<last segment of N>Module", stdErr);
     }
 
     [Fact]
