@@ -424,6 +424,14 @@ public static class DiagnosticCode
     /// </summary>
     public const string ModuleInvariantUnchecked = "Calor0303";
 
+    /// <summary>
+    /// Warning (0.32 window, #1784): inside a <c>=&gt;</c> postcondition, a bare call to
+    /// <c>old</c> that binds to no function, method, parameter or local. From #1890,
+    /// <c>old(e)</c> there means the value of <c>e</c> on entry. The warning becomes an
+    /// error in the 0.32 cut-over (#1803).
+    /// </summary>
+    public const string UnboundOldInPostcondition = "Calor0304";
+
     // Quantifier diagnostics (Calor0320-0329)
     /// <summary>
     /// Error: Quantifier has no bound variables.
