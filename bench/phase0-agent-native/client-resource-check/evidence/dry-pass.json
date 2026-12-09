@@ -1,0 +1,50 @@
+{
+  "calorCommit": "900cd5c089a780c93aa1948ca8448b863d1edefc",
+  "calorTreeDirty": true,
+  "calorVersion": "0.31.0",
+  "client": "none (requests piped through the wrapper)",
+  "date": "2026-12-09",
+  "initCommand": "calor init --ai github --project src/Src.csproj",
+  "issue": 1820,
+  "journal": "dry-pass.journal.jsonl",
+  "observations": {
+    "calorHelpCalled": true,
+    "calorHelpCompleted": true,
+    "clientName": "calor-1820-dry-pass",
+    "clientVersion": "1",
+    "initialize": true,
+    "mcpStarts": 1,
+    "methods": [
+      "initialize",
+      "notifications/initialized",
+      "resources/list",
+      "resources/read",
+      "tools/call"
+    ],
+    "primerRead": true,
+    "protocolVersion": "2024-11-05",
+    "resourcesList": true,
+    "resourcesRead": [
+      "calor://primer"
+    ],
+    "toolsList": false,
+    "userActionPrimerRead": null,
+    "wrapperStarts": 1
+  },
+  "operatingSystem": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "outcome": "reads",
+  "primerFirstLine": "<!-- Generated from src/Calor.Compiler/Resources/Teaching/reference.json by calor self-check docs --fix. Do not edit. -->",
+  "requests": [
+    "initialize",
+    "notifications/initialized",
+    "resources/list",
+    "resources/read",
+    "tools/call"
+  ],
+  "schema": 1,
+  "serverCommand": [
+    "calor",
+    "mcp",
+    "--stdio"
+  ]
+}
