@@ -374,6 +374,8 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
    fix one here first and have #1813 adopt it.
 3. **Whether to file it.** As a new issue off the exit chain of 0.32, feeding #1813 and
    #1816, or kept as an unfiled dev instrument.
+   Answered by the maintainer on 2026-12-09: file an issue when the pull request that
+   carries steps 1 to 5 merges.
 4. **M3.** Whether to spend time finding an external corpus now or after M1 reports.
 
 ## 15. Build order
