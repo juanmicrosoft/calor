@@ -269,11 +269,10 @@ public sealed class RoundTripPipeline
         provenance.RepositoryDiffSha256 = repositoryRoot is null ? null : await GitHash(repositoryRoot);
         provenance.CorpusRevision = await Git("rev-parse HEAD", config.OriginalProjectPath);
         provenance.CorpusDiffSha256 = await GitHash(config.OriginalProjectPath);
-        var info = await ProcessRunner.RunAsync(config.DotnetPath, "--info",
-            AppContext.BaseDirectory, TimeSpan.FromSeconds(30), cancellationToken: cancellationToken);
-        provenance.DotnetInfo = info.Stdout + info.Stderr;
-        if (info.ExitCode != 0)
-            evidence.Failures.Add($"dotnet --info failed with exit {info.ExitCode}.");
+        await CaptureDotnetInfoAsync(
+            () => ProcessRunner.RunAsync(config.DotnetPath, "--info",
+                AppContext.BaseDirectory, TimeSpan.FromSeconds(30), cancellationToken: cancellationToken),
+            evidence);
         evidence.Limitations.Add("Program.Compile diagnostics expose Binder provenance only when BindingContext "
             + "is present. Other producer passes are unavailable, not inferred from shared codes.");
         evidence.Limitations.Add("Semantic resolution is unassessed; evaluated project context or absence of "
@@ -298,6 +297,31 @@ public sealed class RoundTripPipeline
         {
             var diff = await Git("diff --no-ext-diff --binary HEAD -- .", directory);
             return diff is null ? null : ReportGenerator.Hash(diff);
+        }
+    }
+
+    internal const int DotnetInfoAttempts = 3;
+
+    // `dotnet --info` is provenance only. Scheduled runs saw it end with exit 143 (SIGTERM from
+    // outside the harness) on 2 of 8 nights (#1964); a single transient exit must not block a
+    // report whose measured results are complete, so retry and record each failed attempt.
+    internal static async Task CaptureDotnetInfoAsync(
+        Func<Task<(int ExitCode, string Stdout, string Stderr)>> run, RunEvidence evidence)
+    {
+        for (var attempt = 1; attempt <= DotnetInfoAttempts; attempt++)
+        {
+            var info = await run();
+            evidence.Provenance.DotnetInfo = info.Stdout + info.Stderr;
+            if (info.ExitCode == 0)
+                return;
+            if (attempt < DotnetInfoAttempts)
+            {
+                evidence.Limitations.Add($"dotnet --info attempt {attempt} of {DotnetInfoAttempts} exited "
+                    + $"{info.ExitCode} and was retried: {info.Stderr.Trim()}");
+                continue;
+            }
+            evidence.Failures.Add($"dotnet --info failed with exit {info.ExitCode} on all "
+                + $"{DotnetInfoAttempts} attempts.");
         }
     }
 
