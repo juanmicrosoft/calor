@@ -584,6 +584,145 @@
         "outsideSite": []
       }
     },
+    "missing-case/Delay": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0501:warning",
+          "Calor0502:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0501:warning",
+          "Calor0502:warning",
+          "Calor0902:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "missing-case/DelayWithoutDefault": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0501:warning",
+          "Calor0502:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0501:warning",
+          "Calor0502:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "missing-case/Fee": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "missing-case/Gate": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "missing-case/GateWithoutClosed": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "missing-case/Label": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "missing-case/LabelWithoutGreen": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "missing-case/Sign": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "missing-case/SignWithoutZero": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
     "null-dereference/RequiredNullableValue": {
       "calor-default": {
         "outcome": "no-static-signal",
@@ -712,6 +851,151 @@
         "outsideSite": []
       }
     },
+    "off-by-one/CountInclusive": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/CountInclusiveShort": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/LastElement": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/LastPastEnd": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/SumAll": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/SumMissingLast": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/SumOfGaps": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [
+          "Calor0923:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/SumOneBased": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "off-by-one/SumPastEnd": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0921:warning",
+          "Calor0927:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
     "path-traversal/SafeConstantPath": {
       "calor-default": {
         "outcome": "no-static-signal",
@@ -801,6 +1085,152 @@
           "Calor0983:warning"
         ],
         "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/FindLine": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/FindLineLeavingEarly": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/FirstLine": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/FirstLineNeverClosed": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/ParseNumber": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/ParseNumberUnprotected": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/ReadWhole": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/WholeText": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "resource-leak/WholeTextNeverClosed": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "Calor0200:warning"
+        ],
         "outsideSite": []
       }
     },

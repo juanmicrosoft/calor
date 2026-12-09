@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/Delay",
+  "class": "missing-case",
+  "role": "control",
+  "origin": "authored",
+  "description": "Gives the seconds to wait at a signal, with a default for the members not named",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "Delay"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/Delay/twin.cs",
+      "function": "Delay"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["Red"], "expected": 30},
+      {"arguments": ["Amber"], "expected": 5},
+      {"arguments": ["Green"], "expected": 1}
+    ]
+  }
+}

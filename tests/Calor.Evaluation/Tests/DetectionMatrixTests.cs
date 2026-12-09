@@ -29,6 +29,8 @@ public class DetectionMatrixTests
 
     private static readonly IReadOnlyList<DetectionCase> Subjects = Cases.Where(c => c.Origin == "subject").ToArray();
     private static readonly IReadOnlyList<DetectionCase> Pairs = Cases.Where(c => c.Origin == DetectionCase.SeededPair).ToArray();
+    private static readonly IReadOnlyList<DetectionCase> Authored = Cases.Where(c => c.Origin == DetectionCase.Authored).ToArray();
+    private static readonly string[] AuthoredClasses = ["off-by-one", "missing-case", "resource-leak"];
 
     [Fact]
     public void SubjectCases_IndexEveryFunctionOfTheSevenSubjects()
@@ -36,7 +38,7 @@ public class DetectionMatrixTests
         Assert.Equal(50, Subjects.Count);
         Assert.Equal(24, Subjects.Count(c => c.Role == DetectionCase.Defect));
         Assert.Equal(26, Subjects.Count(c => c.Role == DetectionCase.Control));
-        Assert.Equal(Cases.Count, Subjects.Count + Pairs.Count);
+        Assert.Equal(Cases.Count, Subjects.Count + Pairs.Count + Authored.Count);
         Assert.All(Subjects, c => Assert.False(Classes[c.Class].SpecBearing, c.Id));
         Assert.All(Cases, c => Assert.NotEmpty(c.Witness));
         Assert.Equal(Classes.Keys.Order(), Cases.Select(c => c.Class).Distinct().Order());
@@ -44,6 +46,26 @@ public class DetectionMatrixTests
         // A control is mandatory for every class, and never fewer controls than defects (design, section 8 rule 5).
         Assert.All(Cases.GroupBy(c => c.Class), g =>
             Assert.True(g.Count(c => c.Role == DetectionCase.Control) >= g.Count(c => c.Role == DetectionCase.Defect), g.Key));
+    }
+
+    /// <summary>
+    /// The three classes the first report had no case for hold only cases written for the
+    /// matrix: four defects and five controls each, all functions of the class's one program
+    /// file. The file is named as an include, so no inventory of Calor sources reads it.
+    /// </summary>
+    [Fact]
+    public void AuthoredCases_FillTheThreeClassesTheFirstReportHadNoCaseFor()
+    {
+        Assert.Equal(27, Authored.Count);
+        Assert.Equal(AuthoredClasses.Order(), Authored.Select(c => c.Class).Distinct().Order());
+        Assert.All(Cases.Where(c => AuthoredClasses.Contains(c.Class)), c => Assert.Equal(DetectionCase.Authored, c.Origin));
+        Assert.All(AuthoredClasses, id =>
+        {
+            Assert.False(Classes[id].SpecBearing);
+            Assert.Equal((4, 5), (Authored.Count(c => c.Class == id && c.Role == DetectionCase.Defect),
+                Authored.Count(c => c.Class == id && c.Role == DetectionCase.Control)));
+        });
+        Assert.All(Authored, c => Assert.Equal($"{DetectionCases.RelativeRoot}/programs/{c.Class}.calr.inc", c.CalorPath));
     }
 
     /// <summary>
@@ -350,7 +372,7 @@ public class DetectionMatrixTests
     /// input through a type the analyzers treat as a web request, which no subject does.
     /// Two in-class rules have no row: S4158 (indexing a list that was just created empty did
     /// not raise it) and S2077, a "security hotspot" that SonarAnalyzer leaves off unless its
-    /// own configuration file activates it.
+    /// own configuration file activates it. CS0251 counts in two classes and has one row.
     /// </summary>
     [Theory]
     [MemberData(nameof(KnownPositives))]
@@ -388,6 +410,17 @@ public class DetectionMatrixTests
         { "index-out-of-bounds", "CS0251", "public static int F(int[] items) => items[-1];" },
         { "integer-overflow", "S3949", "public static int F()\n{\n    var big = int.MaxValue;\n    return big + 1;\n}" },
         { "integer-overflow", "S2183", "public static int F(int x) => x << 33;" },
+        { "off-by-one", "S3981", "public static bool F(int[] items) => items.Length >= 0;" },
+        { "off-by-one", "S2252", "public static int F()\n{\n    var sum = 0;\n    for (var i = 0; i < 0; i++) { sum += i; }\n    return sum;\n}" },
+        { "missing-case", "CS8509", "public static int F(bool flag) => flag switch { true => 1 };" },
+        // Every named member has an arm; a value outside the names has none.
+        { "missing-case", "CS8524", "public static int F(System.Base64FormattingOptions o) => o switch { System.Base64FormattingOptions.None => 0, System.Base64FormattingOptions.InsertLineBreaks => 1 };" },
+        { "missing-case", "CS8655", "public static int F(string? text) => text switch { { } value => value.Length };" },
+        { "missing-case", "CS8846", "public static int F(int n) => n switch { _ when n > 0 => 1 };" },
+        { "missing-case", "S131", "public static int F(int n)\n{\n    var r = 0;\n    switch (n)\n    {\n        case 1: r = 1; break;\n        case 2: r = 2; break;\n        case 3: r = 3; break;\n    }\n    return r;\n}" },
+        { "missing-case", "S126", "public static int F(int n)\n{\n    var r = 0;\n    if (n == 1) { r = 1; } else if (n == 2) { r = 2; }\n    return r;\n}" },
+        { "resource-leak", "CA2000", "public static string? F(string path)\n{\n    var reader = new System.IO.StreamReader(path);\n    return reader.ReadLine();\n}" },
+        { "resource-leak", "S2930", "public static string? F(string path)\n{\n    var reader = new System.IO.StreamReader(path);\n    return reader.ReadLine();\n}" },
         { "sql-injection", "CA2100", "public static void F(System.Data.Common.DbCommand command, string name) => command.CommandText = \"SELECT * FROM t WHERE n = '\" + name + \"'\";" },
         { "sql-injection", "CA3001", "public static void F(System.Web.HttpRequest request, System.Data.Common.DbCommand command) => command.CommandText = \"SELECT * FROM t WHERE n = '\" + request.QueryString[\"n\"] + \"'\";" },
         { "sql-injection", "SCS0002", "public static void F(System.Web.HttpRequest request, System.Data.Common.DbCommand command) => command.CommandText = \"SELECT * FROM t WHERE n = '\" + request.QueryString[\"n\"] + \"'\";" },
@@ -442,6 +475,44 @@ public class DetectionMatrixTests
         Assert.All(cells.Where(cell => cell.Condition == CSharpDetectionRunner.EquippedCondition), cell => Assert.Equal(CalorDetectionRunner.Unmatched, cell.Outcome));
         Assert.All(cells.Where(cell => cell.Role == DetectionCase.Control && CalorDetectionRunner.Conditions.Contains(cell.Condition)),
             cell => Assert.Equal(MatrixBuilder.Silent, cell.Outcome));
+    }
+
+    /// <summary>
+    /// The three classes written for the matrix, stated on their cases. All 27 are admitted.
+    /// Off by one: Calor's analysis warns on three of four defects and on three of five
+    /// controls, and C# says nothing. Missing case: Calor says nothing; the C# compiler warns on
+    /// the three match expressions and the equipped analyzers add the match statement. Resource
+    /// leak: Calor has no rule and says nothing; equipped C# reports three of four and misses
+    /// the reader left open when parsing throws. No C# condition flags a control.
+    /// </summary>
+    [Fact]
+    public async Task Matrix_ReadsTheThreeAuthoredClasses()
+    {
+        var cells = (await Matrix.Value).Cells.Where(cell => AuthoredClasses.Contains(cell.Class)).ToArray();
+        Assert.All(cells, cell => Assert.True(cell.Admitted, cell.CaseId));
+        string[] Signalled(string classId, string role, string condition) => cells
+            .Where(cell => cell.Class == classId && cell.Role == role && cell.Condition == condition && MatrixBuilder.IsSignal(cell.Outcome))
+            .Select(cell => $"{cell.CaseId[(classId.Length + 1)..]}: {cell.Outcome}").Order(StringComparer.Ordinal).ToArray();
+        const string defect = DetectionCase.Defect, control = DetectionCase.Control;
+        const string calor = CalorDetectionRunner.EquippedCondition, csharp = CSharpDetectionRunner.EquippedCondition;
+
+        Assert.All(cells.Where(cell => cell.Condition == CalorDetectionRunner.DefaultCondition), cell => Assert.Equal(MatrixBuilder.Silent, cell.Outcome));
+        Assert.All(cells.Where(cell => cell.Role == control && cell.Condition is CSharpDetectionRunner.DefaultCondition or CSharpDetectionRunner.EquippedCondition),
+            cell => Assert.Equal(MatrixBuilder.Silent, cell.Outcome));
+
+        Assert.Equal(new[] { "LastPastEnd: build-warning", "SumMissingLast: build-warning", "SumPastEnd: build-warning" }, Signalled("off-by-one", defect, calor));
+        Assert.Equal(new[] { "LastElement: build-warning", "SumOfGaps: build-warning", "SumOneBased: build-warning" }, Signalled("off-by-one", control, calor));
+        Assert.Empty(Signalled("off-by-one", defect, csharp));
+
+        Assert.Empty(Signalled("missing-case", defect, calor));
+        Assert.Equal(new[] { "GateWithoutClosed: build-warning", "LabelWithoutGreen: build-warning", "SignWithoutZero: build-warning" },
+            Signalled("missing-case", defect, CSharpDetectionRunner.DefaultCondition));
+        Assert.Equal(4, Signalled("missing-case", defect, csharp).Length);
+
+        Assert.Empty(Signalled("resource-leak", defect, calor));
+        Assert.Empty(Signalled("resource-leak", defect, CSharpDetectionRunner.DefaultCondition));
+        Assert.Equal(new[] { "FindLineLeavingEarly: build-error", "FirstLineNeverClosed: build-error", "WholeTextNeverClosed: build-error" },
+            Signalled("resource-leak", defect, csharp));
     }
 
     /// <summary>
@@ -501,9 +572,10 @@ public class DetectionMatrixTests
     }
 
     /// <summary>
-    /// Step 5's report on the real matrix. Two classes fail rule 5 and are kept out of the
-    /// totals. Over the rest, the C# equipped condition detects nothing that the Calor one
-    /// misses, and the three spec-bearing classes have no paired table yet.
+    /// The report on the real matrix. Two classes fail rule 5 and are kept out of the totals.
+    /// Over the other eight that both equipped conditions read, each detects defects the other
+    /// misses: 11 only Calor, 7 only C#, all 7 in missing case and resource leak. The three
+    /// spec-bearing classes have no paired table yet.
     /// </summary>
     [Fact]
     public async Task Report_OfTheMatrixNamesWhatIsReportable()
@@ -516,11 +588,13 @@ public class DetectionMatrixTests
         Assert.Equal(Classes.Values.Where(c => c.SpecBearing).Select(c => c.Id), reports.Where(report => report.Paired is null).Select(report => report.Class));
 
         var paired = reports.Where(report => report.Reportable && report.Paired is not null).ToArray();
-        Assert.Equal(new[] { "null-dereference", "index-out-of-bounds", "integer-overflow", "sql-injection", "path-traversal" }, paired.Select(report => report.Class));
-        Assert.Equal((16, 8, 8, 0, 0), (paired.Sum(r => r.Defects), paired.Sum(r => r.Paired!.Both), paired.Sum(r => r.Paired!.OnlyCalor),
+        Assert.Equal(
+            new[] { "null-dereference", "index-out-of-bounds", "integer-overflow", "off-by-one", "missing-case", "resource-leak", "sql-injection", "path-traversal" },
+            paired.Select(report => report.Class));
+        Assert.Equal((28, 8, 11, 7, 2), (paired.Sum(r => r.Defects), paired.Sum(r => r.Paired!.Both), paired.Sum(r => r.Paired!.OnlyCalor),
             paired.Sum(r => r.Paired!.OnlyCSharp), paired.Sum(r => r.Paired!.Neither)));
         Assert.Equal(
-            new[] { 0, 4, 4, 1, 3, 0, 0, 3, 3, 3 },
+            new[] { 0, 4, 4, 1, 4, 0, 1, 3, 0, 0, 3, 3, 3 },
             reports.Select(report => report.HeadroomSilent + report.HeadroomUnmatched));
     }
 

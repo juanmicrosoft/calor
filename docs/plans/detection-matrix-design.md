@@ -4,7 +4,8 @@ Draft of 2026-12-07. Not registered, not filed as an issue, and it authorises no
 It proposes an instrument. Steps 1 to 5 of section 15 are built and their records are
 sections 16 to 20; section 18 is the first that compares the two languages, section 19
 adds the nine seeded pairs, and section 20 is the first M1 report, set against the
-predictions of section 10. Counts in
+predictions of section 10. Section 21 adds cases for the three classes that report had
+none for, and restates its totals. Counts in
 sections 1 to 15 were read from the tree at `302c332df`. Statements about C# analyzers are marked where they were not checked.
 
 ## 1. The question
@@ -63,7 +64,7 @@ Each case carries:
 | `role` | `defect` or `control` |
 | `witness` | For a defect: an input, or a harness assertion, that shows the violation at run time. This is the ground truth. It belongs to neither toolchain. |
 | `sources` | For each language, a repository path and the name of one module-level function in it |
-| `origin` | `subject`, `seeded-pair`, `mutant` or `external` (section 6) |
+| `origin` | `subject`, `seeded-pair`, `authored` (section 21), `mutant` or `external` (section 6) |
 | `specBearing` | Whether the property must be written down for any tool to check it (section 5) |
 
 A case is admitted only when its witness behaves as declared on both languages' runnable
@@ -184,6 +185,11 @@ project's own choices.
 M1 yields 68 programs per language: the 50 subject functions, nine defective starters and
 nine reference controls. Only the 50 C# twins are new. It is `non-independent`: the project
 wrote every case, and wrote the subjects to exercise its own checkers.
+
+Added 2026-12-08, after the first M1 report (section 20): M1 also holds 27 cases written
+for the matrix, in the three classes of section 5 that had none. They are new Calor
+programs, so "no new Calor programs" above no longer holds. Their origin is `authored`,
+and section 21 is their record. M1 is now 95 programs per language.
 
 **M2 — paired mutants of reference solutions.** 25 pairs have a reference in both
 languages and held-out tests (`bench/phase0-agent-native/pairs/*/reference/{calor,csharp}`).
@@ -307,7 +313,8 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
   own files (section 19). A subject case points at its function in the active-syntax subject file, so no
   Calor source is copied. The C# twin is `twin.cs` in the case directory: a whole file with
   the subject's supporting types and one public static method. The witness is a list of
-  inputs in `case.json`. No hash seals.
+  inputs in `case.json`. No hash seals. An authored case (section 21) is laid out like a
+  subject case, and its Calor function is in `programs/<class>.calr.inc`.
 - Classes: `tests/TestData/DetectionMatrix/classes.json` holds each class's property, its
   witness oracle and the diagnostics that count as a detection. It is separate from
   `bench/phase0-agent-native/diagnostic-classes.json`, which the Stage 1 reporter reads and
@@ -321,7 +328,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
   report of section 9 as Markdown (section 20).
 - Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` and
   `csharp-expectations.json` for the static outcomes, `witness-expectations.json` for the
-  witness runs on the default builds and `matrix-expectations.json` for the 272 cells,
+  witness runs on the default builds and `matrix-expectations.json` for the 380 cells,
   compared by
   `DetectionMatrixTests` in the `Calor.Evaluation` test project. This replaces nothing; it
   sits beside the ratchet that `BenchmarkSubjectRegressionTests` holds for the same 50
@@ -376,6 +383,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 | 3. `csharp-default` and `csharp-equipped` conditions (**built**, section 18) | Analyzer versions pinned; the matrix artifact has no empty cell |
 | 4. The nine seeded pairs added (**built**, section 19) | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
 | 5. First M1 report (**built**, section 20) | Section 10's predictions are compared with the result, row by row, in the pull request body |
+| 5a. Cases for off by one, missing case and resource leak (**built**, section 21) | Each class has at least as many admitted controls as defects, and the report's totals are restated |
 | 6. M2 operator catalogue | Catalogue merged before any mutant is compiled under any condition |
 
 ## 16. Step 1 record (2026-12-07)
@@ -1059,5 +1067,181 @@ Decisions this step leaves for the maintainer, continuing section 19's list:
 14. **Cases for the three empty classes.** Off by one, missing case and resource leak have
     no M1 case, and two of them are the classes where C# is expected to lead. Add subject
     cases for them before any M1 number is cited (recommended), or leave them to M2.
+    Taken up on 2026-12-08 at the maintainer's request; section 21 is the record.
 15. **Rule 5 in the report.** Marked and kept out of totals (done here), or left out of
     the report altogether as the rule's wording says.
+
+## 21. Cases for the three empty classes (2026-12-08)
+
+Section 20 ended with decision 14: off by one, missing case and resource leak had no case,
+and two of them are classes where C# was expected to lead. This section adds 27 cases, 4
+defects and 5 controls per class. Every number stays `non-independent` (rule 7) and out of
+the public surface (rule 8).
+
+**The note rules 6 and 7 ask for.** The three classes were fixed in section 5 before any
+run. Their cases were not: they were written on 2026-12-08 by the same agent session that
+had just read the first M1 report and section 10's predictions. Their `origin` is
+`authored`, a new value, so no table can mix them with the benchmark subjects. A reader
+should weigh them as cases whose author knew which result each side expected.
+
+**What was done to limit that.**
+
+- Shapes come from the public weakness descriptions, not from either side's checkers:
+  CWE-193 (off by one), CWE-478 (missing default case) and CWE-772 (resource not released).
+- Everything was fixed before any case ran under any condition: the three Calor programs,
+  the 27 twins, the witness inputs, and each class's property, oracle and counted codes in
+  `classes.json`. The C# codes were taken from the rule titles of the pinned analyzers.
+- The Calor programs were compiled once before that, with `calor` and its defaults, only
+  to get syntax and effect rows right. That compile forced two changes. The file-reading
+  functions gained `alloc` in their effect row. One pair first read a `FileStream`, whose
+  members have no effect contract (Calor0411), and was rewritten to read through
+  `File.OpenText`. The same compile showed Calor0501 and Calor0502 warnings on two match
+  statements; nothing was changed for them.
+- After the first matrix run nothing was edited: no program, twin, witness or class entry.
+  All 27 cases were admitted on that run, with the same observation on every input in both
+  languages.
+
+**Where they live.** `tests/TestData/DetectionMatrix/programs/<class>.calr.inc`, one file
+per class, each case one module-level function compiled alone as a subject's is. The
+`.calr.inc` extension follows `bench/phase0-agent-native/buildability/1255/`. A tracked
+`.calr` file is read by the formatter, effect-row and legacy-dialect inventories of the
+compiler tests, and these fixtures are not part of what those measure. The subjects under
+`benchmarks/` are untouched.
+
+**The cases.**
+
+| Class | Defects | Controls |
+|---|---|---|
+| Off by one | `SumPastEnd` (loop runs through the index equal to the length), `SumMissingLast` (loop stops before the last element), `LastPastEnd` (reads `items[items.Length]`), `CountInclusiveShort` (`high - low` for an inclusive count) | `SumAll`, `LastElement`, `CountInclusive`, `SumOfGaps` (stopping one before the last index is correct), `SumOneBased` (running through the length is correct, the index is `position - 1`) |
+| Missing case | `LabelWithoutGreen` (match expression over an enumeration, one member has no arm), `DelayWithoutDefault` (match statement, one member has no arm and there is no default), `SignWithoutZero` (relational arms with a gap at zero), `GateWithoutClosed` (match over `bool` with no arm for `false`) | `Label`, `Delay`, `Sign`, `Gate` (the same four, complete), `Fee` (an if chain that ends in `else`) |
+| Resource leak | `FirstLineNeverClosed`, `FindLineLeavingEarly` (a return inside the loop skips the close), `ParseNumberUnprotected` (parsing throws and the close is skipped), `WholeTextNeverClosed` (reader from `File.OpenText`) | `FirstLine`, `FindLine`, `WholeText` (the same in a `using` block), `ParseNumber` (close in `finally`), `ReadWhole` (`File.ReadAllText`) |
+
+`GateWithoutClosed` is the one shape chosen with a checker in view: section 5 says
+Calor0500 covers `bool`, so one `bool` case was included to exercise it.
+
+**Left out, on purpose.** Four controls a reviewer could fairly call defects: a match with
+an arm for every named member and no default (the compiler warns with CS8524, and a cast
+integer does fall through); `items[items.Length - 1]` with no check for an empty array; a
+reader closed with `Dispose()` and no `finally`; and a function that returns the open
+reader to its caller. Each would have been a false alarm or a miss by construction.
+
+**Two new oracles.**
+
+- `expected-result`: each input carries the value a correct function returns. A call that
+  throws, or returns anything else, is a violation.
+- `open-file`: after the call has returned or thrown, the runner tries to open the input
+  file for exclusive use. That fails while any handle still has it. A leaked handle is
+  closed by its finalizer after a garbage collection, so the call and the look run inside
+  a no-collection region, one input at a time. Seen to work on macOS; .NET uses `flock`
+  on Linux as well, and the first Linux run of this section is CI's.
+
+**What counts.**
+
+| Class | Calor | C# |
+|---|---|---|
+| Off by one | Calor0927, and Calor0921 | CS0251, S4158, S3981 (array length comparisons), S2252 (loop condition true at least once) |
+| Missing case | Calor0500 | CS8509, CS8524, CS8655, CS8846, S131 (switch without default), S126 (if chain without else) |
+| Resource leak | none: Calor has no rule | CA2000, S2930 |
+
+Off by one counts the index-out-of-bounds codes on both sides: a tool that reports the
+overrun has reported the defect. No pinned C# rule is about a loop bound that is off by
+one. Each new C# rule except S4158 has a known-positive row in the tests.
+
+**Result.** All 27 admitted. Defects detected, then controls flagged.
+
+| Class | `calor-default` | `calor-equipped` | `csharp-default` | `csharp-equipped` |
+|---|---|---|---|---|
+| Off by one | 0 of 4; 0 of 5 | 3 of 4 (warning); 3 of 5 | 0 of 4; 0 of 5 | 0 of 4; 0 of 5 |
+| Missing case | 0 of 4; 0 of 5 | 0 of 4; 0 of 5 | 3 of 4 (warning); 0 of 5 | 4 of 4 (error); 0 of 5 |
+| Resource leak | 0 of 4; 0 of 5 | 0 of 4; 0 of 5 | 0 of 4; 0 of 5 | 3 of 4 (error); 0 of 5 |
+
+**Section 10, the three rows that were "not tested".**
+
+| Class | Predicted | Observed | Reading |
+|---|---|---|---|
+| Off by one | Calor detects more at build, with more false alarms | Calor 3 of 4, C# 0 of 4. Calor flags 3 of 5 controls, C# none. | Holds, both parts, and the false-alarm part is the larger one. |
+| Missing case | C# ahead | C# 4 of 4 equipped and 3 of 4 with the compiler's defaults. Calor 0 of 4 under both conditions. No control flagged. | Holds. Calor's rule did not report even the `bool` case. |
+| Resource leak | C# ahead; Calor detects none | C# 3 of 4 equipped, 0 with defaults. Calor 0 of 4. No control flagged. | Holds. |
+
+**Reading the off-by-one row.** Calor0927, the off-by-one rule itself, fired once, on
+`SumPastEnd`. The other signals are Calor0921. It fired on six of the seven functions that
+index an array, every one except `SumAll`: three defects and three controls. `SumMissingLast` reads only valid indices, so the warning there is about an
+overrun that cannot happen; it counts as a detection by the matrix's rule, and is not one
+in substance. `SumOfGaps` has the same loop bound and is a control. Counting Calor0927
+alone, the row would read 1 of 4 detected and 0 of 5 flagged. Neither side reports
+`CountInclusiveShort`, which has no index at all.
+
+**Reading the missing-case row.** The C# compiler reports the three match expressions
+(CS8509) with no analyzer added; S131 adds the match statement. Calor0500 reported none.
+`PatternChecker` visits match statements only, so a match expression under `return` is
+never checked, and `Program.cs` constructs it without a type environment, so the type of
+a matched parameter or local is unknown and the exhaustiveness check returns early. As
+compiled today the rule can fire only when the matched expression is a literal. Calor0501
+and Calor0502 do fire, wrongly, on every arm after the first of both enumeration match
+statements, defect and control alike; they are not in the class and count for nothing.
+
+**Reading the resource-leak row.** CA2000 reports the three leaks on normal paths, and
+S2930 one of them. Neither reports `ParseNumberUnprotected`, where the reader is disposed
+on the normal path and leaked only when `int.Parse` throws. CA2000 is off by default, so
+plain C# reports none.
+
+**The paired table, restated.** `calor-equipped` against `csharp-equipped`, the same
+admitted defects; † fails rule 5.
+
+| Class | Defects | Both detect | Only Calor | Only C# | Neither | Headroom |
+|---|---|---|---|---|---|---|
+| Null dereference | 2 | 2 | 0 | 0 | 0 | 0 of 2 |
+| Division by zero † | 4 | 0 | 4 | 0 | 0 | 4 of 4 |
+| Index out of bounds | 4 | 0 | 4 | 0 | 0 | 4 of 4 |
+| Integer overflow | 4 | 3 | 1 | 0 | 0 | 1 of 4 |
+| Off by one | 4 | 0 | 3 | 0 | 1 | 4 of 4 |
+| Missing case | 4 | 0 | 0 | 4 | 0 | 0 of 4 |
+| Resource leak | 4 | 0 | 0 | 3 | 1 | 1 of 4 |
+| SQL injection | 3 | 0 | 3 | 0 | 0 | 3 of 3 |
+| Command injection † | 3 | 3 | 0 | 0 | 0 | 0 of 3 |
+| Path traversal | 3 | 3 | 0 | 0 | 0 | 0 of 3 |
+| Total, without † (the three spec-bearing classes are still not drawn) | 28 | 8 | 11 | 7 | 2 | |
+
+Controls flagged over the same eight classes: `calor-equipped` 8 of 33, `csharp-equipped`
+1 of 33. The whole matrix is now 95 cases and 380 cells; 90 cases are admitted, 44 defects
+and 46 controls, and the five excluded are the five of section 17.
+
+**What this changes in section 20.**
+
+1. Its first finding no longer holds. `csharp-equipped` detects 7 defects that
+   `calor-equipped` misses, all in missing case and resource leak. Calor detects 11 that
+   C# misses. Each side is blind in whole classes.
+2. The false-alarm gap widened: 8 of 33 against 1 of 33. All eight are `--analyze`
+   warnings, and three are the off-by-one controls.
+3. With defaults, plain C# now has five build-time detections (two null, three missing
+   case) and Calor six (the effect errors); Calor's guards and checked arithmetic still
+   stop six more at run.
+4. Section 20's "a class where C# leads" is no longer missing. Its other two limits stand:
+   nothing on the C# side of the seeded pairs until #1813, and no rate. There are 44
+   defects in 13 classes, two to four per class, all written by this project.
+
+**Headroom, for section 12.** Off by one has headroom on paper, 4 of 4, but Calor's signal
+there flags three of five correct programs, so an agent run on it would mostly measure
+how an agent treats a warning that is often wrong. Resource leak has 1 of 4 and Calor
+detects none of the four. Missing case has none. Section 20's shortlist is unchanged:
+index out of bounds first.
+
+**Found on the way, about the compiler.** Not fixed here.
+
+- Calor0500 cannot fire on a match over a parameter or a local (above).
+- Calor0501 and Calor0502 report the arms after the first enumeration arm of a match
+  statement as unreachable or duplicate.
+- Calor0921 reports `items[items.Length - 1]` behind a check that the array is not empty,
+  and `items[position - 1]` in a loop from 1 to the length.
+
+**Checks.** `DetectionMatrixTests`, 63 tests. This section adds 12: the index of the 27
+authored cases, the outcomes of the three classes under the four conditions, and 10
+known-positive rows for the new C# rules. The report test now holds the restated totals.
+
+Decisions this section leaves for the maintainer, continuing the list:
+
+16. **Calor0921 in the off-by-one class.** Counted (done here: 3 of 4 detected, 3 of 5
+    flagged), or Calor0927 alone (1 of 4, 0 of 5).
+17. **Where the authored programs live.** `.calr.inc` fixtures of the matrix (done here),
+    or promoted to benchmark subjects under `benchmarks/` with their active-syntax copies,
+    which brings them into the compiler's inventories and ledgers.

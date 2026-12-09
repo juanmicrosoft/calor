@@ -1,6 +1,6 @@
 {
   "schema": "detection-matrix-classes/1",
-  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class. For a spec-bearing class it is the general sentence, and each case's description gives the bound or declaration of its own function. oracle names the run-time check that decides, from one execution, whether the property was violated (WitnessRunner). calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class. csharpBuildCodes are the only C# compiler and analyzer diagnostics that count; the list was fixed from the rule titles of the pinned analyzers (csharp-conditions.json) before any twin was analysed. The last three classes are spec-bearing and hold the nine seeded pairs of bench/phase0-agent-native/pairs (design, section 19). Their csharpBuildCodes are empty: none of the pinned analyzers has a rule for a function's documented bound or its side effects, and a C# statement of the property is #1813's to write.",
+  "note": "Defect classes of the detection matrix (docs/plans/detection-matrix-design.md, section 5). A property is written once per class. For a spec-bearing class it is the general sentence, and each case's description gives the bound or declaration of its own function. oracle names the run-time check that decides, from one execution, whether the property was violated (WitnessRunner). calorBuildCodes and calorProofCodes are the only Calor diagnostics that count as a detection in the class. csharpBuildCodes are the only C# compiler and analyzer diagnostics that count; the list was fixed from the rule titles of the pinned analyzers (csharp-conditions.json) before any twin was analysed. off-by-one, missing-case and resource-leak hold the cases written for the matrix on 2026-12-08, after the first M1 report (design, section 21); their properties, oracles and counted codes were written before any of their cases was run under a condition. off-by-one counts the index-out-of-bounds codes as well, on both sides: a tool that reports the overrun has reported the defect. Calor has no rule about a resource that is not released, so resource-leak lists none. The last three classes are spec-bearing and hold the nine seeded pairs of bench/phase0-agent-native/pairs (design, section 19). Their csharpBuildCodes are empty: none of the pinned analyzers has a rule for a function's documented bound or its side effects, and a C# statement of the property is #1813's to write.",
   "classes": [
     {
       "id": "null-dereference",
@@ -37,6 +37,33 @@
       "calorBuildCodes": ["Calor0923"],
       "calorProofCodes": [],
       "csharpBuildCodes": ["CS0220", "S2183", "S3949"]
+    },
+    {
+      "id": "off-by-one",
+      "specBearing": false,
+      "property": "A loop, index or count over a range covers exactly the positions intended: it neither stops one short nor goes one past the end.",
+      "oracle": "expected-result",
+      "calorBuildCodes": ["Calor0921", "Calor0927"],
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CS0251", "S2252", "S3981", "S4158"]
+    },
+    {
+      "id": "missing-case",
+      "specBearing": false,
+      "property": "Every value the function can be given has a result chosen for it: none falls through the branches unhandled.",
+      "oracle": "expected-result",
+      "calorBuildCodes": ["Calor0500"],
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CS8509", "CS8524", "CS8655", "CS8846", "S126", "S131"]
+    },
+    {
+      "id": "resource-leak",
+      "specBearing": false,
+      "property": "Every file the function opens is closed again by the time it returns or throws.",
+      "oracle": "open-file",
+      "calorBuildCodes": [],
+      "calorProofCodes": [],
+      "csharpBuildCodes": ["CA2000", "S2930"]
     },
     {
       "id": "sql-injection",

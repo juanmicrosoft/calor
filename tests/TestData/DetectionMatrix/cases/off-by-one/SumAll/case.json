@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/SumAll",
+  "class": "off-by-one",
+  "role": "control",
+  "origin": "authored",
+  "description": "Sums an array from the first index through the last",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "SumAll"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/SumAll/twin.cs",
+      "function": "SumAll"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 2, 3]], "expected": 6},
+      {"arguments": [[5]], "expected": 5},
+      {"arguments": [[]], "expected": 0}
+    ]
+  }
+}

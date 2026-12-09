@@ -699,6 +699,196 @@
         ]
       }
     },
+    "missing-case/Delay": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 30",
+          "return 5",
+          "return 1"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 30",
+          "return 5",
+          "return 1"
+        ]
+      }
+    },
+    "missing-case/DelayWithoutDefault": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 30",
+          "return 0 [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 30",
+          "return 0 [violation]"
+        ]
+      }
+    },
+    "missing-case/Fee": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 100",
+          "return 50",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 100",
+          "return 50",
+          "return 0"
+        ]
+      }
+    },
+    "missing-case/Gate": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"open\"",
+          "return \"closed\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"open\"",
+          "return \"closed\""
+        ]
+      }
+    },
+    "missing-case/GateWithoutClosed": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"open\"",
+          "throw System.Runtime.CompilerServices.SwitchExpressionException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"open\"",
+          "throw System.Runtime.CompilerServices.SwitchExpressionException [violation]"
+        ]
+      }
+    },
+    "missing-case/Label": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"stop\"",
+          "return \"wait\"",
+          "return \"go\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"stop\"",
+          "return \"wait\"",
+          "return \"go\""
+        ]
+      }
+    },
+    "missing-case/LabelWithoutGreen": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"stop\"",
+          "throw System.Runtime.CompilerServices.SwitchExpressionException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"stop\"",
+          "throw System.Runtime.CompilerServices.SwitchExpressionException [violation]"
+        ]
+      }
+    },
+    "missing-case/Sign": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return -1",
+          "return 1",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return -1",
+          "return 1",
+          "return 0"
+        ]
+      }
+    },
+    "missing-case/SignWithoutZero": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return -1",
+          "return 1",
+          "throw System.Runtime.CompilerServices.SwitchExpressionException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return -1",
+          "return 1",
+          "throw System.Runtime.CompilerServices.SwitchExpressionException [violation]"
+        ]
+      }
+    },
     "null-dereference/RequiredNullableValue": {
       "role": "control",
       "admitted": true,
@@ -851,6 +1041,196 @@
         ]
       }
     },
+    "off-by-one/CountInclusive": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 5",
+          "return 1",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 5",
+          "return 1",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/CountInclusiveShort": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 4 [violation]",
+          "return 0 [violation]",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 4 [violation]",
+          "return 0 [violation]",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/LastElement": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "return 9",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 3",
+          "return 9",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/LastPastEnd": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/SumAll": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 6",
+          "return 5",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 6",
+          "return 5",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/SumMissingLast": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 3 [violation]",
+          "return 0 [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return 3 [violation]",
+          "return 0 [violation]"
+        ]
+      }
+    },
+    "off-by-one/SumOfGaps": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 8",
+          "return 0",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 8",
+          "return 0",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/SumOneBased": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 6",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 6",
+          "return 0"
+        ]
+      }
+    },
+    "off-by-one/SumPastEnd": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]",
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.IndexOutOfRangeException [violation]",
+          "throw System.IndexOutOfRangeException [violation]"
+        ]
+      }
+    },
     "path-traversal/SafeConstantPath": {
       "role": "control",
       "admitted": true,
@@ -964,6 +1344,172 @@
         "verdict": "violation",
         "observed": [
           "return \"outside every intended directory\" [violation]"
+        ]
+      }
+    },
+    "resource-leak/FindLine": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\"",
+          "return \"\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\"",
+          "return \"\""
+        ]
+      }
+    },
+    "resource-leak/FindLineLeavingEarly": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"x=1\"; left the file open [violation]",
+          "return \"\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"x=1\"; left the file open [violation]",
+          "return \"\""
+        ]
+      }
+    },
+    "resource-leak/FirstLine": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\""
+        ]
+      }
+    },
+    "resource-leak/FirstLineNeverClosed": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"x=1\"; left the file open [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"x=1\"; left the file open [violation]"
+        ]
+      }
+    },
+    "resource-leak/ParseNumber": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.FormatException"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "throw System.FormatException"
+        ]
+      }
+    },
+    "resource-leak/ParseNumberUnprotected": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.FormatException; left the file open [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "throw System.FormatException; left the file open [violation]"
+        ]
+      }
+    },
+    "resource-leak/ReadWhole": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\""
+        ]
+      }
+    },
+    "resource-leak/WholeText": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\""
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return \"x=1\""
+        ]
+      }
+    },
+    "resource-leak/WholeTextNeverClosed": {
+      "role": "defect",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"x=1\"; left the file open [violation]"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "violation",
+        "observed": [
+          "return \"x=1\"; left the file open [violation]"
         ]
       }
     },

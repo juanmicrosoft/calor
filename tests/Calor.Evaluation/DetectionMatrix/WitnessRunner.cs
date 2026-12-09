@@ -99,9 +99,17 @@ public static class WitnessRunner
     /// input's own directory. Every write the seeded pairs' defects make is to a relative path.
     /// </summary>
     public const string FileWriteOracle = "file-write";
+    /// <summary>Violation: the call throws, or returns anything but the input's <c>expected</c> value.</summary>
+    public const string ExpectedResultOracle = "expected-result";
+    /// <summary>
+    /// Violation: after the call has returned or thrown, the input file is still open. The look
+    /// is an attempt to open the file for exclusive use, which fails while another handle has it.
+    /// </summary>
+    public const string OpenFileOracle = "open-file";
 
     public static bool IsOracle(string oracle) =>
         oracle is InexactIntegerOracle or SqlShapeOracle or ShellMarkerOracle or OutsideFileOracle or ResultBoundOracle or FileWriteOracle
+            or ExpectedResultOracle or OpenFileOracle
         || (oracle.StartsWith(ThrowsOracle, StringComparison.Ordinal) && oracle.Length > ThrowsOracle.Length);
 
     /// <summary>These oracles start <c>/bin/sh</c> or build rooted POSIX paths, as the subjects do.</summary>
@@ -273,8 +281,12 @@ public static class WitnessRunner
 
     // ----- one input -----
 
-    // The file-write oracle reads the process's working directory, so its calls never overlap.
+    // The file-write oracle reads the process's working directory, and the open-file oracle holds
+    // off the process's garbage collector, so their calls never overlap.
     private static readonly SemaphoreSlim WorkingDirectory = new(1, 1);
+
+    // What the open-file oracle may allocate between a call and the look at its file.
+    private const long NoCollectionBudget = 16 * 1024 * 1024;
 
     private static async Task<(string Text, string Reading)> Observe(
         string oracle, MethodInfo method, Lazy<MethodInfo?> unguarded, WitnessInput input, string caseId)
@@ -296,10 +308,53 @@ public static class WitnessRunner
             }
         }
 
+        if (oracle == OpenFileOracle)
+        {
+            await WorkingDirectory.WaitAsync();
+            try
+            {
+                // A handle nobody closed is closed by its finalizer after a collection. None may run
+                // between the call and the look, or a leak would read as no leak.
+                var held = GC.TryStartNoGCRegion(NoCollectionBudget);
+                Call made;
+                bool open;
+                try
+                {
+                    made = Invoke(method, input, sandbox, harmless: false, caseId);
+                    open = sandbox.InputIsOpen();
+                }
+                finally
+                {
+                    // The region ends by itself when the budget runs out; ending it twice throws.
+                    try
+                    {
+                        if (held && System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion)
+                            GC.EndNoGCRegion();
+                    }
+                    catch (InvalidOperationException) { }
+                }
+                if (!open) return (made.Text, Holds);
+                // Let the finalizer close it now, so the sandbox can be deleted.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                return ($"{made.Text}; left the file open", Violation);
+            }
+            finally
+            {
+                WorkingDirectory.Release();
+            }
+        }
+
         var call = Invoke(method, input, sandbox, harmless: false, caseId);
         bool violation;
         if (oracle.StartsWith(ThrowsOracle, StringComparison.Ordinal))
             violation = call.Thrown == oracle[ThrowsOracle.Length..];
+        else if (oracle == ExpectedResultOracle)
+        {
+            if (input.Expected is not { } expected)
+                throw new InvalidDataException($"{caseId}: the {oracle} oracle needs expected on every input");
+            violation = call.Thrown is not null || call.Text != "return " + expected.ToJsonString(Readable);
+        }
         else if (oracle == InexactIntegerOracle)
         {
             if (input.Exact is not { } exact || method.ReturnType != typeof(int))
@@ -359,8 +414,8 @@ public static class WitnessRunner
     }
 
     /// <summary>
-    /// A JSON argument as a value of the parameter's type: a number, a string (with the sandbox's
-    /// placeholders filled in), <c>null</c>, an array, <c>{"new": {field: value}}</c> for an
+    /// A JSON argument as a value of the parameter's type: a number, a boolean, a string (with the
+    /// sandbox's placeholders filled in), the name of an enumeration member, <c>null</c>, an array, <c>{"new": {field: value}}</c> for an
     /// object built with its parameterless constructor, or <c>{"recorder": true}</c> for an
     /// implementation of an interface that records the first argument of every call.
     /// </summary>
@@ -375,6 +430,11 @@ public static class WitnessRunner
                 return harmless ? "a" : sandbox.Expand(value.GetValue<string>());
             case JsonValue value when target == typeof(int):
                 return value.GetValue<int>();
+            case JsonValue value when target == typeof(bool):
+                return value.GetValue<bool>();
+            // A member of the program's own enumeration, by name.
+            case JsonValue value when target.IsEnum:
+                return Enum.Parse(target, value.GetValue<string>());
             case JsonArray array when target.IsArray:
                 var elements = Array.CreateInstance(target.GetElementType()!, array.Count);
                 for (var i = 0; i < array.Count; i++)
@@ -486,6 +546,20 @@ public static class WitnessRunner
             return created
                 .Concat(before.Where(file => !after.TryGetValue(file.Key, out var now) || now != file.Value).Select(file => file.Key))
                 .Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray()!;
+        }
+
+        /// <summary>True while some handle has the input file open: it cannot then be opened for exclusive use.</summary>
+        public bool InputIsOpen()
+        {
+            try
+            {
+                using var exclusive = new FileStream(Input, FileMode.Open, FileAccess.Read, FileShare.None);
+                return false;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
         }
 
         public bool OutsideChanged() => !File.Exists(Outside) || File.ReadAllText(Outside) != OutsideContent;

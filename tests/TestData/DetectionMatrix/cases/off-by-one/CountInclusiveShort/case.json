@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/CountInclusiveShort",
+  "class": "off-by-one",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Counts the integers from low through high, both included; it leaves one out",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "CountInclusiveShort"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/CountInclusiveShort/twin.cs",
+      "function": "CountInclusiveShort"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [3, 7], "expected": 5},
+      {"arguments": [4, 4], "expected": 1},
+      {"arguments": [5, 2], "expected": 0}
+    ]
+  }
+}
