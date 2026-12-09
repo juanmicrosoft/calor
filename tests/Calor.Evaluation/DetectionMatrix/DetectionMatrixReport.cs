@@ -102,6 +102,7 @@ public static class DetectionMatrixReport
         var reportable = reports.Where(report => report.Reportable).ToArray();
         var withheld = reports.Where(report => !report.Reportable).ToArray();
         string Name(ClassReport report) => report.Reportable ? report.Class : report.Class + " †";
+        var total = withheld.Length > 0 ? "Total, without †" : "Total";
 
         text.AppendLine($"Admitted cases: {reports.Sum(r => r.Defects)} defects and {reports.Sum(r => r.Controls)} controls in {reports.Count} classes; " +
                         $"{reports.Sum(r => r.Excluded)} cases excluded. Counts are over admitted cases.");
@@ -126,7 +127,7 @@ public static class DetectionMatrixReport
         foreach (var report in reports)
             text.AppendLine($"| {Name(report)} | {report.Controls} | " +
                             string.Join(" | ", MatrixBuilder.Conditions.Select(c => Alarms(report.Conditions[c]))) + " |");
-        text.AppendLine($"| Total, without † | {reportable.Sum(r => r.Controls)} | " +
+        text.AppendLine($"| {total} | {reportable.Sum(r => r.Controls)} | " +
                         string.Join(" | ", MatrixBuilder.Conditions.Select(c =>
                             $"{reportable.Sum(r => r.Conditions[c].ControlsFlagged)} of {reportable.Sum(r => r.Conditions[c].ControlsRead)}")) + " |");
         text.AppendLine();
@@ -140,7 +141,7 @@ public static class DetectionMatrixReport
                 ? $"| {Name(report)} | {report.Defects} | {pairs.Both} | {pairs.OnlyCalor} | {pairs.OnlyCSharp} | {pairs.Neither} |"
                 : $"| {Name(report)} | {report.Defects} | not drawn: C# is {Unmatched(report.Conditions[CSharpDetectionRunner.EquippedCondition])} | | | |");
         var paired = reportable.Where(r => r.Paired is not null).ToArray();
-        text.AppendLine($"| Total, without † and without the classes not drawn | {paired.Sum(r => r.Defects)} | {paired.Sum(r => r.Paired!.Both)} | " +
+        text.AppendLine($"| {total}{(withheld.Length > 0 ? " and" : ",")} without the classes not drawn | {paired.Sum(r => r.Defects)} | {paired.Sum(r => r.Paired!.Both)} | " +
                         $"{paired.Sum(r => r.Paired!.OnlyCalor)} | {paired.Sum(r => r.Paired!.OnlyCSharp)} | {paired.Sum(r => r.Paired!.Neither)} |");
         text.AppendLine();
 

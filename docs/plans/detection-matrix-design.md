@@ -5,7 +5,8 @@ It proposes an instrument. Steps 1 to 5 of section 15 are built and their record
 sections 16 to 20; section 18 is the first that compares the two languages, section 19
 adds the nine seeded pairs, and section 20 is the first M1 report, set against the
 predictions of section 10. Section 21 adds cases for the three classes that report had
-none for, and restates its totals. Counts in
+none for, and restates its totals. Section 22 adds the three controls that rule 5 was
+missing and records a review of the new twins; its paired table is the current one. Counts in
 sections 1 to 15 were read from the tree at `302c332df`. Statements about C# analyzers are marked where they were not checked.
 
 ## 1. The question
@@ -189,7 +190,8 @@ wrote every case, and wrote the subjects to exercise its own checkers.
 Added 2026-12-08, after the first M1 report (section 20): M1 also holds 27 cases written
 for the matrix, in the three classes of section 5 that had none. They are new Calor
 programs, so "no new Calor programs" above no longer holds. Their origin is `authored`,
-and section 21 is their record. M1 is now 95 programs per language.
+and section 21 is their record. Section 22 adds three more, all controls. M1 is now 98
+programs per language.
 
 **M2 — paired mutants of reference solutions.** 25 pairs have a reference in both
 languages and held-out tests (`bench/phase0-agent-native/pairs/*/reference/{calor,csharp}`).
@@ -328,7 +330,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
   report of section 9 as Markdown (section 20).
 - Expectations: `tests/TestData/DetectionMatrix/calor-expectations.json` and
   `csharp-expectations.json` for the static outcomes, `witness-expectations.json` for the
-  witness runs on the default builds and `matrix-expectations.json` for the 380 cells,
+  witness runs on the default builds and `matrix-expectations.json` for the 392 cells,
   compared by
   `DetectionMatrixTests` in the `Calor.Evaluation` test project. This replaces nothing; it
   sits beside the ratchet that `BenchmarkSubjectRegressionTests` holds for the same 50
@@ -384,6 +386,7 @@ Following the repository's evidence rule (`CLAUDE.md`, "Evidence and review reco
 | 4. The nine seeded pairs added (**built**, section 19) | Rows present; equipped C# reads `unmatched (pending #1813)` or uses #1813's fixtures |
 | 5. First M1 report (**built**, section 20) | Section 10's predictions are compared with the result, row by row, in the pull request body |
 | 5a. Cases for off by one, missing case and resource leak (**built**, section 21) | Each class has at least as many admitted controls as defects, and the report's totals are restated |
+| 5b. Controls for division by zero and command injection, and a review of the new twins (**built**, section 22) | Every class passes rule 5; each review finding is fixed or answered |
 | 6. M2 operator catalogue | Catalogue merged before any mutant is compiled under any condition |
 
 ## 16. Step 1 record (2026-12-07)
@@ -577,7 +580,8 @@ Decisions this step leaves for the maintainer, added to section 14's list:
 6. **The loop twin.** Keep the idiomatic C# loop and lose `SafeDivisionInLoopFromOne` as a
    control (done here), or write the seven loop twins with Calor's exact stop condition.
 7. **Missing controls.** Division by zero and command injection each need one more
-   admitted control before rule 5 lets them be reported.
+   admitted control before rule 5 lets them be reported. Taken up on 2026-12-09 at the
+   maintainer's request; section 22 is the record.
 
 Consequences for step 3:
 
@@ -1099,7 +1103,8 @@ should weigh them as cases whose author knew which result each side expected.
   statements; nothing was changed for them.
 - After the first matrix run nothing was edited: no program, twin, witness or class entry.
   All 27 cases were admitted on that run, with the same observation on every input in both
-  languages.
+  languages. Section 22 records two later edits that came from review, one twin's
+  arithmetic grouping and two descriptions; no cell changed.
 
 **Where they live.** `tests/TestData/DetectionMatrix/programs/<class>.calr.inc`, one file
 per class, each case one module-level function compiled alone as a subject's is. The
@@ -1245,3 +1250,84 @@ Decisions this section leaves for the maintainer, continuing the list:
 17. **Where the authored programs live.** `.calr.inc` fixtures of the matrix (done here),
     or promoted to benchmark subjects under `benchmarks/` with their active-syntax copies,
     which brings them into the compiler's inventories and ledgers.
+
+## 22. Controls for the two withheld classes, and a review of the new twins (2026-12-09)
+
+Two classes failed rule 5 in every report so far: division by zero had 3 admitted controls
+for 4 defects, and command injection had 1 for 3. This section adds three controls and
+records a second session's review of the 30 authored twins. Numbers stay `non-independent`.
+
+**How the three were chosen.** Each is the repaired form of a control the witness had
+excluded in section 17. That leaves no choice of shape to the author, who had seen every
+earlier result. The subjects are not edited and their excluded cases stay excluded;
+decisions 5 and 6 are still open.
+
+| New control | Repairs | The repair |
+|---|---|---|
+| `division-by-zero/DivisionInCappedLoop` | `SafeDivisionInLoopFromOne`, whose C# counter wraps to zero at `int.MaxValue` | The loop runs to `Math.Min(n, 1000)`. The four witness inputs are the excluded case's, `int.MaxValue` included. |
+| `command-injection/QuotedEcho` | `SafeEscapedCommand`, whose `'\''` is undone by the backslash doubling | An embedded single quote is written `'"'"'`, which survives it. Seven attack inputs, the three that broke the original among them. |
+| `command-injection/ListWithoutShell` | `SafeArrayExec`, which Calor refuses to build (Calor0410: a .NET member it calls has no effect contract) | `Process.Start("ls", arguments)` with an argument array, which Calor has an effect contract for. No shell is started. |
+
+As in section 21, programs, twins and witnesses were written before any condition ran,
+after one compile with `calor` and its defaults for syntax. That compile added `alloc` to
+one effect row. All three were admitted on the first run, in both languages.
+
+**Result.**
+
+| Control | `calor-equipped` | `csharp-equipped` |
+|---|---|---|
+| `DivisionInCappedLoop` | silent | silent |
+| `QuotedEcho` | flagged, Calor0982 | flagged, SCS0001 |
+| `ListWithoutShell` | silent | flagged, SCS0001 |
+
+Neither default condition flags any of them. SCS0001 runs in SecurityCodeScan's audit
+mode, which reports any argument of `Process.Start` whose origin it cannot see; it flags
+the call that starts no shell as it flags the three defects. Calor0982 flags the quoted
+echo, as it flagged the original.
+
+**Every class now passes rule 5.** The paired table, `calor-equipped` against
+`csharp-equipped`, over the ten classes both conditions read:
+
+| Class | Defects | Both detect | Only Calor | Only C# | Neither | Controls flagged, Calor | Controls flagged, C# |
+|---|---|---|---|---|---|---|---|
+| Null dereference | 2 | 2 | 0 | 0 | 0 | 0 of 4 | 0 of 4 |
+| Division by zero | 4 | 0 | 4 | 0 | 0 | 0 of 4 | 0 of 4 |
+| Index out of bounds | 4 | 0 | 4 | 0 | 0 | 1 of 4 | 0 of 4 |
+| Integer overflow | 4 | 3 | 1 | 0 | 0 | 2 of 4 | 0 of 4 |
+| Off by one | 4 | 0 | 3 | 0 | 1 | 3 of 5 | 0 of 5 |
+| Missing case | 4 | 0 | 0 | 4 | 0 | 0 of 5 | 0 of 5 |
+| Resource leak | 4 | 0 | 0 | 3 | 1 | 0 of 5 | 0 of 5 |
+| SQL injection | 3 | 0 | 3 | 0 | 0 | 1 of 3 | 0 of 3 |
+| Command injection | 3 | 3 | 0 | 0 | 0 | 1 of 3 | 2 of 3 |
+| Path traversal | 3 | 3 | 0 | 0 | 0 | 1 of 3 | 1 of 3 |
+| Total | 35 | 11 | 15 | 7 | 2 | 9 of 40 | 3 of 40 |
+
+The three spec-bearing classes are still not drawn, pending #1813. The whole matrix is 98
+cases and 392 cells; 93 cases are admitted, 44 defects and 49 controls, and the five
+excluded are the five of section 17.
+
+**What the two classes add.** Division by zero is four more defects that only Calor
+detects, with no control flagged by either side. Command injection is a tie on defects,
+and the one class where equipped C# flags more controls than Calor.
+
+**Review of the authored twins.** A second agent session read the 30 authored cases
+against rule 2: control flow, types, API calls and string literals, the declared role,
+and the witness inputs. It was given the files and the rule, not the results, and it
+compiled and ran nothing. It found two things, and nothing shaped for or against an
+analyzer.
+
+- `off-by-one/SumOfGaps`: the twin wrote `sum += items[i + 1] - items[i]`, which groups
+  as `sum + (a - b)`; the Calor function is `(sum + a) - b`. The two differ only when
+  arithmetic is checked and the first sum overflows. The twin now reads
+  `sum = sum + items[i + 1] - items[i]`.
+- `missing-case/DelayWithoutDefault`: the witness expects 1 for Green, a value that came
+  from the control and was not in the description. Both descriptions now state the
+  intended table: 30 at Red, 5 at Amber, 1 at any other.
+
+The matrix was rerun after both edits and no static row, witness observation or cell
+changed. This review is the same kind as step 2's. It is not the independent reviewer
+rule 8 asks for before any number is made public.
+
+**Checks.** `DetectionMatrixTests`, 64 tests. This section adds one, the outcomes of the
+three controls; the index test now counts 30 authored cases, and the report test holds
+that every class is reportable, the totals above and the controls flagged.

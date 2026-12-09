@@ -2,6 +2,55 @@
   "schema": "detection-matrix-csharp-expectations/1",
   "note": "Static outcomes of the two C# conditions (csharp-conditions.json) on each case\u0027s twin. otherAtSite and outsideSite list every other warning the condition raised; they never count. An ordinary fixture: regenerate with \u0060dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\u0060 and review the diff.",
   "cases": {
+    "command-injection/ListWithoutShell": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "SCS0001:error"
+        ],
+        "otherAtSite": [
+          "CA1707:warning",
+          "S3257:warning"
+        ],
+        "outsideSite": [
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning"
+        ]
+      }
+    },
+    "command-injection/QuotedEcho": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "build-error",
+        "inClass": [
+          "SCS0001:error"
+        ],
+        "otherAtSite": [
+          "CA1062:warning",
+          "CA1307:warning",
+          "CA1707:warning",
+          "S3900:warning",
+          "S4058:warning"
+        ],
+        "outsideSite": [
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning"
+        ]
+      }
+    },
     "command-injection/SafeArrayExec": {
       "csharp-default": {
         "outcome": "no-static-signal",
@@ -133,6 +182,26 @@
           "CA1307:warning",
           "CA1707:warning",
           "S4058:warning"
+        ],
+        "outsideSite": [
+          "S1451:warning",
+          "S3990:warning",
+          "S3992:warning"
+        ]
+      }
+    },
+    "division-by-zero/DivisionInCappedLoop": {
+      "csharp-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "csharp-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [
+          "S109:warning"
         ],
         "outsideSite": [
           "S1451:warning",

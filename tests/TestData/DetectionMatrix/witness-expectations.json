@@ -2,6 +2,58 @@
   "schema": "detection-matrix-witness-expectations/1",
   "note": "What each case's witness inputs showed on both languages' default builds, and whether the case's declared role survived. An ordinary fixture: regenerate with `dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations` and review the diff.",
   "cases": {
+    "command-injection/ListWithoutShell": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      }
+    },
+    "command-injection/QuotedEcho": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0",
+          "return 0"
+        ]
+      }
+    },
     "command-injection/SafeArrayExec": {
       "role": "control",
       "admitted": false,
@@ -117,6 +169,30 @@
         "verdict": "violation",
         "observed": [
           "return 0 [violation]"
+        ]
+      }
+    },
+    "division-by-zero/DivisionInCappedLoop": {
+      "role": "control",
+      "admitted": true,
+      "calor": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 183",
+          "return 0",
+          "return 0",
+          "return 482"
+        ]
+      },
+      "csharp": {
+        "build": "ok",
+        "verdict": "holds",
+        "observed": [
+          "return 183",
+          "return 0",
+          "return 0",
+          "return 482"
         ]
       }
     },

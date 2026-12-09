@@ -10,7 +10,7 @@ public static class Functions
         int sum = 0;
         for (int i = 0; i <= items.Length - 2; i++)
         {
-            sum += items[i + 1] - items[i];
+            sum = sum + items[i + 1] - items[i];
         }
         return sum;
     }

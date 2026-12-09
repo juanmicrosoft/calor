@@ -4,7 +4,7 @@
   "class": "missing-case",
   "role": "control",
   "origin": "authored",
-  "description": "Gives the seconds to wait at a signal, with a default for the members not named",
+  "description": "Gives the seconds to wait at a signal: 30 at Red, 5 at Amber and 1 at any other, through a default arm",
   "sources": {
     "calor": {
       "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",

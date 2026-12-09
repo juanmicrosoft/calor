@@ -31,6 +31,8 @@ public class DetectionMatrixTests
     private static readonly IReadOnlyList<DetectionCase> Pairs = Cases.Where(c => c.Origin == DetectionCase.SeededPair).ToArray();
     private static readonly IReadOnlyList<DetectionCase> Authored = Cases.Where(c => c.Origin == DetectionCase.Authored).ToArray();
     private static readonly string[] AuthoredClasses = ["off-by-one", "missing-case", "resource-leak"];
+    private static readonly string[] AddedControls =
+        ["command-injection/ListWithoutShell", "command-injection/QuotedEcho", "division-by-zero/DivisionInCappedLoop"];
 
     [Fact]
     public void SubjectCases_IndexEveryFunctionOfTheSevenSubjects()
@@ -52,12 +54,14 @@ public class DetectionMatrixTests
     /// The three classes the first report had no case for hold only cases written for the
     /// matrix: four defects and five controls each, all functions of the class's one program
     /// file. The file is named as an include, so no inventory of Calor sources reads it.
+    /// Three more authored cases are controls for the two classes rule 5 withheld.
     /// </summary>
     [Fact]
     public void AuthoredCases_FillTheThreeClassesTheFirstReportHadNoCaseFor()
     {
-        Assert.Equal(27, Authored.Count);
-        Assert.Equal(AuthoredClasses.Order(), Authored.Select(c => c.Class).Distinct().Order());
+        Assert.Equal(30, Authored.Count);
+        Assert.Equal(AddedControls, Authored.Where(c => !AuthoredClasses.Contains(c.Class)).Select(c => c.Id));
+        Assert.All(Authored.Where(c => AddedControls.Contains(c.Id)), c => Assert.Equal(DetectionCase.Control, c.Role));
         Assert.All(Cases.Where(c => AuthoredClasses.Contains(c.Class)), c => Assert.Equal(DetectionCase.Authored, c.Origin));
         Assert.All(AuthoredClasses, id =>
         {
@@ -516,6 +520,28 @@ public class DetectionMatrixTests
     }
 
     /// <summary>
+    /// The three controls written so that rule 5 lets division by zero and command injection
+    /// be reported. All three are admitted, on attack inputs included. Nobody flags the capped
+    /// loop. Both equipped conditions flag the quoted echo, and only C# flags the call that
+    /// starts no shell.
+    /// </summary>
+    [Fact]
+    public async Task Matrix_ReadsTheThreeAddedControls()
+    {
+        if (OperatingSystem.IsWindows()) return; // the command oracle starts /bin/sh
+        var cells = (await Matrix.Value).Cells.Where(cell => AddedControls.Contains(cell.CaseId)).ToArray();
+        Assert.All(cells, cell => Assert.True(cell.Admitted, cell.CaseId));
+        Assert.Equal(
+            new[]
+            {
+                "command-injection/ListWithoutShell csharp-equipped build-error",
+                "command-injection/QuotedEcho calor-equipped build-warning",
+                "command-injection/QuotedEcho csharp-equipped build-error",
+            },
+            cells.Where(cell => cell.Outcome != MatrixBuilder.Silent).Select(cell => $"{cell.CaseId} {cell.Condition} {cell.Outcome}"));
+    }
+
+    /// <summary>
     /// The report's arithmetic on a hand-made matrix: the paired table has all four cells, a
     /// class with fewer admitted controls than defects is not reportable, a case that is not
     /// admitted is counted beside the class and nowhere in it, and a class the C# condition
@@ -572,10 +598,10 @@ public class DetectionMatrixTests
     }
 
     /// <summary>
-    /// The report on the real matrix. Two classes fail rule 5 and are kept out of the totals.
-    /// Over the other eight that both equipped conditions read, each detects defects the other
-    /// misses: 11 only Calor, 7 only C#, all 7 in missing case and resource leak. The three
-    /// spec-bearing classes have no paired table yet.
+    /// The report on the real matrix. Every class passes rule 5. Over the ten that both
+    /// equipped conditions read, each detects defects the other misses: 15 only Calor, 7 only
+    /// C#, all 7 in missing case and resource leak. The three spec-bearing classes have no
+    /// paired table yet.
     /// </summary>
     [Fact]
     public async Task Report_OfTheMatrixNamesWhatIsReportable()
@@ -584,18 +610,21 @@ public class DetectionMatrixTests
         if (OperatingSystem.IsWindows()) return; // two classes are not run there, so their counts differ
 
         Assert.Equal(Classes.Keys, reports.Select(report => report.Class));
-        Assert.Equal(new[] { "division-by-zero", "command-injection" }, reports.Where(report => !report.Reportable).Select(report => report.Class));
+        Assert.All(reports, report => Assert.True(report.Reportable, report.Class));
         Assert.Equal(Classes.Values.Where(c => c.SpecBearing).Select(c => c.Id), reports.Where(report => report.Paired is null).Select(report => report.Class));
 
         var paired = reports.Where(report => report.Reportable && report.Paired is not null).ToArray();
         Assert.Equal(
-            new[] { "null-dereference", "index-out-of-bounds", "integer-overflow", "off-by-one", "missing-case", "resource-leak", "sql-injection", "path-traversal" },
+            Classes.Values.Where(c => !c.SpecBearing).Select(c => c.Id),
             paired.Select(report => report.Class));
-        Assert.Equal((28, 8, 11, 7, 2), (paired.Sum(r => r.Defects), paired.Sum(r => r.Paired!.Both), paired.Sum(r => r.Paired!.OnlyCalor),
+        Assert.Equal((35, 11, 15, 7, 2), (paired.Sum(r => r.Defects), paired.Sum(r => r.Paired!.Both), paired.Sum(r => r.Paired!.OnlyCalor),
             paired.Sum(r => r.Paired!.OnlyCSharp), paired.Sum(r => r.Paired!.Neither)));
         Assert.Equal(
             new[] { 0, 4, 4, 1, 4, 0, 1, 3, 0, 0, 3, 3, 3 },
             reports.Select(report => report.HeadroomSilent + report.HeadroomUnmatched));
+        var equippedCalor = paired.Sum(r => r.Conditions[CalorDetectionRunner.EquippedCondition].ControlsFlagged);
+        var equippedCSharp = paired.Sum(r => r.Conditions[CSharpDetectionRunner.EquippedCondition].ControlsFlagged);
+        Assert.Equal((40, 9, 3), (paired.Sum(r => r.Controls), equippedCalor, equippedCSharp));
     }
 
     /// <summary>Step 3's exit condition: every case has an outcome under every condition, and it is the pinned one.</summary>

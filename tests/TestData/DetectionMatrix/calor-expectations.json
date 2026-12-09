@@ -2,6 +2,36 @@
   "schema": "detection-matrix-calor-expectations/1",
   "note": "Static outcomes of the two Calor conditions. An ordinary fixture: regenerate with \u0060dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\u0060 and review the diff.",
   "cases": {
+    "command-injection/ListWithoutShell": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "command-injection/QuotedEcho": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "build-warning",
+        "inClass": [
+          "Calor0982:warning"
+        ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
     "command-injection/SafeArrayExec": {
       "calor-default": {
         "outcome": "invalid",
@@ -98,6 +128,20 @@
         "inClass": [
           "Calor0982:warning"
         ],
+        "otherAtSite": [],
+        "outsideSite": []
+      }
+    },
+    "division-by-zero/DivisionInCappedLoop": {
+      "calor-default": {
+        "outcome": "no-static-signal",
+        "inClass": [],
+        "otherAtSite": [],
+        "outsideSite": []
+      },
+      "calor-equipped": {
+        "outcome": "no-static-signal",
+        "inClass": [],
         "otherAtSite": [],
         "outsideSite": []
       }

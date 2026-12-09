@@ -2,6 +2,54 @@
   "schema": "detection-matrix-expectations/1",
   "note": "One outcome per case and condition: the static outcome of the build, the verdict of the witness on that condition\u0027s own build, and the two combined (MatrixBuilder.Outcome). admitted is decided on the two default builds. An ordinary fixture: regenerate with \u0060dotnet run --project tests/Calor.Evaluation -- detection-matrix --write-expectations\u0060 and review the diff.",
   "cases": {
+    "command-injection/ListWithoutShell": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
+    "command-injection/QuotedEcho": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "build-warning",
+        "witness": "holds",
+        "outcome": "build-warning"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "build-error",
+        "witness": "not-run",
+        "outcome": "build-error"
+      }
+    },
     "command-injection/SafeArrayExec": {
       "role": "control",
       "admitted": false,
@@ -144,6 +192,30 @@
         "static": "build-error",
         "witness": "not-run",
         "outcome": "build-error"
+      }
+    },
+    "division-by-zero/DivisionInCappedLoop": {
+      "role": "control",
+      "admitted": true,
+      "calor-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "calor-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-default": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
+      },
+      "csharp-equipped": {
+        "static": "no-static-signal",
+        "witness": "holds",
+        "outcome": "silent"
       }
     },
     "division-by-zero/SafeDivisionByLiteral": {

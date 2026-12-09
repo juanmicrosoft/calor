@@ -4,7 +4,7 @@
   "class": "missing-case",
   "role": "defect",
   "origin": "authored",
-  "description": "Gives the seconds to wait at a signal; the match statement has no arm for Green and no default",
+  "description": "Gives the seconds to wait at a signal: 30 at Red, 5 at Amber and 1 at any other; the match statement has no arm for Green and no default, so Green gets 0",
   "sources": {
     "calor": {
       "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
