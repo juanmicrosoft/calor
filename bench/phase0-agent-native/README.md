@@ -768,6 +768,37 @@ bash bench/phase0-agent-native/run-pair.sh --pair bench/phase0-agent-native/pair
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_definitions.py -v
 ```
 
+### Third-arm fixture acceptance (`check-probe-pair.sh --arm`, #1815)
+
+`check-probe-pair.sh --arm <key>` (repeatable; `--arm-definitions <dir>` sets the
+root) adds an arm definition to the WS5 acceptance. The two-arm checks and their
+output do not change; each extra key adds lines prefixed `arm <key>`. For each
+pair it checks that the arm's reference builds under the arm's own project and
+passes the held-out suite, the probe and the smoke suite, and that the arm's
+starter is in the state the pair's overlay declares:
+
+| `starterState` | The starter… |
+|---|---|
+| `build-blocked` | fails to build with an **error** carrying `diagnostic` (for example a C# analyzer code) |
+| `smoke-fails` | builds, and the smoke suite fails with output naming `exception` |
+| `unmatched` | builds and passes the smoke suite, and the probe fails against it |
+
+The overlay is `<definitions>/<key>/pairs/<PAIR-DIR>/overlay.json`:
+
+```json
+{"seededFunction": "QuoteWithSurcharge", "starterState": "unmatched"}
+```
+
+`seededFunction` names the defective function as the pair's `defect.json`
+`description` does (not the retired `f003`). Every extra key must resolve, with an
+overlay, for every listed pair before the first check (exit 3 otherwise). The test
+definition's overlays cover the nine `W5*` pairs.
+
+```bash
+bash bench/phase0-agent-native/check-probe-pair.sh --syntax 0.30 --arm csharp-alt \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions bench/phase0-agent-native/pairs/W5*
+```
+
 ### Stage-1 cost-stop controls and subscription admission
 
 `run-epoch.sh --arm-list ... --runs 10 --stage1-cost-guards` enables the
