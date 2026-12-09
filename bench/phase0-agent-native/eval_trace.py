@@ -164,7 +164,7 @@ def trace_metrics(events, builds, journal, language, initialized, rubric):
             row = journal[ordinal]
             if not (row["edited"] and row["heldout_fail"] > 0):
                 continue
-            if (row["schema"] != "loop-telemetry/3" or row.get("envelope_valid") is not True
+            if (row["schema"] not in ("loop-telemetry/3", "loop-telemetry/4") or row.get("envelope_valid") is not True
                     or row.get("diagnostics_truncated") or row["build_diagnostics_truncated"]):
                 for form in habit:
                     if habit[form] is not True:

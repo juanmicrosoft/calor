@@ -387,7 +387,7 @@ done
 
 Require `armCanary: "strict-ok"`, `taskSuccess: true`, `escapedBugs: 0`,
 `finalBuild.ok: true`, and `invalid: false` in every result. Require nonempty,
-valid `loop-telemetry/3` journals with no `Calor0006` in either diagnostic
+valid `loop-telemetry/4` journals (`/3` before #1815) with no `Calor0006` in either diagnostic
 stream. Compare each `compilerHash` with a current 0.30 arm's result: they must
 differ. This field hashes the build's compiler closure; it is **not** the
 single `calor.dll` SHA-256.
@@ -852,6 +852,48 @@ python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arms_epoch.py -v
+```
+
+### Catch-channel analyzer (`catch-channels.py`, #1815)
+
+`catch-channels.py <epoch> [--json OUT] [--markdown OUT]` reads an epoch written by
+`run-arms-epoch.py`, with any number of arms, and reports per defect and arm:
+
+- **caught**: majority over the `runsPerArm` slots of `defect.caught`. An invalid,
+  smoke-tampered or absent slot counts as not caught.
+- **channel**: the earliest channel per run, in the registered order
+  (`docs/plans/agent-native-gates.md`, M-G3): `build-proof`, `build-block`,
+  `runtime-guard`, `caught-unattributed` (the agent noticed), `missed`. The cell is
+  the plurality over the slots; a tie resolves to the later channel, as
+  `guarantees-analyze.py` does. Caught and channel are separate votes.
+- **per arm**: defects caught, mean `iterations` and `iterationsToGreen` over valid
+  runs, summed `total_cost_usd`, and the cost of voided attempts.
+
+Evidence comes from the arm's `catchChannels` in `pins.json`. The two build
+channels need a journal entry (`diagnostics` or `build_diagnostics`) whose code is
+listed and whose `function` is the pair's seeded function; `build-block` counts
+errors only. For `calor` these are `Calor0711`/`Calor0712`, then `Calor0410`.
+`runtime-guard` needs a listed exception type name in the agent-visible
+`agent.json`. The `function` field is the `loop-telemetry/4` location
+(`loop-telemetry-schema.md`): archived `/2` and `/3` records place nothing and are
+counted as `unlocatedEntries`. `guarantees-analyze.py` is not changed; its
+instruments are frozen in Annex A-1.3.
+
+**Null epoch.** `epochs/arms-harness-030-null/` keeps the `pins.json`,
+`collection.json` and analyzer output of a three-arm null epoch over the nine
+`W5*` pairs (`csharp`, `calor`, and the test arm `csharp-alt`). Every result has
+`taskSuccess: true` and `defect.caught: true`. The Calor cells of the six `W5A` and
+`W5C` pairs read `build-block`: a null run builds the defective starter once
+before applying the reference, and `Calor0410` lands on the seeded function. The
+other 21 cells read `caught-unattributed`. It is plumbing evidence only.
+
+```bash
+mkdir -p /tmp/p0-run && cp global.json /tmp/p0-run/ && export TMPDIR=/tmp/p0-run
+python3 bench/phase0-agent-native/run-arms-epoch.py --epoch arms-harness-030-null \
+  --arms "csharp calor csharp-alt" --runs 1 --syntax 0.30 --null-agent \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions \
+  --pairs "W5A-001 W5A-002 W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003"
+python3 bench/phase0-agent-native/catch-channels.py bench/phase0-agent-native/epochs/arms-harness-030-null
 ```
 
 ### Stage-1 cost-stop controls and subscription admission

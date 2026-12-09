@@ -1177,7 +1177,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# dotnet shim: journals build/test invocations as loop-telemetry/3 records
+# dotnet shim: journals build/test invocations as loop-telemetry/4 records
 # (loop plan D4.2, schema: loop-telemetry.schema.json), detects edits via
 # src-tree hash, and runs the held-out suite silently after each build/test.
 # ---------------------------------------------------------------------------
@@ -1297,7 +1297,7 @@ case "\${1:-}" in
       fi
     fi
 
-    build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log") || exit 2
+    build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log" --source-root "$ws/src") || exit 2
     compiler_fields='{"diagnostics":[],"diagnostics_truncated":false,"envelope_valid":null,"edit_target_ids":[]}'
     if [[ "$ARM" == "calor" && -n "$CALOR_CLI_DLL" ]]; then
       flags=()
@@ -1318,7 +1318,7 @@ case "\${1:-}" in
       --argjson lat "\$lat" --argjson hp "\$ho_pass" --argjson hf "\$ho_fail" \\
       --arg hash "\$hash" --arg mech "$EDIT_MECHANISM" \\
       --argjson compiler "\$compiler_fields" --argjson build "\$build_fields" \\
-      '{schema:"loop-telemetry/3", ts:\$ts, pair:\$pair, arm:\$armlabel,
+      '{schema:"loop-telemetry/4", ts:\$ts, pair:\$pair, arm:\$armlabel,
         run:\$run, iteration:\$iteration, cmd:\$cmd, exit:\$exit,
         edited:\$edited, feedback_latency_ms:\$lat,
         heldout_pass:\$hp, heldout_fail:\$hf, src_tree_hash:\$hash,
@@ -1852,10 +1852,10 @@ extract_metrics() {
     # observed build produced a valid envelope. null when no records exist
     # (e.g. the agent never invoked build/test) or on the C# arm respectively.
     local mean_lat envelope_valid_all
-    mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3") | .feedback_latency_ms]
+    mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3" or .schema=="loop-telemetry/4") | .feedback_latency_ms]
         | if length==0 then null else (add/length | round) end' "$journal")
     if [[ "$ARM" == "calor" ]]; then
-        envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3")]
+        envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3" or .schema=="loop-telemetry/4")]
             | if length==0 then null else all(.envelope_valid == true) end' "$journal")
     else
         envelope_valid_all=null

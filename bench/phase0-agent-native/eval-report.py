@@ -54,6 +54,8 @@ from eval_trace import trace_metrics
 
 HERE = Path(__file__).resolve().parent
 NA = "not available"
+# Journals carrying severity, fix flags and build diagnostics (/4 adds locations).
+ENRICHED = ("loop-telemetry/3", "loop-telemetry/4")
 NO_THRESHOLD = "threshold not registered"
 CLASSES = ("unknown or removed syntax", "type error", "null", "missing case",
            "resource leak", "effect", "contract", "logic", "unclassified")
@@ -136,7 +138,7 @@ def iteration_metrics(journal, language, mapping, schema, directory):
     if journal is None:
         return data
     versions = {r["schema"] for r in journal}
-    if not versions <= {"loop-telemetry/2", "loop-telemetry/3"} or len(versions) > 1:
+    if not versions <= {"loop-telemetry/2", "loop-telemetry/3", "loop-telemetry/4"} or len(versions) > 1:
         raise ValueError(f"unsupported or mixed schemas in one journal: {versions}")
     version = next(iter(versions), schema)
     edited = [r for r in journal if r["edited"]]
@@ -145,10 +147,10 @@ def iteration_metrics(journal, language, mapping, schema, directory):
         first_observation.setdefault(row["src_tree_hash"], row)
     data["firstBuildPassed"] = bool(edited and edited[0]["exit"] == 0)
     failures, hits, fixes = [], Counter(), Counter(total=0, hasFix=0, safe=0, safetyUnknown=0)
-    unknown, complete_codes, complete_compiler = set(), version == "loop-telemetry/3", True
+    unknown, complete_codes, complete_compiler = set(), version in ENRICHED, True
     calor_hits = 0
     for i, row in enumerate(edited, 1):
-        enriched = version == "loop-telemetry/3"
+        enriched = version in ENRICHED
         compiler = row.get("diagnostics")
         compiler_ok = (language == "csharp" or (language == "calor" and isinstance(compiler, list)
                        and row.get("envelope_valid") is True and not row.get("diagnostics_truncated")))
@@ -194,7 +196,7 @@ def iteration_metrics(journal, language, mapping, schema, directory):
             failures.append(failure)
     data.update(failedIterations=failures, codeIterations=dict(sorted(hits.items())) if complete_codes else NA,
                 calor0006Hits=calor_hits if complete_compiler and language == "calor" else NA,
-                fixEntries=dict(fixes) if version == "loop-telemetry/3" and complete_compiler and language == "calor" else NA,
+                fixEntries=dict(fixes) if version in ENRICHED and complete_compiler and language == "calor" else NA,
                 unclassifiedCodes=sorted(unknown))
     return data
 
