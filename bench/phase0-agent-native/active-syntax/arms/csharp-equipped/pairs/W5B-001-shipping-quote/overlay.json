@@ -1,0 +1,5 @@
+{
+  "seededFunction": "QuoteWithSurcharge",
+  "starterState": "smoke-fails",
+  "exception": "PostconditionViolationException"
+}
