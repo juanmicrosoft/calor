@@ -363,7 +363,7 @@ The maintainer answered all seven on 2026-12-07 and took the recommended option 
 | D2 | Kernel stratum (VC-1) and its displacement | add, claiming #1871's held capacity; add as "may slip"; decline | **Add, claiming #1871's held capacity.** |
 | D3 | Strict rule in #1868 option A (VC-2), including whether `uncovered` exits 3 | add with `uncovered` failing; add with `uncovered` reported only; decline | **Add with `uncovered` failing** (exit 3), with the counted per-function exemption of VC-2. |
 | D4 | Clause keywords (VC-4) | contextual; reserve in the window; leave as filed | **Contextual**, then revised the same day after the parser check in VC-4: `decreases` is reserved inside the 0.32 window (option (b), for that word only); `old` stays contextual, by a resolution rule inside `=>`; `invariant` is already a 0.30 keyword. The spelling decided in the depth plan's §7 item 4 stands. |
-| D5 | Where VC-5 and VC-6 go if the reading is "core viable" | a new milestone after 0.35; inside held 0.36 capacity under the fallback; decide at the 0.35 close | **Decide at the 0.35 close.** Neither is scheduled now. |
+| D5 | Where VC-5 and VC-6 go if the reading is "core viable" | a new milestone after 0.35; inside held 0.36 capacity under the fallback; decide at the 0.35 close | **Decide at the 0.35 close.** Neither is scheduled now. Input added 2026-12-08 (strategy review §12.4, decision S11): the by-cause table of non-proven obligations in the #1966 close-out. |
 | D6 | A paid run for agent cost under strict mode | register with #1816 Part B; register separately later; none | **None** until the entry-commit kill table exists. Agent cost reads "not measured". |
 | D7 | Thresholds in §4 | confirm; replace | **Confirmed** as written in §4. |
 
