@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.RoundTrip.Harness.Tests/Calor.RoundTrip.Harness.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1964 / #1647 part 1: dotnet --info provenance retry"
+}

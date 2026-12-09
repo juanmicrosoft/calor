@@ -242,10 +242,38 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
     /// </summary>
     public string ExperimentalFlags { get; set; } = string.Empty;
 
+    /// <summary>
+    /// #1802: when set (MSBuild property <c>CalorUnknownEffectReport</c>), every source file is
+    /// recompiled with effect checking on and the default (strict) unknown-call policy, whatever
+    /// <see cref="EnforceEffects"/> and <see cref="PermissiveEffects"/> say, and its unknown-effect
+    /// record is written to <c>&lt;directory&gt;/&lt;relative source path&gt;.unknown-effects.json</c>.
+    /// A file the effect pass did not reach gets a record with <c>measured: false</c>.
+    /// </summary>
+    public string UnknownEffectReportDirectory { get; set; } = string.Empty;
+
+    private bool RecordsUnknownEffects => !string.IsNullOrEmpty(UnknownEffectReportDirectory);
+    private bool EffectiveEnforceEffects => EnforceEffects || RecordsUnknownEffects;
+    private bool EffectivePermissiveEffects => PermissiveEffects && !RecordsUnknownEffects;
+
     internal Action<string, CompileCalorTestPhase>? CacheTestHook { get; set; }
 
     internal CompileCalorCacheInputs ComputeCacheInputs()
         => ComputeCacheInputs(ResolveReferencedAssemblies());
+
+    private void WriteUnknownEffectRecord(string relativePath, System.Text.Json.Nodes.JsonObject record)
+    {
+        var path = Path.Combine(UnknownEffectReportDirectory, relativePath + ".unknown-effects.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, UnknownEffectRecord.Serialize(record), new UTF8Encoding(false));
+    }
+
+    private static string NotMeasuredReason(CompilationResult result)
+    {
+        var first = result.Diagnostics.FirstOrDefault(diagnostic => diagnostic.IsError);
+        return first == null
+            ? "effect pass did not run"
+            : $"compile stopped before the effect pass at {first.Code}";
+    }
 
     private sealed record ResolvedReference(
         string Path, string Descriptor, bool Exists, bool IsUsable);
@@ -269,8 +297,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             BuildStateCache.CurrentFormatVersion,
             BuildStateCache.CurrentCompilerSemanticsVersion,
             Verbose,
-            EnforceEffects,
-            PermissiveEffects,
+            EffectiveEnforceEffects,
+            EffectivePermissiveEffects,
             !TranspileOnly && TypeCheck && CompilationOptions.TypeCheckingDefault,
             TranspileOnly,
             AllowUnsafeBlocks,
@@ -663,7 +691,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         }
 
         Dictionary<string, BuildFileEntry>? priorFiles = null;
-        if (!globalInvalidation && priorCache?.Files != null)
+        // An unknown-effect record comes from a fresh compile only.
+        if (!globalInvalidation && priorCache?.Files != null && !RecordsUnknownEffects)
         {
             priorFiles = new Dictionary<string, BuildFileEntry>(priorCache.Files, pathComparer);
         }
@@ -801,11 +830,13 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                 crossModuleTypes?.EnsureSourceSnapshot(inputPath, sourceBytes);
                 CacheTestHook?.Invoke(inputPath, CompileCalorTestPhase.AfterSourceRead);
                 var source = DecodeSource(sourceBytes);
+                var unknownEffects = RecordsUnknownEffects ? new UnknownEffectRecorder() : null;
                 var compileOptions = new CompilationOptions
                 {
                     Verbose = Verbose,
-                    EnforceEffects = EnforceEffects,
-                    UnknownCallPolicy = PermissiveEffects ? UnknownCallPolicy.Permissive : UnknownCallPolicy.Strict,
+                    EnforceEffects = EffectiveEnforceEffects,
+                    UnknownCallPolicy = EffectivePermissiveEffects ? UnknownCallPolicy.Permissive : UnknownCallPolicy.Strict,
+                    UnknownEffects = unknownEffects,
                     EnableTypeChecking = !TranspileOnly && TypeCheck && CompilationOptions.TypeCheckingDefault,
                     UnsafeTranspileOnly = TranspileOnly,
                     AllowUnsafeCode = AllowUnsafeBlocks,
@@ -826,6 +857,9 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                 compileOptions.CrossModuleFunctionModules = crossModuleMap;
                 compileOptions.CrossModuleTypes = crossModuleTypes;
                 var result = Program.Compile(source, inputPath, compileOptions);
+                if (unknownEffects != null)
+                    WriteUnknownEffectRecord(relativePath, unknownEffects.Record?.ToJson(relativePath)
+                        ?? UnknownEffectRecord.NotMeasured(relativePath, NotMeasuredReason(result)));
 
                 // Log ALL diagnostics, not only on failure: verification findings
                 // (e.g. Calor0711/0712 refutation warnings) arrive on otherwise
@@ -889,6 +923,9 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             catch (Exception ex)
             {
                 Log.LogError("Failed to compile {0}: {1}", inputPath, ex.Message);
+                if (RecordsUnknownEffects)
+                    WriteUnknownEffectRecord(relativePath,
+                        UnknownEffectRecord.NotMeasured(relativePath, $"exception: {ex.GetType().Name}"));
 
                 // Failure: delete prior .g.cs if exists, do NOT cache
                 if (File.Exists(outputPath))
@@ -1060,7 +1097,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         //     the build cache, warm builds get complete cross-module coverage without any
         //     re-parsing: skipped files contribute their cached summary and freshly-compiled
         //     files contribute a newly-built one.
-        if (EnforceEffects && moduleSummaries.Count > 1)
+        if (EffectiveEnforceEffects && moduleSummaries.Count > 1)
         {
             try
             {
@@ -1087,7 +1124,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                 }
 
                 var crossPass = new CrossModuleEffectEnforcementPass(
-                    PermissiveEffects ? UnknownCallPolicy.Permissive : UnknownCallPolicy.Strict);
+                    EffectivePermissiveEffects ? UnknownCallPolicy.Permissive : UnknownCallPolicy.Strict);
                 var crossDiagnostics = crossPass.Enforce(moduleSummaries, registry);
 
                 foreach (var diagnostic in crossDiagnostics)

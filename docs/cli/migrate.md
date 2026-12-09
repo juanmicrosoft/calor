@@ -378,6 +378,13 @@ compares measured rows with the nullable-fix baseline; the counts are not
 floors. The separate directory-mode PR check still requires every discovered
 input to be written.
 
+The effects-default build also sets `CalorUnknownEffectReport` (#1802). The
+`unknown_effect_share` column holds the share of checked callables that declare
+`! unknown`, the share of contract-lookup sites charged `unknown`, the raw counts,
+the files the effect pass did not reach, and the 20 most frequent unknown callees.
+The artifact keeps every per-file record and the full callee list under
+`unknown-effects/<project>/`. Whole-file preserved files contain no callables.
+
 ### Markdown Report
 
 ```bash

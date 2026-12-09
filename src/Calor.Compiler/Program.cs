@@ -1096,7 +1096,9 @@ public class Program
                 CrossModuleFunctionModules = options.CrossModuleFunctionModules,
                 ProjectionContractMode = options.ContractMode
             };
-            enforcementPass.Enforce(ast, inheritanceResult);
+            using (options.UnknownEffects?.Activate())
+                enforcementPass.Enforce(ast, inheritanceResult);
+            options.UnknownEffects?.Complete(enforcementPass, filePath);
             phaseSw.Stop();
             telemetry?.TrackPhase("EffectEnforcement", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
             if (options.Verbose)
@@ -1461,6 +1463,13 @@ public sealed class CompilationOptions
     /// Enabled by default; tests and analysis passes rely on this.
     /// </summary>
     public bool EnforceEffects { get; init; } = true;
+
+    /// <summary>
+    /// #1802: when set, the effect pass records how much of the module is outside effect
+    /// checking because of <c>unknown</c>; read it from <see cref="UnknownEffectRecorder.Record"/>.
+    /// Off by default. Recording does not change diagnostics or generated code.
+    /// </summary>
+    public UnknownEffectRecorder? UnknownEffects { get; init; }
 
     /// <summary>
     /// Policy for handling unknown external calls.

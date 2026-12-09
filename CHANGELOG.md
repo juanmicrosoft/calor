@@ -4,11 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Unknown-effect share (#1802, part 1).** Set the MSBuild property
+  `CalorUnknownEffectReport` to a directory and the build writes one JSON record per
+  `.calr` file. A record lists the callables the effect pass checked, how many declare
+  `! unknown` (a row that admits every effect, so the body is not effect-checked), and how
+  many have assumed effects (`Calor0419`). It also lists every call site that was charged
+  `unknown`, with its callee. The recording build turns effect checking on with the strict
+  unknown-call policy and recompiles every file. Recording is off by default and changes
+  no diagnostics or generated C#. The nightly corpus report now has an
+  `unknown_effect_share` column for MediatR, Serilog and FluentValidation.
+
 ### Fixed
 
-- **A counterexample prints a negative integer as a negative number.** When `calor --verify`
-  refutes a contract (`Calor0712`: some input violates a postcondition), it prints that
-  input. A negative `int` was printed as its unsigned 32-bit pattern: `-1073676270` appeared
+- **A counterexample prints a negative integer as a negative number** (#1971). When
+  `calor --verify` refutes a contract (`Calor0712`: some input violates a postcondition), it
+  prints that input. A negative `int` was printed as its unsigned 32-bit pattern: `-1073676270` appeared
   as `3221291026`, which is not an `int`. Values of signed types (`sbyte`, `short`, `int`,
   `long`) now print signed, so the printed inputs can be pasted into a test. Unsigned types
   print as before. The same applies to the loop variable in a loop-invariant
