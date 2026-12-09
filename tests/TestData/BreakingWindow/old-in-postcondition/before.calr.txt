@@ -1,0 +1,11 @@
+module OldInPostcondition
+  func Increment public (int:x) → int
+    !
+    => (result == old(x) + 1)
+    => (result > x)
+    return x + 1
+
+  func Apply public (int:x) → int
+    !
+    let Func<int,int>:f = (int:n) => n + 1
+    return f(x)

@@ -1,0 +1,424 @@
+using System.Text.RegularExpressions;
+using Calor.Compiler.Diagnostics;
+using Calor.Compiler.Parsing;
+
+namespace Calor.Compiler.Migration;
+
+// The 0.32 breaking-window rewriter (#1806) behind `calor fix --migrate 0.32`.
+// Each rule implements one row of docs/design/0.32-breaking-window.md that changes
+// .calr source. Rules work on the compiler's own token spans, never on regular
+// expressions over identifiers, and edit nothing outside their tokens, so comments,
+// blank lines and line endings stay as written. No rule edit is a diagnostic fix:
+// plain `calor fix --apply`, `calor lint --fix` and the MCP tools never apply one.
+
+internal enum BatchRuleKind
+{
+    Rewrite,
+    ReportOnly,
+}
+
+/// <summary>A replacement of <see cref="Length"/> UTF-16 units at <see cref="Start"/>.</summary>
+internal readonly record struct BatchEdit(int Start, int Length, string Text);
+
+/// <summary>A site that a report-only rule lists for hand migration.</summary>
+internal readonly record struct BatchSite(string RuleId, int Line, int Column, string Message);
+
+/// <summary>
+/// One rule per source-changing row of the window record. A rule names the row it
+/// implements; <see cref="BreakingWindowRules"/> holds the table.
+/// </summary>
+internal abstract class BatchRule
+{
+    /// <summary>Stable rule name used in reports and dry-run counts.</summary>
+    public abstract string Id { get; }
+
+    /// <summary>The row of docs/design/0.32-breaking-window.md this rule implements.</summary>
+    public abstract string Row { get; }
+
+    /// <summary>Issues that own the row and its compiler support.</summary>
+    public abstract string Owner { get; }
+
+    public virtual BatchRuleKind Kind => BatchRuleKind.Rewrite;
+
+    /// <summary>
+    /// True when the row gives an existing spelling a new meaning. Such a rule cannot
+    /// tell old source from new by its text, so it runs only on a file stated to be
+    /// 0.30 source and refuses a file it cannot classify.
+    /// </summary>
+    public virtual bool GivesSpellingNewMeaning => false;
+
+    /// <summary>True only when the record marks the row as changing generated C#.</summary>
+    public virtual bool ChangesGeneratedCode => false;
+
+    /// <summary>
+    /// Words this row reserves. Under the 0.30 reading each is an ordinary identifier,
+    /// so the rewriter can still read a 0.30 file after #1803 adds them to the keyword table.
+    /// </summary>
+    public virtual IReadOnlyCollection<string> ReservedWords => [];
+
+    public virtual IReadOnlyList<BatchEdit> Rewrite(BatchDocument document) => [];
+
+    public virtual IReadOnlyList<BatchSite> Report(BatchDocument document) => [];
+
+    /// <summary>
+    /// For a rule that gives a spelling a new meaning: true when the file holds a form
+    /// only newer source writes, so a statement that it is 0.30 source is contradicted.
+    /// </summary>
+    public virtual bool ContradictsOldSource(BatchDocument document) => false;
+}
+
+/// <summary>A lexed source file, with the tokens of every interpolation hole flattened in.</summary>
+internal sealed class BatchDocument
+{
+    internal BatchDocument(string source, IReadOnlyList<Token> tokens)
+    {
+        Source = source;
+        Tokens = tokens;
+    }
+
+    public string Source { get; }
+
+    /// <summary>Parser tokens in source order, including tokens inside <c>${...}</c> holes.</summary>
+    public IReadOnlyList<Token> Tokens { get; }
+
+    /// <summary>True when only whitespace precedes <paramref name="token"/> on its line.</summary>
+    public bool StartsLine(Token token)
+    {
+        for (var i = token.Span.Start - 1; i >= 0; i--)
+        {
+            var c = Source[i];
+            if (c is '\n' or '\r')
+                return true;
+            if (c is not (' ' or '\t'))
+                return false;
+        }
+        return true;
+    }
+}
+
+/// <summary>
+/// Reads source for the rewriter. The lexer is a seam so that tests can model the
+/// keyword table after #1803 before the compiler change exists.
+/// </summary>
+internal sealed class BatchReader
+{
+    internal delegate List<Token> LexFunction(string text, DiagnosticBag diagnostics, int baseOffset, int line, int column);
+
+    private readonly LexFunction _lex;
+
+    internal BatchReader(LexFunction lex) => _lex = lex;
+
+    public static BatchReader Default { get; } = new((text, diagnostics, offset, line, column) =>
+        new Lexer(text, diagnostics, offset, line, column).TokenizeAllForParser());
+
+    public BatchDocument? Read(string source, out string? error)
+    {
+        var diagnostics = new DiagnosticBag();
+        var tokens = new List<Token>();
+        Flatten(_lex(source, diagnostics, 0, 1, 1), tokens, diagnostics);
+        error = FirstError(diagnostics);
+        return error is null ? new BatchDocument(source, tokens) : null;
+    }
+
+    /// <summary>Lexes and parses <paramref name="source"/>; returns the first error, or null.</summary>
+    public string? ParseError(string source)
+    {
+        var diagnostics = new DiagnosticBag();
+        var tokens = _lex(source, diagnostics, 0, 1, 1);
+        if (!diagnostics.HasErrors)
+        {
+            new Parser(tokens, diagnostics).Parse();
+            RawCSharpFrame.ValidateInteropReasons(tokens, diagnostics);
+        }
+        return FirstError(diagnostics);
+    }
+
+    private void Flatten(List<Token> tokens, List<Token> output, DiagnosticBag diagnostics)
+    {
+        foreach (var token in tokens)
+        {
+            output.Add(token);
+            if (token.Value is not StringLiteralInfo info)
+                continue;
+            foreach (var part in info.Parts.OfType<InterpolatedStringExpressionTokenPart>())
+            {
+                if (part.Intent != InterpolationPartIntent.Expression)
+                    continue;
+                Flatten(_lex(part.ExpressionText, diagnostics, part.Start, part.Line, part.Column),
+                    output, diagnostics);
+            }
+        }
+    }
+
+    private static string? FirstError(DiagnosticBag diagnostics)
+        => diagnostics.Errors.Select(d => $"{d.Code} at {d.Span.Line}:{d.Span.Column}: {d.Message}").FirstOrDefault();
+}
+
+internal enum BatchFileStatus
+{
+    Unchanged,
+    Rewritten,
+    Skipped,
+    Failed,
+}
+
+internal sealed class BatchFileResult
+{
+    public required BatchFileStatus Status { get; init; }
+    public required string Text { get; init; }
+    public string? Reason { get; init; }
+    public IReadOnlyDictionary<string, int> EditsByRule { get; init; } = new Dictionary<string, int>();
+    public IReadOnlyList<BatchSite> Sites { get; init; } = [];
+    public int Edits => EditsByRule.Values.Sum();
+}
+
+internal sealed class BatchOptions
+{
+    /// <summary>The caller states that the input is 0.30 source (<c>--from 0.30</c>).</summary>
+    public bool StatedOldSource { get; init; }
+
+    public CompilationOptions CompilationOptions { get; init; } = new();
+
+    public BatchReader Reader { get; init; } = BatchReader.Default;
+
+    /// <summary>When false, the generated-code check is skipped (tests of the reading only).</summary>
+    public bool CheckGeneratedCode { get; init; } = true;
+}
+
+/// <summary>Applies a rule table to one module of source text.</summary>
+internal static class BreakingWindowRewriter
+{
+    internal const int MaxPasses = 8;
+
+    public static BatchFileResult Rewrite(string source, string filePath, IReadOnlyList<BatchRule> rules, BatchOptions options)
+    {
+        BatchFileResult Skip(string reason) => new() { Status = BatchFileStatus.Skipped, Text = source, Reason = reason };
+        BatchFileResult Fail(string reason) => new() { Status = BatchFileStatus.Failed, Text = source, Reason = reason };
+
+        var reserved = rules.SelectMany(r => r.ReservedWords).ToHashSet(StringComparer.Ordinal);
+        var original = options.Reader.Read(source, out var lexError);
+        if (original is null)
+            return Skip($"fails to lex before the rewrite ({lexError})");
+        // The 0.30 reading: every reserved word of the batch is an identifier. Escaping a
+        // word changes only its token kind, so the escaped text parses exactly when the
+        // file parses under that reading.
+        var oldReading = Apply(source, EscapeEdits(original, reserved));
+        if (options.Reader.ParseError(oldReading) is { } parseError)
+            return Skip($"fails to parse before the rewrite ({parseError})");
+
+        var active = new List<BatchRule>();
+        foreach (var rule in rules)
+        {
+            if (rule.GivesSpellingNewMeaning)
+            {
+                if (!options.StatedOldSource)
+                {
+                    if (rule.Rewrite(original).Count > 0)
+                        return Skip($"cannot classify: rule '{rule.Id}' gives an existing spelling a new meaning; pass --from 0.30 if this is 0.30 source");
+                    continue;
+                }
+                if (rule.ContradictsOldSource(original))
+                    return Skip($"cannot classify: stated 0.30 source, but it holds a form that rule '{rule.Id}' only allows in newer source");
+            }
+            active.Add(rule);
+        }
+
+        var sites = active.Where(r => r.Kind == BatchRuleKind.ReportOnly)
+            .SelectMany(r => r.Report(original))
+            .OrderBy(s => s.Line).ThenBy(s => s.Column)
+            .ToList();
+        var counts = active.Where(r => r.Kind == BatchRuleKind.Rewrite).ToDictionary(r => r.Id, _ => 0, StringComparer.Ordinal);
+
+        var text = source;
+        var converged = false;
+        for (var pass = 0; pass < MaxPasses && !converged; pass++)
+        {
+            converged = true;
+            foreach (var rule in active.Where(r => r.Kind == BatchRuleKind.Rewrite))
+            {
+                var document = options.Reader.Read(text, out var error);
+                if (document is null)
+                    return Fail($"rule '{rule.Id}' produced text that fails to lex ({error})");
+                var edits = rule.Rewrite(document);
+                if (edits.Count == 0)
+                    continue;
+                text = Apply(text, edits);
+                counts[rule.Id] += edits.Count;
+                converged = false;
+            }
+        }
+        if (!converged)
+            return Fail($"no fixed point after {MaxPasses} passes");
+
+        if (text == source)
+            return new BatchFileResult { Status = BatchFileStatus.Unchanged, Text = source, EditsByRule = counts, Sites = sites };
+
+        if (options.Reader.ParseError(text) is { } outputError)
+            return Fail($"the rewritten file fails to parse ({outputError})");
+        if (options.CheckGeneratedCode
+            && CheckCompilation(source, text, filePath, active, options) is { } semanticError)
+            return Fail(semanticError);
+
+        return new BatchFileResult { Status = BatchFileStatus.Rewritten, Text = text, EditsByRule = counts, Sites = sites };
+    }
+
+    /// <summary>
+    /// For a file the default reader still accepts: a file that compiled generates the same
+    /// C#, and a file that did not keeps the same error codes and messages.
+    /// </summary>
+    private static string? CheckCompilation(string before, string after, string filePath,
+        IReadOnlyList<BatchRule> rules, BatchOptions options)
+    {
+        if (options.Reader.ParseError(before) is not null)
+            return null; // The old form is rejected by the default reader: nothing to compare.
+        var old = Program.Compile(before, filePath, options.CompilationOptions);
+        var rewritten = Program.Compile(after, filePath, options.CompilationOptions);
+        if (old.HasErrors)
+        {
+            return ErrorSignature(old).SequenceEqual(ErrorSignature(rewritten))
+                ? null
+                : "the rewrite changed the file's error diagnostics";
+        }
+        if (rewritten.HasErrors)
+            return "the rewritten file no longer compiles";
+        if (rules.Any(r => r.ChangesGeneratedCode))
+            return null;
+        return string.Equals(MaskSourcePositions(old.GeneratedCode), MaskSourcePositions(rewritten.GeneratedCode), StringComparison.Ordinal)
+            ? null
+            : "the rewrite changed the generated C#";
+    }
+
+    private static IEnumerable<string> ErrorSignature(CompilationResult result)
+        => result.Diagnostics.Errors.Select(d => $"{d.Code}\u0000{d.Message}").Order(StringComparer.Ordinal);
+
+    private static readonly Regex SourcePositionArgument =
+        new(@"\b(startOffset|length|column): \d+", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Masks the source offsets, lengths and columns that contract checks embed in
+    /// generated C#. Inserting characters into a line moves them without changing what
+    /// the program does; every other byte, including line numbers, must stay identical.
+    /// </summary>
+    internal static string MaskSourcePositions(string generated)
+        => SourcePositionArgument.Replace(generated, m => m.Groups[1].Value + ": _");
+
+    /// <summary>Edits that escape every bare occurrence of a reserved word with <c>@</c>.</summary>
+    internal static IReadOnlyList<BatchEdit> EscapeEdits(BatchDocument document, IReadOnlyCollection<string> words)
+    {
+        if (words.Count == 0)
+            return [];
+        return document.Tokens
+            .Where(t => words.Contains(t.Text))
+            .Select(t => new BatchEdit(t.Span.Start, 0, "@"))
+            .Distinct()
+            .ToList();
+    }
+
+    internal static string Apply(string source, IReadOnlyList<BatchEdit> edits)
+    {
+        if (edits.Count == 0)
+            return source;
+        var sorted = edits.OrderBy(e => e.Start).ThenBy(e => e.Length).ToList();
+        for (var i = 1; i < sorted.Count; i++)
+        {
+            if (sorted[i].Start < sorted[i - 1].Start + sorted[i - 1].Length || sorted[i] == sorted[i - 1])
+                throw new InvalidOperationException("Batch rule edits overlap.");
+        }
+        var builder = new System.Text.StringBuilder(source.Length + 16);
+        var position = 0;
+        foreach (var edit in sorted)
+        {
+            if (edit.Start < position || edit.Start + edit.Length > source.Length)
+                throw new InvalidOperationException("Batch rule edit is outside the source.");
+            builder.Append(source, position, edit.Start - position).Append(edit.Text);
+            position = edit.Start + edit.Length;
+        }
+        return builder.Append(source, position, source.Length - position).ToString();
+    }
+}
+
+/// <summary>The rule table of the 0.32 batch.</summary>
+internal static class BreakingWindowRules
+{
+    public const string Batch = "0.32";
+
+    public static IReadOnlyList<BatchRule> All { get; } =
+    [
+        new ReserveDecreasesRule(),
+        new OldInPostconditionReportRule(),
+    ];
+}
+
+/// <summary>
+/// Row "Reserve the word <c>decreases</c>": the word enters the keyword table in #1803,
+/// so an identifier named <c>decreases</c> is escaped as <c>@decreases</c>. The escape
+/// keeps the identifier's name, so generated C# names do not change.
+/// </summary>
+/// <remarks>
+/// In 0.32 the word has no meaning, so every bare <c>decreases</c> in source is an old
+/// identifier. When #1888 and #1889 give it a clause meaning, this rule must require the
+/// 0.30-source statement.
+/// </remarks>
+internal sealed class ReserveDecreasesRule : BatchRule
+{
+    public override string Id => "reserve-decreases";
+    public override string Row => "Reserve the word `decreases`";
+    public override string Owner => "#1888, #1889; compiler support #1793";
+    public override IReadOnlyCollection<string> ReservedWords { get; } = ["decreases"];
+
+    public override IReadOnlyList<BatchEdit> Rewrite(BatchDocument document)
+        => BreakingWindowRewriter.EscapeEdits(document, ReservedWords);
+}
+
+/// <summary>
+/// Row "Inside a <c>=&gt;</c> postcondition, a call to <c>old</c> that binds to no Calor
+/// declaration": a warning until #1803, an error from #1803. An unbound call cannot be
+/// rewritten mechanically, so this rule lists each site and edits nothing.
+/// </summary>
+internal sealed class OldInPostconditionReportRule : BatchRule
+{
+    public override string Id => "old-in-postcondition";
+    public override string Row => "Inside a `=>` postcondition, a call to `old` that binds to no Calor declaration";
+    public override string Owner => "#1890; compiler support #1793";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+    {
+        var tokens = document.Tokens;
+        var declaresOld = DeclaresOld(tokens);
+        var sites = new List<BatchSite>();
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var arrow = tokens[i];
+            if (arrow.Kind != TokenKind.FatArrow || !document.StartsLine(arrow))
+                continue;
+            for (var j = i + 1; j < tokens.Count; j++)
+            {
+                var token = tokens[j];
+                if (token.Kind is TokenKind.Eof or TokenKind.Dedent
+                    || (token.Span.Line != arrow.Span.Line && token.Span.Column <= arrow.Span.Column))
+                    break;
+                if (token.Kind == TokenKind.Identifier && token.Text == "old"
+                    && j + 1 < tokens.Count && tokens[j + 1].Kind == TokenKind.OpenParen
+                    && tokens[j - 1].Kind != TokenKind.Dot)
+                {
+                    sites.Add(new BatchSite(Id, token.Span.Line, token.Span.Column, declaresOld
+                        ? "call to 'old' in a postcondition; this file declares a name 'old', so check that the call binds to it"
+                        : "call to 'old' in a postcondition binds to no declaration in this file; from #1803 an unbound call is an error (#1890). Migrate it by hand"));
+                }
+            }
+        }
+        return sites;
+    }
+
+    private static bool DeclaresOld(IReadOnlyList<Token> tokens)
+    {
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            if (tokens[i].Kind == TokenKind.Identifier && tokens[i].Text == "old"
+                && tokens[i - 1].Kind is TokenKind.Func or TokenKind.Colon)
+                return true;
+        }
+        return false;
+    }
+}
