@@ -376,6 +376,23 @@ public class ParserTests
         }
     }
 
+    [Theory]
+    [InlineData("module Names\n  func Run public (string:s) → string\n    !\n    var string:out = s\n    set out out + \"x\"\n    return out")]
+    [InlineData("module Names\n  func Run public (string:out) → string\n    !\n    return out + \"x\"")]
+    public void KeywordUsedAsName_NamesTheKeywordAndTheEscape_WithoutStatementCascade(string source)
+    {
+        // #1645: 0.30 agents named a local 'out' and read "Expected Identifier but found Out".
+        Parse(source, out var diagnostics);
+        Assert.NotEmpty(diagnostics.Errors);
+        Assert.All(diagnostics.Errors, diagnostic =>
+        {
+            Assert.Equal(DiagnosticCode.UnexpectedToken, diagnostic.Code);
+            Assert.EndsWith("'out' is a keyword; write '@out' to use it as a name", diagnostic.Message);
+        });
+
+        ParseNative(source.Replace("out", "@out"));
+    }
+
     private static ModuleNode Parse(string source, out DiagnosticBag diagnostics)
     {
         diagnostics = new DiagnosticBag();

@@ -414,9 +414,25 @@ public sealed class Parser
             return Advance();
         }
 
+        if (kind == TokenKind.Identifier && IsWordKeyword(Current))
+        {
+            // A keyword where a name belongs: report once, then consume it as the
+            // name so its uses do not cascade into statement errors.
+            var keyword = Advance();
+            _diagnostics.ReportUnexpectedToken(keyword.Span, kind, keyword.Kind,
+                KeywordAsNameHint(keyword.Text));
+            return new Token(TokenKind.Identifier, keyword.Text, keyword.Span);
+        }
+
         _diagnostics.ReportUnexpectedToken(Current.Span, kind, Current.Kind);
         return new Token(kind, "", Current.Span);
     }
+
+    private static bool IsWordKeyword(Token token)
+        => token.IsKeyword && Lexer.KeywordNames.Contains(token.Text);
+
+    private static string KeywordAsNameHint(string keyword)
+        => $"'{keyword}' is a keyword; write '@{keyword}' to use it as a name";
 
     /// <summary>
     /// Phase 3 (indent-aware) -- returns true if the current token is a block
@@ -2029,6 +2045,10 @@ public sealed class Parser
         {
             return ParseMisalignedElseClause();
         }
+        if (IsWordKeyword(Current) && Current.Kind is not (TokenKind.Catch or TokenKind.Finally
+                or TokenKind.Case or TokenKind.When or TokenKind.Get or TokenKind.Init))
+            _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind, KeywordAsNameHint(Current.Text));
+        else
         _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind);
         Advance();
         return null;
@@ -2096,7 +2116,7 @@ public sealed class Parser
         ExpressionNode? expression = null;
 
         // Check if there's an expression following RETURN
-        if (Current.Span.Line == TokenEndLine(startToken) && IsExpressionStart())
+        if (Current.Span.Line == TokenEndLine(startToken) && (IsExpressionStart() || IsWordKeyword(Current)))
         {
             expression = ParseExpression();
         }
@@ -2536,6 +2556,9 @@ public sealed class Parser
     private ExpressionNode RecoverFromUnexpectedToken()
     {
         var token = Current;
+        if (IsWordKeyword(token))
+            _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind, KeywordAsNameHint(token.Text));
+        else
         _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind);
         Advance(); // skip the unexpected token
         return new IntLiteralNode(token.Span, 0); // placeholder
@@ -9626,6 +9649,12 @@ public sealed class Parser
                     {
                         var nameToken = Advance();
                         paramName = nameToken.Value as string ?? nameToken.Text;
+                        parameterIdentifierSpan = nameToken.Span;
+                    }
+                    else if (IsWordKeyword(Current))
+                    {
+                        var nameToken = Expect(TokenKind.Identifier);
+                        paramName = nameToken.Text;
                         parameterIdentifierSpan = nameToken.Span;
                     }
 
