@@ -124,6 +124,14 @@ public static class DiagnosticCode
     public const string MissingBoundaryEffectRow = "Calor0124";
     public const string NonPublicEffectRow = "Calor0125";
 
+    /// <summary>
+    /// Warning (0.32 window, #1794 option 2, #1793): a retired brace group. Class A: an
+    /// <c>in{...}</c> or <c>out{...}</c> section line, a braced <c>where{...}</c>, or a group after
+    /// <c>invariant</c>. Class C: an empty group after <c>if</c> or <c>match</c>, or a group after a
+    /// block end. The cut-over (#1803) makes it an error.
+    /// </summary>
+    public const string RetiringBraceGroup = "Calor0127";
+
     // Call-elision diagnostics (Calor0150-0159) — RFC v0.6 call-closer-elision
 
     /// <summary>

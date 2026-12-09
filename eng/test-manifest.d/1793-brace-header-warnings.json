@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 17,
+  "note": "#1793 (#1794 option 2): retired brace groups warn (Calor0127); 8 old/new pairs for C# equality and formatter, 1 class B and rejected-form check"
+}
