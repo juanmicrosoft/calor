@@ -370,9 +370,11 @@ module Test
 
         // Should contain inherited contract comment
         Assert.Contains("// Inherited from IRepository.GetById", code);
-        // Should contain the precondition check
+        // #1735: the inherited refinement is guarded like a direct one
         Assert.Contains("(id > 0)", code);
-        Assert.Contains("ContractViolationException", code);
+        Assert.Contains("throw new ArgumentOutOfRangeException(nameof(id), "
+            + "\"Violation of inline refinement for parameter 'id' inherited from IRepository.GetById\");", code);
+        Assert.DoesNotContain("ContractViolationException", code);
     }
 
     [Fact]
@@ -529,13 +531,14 @@ module Test
     }
 
     [Fact]
-    public void Emitter_ContractModeOffSkipsInheritedContracts()
+    public void Emitter_ContractModeOffKeepsInheritedRefinementsAndSkipsInheritedPostconditions()
     {
         var source = @"
 module Test
   interface IRepository
     func GetById (int:id | (# > 0)) → string
       !
+      => result != null
   class SqlRepository public
     implements IRepository
     func GetById public (int:id) → string
@@ -550,12 +553,14 @@ module Test
         using var checker = new ContractInheritanceChecker(checkDiags);
         var inheritanceResult = checker.Check(module);
 
-        // Use ContractMode.Off
         var emitter = new CSharpEmitter(ContractMode.Off, null, inheritanceResult);
         var code = emitter.Emit(module);
 
-        // Should not contain contract checks
+        // #1735: a refinement is checked in every contract mode, inherited or not; the
+        // inherited postcondition is a contract and Off drops it.
+        Assert.Contains("throw new ArgumentOutOfRangeException(nameof(id)", code);
         Assert.DoesNotContain("ContractViolationException", code);
+        Assert.DoesNotContain("__calorPostconditionResult", code);
     }
 
     #endregion
@@ -1645,13 +1650,18 @@ module Test
     #endregion
 
     [Theory]
-    [InlineData(0, "Requires", false)]
-    [InlineData(0, "Requires", true)]
-    [InlineData(1, "Ensures", false)]
-    [InlineData(1, "Ensures", true)]
-    [InlineData(2, "1", false)]
-    [InlineData(2, "1", true)]
-    public void NativeInheritedContracts_ExecuteReboundGuardsOnTheClr(int value, string expected, bool roundtrip)
+    [InlineData(0, "OutOfRange:value", false, ContractMode.Debug)]
+    [InlineData(0, "OutOfRange:value", true, ContractMode.Debug)]
+    [InlineData(1, "Ensures", false, ContractMode.Debug)]
+    [InlineData(1, "Ensures", true, ContractMode.Debug)]
+    [InlineData(2, "1", false, ContractMode.Debug)]
+    [InlineData(2, "1", true, ContractMode.Debug)]
+    [InlineData(0, "OutOfRange:value", false, ContractMode.Release)]
+    [InlineData(1, "Ensures", false, ContractMode.Release)]
+    [InlineData(0, "OutOfRange:value", false, ContractMode.Off)]
+    [InlineData(1, "0", false, ContractMode.Off)]
+    public void NativeInheritedContracts_ExecuteReboundGuardsOnTheClr(
+        int value, string expected, bool roundtrip, ContractMode mode)
     {
         const string source = """
             module Inheritance
@@ -1679,7 +1689,7 @@ module Test
         var contracts = Assert.Single(inherited.InheritedContracts).Value;
         Assert.Single(contracts.Preconditions);
         Assert.Single(contracts.Postconditions);
-        var generated = new CSharpEmitter(ContractMode.Debug, null, inherited).Emit(module);
+        var generated = new CSharpEmitter(mode, null, inherited).Emit(module);
         var probe = $$"""
 
             public static class Probe
@@ -1688,9 +1698,100 @@ module Test
                 {
                     try { return ((IService)new Service()).Use({{value}}).ToString(); }
                     catch (Calor.Runtime.ContractViolationException error) { return error.Kind.ToString(); }
+                    catch (System.ArgumentOutOfRangeException error) { return "OutOfRange:" + error.ParamName; }
                 }
             }
             """;
         Assert.Equal(expected, InteropScope.RefOutImplementationTests.Run(generated + probe));
+    }
+
+    // #1735: the same refinement fails the same way whether the method states it or inherits it.
+    [Theory]
+    [InlineData(ContractMode.Off)]
+    [InlineData(ContractMode.Debug)]
+    [InlineData(ContractMode.Release)]
+    public void InheritedAndDirectRefinements_FailAlikeInEveryContractMode(ContractMode mode)
+    {
+        const string source = """
+            module Inheritance
+              interface IService
+                func Use (int:x | (# > 0)) → int
+                  !
+              class Inherited public
+                implements IService
+                func Use public (int:value) → int
+                  !
+                  return value
+              class Direct public
+                func Use public (int:value | (# > 0)) → int
+                  !
+                  return value
+            """;
+        var module = Parse(source, out var diagnostics);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        var checkDiagnostics = new DiagnosticBag();
+        using var checker = new ContractInheritanceChecker(checkDiagnostics);
+        var inherited = checker.Check(module);
+        var generated = new CSharpEmitter(mode, null, inherited).Emit(module);
+        const string probe = """
+
+            public static class Probe
+            {
+                public static string Run() => Call(() => new Inherited().Use(0)) + "|" + Call(() => new Direct().Use(0));
+
+                private static string Call(System.Func<int> use)
+                {
+                    try { return use().ToString(); }
+                    catch (System.Exception error) { return error.GetType().Name + ":" + ((System.ArgumentException)error).ParamName; }
+                }
+            }
+            """;
+        Assert.Equal("ArgumentOutOfRangeException:value|ArgumentOutOfRangeException:value",
+            InteropScope.RefOutImplementationTests.Run(generated + probe));
+    }
+
+    // #1735: an implementation of two refined interface methods accepts what either accepts,
+    // and rejects the rest with the refinement exception in every contract mode.
+    [Theory]
+    [InlineData(ContractMode.Off)]
+    [InlineData(ContractMode.Debug)]
+    public void InheritedRefinementsFromSeveralSources_GuardTheirDisjunction(ContractMode mode)
+    {
+        const string source = """
+            module Inheritance
+              interface IPositive
+                func Use (int:x | (# > 0)) → int
+                  !
+              interface INegative
+                func Use (int:y | (# < -10)) → int
+                  !
+              class Service public
+                implements IPositive
+                implements INegative
+                func Use public (int:value) → int
+                  !
+                  return value
+            """;
+        var module = Parse(source, out var diagnostics);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        var checkDiagnostics = new DiagnosticBag();
+        using var checker = new ContractInheritanceChecker(checkDiagnostics);
+        var inherited = checker.Check(module);
+        var generated = new CSharpEmitter(mode, null, inherited).Emit(module);
+        Assert.DoesNotContain("ContractViolationException", generated);
+        const string probe = """
+
+            public static class Probe
+            {
+                public static string Run() => Call(1) + "|" + Call(-11) + "|" + Call(-5);
+
+                private static string Call(int input)
+                {
+                    try { return new Service().Use(input).ToString(); }
+                    catch (System.ArgumentOutOfRangeException error) { return "OutOfRange:" + error.ParamName; }
+                }
+            }
+            """;
+        Assert.Equal("1|-11|OutOfRange:value", InteropScope.RefOutImplementationTests.Run(generated + probe));
     }
 }

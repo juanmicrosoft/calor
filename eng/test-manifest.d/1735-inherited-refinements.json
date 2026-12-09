@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 9,
+  "note": "#1735: inherited-refinement contract-mode rows (4), direct-vs-inherited modes (3), several-source disjunction (2)"
+}
