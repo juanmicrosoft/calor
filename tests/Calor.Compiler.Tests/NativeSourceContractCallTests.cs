@@ -532,13 +532,15 @@ public sealed class NativeSourceContractCallTests
         try
         {
             Console.SetOut(output);
+            // #1735: an inherited refinement is checked in every contract mode, like a direct
+            // one; an inherited postcondition follows the contract mode.
+            var checks = !postcondition || mode != ContractMode.Off;
             Assert.Equal(1, method.Invoke(instance, [1]));
-            Assert.Equal(mode == ContractMode.Off ? "" : "1" + Environment.NewLine, output.ToString());
-            if (mode == ContractMode.Off)
+            Assert.Equal(checks ? "1" + Environment.NewLine : "", output.ToString());
+            if (!checks)
                 Assert.Equal(-1, method.Invoke(instance, [-1]));
             else
-                // Impl inherits the declared refinement as a runtime contract guard.
-                Assert.Equal("ContractViolationException",
+                Assert.Equal(postcondition ? "ContractViolationException" : "ArgumentOutOfRangeException",
                     Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [-1])).InnerException!.GetType().Name);
         }
         finally
