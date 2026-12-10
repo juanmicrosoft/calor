@@ -10,7 +10,8 @@ Calls use parentheses; lambdas use => with an expression or an indented statemen
 
 ```
 module Name                          Module
-func Name (string:x) → string        Public by default; private is explicit
+func Name (string:x) → string        Public by default; needs its own ! row
+func Name private (int:x) → int      Modifiers follow the name; no ! row
 !                                    Pure row; cw console write; fs:r/fs:w file I/O;
                                      mut collection/heap mutation; alloc allocation
 let string:name = expression         Immutable (type optional)
