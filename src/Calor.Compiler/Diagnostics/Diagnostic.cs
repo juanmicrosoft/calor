@@ -125,9 +125,9 @@ public static class DiagnosticCode
     public const string NonPublicEffectRow = "Calor0125";
 
     /// <summary>
-    /// Error, reported only when the internal <c>ReserveDecreases</c> option is on (0.32 window,
-    /// #1784, #1793): <c>decreases</c> is used as an unescaped identifier. The word is reserved
-    /// for the termination clause; the cut-over (#1803) turns the option on.
+    /// Error (0.32 window, #1784, #1803): <c>decreases</c> is used as an unescaped identifier.
+    /// The word is reserved for the termination clause (#1888); <c>@decreases</c> stays an
+    /// identifier.
     /// </summary>
     public const string ReservedWordDecreases = "Calor0126";
 

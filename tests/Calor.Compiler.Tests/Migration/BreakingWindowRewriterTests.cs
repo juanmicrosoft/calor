@@ -40,19 +40,14 @@ public sealed class BreakingWindowRewriterTests : IDisposable
     private static BatchFileResult Run(string source, IReadOnlyList<BatchRule> rules, BatchOptions? options = null)
         => BreakingWindowRewriter.Rewrite(source, "fixture.calr", rules, options ?? new BatchOptions());
 
-    /// <summary>
-    /// Models the state after #1803: every word the batch reserves is in the keyword table, so
-    /// the default parser rejects it as an identifier. The compiler change itself lands in #1803.
-    /// </summary>
-    private static readonly BatchReader CutOverReader = new((text, diagnostics, offset, line, column) =>
+    /// <summary>The compiler's diagnostics for the old forms the cut-over (#1803) rejects.</summary>
+    private static readonly HashSet<string> CutOverCodes = new(StringComparer.Ordinal)
     {
-        var reserved = BreakingWindowRules.All.SelectMany(r => r.ReservedWords).ToHashSet(StringComparer.Ordinal);
-        return new Lexer(text, diagnostics, offset, line, column).TokenizeAllForParser()
-            .Select(t => t.Kind == TokenKind.Identifier && reserved.Contains(t.Text)
-                ? new Token(TokenKind.Invariant, t.Text, t.Span, t.Value) { DocComment = t.DocComment, IndentationDepth = t.IndentationDepth }
-                : t)
-            .ToList();
-    });
+        DiagnosticCode.ReservedWordDecreases,
+    };
+
+    private static bool RejectedOnlyAsAnOldForm(CompilationResult result) =>
+        result.HasErrors && result.Diagnostics.Errors.All(d => CutOverCodes.Contains(d.Code));
 
     // ---- The rule table -------------------------------------------------------------------
 
@@ -114,6 +109,13 @@ public sealed class BreakingWindowRewriterTests : IDisposable
     {
         var before = Program.Compile(Fixture(id, "before.calr.txt"), "fixture.calr", new CompilationOptions());
         var after = Program.Compile(Fixture(id, "after.calr.txt"), "fixture.calr", new CompilationOptions());
+        if (RejectedOnlyAsAnOldForm(before))
+        {
+            // Since the cut-over the compiler rejects the old form, so only the migrated file
+            // compiles. The C# equality was established on 0.30 source before the cut-over (#1806).
+            Assert.False(after.HasErrors, string.Join("\n", after.Diagnostics.Errors));
+            return;
+        }
         if (before.HasErrors)
         {
             Assert.Equal(ErrorSignature(before), ErrorSignature(after));
@@ -126,17 +128,14 @@ public sealed class BreakingWindowRewriterTests : IDisposable
     }
 
     [Fact]
-    public void ReserveDecreases_FixtureCompilesBeforeAndAfter_WithOnlySourcePositionsMoved()
+    public void ReserveDecreases_BeforeFixtureIsRejected_AndTheMigratedFixtureCompiles()
     {
         var before = Program.Compile(Fixture("reserve-decreases", "before.calr.txt"), "fixture.calr", new CompilationOptions());
         var after = Program.Compile(Fixture("reserve-decreases", "after.calr.txt"), "fixture.calr", new CompilationOptions());
-        Assert.False(before.HasErrors, string.Join("\n", before.Diagnostics.Errors));
+        Assert.True(RejectedOnlyAsAnOldForm(before), string.Join("\n", before.Diagnostics.Errors));
+        Assert.Contains(before.Diagnostics.Errors, d => d.Code == DiagnosticCode.ReservedWordDecreases
+            && d.Message.Contains("'@decreases'", StringComparison.Ordinal));
         Assert.False(after.HasErrors, string.Join("\n", after.Diagnostics.Errors));
-        // The escape inserts characters, so the contract checks' source offsets move; the
-        // names, statements and line numbers of the generated C# do not.
-        Assert.NotEqual(before.GeneratedCode, after.GeneratedCode);
-        Assert.Equal(BreakingWindowRewriter.MaskSourcePositions(before.GeneratedCode),
-            BreakingWindowRewriter.MaskSourcePositions(after.GeneratedCode));
     }
 
     [Theory]
@@ -151,10 +150,17 @@ public sealed class BreakingWindowRewriterTests : IDisposable
 
         var old = Program.Compile(before, "fixture.calr", new CompilationOptions());
         var rewritten = Program.Compile(result.Text, "fixture.calr", new CompilationOptions());
-        // Since the cut-over (#1803) a report-only rule's site is itself an error, which stops
-        // compilation before the effect pass reports the unrelated one.
-        Assert.Contains(old.Diagnostics.Errors, d => d.Code ==
-            (Rule(id).Kind == BatchRuleKind.Rewrite ? DiagnosticCode.ForbiddenEffect : DiagnosticCode.UnboundOldInPostcondition));
+        if (Rule(id).Kind == BatchRuleKind.Rewrite)
+        {
+            // Since the cut-over (#1803) the compiler rejects the old form while lexing, so the
+            // unrelated error is visible only once the file is migrated, and it is kept.
+            Assert.True(RejectedOnlyAsAnOldForm(old), string.Join("\n", old.Diagnostics.Errors));
+            Assert.Contains(rewritten.Diagnostics.Errors, d => d.Code == DiagnosticCode.ForbiddenEffect);
+            Assert.DoesNotContain(rewritten.Diagnostics.Errors, d => CutOverCodes.Contains(d.Code));
+            return;
+        }
+        // A report-only rule edits nothing; its site is itself an error since the cut-over.
+        Assert.Contains(old.Diagnostics.Errors, d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
         Assert.Equal(ErrorSignature(old), ErrorSignature(rewritten));
     }
 
@@ -191,13 +197,17 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         var before = Fixture(id, "before.calr.txt");
         var rule = Rule(id);
         if (rule.ReservedWords.Count > 0)
-            Assert.NotNull(CutOverReader.ParseError(before));
+            Assert.True(RejectedOnlyAsAnOldForm(Program.Compile(before, "fixture.calr", new CompilationOptions())));
 
-        var result = Run(before, [rule], new BatchOptions { Reader = CutOverReader });
+        var result = Run(before, [rule]);
         Assert.Equal(Fixture(id, "after.calr.txt"), result.Text);
-        Assert.Null(CutOverReader.ParseError(result.Text));
+        Assert.Null(BatchReader.Default.ParseError(result.Text));
         if (rule.Kind == BatchRuleKind.ReportOnly)
+        {
             Assert.NotEmpty(result.Sites);
+            Assert.Contains(Program.Compile(before, "fixture.calr", new CompilationOptions()).Diagnostics.Errors,
+                d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
+        }
     }
 
     [Fact]
@@ -268,8 +278,9 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         var path = Path.Combine(_directory, "before.calr");
         var before = Fixture("reserve-decreases", "before.calr.txt");
         File.WriteAllText(path, before);
-        var (exit, _, stderr) = CliTestHarness.RunCli(_directory, "fix", path, "--apply");
-        Assert.True(exit == 0, stderr);
+        var (_, stdout, stderr) = CliTestHarness.RunCli(_directory, "fix", path, "--apply");
+        // Since the cut-over (#1803) the old form is an error that plain fix does not repair.
+        Assert.Contains("Calor0126", stdout + stderr);
         Assert.Equal(before, File.ReadAllText(path));
     }
 

@@ -23,6 +23,10 @@ These are the changes of the 0.32 breaking window (#1803). The window record,
   of a block. Each error names the replacement: declare parameters and the return type in the
   header, write `where T : constraint`, or delete the group. `proof{...}` and `assume{...}`
   are unchanged.
+- **`decreases` is a reserved word (`Calor0126`).** The word is kept for a termination
+  clause in a later release (#1888). An identifier named `decreases` is now an error; escape
+  it as `@decreases`, which keeps the generated C# name. `calor fix --migrate 0.32` makes the
+  change for you.
 - **An unbound `old` call in a postcondition is an error (`Calor0304`).** Inside a `=>`
   postcondition, `old(...)` is reserved for the value of an expression on entry (#1890).
   A call to `old` there that binds to no function, method, parameter or local is rejected.

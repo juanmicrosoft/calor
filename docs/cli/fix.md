@@ -88,8 +88,8 @@ Each rule implements one row of the record that changes `.calr` source:
 | `old-in-postcondition` | A call to `old` in a `=>` postcondition that binds to no declaration | Report-only: lists each site |
 
 The escape keeps the identifier's name, so generated C# names do not change. A
-dotted name such as `decreases.Length` is one token, which the keyword table
-never matches, so it stays as written. A report-only rule covers a row that
+dotted name such as `decreases.Length` is one token, which the reservation
+(`Calor0126`) never matches, so it stays as written. A report-only rule covers a row that
 cannot be migrated mechanically: it lists each site, edits nothing, and the row
 is migrated by hand.
 

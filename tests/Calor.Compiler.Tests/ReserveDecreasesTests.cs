@@ -6,10 +6,10 @@ using Xunit;
 namespace Calor.Compiler.Tests;
 
 /// <summary>
-/// 0.32 window row (#1784, #1793): <c>decreases</c> is reserved. Until the cut-over (#1803)
-/// the reservation sits behind the internal <c>ReserveDecreases</c> option, off by default,
-/// and an identifier named <c>decreases</c> compiles unchanged. The new form is the escaped
-/// identifier <c>@decreases</c>.
+/// 0.32 window row (#1784, #1793, cut over in #1803): <c>decreases</c> is reserved. An
+/// unescaped identifier named <c>decreases</c> is a Calor0126 error that names the escape;
+/// <c>@decreases</c> stays an identifier. <c>calor fix --migrate 0.32</c> still migrates the
+/// old form (see <c>BreakingWindowRewriterTests</c>).
 /// </summary>
 public class ReserveDecreasesTests
 {
@@ -45,56 +45,45 @@ public class ReserveDecreasesTests
             return "left ${@decreases}"
         """;
 
-    private static readonly CompilationOptions Reserved = new() { ReserveDecreases = true };
-
     [Fact]
-    public void ByDefault_AnIdentifierNamedDecreases_CompilesWithNoDiagnostic()
+    public void EveryUnescapedUse_IsAnErrorThatNamesTheEscape()
     {
         var result = Program.Compile(OldForm, "m.calr", new CompilationOptions());
 
-        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
-        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.ReservedWordDecreases);
-        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
-    }
-
-    [Fact]
-    public void WithTheOption_EveryUnescapedUse_IsRejected()
-    {
-        var result = Program.Compile(OldForm, "m.calr", Reserved);
-
         var errors = result.Diagnostics.Where(d => d.Code == DiagnosticCode.ReservedWordDecreases).ToList();
         Assert.All(errors, e => Assert.Equal(DiagnosticSeverity.Error, e.Severity));
+        Assert.All(errors, e => Assert.Contains("'@decreases'", e.Message));
         // field, function, parameter, two reads and the local. Compilation stops after
         // lexing, so the interpolation hole is checked separately below.
         Assert.Equal(new[] { 3, 4, 7, 9, 9, 12 }, errors.Select(e => e.Span.Line).ToArray());
     }
 
     [Fact]
-    public void WithTheOption_AnInterpolationHole_IsRejected()
+    public void AnInterpolationHole_IsRejected()
     {
         var result = Program.Compile("""
             module M
               func Run public (int:x) → string
                 !
                 return "left ${decreases + x}"
-            """, "m.calr", Reserved);
+            """, "m.calr", new CompilationOptions());
 
         var error = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.ReservedWordDecreases);
         Assert.Equal(4, error.Span.Line);
     }
 
     [Fact]
-    public void TheEscapedForm_CompilesWithTheOption_AndGeneratesTheSameCSharp()
+    public void TheEscapedForm_Compiles_AndKeepsTheCSharpName()
     {
-        var oldResult = Program.Compile(OldForm, "m.calr", new CompilationOptions());
-        var newResult = Program.Compile(NewForm, "m.calr", Reserved);
+        var result = Program.Compile(NewForm, "m.calr", new CompilationOptions());
 
-        Assert.False(newResult.HasErrors, string.Join("\n", newResult.Diagnostics));
-        Assert.Equal(oldResult.GeneratedCode, newResult.GeneratedCode);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        Assert.Contains("int decreases", result.GeneratedCode);
+        Assert.DoesNotContain("@decreases", result.GeneratedCode);
     }
 
     [Fact]
-    public void CalorEmitter_WithTheOption_EscapesDecreases_AndGeneratesTheSameCSharp()
+    public void CalorEmitter_EscapesDecreases_AndTheOutputCompiles()
     {
         const string csharp = """
             public class Counter
@@ -107,29 +96,26 @@ public class ReserveDecreasesTests
         var conversion = new CSharpToCalorConverter().Convert(csharp, "counter.cs");
         Assert.NotNull(conversion.Ast);
 
-        var defaultCalor = new CalorEmitter().Emit(conversion.Ast!);
-        var reservedCalor = new CalorEmitter { ReserveDecreases = true }.Emit(conversion.Ast!);
+        var calor = new CalorEmitter().Emit(conversion.Ast!);
 
-        Assert.DoesNotContain("@decreases", defaultCalor);
-        Assert.Contains("int:@decreases", reservedCalor);
-        var defaultResult = Program.Compile(defaultCalor, "counter.calr", new CompilationOptions());
-        var reservedResult = Program.Compile(reservedCalor, "counter.calr", Reserved);
-        Assert.False(defaultResult.HasErrors, string.Join("\n", defaultResult.Diagnostics));
-        Assert.False(reservedResult.HasErrors, string.Join("\n", reservedResult.Diagnostics));
-        Assert.Equal(defaultResult.GeneratedCode, reservedResult.GeneratedCode);
+        Assert.Contains("int:@decreases", calor);
+        var result = Program.Compile(calor, "counter.calr", new CompilationOptions());
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.ReservedWordDecreases);
     }
 
     [Fact]
-    public void CalorFormatter_LeavesEachFormUnchanged()
+    public void CalorFormatter_LeavesTheEscapedFormUnchanged_AndDoesNotRewriteTheOldForm()
     {
         var formatter = new CalorFormatter();
-        foreach (var source in new[] { OldForm, NewForm })
-        {
-            var normalized = source.Replace("\r\n", "\n") + "\n";
-            var result = formatter.FormatSource(normalized, "m.calr");
-            Assert.True(result.Success, string.Join("\n", result.Errors));
-            Assert.False(result.UsedConservativeFallback, result.ConservativeFallbackReason);
-            Assert.Equal(normalized, result.Formatted);
-        }
+        var normalized = NewForm.Replace("\r\n", "\n") + "\n";
+        var result = formatter.FormatSource(normalized, "m.calr");
+        Assert.True(result.Success, string.Join("\n", result.Errors));
+        Assert.False(result.UsedConservativeFallback, result.ConservativeFallbackReason);
+        Assert.Equal(normalized, result.Formatted);
+
+        var old = OldForm.Replace("\r\n", "\n") + "\n";
+        var oldResult = formatter.FormatSource(old, "m.calr");
+        Assert.True(!oldResult.Success || oldResult.Formatted == old);
     }
 }

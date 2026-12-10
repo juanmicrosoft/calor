@@ -54,12 +54,6 @@ public sealed class CalorEmitter : IAstVisitor<string>
         finally { _inInlineSiblingContext--; }
     }
 
-    /// <summary>
-    /// Internal 0.32 window option (#1793), off by default: escape identifiers named
-    /// <c>decreases</c> as <c>@decreases</c>, the form the cut-over (#1803) requires.
-    /// </summary>
-    internal bool ReserveDecreases { get; init; }
-
     public CalorEmitter(ConversionContext? context = null)
     {
         _context = context ?? new ConversionContext();
@@ -468,7 +462,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return "";
     }
 
-    private string EscapeNamespaceName(string name) =>
+    private static string EscapeNamespaceName(string name) =>
         string.Join(".", name.Split('.').Select(segment => segment is "overflow" or "block" or "nullable"
             ? "@" + segment : EscapeCalorIdentifier(segment.TrimStart('@'))));
 
@@ -3320,12 +3314,12 @@ public sealed class CalorEmitter : IAstVisitor<string>
         "true", "false", "null"
     };
 
-    private string EscapeCalorIdentifier(string name)
+    private static string EscapeCalorIdentifier(string name)
     {
         // Strip @ prefix if present (Roslyn's Identifier.Text includes it for verbatim identifiers)
         var bareName = name.StartsWith('@') ? name[1..] : name;
         return CSharpReservedWords.Contains(bareName) || Lexer.KeywordNames.Contains(bareName)
-            || ReserveDecreases && bareName == "decreases"
+            || bareName == "decreases" // reserved by the 0.32 window (#1803), not a keyword token
             ? $"@{bareName}" : bareName;
     }
 
