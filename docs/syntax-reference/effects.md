@@ -737,6 +737,120 @@ and generated C# are the same either way.
 
 ---
 
+## Built-in Contracts That Are Assumptions
+
+The compiler ships effect manifests for the .NET base class library (BCL). Most
+of their entries are checked facts about the member. The entries below are not.
+Each one calls a member pure (an empty effect list) although the member can run
+code the effect pass never sees: a replaced culture, a format provider, an
+enumerator, a comparer, or an override of `Equals` or `GetHashCode`. That code
+can write a file, print, or throw, and a function with a pure row (`!`) that
+calls the member still compiles.
+
+These contracts stay as they are for now so that ordinary code keeps compiling:
+`n.ToString()`, `"${n}"`, and a LINQ `Where` or `Select` with pure lambdas are
+all accepted in a pure function. An earlier attempt charged these members
+`unknown`, which made every caller declare `! unknown`; it was reverted. A sound
+contract for each group is tracked in
+[#1731](https://github.com/juanmicrosoft/calor/issues/1731). Until it lands,
+treat a pure row on code that reaches these members as resting on the
+assumption named here.
+
+Lambdas and callback values you pass to these members are not part of the
+assumption. They are charged their own rows at the call site, so a `Where`
+whose lambda prints still needs `! cw`.
+
+### `System.String`
+
+Every `System.String` method is pure through one wildcard entry (`"*": []`).
+These members read the current culture or run code from their arguments:
+
+- `ToUpper()` and `ToLower()`, and their `CultureInfo` overloads, ask the
+  culture for its `TextInfo`. A program can set `CultureInfo.CurrentCulture` to
+  a subclass of `CultureInfo` that overrides `TextInfo` with its own code.
+- `Compare`, `CompareTo`, and the `string`-argument overloads of `StartsWith`,
+  `EndsWith`, `IndexOf` and `LastIndexOf` that take no `StringComparison`
+  compare with the current culture's `CompareInfo`, which a subclass can also
+  replace. So does any overload given `StringComparison.CurrentCulture`,
+  `StringComparison.CurrentCultureIgnoreCase` or a `CultureInfo`.
+- `Format` calls `ToString` on each argument, which runs any override, and
+  reads the current culture or the format provider you pass.
+- The `object` overloads of `Concat`, and `Join` over `object` values or an
+  `IEnumerable<T>`, call `ToString` on each value. The `IEnumerable` overloads
+  of `Concat` and `Join` also run the sequence's enumerator.
+
+For members that use ordinal or invariant rules the pure contract is correct:
+`Length`, `Equals(string)`, `Contains`, `Replace`, `Split`, `Trim`,
+`Substring`, `ToUpperInvariant`, `ToLowerInvariant`, the `char` overloads of
+`IndexOf`, and overloads given `StringComparison.Ordinal`,
+`OrdinalIgnoreCase`, `InvariantCulture` or `InvariantCultureIgnoreCase`.
+
+### Numeric and `bool` formatting and parsing
+
+`Parse`, `TryParse` and `ToString` on `int`, `long` and `double` are pure for
+every overload. Without a format provider they read the current culture's
+number format, which a `CultureInfo` subclass can supply from its own code.
+With a provider argument they call its `GetFormat` method, which is your code.
+Interpolating or concatenating an `int`, `long` or `double` (`"${n}"`,
+`"n=" + n`) formats the value the same way and is pure for the same reason.
+
+The `bool` members read no culture: `bool.ToString()` returns `True` or
+`False`, and `bool.Parse` accepts only those words, ignoring case and
+surrounding white space.
+
+Other formatting is already charged `unknown`, not assumed: interpolating or
+concatenating a `decimal`, `float`, `uint`, `object` or type-parameter value.
+
+### `System.Linq.Enumerable`
+
+All 61 `Enumerable` operators in the manifest are pure, including `Where`,
+`Select`, `OrderBy`, `GroupBy`, `Distinct`, `Contains`, `ToList` and
+`ToDictionary`. Apart from your lambdas, an operator can run:
+
+- the source sequence's enumerator (`GetEnumerator`, `MoveNext`, `Current`,
+  `Dispose`), which is your code when the source is your own collection type;
+- a comparer you pass (`IComparer<T>` or `IEqualityComparer<T>`);
+- the element type's `Equals`, `GetHashCode` or `CompareTo` overrides, through
+  the default comparer used by operators such as `Distinct`, `Contains`,
+  `GroupBy`, `OrderBy`, `Min` and `Max`.
+
+### `Object.Equals` and `GetHashCode`
+
+`Equals` and `GetHashCode` on `System.Object` are pure. A call through an
+`object` receiver dispatches to the override of the value's runtime type,
+which can do anything. The static `object.Equals(a, b)` calls the same
+override. `ReferenceEquals` and `GetType` run no user code, so their pure
+contract is correct.
+
+### `Nullable<T>`
+
+Every member of `Nullable<T>` (`int?`, `double?` and so on) is pure through the
+type's default entry. Two parts of that are assumed:
+
+- `Value` throws `InvalidOperationException` when there is no value, and the
+  contract does not charge `throw`.
+- `Equals`, `GetHashCode` and `ToString` forward to the wrapped value, so they
+  run that type's overrides.
+
+For `HasValue` and `GetValueOrDefault()` the pure contract is correct.
+
+### Namespace defaults: `System.Reflection`, `System.Threading`, `System.Threading.Tasks`
+
+These three namespaces have an empty default effect list. A member of them
+with no manifest entry of its own is therefore pure. For example, a public
+function declared `!` whose body is
+`return System.Reflection.Assembly.LoadFrom(path)` compiles without an effect
+diagnostic, although loading an assembly reads a file and can run its code.
+Some reflection calls are already charged `unknown` and rejected in a pure
+function, for example `MethodInfo.Invoke` and `System.Activator.CreateInstance`.
+
+This is a known gap, and it is fixed after 0.32. The fix corrects a built-in
+contract, so it may reject a program that compiles today; the compatibility
+promise allows that for soundness corrections
+([#1805](https://github.com/juanmicrosoft/calor/issues/1805)).
+
+---
+
 ## Next
 
 - [Effect manifests and package import](/guides/effect-manifests/) - External call coverage
