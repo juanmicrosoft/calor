@@ -125,6 +125,13 @@ public static class DiagnosticCode
     public const string NonPublicEffectRow = "Calor0125";
 
     /// <summary>
+    /// Error, reported only when the internal <c>ReserveDecreases</c> option is on (0.32 window,
+    /// #1784, #1793): <c>decreases</c> is used as an unescaped identifier. The word is reserved
+    /// for the termination clause; the cut-over (#1803) turns the option on.
+    /// </summary>
+    public const string ReservedWordDecreases = "Calor0126";
+
+    /// <summary>
     /// Warning (0.32 window, #1794 option 2, #1793): a retired brace group. Class A: an
     /// <c>in{...}</c> or <c>out{...}</c> section line, a braced <c>where{...}</c>, or a group after
     /// <c>invariant</c>. Class C: an empty group after <c>if</c> or <c>match</c>, or a group after a

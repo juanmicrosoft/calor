@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 6,
+  "note": "#1793: decreases reserved behind the internal ReserveDecreases option (Calor0126); default unchanged, @decreases same C#, emitter and formatter"
+}

@@ -169,6 +169,12 @@ public sealed class Parser
         TokenKind.EndClass,
     };
 
+    /// <summary>
+    /// Internal 0.32 window option (#1793): passed to the lexers of string-interpolation holes.
+    /// See <see cref="Lexer.ReserveDecreases"/>.
+    /// </summary>
+    internal bool ReserveDecreases { get; init; }
+
     public Parser(IEnumerable<Token> tokens, DiagnosticBag diagnostics)
     {
         _tokens = tokens.ToList();
@@ -696,7 +702,8 @@ public sealed class Parser
         if (valueReads.Count == 0)
             return module;
         var reparseDiagnostics = new DiagnosticBag();
-        var lowered = new Parser(_tokens, reparseDiagnostics, valueReads).ParseAndValidateModule();
+        var lowered = new Parser(_tokens, reparseDiagnostics, valueReads) { ReserveDecreases = ReserveDecreases }
+            .ParseAndValidateModule();
         // Same tokens, same errors: anything else would mean the split changed the parse.
         return reparseDiagnostics.Errors.Count == _diagnostics.Errors.Count - errorsBefore ? lowered : module;
     }
@@ -3141,11 +3148,15 @@ public sealed class Parser
         // 0.25 F2 (#906): lex the hole at its real position, so a diagnostic inside it (an
         // undefined name, a type error) points at the hole instead of line 1, column 1.
         var holeSpan = new TextSpan(part.Start, source.Length, part.Line, part.Column);
-        var lexer = new Lexer(source, _diagnostics, part.Start, part.Line, part.Column);
+        var lexer = new Lexer(source, _diagnostics, part.Start, part.Line, part.Column)
+        {
+            ReserveDecreases = ReserveDecreases
+        };
         // #1618: a hole inside a refinement predicate may name the refined value as `#`.
         var parser = new Parser(lexer.TokenizeAllForParser(), _diagnostics)
         {
-            _insideRefinementPredicate = _insideRefinementPredicate
+            _insideRefinementPredicate = _insideRefinementPredicate,
+            ReserveDecreases = ReserveDecreases
         };
         var expression = parser.ParseExpression();
         var intent = part.Intent;
