@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Ids.Tests/Calor.Ids.Tests.csproj",
+  "totalDelta": 8,
+  "note": "#1809 part 1: validate-edit allows C# under tests/ and blocks near misses"
+}
