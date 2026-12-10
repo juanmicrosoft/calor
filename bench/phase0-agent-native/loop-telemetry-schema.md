@@ -1,4 +1,4 @@
-# Loop telemetry schema (v2 and v3)
+# Loop telemetry schema (v2, v3 and v4)
 
 Per-iteration JSONL records for the agent edit–feedback loop, extending the
 existing `journal.jsonl` stream that the `dotnet` PATH shim in `run-pair.sh`
@@ -11,7 +11,7 @@ Conventions follow `docs/plans/agent-native-gates.md` §2: an **iteration** is a
 build-or-test invocation following ≥1 workspace edit; iterations-to-green
 censors at budget+1; censored fractions are reported per arm.
 
-The ordinary producer writes `/3`; the reader also accepts archived `/2`.
+The ordinary producer writes `/4`; the reader also accepts archived `/2` and `/3`.
 The separate paused PP-W gateway observer still writes `/2`. Read the record's
 discriminator, not today's producer version, when interpreting an archive.
 
@@ -19,7 +19,7 @@ discriminator, not today's producer version, when interpreting an archive.
 
 | Field | Type | Notes |
 |:------|:-----|:------|
-| `schema` | `"loop-telemetry/2"` or `"loop-telemetry/3"` | discriminator; absent on v1 records |
+| `schema` | `"loop-telemetry/2"`, `"loop-telemetry/3"` or `"loop-telemetry/4"` | discriminator; absent on v1 records |
 | `ts` | string (ISO-8601 UTC) | invocation start |
 | `pair` | string | pair/task id (`pair.json` `id`) |
 | `arm` | string | full arm label incl. variants (e.g. `calor`, `calor+exemplar`, `calor+mcp-file`) |
@@ -33,16 +33,18 @@ discriminator, not today's producer version, when interpreting an archive.
 | `src_tree_hash` | string | content hash of the src tree at this invocation; doubles as the **snapshot reference** — when snapshotting is enabled the tree is archived under `snapshots/<hash>/` for reject-replay (D4.6) |
 | `edit_mechanism` | `"raw"` \| `"mcp-file"` \| `"mcp-node"` \| `"unknown"` | how the edit since the last invocation was made. In the baseline harness (no MCP loop) all edits are `raw`; populated from the arm constraint when one is active, else `unknown` if attribution is impossible |
 | `edit_target_ids` | string[] | declaration IDs whose content changed since the previous invocation (raw-file node attribution: per-file `calor ids index` diff + changed-file mapping). Empty when no `.calr` changed or IDs absent |
-| `diagnostics` | array of compiler diagnostics | From the Calor `--format json` envelope. Each entry carries `code` and optionally `declarationId`. In `/3` the array is required; each entry also requires `severity` (`error`, `warning`, `info`), `hasFix` (the entry has a `fix` object) and `isSafeToApply` (the fix's flag; false without a fix; null when the fix object has no flag). v0.29.0's envelope fix has only `description` and `edits` (`DiagnosticEnvelope.cs` at `d82f3ae95`), so every arm-A fix records `hasFix: true, isSafeToApply: null`: safety is unknown, not unsafe. Only `true` implies `hasFix`. Absence of the ID does not imply absence of a diagnostic or fix. |
+| `diagnostics` | array of compiler diagnostics | From the Calor `--format json` envelope. Each entry carries `code` and optionally `declarationId`. In `/3` the array is required; each entry also requires `severity` (`error`, `warning`, `info`), `hasFix` (the entry has a `fix` object) and `isSafeToApply` (the fix's flag; false without a fix; null when the fix object has no flag). v0.29.0's envelope fix has only `description` and `edits` (`DiagnosticEnvelope.cs` at `d82f3ae95`), so every arm-A fix records `hasFix: true, isSafeToApply: null`: safety is unknown, not unsafe. Only `true` implies `hasFix`. Absence of the ID does not imply absence of a diagnostic or fix. In `/4` each entry also requires the location fields below. |
 | `diagnostics_truncated` | bool | The envelope had more than 50 entries; at most 50 appear in `diagnostics`. |
 | `build_diagnostics` | array of `{code, severity, generated, originKind}` | Required in `/3` on both arms. Distinct non-Calor diagnostics from the silent MSBuild rebuild, in log order, capped at 50. `severity` is `error` or `warning`; `generated` means the diagnostic's source file ends in `.g.cs`, not that its message mentions such a file. `originKind` classifies that reported file: `calr`, `g.cs`, other `cs`, or `other` (a project file, `CSC`, or no file). On the Calor arm, use `originKind: calr` rather than `generated` to count C# errors in generated code (see below). |
 | `build_diagnostics_truncated` | bool | Required in `/3`; true when more distinct build diagnostics existed than were kept. |
+| `diagnostics[].file`, `.line`, `.function` and the same on `build_diagnostics[]` | string \| null, integer ≥ 1 \| null, string \| null | Required in `/4`, refused in `/2` and `/3` (#1815). `file` is the diagnostic's file relative to the compiled source root (the bare file name when it lies outside); `line` is its 1-based line. `function` is the name of the Calor `func` or C# method that encloses that line, resolved when the record is written from the exact source copy that was compiled: the observer's `.envelope-src/` copy for `diagnostics`, the workspace `src/` for `build_diagnostics`. Each is null when the diagnostic has no location (or line 0) or the line lies outside every function. C# methods are found by a declaration-shaped line at a smaller indent, so an unusual layout can give null. A `declarationId` is not this: in 0.30 sources it is minted per copy and never equals the `f003`/`f005` of `defect.json`. |
 | `envelope_valid` | bool \| null | whether the build's JSON output validated against envelope schema v1.1; null when the arm doesn't produce envelopes (C# arm) |
 | `apply_verdict` | string \| null | reserved for the WS2 transactional apply path (`applied` \| `rejected`); null in the baseline harness, which has no apply/reject mechanism |
 | `rejected_edit` | object \| null | reserved (D4.6 replay): `{snapshotRef, payloadPath}` for a rejected edit archived under `rejects/`; null in the baseline harness |
 
 `python3 observer-diagnostics.py envelope <file>` reads the saved Calor JSON;
-`build-log <file>` reads the saved silent rebuild. They do not invoke a compiler
+`build-log <file>` reads the saved silent rebuild. `--source-root <dir>` names
+the compiled sources for the location fields. They do not invoke a compiler
 or write to a workspace. A malformed envelope or fix reports `envelope_valid:
 false`, not an observed zero fix rate. A fix whose `isSafeToApply` is present
 but not a boolean (including an explicit `null`) is malformed; an absent flag is
@@ -203,13 +205,17 @@ schema: `watch-rebuild.schema.json`.
 `extract_metrics` in `run-pair.sh` computes `iterations`, `iterationsToGreen`,
 `censored`, and `escapedBugs` from the same fields as v1 (`edited`,
 `heldout_fail`) — v2 is additive. Epoch `pins.json` gains
-`telemetrySchema: "loop-telemetry/2"` so mixed-schema epochs are detectable.
+`telemetrySchema: "loop-telemetry/2"` so mixed-schema epochs are detectable
+(`/4` since #1815). The `/3 → /4` bump only adds location fields; readers that
+need fix flags or build diagnostics treat `/3` and `/4` alike.
 The `mcp-write/1 → /2` bump is likewise additive: `extract_metrics` does not
 filter on the discriminator, so its `mcpWrites` aggregation is unaffected.
 `validate-telemetry.sh` dispatches every record on its `schema` field to the
 matching schema file and rejects unknown discriminators.
-Use `bash validate-telemetry.sh --expect loop-telemetry/3 journal.jsonl` for a
-stream that must contain only `/3`. Omitting `--expect` also accepts archived
-`/2`; it rejects `/3`-only fields on a `/2` record. An archived run without
+Use `bash validate-telemetry.sh --expect loop-telemetry/4 journal.jsonl` for a
+stream that must contain only `/4`. Omitting `--expect` also accepts archived
+`/2` and `/3`; it rejects `/3`-only fields on a `/2` record and location fields
+on a `/2` or `/3` record. An archived record without a location placed no
+diagnostic on a function; it is not evidence that none was there. An archived run without
 build diagnostics or fix flags did not observe them. It is not a run with
 zero build diagnostics or zero fixes.

@@ -43,6 +43,12 @@ def enriched_record():
     }
 
 
+def located(entries, *sites):
+    """Entries as loop-telemetry/4 projects them: each gains (file, line, function)."""
+    return [{**entry, "file": file, "line": line, "function": function}
+            for entry, (file, line, function) in zip(entries, sites)]
+
+
 def validate(records, *options):
     with tempfile.TemporaryDirectory() as temp:
         journal = Path(temp) / "journal.jsonl"
@@ -101,19 +107,21 @@ class ObserverDiagnosticTests(unittest.TestCase):
         rebuild = encode("build-log", FIXTURES / "observer-msbuild.txt")
         self.assertTrue(envelope["envelope_valid"])
         self.assertFalse(envelope["diagnostics_truncated"])
-        self.assertEqual(envelope["diagnostics"], [
+        self.assertEqual(envelope["diagnostics"], located([
             {**enriched_record()["diagnostics"][0], "declarationId": "f001"},
             *enriched_record()["diagnostics"][1:],
-        ])
-        self.assertEqual(rebuild, {"build_diagnostics": [
+        ], (None, 2, None), (None, 4, None), (None, 8, None)))
+        self.assertEqual(rebuild, {"build_diagnostics": located([
             {"code": "CS0103", "severity": "error", "generated": False, "originKind": "cs"},
             {"code": "CS0103", "severity": "error", "generated": True, "originKind": "g.cs"},
             # #line maps generated C# back to the .calr source, so it is not marked generated.
             {"code": "CS0103", "severity": "error", "generated": False, "originKind": "calr"},
             {"code": "CS1030", "severity": "warning", "generated": False, "originKind": "cs"},
             {"code": "NU1903", "severity": "warning", "generated": False, "originKind": "other"},
-        ], "build_diagnostics_truncated": False})
-        result = validate([{**archived_record(), "schema": "loop-telemetry/3", **envelope, **rebuild}])
+        ], ("Hand written.cs", 7, None), ("Generated.g.cs", 14, None), ("Program.calr", 4, None),
+           ("Hand written.cs", 3, None), ("Src.csproj", None, None)),
+            "build_diagnostics_truncated": False})
+        result = validate([{**archived_record(), "schema": "loop-telemetry/4", **envelope, **rebuild}])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_v029_fix_without_safety_flag_is_recorded_as_unknown(self):
@@ -123,8 +131,9 @@ class ObserverDiagnosticTests(unittest.TestCase):
         projected = encode("envelope", FIXTURES / "fix-v029.envelope.json")
         self.assertEqual(projected, {"envelope_valid": True, "diagnostics_truncated": False, "diagnostics": [
             {"code": "Calor0410", "severity": "error", "hasFix": True, "isSafeToApply": None,
-             "declarationId": "f001"}]})
-        result = validate([{**enriched_record(), **projected}], "--expect", "loop-telemetry/3")
+             "declarationId": "f001", "file": "Leaf.calr", "line": 3, "function": None}]})
+        result = validate([{**enriched_record(), "schema": "loop-telemetry/4", **projected,
+                            "build_diagnostics": []}], "--expect", "loop-telemetry/4")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "envelope.json"
@@ -187,8 +196,10 @@ class ArmAEnvelopeIntegrationTests(unittest.TestCase):
             fixes = [d["fix"] for d in raw["diagnostics"] if d["code"] == "Calor0410"]
             self.assertTrue(fixes and all("isSafeToApply" not in fix for fix in fixes), raw)
             self.assertIs(fields["envelope_valid"], True)
+            unlocated = [{k: v for k, v in d.items() if k not in ("file", "line", "function")}
+                         for d in fields["diagnostics"]]
             self.assertIn({"code": "Calor0410", "severity": "error", "hasFix": True, "isSafeToApply": None,
-                           "declarationId": "f001"}, fields["diagnostics"])
+                           "declarationId": "f001"}, unlocated)
 
 
 @unittest.skipUnless(shutil.which("dotnet") and shutil.which("jq"), ".NET SDK and jq required")
@@ -223,8 +234,8 @@ class ObserverIntegrationTests(unittest.TestCase):
             self.assertIs(meta["isolation"]["canary"]["ok"], True)
         rows = [json.loads(line) for line in (run / "journal.jsonl").read_text().splitlines()]
         self.assertTrue(rows)
-        self.assertTrue(all(row["schema"] == "loop-telemetry/3" for row in rows))
-        validated = validate(rows, "--expect", "loop-telemetry/3")
+        self.assertTrue(all(row["schema"] == "loop-telemetry/4" for row in rows))
+        validated = validate(rows, "--expect", "loop-telemetry/4")
         self.assertEqual(validated.returncode, 0, validated.stdout + validated.stderr)
         hashes = {row["src_tree_hash"] for row in rows}
         self.assertEqual({f"{h}.txt" for h in hashes}, {p.name for p in (run / "build-logs").iterdir()})
@@ -240,13 +251,13 @@ class ObserverIntegrationTests(unittest.TestCase):
         return run, rows
 
     @unittest.skipUnless(PRODUCT, "Release compiler and Tasks required")
-    def test_labelled_null_epoch_uses_v3_and_retains_each_source_receipt(self):
+    def test_labelled_null_epoch_uses_v4_and_retains_each_source_receipt(self):
         arms = self.root / "arms.json"
         arms.write_text(json.dumps([{"arm": "calor", "label": "primer", "syntax": "0.30",
                                      "exemplar": str(REPO / "src/Calor.Compiler/Resources/agent-syntax-exemplar.md")}]))
         self.invoke("run-epoch.sh", "--null-agent", "--arm-list", arms, "--pairs", "N1-001", "--epoch", "local-null")
         epoch = self.root / "epochs/local-null"
-        self.assertEqual(json.loads((epoch / "pins.json").read_text())["telemetrySchema"], "loop-telemetry/3")
+        self.assertEqual(json.loads((epoch / "pins.json").read_text())["telemetrySchema"], "loop-telemetry/4")
         _, rows = self.read_run(epoch, "calor")
         self.assertEqual([row["arm"] for row in rows], ["calor+exemplar"] * 2)
         self.assertEqual([row["edited"] for row in rows], [False, True])
@@ -280,7 +291,8 @@ class ObserverIntegrationTests(unittest.TestCase):
         self.assertEqual([row["iteration"] for row in rows], [1, 2])
         self.assertNotEqual(rows[0]["exit"], 0)
         self.assertEqual(rows[0]["build_diagnostics"],
-                         [{"code": "CS1029", "severity": "error", "generated": False, "originKind": "cs"}])
+                         [{"code": "CS1029", "severity": "error", "generated": False, "originKind": "cs",
+                           "file": "TextUtils.cs", "line": 1, "function": None}])
         self.assertEqual((rows[1]["exit"], rows[1]["build_diagnostics"]), (0, []))
 
     @unittest.skipUnless(PRODUCT, "Release compiler and Tasks required")

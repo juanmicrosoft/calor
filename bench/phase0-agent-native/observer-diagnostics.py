@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Project a compiler envelope or silent MSBuild log into loop-telemetry/3 fields."""
+"""Project a compiler envelope or silent MSBuild log into loop-telemetry/4 fields.
+
+loop-telemetry/4 (#1815) adds a location to every `diagnostics` and
+`build_diagnostics` entry: `file` (relative to the compiled source root, or
+the bare file name outside it), `line`, and `function`, the enclosing Calor
+`func` or C# method, resolved at capture time from that line of the exact
+source copy that was compiled. Each is null when the diagnostic carries no
+location or the line has no enclosing function.
+"""
 import argparse
 import hashlib
 import json
@@ -17,9 +25,70 @@ BUILD_DIAGNOSTIC = re.compile(
     r"(?:(?P<subcategory>[\w .-]+?)\s+)?(?P<severity>error|warning)\s+"
     r"(?P<code>[^\s:]+)\s*:\s*(?P<message>.*)$", re.IGNORECASE)
 LOCATION = re.compile(r"\(\d+(?:\s*[,-]\s*\d+)*\)$")
+LINE = re.compile(r"\((?P<line>\d+)(?:\s*[,-]\s*\d+)*\)$")
+CALOR_FUNCTION = re.compile(r"^(?P<indent>[ \t]*)func\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\b")
+CS_MEMBER = re.compile(r"^(?P<indent>[ \t]*)(?:[\w<>\[\],.?]+[ \t]+)+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+                       r"[ \t]*(?:<[^>()]*>)?[ \t]*\(")
+CS_NOT_MEMBER = {"if", "else", "while", "for", "foreach", "switch", "catch", "using", "return",
+                 "lock", "fixed", "new", "throw", "await", "yield", "case", "do", "when", "in",
+                 "is", "as", "nameof", "typeof", "sizeof", "default", "checked", "unchecked"}
 
 
-def envelope(stream):
+def _indent(text):
+    return len(text) - len(text.lstrip(" \t"))
+
+
+def _cs_member(text):
+    stripped = text.strip()
+    match = CS_MEMBER.match(text)
+    if not match or stripped.split()[0] in CS_NOT_MEMBER:
+        return None
+    head = text[:match.end()]
+    if "=" in head or (stripped.endswith(";") and "=>" not in stripped):
+        return None
+    return match
+
+
+def enclosing_function(path, line):
+    """Name of the Calor func or C# method that encloses 1-based `line`, else None."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return None
+    if not isinstance(line, int) or not 1 <= line <= len(lines):
+        return None
+    calor = str(path).endswith(".calr")
+    limit = _indent(lines[line - 1])
+    if lines[line - 1].strip() in ("{", "}", "};"):
+        limit += 1  # a body brace sits at its member's own indent
+    for index in range(line - 1, -1, -1):
+        text = lines[index]
+        match = CALOR_FUNCTION.match(text) if calor else _cs_member(text)
+        if match and (index == line - 1 or _indent(text) < limit):
+            return match.group("name")
+    return None
+
+
+def locate(file, line, root=None):
+    """The loop-telemetry/4 location fields for one diagnostic site."""
+    if not isinstance(line, int) or isinstance(line, bool) or line < 1:
+        line = None
+    if not isinstance(file, str) or not file:
+        return {"file": None, "line": line, "function": None}
+    path = Path(file)
+    if root is not None and not path.is_absolute():
+        path = Path(root) / path
+    name = file.replace("\\", "/").rsplit("/", 1)[-1]
+    if root is not None:
+        try:
+            name = Path(os.path.realpath(path)).relative_to(os.path.realpath(root)).as_posix()
+        except ValueError:
+            pass
+    return {"file": name, "line": line,
+            "function": enclosing_function(path, line) if line is not None else None}
+
+
+def envelope(stream, root=None):
     invalid = {"envelope_valid": False, "diagnostics": [], "diagnostics_truncated": False}
     try:
         doc = json.load(stream)
@@ -45,15 +114,17 @@ def envelope(stream):
                 or (identity is not None and (not isinstance(identity, str) or not identity))):
             return invalid
         if len(projected) < LIMIT:
+            location = diagnostic.get("location") if isinstance(diagnostic.get("location"), dict) else {}
             entry = {"code": code, "severity": severity, "hasFix": fix is not None,
-                     "isSafeToApply": fix.get("isSafeToApply") if fix is not None else False}
+                     "isSafeToApply": fix.get("isSafeToApply") if fix is not None else False,
+                     **locate(location.get("file"), location.get("line"), root)}
             if identity is not None:
                 entry["declarationId"] = identity
             projected.append(entry)
     return {"envelope_valid": True, "diagnostics": projected, "diagnostics_truncated": len(doc["diagnostics"]) > LIMIT}
 
 
-def build_log(stream):
+def build_log(stream, root=None):
     entries, seen = [], set()
     for line in stream:
         match = BUILD_DIAGNOSTIC.fullmatch(line.strip())
@@ -67,9 +138,13 @@ def build_log(stream):
         if len(entries) == LIMIT:
             return {"build_diagnostics": entries, "build_diagnostics_truncated": True}
         seen.add(key)
-        path = LOCATION.sub("", (match["origin"] or "").strip()).lower()
+        origin = (match["origin"] or "").strip()
+        site = LINE.search(origin)
+        path = LOCATION.sub("", origin).lower()
         entries.append({"code": match["code"], "severity": match["severity"].lower(),
-                        "generated": path.endswith(".g.cs"), "originKind": origin_kind(path)})
+                        "generated": path.endswith(".g.cs"), "originKind": origin_kind(path),
+                        **locate(LOCATION.sub("", origin) or None,
+                                 int(site["line"]) if site else None, root)})
     return {"build_diagnostics": entries, "build_diagnostics_truncated": False}
 
 
@@ -180,7 +255,7 @@ def observe_calor(args):
                                 "compilerSha256": hashlib.sha256(Path(args.compiler).read_bytes()).hexdigest(),
                                 "compilerOptions": compile_options})
     with current.open(encoding="utf-8-sig") as raw:
-        fields = envelope(raw)
+        fields = envelope(raw, work)
     ids = set()
     for rel in inputs:
         cur, prev = work / rel, previous / rel
@@ -203,7 +278,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="format", required=True)
     for name in ("envelope", "build-log"):
-        commands.add_parser(name).add_argument("path")
+        command = commands.add_parser(name)
+        command.add_argument("path")
+        command.add_argument("--source-root", type=Path,
+                             help="compiled source root: relative file names and function lookup")
     capture = commands.add_parser("observe-calor")
     capture.add_argument("source", type=Path)
     capture.add_argument("output", type=Path)
@@ -225,7 +303,7 @@ def main():
             result = snapshot_baseline(args)
         else:
             with open(args.path, encoding="utf-8-sig") as stream:
-                result = envelope(stream) if args.format == "envelope" else build_log(stream)
+                result = (envelope if args.format == "envelope" else build_log)(stream, args.source_root)
     except (OSError, UnicodeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{args.format}: {error}\n")
     json.dump(result, sys.stdout)

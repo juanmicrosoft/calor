@@ -1,0 +1,519 @@
+{
+  "arms": [
+    {
+      "costUsd": 0.0,
+      "defectsCaught": 9,
+      "key": "csharp",
+      "label": "csharp",
+      "language": "csharp",
+      "meanIterations": 1.0,
+      "meanIterationsToGreen": 1.0,
+      "verify": false,
+      "voidedAttemptsCostUsd": 0.0
+    },
+    {
+      "costUsd": 0.0,
+      "defectsCaught": 9,
+      "key": "calor",
+      "label": "calor",
+      "language": "calor",
+      "meanIterations": 1.0,
+      "meanIterationsToGreen": 1.0,
+      "verify": false,
+      "voidedAttemptsCostUsd": 0.0
+    },
+    {
+      "costUsd": 0.0,
+      "defectsCaught": 9,
+      "key": "csharp-alt",
+      "label": "csharp-alt",
+      "language": "csharp",
+      "meanIterations": 1.0,
+      "meanIterationsToGreen": 1.0,
+      "verify": false,
+      "voidedAttemptsCostUsd": 0.0
+    }
+  ],
+  "cells": [
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-001-report-audit",
+      "seededFunction": "FormatSummary",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-002-inventory-log",
+      "seededFunction": "FormatStock",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-003-config-echo",
+      "seededFunction": "FormatConfig",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-001-shipping-quote",
+      "seededFunction": "QuoteWithSurcharge",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-002-loyalty-points",
+      "seededFunction": "AwardWithFloor",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-003-request-quota",
+      "seededFunction": "GrantRequests",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-001-catalog-cache",
+      "seededFunction": "LoadSummary",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-002-ledger-view",
+      "seededFunction": "BalanceReport",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-003-session-index",
+      "seededFunction": "LookupSession",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "build-block",
+      "channelCounts": {
+        "build-block": 1,
+        "build-proof": 0,
+        "caught-unattributed": 0,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-001-report-audit",
+      "seededFunction": "FormatSummary",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "build-block",
+      "channelCounts": {
+        "build-block": 1,
+        "build-proof": 0,
+        "caught-unattributed": 0,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-002-inventory-log",
+      "seededFunction": "FormatStock",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "build-block",
+      "channelCounts": {
+        "build-block": 1,
+        "build-proof": 0,
+        "caught-unattributed": 0,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-003-config-echo",
+      "seededFunction": "FormatConfig",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-001-shipping-quote",
+      "seededFunction": "QuoteWithSurcharge",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-002-loyalty-points",
+      "seededFunction": "AwardWithFloor",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-003-request-quota",
+      "seededFunction": "GrantRequests",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "build-block",
+      "channelCounts": {
+        "build-block": 1,
+        "build-proof": 0,
+        "caught-unattributed": 0,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-001-catalog-cache",
+      "seededFunction": "LoadSummary",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "build-block",
+      "channelCounts": {
+        "build-block": 1,
+        "build-proof": 0,
+        "caught-unattributed": 0,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-002-ledger-view",
+      "seededFunction": "BalanceReport",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "calor",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "build-block",
+      "channelCounts": {
+        "build-block": 1,
+        "build-proof": 0,
+        "caught-unattributed": 0,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-003-session-index",
+      "seededFunction": "LookupSession",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-001-report-audit",
+      "seededFunction": "FormatSummary",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-002-inventory-log",
+      "seededFunction": "FormatStock",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5A-003-config-echo",
+      "seededFunction": "FormatConfig",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-001-shipping-quote",
+      "seededFunction": "QuoteWithSurcharge",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-002-loyalty-points",
+      "seededFunction": "AwardWithFloor",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5B-003-request-quota",
+      "seededFunction": "GrantRequests",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-001-catalog-cache",
+      "seededFunction": "LoadSummary",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-002-ledger-view",
+      "seededFunction": "BalanceReport",
+      "unlocatedEntries": 0
+    },
+    {
+      "arm": "csharp-alt",
+      "caught": true,
+      "caughtVotes": 1,
+      "channel": "caught-unattributed",
+      "channelCounts": {
+        "build-block": 0,
+        "build-proof": 0,
+        "caught-unattributed": 1,
+        "missed": 0,
+        "runtime-guard": 0
+      },
+      "invalidOrAbsent": 0,
+      "pair": "W5C-003-session-index",
+      "seededFunction": "LookupSession",
+      "unlocatedEntries": 0
+    }
+  ],
+  "channelOrder": [
+    "build-proof",
+    "build-block",
+    "runtime-guard",
+    "caught-unattributed",
+    "missed"
+  ],
+  "epoch": "arms-harness-030-null",
+  "mode": "null-agent",
+  "runsPerArm": 1,
+  "suite": [
+    "W5A-001-report-audit",
+    "W5A-002-inventory-log",
+    "W5A-003-config-echo",
+    "W5B-001-shipping-quote",
+    "W5B-002-loyalty-points",
+    "W5B-003-request-quota",
+    "W5C-001-catalog-cache",
+    "W5C-002-ledger-view",
+    "W5C-003-session-index"
+  ]
+}

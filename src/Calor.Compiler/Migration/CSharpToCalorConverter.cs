@@ -1921,6 +1921,14 @@ public sealed class CSharpToCalorConverter
             var binding = new Binding.Binder(new Diagnostics.DiagnosticBag());
             binding.Bind(module, null, declarationsOnly: true);
             binding.MaterializeUnknownCallableRows();
+            foreach (var position in context.SemanticCallbackPositions)
+            {
+                var row = new EffectsNode(position.Span, new Dictionary<string, string> { ["unknown"] = "*" });
+                if (position is ParameterNode { Row: null } parameter)
+                    parameter.Row = row;
+                else if (position is OutputNode { Row: null } output)
+                    output.Row = row;
+            }
 
             if (!converged)
             {

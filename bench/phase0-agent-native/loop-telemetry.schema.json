@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://calor-lang.org/schemas/loop-telemetry-3.json",
-  "title": "Calor loop telemetry record (loop-telemetry/2 and /3)",
+  "$id": "https://calor-lang.org/schemas/loop-telemetry-4.json",
+  "title": "Calor loop telemetry record (loop-telemetry/2, /3 and /4)",
   "description": "One JSONL record per harness-observed build|test|run invocation in an agent-task run. See loop-telemetry-schema.md for semantics.",
   "type": "object",
   "required": ["schema", "ts", "pair", "arm", "run", "cmd", "exit", "edited", "feedback_latency_ms", "heldout_pass", "heldout_fail", "src_tree_hash", "edit_mechanism"],
   "additionalProperties": false,
   "properties": {
-    "schema": { "enum": ["loop-telemetry/2", "loop-telemetry/3"] },
+    "schema": { "enum": ["loop-telemetry/2", "loop-telemetry/3", "loop-telemetry/4"] },
     "ts": { "type": "string", "format": "date-time" },
     "pair": { "type": "string", "minLength": 1 },
     "arm": { "type": "string", "minLength": 1 },
@@ -37,7 +37,10 @@
           "declarationId": { "type": "string", "minLength": 1 },
           "severity": { "enum": ["error", "warning", "info"] },
           "hasFix": { "type": "boolean" },
-          "isSafeToApply": { "type": ["boolean", "null"] }
+          "isSafeToApply": { "type": ["boolean", "null"] },
+          "file": { "type": ["string", "null"], "minLength": 1 },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "function": { "type": ["string", "null"], "minLength": 1 }
         },
         "if": { "properties": { "isSafeToApply": { "const": true } }, "required": ["isSafeToApply"] },
         "then": { "properties": { "hasFix": { "const": true } } }
@@ -55,7 +58,10 @@
           "code": { "type": "string", "pattern": "^(?![Cc][Aa][Ll][Oo][Rr][0-9]+$)[^\\s:]+$" },
           "severity": { "enum": ["error", "warning"] },
           "generated": { "type": "boolean" },
-          "originKind": { "enum": ["calr", "g.cs", "cs", "other"] }
+          "originKind": { "enum": ["calr", "g.cs", "cs", "other"] },
+          "file": { "type": ["string", "null"], "minLength": 1 },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "function": { "type": ["string", "null"], "minLength": 1 }
         }
       }
     },
@@ -72,18 +78,35 @@
       }
     }
   },
-  "if": { "properties": { "schema": { "const": "loop-telemetry/3" } } },
-  "then": {
+  "if": { "properties": { "schema": { "const": "loop-telemetry/2" } } },
+  "else": {
     "required": ["diagnostics", "build_diagnostics", "build_diagnostics_truncated"],
     "properties": {
       "diagnostics": { "items": { "required": ["severity", "hasFix", "isSafeToApply"] } }
     }
   },
-  "else": {
+  "then": {
     "properties": {
       "diagnostics": { "items": { "properties": { "severity": false, "hasFix": false, "isSafeToApply": false } } },
       "build_diagnostics": false,
       "build_diagnostics_truncated": false
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "schema": { "const": "loop-telemetry/4" } } },
+      "then": {
+        "properties": {
+          "diagnostics": { "items": { "required": ["file", "line", "function"] } },
+          "build_diagnostics": { "items": { "required": ["file", "line", "function"] } }
+        }
+      },
+      "else": {
+        "properties": {
+          "diagnostics": { "items": { "properties": { "file": false, "line": false, "function": false } } },
+          "build_diagnostics": { "items": { "properties": { "file": false, "line": false, "function": false } } }
+        }
+      }
+    }
+  ]
 }

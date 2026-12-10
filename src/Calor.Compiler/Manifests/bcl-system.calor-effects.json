@@ -56,6 +56,15 @@
       }
     },
     {
+      "type": "System.StringComparer",
+      "getters": {
+        "Ordinal": [],
+        "OrdinalIgnoreCase": [],
+        "InvariantCulture": [],
+        "InvariantCultureIgnoreCase": []
+      }
+    },
+    {
       "type": "System.Char",
       "methods": {
         "IsDigit": [],

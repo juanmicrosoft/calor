@@ -143,6 +143,14 @@ public sealed class DiagnosticBag : IEnumerable<Diagnostic>
         => ReportError(span, DiagnosticCode.UnexpectedToken,
             $"Expected {expected} but found {actual}");
 
+    public void ReportUnexpectedToken(TextSpan span, TokenKind expected, TokenKind actual, string hint)
+        => ReportError(span, DiagnosticCode.UnexpectedToken,
+            $"Expected {expected} but found {actual}; {hint}");
+
+    public void ReportUnexpectedToken(TextSpan span, string expected, TokenKind actual, string hint)
+        => ReportError(span, DiagnosticCode.UnexpectedToken,
+            $"Expected {expected} but found {actual}; {hint}");
+
     public void ReportMissingRequiredAttribute(TextSpan span, string tagName, string attributeName)
         => ReportError(span, DiagnosticCode.MissingRequiredAttribute,
             $"Missing required attribute '{attributeName}' on {tagName}");

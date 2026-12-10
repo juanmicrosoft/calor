@@ -5,7 +5,7 @@
 # Validates every line of the given telemetry file(s), dispatching on each
 # record's "schema" discriminator (loop plan D4.1/D4.2; latency streams per
 # WS3 D3.2):
-#   loop-telemetry/2 | /3       -> loop-telemetry.schema.json
+#   loop-telemetry/2 | /3 | /4  -> loop-telemetry.schema.json
 #   mcp-write/1 | mcp-write/2   -> mcp-write.schema.json
 #   watch-rebuild/1             -> watch-rebuild.schema.json
 #
@@ -17,7 +17,7 @@
 # Strategy (no new dependencies assumed):
 #   1. python3 + jsonschema installed  -> full JSON Schema validation
 #   2. python3 only                    -> hand-rolled check: full field
-#      semantics for loop-telemetry/2 and /3; generic required/allowed/type/enum
+#      semantics for loop-telemetry/2, /3 and /4; generic required/allowed/type/enum
 #      checks (including const-discriminated if/then/else conditionals)
 #      derived from the schema file for the flat record types
 #   3. no python3                      -> clear failure message, exit 3
@@ -69,6 +69,7 @@ loop = load("loop-telemetry.schema.json")
 SCHEMAS = {
     "loop-telemetry/2": loop,
     "loop-telemetry/3": loop,
+    "loop-telemetry/4": loop,
     "mcp-write/1": load("mcp-write.schema.json"),
     "mcp-write/2": load("mcp-write.schema.json"),
     "watch-rebuild/1": load("watch-rebuild.schema.json"),
@@ -154,7 +155,9 @@ except ImportError:
 
     def check_loop_telemetry(record, schema):  # noqa: C901 - deliberately exhaustive
         errs = []
-        version = schema["then" if record["schema"] == "loop-telemetry/3" else "else"]
+        version = schema["then" if record["schema"] == "loop-telemetry/2" else "else"]
+        # /4 requires a location on every diagnostic entry; /2 and /3 forbid it.
+        location = schema["allOf"][0]["then" if record["schema"] == "loop-telemetry/4" else "else"]
         for k in schema["required"] + version.get("required", []):
             if k not in record:
                 errs.append(f"missing required field: {k}")
@@ -200,7 +203,10 @@ except ImportError:
                 continue
             if len(entries) > spec["maxItems"]:
                 errs.append(f"{field} exceeds maxItems {spec['maxItems']}")
-            extra = version["properties"].get(field, {}).get("items")
+            extra = dict(version["properties"].get(field, {}).get("items") or {})
+            located = location["properties"][field]["items"]
+            extra["required"] = extra.get("required", []) + located.get("required", [])
+            extra["properties"] = {**extra.get("properties", {}), **located.get("properties", {})}
             for index, entry in enumerate(entries):
                 problems = (check_generic(entry, spec["items"], extra) if isinstance(entry, dict)
                             else ["entry must be an object"])

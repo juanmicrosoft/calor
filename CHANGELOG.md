@@ -27,6 +27,21 @@ All notable changes to this project will be documented in this file.
   counterexample. Only the printed text was wrong: which contracts are reported did not
   change. Cached verification results are recomputed once (cache format 1.25).
 
+### Documentation
+
+- **Built-in effect contracts that are assumptions (#1731).** The effects reference has a
+  new section, "Built-in Contracts That Are Assumptions". It lists the BCL members whose
+  shipped effect contract says pure although the member can run code the effect pass does
+  not see, and why. Five groups keep their contract for this release: culture-sensitive
+  `System.String` members; `Parse`, `TryParse` and `ToString` on `int`, `long` and `double`
+  (the `bool` members read no culture); the 61 `System.Linq.Enumerable` operators, which run
+  enumerators, comparers and `Equals`/`GetHashCode` overrides; `Object.Equals` and
+  `GetHashCode`; and `Nullable<T>`. A sixth gap is listed as well: members of
+  `System.Reflection`, `System.Threading` and `System.Threading.Tasks` with no entry of their
+  own are pure through a namespace default, so `Assembly.LoadFrom` compiles in a pure
+  function. That default is fixed after 0.32. No contract changed, and code that compiles
+  today still compiles.
+
 ## [0.31.0] - 2026-12-08
 
 Calor 0.31 changes no syntax: 0.30 source compiles as before. You can now install the

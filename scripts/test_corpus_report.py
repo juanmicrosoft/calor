@@ -41,6 +41,7 @@ class CorpusReportTests(unittest.TestCase):
         for module, attribute, replacement in (
                 (report, "ROOT", self.root),
                 (report, "PROJECTS", {"MediatR": report.PROJECTS["MediatR"]}),
+                (report, "NATIVE_FLOORS", {"MediatR": 2}),
                 (report, "git", self.fake_git),
                 (report, "run_logged", self.fake_run)):
             patcher = patch.object(module, attribute, replacement)
@@ -163,6 +164,13 @@ class CorpusReportTests(unittest.TestCase):
         self.assertFalse(any("CalorUnknownEffectReport" in arg for arg in self.build_commands[0]))
         self.assertEqual(4, len(list((self.output / "migrated").rglob("*.calr"))))
         self.assertIn("#1782 (32a0d1f64)", (self.output / "summary.md").read_text())
+
+    def test_native_count_below_floor_fails_job_but_keeps_report(self):
+        with patch.object(report, "NATIVE_FLOORS", {"MediatR": 3}):
+            self.assertEqual(1, self.run_report())
+        self.assertEqual(2, self.result()["files"]["native"])
+        self.assertIn("MediatR: 2 native files, below the floor of 3", self.errors)
+        self.assertIn("Native floors (#1647): MediatR 3.", (self.output / "summary.md").read_text())
 
     def test_nullable_regression_keeps_report_but_fails_job(self):
         self.messages = ["Generated output: CS8669: Nullable annotation; Calor1002"]

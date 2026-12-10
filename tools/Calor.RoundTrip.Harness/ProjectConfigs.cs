@@ -131,10 +131,9 @@ public static class ProjectConfigs
         ExtraBuildProperties = "-p:NuGetAudit=false -p:TreatWarningsAsErrors=false "
             + "-p:VSTestCLIRunSettings=xUnit.ParallelizeTestCollections=false",
         MinimumCoverageFraction = 0.55,
-        // 0.30 (maintainer decision, 2026-11-18): lowered from 0.40 to what the lossy leg
-        // measures. 0.30 keeps a `namespace X;` + `using` file whole as C# (14 of 32 files);
-        // every file still converts or is preserved (coverage 32/32).
-        MinimumNativeFraction = 10.0 / 32,
+        // #1647: the lossy leg converts with project context, so a `namespace X;` + `using`
+        // file takes the scoped-import projection again (20 of 32 native; pre-0.30 mark 17).
+        MinimumNativeFraction = 20.0 / 32,
         DefaultModeMinimumCoverageFraction = 8.0 / 32,
         DefaultModeMinimumNativeFraction = 5.0 / 32,
         // Preserve the historical classification (jobs 96339235881 and 96334195356).
@@ -170,7 +169,8 @@ public static class ProjectConfigs
             "**/Rendering/ReusableStringWriter.cs",
         ],
         MinimumCoverageFraction = 0.30,
-        MinimumNativeFraction = 0.25,
+        // #1647: 66 of 112 native with project context (pre-0.30 mark 54).
+        MinimumNativeFraction = 66.0 / 112,
         DefaultModeMinimumCoverageFraction = 14.0 / 112,
         DefaultModeMinimumNativeFraction = 10.0 / 112,
     };
@@ -189,10 +189,10 @@ public static class ProjectConfigs
         TargetFramework = "net8.0",
         ExtraBuildProperties = "-p:NuGetAudit=false -p:TreatWarningsAsErrors=false",
         MinimumCoverageFraction = 0.50,
-        // 0.30 (maintainer decision, 2026-11-18): lowered from 0.48 to what the lossy leg
-        // measures. 0.30 keeps a `namespace X;` + `using` file whole as C# (76 of 139
-        // files); every file still converts or is preserved (coverage 139/139).
-        MinimumNativeFraction = 58.0 / 139,
+        // #1647: 84 of 139 native with project context. The pre-0.30 mark (96) is not
+        // reached; the remaining namespace-topology files are listed in the #1647 part 1
+        // pull request (decision 1, option b, pending maintainer approval).
+        MinimumNativeFraction = 84.0 / 139,
         DefaultModeMinimumCoverageFraction = 64.0 / 139,
         DefaultModeMinimumNativeFraction = 5.0 / 139,
     };

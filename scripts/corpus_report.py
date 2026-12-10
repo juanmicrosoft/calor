@@ -142,6 +142,10 @@ def unknown_effect_share(copy, per_file):
 
 
 COLUMNS = {"unknown_effect_share": unknown_effect_share}
+# #1647 decision 2 (b): native files each project must keep, at the counts measured when #1647
+# closes. A fall fails the scheduled job. Only a reviewed pull request may lower a floor, naming
+# the files and the reason, as `_update_workflow.lowering` in eng/roundtrip-baselines.json says.
+NATIVE_FLOORS = {"MediatR": 20, "Serilog": 66, "FluentValidation": 61}
 
 
 def wire_build(project, pairs, tasks):
@@ -249,6 +253,9 @@ def markdown(results):
         for label, values in ((result["calor_commit"][:9], current),
                               ("#1782 (32a0d1f64)", BASELINE[name])):
             lines.append("| " + " | ".join(map(str, (name, label, *values))) + " |")
+    lines += ["", "Native floors (#1647): " + ", ".join(
+        f"{name} {floor}" for name, floor in NATIVE_FLOORS.items())
+        + ". The job fails when a project writes fewer native files."]
     lines += ["", "## Unknown-effect share (#1802)", "",
               "| Project | Unknown-declared callables | Unknown-charged sites | Files not measured "
               "| Most frequent unknown callee |", "|---|---:|---:|---:|---|"]
@@ -294,6 +301,9 @@ def main(argv=None):
                             if "CS8669" in row["diagnostic_ids"])
             failures.extend(f"{name}/{key}: {value['error']}" for key, value in result["columns"].items()
                             if "error" in value)
+            if result["files"]["native"] < NATIVE_FLOORS[name]:
+                failures.append(f"{name}: {result['files']['native']} native files, below the floor "
+                                f"of {NATIVE_FLOORS[name]} (NATIVE_FLOORS in scripts/corpus_report.py)")
         except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
             failures.append(f"{name}: {error}")
     (output / "summary.md").write_text(markdown(results), encoding="utf-8")

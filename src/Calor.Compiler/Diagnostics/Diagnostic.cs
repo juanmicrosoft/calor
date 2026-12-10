@@ -124,6 +124,14 @@ public static class DiagnosticCode
     public const string MissingBoundaryEffectRow = "Calor0124";
     public const string NonPublicEffectRow = "Calor0125";
 
+    /// <summary>
+    /// Warning (0.32 window, #1794 option 2, #1793): a retired brace group. Class A: an
+    /// <c>in{...}</c> or <c>out{...}</c> section line, a braced <c>where{...}</c>, or a group after
+    /// <c>invariant</c>. Class C: an empty group after <c>if</c> or <c>match</c>, or a group after a
+    /// block end. The cut-over (#1803) makes it an error.
+    /// </summary>
+    public const string RetiringBraceGroup = "Calor0127";
+
     // Call-elision diagnostics (Calor0150-0159) — RFC v0.6 call-closer-elision
 
     /// <summary>
@@ -417,6 +425,20 @@ public static class DiagnosticCode
     public const string InvalidPrecondition = "Calor0300";
     public const string InvalidPostcondition = "Calor0301";
     public const string ContractViolation = "Calor0302";
+
+    /// <summary>
+    /// Warning (0.32 window, #1784): a module-level <c>invariant</c> is parsed and emitted
+    /// as a C# comment, and nothing checks it. Reported on every use.
+    /// </summary>
+    public const string ModuleInvariantUnchecked = "Calor0303";
+
+    /// <summary>
+    /// Warning (0.32 window, #1784): inside a <c>=&gt;</c> postcondition, a bare call to
+    /// <c>old</c> that binds to no function, method, parameter or local. From #1890,
+    /// <c>old(e)</c> there means the value of <c>e</c> on entry. The warning becomes an
+    /// error in the 0.32 cut-over (#1803).
+    /// </summary>
+    public const string UnboundOldInPostcondition = "Calor0304";
 
     // Quantifier diagnostics (Calor0320-0329)
     /// <summary>
