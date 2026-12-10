@@ -232,6 +232,28 @@ For VS Code, use the same entry under `servers` in `.vscode/mcp.json`.
 `calor init --ai claude` and `calor init --ai gemini` generate their respective
 client configuration.
 
+### Resource reads by client
+
+Can each client that `calor init` configures list MCP resources and read
+`calor://primer` when asked to? Each row is one short session per client, run
+with the script in `bench/phase0-agent-native/client-resource-check/` (#1820).
+The Copilot client checked is GitHub Copilot in VS Code agent mode, which reads
+the `.vscode/mcp.json` that `calor init --ai github` writes. "Pending" means no
+session has run yet.
+
+| Client | Version | Date | Calor commit | Outcome | Limits |
+|---|---|---|---|---|---|
+| Codex CLI | | | | pending | |
+| Gemini CLI | | | | pending | |
+| GitHub Copilot in VS Code agent mode | | | | pending | |
+| Claude Code | | | | pending | |
+| GitHub Copilot CLI (optional) | | | | pending | |
+
+Outcomes: **reads** (the client read `calor://primer` after the prompt alone),
+**cannot read** (the server initialized, but no read in two attempts),
+**server not loaded** (the registration `calor init` wrote was not picked up),
+**not checked** (no session, with the reason under Limits).
+
 ## Protocol
 
 The server implements MCP `2025-03-26` over stdio with newline-delimited JSON

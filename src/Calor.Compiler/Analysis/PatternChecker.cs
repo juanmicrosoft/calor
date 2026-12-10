@@ -32,9 +32,9 @@ public sealed class PatternChecker
     }
 
     /// <summary>
-    /// Severity of <see cref="DiagnosticCode.NonExhaustiveMatch"/>. The design intent is an
-    /// error; the compile pipeline reports a warning until #1800 decides whether a default
-    /// build may reject a non-exhaustive match that compiled before.
+    /// Severity of <see cref="DiagnosticCode.NonExhaustiveMatch"/>. The compile pipeline
+    /// reports a warning: a program that compiled before the check could see a variable's
+    /// type must keep compiling (#1800, docs/design/0.32-breaking-window.md).
     /// </summary>
     public DiagnosticSeverity NonExhaustiveSeverity { get; init; } = DiagnosticSeverity.Error;
 

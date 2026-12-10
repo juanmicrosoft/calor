@@ -1,0 +1,5 @@
+{
+  "seededFunction": "AwardWithFloor",
+  "starterState": "smoke-fails",
+  "exception": "PostconditionViolationException"
+}

@@ -363,6 +363,7 @@ public sealed class ContractInheritanceChecker : IDisposable
                     pair.Method.Id,
                     pair.Method.Parameters,
                     ContractVerifier.EffectivePreconditions(pair.Method.Parameters, pair.Method.Preconditions),
+                    RefinedParameterIndexes(pair.Method.Parameters),
                     pair.Method.Postconditions,
                     pair.Method.TypeParameters
                         .Select(parameter => parameter.Name)
@@ -625,6 +626,7 @@ public sealed class ContractInheritanceChecker : IDisposable
                         baseMethod.Id,
                         baseMethod.Parameters,
                         ContractVerifier.EffectivePreconditions(baseMethod.Parameters, baseMethod.Preconditions),
+                        RefinedParameterIndexes(baseMethod.Parameters),
                         baseMethod.Postconditions,
                         baseMethod.TypeParameters
                             .Select(parameter => parameter.Name)
@@ -653,6 +655,7 @@ public sealed class ContractInheritanceChecker : IDisposable
                             pair.Method.Id,
                             pair.Method.Parameters,
                             ContractVerifier.EffectivePreconditions(pair.Method.Parameters, pair.Method.Preconditions),
+                            RefinedParameterIndexes(pair.Method.Parameters),
                             pair.Method.Postconditions,
                             pair.Method.TypeParameters
                                 .Select(parameter => parameter.Name)
@@ -1459,13 +1462,83 @@ public sealed class ContractInheritanceChecker : IDisposable
                     new AttributeCollection());
             })
             .ToArray();
+        var (refinementGuards, explicitPreconditions) = SplitInheritedPreconditions(
+            implementingMethod,
+            sources,
+            preconditions);
         return new InheritedContractInfo(
             sources.Select(source => new InheritedContractSource(
                 source.TypeName,
                 source.MethodName,
                 source.MethodId)).ToArray(),
             preconditions,
-            postconditions);
+            postconditions,
+            refinementGuards,
+            explicitPreconditions);
+    }
+
+    /// <summary>
+    /// #1735: splits the effective inherited precondition into what code generation checks
+    /// as a parameter refinement (an <c>ArgumentOutOfRangeException</c> guard in every
+    /// contract mode, like a refinement written on the implementation) and what it checks as
+    /// an explicit precondition. One source gives one guard per refined parameter plus its
+    /// explicit preconditions. Several sources weaken by disjunction, so the guard is the
+    /// disjunction of each source's refinements (only when every source refines something)
+    /// and, if any source also has explicit preconditions, the whole effective precondition
+    /// is checked as a precondition after it. Conditions reuse the rebound source nodes.
+    /// </summary>
+    private static (IReadOnlyList<InheritedRefinementGuard> Guards, IReadOnlyList<RequiresNode> Explicit)
+        SplitInheritedPreconditions(
+            MethodNode implementingMethod,
+            IReadOnlyList<ContractSource> sources,
+            IReadOnlyList<RequiresNode> effectivePreconditions)
+    {
+        string ParameterName(int index) => implementingMethod.Parameters[index].Name;
+        string SourceName(ContractSource source) => $"{source.TypeName}.{source.MethodName}";
+
+        if (sources.Count == 1)
+        {
+            var source = sources[0];
+            var refinementCount = source.RefinedParameterIndexes.Count;
+            var guards = source.Preconditions
+                .Take(refinementCount)
+                .Select((contract, position) =>
+                {
+                    var parameterName = ParameterName(source.RefinedParameterIndexes[position]);
+                    return new InheritedRefinementGuard(
+                        contract.Condition,
+                        [parameterName],
+                        $"inline refinement for parameter '{parameterName}' inherited from {SourceName(source)}");
+                })
+                .ToArray();
+            return (guards, source.Preconditions.Skip(refinementCount).ToArray());
+        }
+
+        var hasExplicit = sources.Any(source =>
+            source.Preconditions.Count > source.RefinedParameterIndexes.Count);
+        IReadOnlyList<RequiresNode> explicitPreconditions = hasExplicit
+            ? effectivePreconditions
+            : Array.Empty<RequiresNode>();
+        if (sources.Any(source => source.RefinedParameterIndexes.Count == 0))
+            return (Array.Empty<InheritedRefinementGuard>(), explicitPreconditions);
+
+        var disjunction = Disjoin(
+            sources.Select(source => Conjoin(
+                source.Preconditions
+                    .Take(source.RefinedParameterIndexes.Count)
+                    .Select(contract => contract.Condition),
+                implementingMethod.Span)),
+            implementingMethod.Span);
+        var parameterNames = sources
+            .SelectMany(source => source.RefinedParameterIndexes)
+            .Distinct()
+            .Order()
+            .Select(ParameterName)
+            .ToArray();
+        var description = "inline refinements inherited from "
+            + string.Join(", ", sources.Select(SourceName));
+        return ([new InheritedRefinementGuard(disjunction, parameterNames, description)],
+            explicitPreconditions);
     }
 
     private void AddInheritedConflictViolation(
@@ -1563,12 +1636,29 @@ public sealed class ContractInheritanceChecker : IDisposable
         return combined;
     }
 
+    /// <summary>
+    /// The parameter index of each refinement projection that
+    /// <see cref="RefinementPreconditions.Effective"/> puts before the explicit preconditions.
+    /// </summary>
+    private static int[] RefinedParameterIndexes(IReadOnlyList<ParameterNode> parameters) =>
+        parameters
+            .Select((parameter, index) => (parameter, index))
+            .Where(pair => !pair.parameter.Modifier.HasFlag(ParameterModifier.Out)
+                && pair.parameter.InlineRefinement != null)
+            .Select(pair => pair.index)
+            .ToArray();
+
+    /// <param name="RefinedParameterIndexes">
+    /// One parameter index per leading entry of <paramref name="Preconditions"/> that is a
+    /// projected parameter refinement; the remaining entries are explicit preconditions.
+    /// </param>
     private sealed record ContractSource(
         string TypeName,
         string MethodName,
         string MethodId,
         IReadOnlyList<ParameterNode> Parameters,
         IReadOnlyList<RequiresNode> Preconditions,
+        IReadOnlyList<int> RefinedParameterIndexes,
         IReadOnlyList<EnsuresNode> Postconditions,
         IReadOnlyList<string> MethodTypeParameters,
         IReadOnlyDictionary<string, string> TypeSubstitutions,
@@ -2349,13 +2439,36 @@ public sealed class InheritedContractInfo
     public string SourceDisplayName => string.Join(
         ", ",
         Sources.Select(source => $"{source.TypeName}.{source.MethodName}"));
+    /// <summary>
+    /// The effective inherited precondition (the disjunction over sources), as binding and
+    /// verification see it.
+    /// </summary>
     public IReadOnlyList<RequiresNode> Preconditions { get; }
     public IReadOnlyList<EnsuresNode> Postconditions { get; }
+
+    /// <summary>
+    /// #1735: the part of <see cref="Preconditions"/> that comes from parameter refinements.
+    /// Code generation checks it like a refinement written on the implementation.
+    /// </summary>
+    public IReadOnlyList<InheritedRefinementGuard> RefinementGuards { get; }
+
+    /// <summary>The part of <see cref="Preconditions"/> checked as explicit preconditions.</summary>
+    public IReadOnlyList<RequiresNode> ExplicitPreconditions { get; }
 
     public InheritedContractInfo(
         IReadOnlyList<InheritedContractSource> sources,
         IReadOnlyList<RequiresNode> preconditions,
         IReadOnlyList<EnsuresNode> postconditions)
+        : this(sources, preconditions, postconditions, Array.Empty<InheritedRefinementGuard>(), preconditions)
+    {
+    }
+
+    public InheritedContractInfo(
+        IReadOnlyList<InheritedContractSource> sources,
+        IReadOnlyList<RequiresNode> preconditions,
+        IReadOnlyList<EnsuresNode> postconditions,
+        IReadOnlyList<InheritedRefinementGuard> refinementGuards,
+        IReadOnlyList<RequiresNode> explicitPreconditions)
     {
         if (sources == null || sources.Count == 0)
             throw new ArgumentException(
@@ -2364,8 +2477,21 @@ public sealed class InheritedContractInfo
         Sources = sources;
         Preconditions = preconditions;
         Postconditions = postconditions;
+        RefinementGuards = refinementGuards;
+        ExplicitPreconditions = explicitPreconditions;
     }
 }
+
+/// <summary>
+/// An inherited parameter refinement, rebound to the implementation's parameter names.
+/// </summary>
+/// <param name="Condition">The refinement predicate with <c>#</c> replaced by the parameter.</param>
+/// <param name="ParameterNames">The implementation parameters the condition constrains.</param>
+/// <param name="Description">Names the refinement and where it is inherited from.</param>
+public sealed record InheritedRefinementGuard(
+    ExpressionNode Condition,
+    IReadOnlyList<string> ParameterNames,
+    string Description);
 
 public sealed record InheritedContractSource(
     string TypeName,

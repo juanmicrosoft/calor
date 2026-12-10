@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CsEffect.Core" Version="[0.15.0]" />
+    <PackageReference Include="CsEffect.System" Version="[0.15.0]" />
+    <PackageReference Include="CsEffect.Analyzer" Version="[0.15.0]" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

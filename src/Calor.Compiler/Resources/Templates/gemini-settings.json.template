@@ -14,7 +14,7 @@
             "name": "calor-validate-write",
             "type": "command",
             "command": "calor hook validate-write --format gemini $TOOL_INPUT",
-            "description": "Enforce Calor-first development - blocks creation of new .cs files"
+            "description": "Enforce Calor-first development - blocks new .cs files outside tests/"
           },
           {
             "name": "calor-validate-ids",

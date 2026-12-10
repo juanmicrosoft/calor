@@ -1,0 +1,5 @@
+{
+  "seededFunction": "BalanceReport",
+  "starterState": "build-blocked",
+  "diagnostic": "CSE003"
+}

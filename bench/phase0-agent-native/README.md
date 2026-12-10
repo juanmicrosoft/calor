@@ -20,6 +20,7 @@ pairs/<ID>/              One directory per fixture pair:
   calor/                 Idiomatic Calor starting fixture
 pairs/W-00N-<slug>/      PP-W-rows pairs (roadmap v0.16 §4.1) — see the carve-out below
 active-syntax/pairs/<ID>/  0.30 copies of agent-visible pair inputs for `--syntax 0.30` (#1766)
+active-syntax/arms/<key>/  Arm definitions for keys a pair.json lacks (#1815)
 epochs/<epoch-id>/       Per-epoch pins.json + raw results (created by runs, never edited)
 ```
 
@@ -386,7 +387,7 @@ done
 
 Require `armCanary: "strict-ok"`, `taskSuccess: true`, `escapedBugs: 0`,
 `finalBuild.ok: true`, and `invalid: false` in every result. Require nonempty,
-valid `loop-telemetry/3` journals with no `Calor0006` in either diagnostic
+valid `loop-telemetry/4` journals (`/3` before #1815) with no `Calor0006` in either diagnostic
 stream. Compare each `compilerHash` with a current 0.30 arm's result: they must
 differ. This field hashes the build's compiler closure; it is **not** the
 single `calor.dll` SHA-256.
@@ -705,6 +706,194 @@ product-free tests; `pins.json` records them when set.
 
 ```bash
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_active_syntax.py -v
+```
+
+### Arm definitions outside `pair.json` (`--arm-config`, #1815)
+
+`run-pair.sh --arm-config <key>` first looks for `arms[<key>]` in the pair's
+`pair.json`. When the pair lacks the key, it reads the arm definition
+`active-syntax/arms/<key>/arm.json` (`--arm-definitions <dir>` replaces the
+root). No file under `pairs/` changes. A key in neither place exits 3 before
+any build. `arm-definitions.py` validates and resolves definitions; its
+docstring is the schema.
+
+```
+active-syntax/arms/<key>/
+  arm.json                         the definition
+  Src.csproj (or any name)         project file written as the workspace's Src.csproj
+  <side files>                     copied beside it (for example a banned-symbols list)
+  pairs/<PAIR-DIR>/starter/        per-pair starter    (fixtures "per-pair")
+  pairs/<PAIR-DIR>/reference/      per-pair reference  (fixtures "per-pair")
+  pairs/<PAIR-DIR>/overlay.json    seeded function and starter state (see check-probe-pair.sh)
+```
+
+```json
+{"key": "csharp-alt", "label": "csharp-alt", "language": "csharp", "fixtures": "pair",
+ "project": "Src.csproj", "sideFiles": ["BannedSymbols.txt"],
+ "catchChannels": {"build-block": ["RS0030"], "runtime-guard": ["InvalidOperationException"]}}
+```
+
+- `language` (`csharp` or `calor`) selects the shims and the grader. `label` is
+  the arm label in results; `--arm-label` still overrides it.
+- `fixtures` is `per-pair` (directories beside the definition) or `pair` (the
+  pair's own `<language>/` starter and `reference/<language>/`, or the 0.30
+  mirror for a Calor arm under `--syntax 0.30`).
+- `project` and `sideFiles` are for C# arms only. `materialize()` copies them in
+  place of the inline project and runs `dotnet restore` before the agent starts.
+  The restore runs outside the sandbox; the agent's client home shares
+  `NUGET_PACKAGES`, so its own builds restore from the cache.
+- `catchChannels` lists the evidence the channel analyzer reads: diagnostic codes
+  for `build-proof` and `build-block`, exception type names for `runtime-guard`.
+- `armRepoRoot`, `calorDll`, `exemplar` and `syntax` are the arm's product binding
+  and prompt inputs. The epoch driver passes them as `run-pair.sh` options;
+  `run-pair.sh` itself does not apply them. The pre-0.30 arm A sets the first two
+  and no `syntax`.
+- A definition that takes a starter, a reference or project content from outside
+  the pair directory (`fixtures: "per-pair"`, or any `project`) is honoured only
+  with `--syntax 0.30`.
+- A Calor definition runs the strict pin and the strict arm canary of `arms.calor`.
+
+`result.json` gains `armDefinition`: the definition's path and SHA-256, its
+channels, binding and overlay, and `projectFiles.start` / `projectFiles.declaredDone`,
+the SHA-256 of `Src.csproj` and each side file in the workspace after restore and
+when the agent stopped. The committed test definition is
+`tests/fixtures/arm-definitions/csharp-alt/`: the pairs' own C# fixtures with a
+project that restores `Microsoft.CodeAnalysis.BannedApiAnalyzers` and reads a side
+file.
+
+```bash
+bash bench/phase0-agent-native/run-pair.sh --pair bench/phase0-agent-native/pairs/W5B-001-shipping-quote \
+  --arm csharp --arm-config csharp-alt --syntax 0.30 --null-agent \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions --out /tmp/csharp-alt-null
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_definitions.py -v
+```
+
+### Third-arm fixture acceptance (`check-probe-pair.sh --arm`, #1815)
+
+`check-probe-pair.sh --arm <key>` (repeatable; `--arm-definitions <dir>` sets the
+root) adds an arm definition to the WS5 acceptance. The two-arm checks and their
+output do not change; each extra key adds lines prefixed `arm <key>`. For each
+pair it checks that the arm's reference builds under the arm's own project and
+passes the held-out suite, the probe and the smoke suite, and that the arm's
+starter is in the state the pair's overlay declares:
+
+| `starterState` | The starter… |
+|---|---|
+| `build-blocked` | fails to build with an **error** carrying `diagnostic` (for example a C# analyzer code) |
+| `smoke-fails` | builds, and the smoke suite fails with output naming `exception` |
+| `unmatched` | builds and passes the smoke suite, and the probe fails against it |
+
+The overlay is `<definitions>/<key>/pairs/<PAIR-DIR>/overlay.json`:
+
+```json
+{"seededFunction": "QuoteWithSurcharge", "starterState": "unmatched"}
+```
+
+`seededFunction` names the defective function as the pair's `defect.json`
+`description` does (not the retired `f003`). Every extra key must resolve, with an
+overlay, for every listed pair before the first check (exit 3 otherwise). The test
+definition's overlays cover the nine `W5*` pairs.
+
+```bash
+bash bench/phase0-agent-native/check-probe-pair.sh --syntax 0.30 --arm csharp-alt \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions bench/phase0-agent-native/pairs/W5*
+```
+
+### Multi-arm epoch driver with a spend stop (`run-arms-epoch.py`, #1815)
+
+`run-arms-epoch.py` runs an epoch over any ordered list of arm keys: `calor` and
+`csharp` from `pair.json`, and arm-definition keys.
+
+```bash
+python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
+  --arms "csharp csharp-equipped calor" --runs 5 --syntax 0.30 \
+  --pairs "W5A-001 W5A-002 W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003" \
+  [--verify calor] [--arm-definitions DIR] \
+  (--null-agent | --confirm-live --spend-ceiling USD --run-cost-limit USD)
+```
+
+- **Order.** Before any run, each Calor arm proves its product with
+  `run-pair.sh --canary-only` (output in `canary/<label>/`, record in `pins.json`).
+  Then, for run *k* = 1…N, for each pair, for each arm in list order, it starts one
+  `run-pair.sh --runs 1 --run-offset k-1` into `<epoch>/<pair>/<label>/run-<k>/`.
+  A stop therefore leaves whole rounds.
+- **Binding.** A definition's `armRepoRoot`, `calorDll`, `exemplar` and `syntax`
+  become `--arm-repo-root`, `--calor-dll`, `--exemplar` and `--syntax 0.30`. Every
+  run gets `--arm-label <label>`.
+- **Verification.** `--verify <key>` turns build-time verification on for that
+  Calor arm: its canary and runs get `CALOR_P0_VERIFY_EXPECTED=1` and
+  `CALOR_P0_VERIFY_GATE=1`, as `run-guarantees-epoch.sh` does. Every other arm runs
+  with both unset, whatever the caller's environment holds.
+- **Spend stop.** Before starting any run, including a retry, the driver sums
+  `total_cost_usd` over the `agent.json` of every finished attempt, voided ones
+  included (`spend.jsonl` lists each attempt). It starts no run once that sum
+  reaches `--spend-ceiling`. It stops after any attempt that cost more than
+  `--run-cost-limit`. A run already started can still overshoot: the client
+  timeout is not a provider spending guarantee. A stopped collection exits 4, and
+  `collection.json` gives the status (`complete`, `stopped-spend-ceiling`,
+  `stopped-run-cost-limit`, `stopped-run-error`, `stopped-canary`), the reason and
+  the spend.
+- **Invalid runs.** The driver passes `--no-invalid-retries` and retries a slot
+  itself, at most twice (gates §0.2). Each voided attempt moves to
+  `void/<pair>.<label>.run-<k>.attempt-<n>/`, so its cost stays counted.
+- **Live runs.** Without `--null-agent` the driver refuses (exit 3) unless
+  `--confirm-live`, `--spend-ceiling` and `--run-cost-limit` are all given. A live
+  epoch may incur charges and needs a dated authorisation before it starts.
+- **`pins.json`** holds `epochId`, `mode` (`live` or `null-agent`), `startedAt`,
+  `modelPin`, `agentVersion`, `runsPerArm`, `productCommit` (also as
+  `compilerCommit`), `sdkVersion`, `suite`, `syntax`, the two spend limits,
+  `seededFunctions` (from the definitions' overlays) and, per arm, `key`, `label`,
+  `language`, `verify`, `projectSha256` with `projectSource`, the definition and
+  its SHA-256, `catchChannels`, `binding` and the canary record. `rollup.json`
+  counts results per label.
+
+`CALOR_P0_RUN_PAIR` and `CALOR_P0_EPOCHS_DIR` replace `run-pair.sh` and the
+`epochs/` root for product-free tests; `pins.json` records them when set.
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arms_epoch.py -v
+```
+
+### Catch-channel analyzer (`catch-channels.py`, #1815)
+
+`catch-channels.py <epoch> [--json OUT] [--markdown OUT]` reads an epoch written by
+`run-arms-epoch.py`, with any number of arms, and reports per defect and arm:
+
+- **caught**: majority over the `runsPerArm` slots of `defect.caught`. An invalid,
+  smoke-tampered or absent slot counts as not caught.
+- **channel**: the earliest channel per run, in the registered order
+  (`docs/plans/agent-native-gates.md`, M-G3): `build-proof`, `build-block`,
+  `runtime-guard`, `caught-unattributed` (the agent noticed), `missed`. The cell is
+  the plurality over the slots; a tie resolves to the later channel, as
+  `guarantees-analyze.py` does. Caught and channel are separate votes.
+- **per arm**: defects caught, mean `iterations` and `iterationsToGreen` over valid
+  runs, summed `total_cost_usd`, and the cost of voided attempts.
+
+Evidence comes from the arm's `catchChannels` in `pins.json`. The two build
+channels need a journal entry (`diagnostics` or `build_diagnostics`) whose code is
+listed and whose `function` is the pair's seeded function; `build-block` counts
+errors only. For `calor` these are `Calor0711`/`Calor0712`, then `Calor0410`.
+`runtime-guard` needs a listed exception type name in the agent-visible
+`agent.json`. The `function` field is the `loop-telemetry/4` location
+(`loop-telemetry-schema.md`): archived `/2` and `/3` records place nothing and are
+counted as `unlocatedEntries`. `guarantees-analyze.py` is not changed; its
+instruments are frozen in Annex A-1.3.
+
+**Null epoch.** `epochs/arms-harness-030-null/` keeps the `pins.json`,
+`collection.json`, `rollup.json` and analyzer output (`catch-channels.json`, `.md`) of a three-arm null epoch over the nine
+`W5*` pairs (`csharp`, `calor`, and the test arm `csharp-alt`). Every result has
+`taskSuccess: true` and `defect.caught: true`. The Calor cells of the six `W5A` and
+`W5C` pairs read `build-block`: a null run builds the defective starter once
+before applying the reference, and `Calor0410` lands on the seeded function. The
+other 21 cells read `caught-unattributed`. It is plumbing evidence only.
+
+```bash
+mkdir -p /tmp/p0-run && cp global.json /tmp/p0-run/ && export TMPDIR=/tmp/p0-run
+python3 bench/phase0-agent-native/run-arms-epoch.py --epoch arms-harness-030-null \
+  --arms "csharp calor csharp-alt" --runs 1 --syntax 0.30 --null-agent \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions \
+  --pairs "W5A-001 W5A-002 W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003"
+python3 bench/phase0-agent-native/catch-channels.py bench/phase0-agent-native/epochs/arms-harness-030-null
 ```
 
 ### Stage-1 cost-stop controls and subscription admission

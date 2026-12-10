@@ -128,7 +128,9 @@ from eval_trace import NA, _observer, aligned_checks, timeline
 
 
 SNAPSHOT_SCHEMA = "source-snapshot/1"
-TELEMETRY_SCHEMA = "loop-telemetry/3"
+TELEMETRY_SCHEMA = "loop-telemetry/4"
+# /4 adds diagnostic locations to /3 (#1815); both carry the enriched fields.
+TELEMETRY_SCHEMAS = ("loop-telemetry/3", "loop-telemetry/4")
 CONTRACT_REQUIREMENTS = (
     "Reconstruct before/after source and the actual changed range for accepted Write/Edit/MultiEdit operations; "
     "matching unchanged text in a whole-file Write is not enough.",
@@ -1556,7 +1558,7 @@ def classify_run(events, journal, run_dir, forms, language, compiler=None):
             continue
         if not (edited and failing > 0):
             continue
-        if (row.get("schema") != TELEMETRY_SCHEMA or row.get("envelope_valid") is not True
+        if (row.get("schema") not in TELEMETRY_SCHEMAS or row.get("envelope_valid") is not True
                 or row.get("diagnostics_truncated") is not False or row.get("build_diagnostics_truncated") is not False
                 or not isinstance(row.get("diagnostics"), list) or not isinstance(row.get("build_diagnostics"), list)):
             for form in forms:

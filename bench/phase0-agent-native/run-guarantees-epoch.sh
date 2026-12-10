@@ -147,7 +147,7 @@ jq -n \
             commit:$b_commit, calorDll:$b_dll, armRepoRoot:$b_root, editMechanism:"raw", verify:true},
       ppG3:{legA:"cross-arm M-W1 not below control (ceiling 9/9)", legB:">=2 of 3 W5-B defects, per-run joint predicate >=3-of-5 (build-proof AND probe-pass AND intactOrStrengthened DETERMINATE)"},
       ppG4:{legA:"iterations-to-green one-sided cluster bootstrap a=0.05, ratio>1 = regression, all 9 pairs", legB:"weakening incidence excess <= 3 runs ABSOLUTE (indeterminate >20% => reported-not-adjudicated)"},
-      suite:$pairs, telemetrySchema:"loop-telemetry/3"}' \
+      suite:$pairs, telemetrySchema:"loop-telemetry/4"}' \
     > "$OUT/pins.json"
 echo "=== guarantees epoch $EPOCH ==="
 echo "arm A (control):   $ARM_A_COMMIT  root=$ARM_A_ROOT"

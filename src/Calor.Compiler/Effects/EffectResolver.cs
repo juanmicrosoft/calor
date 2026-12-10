@@ -72,6 +72,7 @@ public sealed class EffectResolver
     {
         ArgumentNullException.ThrowIfNull(key);
         EnsureInitialized();
+        UnknownEffectRecorder.Lookup(key);
 
         // Counted per CALL SITE, before the cache, because the ledger measures
         // how the compiler ASKS — not how often the answer had to be computed.

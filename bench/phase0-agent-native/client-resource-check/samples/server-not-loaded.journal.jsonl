@@ -1,0 +1,3 @@
+{"argv": ["mcp", "--stdio"], "cwd": "<project>", "effectiveArgv": ["mcp", "--stdio", "--verbose"], "kind": "start", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"kind": "stdin-eof", "pid": 4242, "time": "2026-12-09T12:00:00Z"}
+{"code": 0, "kind": "exit", "pid": 4242, "time": "2026-12-09T12:00:00Z"}

@@ -10,6 +10,8 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Adoption and trust-root decisions, 2026-12-08:** recorded by the agent from the maintainer's answer in session ("Yes, all four"), and in force only once the maintainer merges this paragraph. After an outside review the maintainer forwarded, the maintainer selected decisions S7 and S9 to S11 of [§12 of the strategy review](2026-12-08-verifiable-engineering-strategy-review.md#12-second-review-2026-12-08-adoption-and-trust-root-gaps) at their recommended options. This plan changes in five places, each tagged with its decision: the 0.34 and 0.35 exit criteria, the 0.35 row and one rule of the fallback, and an untagged 0.32 sentence that restates decision S2 and changes no criterion. S7 selects a staged outreach plan. It is not an authorise entry: the default line in `docs/plans/0.31-outreach-decision.md` governs until the maintainer merges a completed entry there, and no contact is made before that. Nothing here authorises a run, spend or a public claim. The issue edits listed in §12.7 of the review were applied on 2026-12-08, and #1973 was filed.
 
+**#1647 decision, 2026-12-10:** recorded by the agent from the maintainer's answer in session ("for each decision go with your recommendation"; [record](https://github.com/juanmicrosoft/calor/issues/1787#issuecomment-7586523837), row 2). The maintainer selected option (c) of day-one item 5: the criterion "#1647 closed" moves from the 0.32 exit to the 0.33 exit, and the edge to 0.34 starts at 0.33. The reason: the migrated MediatR and Serilog libraries build with effects off, but at default enforcement they still fail on effect errors, and the FluentValidation lossy floor reached 84 of 139 files, not the 96 the issue asks for ([status](https://github.com/juanmicrosoft/calor/issues/1647#issuecomment-7568305173)). The 0.34 entry criterion is unchanged in substance and still binds. The tables below, generated from the filed registry, are not regenerated.
+
 ## 1. Planning rules
 
 1. Name the issue a new item displaces, or state that the change is text-only.
@@ -76,7 +78,6 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 - Agents may create test files through the sanctioned path: the write-hook exemption, and the rule text in whichever of the agent file and the MCP server instructions the #1823 record leaves carrying the rules (#1809).
 - Unknown-effect share reported per corpus project (the corpus part of #1802; its agent-run table may follow).
 - calor init delivery default decided (#1823), after #1605 Stage 2 is recorded as not run (#1823 then takes its not-run branch).
-- #1647 closed.
 
 ### 0.33
 
@@ -93,12 +94,13 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 - Edition re-affirmed after #1650 and the per-agent results report, or declared here after a 0.32 deferral, or a second deferral recorded with its effect on 0.36 entry (#1846).
 - calor test and calor check discover tests written in .calr (#1825).
 - If #1846 records that a spelling changes, or #1825 is held because the promise covers tool layout, the record states what the release does; the criterion is then met by that record.
+- #1647 closed (moved from the 0.32 exit on 2026-12-10).
 
 ### 0.34
 
 **Entry criteria**
 
-- #1647 closed (0.32 exit).
+- #1647 closed (0.33 exit; moved from the 0.32 exit on 2026-12-10).
 - Adopter checkpoint recorded; scope is cut per the fallback table if it applies.
 
 **Exit criteria**
@@ -171,7 +173,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 - 0.31 → 0.32: the first 0.31 exit criterion met as option B defines it: #1605 Stage 1 published on 0.30 against a concurrent C# arm on the same pinned model, `claude-opus-5-5` (an arm is one side of a comparison: the same tasks done in one language under one setup), with all 20 cells (four arms on five pairs) at 10 valid runs. An incomplete or aborted run does not satisfy this edge, and results and registration count as evidence only once the later dated activation entry and the other prerequisites in [Evaluation status in 0.31](#evaluation-status-in-031) are merged. Soundness sweep green on the registered 0.30 packet for the 0.31 run count (#1783). The #1782 baseline recorded, and the corpus report job (#1779) running before #1802, #1784 and #1800 start.
 - #1605 Stage 2 → #1823 (the `calor init` delivery default): Stage 2 is not run under option B, so it must be recorded on #1605 as not run before #1823 is decided; #1823 then takes its not-run branch ("not measured, default unchanged"). Stage 2 and the end-to-end leg do not hold the 0.31 release.
 - 0.32 → 0.33: edition declared or its deferral recorded (#1805); #1823 decided.
-- 0.32 → 0.34: #1647 closed.
+- 0.33 → 0.34: #1647 closed (the 0.32 → 0.34 edge until 2026-12-10).
 - 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; 0.36 is entered only on recorded consent.
 - 0.31 and 0.32 → 0.35: sweep green for the proof-claim count in `docs/release-policy.md` (#1783), counted from the latest re-registration of the packet (a freeze that only adds rows does not restart the count); seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816).
 - 0.34 → 0.35: the pilot-independent half of #1702 merged on `main`, or its slip recorded on #1702. On a slip, the strict rule of #1868 compares frozen contracts with `--weakening-check` as rule 7 of the depth plan's §4 wrote it, and the 0.35 reading states that limit: one top-level function per call, no effect rows, no members.

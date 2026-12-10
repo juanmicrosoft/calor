@@ -36,11 +36,12 @@ class CorpusReportTests(unittest.TestCase):
             (self.root / binary).touch()
         self.messages = []
         self.restore_exit = self.migrate_exit = 0
-        self.remove_row = self.wrong_head = self.dirty = False
+        self.remove_row = self.wrong_head = self.dirty = self.no_records = False
         self.build_commands = []
         for module, attribute, replacement in (
                 (report, "ROOT", self.root),
                 (report, "PROJECTS", {"MediatR": report.PROJECTS["MediatR"]}),
+                (report, "NATIVE_FLOORS", {"MediatR": 2}),
                 (report, "git", self.fake_git),
                 (report, "run_logged", self.fake_run)):
             patcher = patch.object(module, attribute, replacement)
@@ -69,6 +70,9 @@ class CorpusReportTests(unittest.TestCase):
             self.assertEqual(4, len(xml.findall(".//Compile[@Remove]")))
             self.assertEqual(4, len(xml.findall(".//CalorCompile")))
             self.assertIsNotNone(xml.find("Import"))
+            for argument in command:
+                if argument.startswith("-p:CalorUnknownEffectReport="):
+                    self.write_unknown_effects(Path(argument.split("=", 1)[1]))
             log.write_text("Subject.calr(1,1): Calor error Calor0407: missing row\n" +
                            "\n".join(f"Subject.cs({i},1): error CS0103: missing" for i in range(25)))
             return 1
@@ -95,6 +99,26 @@ class CorpusReportTests(unittest.TestCase):
                                    "fileResults": rows[:-1] if self.remove_row else rows}}))
         return self.migrate_exit
 
+    def write_unknown_effects(self, directory):
+        if self.no_records:
+            return
+        def record(source, declared, callables, charged, sites, callees):
+            return {"schema_version": 1, "source": source, "measured": True,
+                    "callables": {"total": callables, "declares_unknown": declared,
+                                  "effects_assumed": 1, "body_charged_unknown": declared},
+                    "sites": {"total": sites, "charged_unknown": charged},
+                    "unknown_callees": [{"callee": c, "sites": n} for c, n in callees]}
+        rows = {"Native.calr": record("Native.calr", 1, 4, 3, 10, [("System.Version..ctor", 2),
+                                                                   ("r.Next", 1)]),
+                "nested/Member.calr": record("nested/Member.calr", 0, 6, 1, 10,
+                                             [("System.Version..ctor", 1)]),
+                "Whole.calr": {"schema_version": 1, "source": "Whole.calr", "measured": False,
+                               "reason": "compile stopped before the effect pass at Calor0100"}}
+        for name, row in rows.items():
+            path = directory / f"{name}.unknown-effects.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(row))
+
     def run_report(self):
         with contextlib.redirect_stderr(io.StringIO()) as errors:
             code = report.main(["--output", str(self.output)])
@@ -115,7 +139,21 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("failed", rows["Unverified"]["round_trip"])
         self.assertEqual(["fixture"], rows["Member"]["trigger"])
         self.assertEqual("unwritten", rows["linked"]["class"])
-        self.assertEqual({}, data["columns"])
+        self.assertEqual({"unknown_effect_share": {
+            "unknown_declared_share": 0.1, "unknown_charged_site_share": 0.2,
+            "measured_files": 2,
+            "not_measured_files": [{"path": "Whole.calr",
+                                    "reason": "compile stopped before the effect pass at Calor0100"}],
+            "callables": 10, "unknown_declared_callables": 1, "effects_assumed_callables": 2,
+            "unknown_charged_body_callables": 1, "sites": 20, "unknown_charged_sites": 4,
+            "distinct_unknown_callees": 2,
+            "top_unknown_callees": [{"callee": "System.Version..ctor", "sites": 3},
+                                    {"callee": "r.Next", "sites": 1}]}}, data["columns"])
+        archived = self.output / "unknown-effects/MediatR"
+        self.assertTrue((archived / "nested/Member.calr.unknown-effects.json").is_file())
+        self.assertEqual(3, json.loads((archived / "unknown-callees.json").read_text())[0]["sites"])
+        self.assertIn("| MediatR | 1 / 10 (0.1) | 4 / 20 (0.2) | 1 | `System.Version..ctor` (3) |",
+                      (self.output / "summary.md").read_text())
         self.assertEqual("not-run", data["tests"]["status"])
         for key in ("build", "build_effects_default"):
             self.assertEqual("failed", data[key]["status"])
@@ -123,8 +161,16 @@ class CorpusReportTests(unittest.TestCase):
             self.assertIn("Calor error Calor0407", data[key]["errors"][0])
         self.assertIn("-p:CalorEnforceEffects=false", self.build_commands[0])
         self.assertNotIn("-p:CalorEnforceEffects=false", self.build_commands[1])
+        self.assertFalse(any("CalorUnknownEffectReport" in arg for arg in self.build_commands[0]))
         self.assertEqual(4, len(list((self.output / "migrated").rglob("*.calr"))))
         self.assertIn("#1782 (32a0d1f64)", (self.output / "summary.md").read_text())
+
+    def test_native_count_below_floor_fails_job_but_keeps_report(self):
+        with patch.object(report, "NATIVE_FLOORS", {"MediatR": 3}):
+            self.assertEqual(1, self.run_report())
+        self.assertEqual(2, self.result()["files"]["native"])
+        self.assertIn("MediatR: 2 native files, below the floor of 3", self.errors)
+        self.assertIn("Native floors (#1647): MediatR 3.", (self.output / "summary.md").read_text())
 
     def test_nullable_regression_keeps_report_but_fails_job(self):
         self.messages = ["Generated output: CS8669: Nullable annotation; Calor1002"]
@@ -149,6 +195,13 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("bad", columns["fails"]["error"])
         self.assertEqual("module Native", columns["later"]["module"])
         self.assertTrue((self.output / "summary.md").is_file())
+
+    def test_missing_unknown_effect_records_fail_the_column(self):
+        self.no_records = True
+        self.assertEqual(1, self.run_report())
+        self.assertIn("wrote no unknown-effect records",
+                      self.result()["columns"]["unknown_effect_share"]["error"])
+        self.assertIn("| MediatR | error |", (self.output / "summary.md").read_text())
 
     def test_invalid_measurements_fail_closed(self):
         for setting, value, message in (("wrong_head", True, "committed pin"),

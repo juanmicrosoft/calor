@@ -204,7 +204,7 @@ jq -n \
               {metric:"output-tokens-to-green", pointGate:1.25, lowerBoundGate:1.0,
                note:"FAILS iff BOTH the one-sided 95% cluster-bootstrap LOWER bound of the median paired ratio (treatment/control) exceeds 1.0 AND the point estimate exceeds 1.25 (gates Annex A, A-1.4 tranche 1)",
                pairs:$neutral} else null end),
-      suite:$pairs, telemetrySchema:"loop-telemetry/3"}' \
+      suite:$pairs, telemetrySchema:"loop-telemetry/4"}' \
     > "$OUT/pins.json"
 echo "=== M5 epoch $EPOCH ==="
 echo "arm A: $ARM_A_COMMIT ($ARM_A_MECH)  $ARM_A_DLL"

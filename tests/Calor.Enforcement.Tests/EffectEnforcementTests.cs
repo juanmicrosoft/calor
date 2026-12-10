@@ -902,6 +902,36 @@ module Test Test block
             d => d.Code == DiagnosticCode.ForbiddenEffect && d.Message.Contains("'unknown'"));
     }
 
+    [Theory]
+    [InlineData("Ordinal", false)]
+    [InlineData("OrdinalIgnoreCase", false)]
+    [InlineData("InvariantCulture", false)]
+    [InlineData("InvariantCultureIgnoreCase", false)]
+    [InlineData("CurrentCulture", true)]
+    public void StringComparerStaticComparers_ArePureExceptTheAmbientCulture(string comparer, bool unknown)
+    {
+        // #1645: Stage 1 arm B passed StringComparer.Ordinal to a HashSet constructor in
+        // W3-003 (5 runs) and paid a Calor0410 'unknown' iteration each time.
+        var result = TestHarness.CompileWithEffects($$"""
+            module Test
+              func Distinct public (string[]:keys) → int
+                ! mut, alloc
+                let HashSet<string>:seen = new HashSet<string>(StringComparer.{{comparer}})
+                each string:key in keys
+                  seen.Add(key)
+                return seen.Count
+            """, enforceEffects: true, policy: Calor.Compiler.Effects.UnknownCallPolicy.Strict);
+
+        if (unknown)
+        {
+            Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.UnknownExternalCall
+                && d.Message.Contains($"StringComparer.get_{comparer}"));
+            return;
+        }
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors.Select(e => e.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.UnknownExternalCall);
+    }
+
     [Fact]
     public void TierB_E2E_UndeclaredDbEffect_ProducesForbiddenEffect()
     {

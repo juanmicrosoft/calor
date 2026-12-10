@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Calor.Compiler.Parsing;
+
 namespace Calor.Compiler.Effects;
 
 /// <summary>
@@ -122,4 +126,233 @@ public sealed class EffectEntry
 {
     public string Kind { get; set; } = "";
     public string Value { get; set; } = "";
+}
+
+/// <summary>
+/// #1802: an opt-in record of how much of one module is outside effect checking because of
+/// <c>unknown</c>. Pass an instance in <see cref="CompilationOptions.UnknownEffects"/>; after the
+/// compile, <see cref="Record"/> is null when the effect pass did not run (enforcement off, or an
+/// earlier phase stopped the compile). Recording reads what the pass does and changes nothing.
+///
+/// <para>A <em>site</em> is a call, constructor, member access or operator for which the pass
+/// looked up an effect contract (it asked <see cref="EffectResolver"/>) or charged
+/// <c>unknown</c>. A charge is counted where the pass makes it (the unknown-call path, an
+/// unresolvable free name, or an invoked value whose row is unknown), not from diagnostics, so
+/// sites inside a callable that declares <c>! unknown</c> are counted although Calor0411 is not
+/// reported there. Sites are keyed by span: the fixpoint re-walks a body without counting it twice.</para>
+/// </summary>
+public sealed class UnknownEffectRecorder
+{
+    public const int SchemaVersion = 1;
+
+    [ThreadStatic] private static UnknownEffectRecorder? t_active;
+
+    private readonly List<OpenSite> _open = new();
+    private readonly Dictionary<(int Start, int Length), UnknownEffectSite> _sites = new();
+
+    /// <summary>The record of the last compile, or null when the effect pass did not run.</summary>
+    public UnknownEffectRecord? Record { get; private set; }
+
+    internal IDisposable Activate()
+    {
+        _open.Clear();
+        _sites.Clear();
+        Record = null;
+        var prior = t_active;
+        t_active = this;
+        return new Activation(prior);
+    }
+
+    internal void Complete(EffectEnforcementPass pass, string? sourcePath)
+    {
+        var callables = pass.DeclarationFacts.Values
+            .Select(fact => new UnknownEffectCallable(
+                fact.FunctionId, fact.Name, fact.Kind, fact.Span,
+                DeclaresUnknown: fact.HasDeclaration
+                    && fact.DeclaredRow.Kind == Binding.BoundTypes.EffectRowKind.Unknown,
+                EffectsAssumed: fact.InferredRow.Kind == Binding.BoundTypes.EffectRowKind.Assumed,
+                BodyChargedUnknown: fact.InferredRow.Kind == Binding.BoundTypes.EffectRowKind.Unknown))
+            .Concat(pass.StaticInitializerFacts.Select(init => new UnknownEffectCallable(
+                $"{init.Owner}..cctor", $"{init.Owner}..cctor", "static-initializer", init.Span,
+                init.DeclaresUnknown, init.Assumed, init.ChargedUnknown)))
+            .OrderBy(callable => callable.Span.Start).ThenBy(callable => callable.Id, StringComparer.Ordinal)
+            .ToList();
+        var sites = _sites.Values.OrderBy(site => site.Span.Start).ThenBy(site => site.Span.Length).ToList();
+        Record = new UnknownEffectRecord(sourcePath, callables, sites);
+    }
+
+    internal static SiteScope Open(string functionId, string kind, TextSpan span)
+    {
+        var recorder = t_active;
+        if (recorder == null)
+            return default;
+        recorder._open.Add(new OpenSite(functionId, kind, span));
+        return new SiteScope(recorder, recorder._open.Count);
+    }
+
+    internal static void Lookup(EffectResolverKey key)
+    {
+        if (t_active is { _open.Count: > 0 } recorder)
+            recorder._open[^1].LastKey = key;
+    }
+
+    internal static void Charge(string functionId, string target, TextSpan span)
+    {
+        var recorder = t_active;
+        if (recorder == null)
+            return;
+        if (recorder._open.Count == 0)
+        {
+            recorder.Merge(functionId, "other", span, lookedUp: false, [target]);
+            return;
+        }
+        var site = recorder._open[^1];
+        site.Callees.Add(site.LastKey is { } key ? CalleeName(key) : target);
+    }
+
+    private static string CalleeName(EffectResolverKey key) => key.Kind switch
+    {
+        EffectMemberKind.Constructor => $"{key.DeclaringType}..ctor",
+        EffectMemberKind.Getter => $"{key.DeclaringType}.get_{key.MemberName}",
+        EffectMemberKind.Setter => $"{key.DeclaringType}.set_{key.MemberName}",
+        _ => $"{key.DeclaringType}.{key.MemberName}",
+    };
+
+    private void Close(int depth)
+    {
+        while (_open.Count >= depth)
+        {
+            var site = _open[^1];
+            _open.RemoveAt(_open.Count - 1);
+            if (site.LastKey != null || site.Callees.Count > 0)
+                Merge(site.FunctionId, site.Kind, site.Span, site.LastKey != null, site.Callees);
+        }
+    }
+
+    private void Merge(string functionId, string kind, TextSpan span, bool lookedUp, IEnumerable<string> callees)
+    {
+        var key = (span.Start, span.Length);
+        if (!_sites.TryGetValue(key, out var site))
+        {
+            site = new UnknownEffectSite(functionId, kind, span);
+            _sites[key] = site;
+        }
+        site.LookedUp |= lookedUp;
+        site.Callees.UnionWith(callees);
+    }
+
+    private sealed class OpenSite(string functionId, string kind, TextSpan span)
+    {
+        public string FunctionId { get; } = functionId;
+        public string Kind { get; } = kind;
+        public TextSpan Span { get; } = span;
+        public EffectResolverKey? LastKey { get; set; }
+        public List<string> Callees { get; } = new();
+    }
+
+    internal readonly struct SiteScope : IDisposable
+    {
+        private readonly UnknownEffectRecorder? _recorder;
+        private readonly int _depth;
+
+        internal SiteScope(UnknownEffectRecorder recorder, int depth)
+        {
+            _recorder = recorder;
+            _depth = depth;
+        }
+
+        public void Dispose() => _recorder?.Close(_depth);
+    }
+
+    private sealed class Activation(UnknownEffectRecorder? prior) : IDisposable
+    {
+        public void Dispose() => t_active = prior;
+    }
+}
+
+/// <summary>#1802: one callable the effect pass checked.</summary>
+public sealed record UnknownEffectCallable(
+    string Id, string Name, string Kind, TextSpan Span,
+    bool DeclaresUnknown, bool EffectsAssumed, bool BodyChargedUnknown);
+
+/// <summary>#1802: one site that looked up an effect contract or was charged <c>unknown</c>.</summary>
+public sealed class UnknownEffectSite(string functionId, string kind, TextSpan span)
+{
+    public string FunctionId { get; } = functionId;
+    public string Kind { get; } = kind;
+    public TextSpan Span { get; } = span;
+    public bool LookedUp { get; internal set; }
+    /// <summary>The callees charged <c>unknown</c> here: declaring type and member, or source text.</summary>
+    public SortedSet<string> Callees { get; } = new(StringComparer.Ordinal);
+    public bool ChargedUnknown => Callees.Count > 0;
+}
+
+/// <summary>#1802: the per-file record <see cref="UnknownEffectRecorder"/> produces.</summary>
+public sealed record UnknownEffectRecord(
+    string? SourcePath,
+    IReadOnlyList<UnknownEffectCallable> Callables,
+    IReadOnlyList<UnknownEffectSite> Sites)
+{
+    public int DeclaresUnknownCount => Callables.Count(callable => callable.DeclaresUnknown);
+    public int EffectsAssumedCount => Callables.Count(callable => callable.EffectsAssumed);
+    public int ChargedUnknownSiteCount => Sites.Count(site => site.ChargedUnknown);
+
+    public JsonObject ToJson(string? source = null)
+    {
+        static JsonObject Span(TextSpan span) => new()
+        {
+            ["line"] = span.Line, ["column"] = span.Column, ["start"] = span.Start, ["length"] = span.Length,
+        };
+        var callees = new JsonArray();
+        foreach (var (callee, count) in Sites.SelectMany(site => site.Callees)
+                     .GroupBy(callee => callee, StringComparer.Ordinal)
+                     .Select(group => (group.Key, group.Count()))
+                     .OrderByDescending(pair => pair.Item2).ThenBy(pair => pair.Key, StringComparer.Ordinal))
+            callees.Add(new JsonObject { ["callee"] = callee, ["sites"] = count });
+        return new JsonObject
+        {
+            ["schema_version"] = UnknownEffectRecorder.SchemaVersion,
+            ["source"] = source ?? SourcePath,
+            ["measured"] = true,
+            ["callables"] = new JsonObject
+            {
+                ["total"] = Callables.Count,
+                ["declares_unknown"] = DeclaresUnknownCount,
+                ["effects_assumed"] = EffectsAssumedCount,
+                ["body_charged_unknown"] = Callables.Count(callable => callable.BodyChargedUnknown),
+            },
+            ["sites"] = new JsonObject
+            {
+                ["total"] = Sites.Count,
+                ["charged_unknown"] = ChargedUnknownSiteCount,
+            },
+            ["unknown_callees"] = callees,
+            ["callable_list"] = new JsonArray(Callables.Select(callable => (JsonNode)new JsonObject
+            {
+                ["id"] = callable.Id, ["name"] = callable.Name, ["kind"] = callable.Kind,
+                ["span"] = Span(callable.Span),
+                ["declares_unknown"] = callable.DeclaresUnknown,
+                ["effects_assumed"] = callable.EffectsAssumed,
+                ["body_charged_unknown"] = callable.BodyChargedUnknown,
+            }).ToArray()),
+            ["site_list"] = new JsonArray(Sites.Select(site => (JsonNode)new JsonObject
+            {
+                ["callable"] = site.FunctionId, ["kind"] = site.Kind, ["span"] = Span(site.Span),
+                ["looked_up"] = site.LookedUp, ["charged_unknown"] = site.ChargedUnknown,
+                ["callees"] = new JsonArray(site.Callees.Select(callee => (JsonNode)callee!).ToArray()),
+            }).ToArray()),
+        };
+    }
+
+    /// <summary>The record for a file the effect pass did not reach.</summary>
+    public static JsonObject NotMeasured(string source, string reason) => new()
+    {
+        ["schema_version"] = UnknownEffectRecorder.SchemaVersion,
+        ["source"] = source,
+        ["measured"] = false,
+        ["reason"] = reason,
+    };
+
+    public static string Serialize(JsonObject record) =>
+        record.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
 }

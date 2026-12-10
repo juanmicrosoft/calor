@@ -8,9 +8,10 @@ namespace Calor.Compiler.Commands;
 
 /// <summary>
 /// <c>calor fix --apply</c> applies the safe, deterministic patches that diagnostics
-/// carry (<c>--dry-run</c> reports them without writing). The archived section-tag
-/// migrations (<c>--elide-call-closers</c>, <c>--heal-closers</c>) were removed in 0.30
-/// with the <c>§</c> syntax (#1598).
+/// carry (<c>--dry-run</c> reports them without writing). <c>calor fix --migrate 0.32</c>
+/// applies only the rules of the 0.32 breaking-window batch (#1806), never a safe patch.
+/// The archived section-tag migrations (<c>--elide-call-closers</c>, <c>--heal-closers</c>)
+/// were removed in 0.30 with the <c>§</c> syntax (#1598).
 /// </summary>
 public static class FixCommand
 {
@@ -36,18 +37,68 @@ public static class FixCommand
             DefaultValueFactory = _ => "text"
         };
 
-        var command = new Command("fix", "Apply safe diagnostic patches")
+        var migrateOption = new Option<string?>("--migrate")
+        {
+            Description = "Apply only the rules of a breaking-window batch (0.32) instead of safe patches"
+        };
+        var excludeFileOption = new Option<string?>("--exclude-file")
+        {
+            Description = "With --migrate: a file listing paths to skip, one per line (relative to that file; a trailing / names a directory)"
+        };
+        var fromOption = new Option<string?>("--from")
+        {
+            Description = "With --migrate: state that the input is source of this edition (0.30), for rules that give a spelling a new meaning"
+        };
+        var stdinOption = new Option<bool>("--stdin")
+        {
+            Description = "With --migrate: read one module on standard input and write the rewritten module to standard output"
+        };
+
+        var command = new Command("fix", "Apply safe diagnostic patches, or migrate a breaking-window batch")
         {
             rootArgument,
             applyOption,
             noImplicitSystemOption,
             dryRunOption,
             formatOption,
+            migrateOption,
+            excludeFileOption,
+            fromOption,
+            stdinOption,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
             var json = string.Equals(parseResult.GetValue(formatOption), "json", StringComparison.OrdinalIgnoreCase);
+            var batch = parseResult.GetValue(migrateOption);
+            var migrateOnly = parseResult.GetValue(stdinOption) || parseResult.GetValue(excludeFileOption) != null
+                || parseResult.GetValue(fromOption) != null;
+            if (batch != null || migrateOnly)
+            {
+                var usage = batch == null ? "--stdin, --exclude-file and --from require --migrate"
+                    : parseResult.GetValue(applyOption) ? "--migrate applies only batch rules; do not combine it with --apply"
+                    : batch != BreakingWindowRules.Batch ? $"unknown batch '{batch}'; expected {BreakingWindowRules.Batch}"
+                    : parseResult.GetValue(fromOption) is { } from && from != "0.30" ? $"unknown edition '{from}' for --from; expected 0.30"
+                    : null;
+                if (usage != null)
+                {
+                    EmitErrorEnvelope(json, DiagnosticCode.CliUsageError, usage, filePath: null);
+                    Console.Error.WriteLine(usage);
+                    return 2;
+                }
+                var batchOptions = new BatchOptions
+                {
+                    StatedOldSource = parseResult.GetValue(fromOption) != null,
+                    CompilationOptions = new CompilationOptions
+                    {
+                        IncludeImplicitSystemUsing = !parseResult.GetValue(noImplicitSystemOption)
+                    },
+                };
+                if (parseResult.GetValue(stdinOption))
+                    return await MigrateTextAsync(Console.In, Console.Out, Console.Error, BreakingWindowRules.All, batchOptions);
+                return await MigrateAsync(parseResult.GetValue(rootArgument)!, parseResult.GetValue(excludeFileOption),
+                    parseResult.GetValue(dryRunOption), json, BreakingWindowRules.All, batchOptions, Console.Out, Console.Error);
+            }
             if (!parseResult.GetValue(applyOption))
             {
                 const string message = "specify --apply";
@@ -142,6 +193,224 @@ public static class FixCommand
             Console.WriteLine($"fix: {(dryRun ? "[dry-run] " : "")}files_changed={changedFiles} edits={editsApplied} errors={diagnostics.Errors.Count} warnings={diagnostics.Warnings.Count}");
         }
         return diagnostics.HasErrors ? 1 : 0;
+    }
+
+    /// <summary>
+    /// Text mode: one complete module on <paramref name="input"/>, the rewritten module on
+    /// <paramref name="output"/>. A refused or failed module writes nothing to the output.
+    /// </summary>
+    internal static async Task<int> MigrateTextAsync(TextReader input, TextWriter output, TextWriter error,
+        IReadOnlyList<BatchRule> rules, BatchOptions options)
+    {
+        var source = await input.ReadToEndAsync();
+        var result = BreakingWindowRewriter.Rewrite(source, "stdin.calr", rules, options);
+        foreach (var site in result.Sites)
+            error.WriteLine($"report stdin:{site.Line}:{site.Column}: [{site.RuleId}] {site.Message}");
+        if (result.Status is BatchFileStatus.Skipped or BatchFileStatus.Failed)
+        {
+            error.WriteLine($"{(result.Status == BatchFileStatus.Skipped ? "skip" : "fail")} stdin: {result.Reason}");
+            return 1;
+        }
+        await output.WriteAsync(result.Text);
+        await output.FlushAsync();
+        return 0;
+    }
+
+    /// <summary>
+    /// Batch mode: applies the batch rules to every <c>.calr</c> file under <paramref name="target"/>,
+    /// except paths on the legacy-dialect allowlist and in the exclusion file.
+    /// </summary>
+    internal static async Task<int> MigrateAsync(string target, string? excludeFile, bool dryRun, bool json,
+        IReadOnlyList<BatchRule> rules, BatchOptions options, TextWriter output, TextWriter error)
+    {
+        var diagnostics = new DiagnosticBag();
+        var files = new List<object>();
+        var skipped = new List<(string Path, string Reason)>();
+        var sites = new List<(string Path, BatchSite Site)>();
+        var edits = rules.ToDictionary(r => r.Id, _ => 0, StringComparer.Ordinal);
+        var filesByRule = rules.ToDictionary(r => r.Id, _ => 0, StringComparer.Ordinal);
+        var changedFiles = 0;
+        var failed = 0;
+        var lines = new List<string>();
+        try
+        {
+            var fullPath = Path.GetFullPath(target);
+            if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
+                throw new FileNotFoundException("Input path not found", fullPath);
+            var baseDirectory = Directory.Exists(fullPath) ? fullPath : Path.GetDirectoryName(fullPath)!;
+            string Display(string path) => Path.GetRelativePath(baseDirectory, path).Replace('\\', '/');
+
+            var exclusions = new List<(string Path, bool Directory, string Reason)>();
+            if (excludeFile != null)
+                exclusions.AddRange(ReadExclusionFile(Path.GetFullPath(excludeFile)));
+            exclusions.AddRange(ReadLegacyDialectRegistry(baseDirectory));
+
+            var paths = File.Exists(fullPath) ? [fullPath]
+                : EnumerateCalrFiles(new DirectoryInfo(fullPath)).Order(StringComparer.Ordinal).ToArray();
+            if (paths.Any(path => !path.EndsWith(".calr", StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Expected a .calr file or a directory containing .calr files.");
+
+            var comparer = Incremental.BuildStateCache.GetPathComparer();
+            foreach (var path in paths)
+            {
+                var exclusion = exclusions.FirstOrDefault(e => e.Directory
+                    ? path.StartsWith(e.Path, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+                    : comparer.Equals(path, e.Path));
+                if (exclusion.Reason != null)
+                {
+                    skipped.Add((Display(path), exclusion.Reason));
+                    continue;
+                }
+
+                var snapshot = await SourceFileSnapshot.ReadAsync(path);
+                var result = BreakingWindowRewriter.Rewrite(snapshot.Text, snapshot.Path, rules, options);
+                foreach (var site in result.Sites)
+                    sites.Add((Display(path), site));
+                switch (result.Status)
+                {
+                    case BatchFileStatus.Skipped:
+                        skipped.Add((Display(path), result.Reason!));
+                        continue;
+                    case BatchFileStatus.Failed:
+                        failed++;
+                        diagnostics.Add(new Diagnostic(DiagnosticCode.CliInternalError, DiagnosticSeverity.Error,
+                            $"Migration failed: {result.Reason}", path, 1, 1));
+                        continue;
+                    case BatchFileStatus.Rewritten:
+                        if (!dryRun)
+                        {
+                            await SafeSourceFile.WriteParsedAsync(snapshot, result.Text, persisted =>
+                            {
+                                if (!string.Equals(persisted, result.Text, StringComparison.Ordinal))
+                                    throw new InvalidDataException("Persisted source does not match the rewritten module.");
+                            });
+                        }
+                        changedFiles++;
+                        var perRule = result.EditsByRule.Where(e => e.Value > 0).ToDictionary(e => e.Key, e => e.Value);
+                        foreach (var (rule, count) in perRule)
+                        {
+                            edits[rule] += count;
+                            filesByRule[rule]++;
+                        }
+                        files.Add(new { path = Display(path), edits = perRule });
+                        lines.Add($"{(dryRun ? "would rewrite" : "rewrote")} {Display(path)}: "
+                            + string.Join(" ", perRule.Select(e => $"{e.Key}={e.Value}")));
+                        break;
+                }
+            }
+            foreach (var group in sites.GroupBy(s => s.Site.RuleId))
+                filesByRule[group.Key] = group.Select(s => s.Path).Distinct().Count();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            var code = ex is FileNotFoundException ? DiagnosticCode.CliInputNotFound : DiagnosticCode.CliInternalError;
+            diagnostics.Add(new Diagnostic(code, DiagnosticSeverity.Error, $"Migration failed: {ex.Message}", target, 1, 1));
+        }
+
+        if (json)
+        {
+            output.WriteLine(EnvelopeWriter.Serialize("fix", new
+            {
+                operation = "migrate",
+                batch = BreakingWindowRules.Batch,
+                dryRun,
+                changedFiles,
+                editsApplied = edits.Values.Sum(),
+                rules = rules.Select(r => new
+                {
+                    id = r.Id,
+                    row = r.Row,
+                    kind = r.Kind == BatchRuleKind.ReportOnly ? "report-only" : "rewrite",
+                    edits = edits[r.Id],
+                    files = filesByRule[r.Id],
+                    sites = sites.Count(s => s.Site.RuleId == r.Id),
+                }),
+                files,
+                skipped = skipped.Select(s => new { path = s.Path, reason = s.Reason }),
+                reports = sites.Select(s => new { path = s.Path, line = s.Site.Line, column = s.Site.Column, rule = s.Site.RuleId, message = s.Site.Message }),
+            }, diagnostics));
+        }
+        else
+        {
+            foreach (var line in lines)
+                output.WriteLine(line);
+            foreach (var (path, reason) in skipped)
+                output.WriteLine($"skip {path}: {reason}");
+            foreach (var (path, site) in sites)
+                output.WriteLine($"report {path}:{site.Line}:{site.Column}: [{site.RuleId}] {site.Message}");
+            foreach (var diagnostic in diagnostics)
+                error.WriteLine(diagnostic);
+            foreach (var rule in rules)
+            {
+                output.WriteLine(rule.Kind == BatchRuleKind.ReportOnly
+                    ? $"rule {rule.Id} (report-only): sites={sites.Count(s => s.Site.RuleId == rule.Id)} files={filesByRule[rule.Id]}"
+                    : $"rule {rule.Id}: edits={edits[rule.Id]} files={filesByRule[rule.Id]}");
+            }
+            output.WriteLine($"fix --migrate {BreakingWindowRules.Batch}: {(dryRun ? "[dry-run] " : "")}files_changed={changedFiles} "
+                + $"edits={edits.Values.Sum()} skipped={skipped.Count} reported={sites.Count} failed={failed}");
+        }
+        return diagnostics.HasErrors ? 1 : 0;
+    }
+
+    /// <summary>
+    /// One path per line, relative to the exclusion file's directory. A trailing <c>/</c>
+    /// names a directory; blank lines and lines starting with <c>#</c> are ignored.
+    /// </summary>
+    private static IEnumerable<(string Path, bool Directory, string Reason)> ReadExclusionFile(string file)
+    {
+        if (!File.Exists(file))
+            throw new FileNotFoundException("Exclusion file not found", file);
+        var directory = Path.GetDirectoryName(file)!;
+        foreach (var raw in File.ReadAllLines(file))
+        {
+            var entry = raw.Trim();
+            if (entry.Length == 0 || entry.StartsWith('#'))
+                continue;
+            yield return ToExclusion(directory, entry, $"excluded by {Path.GetFileName(file)}");
+        }
+    }
+
+    internal const string LegacyDialectRegistry = "tests/TestData/ActiveSyntax/inputs.json";
+
+    /// <summary>
+    /// The legacy-dialect allowlist (#1763) of the enclosing repository, found by walking up
+    /// from <paramref name="start"/>. Its files must stay byte-identical. A prefix entry selects
+    /// the registered <c>originalPaths</c> under it, as <c>scripts/check_legacy_dialects.py</c> reads it.
+    /// </summary>
+    private static IEnumerable<(string Path, bool Directory, string Reason)> ReadLegacyDialectRegistry(string start)
+    {
+        var directory = new DirectoryInfo(start);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, LegacyDialectRegistry)))
+            directory = directory.Parent;
+        if (directory == null)
+            yield break;
+
+        using var registry = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(directory.FullName, LegacyDialectRegistry)));
+        if (!registry.RootElement.TryGetProperty("legacyDialects", out var groups))
+            yield break;
+        var originals = registry.RootElement.TryGetProperty("originalPaths", out var list)
+            ? list.EnumerateArray().Select(p => p.GetString()!).ToList()
+            : [];
+        foreach (var group in groups.EnumerateArray())
+        {
+            var reason = $"legacy-dialect allowlist ({group.GetProperty("class").GetString()}, "
+                + $"{group.GetProperty("dialect").GetString()})";
+            var selected = group.TryGetProperty("originalPrefix", out var prefix)
+                ? originals.Where(p => p.StartsWith(prefix.GetString()!, StringComparison.Ordinal))
+                : group.GetProperty("paths").EnumerateArray().Select(p => p.GetString()!);
+            foreach (var path in selected)
+                yield return ToExclusion(directory.FullName, path, reason);
+        }
+    }
+
+    private static (string Path, bool Directory, string Reason) ToExclusion(string root, string entry, string reason)
+    {
+        var isDirectory = entry.EndsWith('/');
+        var full = Path.GetFullPath(Path.Combine(root, entry.TrimEnd('/')));
+        return (isDirectory ? full + Path.DirectorySeparatorChar : full, isDirectory, reason);
     }
 
     private static IEnumerable<string> EnumerateCalrFiles(DirectoryInfo root)

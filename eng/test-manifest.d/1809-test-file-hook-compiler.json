@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 28,
+  "note": "#1809 part 1: tests/ hook exemption on four entry points, denial text, end-to-end loop"
+}

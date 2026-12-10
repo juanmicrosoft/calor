@@ -62,6 +62,36 @@ public class InitCommandTests : IDisposable
         Assert.Equal("User header\n" + pointer + "\nUser footer\n", await File.ReadAllTextAsync(path));
     }
 
+    /// <summary>
+    /// #1823 decisions 1 and 2 (<c>docs/plans/0.32-delivery-and-budget-record.md</c>): the primer form
+    /// <c>calor init --ai &lt;agent&gt;</c> writes without <c>--primer</c>, the other form stays selectable,
+    /// and no starter file is written by default.
+    /// </summary>
+    [Theory]
+    [InlineData("claude", "CLAUDE.md", true)]
+    [InlineData("codex", "AGENTS.md", true)]
+    [InlineData("gemini", "GEMINI.md", true)]
+    [InlineData("github", ".github/copilot-instructions.md", true)]
+    public void Init_WritesRecordedDefaultPrimerFormAndKeepsTheOtherSelectable(string agent, string file, bool inlineByDefault)
+    {
+        var project = CreateStarterProject("App");
+        var home = Directory.CreateDirectory(Path.Combine(_testDirectory, "home")).FullName;
+        var environment = new Dictionary<string, string> { ["HOME"] = home, ["USERPROFILE"] = home };
+        var primer = McpMessageHandler.GetPrimerContentPublic();
+        bool Inlined(params string[] extra)
+        {
+            var (code, stdout, stderr) = CliTestHarness.RunCli(
+                _testDirectory, environment, ["init", "--ai", agent, "--project", project, .. extra]);
+            Assert.True(code == 0, stdout + stderr);
+            return File.ReadAllText(Path.Combine(_testDirectory, file)).Contains(primer, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(inlineByDefault, Inlined());
+        Assert.Empty(Directory.GetFiles(_testDirectory, "*.calr", SearchOption.AllDirectories));
+        Assert.Equal(!inlineByDefault, Inlined("--force", "--primer", inlineByDefault ? "pointer" : "inline"));
+        Assert.Equal(inlineByDefault, Inlined("--force", "--primer", inlineByDefault ? "inline" : "pointer"));
+    }
+
     [Fact]
     public void Init_StarterUsesSelectedProjectAndOnlyReplacesOnForce()
     {
@@ -468,6 +498,25 @@ Run `dotnet build` to compile.
         Assert.Contains("Rule 2: Convert C# to Calor before modifying", template);
         Assert.Contains("Rule 3: Never edit generated files", template);
         Assert.Contains("Rule 4: Compile with `calor_compile`", template);
+    }
+
+    [Theory]
+    [InlineData("CLAUDE.md.template")]
+    [InlineData("AGENTS.md.template")]
+    [InlineData("GEMINI.md.template")]
+    [InlineData("copilot-instructions.md.template")]
+    public void AgentTemplates_PermitCSharpTestFilesUnderTests(string name)
+    {
+        var template = EmbeddedResourceHelper.ReadTemplate(name);
+
+        Assert.Contains("You may create and edit C# test files under `tests/`.", template);
+    }
+
+    [Fact]
+    public void Primer_SaysWhereTestsGoAndWhatRunsThem()
+    {
+        Assert.Contains("Tests are xUnit C# files in `tests/`; `calor check <dir>` runs them.",
+            McpMessageHandler.GetPrimerContentPublic());
     }
 
     [Fact]

@@ -5,6 +5,12 @@ To add a column, register a function in COLUMNS. It receives (working_copy,
 per_file) while the migrated sources still exist and returns a JSON object.
 Adding a key does not change schema_version. Raise or return {"error": message}
 on failure; the report retains the error and the job fails after all columns run.
+
+The effects-default build also sets CalorUnknownEffectReport, so the Calor build task
+writes one unknown-effect record per .calr into UNKNOWN_EFFECTS inside the copy (#1802).
+The build forces effect checking on with the strict unknown-call policy and uses the
+project's own references; its status does not affect the records. They are archived under
+unknown-effects/<project>/ with the full unknown-callee list.
 """
 
 import argparse
@@ -33,7 +39,8 @@ BASELINE = {
     "Serilog": (110, 66, 31, 13, 0, 110, "failed", "failed"),
     "FluentValidation": (140, 61, 77, 1, 1, 139, "passed", "passed"),
 }
-COLUMNS = {}
+UNKNOWN_EFFECTS = ".calor-unknown-effects"
+TOP_CALLEES = 20
 DIAGNOSTIC = re.compile(r"CS8669|\b(?:CS|Calor|MSB|NU|NETSDK)\d{4,}\b")
 
 
@@ -89,6 +96,58 @@ def classify(envelope, copy, library):
             sorted(per_file, key=lambda row: row["path"]), pairs)
 
 
+def share(part, whole):
+    return round(part / whole, 4) if whole else None
+
+
+def unknown_effect_share(copy, per_file):
+    """#1802: unknown-declared callables and unknown-charged sites over every measured file."""
+    directory = copy / UNKNOWN_EFFECTS
+    records = sorted(directory.rglob("*.unknown-effects.json")) if directory.is_dir() else []
+    if not records:
+        return {"error": "the effects-default build wrote no unknown-effect records"}
+    totals = Counter()
+    callees = Counter()
+    not_measured = []
+    for path in records:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not record["measured"]:
+            not_measured.append({"path": record["source"], "reason": record["reason"]})
+            continue
+        totals["measured_files"] += 1
+        for key in ("total", "declares_unknown", "effects_assumed", "body_charged_unknown"):
+            totals[f"callables_{key}"] += record["callables"][key]
+        totals["sites"] += record["sites"]["total"]
+        totals["charged_unknown_sites"] += record["sites"]["charged_unknown"]
+        callees.update({row["callee"]: row["sites"] for row in record["unknown_callees"]})
+    ranked = sorted(callees.items(), key=lambda pair: (-pair[1], pair[0]))
+    (directory / "unknown-callees.json").write_text(json.dumps(
+        [{"callee": callee, "sites": count} for callee, count in ranked], indent=2) + "\n",
+        encoding="utf-8")
+    return {
+        "unknown_declared_share": share(totals["callables_declares_unknown"], totals["callables_total"]),
+        "unknown_charged_site_share": share(totals["charged_unknown_sites"], totals["sites"]),
+        "measured_files": totals["measured_files"],
+        "not_measured_files": sorted(not_measured, key=lambda row: row["path"]),
+        "callables": totals["callables_total"],
+        "unknown_declared_callables": totals["callables_declares_unknown"],
+        "effects_assumed_callables": totals["callables_effects_assumed"],
+        "unknown_charged_body_callables": totals["callables_body_charged_unknown"],
+        "sites": totals["sites"],
+        "unknown_charged_sites": totals["charged_unknown_sites"],
+        "distinct_unknown_callees": len(ranked),
+        "top_unknown_callees": [{"callee": callee, "sites": count}
+                                for callee, count in ranked[:TOP_CALLEES]],
+    }
+
+
+COLUMNS = {"unknown_effect_share": unknown_effect_share}
+# #1647 decision 2 (b): native files each project must keep, at the counts measured when #1647
+# closes. A fall fails the scheduled job. Only a reviewed pull request may lower a floor, naming
+# the files and the reason, as `_update_workflow.lowering` in eng/roundtrip-baselines.json says.
+NATIVE_FLOORS = {"MediatR": 20, "Serilog": 66, "FluentValidation": 61}
+
+
 def wire_build(project, pairs, tasks):
     tree = ET.parse(project)
     root = tree.getroot()
@@ -113,6 +172,8 @@ def build(copy, project, framework, effects_off, log):
                "-nodeReuse:false", "-p:UseSharedCompilation=false"]
     if effects_off:
         command.append("-p:CalorEnforceEffects=false")
+    else:
+        command.append(f"-p:CalorUnknownEffectReport={copy / UNKNOWN_EFFECTS}")
     code = run_logged(command, copy, log)
     errors = []
     with log.open(encoding="utf-8", errors="replace") as stream:
@@ -175,6 +236,8 @@ def measure(name, compiler, tasks, output, commit):
             except Exception as error:  # Isolate each opt-in measurement, not the core report.
                 value = {"error": f"{type(error).__name__}: {error}"}
             result["columns"][key] = value
+        if (copy / UNKNOWN_EFFECTS).is_dir():
+            shutil.copytree(copy / UNKNOWN_EFFECTS, output / "unknown-effects" / name)
         return result
 
 
@@ -190,6 +253,26 @@ def markdown(results):
         for label, values in ((result["calor_commit"][:9], current),
                               ("#1782 (32a0d1f64)", BASELINE[name])):
             lines.append("| " + " | ".join(map(str, (name, label, *values))) + " |")
+    lines += ["", "Native floors (#1647): " + ", ".join(
+        f"{name} {floor}" for name, floor in NATIVE_FLOORS.items())
+        + ". The job fails when a project writes fewer native files."]
+    lines += ["", "## Unknown-effect share (#1802)", "",
+              "| Project | Unknown-declared callables | Unknown-charged sites | Files not measured "
+              "| Most frequent unknown callee |", "|---|---:|---:|---:|---|"]
+    for result in results:
+        column = result["columns"].get("unknown_effect_share", {})
+        if "error" in column or not column:
+            lines.append(f"| {result['project']} | error | error | | {column.get('error', 'missing')} |")
+            continue
+        top = column["top_unknown_callees"]
+        lines.append("| " + " | ".join(map(str, (
+            result["project"],
+            f"{column['unknown_declared_callables']} / {column['callables']} "
+            f"({column['unknown_declared_share']})",
+            f"{column['unknown_charged_sites']} / {column['sites']} "
+            f"({column['unknown_charged_site_share']})",
+            len(column["not_measured_files"]),
+            f"`{top[0]['callee']}` ({top[0]['sites']})" if top else "none"))) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -218,6 +301,9 @@ def main(argv=None):
                             if "CS8669" in row["diagnostic_ids"])
             failures.extend(f"{name}/{key}: {value['error']}" for key, value in result["columns"].items()
                             if "error" in value)
+            if result["files"]["native"] < NATIVE_FLOORS[name]:
+                failures.append(f"{name}: {result['files']['native']} native files, below the floor "
+                                f"of {NATIVE_FLOORS[name]} (NATIVE_FLOORS in scripts/corpus_report.py)")
         except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
             failures.append(f"{name}: {error}")
     (output / "summary.md").write_text(markdown(results), encoding="utf-8")

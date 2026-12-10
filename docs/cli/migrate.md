@@ -374,9 +374,21 @@ A `whole-file-preservation` loss takes precedence over other losses; remaining
 written files with losses are partly preserved. Unwritten inputs stay in the
 denominator. The `project-mode-corpus-reports` artifact retains per-project
 JSON, raw reports, logs and written `.calr` files for 90 days. The summary
-compares measured rows with the nullable-fix baseline; the counts are not
-floors. The separate directory-mode PR check still requires every discovered
-input to be written.
+compares measured rows with the nullable-fix baseline. Native files are also
+held to per-project floors (`NATIVE_FLOORS` in `scripts/corpus_report.py`:
+MediatR 20, Serilog 66, FluentValidation 61; #1647). A project below its floor
+fails the scheduled job. Only a reviewed pull request may lower a floor, naming
+each file and the reason. Like any scheduled job, a failure two days running
+gets an issue naming the failing step. The separate directory-mode PR check
+still requires every discovered input to be written. It publishes no native
+count, because its copies have no project file or references.
+
+The effects-default build also sets `CalorUnknownEffectReport` (#1802). The
+`unknown_effect_share` column holds the share of checked callables that declare
+`! unknown`, the share of contract-lookup sites charged `unknown`, the raw counts,
+the files the effect pass did not reach, and the 20 most frequent unknown callees.
+The artifact keeps every per-file record and the full callee list under
+`unknown-effects/<project>/`. Whole-file preserved files contain no callables.
 
 ### Markdown Report
 

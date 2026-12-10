@@ -46,19 +46,22 @@ class DefaultMigrateReportTests(unittest.TestCase):
         result = summarize(self.envelope, self.root)
         self.assertEqual(result["written"], 2)
         self.assertEqual(result["fully_native_written"], 1)
-        self.assertEqual(result["native_file_fraction"], 0.25)
+        self.assertNotIn("native_file_fraction", result)
         self.assertEqual(result["genuinely_failed"], 1)
         self.assertEqual(result["converted_but_blocked"], 1)
         self.assertEqual(result["passthrough_units_by_reason"], {"roundtrip-validation": 1})
         self.assertEqual(result["build"]["status"], "not-run")
         self.assertEqual(result["tests"]["status"], "not-run")
-        self.assertIn("not-run", markdown([{**result, "project": "Fixture"}]))
+        table = markdown([{**result, "project": "Fixture"}])
+        self.assertIn("not-run", table)
+        # #1647 decision 3 (b): directory mode publishes no native column.
+        self.assertNotIn("Native file fraction", table)
 
-    def test_refused_native_path_does_not_inflate_fraction(self):
+    def test_refused_native_path_does_not_count_as_native(self):
         self.files[0]["status"] = 2
         Path(self.files[0]["outputPath"]).unlink()
         self.files[0]["outputPath"] = None
-        self.assertEqual(summarize(self.envelope, self.root)["native_file_fraction"], 0)
+        self.assertEqual(summarize(self.envelope, self.root)["fully_native_written"], 0)
 
     def test_losses_prevent_native_claim_even_with_native_path(self):
         self.files[1]["conversionPaths"]["outcome"] = "native"
@@ -131,7 +134,7 @@ class DefaultMigrateReportTests(unittest.TestCase):
         output = self.run_report_command(result)
         recorded = json.loads((output / "default-migrate.json").read_text())["projects"][0]
         self.assertEqual(recorded["written"], recorded["total"])
-        self.assertEqual(recorded["native_file_fraction"], 0.25)
+        self.assertNotIn("native_file_fraction", recorded)
         self.assertEqual(recorded["build"]["status"], "not-run")
         self.assertEqual(recorded["tests"]["status"], "not-run")
 

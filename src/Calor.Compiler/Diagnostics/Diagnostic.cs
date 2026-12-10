@@ -124,6 +124,21 @@ public static class DiagnosticCode
     public const string MissingBoundaryEffectRow = "Calor0124";
     public const string NonPublicEffectRow = "Calor0125";
 
+    /// <summary>
+    /// Error (0.32 window, #1784, #1803): <c>decreases</c> is used as an unescaped identifier.
+    /// The word is reserved for the termination clause (#1888); <c>@decreases</c> stays an
+    /// identifier.
+    /// </summary>
+    public const string ReservedWordDecreases = "Calor0126";
+
+    /// <summary>
+    /// Error (0.32 window, #1794 option 2, #1803): a retired brace group. Class A: an
+    /// <c>in{...}</c> or <c>out{...}</c> section line, a braced <c>where{...}</c>, or a group after
+    /// <c>invariant</c>. Class C: an empty group after <c>if</c> or <c>match</c>, or a group after a
+    /// block end. The message names the replacement.
+    /// </summary>
+    public const string RetiredBraceGroup = "Calor0127";
+
     // Call-elision diagnostics (Calor0150-0159) — RFC v0.6 call-closer-elision
 
     /// <summary>
@@ -417,6 +432,19 @@ public static class DiagnosticCode
     public const string InvalidPrecondition = "Calor0300";
     public const string InvalidPostcondition = "Calor0301";
     public const string ContractViolation = "Calor0302";
+
+    /// <summary>
+    /// Warning (0.32 window, #1784): a module-level <c>invariant</c> is parsed and emitted
+    /// as a C# comment, and nothing checks it. Reported on every use.
+    /// </summary>
+    public const string ModuleInvariantUnchecked = "Calor0303";
+
+    /// <summary>
+    /// Error (0.32 window, #1784, #1803): inside a <c>=&gt;</c> postcondition, a bare call to
+    /// <c>old</c> that binds to no function, method, parameter or local. From #1890,
+    /// <c>old(e)</c> there means the value of <c>e</c> on entry.
+    /// </summary>
+    public const string UnboundOldInPostcondition = "Calor0304";
 
     // Quantifier diagnostics (Calor0320-0329)
     /// <summary>

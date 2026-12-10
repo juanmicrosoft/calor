@@ -414,8 +414,64 @@ public sealed class Parser
             return Advance();
         }
 
+        if (kind == TokenKind.Identifier && IsWordKeyword(Current))
+        {
+            // A keyword where a name belongs: report once, then consume it as the
+            // name so its uses do not cascade into statement errors.
+            var keyword = Advance();
+            _diagnostics.ReportUnexpectedToken(keyword.Span, kind, keyword.Kind,
+                KeywordAsNameHint(keyword.Text));
+            return new Token(TokenKind.Identifier, keyword.Text, keyword.Span);
+        }
+
         _diagnostics.ReportUnexpectedToken(Current.Span, kind, Current.Kind);
         return new Token(kind, "", Current.Span);
+    }
+
+    private static bool IsWordKeyword(Token token)
+        => token.IsKeyword && Lexer.KeywordNames.Contains(token.Text);
+
+    private static string KeywordAsNameHint(string keyword)
+        => $"'{keyword}' is a keyword; write '@{keyword}' to use it as a name";
+
+    private static readonly HashSet<string> CSharpLeadingModifiers = new(StringComparer.Ordinal)
+    {
+        "public", "private", "protected", "internal", "static", "sealed", "abstract",
+        "virtual", "override", "async", "readonly", "partial", "extern",
+    };
+
+    /// <summary>
+    /// Reports C# modifier order (<c>private func Name</c>) in a member list and skips the
+    /// leading modifiers so the declaration that follows still parses. Calor writes
+    /// modifiers after the declaration name: <c>func Name private (…)</c>.
+    /// </summary>
+    private bool TryReportLeadingModifiers()
+    {
+        var count = 0;
+        while (Peek(count).Kind == TokenKind.Identifier
+               && Peek(count).Span.Line == Current.Span.Line
+               && CSharpLeadingModifiers.Contains(Peek(count).Text))
+            count++;
+        var declaration = Peek(count);
+        if (count == 0 || declaration.Span.Line != Current.Span.Line
+            || declaration.Kind is not (TokenKind.Func or TokenKind.Class or TokenKind.Record
+                or TokenKind.Interface or TokenKind.Enum or TokenKind.Delegate or TokenKind.Module
+                or TokenKind.Property or TokenKind.FieldDef or TokenKind.Constructor
+                or TokenKind.OperatorOverload or TokenKind.Event))
+            return false;
+
+        var modifiers = string.Join(" ", Enumerable.Range(0, count).Select(i => Peek(i).Text));
+        var name = Peek(count + 1);
+        var corrected = declaration.Kind is TokenKind.Func or TokenKind.Class or TokenKind.Record
+                or TokenKind.Interface or TokenKind.Enum or TokenKind.Delegate or TokenKind.Module
+            && name.Kind == TokenKind.Identifier
+            ? $"write '{declaration.Text} {name.Text} {modifiers} …'"
+            : "write them after the declaration's name";
+        _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
+            $"Modifiers follow the declaration name in Calor: {corrected}, not '{modifiers} {declaration.Text} …'");
+        for (var i = 0; i < count; i++)
+            Advance();
+        return true;
     }
 
     /// <summary>
@@ -1040,10 +1096,14 @@ public sealed class Parser
             {
                 // Use existing ParseInvariant if available, otherwise parse inline
                 var invStartToken = Expect(TokenKind.Invariant);
-                var invAttrs = ParseAttributes();
+                var invAttrs = ParseRetiredBraceGroup("'invariant'", "Write the condition directly after 'invariant'.");
                 var message = invAttrs["message"];
                 var condition = ParseExpression();
                 var invSpan = invStartToken.Span.Union(condition.Span);
+                _diagnostics.ReportWarning(invStartToken.Span, DiagnosticCode.ModuleInvariantUnchecked,
+                    "A module-level 'invariant' is not checked: it is emitted as a C# comment, and "
+                    + "neither the runtime nor the verifier enforces it. State the condition as a "
+                    + "parameter refinement or a '=>' postcondition on the functions it constrains.");
                 invariants.Add(new InvariantNode(invSpan, condition, message, invAttrs));
             }
             else if (Check(TokenKind.CSharpInterop))
@@ -1063,7 +1123,7 @@ public sealed class Parser
                 typePreprocessorBlocks.Add(node);
                 moduleItems.Add(node);
             }
-            else
+            else if (!TryReportLeadingModifiers())
             {
                 _diagnostics.ReportUnexpectedToken(Current.Span, "SEMVER, USING, NS, IFACE, CLASS, DEL, FUNC, CSHARP, RTYPE, ITYPE, PP, or END_MODULE", Current.Kind);
                 Advance();
@@ -1071,7 +1131,7 @@ public sealed class Parser
         }
 
         var endToken = ExpectBlockEndAtIndent(TokenKind.EndModule, startToken);
-        var endAttrs = ParseAttributes();
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         // Validate ID matching
 
@@ -1393,7 +1453,7 @@ public sealed class Parser
         }
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndFunc, bodyOwner);
-        var endAttrs = ParseAttributes();
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         // Validate ID matching
 
@@ -1413,7 +1473,7 @@ public sealed class Parser
     private ParameterNode ParseParameter()
     {
         var startToken = Expect(TokenKind.In);
-        var attrs = ParseAttributes();
+        var attrs = ParseRetiredBraceGroup("'in'", "Declare the parameter in the header's parameter list, for example 'func F (int:x) → int'.");
 
         var (typeName, paramName, semantic) = AttributeHelper.InterpretInputAttributes(attrs);
         if (string.IsNullOrEmpty(paramName))
@@ -1492,7 +1552,7 @@ public sealed class Parser
     private OutputNode ParseOutput()
     {
         var startToken = Expect(TokenKind.Out);
-        var attrs = ParseAttributes();
+        var attrs = ParseRetiredBraceGroup("'out'", "Declare the return type in the header after '→', for example 'func F () → int'.");
 
         // Interpret positional attributes
         var typeName = AttributeHelper.InterpretOutputAttributes(attrs);
@@ -2029,6 +2089,10 @@ public sealed class Parser
         {
             return ParseMisalignedElseClause();
         }
+        if (IsWordKeyword(Current) && Current.Kind is not (TokenKind.Catch or TokenKind.Finally
+                or TokenKind.Case or TokenKind.When or TokenKind.Get or TokenKind.Init))
+            _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind, KeywordAsNameHint(Current.Text));
+        else
         _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind);
         Advance();
         return null;
@@ -2096,7 +2160,7 @@ public sealed class Parser
         ExpressionNode? expression = null;
 
         // Check if there's an expression following RETURN
-        if (Current.Span.Line == TokenEndLine(startToken) && IsExpressionStart())
+        if (Current.Span.Line == TokenEndLine(startToken) && (IsExpressionStart() || IsWordKeyword(Current)))
         {
             expression = ParseExpression();
         }
@@ -2536,6 +2600,9 @@ public sealed class Parser
     private ExpressionNode RecoverFromUnexpectedToken()
     {
         var token = Current;
+        if (IsWordKeyword(token))
+            _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind, KeywordAsNameHint(token.Text));
+        else
         _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind);
         Advance(); // skip the unexpected token
         return new IntLiteralNode(token.Span, 0); // placeholder
@@ -3379,7 +3446,7 @@ public sealed class Parser
         var startToken = Expect(TokenKind.Match);
         // #911 review F6: exactly one header group — a following brace group is a
         // collection-initializer expression, not more header attributes.
-        var attrs = ParseAttributes(maxGroups: 1);
+        var attrs = ParseRetiredBraceGroup("'match'", "Delete the empty group.", maxGroups: 1, emptyOnly: true);
         ValidateIdentityFreeHeader(startToken, attrs, 0);
         var id = GenerateParserAutoId("w");
 
@@ -3388,7 +3455,7 @@ public sealed class Parser
         var cases = ParseMatchCases(expressionContext: true);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndMatch, matchOwner);
-        var endAttrs = ParseAttributes();
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
 
         var span = startToken.Span.Union(endToken.Span);
@@ -3400,7 +3467,7 @@ public sealed class Parser
         var startToken = Expect(TokenKind.Match);
         // #911 review F6: exactly one header group — a following brace group is a
         // collection-initializer expression, not more header attributes.
-        var attrs = ParseAttributes(maxGroups: 1);
+        var attrs = ParseRetiredBraceGroup("'match'", "Delete the empty group.", maxGroups: 1, emptyOnly: true);
         ValidateIdentityFreeHeader(startToken, attrs, 0);
         var id = GenerateParserAutoId("w");
 
@@ -3419,7 +3486,7 @@ public sealed class Parser
         var cases = ParseMatchCases(expressionContext: false);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndMatch, matchOwner);
-        var endAttrs = ParseAttributes();
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
 
         var span = startToken.Span.Union(endToken.Span);
@@ -3986,7 +4053,7 @@ public sealed class Parser
     {
         var startToken = Expect(TokenKind.If);
         _lastIfToken = startToken;
-        var attrs = ParseAttributes();
+        var attrs = ParseRetiredBraceGroup("'if'", "Delete the empty group.", emptyOnly: true);
         ValidateIdentityFreeHeader(startToken, attrs, 0);
 
         // Interpret if attributes
@@ -4148,7 +4215,7 @@ public sealed class Parser
         }
 
         var endToken2 = ExpectOwnedBlockEnd(TokenKind.EndIf, clauseOwner);
-        var endAttrs2 = ParseAttributes();
+        var endAttrs2 = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
         // Positional: [id]
 
 
@@ -4310,6 +4377,22 @@ public sealed class Parser
         if (temporary["_pos2"] is { } modifiers)
             attributes.Add("_pos3", modifiers, temporary.GetSpan("_pos2") ?? start.Span);
         return attributes;
+    }
+
+    /// <summary>
+    /// Reads a brace group that the 0.32 window retired (#1794 option 2, #1803): an undocumented
+    /// declaration section, or an inert group after a block end or an <c>if</c>/<c>match</c>
+    /// header. The group is rejected with <c>Calor0127</c>, which names the replacement, and is
+    /// then consumed so parsing can recover. With <paramref name="emptyOnly"/>, only an empty
+    /// group reports here, because a group with content is already rejected by the caller.
+    /// </summary>
+    private AttributeCollection ParseRetiredBraceGroup(
+        string owner, string replacement, int maxGroups = int.MaxValue, bool emptyOnly = false)
+    {
+        if (Check(TokenKind.OpenBrace) && (!emptyOnly || Peek(1).Kind == TokenKind.CloseBrace))
+            _diagnostics.ReportError(Current.Span, DiagnosticCode.RetiredBraceGroup,
+                $"A brace group after {owner} is no longer accepted. {replacement}");
+        return ParseAttributes(maxGroups);
     }
 
     private AttributeCollection ParseAttributes(int maxGroups = int.MaxValue)
@@ -5837,7 +5920,7 @@ public sealed class Parser
         else if (Check(TokenKind.OpenBrace))
         {
             // Braced syntax: §WHERE{T:constraint1,constraint2}
-            var attrs = ParseAttributes();
+            var attrs = ParseRetiredBraceGroup("'where'", "Write 'where T : constraint'.");
 
             typeParamName = attrs["_pos0"] ?? "";
             var constraintStr = attrs["_pos1"] ?? "";
@@ -6272,7 +6355,7 @@ public sealed class Parser
                 preprocessorBlocks.Add(node);
                 interfaceItems.Add(node);
             }
-            else
+            else if (!TryReportLeadingModifiers())
             {
                 _diagnostics.ReportUnexpectedToken(Current.Span, "EXT, METHOD, PROP, IXER, or END_IFACE", Current.Kind);
                 Advance();
@@ -6287,7 +6370,7 @@ public sealed class Parser
         else
         {
             endToken = ExpectBlockEnd(TokenKind.EndInterface);
-            var endAttrs = ParseAttributes();
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -6398,7 +6481,7 @@ public sealed class Parser
         }
         else if (TryExpectMemberBlockEnd(TokenKind.EndMethod, startToken, bodyHadContent, out endToken))
         {
-            var endAttrs = ParseAttributes();
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -6747,7 +6830,7 @@ public sealed class Parser
                     $"'{bindingToken.Text}' is a local binding and cannot appear in a class body; " +
                     "declare a field or property with an inline initializer instead.");
             }
-            else
+            else if (!TryReportLeadingModifiers())
             {
                 _diagnostics.ReportUnexpectedToken(Current.Span, "TP, WHERE, EXT, IMPL, FLD, PROP, IXER, CTOR, OP, METHOD, AMT, EVT, CSHARP, PP, CLASS, IFACE, EN, DEL, or END_CLASS", Current.Kind);
                 Advance();
@@ -6756,7 +6839,7 @@ public sealed class Parser
 
         Token endToken;
         endToken = ExpectOwnedBlockEnd(closer, bodyOwner);
-        var endAttrs = ParseAttributes();
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         // 0.30 (D1): an explicit static constructor carries the type's initialization row.
         if (staticInitializerEffects != null && constructors.Any(constructor => constructor.IsStatic))
@@ -7017,7 +7100,7 @@ public sealed class Parser
 
         if (TryExpectMemberBlockEnd(closer, startToken, bodyHadContent, out var endToken))
         {
-            var endAttrs = ParseAttributes();
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -7676,7 +7759,7 @@ public sealed class Parser
         Token endToken;
         if (TryExpectMemberBlockEnd(TokenKind.EndProperty, startToken, bodyHadContent, out endToken))
         {
-            var endAttrs = ParseAttributes();
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -7970,7 +8053,7 @@ public sealed class Parser
 
         if (TryExpectMemberBlockEnd(TokenKind.EndConstructor, startToken, bodyHadContent, out var endToken))
         {
-            var endAttrs = ParseAttributes();
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -8064,7 +8147,7 @@ public sealed class Parser
 
         if (TryExpectMemberBlockEnd(TokenKind.EndOperatorOverload, startToken, bodyHadContent, out var endToken))
         {
-            var endAttrs = ParseAttributes();
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -9208,6 +9291,7 @@ public sealed class Parser
             if (ConsumeContinuationDedent(startToken))
                 continue;
 
+            var memberDocToken = Current;
             // Parse optional C# attributes before enum member (e.g., [@Obsolete])
             var memberAttrs = ParseCSharpAttributes();
 
@@ -9236,7 +9320,9 @@ public sealed class Parser
                 }
 
                 var memberSpan = memberStartToken.Span.Union(Current.Span);
-                members.Add(new EnumMemberNode(memberSpan, memberName, memberValue, memberAttrs, memberNameToken.Span));
+                members.Add(WithDocumentation(
+                    new EnumMemberNode(memberSpan, memberName, memberValue, memberAttrs, memberNameToken.Span),
+                    memberDocToken));
             }
             else
             {
@@ -9249,7 +9335,7 @@ public sealed class Parser
         {
         }
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndEnum, bodyOwner);
-        var endAttrs = ParseAttributes();
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
 
         var span = startToken.Span.Union(endToken.Span);
@@ -9626,6 +9712,12 @@ public sealed class Parser
                     {
                         var nameToken = Advance();
                         paramName = nameToken.Value as string ?? nameToken.Text;
+                        parameterIdentifierSpan = nameToken.Span;
+                    }
+                    else if (IsWordKeyword(Current))
+                    {
+                        var nameToken = Expect(TokenKind.Identifier);
+                        paramName = nameToken.Text;
                         parameterIdentifierSpan = nameToken.Span;
                     }
 
@@ -10078,7 +10170,7 @@ public sealed class Parser
         if (IsOwnedDedent(bodyOwner))
         {
             ExpectBlockEnd(TokenKind.EndSyncBlock);
-            ParseAttributes(); // consume optional {id} on closing tag
+            ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
         }
 
         return new SyncBlockNode(startToken.Span, id, lockExpr, body);
@@ -10099,7 +10191,7 @@ public sealed class Parser
         if (IsOwnedDedent(bodyOwner))
         {
             ExpectBlockEnd(TokenKind.EndUnsafe);
-            ParseAttributes(); // consume optional {id} on closing tag
+            ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
         }
 
         return new UnsafeBlockNode(startToken.Span, id, body);
@@ -10126,7 +10218,7 @@ public sealed class Parser
         if (IsOwnedDedent(bodyOwner))
         {
             ExpectBlockEnd(TokenKind.EndFixed);
-            ParseAttributes(); // consume optional {id} on closing tag
+            ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
         }
 
         return new FixedStatementNode(

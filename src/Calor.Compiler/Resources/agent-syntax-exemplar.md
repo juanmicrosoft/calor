@@ -1,6 +1,6 @@
 <!-- Generated from src/Calor.Compiler/Resources/Teaching/reference.json by calor self-check docs --fix. Do not edit. -->
 
-# Calor syntax exemplar (reference sheet)
+# Calor syntax exemplar
 
 Calor compiles to C# on .NET 10. Indent bodies two spaces; structural blocks end at dedent.
 Headers are lowercase and space-separated, without source IDs; tooling maintains identity.
@@ -10,7 +10,8 @@ Calls use parentheses; lambdas use => with an expression or an indented statemen
 
 ```
 module Name                          Module
-func Name (string:x) → string        Public by default; private is explicit
+func Name (string:x) → string        Public by default; needs its own ! row
+func Name private (int:x) → int      Modifiers follow the name; no ! row
 !                                    Pure row; cw console write; fs:r/fs:w file I/O;
                                      mut collection/heap mutation; alloc allocation
 let string:name = expression         Immutable (type optional)
@@ -32,7 +33,8 @@ Infix operators use C# precedence: a + b, a == b, p && q, !p, n % 3, value ?? fa
 condition ? yes : no. && and || short circuit; write implication as !p || q. Newlines end expressions.
 Use C# type names, T[] arrays, T? nullability and literals such as 42, true, "hi", 18.00m and 1.5f.
 Escapes include \", \n and \r. Strings interpolate "Hello ${name}"; "\${0}" keeps placeholder text.
-Use nullability and exceptions for absence and failure, not Option/Result forms.
+Use nullability and exceptions, not Option/Result forms.
+Tests are xUnit C# files in `tests/`; `calor check <dir>` runs them.
 
 ## Calls
 
@@ -177,7 +179,7 @@ module Classes
       return "hello"
 ```
 
-## Common mistakes (these do NOT compile — shown so you avoid them)
+## Common mistakes (these do NOT compile)
 
 ```
 => RESULT >= 0       wrong; the return value is lowercase: => result >= 0

@@ -33,7 +33,7 @@ This creates:
 The generated Gemini hooks validate covered file writes. Codex also has
 project hooks; neither integration replaces compilation, tests or code review.
 
-When Gemini tries to create a `.cs` file, the hook blocks the operation and returns:
+When Gemini tries to create or edit a `.cs` file outside `tests/`, the hook blocks the operation and returns the response below. C# test files under `tests/` (for example `tests/MathTests.cs`) are allowed.
 
 ```json illustrative
 {

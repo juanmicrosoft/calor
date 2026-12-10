@@ -119,7 +119,7 @@ chosen with `--mode`:
 
 | Leg | `--mode` | Conversion options |
 |-----|----------|--------------------|
-| Lossy | `lossy` (default) | `Fidelity = Lossy`; the active preprocessor branch is selected per evaluated project context (Lossless only for files whose branches diverge); `GracefulFallback` and `PassthroughOnError` on; the project's parse options, defines and nullable context |
+| Lossy | `lossy` (default) | `Fidelity = Lossy`; the active preprocessor branch is selected per evaluated project context (Lossless only for files whose branches diverge); `GracefulFallback` and `PassthroughOnError` on; the project's parse options, defines and nullable context; the project's other Compile items (plus their source-generator output) and resolved assembly references as semantic context (#1647). A file kept whole for its namespace topology (`namespace X;` with its own `using` directives) first tries the scoped-import projection, lossless then selected-branch, and keeps it only when the result is fully native |
 | Default | `default` | Exactly what `calor convert` builds with no flags (`ConvertCommand.BuildCSharpToCalorOptions`): `Fidelity = Lossless`, all preprocessor branches preserved, `GracefulFallback` on, `PassthroughOnError` off, round-trip validation on, no project defines or references |
 
 The default leg measures what a user gets from a plain `calor convert`. Lossless
@@ -185,6 +185,9 @@ checks all generated C# together against the project's references, `Nullable` an
 runs project mode on each subject and builds the result. The scheduled
 `corpus-report.yml` workflow runs `scripts/corpus_report.py` in throwaway
 copies; no submodule is edited. The manual recipe below measures the same path.
+The job fails when a project writes fewer native files than its floor in
+`NATIVE_FLOORS` (#1647: MediatR 20, Serilog 66, FluentValidation 61); only a
+reviewed pull request may lower one.
 
 In the report's `data.fileResults`, a *native* file is a written file with an
 empty `losses` list, a *whole-file preserved* file has a `whole-file-preservation`

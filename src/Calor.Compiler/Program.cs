@@ -934,6 +934,11 @@ public class Program
             ProjectionContractMode = options.ContractMode
         };
         binder.Bind(ast);
+        foreach (var span in binder.UnboundOldCalls)
+            diagnostics.ReportError(span, DiagnosticCode.UnboundOldInPostcondition,
+                "This call to 'old' in a postcondition binds to no declaration. 'old' in a '=>' "
+                + "postcondition is reserved for the value of an expression on entry. Declare the "
+                + "'old' you mean, or rename the call.");
         binder.ValidateCallableEffectRows(diagnostics);
         if (diagnostics.HasErrors)
         {
@@ -989,8 +994,8 @@ public class Program
         phaseSw.Restart();
         var patternChecker = new PatternChecker(diagnostics, matchTargetTypes: matchTargetTypes)
         {
-            // #1800 (candidate 5) decides whether a default build may reject a non-exhaustive
-            // match that compiled before. Until then the verdict is a warning.
+            // "Warning in this edition": the outcome #1800 recorded for making this check
+            // effective (docs/design/0.32-breaking-window.md). It may not become an error.
             NonExhaustiveSeverity = DiagnosticSeverity.Warning
         };
         patternChecker.Check(ast);
@@ -1103,7 +1108,9 @@ public class Program
                 CrossModuleFunctionModules = options.CrossModuleFunctionModules,
                 ProjectionContractMode = options.ContractMode
             };
-            enforcementPass.Enforce(ast, inheritanceResult);
+            using (options.UnknownEffects?.Activate())
+                enforcementPass.Enforce(ast, inheritanceResult);
+            options.UnknownEffects?.Complete(enforcementPass, filePath);
             phaseSw.Stop();
             telemetry?.TrackPhase("EffectEnforcement", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
             if (options.Verbose)
@@ -1468,6 +1475,13 @@ public sealed class CompilationOptions
     /// Enabled by default; tests and analysis passes rely on this.
     /// </summary>
     public bool EnforceEffects { get; init; } = true;
+
+    /// <summary>
+    /// #1802: when set, the effect pass records how much of the module is outside effect
+    /// checking because of <c>unknown</c>; read it from <see cref="UnknownEffectRecorder.Record"/>.
+    /// Off by default. Recording does not change diagnostics or generated code.
+    /// </summary>
+    public UnknownEffectRecorder? UnknownEffects { get; init; }
 
     /// <summary>
     /// Policy for handling unknown external calls.

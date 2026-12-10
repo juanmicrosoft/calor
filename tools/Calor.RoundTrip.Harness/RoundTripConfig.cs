@@ -136,6 +136,36 @@ public sealed record RoundTripConfig
     public double DefaultModeMinimumNativeFraction { get; init; }
 
     /// <summary>
+    /// #1795: compile the converted Calor with the compiler's default contract mode and with
+    /// effects enforced (<see cref="RoundTripPipeline.CreateCalorCompileOptions"/>), instead of
+    /// contracts off and effects unenforced. Only the per-file compile in
+    /// <c>ConvertAndReplaceAsync</c> changes; the other compile sites stay permissive.
+    /// </summary>
+    public bool StrictCompile { get; init; }
+
+    /// <summary>Strict-compile (#1795) floor for <see cref="MinimumCoverageFraction"/>.</summary>
+    public double StrictCompileMinimumCoverageFraction { get; init; }
+
+    /// <summary>Strict-compile (#1795) floor for <see cref="MinimumNativeFraction"/>.</summary>
+    public double StrictCompileMinimumNativeFraction { get; init; }
+
+    /// <summary>
+    /// Select the strict-compile leg (#1795) on top of the default conversion leg, swapping in
+    /// its own floors. CLI <c>--min-*</c> overrides still win when applied after this.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The config is not a default-mode config.</exception>
+    public RoundTripConfig WithStrictCompile()
+        => ConversionMode == HarnessConversionMode.Default
+            ? this with
+            {
+                StrictCompile = true,
+                MinimumCoverageFraction = StrictCompileMinimumCoverageFraction,
+                MinimumNativeFraction = StrictCompileMinimumNativeFraction,
+            }
+            : throw new InvalidOperationException(
+                "The strict-compile leg runs on the default conversion leg; select it with ForMode(Default) first.");
+
+    /// <summary>
     /// Select a conversion leg. The default leg swaps in its own floors so each leg
     /// blocks on the floors measured for it; CLI <c>--min-*</c> overrides still win
     /// because <see cref="WithRunOverrides"/> is applied after this.

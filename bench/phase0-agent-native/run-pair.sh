@@ -45,6 +45,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 HARNESS_CAPTURE="$SCRIPT_DIR/harness-capture.py"
 SOURCE_ASSEMBLY="$SCRIPT_DIR/ppw-source-assembly.py"
 ARM_ISOLATION="$SCRIPT_DIR/arm-isolation.py"
+ARM_DEFINITIONS="$SCRIPT_DIR/arm-definitions.py"
 
 # ---------------------------------------------------------------------------
 # Invalid-run detection (gates doc §0.2): historical callers may retry invalid
@@ -217,6 +218,11 @@ ARM_CANARY_INPUT_JSON=""
 # Unset means every input is exactly what it was before the option existed.
 SYNTAX=""
 ACTIVE_SYNTAX_JSON=""
+# --arm-definitions <dir> (#1815): root of the arm definitions that
+# --arm-config falls back to when pair.json has no arms[<key>] entry
+# (default active-syntax/arms/; see arm-definitions.py).
+ARM_DEFINITIONS_DIR=""
+ARM_DEFINITION_JSON=""
 INVOCATION_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
@@ -224,6 +230,9 @@ while [[ $# -gt 0 ]]; do
         --pair) PAIR_DIR="$2"; shift 2 ;;
         --arm) ARM="$2"; shift 2 ;;
         --arm-config) ARM_CONFIG_KEY="$2"; shift 2 ;;
+        --arm-definitions)
+            [[ -z "$ARM_DEFINITIONS_DIR" && -n "${2:-}" ]] || { echo "Missing or duplicate --arm-definitions" >&2; exit 2; }
+            ARM_DEFINITIONS_DIR="$2"; shift 2 ;;
         --canary-only) CANARY_ONLY=1; shift ;;
         --arm-canary)
             [[ -z "$ARM_CANARY_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --arm-canary" >&2; exit 2; }
@@ -263,7 +272,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--arm-definitions <dir>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
 [[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 \
       && ( "$(uname -s)" != Darwin || ! -x /usr/bin/sandbox-exec ) ]]; then
@@ -402,6 +411,23 @@ if [[ -n "$ARM_LABEL_OVERRIDE" ]]; then
 fi
 [[ $INITIALIZED_WORKSPACE -eq 0 ]] || ARM_LABEL="${ARM_LABEL}+initialized"
 PAIR_DIR="$(cd "$PAIR_DIR" && pwd -P)"
+# Arm definitions outside pair.json (#1815 part 1): a key the pair's pair.json
+# lacks resolves from <arm-definitions>/<key>/arm.json, or is refused.
+if ! jq -e --arg k "$ARM_CONFIG_KEY" '(.arms // {}) | has($k)' "$PAIR_DIR/pair.json" >/dev/null; then
+    [[ $REDESIGNED_POLICY -eq 0 && $INITIALIZED_WORKSPACE -eq 0 \
+       && -z "$ARM_CANARY_FILE$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" ]] \
+        || { echo "An arm definition requires an ordinary arm: no redesigned policy, initialized workspace, PP-W binding or --arm-canary" >&2; exit 2; }
+    definition_args=(--arm "$ARM")
+    [[ -z "$ARM_DEFINITIONS_DIR" ]] || definition_args+=(--definitions "$ARM_DEFINITIONS_DIR")
+    [[ -z "$SYNTAX" ]] || definition_args+=(--syntax "$SYNTAX")
+    ARM_DEFINITION_JSON="$(python3 "$ARM_DEFINITIONS" resolve "$PAIR_DIR" "$ARM_CONFIG_KEY" "${definition_args[@]}")" \
+        || { echo "INVALID: pair.json has no arms.$ARM_CONFIG_KEY entry and its arm definition was refused" >&2; exit 3; }
+    # The definition's label replaces the language in the result label.
+    [[ -n "$ARM_LABEL_OVERRIDE" ]] || ARM_LABEL="$(jq -r '.label' <<<"$ARM_DEFINITION_JSON")${ARM_LABEL#"$ARM"}"
+elif [[ -n "$ARM_DEFINITIONS_DIR" ]]; then
+    echo "--arm-definitions applies only to a key that pair.json lacks (arms.$ARM_CONFIG_KEY is in pair.json)" >&2
+    exit 2
+fi
 if [[ -n "$ARM_CANARY_FILE" ]]; then
     python3 "$HARNESS_CAPTURE" canary-admission "$PAIR_DIR/pair.json" "$OUT_DIR"
 fi
@@ -423,7 +449,17 @@ fi
 # below (exit 3 on rejection, the pre-0.16 behaviour for a pin violation);
 # the fixture / controlArmKind / permissive fields are needed by materialize
 # and result.json, so they are resolved once here.
-ARM_CONFIG_JSON="$(python3 "$HARNESS_CAPTURE" pair-config "$PAIR_DIR/pair.json" "$ARM_CONFIG_KEY" --arm "$ARM" || true)"
+if [[ -n "$ARM_DEFINITION_JSON" ]]; then
+    # A definition is admitted by arm-definitions.py; a Calor definition runs the
+    # strict pin and is proven by the same strict canary as arms.calor.
+    ARM_CONFIG_JSON="$(jq -c '{admitted:true, armConfigKey:.key, arm:.language, pairId:.pair,
+        fixture:(if .fixtures == "per-pair" then "arm-definition/" + .key else .language end),
+        controlArmKind:null, permissiveEffects:(if .language == "calor" then false else null end),
+        reference:.referenceRel, referenceSource:(if .referenceRel then "arm-definition" else "none" end),
+        reason:"arm definition"}' <<<"$ARM_DEFINITION_JSON")"
+else
+    ARM_CONFIG_JSON="$(python3 "$HARNESS_CAPTURE" pair-config "$PAIR_DIR/pair.json" "$ARM_CONFIG_KEY" --arm "$ARM" || true)"
+fi
 [[ -n "$ARM_CONFIG_JSON" ]] || { echo "ERROR: harness-capture.py pair-config produced no output" >&2; exit 2; }
 FIXTURE_DIR="$(jq -r '.fixture // empty' <<<"$ARM_CONFIG_JSON")"
 [[ -n "$FIXTURE_DIR" ]] || FIXTURE_DIR="$ARM"
@@ -441,7 +477,9 @@ SPEC_FILE="$PAIR_DIR/spec.md"
 TEST_SHIM="$PAIR_DIR/tests/shims/TestShim.$ARM.cs"
 SMOKE_SHIM="$PAIR_DIR/smoke/shims/SmokeShim.$ARM.cs"
 if [[ -n "$SYNTAX" ]]; then
-    ACTIVE_SYNTAX_JSON="$(python3 "$HARNESS_CAPTURE" active-syntax "$PAIR_DIR" "$ARM_CONFIG_KEY" "$ARM" "$SYNTAX")" \
+    syntax_key="$ARM_CONFIG_KEY"
+    [[ -z "$ARM_DEFINITION_JSON" ]] || syntax_key="$ARM"
+    ACTIVE_SYNTAX_JSON="$(python3 "$HARNESS_CAPTURE" active-syntax "$PAIR_DIR" "$syntax_key" "$ARM" "$SYNTAX")" \
         || { echo "INVALID: --syntax $SYNTAX inputs were refused for $PAIR_DIR arms.$ARM_CONFIG_KEY" >&2; exit 3; }
     STARTER_DIR="$(jq -r '.starter' <<<"$ACTIVE_SYNTAX_JSON")"
     SPEC_FILE="$(jq -r '.spec' <<<"$ACTIVE_SYNTAX_JSON")"
@@ -451,6 +489,16 @@ if [[ -n "$SYNTAX" ]]; then
         REFERENCE_DIR="$(jq -r '.reference' <<<"$ACTIVE_SYNTAX_JSON")"
         REFERENCE_SOURCE="active-syntax-$SYNTAX"
     fi
+fi
+DEFINITION_PROJECT=""
+if [[ -n "$ARM_DEFINITION_JSON" ]]; then
+    if [[ "$(jq -r '.fixtures' <<<"$ARM_DEFINITION_JSON")" == "per-pair" ]]; then
+        STARTER_DIR="$(jq -r '.starter' <<<"$ARM_DEFINITION_JSON")"
+        REFERENCE_DIR="$(jq -r '.referenceRel // ""' <<<"$ARM_DEFINITION_JSON")"
+        REFERENCE_SOURCE="arm-definition"
+        [[ -n "$REFERENCE_DIR" ]] || REFERENCE_SOURCE="none"
+    fi
+    DEFINITION_PROJECT="$(jq -r '.project // ""' <<<"$ARM_DEFINITION_JSON")"
 fi
 # Set by check_pins; archived per run so an epoch cannot claim a proof it never ran.
 ARM_CANARY_STATUS="not-run"
@@ -894,6 +942,20 @@ EOF
         if [[ $SOURCE_ASSEMBLY_ENABLED -eq 1 ]]; then
             python3 "$SOURCE_ASSEMBLY" setup "$PAIR_DIR/pair.json" "$ws/src"
         fi
+    elif [[ -n "$DEFINITION_PROJECT" ]]; then
+        # #1815: the definition's project file and side files replace the inline
+        # project, and packages are restored before the agent starts (the agent's
+        # client home shares NUGET_PACKAGES, so its own builds restore offline).
+        cp "$DEFINITION_PROJECT" "$ws/src/Src.csproj"
+        local side
+        while IFS= read -r side; do
+            [[ -z "$side" ]] || cp "$side" "$ws/src/$(basename "$side")"
+        done < <(jq -r '.sideFiles[]' <<<"$ARM_DEFINITION_JSON")
+        if ! (cd "$ws/src" && CALOR_P0_SHIM_OFF=1 DOTNET_CLI_UI_LANGUAGE=en \
+              dotnet restore Src.csproj --nologo -v q > "$ws_out/restore.log" 2>&1); then
+            echo "INVALID: package restore failed for arm definition $ARM_CONFIG_KEY (see $ws_out/restore.log)" >&2
+            exit 3
+        fi
     else
         cat > "$ws/src/Src.csproj" <<'EOF'
 <Project Sdk="Microsoft.NET.Sdk">
@@ -906,6 +968,9 @@ EOF
   </PropertyGroup>
 </Project>
 EOF
+    fi
+    if [[ -n "$ARM_DEFINITION_JSON" ]]; then
+        python3 "$ARM_DEFINITIONS" project-hashes "$ws/src" "$ARM_DEFINITION_JSON" > "$ws_out/.project-start.json"
     fi
 
     # Held-out project: tests + the arm's shim, outside the agent's workspace
@@ -1112,7 +1177,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# dotnet shim: journals build/test invocations as loop-telemetry/3 records
+# dotnet shim: journals build/test invocations as loop-telemetry/4 records
 # (loop plan D4.2, schema: loop-telemetry.schema.json), detects edits via
 # src-tree hash, and runs the held-out suite silently after each build/test.
 # ---------------------------------------------------------------------------
@@ -1232,7 +1297,7 @@ case "\${1:-}" in
       fi
     fi
 
-    build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log") || exit 2
+    build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log" --source-root "$ws/src") || exit 2
     compiler_fields='{"diagnostics":[],"diagnostics_truncated":false,"envelope_valid":null,"edit_target_ids":[]}'
     if [[ "$ARM" == "calor" && -n "$CALOR_CLI_DLL" ]]; then
       flags=()
@@ -1253,7 +1318,7 @@ case "\${1:-}" in
       --argjson lat "\$lat" --argjson hp "\$ho_pass" --argjson hf "\$ho_fail" \\
       --arg hash "\$hash" --arg mech "$EDIT_MECHANISM" \\
       --argjson compiler "\$compiler_fields" --argjson build "\$build_fields" \\
-      '{schema:"loop-telemetry/3", ts:\$ts, pair:\$pair, arm:\$armlabel,
+      '{schema:"loop-telemetry/4", ts:\$ts, pair:\$pair, arm:\$armlabel,
         run:\$run, iteration:\$iteration, cmd:\$cmd, exit:\$exit,
         edited:\$edited, feedback_latency_ms:\$lat,
         heldout_pass:\$hp, heldout_fail:\$hf, src_tree_hash:\$hash,
@@ -1329,7 +1394,23 @@ check_isolation() {
     printf '%s\n' "$ISOLATION_JSON" > "$out/isolation.json"
 }
 
+# #1815: the definition behind a non-pair.json arm key, with the SHA-256 of the
+# workspace project and side files at the start and at declared-done.
+append_arm_definition() {
+    [[ -n "$ARM_DEFINITION_JSON" ]] || return 0
+    local start=null done=null
+    [[ ! -s "$1/.project-start.json" ]] || start="$(cat "$1/.project-start.json")"
+    [[ ! -s "$1/.project-done.json" ]] || done="$(cat "$1/.project-done.json")"
+    jq --argjson d "$ARM_DEFINITION_JSON" --argjson start "$start" --argjson done "$done" \
+        '. + {armDefinition: ($d | {key, label, language, fixtures, definition, definitionSha256,
+              projectSha256, sideFilesSha256, catchChannels, binding, overlay})
+              + {projectFiles: {start: $start, declaredDone: $done}}}' \
+        "$1/result.json" > "$1/.definition-result.json"
+    mv "$1/.definition-result.json" "$1/result.json"
+}
+
 append_isolation() {
+    [[ -z "${ARM_DEFINITION_JSON:-}" ]] || append_arm_definition "$1"
     jq --arg sdk "$SCORING_SDK" --argjson isolation "$ISOLATION_JSON" '. + {sdkVersion:$sdk,isolation:$isolation}' \
         "$1/result.json" > "$1/.isolation-result.json"
     mv "$1/.isolation-result.json" "$1/result.json"
@@ -1771,10 +1852,10 @@ extract_metrics() {
     # observed build produced a valid envelope. null when no records exist
     # (e.g. the agent never invoked build/test) or on the C# arm respectively.
     local mean_lat envelope_valid_all
-    mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3") | .feedback_latency_ms]
+    mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3" or .schema=="loop-telemetry/4") | .feedback_latency_ms]
         | if length==0 then null else (add/length | round) end' "$journal")
     if [[ "$ARM" == "calor" ]]; then
-        envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3")]
+        envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3" or .schema=="loop-telemetry/4")]
             | if length==0 then null else all(.envelope_valid == true) end' "$journal")
     else
         envelope_valid_all=null
@@ -1949,12 +2030,14 @@ if [[ $CANARY_ONLY -eq 1 ]]; then
           --arg hash "${ARM_CANARY_COMPILER_HASH:-}" \
           --argjson input "${ARM_CANARY_INPUT_JSON:-null}" \
           --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" \
+          --argjson definition "${ARM_DEFINITION_JSON:-null}" \
         '{armConfigKey:$key, arm:$arm, repoRoot:$root,
           controlArmKind:(if $kind == "" then null else $kind end),
           armCanary:$status,
           compilerHash:(if $hash == "" then null else $hash end)}
          | if $input == null then . else . + {armCanaryInput:$input} end
-         | if $syntax == null then . else . + {activeSyntax:$syntax} end'
+         | if $syntax == null then . else . + {activeSyntax:$syntax} end
+         | if $definition == null then . else . + {armDefinition:($definition | {key, label, language, definition, definitionSha256})} end'
     exit 0
 fi
 
@@ -2058,6 +2141,9 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         # below rebuilds the workspace.
         [[ -n "$PPW_GATEWAY_CLIENT" ]] \
             || archive_build_state "$WS" "$WS_OUT" "agent-workspace"
+        if [[ -n "$ARM_DEFINITION_JSON" ]]; then
+            python3 "$ARM_DEFINITIONS" project-hashes "$WS/src" "$ARM_DEFINITION_JSON" > "$WS_OUT/.project-done.json"
+        fi
         check_isolation "$WS" "$WS_OUT" "$SHIM_DIR"
         isolation_reason="$(jq -r '.invalidReason // empty' <<<"$ISOLATION_JSON")"
 

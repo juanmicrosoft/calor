@@ -98,7 +98,6 @@ def summarize(envelope: dict, source_root: Path) -> dict:
         **{key: counts[key] for key in (
             "written", "fully_native_written", "genuinely_failed",
             "converted_but_blocked", "skipped")},
-        "native_file_fraction": counts["fully_native_written"] / total,
         "passthrough_units_by_reason": dict(sorted(reasons.items())),
         "build": {"status": "not-run"},
         "tests": {"status": "not-run"},
@@ -149,19 +148,20 @@ def markdown(results: list[dict]) -> str:
     lines = [
         "## Default directory-mode migrate (#1604)",
         "",
-        "| Project | Failed | Converted but blocked | Written | Fully native files | Native file fraction | Build | Tests |",
-        "|---|---:|---:|---:|---:|---:|---|---|",
+        "| Project | Failed | Converted but blocked | Written | Build | Tests |",
+        "|---|---:|---:|---:|---|---|",
     ]
     for result in results:
         lines.append(
             f"| {result['project']} | {result['genuinely_failed']} | "
             f"{result['converted_but_blocked']} | {result['written']}/{result['total']} | "
-            f"{result['fully_native_written']} | {result['native_file_fraction']:.1%} | "
             f"{result['build']['status']} | {result['tests']['status']} |")
     lines += [
         "",
-        "Native file fraction = fully native **written** files / discovered input files. "
-        "Passthrough and unwritten conversions never count as native output. "
+        "Native counts are not reported here: these copies have no project file or "
+        "references, so directory mode keeps files whole by construction (#1746). "
+        "The project-mode corpus report (`corpus-report.yml`) publishes native counts "
+        "and enforces per-project floors (#1647). "
         "Per-project JSON reports list passthrough units by reason and sources "
         "excluded by default discovery (generated/global files).",
         "",

@@ -55,12 +55,97 @@ syntax in the current compiler.
 
 | Option | Meaning |
 |:-------|:--------|
-| `--apply` | Apply the safe patches (required). |
+| `--apply` | Apply the safe patches (required unless `--migrate` is given). |
 | `--dry-run`, `-n` | Report changes without rewriting source files. |
 | `--format`, `-f` | `text` (default) or `json` (envelope schema 2.0). |
+| `--migrate 0.32` | Apply only the rules of the 0.32 breaking-window batch. |
+| `--exclude-file <file>` | With `--migrate`: paths to skip. |
+| `--from 0.30` | With `--migrate`: state that the input is 0.30 source. |
+| `--stdin` | With `--migrate`: text mode, standard input to standard output. |
 
 Exit codes are `0` for success, `1` for remaining errors or failed writes, and
-`2` when `--apply` is missing.
+`2` when `--apply` is missing or the options are misused.
+
+## Breaking-window migration (`--migrate`)
+
+`calor fix --migrate 0.32` rewrites 0.30 source to the forms decided in the 0.32
+breaking window (`docs/design/0.32-breaking-window.md`, #1784). It applies only
+the batch's rules. It never applies a safe patch, and no rule edit is a
+diagnostic fix, so `calor fix --apply`, `calor lint --fix` and the MCP tools
+never apply one.
+
+```bash
+calor fix src/ --migrate 0.32 --dry-run
+calor fix src/ --migrate 0.32 --exclude-file migrate-exclude.txt
+calor fix --migrate 0.32 --stdin < Module.calr > Module.migrated.calr
+```
+
+Each rule implements one row of the record that changes `.calr` source:
+
+| Rule | Row | Kind |
+|:-----|:----|:-----|
+| `reserve-decreases` | Reserve the word `decreases` | Rewrite: an identifier named `decreases` becomes `@decreases` |
+| `old-in-postcondition` | A call to `old` in a `=>` postcondition that binds to no declaration | Report-only: lists each site |
+
+The escape keeps the identifier's name, so generated C# names do not change. A
+dotted name such as `decreases.Length` is one token, which the reservation
+(`Calor0126`) never matches, so it stays as written. A report-only rule covers a row that
+cannot be migrated mechanically: it lists each site, edits nothing, and the row
+is migrated by hand.
+
+A run works as follows:
+
+- Each file is read under the 0.30 reading, in which every word the batch
+  reserves is an ordinary identifier. The mode still migrates a 0.30 file after
+  the cut-over (#1803) makes the old forms errors.
+- A file that fails to lex or parse before the rewrite is never written. A file
+  on the repository's legacy-dialect allowlist (`legacyDialects` in
+  `tests/TestData/ActiveSyntax/inputs.json`, found by walking up from the
+  target, #1763) or in the exclusion file is skipped. Each skipped file is
+  printed with its reason.
+- The rules run until no rule edits the file, or the file fails after eight
+  passes, naming it.
+- The rewritten file must parse. For a file the default compiler still reads,
+  a file that compiled must generate the same C#, and a file with errors must
+  keep the same error codes and messages. The only bytes allowed to move are the
+  source offsets, lengths and columns embedded in contract checks, because an
+  escape inserts characters into a line.
+- Writes use the same atomic path as `calor fix --apply`, which preserves the
+  encoding, BOM, line endings and permissions. Rules edit tokens only, so
+  comments and blank lines stay as written.
+- `--dry-run` writes nothing and prints edit counts per rule and per file.
+  `--format json` returns them as `rules`, `files`, `skipped` and `reports`.
+
+The exclusion file lists one path per line, relative to the exclusion file's
+directory. A trailing `/` names a directory; blank lines and lines starting
+with `#` are ignored.
+
+Text mode (`--stdin`) reads one complete module and writes the rewritten module
+to standard output. Reports and refusals go to standard error. A refused module
+writes nothing and exits `1`.
+
+A rule for a row that gives an existing spelling a new meaning cannot tell old
+source from new by its text. It runs only with `--from 0.30`. Without it, a file
+the rule would change is refused. With it, a file holding a form only newer
+source writes is refused. The 0.32 batch has no such row.
+
+### Reading pre-0.30 (`§`) source
+
+The mode does not read pre-0.30 source; the lexer rejects every `§` marker with
+`Calor0006`. Retired source is rewritten by hand or regenerated with
+`calor convert`, as the 0.30 release notes say.
+
+- **Decision:** (a) no, recorded by the maintainer on 2026-12-10
+  ([#1787, row 5](https://github.com/juanmicrosoft/calor/issues/1787#issuecomment-7586523837)).
+  An agent transcribed it here.
+- **Reason:** reading `§` source would return a lexer and parser for the retired
+  syntax to the shipped tool, and several translations are not mechanical:
+  preconditions became parameter refinements, Option and Result were removed,
+  and declaration IDs moved to `.calor/ids.json`. Of the 853 retired-syntax
+  files in this repository, 746 already have a 0.30 copy. The other 107 are
+  archived run output (54), the 52 `W-00*` pair files and one harness canary.
+- **Reopened by:** a report of 0.29 source outside this repository that needs a
+  migration path.
 
 See [`calor format`](/calor/cli/format/) for canonical formatting and
 [`calor ids`](/calor/cli/ids/) for declaration ID management.

@@ -76,7 +76,7 @@ public class PatternCheckerCompileTests
     [Fact]
     public void MissingBoolArm_IsAWarningInADefaultBuild()
     {
-        // #1800 (candidate 5) decides whether a default build may reject this program.
+        // #1800 recorded "warning in this edition" for this check: the program still compiles.
         var diagnostic = Assert.Single(PatternDiagnostics(Compile(
             InFunction("return match open\n  case true → \"open\""))));
         Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
