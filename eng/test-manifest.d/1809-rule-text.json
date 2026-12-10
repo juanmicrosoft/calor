@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 5,
+  "note": "#1809 part 2: four agent templates permit C# test files under tests/; primer names where tests go"
+}
