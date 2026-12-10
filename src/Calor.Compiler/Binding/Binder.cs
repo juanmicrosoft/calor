@@ -149,6 +149,15 @@ public sealed class Binder
     internal IReadOnlyDictionary<ExpressionNode, BoundCallExpression> BoundVerificationCalls =>
         _boundVerificationCalls;
     private bool _bindingContract;
+    private bool _bindingPostcondition;
+    private readonly SortedSet<Parsing.TextSpan> _unboundOldCalls =
+        new(Comparer<Parsing.TextSpan>.Create((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.Length.CompareTo(b.Length)));
+    /// <summary>
+    /// 0.32 window row (#1784, #1793): spans of bare <c>old(...)</c> calls inside a <c>=&gt;</c>
+    /// postcondition that bind to no declaration. From #1890 <c>old(e)</c> there means the
+    /// entry value of <c>e</c>, so such a call changes meaning.
+    /// </summary>
+    internal IReadOnlyCollection<Parsing.TextSpan> UnboundOldCalls => _unboundOldCalls;
     private Verification.ModuleInheritanceResult? _contractInheritance;
     internal Verification.ModuleInheritanceResult? ContractInheritance => _contractInheritance;
     internal bool IsStaticSourceMethod(FunctionSymbol symbol) => _staticMethodSymbols.Contains(symbol);
@@ -2847,7 +2856,9 @@ public sealed class Binder
         string returnType)
     {
         var previous = _bindingContract;
+        var previousPostcondition = _bindingPostcondition;
         _bindingContract = true;
+        _bindingPostcondition = false;
         try
         {
             var conditions = preconditions.Select(precondition => BindExpression(precondition.Condition)).ToList();
@@ -2856,12 +2867,14 @@ public sealed class Binder
                 _scope.TryDeclare(CreateLocalVariable("result", returnType, isMutable: false,
                     isParameter: true, ParameterModifier.None, Parsing.TextSpan.Empty, "contract-result",
                     nullableAnnotation: TryReadDeclaredStringAnnotation(returnType)));
+            _bindingPostcondition = true;
             conditions.AddRange(postconditions.Select(postcondition => BindExpression(postcondition.Condition)));
             return conditions;
         }
         finally
         {
             _bindingContract = previous;
+            _bindingPostcondition = previousPostcondition;
         }
     }
 
@@ -8259,6 +8272,10 @@ public sealed class Binder
             }
         }
         var returnType = resolution.ResolvedReturnType ?? "OBJECT";
+        if (_bindingPostcondition && callExpr.Target == "old" && computedReceiver is null && !isEventCall
+            && receiverSymbol is null && _scope.Lookup("old") is null
+            && resolution.Kind == OverloadResolutionKind.NotFound && !resolution.HasOpaqueOverloads)
+            _unboundOldCalls.Add(callExpr.Span);
 
         var (resolvedTypeName, resolvedMethodName) = GetResolvedCallIdentity(
             callExpr.Target,
