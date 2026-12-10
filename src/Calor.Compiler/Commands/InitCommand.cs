@@ -36,8 +36,7 @@ public static class InitCommand
 
         var primerOption = new Option<string>("--primer")
         {
-            Description = "Point agent instructions at the syntax primer or include its text",
-            DefaultValueFactory = _ => "pointer"
+            Description = "Point agent instructions at the syntax primer or include its text; the default depends on the agent"
         };
         primerOption.AcceptOnlyFromAmong("pointer", "inline");
         var starterOption = new Option<bool>("--starter")
@@ -60,13 +59,13 @@ public static class InitCommand
             parseResult.GetValue(projectOption),
             parseResult.GetValue(solutionOption),
             parseResult.GetValue(forceOption),
-            parseResult.GetValue(primerOption) == "inline",
+            parseResult.GetValue(primerOption) switch { "inline" => true, "pointer" => false, _ => (bool?)null },
             parseResult.GetValue(starterOption)));
 
         return command;
     }
 
-    private static async Task ExecuteAsync(string[] ai, string? project, string? solution, bool force, bool inlinePrimer, bool starter)
+    private static async Task ExecuteAsync(string[] ai, string? project, string? solution, bool force, bool? inlinePrimer, bool starter)
     {
         var telemetry = CalorTelemetry.IsInitialized ? CalorTelemetry.Instance : null;
         telemetry?.SetCommand("init");
@@ -76,7 +75,7 @@ public static class InitCommand
         {
             var targetDirectory = Directory.GetCurrentDirectory();
 
-            if (inlinePrimer && ai.Length == 0)
+            if (inlinePrimer == true && ai.Length == 0)
             {
                 Console.Error.WriteLine("Error: --primer inline requires --ai to select an agent instructions file.");
                 Environment.ExitCode = 1;
@@ -105,7 +104,7 @@ public static class InitCommand
                         Environment.ExitCode = 1;
                         return;
                     }
-                    aiInitializers.Add(AiInitializerFactory.Create(agent, inlinePrimer));
+                    aiInitializers.Add(AiInitializerFactory.Create(agent, inlinePrimer ?? AiInitializerFactory.DefaultInlinePrimer(agent)));
                     agentNames.Add(agent.ToLowerInvariant());
                 }
             }

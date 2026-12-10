@@ -43,8 +43,19 @@ public sealed class TokenBudgetTests
     /// with the MCP server loads together on every turn, must fit 600 tokens. 2026-11-20:
     /// 511 + 442 = 953 before trimming; after trimming both to a pointer plus the rules that
     /// prevent the most common errors, 317 + 275 = 592 for each of the four templates.
+    /// #1823 (docs/plans/0.32-delivery-and-budget-record.md, decisions 3 and 4): the server
+    /// instructions became a pointer and the rules stay in the agent file only. 2026-12-10:
+    /// 317 + 54 = 371 (as written by <c>calor init</c>: 319 + 54 = 373), so the pointer form's
+    /// budget is 420. The headroom is divided in the record; it is not free space.
     /// </summary>
-    private const int TemplatePlusInstructionsBudget = 600;
+    private const int TemplatePlusInstructionsBudget = 420;
+
+    /// <summary>
+    /// #1823 (docs/plans/0.32-delivery-and-budget-record.md, decision 4): the agent file in the
+    /// inlined form (<c>calor init --primer inline</c>) plus the server instructions. 2026-12-10:
+    /// 1,906 + 54 = 1,960 for each of the four agents, so the budget is 2,010.
+    /// </summary>
+    private const int InlinedAgentFilePlusInstructionsBudget = 2010;
 
     /// <summary>
     /// #1603: the primer (<c>calor://primer</c>) must stay between 800 and 1,600 tokens.
@@ -67,8 +78,10 @@ public sealed class TokenBudgetTests
     /// descriptions, input schemas, annotations) plus the server instructions.
     /// 2026-11-20: 7,900 (19 tools: tools/list 7,625 + instructions 275; the instructions were
     /// 442 before the #1603 trim), so the ratchet is 8,000.
+    /// #1823 (docs/plans/0.32-delivery-and-budget-record.md, decision 3): the instructions became
+    /// a pointer. 2026-12-10: tools/list 7,627 + instructions 54 = 7,681, so the ratchet is 7,750.
     /// </summary>
-    private const int McpSurfaceRatchet = 8000;
+    private const int McpSurfaceRatchet = 7750;
 
     /// <summary>
     /// #1614: per-tool ceiling on one tool description. 2026-11-20: the longest description
@@ -100,6 +113,57 @@ public sealed class TokenBudgetTests
             $"Template plus MCP server instructions exceeds the #1603 budget of {TemplatePlusInstructionsBudget} " +
             $"o200k tokens: {string.Join("; ", over)}. Trim agentInstructions in " +
             "src/Calor.Compiler/Resources/Teaching/reference.json and run 'calor self-check docs --fix'.");
+    }
+
+    /// <summary>
+    /// #1823: what <c>calor init --ai &lt;agent&gt;</c> writes as the agent file, in both primer
+    /// forms, plus the server instructions. The default form is the one
+    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects.
+    /// </summary>
+    [Fact]
+    public async Task InitWrittenAgentFilePlusServerInstructions_FitsBudget()
+    {
+        var instructionTokens = ProxyTokenizer.Count(new McpMessageHandler(verbose: false).GetServerInstructionsForTest());
+        var over = new List<string>();
+        foreach (var agent in AiInitializerFactory.SupportedAgents)
+        {
+            foreach (var inline in new[] { false, true })
+            {
+                var directory = Directory.CreateTempSubdirectory("calor-init-budget-").FullName;
+                try
+                {
+                    var initializer = AiInitializerFactory.Create(agent, inline);
+                    if (initializer is ClaudeInitializer claude)
+                        claude.ClaudeJsonPathOverride = Path.Combine(directory, ".claude.json");
+                    var result = await initializer.InitializeAsync(directory, force: false);
+                    Assert.True(result.Success, string.Join("\n", result.Messages));
+                    var agentFile = Path.Combine(directory, agent switch
+                    {
+                        "claude" => "CLAUDE.md",
+                        "codex" => "AGENTS.md",
+                        "gemini" => "GEMINI.md",
+                        _ => Path.Combine(".github", "copilot-instructions.md")
+                    });
+                    var fileTokens = ProxyTokenizer.Count(await File.ReadAllTextAsync(agentFile));
+                    var total = fileTokens + instructionTokens;
+                    var budget = inline ? InlinedAgentFilePlusInstructionsBudget : TemplatePlusInstructionsBudget;
+                    var form = (inline ? "inline" : "pointer") +
+                        (inline == AiInitializerFactory.DefaultInlinePrimer(agent) ? ", default" : "");
+                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}");
+                    if (total > budget)
+                        over.Add($"{agent} ({form}) = {total} > {budget}");
+                }
+                finally
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
+            }
+        }
+
+        Assert.True(over.Count == 0,
+            $"The agent file calor init writes plus the MCP server instructions exceeds its #1823 budget: " +
+            $"{string.Join("; ", over)}. Shorten text within the allocation in " +
+            "docs/plans/0.32-delivery-and-budget-record.md instead of raising the constant.");
     }
 
     [Fact]

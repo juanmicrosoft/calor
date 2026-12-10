@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 5,
+  "note": "#1823: default primer form per agent (four cases) and the written agent-file budget"
+}

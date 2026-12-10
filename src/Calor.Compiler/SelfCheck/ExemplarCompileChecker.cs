@@ -138,7 +138,9 @@ public static class ExemplarCompileChecker
         foreach (var id in primerSource["programs"]!.AsArray())
             primer.Append("```calor\n").Append(Text(programs[id!.GetValue<string>()], "calor").TrimEnd()).Append("\n```\n\n");
         primer.Append(Text(primerSource, "mistakes"));
+        // #1823 decision 3: the rules ride in the agent file; the MCP server sends a pointer.
         var instructions = Text(root, "agentInstructions");
+        var serverInstructions = Text(root, "serverInstructions");
         var outputs = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [TeachingReferencePath] = referenceText,
@@ -149,7 +151,7 @@ public static class ExemplarCompileChecker
                 ["constructs"] = lookupConstructs,
                 ["tags"] = tags
             }),
-            ["src/Calor.Compiler/Resources/Teaching/Generated/server-instructions.md"] = instructions,
+            ["src/Calor.Compiler/Resources/Teaching/Generated/server-instructions.md"] = serverInstructions,
             ["src/Calor.Compiler/Resources/Teaching/Generated/overview.md"] = Text(root, "overview"),
             ["src/Calor.Compiler/Resources/Teaching/Generated/starter.calr.txt"] = Text(starter, "calor").TrimEnd('\r', '\n') + "\n",
             ["docs/syntax-reference/current-language.md"] =

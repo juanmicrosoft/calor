@@ -111,8 +111,27 @@ calor init --ai claude --project MyApp.csproj
 | `--project` | `-p` | No | Target .csproj file (auto-detects if single .csproj exists) |
 | `--solution` | `-s` | No | Target .sln or .slnx file (initializes all projects in solution) |
 | `--force` | `-f` | No | Overwrite existing files without prompting |
-| `--primer` | | No | `pointer` (default) links to the primer; `inline` embeds it in each selected `--ai` instructions file. |
+| `--primer` | | No | `pointer` links to the syntax primer (`calor://primer`). `inline` puts the primer text in each selected `--ai` instructions file. The default depends on the agent; see below. |
 | `--starter` | | No | Write the branching example as `Branching.calr` beside the configured project. In a solution, use the first successfully configured or already configured project in solution order. Keep an existing file unless `--force` is set. |
+
+### Default primer form per agent
+
+Without `--primer`, `calor init` writes this form for each agent. The record of the
+decision is `docs/plans/0.32-delivery-and-budget-record.md` (#1823).
+
+| Agent | Default `--primer` | Starter file by default |
+|:------|:-------------------|:------------------------|
+| `claude` | `inline` | No |
+| `codex` | `inline` | No |
+| `gemini` | `inline` | No |
+| `github` | `inline` | No |
+
+No client is yet recorded as reading `calor://primer` through the MCP server
+(see "Resource reads by client" in the `calor mcp` documentation), so each gets the
+primer text in its agent file. That adds about 1,590 tokens to every session.
+Pass `--primer pointer` for the shorter file. The rules are in the agent file in
+both forms; the MCP server's own instructions only point to the primer and the agent
+file. An existing project changes only when you run `calor init` again.
 
 ---
 

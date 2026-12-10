@@ -31,6 +31,21 @@ All notable changes to this project will be documented in this file.
   function. That default is fixed after 0.32. No contract changed, and code that compiles
   today still compiles.
 
+### Changes
+
+- **`calor init` puts the syntax primer in the agent file by default, for all four agents**
+  (#1823). The *primer* is the syntax sheet served as `calor://primer`. Before, the agent
+  file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`) only told
+  the agent to read it. No client has yet been shown to read the primer through the MCP
+  server, so each now gets the text directly. That adds about 1,590 tokens to every
+  session. `--primer pointer` keeps the old form. `calor init` still writes no starter
+  `.calr` file unless you pass `--starter`.
+- **The MCP server's `initialize` instructions are now a one-line pointer** (#1823). The
+  rules stay in the agent file. A client configured by hand, with no agent file, gets only
+  the pointer. The always-loaded agent file plus server instructions drops from 592 to 373
+  tokens in the pointer form; the MCP surface drops from 7,902 to 7,681 tokens.
+- **Existing projects change only when you run `calor init` again.**
+
 ## [0.31.0] - 2026-12-08
 
 Calor 0.31 changes no syntax: 0.30 source compiles as before. You can now install the
