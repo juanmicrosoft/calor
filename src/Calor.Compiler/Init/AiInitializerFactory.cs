@@ -33,6 +33,21 @@ public static class AiInitializerFactory
     }
 
     /// <summary>
+    /// Whether <c>calor init --ai &lt;agent&gt;</c> inlines the primer when <c>--primer</c> is omitted.
+    /// Set per agent by decision 1 of <c>docs/plans/0.32-delivery-and-budget-record.md</c> (#1823):
+    /// no client is recorded as reading <c>calor://primer</c> in the #1820 table, and a client not
+    /// shown to read it gets the inlined primer.
+    /// </summary>
+    internal static bool DefaultInlinePrimer(string agentType) => agentType.ToLowerInvariant() switch
+    {
+        "claude" => true,
+        "codex" => true,
+        "gemini" => true,
+        "github" => true,
+        _ => throw new ArgumentException($"Unknown AI agent type: '{agentType}'.", nameof(agentType))
+    };
+
+    /// <summary>
     /// Checks if the specified agent type is supported.
     /// </summary>
     public static bool IsSupported(string agentType)

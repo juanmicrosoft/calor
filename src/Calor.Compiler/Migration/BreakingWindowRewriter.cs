@@ -52,7 +52,7 @@ internal abstract class BatchRule
 
     /// <summary>
     /// Words this row reserves. Under the 0.30 reading each is an ordinary identifier,
-    /// so the rewriter can still read a 0.30 file after #1803 adds them to the keyword table.
+    /// so the rewriter can still read a 0.30 file after #1803 made them errors (Calor0126).
     /// </summary>
     public virtual IReadOnlyCollection<string> ReservedWords => [];
 
@@ -97,19 +97,30 @@ internal sealed class BatchDocument
 }
 
 /// <summary>
-/// Reads source for the rewriter. The lexer is a seam so that tests can model the
-/// keyword table after #1803 before the compiler change exists.
+/// Reads source for the rewriter. <see cref="Read"/> lexes under the 0.30 reading, in which
+/// every word the window reserved is an identifier, so a 0.30 file can still be migrated after
+/// the cut-over (#1803). <see cref="ParseError"/> lexes and parses as the compiler does. Both
+/// lexers are seams for tests.
 /// </summary>
 internal sealed class BatchReader
 {
     internal delegate List<Token> LexFunction(string text, DiagnosticBag diagnostics, int baseOffset, int line, int column);
 
     private readonly LexFunction _lex;
+    private readonly LexFunction _check;
 
-    internal BatchReader(LexFunction lex) => _lex = lex;
+    internal BatchReader(LexFunction lex, LexFunction? check = null)
+    {
+        _lex = lex;
+        _check = check ?? lex;
+    }
 
-    public static BatchReader Default { get; } = new((text, diagnostics, offset, line, column) =>
-        new Lexer(text, diagnostics, offset, line, column).TokenizeAllForParser());
+    public static BatchReader Default { get; } = new(
+        (text, diagnostics, offset, line, column) =>
+            new Lexer(text, diagnostics, offset, line, column) { ReadsReservedWordsAsIdentifiers = true }
+                .TokenizeAllForParser(),
+        (text, diagnostics, offset, line, column) =>
+            new Lexer(text, diagnostics, offset, line, column).TokenizeAllForParser());
 
     public BatchDocument? Read(string source, out string? error)
     {
@@ -124,7 +135,7 @@ internal sealed class BatchReader
     public string? ParseError(string source)
     {
         var diagnostics = new DiagnosticBag();
-        var tokens = _lex(source, diagnostics, 0, 1, 1);
+        var tokens = _check(source, diagnostics, 0, 1, 1);
         if (!diagnostics.HasErrors)
         {
             new Parser(tokens, diagnostics).Parse();
@@ -195,7 +206,9 @@ internal static class BreakingWindowRewriter
         BatchFileResult Skip(string reason) => new() { Status = BatchFileStatus.Skipped, Text = source, Reason = reason };
         BatchFileResult Fail(string reason) => new() { Status = BatchFileStatus.Failed, Text = source, Reason = reason };
 
-        var reserved = rules.SelectMany(r => r.ReservedWords).ToHashSet(StringComparer.Ordinal);
+        // The 0.30 reading reserves none of the batch's words, whichever rules run.
+        var reserved = rules.Concat(BreakingWindowRules.All).SelectMany(r => r.ReservedWords)
+            .ToHashSet(StringComparer.Ordinal);
         var original = options.Reader.Read(source, out var lexError);
         if (original is null)
             return Skip($"fails to lex before the rewrite ({lexError})");
@@ -350,7 +363,7 @@ internal static class BreakingWindowRules
 }
 
 /// <summary>
-/// Row "Reserve the word <c>decreases</c>": the word enters the keyword table in #1803,
+/// Row "Reserve the word <c>decreases</c>": since #1803 the word is an error as an identifier (Calor0126),
 /// so an identifier named <c>decreases</c> is escaped as <c>@decreases</c>. The escape
 /// keeps the identifier's name, so generated C# names do not change.
 /// </summary>

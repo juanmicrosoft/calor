@@ -142,6 +142,32 @@ public sealed class ValidationLoopTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task NoTests_MessageNamesTestFile_HookAllowsIt_AndLoopThenPasses(bool mcp)
+    {
+        WriteFixture();
+        var testPath = Path.Combine(_directory, "tests", "MathTests.cs");
+        var testSource = File.ReadAllText(testPath);
+        File.Delete(testPath);
+
+        var empty = await RunAsync(mcp);
+        Assert.Equal(3, empty.GetProperty("exitCode").GetInt32());
+        var message = Assert.Single(empty.GetProperty("failures").EnumerateArray()).GetProperty("message").GetString();
+        Assert.Contains("tests/<Name>Tests.cs", message);
+        Assert.Contains("GlobalModule", message);
+        Assert.Contains("<last segment of N>Module", message);
+
+        var hookInput = JsonSerializer.Serialize(new { file_path = testPath });
+        Assert.Equal(0, HookCommand.ValidateWriteWithReason(hookInput).ExitCode);
+
+        File.WriteAllText(testPath, testSource);
+        var passing = await RunAsync(mcp);
+        Assert.Equal(0, passing.GetProperty("exitCode").GetInt32());
+        Assert.True(passing.GetProperty("testsRun").GetInt32() >= 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task NoDiscoveredTests_IsNotRunnerSuccess(bool mcp)
     {
         WriteFixture();

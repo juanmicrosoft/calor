@@ -24,6 +24,30 @@ public class ValidateEditTests
     }
 
     [Theory]
+    [InlineData("tests/MathTests.cs")]
+    [InlineData("tests/shims/TestShim.calor.cs")]
+    [InlineData("/home/dev/project/tests/MathTests.cs")]
+    [InlineData("C:\\dev\\project\\tests\\MathTests.cs")]
+    public void EditCSharpTestFile_IsAllowed(string path)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new { file_path = path });
+
+        Assert.Equal(0, HookCommand.ValidateWriteWithReason(json).ExitCode);
+    }
+
+    [Theory]
+    [InlineData("tests.cs")]
+    [InlineData("contests/Foo.cs")]
+    [InlineData("tests-old/Foo.cs")]
+    [InlineData("Tests/Foo.cs")]
+    public void EditCSharpOutsideExactTestsSegment_IsBlocked(string path)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new { file_path = path });
+
+        Assert.Equal(1, HookCommand.ValidateWriteWithReason(json).ExitCode);
+    }
+
+    [Theory]
     [InlineData("{\"file_path\": \"MyClass.calr\"}")]
     [InlineData("{\"file_path\": \"src/Services/UserService.calr\"}")]
     public void EditCalrFile_IsAllowed(string json)
@@ -95,14 +119,16 @@ public class ValidateEditTests
     }
 
     [Fact]
-    public void BlockReason_MentionsCalorSkill()
+    public void BlockReason_NamesInstalledHelpAndTestFiles()
     {
         var json = "{\"file_path\": \"Test.cs\"}";
 
         var (_, blockReason, _) = HookCommand.ValidateWriteWithReason(json);
 
         Assert.NotNull(blockReason);
-        Assert.Contains("/calor", blockReason);
+        Assert.Contains("calor_help", blockReason);
+        Assert.Contains("C# test files are allowed under tests/", blockReason);
+        Assert.DoesNotContain("/calor skill", blockReason);
     }
 
     #endregion

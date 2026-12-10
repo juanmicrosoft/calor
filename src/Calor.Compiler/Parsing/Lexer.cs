@@ -111,6 +111,14 @@ public sealed class Lexer
 
     private readonly int _baseOffset;
 
+    /// <summary>
+    /// The 0.30 reading, for the breaking-window rewriter only (<c>calor fix --migrate</c>,
+    /// #1806): a word the 0.32 window reserved (<c>decreases</c>) lexes as an ordinary
+    /// identifier with no error, so a 0.30 file can still be read and migrated. The compiler
+    /// never sets it.
+    /// </summary>
+    internal bool ReadsReservedWordsAsIdentifiers { get; init; }
+
     private char Current => Peek(0);
     private char Lookahead => Peek(1);
 
@@ -952,6 +960,10 @@ public sealed class Lexer
             }
             return MakeToken(keyword);
         }
+
+        if (!ReadsReservedWordsAsIdentifiers && text == "decreases")
+            _diagnostics.ReportError(CurrentSpan(), DiagnosticCode.ReservedWordDecreases,
+                "'decreases' is a reserved word. Rename the identifier or escape it as '@decreases'.");
 
         return MakeToken(TokenKind.Identifier);
     }

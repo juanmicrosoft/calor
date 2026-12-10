@@ -6453,10 +6453,17 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         }
         EmitRefinementParameterGuards(node.Parameters);
 
-        // Emit inherited preconditions (only if method has no explicit contracts)
+        // Emit inherited preconditions (only if method has no explicit contracts). #1735: an
+        // inherited refinement is checked exactly like a refinement written on this method;
+        // only explicit inherited preconditions follow the contract mode.
         if (!node.HasContracts && inheritedContracts != null)
         {
-            foreach (var requires in inheritedContracts.Preconditions)
+            foreach (var guard in inheritedContracts.RefinementGuards)
+            {
+                AppendLine($"// Inherited from {inheritedContracts.SourceDisplayName}");
+                EmitInheritedRefinementGuard(guard);
+            }
+            foreach (var requires in inheritedContracts.ExplicitPreconditions)
             {
                 AppendLine($"// Inherited from {inheritedContracts.SourceDisplayName}");
                 var check = Visit(requires);
@@ -6540,6 +6547,21 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             AppendLine($"if (!({condition})) throw new ArgumentOutOfRangeException(" +
                 $"nameof({SanitizeIdentifier(parameter.Name)}), \"Violation of {constraint.Description}\");");
         }
+    }
+
+    /// <summary>
+    /// #1735: the guard of an inherited parameter refinement, emitted in every contract mode
+    /// with the exception a direct refinement throws. Like an inherited precondition it is
+    /// never elided: the implementation has no entry obligation of its own for it.
+    /// </summary>
+    private void EmitInheritedRefinementGuard(Verification.InheritedRefinementGuard guard)
+    {
+        var condition = EmitContractExpression(guard.Condition);
+        var parameterName = guard.ParameterNames.Count == 1
+            ? $"nameof({SanitizeIdentifier(guard.ParameterNames[0])})"
+            : $"\"{EscapeString(string.Join(", ", guard.ParameterNames))}\"";
+        AppendLine($"if (!({condition})) throw new ArgumentOutOfRangeException(" +
+            $"{parameterName}, \"Violation of {EscapeString(guard.Description)}\");");
     }
 
     private void EmitReturnRefinementGuard(string returnType, string resultName)

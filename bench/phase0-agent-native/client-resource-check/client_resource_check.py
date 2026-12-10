@@ -310,7 +310,9 @@ def build_session(client, compiler, workdir=None, model=None):
     _run(["git", "init", "-q"], project)
     env = _isolated_env(home)
     ai = CLIENTS[client]["ai"] if client in CLIENTS else "github"
-    init_out = _run(["dotnet", str(compiler), "init", "--ai", ai, "--project", "src/Src.csproj"],
+    # The pointer form is the one under test, whatever default #1823 sets for the agent.
+    init_out = _run(["dotnet", str(compiler), "init", "--ai", ai, "--project", "src/Src.csproj",
+                     "--primer", "pointer"],
                     project, env)
     registration = _registration_file(client if client in CLIENTS else "github", project, home)
     _check_registration(client if client in CLIENTS else "github", registration)

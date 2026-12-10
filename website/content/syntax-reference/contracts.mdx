@@ -35,6 +35,14 @@ The check runs again whenever the body assigns the parameter. For example,
 `Divide(9, 0)` fails the refinement on `divisor` rather than reaching integer
 division.
 
+A method that implements an interface method or overrides a base method, and
+states no refinements or postconditions of its own, inherits those of the
+method it implements. An inherited refinement is checked the same way as one
+written on the method: it throws `ArgumentOutOfRangeException` naming the
+implementation's parameter, in every contract mode. If a method implements
+several refined methods at once, a call passes when it satisfies any one of
+them. Inherited postconditions follow the contract mode, like direct ones.
+
 Contracts do not replace the implementation or automatically prove every call
 safe. A runtime test that exercises a guard is not a verifier proof.
 

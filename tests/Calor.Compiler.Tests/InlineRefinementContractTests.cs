@@ -61,7 +61,9 @@ public sealed class InlineRefinementContractTests
         var method = type.GetMethod("Upper")!;
         Assert.Equal(2, method.Invoke(instance, [1, 2]));
         var exception = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [2, 1]));
-        Assert.Equal("ContractViolationException", exception.InnerException!.GetType().Name);
+        // #1735: an inherited refinement throws what a direct one throws, naming the implementer's parameter.
+        var outOfRange = Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
+        Assert.Equal("b", outOfRange.ParamName);
     }
 
     [Theory]

@@ -39,7 +39,8 @@ calor hook validate-write <tool-input-json>
 | `.calr` files | Allowed (exit 0) |
 | `.g.cs` generated files | Allowed (exit 0) |
 | Files in `obj/` directory | Allowed (exit 0) |
-| Other `.cs` files | **Blocked** (exit 1) |
+| `.cs` files with a directory segment spelled exactly `tests` (for example `tests/MathTests.cs`) | Allowed (exit 0) |
+| Other `.cs` files, including `tests.cs`, `contests/Foo.cs`, `tests-old/Foo.cs` and `Tests/Foo.cs` | **Blocked** (exit 1) |
 
 **Example:**
 
@@ -53,11 +54,19 @@ calor hook validate-write '{"file_path": "MyClass.cs"}'
 # This is an Calor-first project. Create an .calr file instead:
 #   MyClass.calr
 #
-# Use /calor skill for Calor syntax help.
+# C# test files are allowed under tests/ (for example tests/MathTests.cs).
+#
+# For syntax, use the calor_help tool of the calor MCP server, or the Calor section of your agent file (CLAUDE.md, AGENTS.md or GEMINI.md).
 
 # This will be allowed (exit 0)
 calor hook validate-write '{"file_path": "MyClass.calr"}'
+
+# C# test files are allowed too (exit 0)
+calor hook validate-write '{"file_path": "tests/MathTests.cs"}'
 ```
+
+`validate-edit` and `codex-write --phase pre` apply the same rule, so an agent can
+create and edit C# test files under `tests/`.
 
 ---
 

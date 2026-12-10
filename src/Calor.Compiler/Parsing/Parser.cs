@@ -1096,7 +1096,7 @@ public sealed class Parser
             {
                 // Use existing ParseInvariant if available, otherwise parse inline
                 var invStartToken = Expect(TokenKind.Invariant);
-                var invAttrs = ParseRetiringBraceGroup("'invariant'", "Write the condition directly after 'invariant'.");
+                var invAttrs = ParseRetiredBraceGroup("'invariant'", "Write the condition directly after 'invariant'.");
                 var message = invAttrs["message"];
                 var condition = ParseExpression();
                 var invSpan = invStartToken.Span.Union(condition.Span);
@@ -1131,7 +1131,7 @@ public sealed class Parser
         }
 
         var endToken = ExpectBlockEndAtIndent(TokenKind.EndModule, startToken);
-        var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         // Validate ID matching
 
@@ -1453,7 +1453,7 @@ public sealed class Parser
         }
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndFunc, bodyOwner);
-        var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         // Validate ID matching
 
@@ -1473,7 +1473,7 @@ public sealed class Parser
     private ParameterNode ParseParameter()
     {
         var startToken = Expect(TokenKind.In);
-        var attrs = ParseRetiringBraceGroup("'in'", "Declare the parameter in the header's parameter list, for example 'func F (int:x) → int'.");
+        var attrs = ParseRetiredBraceGroup("'in'", "Declare the parameter in the header's parameter list, for example 'func F (int:x) → int'.");
 
         var (typeName, paramName, semantic) = AttributeHelper.InterpretInputAttributes(attrs);
         if (string.IsNullOrEmpty(paramName))
@@ -1552,7 +1552,7 @@ public sealed class Parser
     private OutputNode ParseOutput()
     {
         var startToken = Expect(TokenKind.Out);
-        var attrs = ParseRetiringBraceGroup("'out'", "Declare the return type in the header after '→', for example 'func F () → int'.");
+        var attrs = ParseRetiredBraceGroup("'out'", "Declare the return type in the header after '→', for example 'func F () → int'.");
 
         // Interpret positional attributes
         var typeName = AttributeHelper.InterpretOutputAttributes(attrs);
@@ -3446,7 +3446,7 @@ public sealed class Parser
         var startToken = Expect(TokenKind.Match);
         // #911 review F6: exactly one header group — a following brace group is a
         // collection-initializer expression, not more header attributes.
-        var attrs = ParseRetiringBraceGroup("'match'", "Delete the empty group.", maxGroups: 1, emptyOnly: true);
+        var attrs = ParseRetiredBraceGroup("'match'", "Delete the empty group.", maxGroups: 1, emptyOnly: true);
         ValidateIdentityFreeHeader(startToken, attrs, 0);
         var id = GenerateParserAutoId("w");
 
@@ -3455,7 +3455,7 @@ public sealed class Parser
         var cases = ParseMatchCases(expressionContext: true);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndMatch, matchOwner);
-        var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
 
         var span = startToken.Span.Union(endToken.Span);
@@ -3467,7 +3467,7 @@ public sealed class Parser
         var startToken = Expect(TokenKind.Match);
         // #911 review F6: exactly one header group — a following brace group is a
         // collection-initializer expression, not more header attributes.
-        var attrs = ParseRetiringBraceGroup("'match'", "Delete the empty group.", maxGroups: 1, emptyOnly: true);
+        var attrs = ParseRetiredBraceGroup("'match'", "Delete the empty group.", maxGroups: 1, emptyOnly: true);
         ValidateIdentityFreeHeader(startToken, attrs, 0);
         var id = GenerateParserAutoId("w");
 
@@ -3486,7 +3486,7 @@ public sealed class Parser
         var cases = ParseMatchCases(expressionContext: false);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndMatch, matchOwner);
-        var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
 
         var span = startToken.Span.Union(endToken.Span);
@@ -4053,7 +4053,7 @@ public sealed class Parser
     {
         var startToken = Expect(TokenKind.If);
         _lastIfToken = startToken;
-        var attrs = ParseRetiringBraceGroup("'if'", "Delete the empty group.", emptyOnly: true);
+        var attrs = ParseRetiredBraceGroup("'if'", "Delete the empty group.", emptyOnly: true);
         ValidateIdentityFreeHeader(startToken, attrs, 0);
 
         // Interpret if attributes
@@ -4215,7 +4215,7 @@ public sealed class Parser
         }
 
         var endToken2 = ExpectOwnedBlockEnd(TokenKind.EndIf, clauseOwner);
-        var endAttrs2 = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs2 = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
         // Positional: [id]
 
 
@@ -4380,18 +4380,18 @@ public sealed class Parser
     }
 
     /// <summary>
-    /// Reads a brace group that the 0.32 window retires (#1794 option 2, #1793): an undocumented
+    /// Reads a brace group that the 0.32 window retired (#1794 option 2, #1803): an undocumented
     /// declaration section, or an inert group after a block end or an <c>if</c>/<c>match</c>
-    /// header. The form still parses, with a <c>Calor0127</c> warning that names the
-    /// replacement; the cut-over (#1803) makes it an error. With <paramref name="emptyOnly"/>,
-    /// only an empty group warns, because a group with content is already rejected.
+    /// header. The group is rejected with <c>Calor0127</c>, which names the replacement, and is
+    /// then consumed so parsing can recover. With <paramref name="emptyOnly"/>, only an empty
+    /// group reports here, because a group with content is already rejected by the caller.
     /// </summary>
-    private AttributeCollection ParseRetiringBraceGroup(
+    private AttributeCollection ParseRetiredBraceGroup(
         string owner, string replacement, int maxGroups = int.MaxValue, bool emptyOnly = false)
     {
         if (Check(TokenKind.OpenBrace) && (!emptyOnly || Peek(1).Kind == TokenKind.CloseBrace))
-            _diagnostics.ReportWarning(Current.Span, DiagnosticCode.RetiringBraceGroup,
-                $"A brace group after {owner} is retired and will be an error in a later release. {replacement}");
+            _diagnostics.ReportError(Current.Span, DiagnosticCode.RetiredBraceGroup,
+                $"A brace group after {owner} is no longer accepted. {replacement}");
         return ParseAttributes(maxGroups);
     }
 
@@ -5920,7 +5920,7 @@ public sealed class Parser
         else if (Check(TokenKind.OpenBrace))
         {
             // Braced syntax: §WHERE{T:constraint1,constraint2}
-            var attrs = ParseRetiringBraceGroup("'where'", "Write 'where T : constraint'.");
+            var attrs = ParseRetiredBraceGroup("'where'", "Write 'where T : constraint'.");
 
             typeParamName = attrs["_pos0"] ?? "";
             var constraintStr = attrs["_pos1"] ?? "";
@@ -6370,7 +6370,7 @@ public sealed class Parser
         else
         {
             endToken = ExpectBlockEnd(TokenKind.EndInterface);
-            var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -6481,7 +6481,7 @@ public sealed class Parser
         }
         else if (TryExpectMemberBlockEnd(TokenKind.EndMethod, startToken, bodyHadContent, out endToken))
         {
-            var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -6839,7 +6839,7 @@ public sealed class Parser
 
         Token endToken;
         endToken = ExpectOwnedBlockEnd(closer, bodyOwner);
-        var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         // 0.30 (D1): an explicit static constructor carries the type's initialization row.
         if (staticInitializerEffects != null && constructors.Any(constructor => constructor.IsStatic))
@@ -7100,7 +7100,7 @@ public sealed class Parser
 
         if (TryExpectMemberBlockEnd(closer, startToken, bodyHadContent, out var endToken))
         {
-            var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -7759,7 +7759,7 @@ public sealed class Parser
         Token endToken;
         if (TryExpectMemberBlockEnd(TokenKind.EndProperty, startToken, bodyHadContent, out endToken))
         {
-            var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -8053,7 +8053,7 @@ public sealed class Parser
 
         if (TryExpectMemberBlockEnd(TokenKind.EndConstructor, startToken, bodyHadContent, out var endToken))
         {
-            var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -8147,7 +8147,7 @@ public sealed class Parser
 
         if (TryExpectMemberBlockEnd(TokenKind.EndOperatorOverload, startToken, bodyHadContent, out var endToken))
         {
-            var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+            var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
         }
 
@@ -9335,7 +9335,7 @@ public sealed class Parser
         {
         }
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndEnum, bodyOwner);
-        var endAttrs = ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
+        var endAttrs = ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block.");
 
 
         var span = startToken.Span.Union(endToken.Span);
@@ -10170,7 +10170,7 @@ public sealed class Parser
         if (IsOwnedDedent(bodyOwner))
         {
             ExpectBlockEnd(TokenKind.EndSyncBlock);
-            ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
+            ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
         }
 
         return new SyncBlockNode(startToken.Span, id, lockExpr, body);
@@ -10191,7 +10191,7 @@ public sealed class Parser
         if (IsOwnedDedent(bodyOwner))
         {
             ExpectBlockEnd(TokenKind.EndUnsafe);
-            ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
+            ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
         }
 
         return new UnsafeBlockNode(startToken.Span, id, body);
@@ -10218,7 +10218,7 @@ public sealed class Parser
         if (IsOwnedDedent(bodyOwner))
         {
             ExpectBlockEnd(TokenKind.EndFixed);
-            ParseRetiringBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
+            ParseRetiredBraceGroup("a block end", "Delete the group; the indentation already ends the block."); // consume optional {id} on closing tag
         }
 
         return new FixedStatementNode(

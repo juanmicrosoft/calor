@@ -3319,6 +3319,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         // Strip @ prefix if present (Roslyn's Identifier.Text includes it for verbatim identifiers)
         var bareName = name.StartsWith('@') ? name[1..] : name;
         return CSharpReservedWords.Contains(bareName) || Lexer.KeywordNames.Contains(bareName)
+            || bareName == "decreases" // reserved by the 0.32 window (#1803), not a keyword token
             ? $"@{bareName}" : bareName;
     }
 

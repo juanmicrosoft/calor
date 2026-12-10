@@ -111,8 +111,27 @@ calor init --ai claude --project MyApp.csproj
 | `--project` | `-p` | No | Target .csproj file (auto-detects if single .csproj exists) |
 | `--solution` | `-s` | No | Target .sln or .slnx file (initializes all projects in solution) |
 | `--force` | `-f` | No | Overwrite existing files without prompting |
-| `--primer` | | No | `pointer` (default) links to the primer; `inline` embeds it in each selected `--ai` instructions file. |
+| `--primer` | | No | `pointer` links to the syntax primer (`calor://primer`). `inline` puts the primer text in each selected `--ai` instructions file. The default depends on the agent; see below. |
 | `--starter` | | No | Write the branching example as `Branching.calr` beside the configured project. In a solution, use the first successfully configured or already configured project in solution order. Keep an existing file unless `--force` is set. |
+
+### Default primer form per agent
+
+Without `--primer`, `calor init` writes this form for each agent. The record of the
+decision is `docs/plans/0.32-delivery-and-budget-record.md` (#1823).
+
+| Agent | Default `--primer` | Starter file by default |
+|:------|:-------------------|:------------------------|
+| `claude` | `inline` | No |
+| `codex` | `inline` | No |
+| `gemini` | `inline` | No |
+| `github` | `inline` | No |
+
+No client is yet recorded as reading `calor://primer` through the MCP server
+(see "Resource reads by client" in the `calor mcp` documentation), so each gets the
+primer text in its agent file. That adds about 1,590 tokens to every session.
+Pass `--primer pointer` for the shorter file. The rules are in the agent file in
+both forms; the MCP server's own instructions only point to the primer and the agent
+file. An existing project changes only when you run `calor init` again.
 
 ---
 
@@ -171,7 +190,7 @@ See [`calor mcp`](/calor/cli/mcp/) for full tool documentation.
 
 #### Calor-First Enforcement
 
-The `.claude/settings.json` file configures a `PreToolUse` hook that **blocks Claude from creating `.cs` files** (MCP servers are in the separate `.mcp.json` file). When Claude tries to write a C# file, it will see:
+The `.claude/settings.json` file configures a `PreToolUse` hook that **blocks Claude from creating or editing `.cs` files outside `tests/`** (MCP servers are in the separate `.mcp.json` file). When Claude tries to write a C# file, it will see:
 
 ```
 BLOCKED: Cannot create C# file 'MyClass.cs'
@@ -179,7 +198,9 @@ BLOCKED: Cannot create C# file 'MyClass.cs'
 This is an Calor-first project. Create an .calr file instead:
   MyClass.calr
 
-Use /calor skill for Calor syntax help.
+C# test files are allowed under tests/ (for example tests/MathTests.cs).
+
+For syntax, use the calor_help tool of the calor MCP server, or the Calor section of your agent file (CLAUDE.md, AGENTS.md or GEMINI.md).
 ```
 
 Claude will then automatically retry with an `.calr` file. This enforcement ensures all new code is written in Calor.
@@ -188,6 +209,7 @@ Claude will then automatically retry with an `.calr` file. This enforcement ensu
 - `.calr` files (always allowed)
 - `.g.cs` generated files (build output)
 - Files in `obj/` directory (build artifacts)
+- C# test files: `.cs` paths with a directory segment spelled exactly `tests` (for example `tests/MathTests.cs`)
 
 After initialization, use these Claude Code commands:
 
@@ -259,7 +281,7 @@ Creates the following files:
 
 #### Calor-First Enforcement
 
-Like Claude Code, **Gemini CLI supports hooks** (since its v0.26 release). The `.gemini/settings.json` file configures a `BeforeTool` hook that **blocks Gemini from creating `.cs` files**.
+Like Claude Code, **Gemini CLI supports hooks** (since its v0.26 release). The `.gemini/settings.json` file configures a `BeforeTool` hook that **blocks Gemini from creating or editing `.cs` files outside `tests/`**. C# test files under `tests/` are allowed.
 
 When Gemini tries to write a C# file, the hook returns a JSON response that blocks the operation and provides guidance:
 
@@ -267,7 +289,7 @@ When Gemini tries to write a C# file, the hook returns a JSON response that bloc
 {
   "decision": "deny",
   "reason": "BLOCKED: Cannot create C# file 'MyClass.cs'",
-  "systemMessage": "This is an Calor-first project. Create an .calr file instead: MyClass.calr\n\nUse @calor skill for Calor syntax help."
+  "systemMessage": "This is an Calor-first project. Create an .calr file instead: MyClass.calr\n\n...\n\nC# test files are allowed under tests/ (for example tests/MathTests.cs).\n\nFor syntax, use the calor_help tool of the calor MCP server, or the Calor section of GEMINI.md."
 }
 ```
 

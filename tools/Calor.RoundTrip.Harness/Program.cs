@@ -275,6 +275,14 @@ async Task<int> RunCommand(string[] runArgs)
             Console.Error.WriteLine($"Unknown --mode '{modeOption}'. Use one of: lossy, default.");
             return 2;
     }
+    // #1795: compile the converted Calor with the compiler's default contract mode and with
+    // effects enforced. It runs on the default conversion leg and blocks on its own floors.
+    var strictCompile = runArgs.Contains("--strict-compile");
+    if (strictCompile && conversionMode != HarnessConversionMode.Default)
+    {
+        Console.Error.WriteLine("--strict-compile requires --mode default.");
+        return 2;
+    }
     var attemptsOption = GetOption(runArgs, "--test-attempts");
     var testAttempts = 1;
     if (attemptsOption is not null && (!int.TryParse(attemptsOption, out testAttempts) || testAttempts is < 1 or > 3))
@@ -342,8 +350,10 @@ async Task<int> RunCommand(string[] runArgs)
         // upstream-flake allowlist, once — see RunConfigOverrideTests) silently
         // changes what the gate enforces.
         // Select the leg first so its floors apply, then let --min-* override them.
-        config = config.ForMode(conversionMode)
-            .WithRunOverrides(enableBisect, buildTimeout, minimumCoverage, minimumNative);
+        config = config.ForMode(conversionMode);
+        if (strictCompile)
+            config = config.WithStrictCompile();
+        config = config.WithRunOverrides(enableBisect, buildTimeout, minimumCoverage, minimumNative);
         config = config with
         {
             CaptureBindingAnalysis = runArgs.Contains("--capture-binding-analysis"),
@@ -352,7 +362,7 @@ async Task<int> RunCommand(string[] runArgs)
 
         Console.WriteLine();
         Console.WriteLine(new string('=', 60));
-        Console.WriteLine($"  Round-Trip Verification: {config.ProjectName} ({ReportGenerator.ConversionModeName(config.ConversionMode)} mode)");
+        Console.WriteLine($"  Round-Trip Verification: {config.ProjectName} ({ReportGenerator.ConversionModeName(config.ConversionMode)} mode{(config.StrictCompile ? ", strict compile" : "")})");
         Console.WriteLine(new string('=', 60));
         Console.WriteLine();
 
@@ -393,7 +403,7 @@ async Task<int> RunCommand(string[] runArgs)
         var gateFailures = RoundTripExitPolicy.GetFailureReasons(report);
         var verdictEmoji = gateFailures.Count == 0 ? "PASS" : "FAIL";
 
-        Console.WriteLine($"\n{verdictEmoji} {config.ProjectName} [{ReportGenerator.ConversionModeName(config.ConversionMode)} mode]: {report.Comparison?.Status}");
+        Console.WriteLine($"\n{verdictEmoji} {config.ProjectName} [{ReportGenerator.ConversionModeName(config.ConversionMode)} mode{(config.StrictCompile ? ", strict compile" : "")}]: {report.Comparison?.Status}");
         Console.WriteLine($"   Baseline: {report.Baseline?.Passed}/{report.Baseline?.TotalTests} passing");
         Console.WriteLine($"   Round-trip: {report.RoundTripTests?.Passed ?? 0}/{report.RoundTripTests?.TotalTests ?? 0} passing");
         Console.WriteLine($"   Regressions: {report.Comparison?.FormatRegressionCount() ?? "-1"}");
@@ -1147,6 +1157,10 @@ static void PrintUsage()
           --mode <lossy|default>   Conversion leg (default lossy). 'default' converts with exactly the
                                    options `calor convert` builds with no flags (Lossless) and blocks
                                    on the project's default-mode floors.
+          --strict-compile         With --mode default: compile the converted Calor with the compiler's
+                                   default contract mode (Debug) and effects enforced, instead of
+                                   contracts off and effects unenforced. Blocks on the project's
+                                   strict-compile floors. Only the per-file compile changes.
           --bisect                 Enable regression bisection
 
         Options (compare-evidence):

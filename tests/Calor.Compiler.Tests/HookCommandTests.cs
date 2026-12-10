@@ -686,6 +686,96 @@ public class HookCommandTests : IDisposable
         Assert.DoesNotContain("§", message);
     }
 
+    [Theory]
+    [InlineData("tests/MathTests.cs")]
+    [InlineData("tests/shims/TestShim.calor.cs")]
+    [InlineData("/home/dev/project/tests/MathTests.cs")]
+    [InlineData("C:\\dev\\project\\tests\\MathTests.cs")]
+    [InlineData("tests\\shims\\TestShim.calor.cs")]
+    public void ValidateWriteWithReason_CSharpUnderTestsSegment_IsAllowed(string path)
+    {
+        var input = System.Text.Json.JsonSerializer.Serialize(new { file_path = path });
+
+        Assert.Equal((0, (string?)null, (string?)null), HookCommand.ValidateWriteWithReason(input));
+    }
+
+    [Theory]
+    [InlineData("src/Foo.cs")]
+    [InlineData("tests.cs")]
+    [InlineData("contests/Foo.cs")]
+    [InlineData("tests-old/Foo.cs")]
+    [InlineData("Tests/Foo.cs")]
+    [InlineData("C:\\dev\\project\\Tests\\Foo.cs")]
+    public void ValidateWriteWithReason_CSharpOutsideExactTestsSegment_IsBlocked(string path)
+    {
+        var input = System.Text.Json.JsonSerializer.Serialize(new { file_path = path });
+
+        var (exitCode, reason, _) = HookCommand.ValidateWriteWithReason(input);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains(HookCommand.TestFilesSentence, reason);
+    }
+
+    [Theory]
+    [InlineData("validate-write", "claude", "tests/MathTests.cs", 0)]
+    [InlineData("validate-write", "gemini", "tests/MathTests.cs", 0)]
+    [InlineData("validate-edit", "claude", "tests/MathTests.cs", 0)]
+    [InlineData("validate-edit", "gemini", "tests/MathTests.cs", 0)]
+    [InlineData("validate-write", "claude", "Tests/Foo.cs", 1)]
+    [InlineData("validate-write", "gemini", "Tests/Foo.cs", 1)]
+    [InlineData("validate-edit", "claude", "Tests/Foo.cs", 1)]
+    [InlineData("validate-edit", "gemini", "Tests/Foo.cs", 1)]
+    public void HookCli_TestFileExemption_AppliesToWriteAndEdit(string subcommand, string format, string path, int expectedExit)
+    {
+        var input = System.Text.Json.JsonSerializer.Serialize(new { file_path = path });
+
+        var run = CliTestHarness.RunCli(_testDirectory, "hook", subcommand, input, "--format", format);
+
+        Assert.Equal(expectedExit, run.ExitCode);
+        if (format == "gemini")
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(run.StdOut);
+            Assert.Equal(expectedExit == 0 ? "allow" : "deny", json.RootElement.GetProperty("decision").GetString());
+        }
+    }
+
+    [Theory]
+    [InlineData("Add", "tests/MathTests.cs", 0)]
+    [InlineData("Update", "tests/MathTests.cs", 0)]
+    [InlineData("Add", "/repo/tests/MathTests.cs", 0)]
+    [InlineData("Add", "contests/Foo.cs", 2)]
+    [InlineData("Update", "Tests/Foo.cs", 2)]
+    public async Task CodexWriteHook_TestFileExemption(string kind, string path, int expected)
+    {
+        var patch = $"*** Begin Patch\n*** {kind} File: {path}\n+class T {{}}\n*** End Patch";
+        var envelope = System.Text.Json.JsonSerializer.Serialize(new { tool_input = new { command = patch } });
+
+        Assert.Equal(expected, await HookCommand.RunCodexWriteHookAsync(envelope, "pre"));
+    }
+
+    [Theory]
+    [InlineData("claude")]
+    [InlineData("gemini")]
+    public void ValidateWriteCli_DenialsNameTestFilesAndOnlyInstalledHelp(string format)
+    {
+        var input = System.Text.Json.JsonSerializer.Serialize(new { file_path = "src/Foo.cs" });
+        var run = CliTestHarness.RunCli(_testDirectory, "hook", "validate-write", input, "--format", format);
+        Assert.Equal(1, run.ExitCode);
+        var message = run.StdErr;
+        if (format == "gemini")
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(run.StdOut);
+            message = json.RootElement.GetProperty("systemMessage").GetString();
+        }
+
+        Assert.NotNull(message);
+        Assert.Contains(HookCommand.TestFilesSentence, message);
+        Assert.Contains("calor_help", message);
+        Assert.DoesNotContain("/calor skill", message);
+        Assert.DoesNotContain("calor-semantics", message);
+        Assert.DoesNotContain("@calor", message);
+    }
+
     [Fact]
     public void ValidateWriteWithReason_CamelCaseInput_BlocksCsFile()
     {

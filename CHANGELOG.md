@@ -4,8 +4,69 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
+spellings that later compilers promise to keep accepting. Four forms that no `.calr` file in
+this repository uses are now errors (see Breaking changes). `calor fix --migrate 0.32`
+rewrites the only one that can be rewritten mechanically. An inherited parameter refinement
+now fails the same way as a direct one. The edition itself is **not** declared in 0.32. It is
+deferred to 0.33 (`docs/plans/0.32-edition-declaration.md`, #1805), because the two agent
+runs that measure its spellings are authorised but have not run yet. This release publishes
+no new benchmark results and makes no claim that the verifier's proofs are sound: the
+soundness sweep has not yet had the 14 consecutive green days that claim needs.
+
+### Breaking changes
+
+These are the changes of the 0.32 breaking window (#1803). The window record,
+`docs/design/0.32-breaking-window.md`, lists every decision. None of them changes a
+`.calr` file in this repository: `calor fix --migrate 0.32 --dry-run` reports 0 edits.
+
+- **Retired brace groups are errors (`Calor0127`, #1794).** A `{...}` group written directly
+  after a keyword is left over from the retired `§` syntax. These groups no longer parse: an
+  `in{type:name}` or `out{type}` line, a braced `where{T:constraint}`, a group after
+  `invariant`, an empty group after `if` or `match` (`if{} x > 0`), and a group after the end
+  of a block. Each error names the replacement: declare parameters and the return type in the
+  header, write `where T : constraint`, or delete the group. `proof{...}` and `assume{...}`
+  are unchanged.
+- **`decreases` is a reserved word (`Calor0126`).** The word is kept for a termination
+  clause in a later release (#1888). An identifier named `decreases` is now an error; escape
+  it as `@decreases`, which keeps the generated C# name. `calor fix --migrate 0.32` makes the
+  change for you.
+- **An unbound `old` call in a postcondition is an error (`Calor0304`).** Inside a `=>`
+  postcondition, `old(...)` is reserved for the value of an expression on entry (#1890).
+  A call to `old` there that binds to no function, method, parameter or local is rejected.
+  A call that binds to a declaration keeps its meaning, and `old` outside `=>` is untouched.
+- **An inherited parameter refinement now fails like a direct one (#1735).** A method
+  that implements an interface method, or overrides a base method, inherits that
+  method's parameter refinements when it states no contracts of its own. Until now an
+  inherited refinement threw `ContractViolationException` (kind `Requires`) and was not
+  checked at all under `--contract-mode off`, while the same refinement written on the
+  implementation threw `ArgumentOutOfRangeException` in every mode. Now both throw
+  `ArgumentOutOfRangeException` naming the implementation's parameter, in every contract
+  mode. Your `.calr` source does not change. Code that catches `ContractViolationException`
+  from an inherited refinement, or relies on `off` removing that check, behaves
+  differently. Inherited postconditions are unchanged: they still throw
+  `ContractViolationException` and still follow the contract mode.
+
+- A caller of an `extern` method is now charged the effect row that method declares (#1731). An effect row is the list of effects a function may perform, written after `!`. An `extern` method has no body, so the compiler cannot infer its effects; before this fix it charged callers nothing, and a function with a pure row (`!`) could call an `extern` method declared `! fs:w`. That call now reports `Calor0410` ("uses effect `fs:w` but does not declare it"). To fix it, add the effect to the caller's row. An `extern` method declared pure (`!`) still costs its callers nothing. The compiler cannot check an `extern` row against native code: the row is the declaration's own statement. `calor convert` writes a pure row for every `[DllImport]` method, so converted code compiles as before. None of the 1,823 `.calr` files in this repository declares an `extern` method, and neither does any of the 281 files that `calor migrate` writes for the three benchmark libraries (MediatR, Serilog, FluentValidation).
+
 ### Added
 
+- **`calor fix --migrate 0.32` rewrites source for the 0.32 breaking window** (#1806). The
+  rewriter escapes an identifier named `decreases` as `@decreases`. It only reports each
+  `old(...)` call inside a `=>` postcondition that binds to nothing, because that call cannot be
+  rewritten mechanically. `--dry-run` lists the edits without writing them. The rewriter
+  does not read pre-0.30 (`§`) source.
+- **A module-level `invariant` reports a warning (`Calor0303`, #1793).** It still parses, but
+  neither the runtime nor the verifier checks it: it is emitted as a C# comment. Use a
+  parameter refinement or a `=>` postcondition instead. A later release may enforce module
+  invariants only through a per-module opt-in or a new edition.
+- **Agents may write C# test files under `tests/`** (#1809). The write hook used to block
+  every `.cs` file, so an agent could not add an xUnit test. A `.cs` path with a directory
+  named exactly `tests` is now allowed. The match is case-sensitive, so `Tests/` and
+  `contests/` stay blocked. The agent instructions and the primer say so.
+- **Generated C# carries Calor `///` documentation as XML comments** (#1894). Before, the
+  text was parsed and then dropped, so a project with `GenerateDocumentationFile` and
+  warnings as errors failed on CS1591.
 - **Unknown-effect share (#1802, part 1).** Set the MSBuild property
   `CalorUnknownEffectReport` to a directory and the build writes one JSON record per
   `.calr` file. A record lists the callables the effect pass checked, how many declare
@@ -41,6 +102,34 @@ All notable changes to this project will be documented in this file.
   own are pure through a namespace default, so `Assembly.LoadFrom` compiles in a pure
   function. That default is fixed after 0.32. No contract changed, and code that compiles
   today still compiles.
+
+### Changes
+
+- **`calor init` puts the syntax primer in the agent file by default, for all four agents**
+  (#1823). The *primer* is the syntax sheet served as `calor://primer`. Before, the agent
+  file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`) only told
+  the agent to read it. No client has yet been shown to read the primer through the MCP
+  server, so each now gets the text directly. That adds about 1,590 tokens to every
+  session. `--primer pointer` keeps the old form. `calor init` still writes no starter
+  `.calr` file unless you pass `--starter`.
+- **The MCP server's `initialize` instructions are now a one-line pointer** (#1823). The
+  rules stay in the agent file. A client configured by hand, with no agent file, gets only
+  the pointer. The always-loaded agent file plus server instructions drops from 592 to 373
+  tokens in the pointer form; the MCP surface drops from 7,902 to 7,681 tokens.
+- **Existing projects change only when you run `calor init` again.**
+- **Clearer errors for two C# habits** (#1645). A keyword used as a name (`out`, for
+  example) now says `'out' is a keyword; write '@out' to use it as a name` and no longer
+  cascades into unrelated errors. A C# modifier written before `func` (`private func N`)
+  now says where the modifier goes: `func N private ...`. Both keep the code `Calor0100`.
+- **`StringComparer.Ordinal`, `OrdinalIgnoreCase`, `InvariantCulture` and
+  `InvariantCultureIgnoreCase` are pure** (#1645). Each returns a cached comparer that
+  reads no culture. Before, passing one to a `HashSet` or `Dictionary` constructor failed
+  with `Calor0410`. `StringComparer.CurrentCulture` still has no pure contract.
+- **The converter writes effect rows for callback parameters whose delegate type is
+  declared in another file** (#1647). Converted MediatR and Serilog code failed with
+  `Calor0407`. With effect checking off, both migrated libraries now build. With the
+  default checks on, they still fail on effect errors (#1647, carried to 0.33).
+
 
 ## [0.31.0] - 2026-12-08
 

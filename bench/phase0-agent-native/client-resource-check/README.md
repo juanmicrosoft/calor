@@ -25,7 +25,9 @@ It runs in CI with no client and no compiler.
 `prepare` creates a directory outside the checkout with:
 
 - `project/`: a minimal `src/Src.csproj` in its own Git repository. `calor init
-  --ai <agent> --project src/Src.csproj` runs there with a disposable `HOME`.
+  --ai <agent> --project src/Src.csproj --primer pointer` runs there with a
+  disposable `HOME`. The pointer form is the one checked; #1823 may make the
+  inlined primer an agent's default.
   What init writes is not edited; `record` checks the registration file's hash.
 - `bin/calor`: the wrapper. Every invocation writes a `start` line to
   `journal.jsonl`. For `calor mcp ...` it adds `--verbose` and copies the
