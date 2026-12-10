@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1803: SourceLiteralSyntaxGuardTests scans src string literals for the brace groups the cut-over rejects (Calor0127). The #1793 brace-group and unbound-old tests now assert errors; their counts are unchanged."
+}

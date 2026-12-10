@@ -6,6 +6,21 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+These are the changes of the 0.32 breaking window (#1803). The window record,
+`docs/design/0.32-breaking-window.md`, lists every decision. None of them changes a
+`.calr` file in this repository: `calor fix --migrate 0.32 --dry-run` reports 0 edits.
+
+- **Retired brace groups are errors (`Calor0127`, #1794).** A `{...}` group written directly
+  after a keyword is left over from the retired `§` syntax. These groups no longer parse: an
+  `in{type:name}` or `out{type}` line, a braced `where{T:constraint}`, a group after
+  `invariant`, an empty group after `if` or `match` (`if{} x > 0`), and a group after the end
+  of a block. Each error names the replacement: declare parameters and the return type in the
+  header, write `where T : constraint`, or delete the group. `proof{...}` and `assume{...}`
+  are unchanged.
+- **An unbound `old` call in a postcondition is an error (`Calor0304`).** Inside a `=>`
+  postcondition, `old(...)` is reserved for the value of an expression on entry (#1890).
+  A call to `old` there that binds to no function, method, parameter or local is rejected.
+  A call that binds to a declaration keeps its meaning, and `old` outside `=>` is untouched.
 - **An inherited parameter refinement now fails like a direct one (#1735).** A method
   that implements an interface method, or overrides a base method, inherits that
   method's parameter refinements when it states no contracts of its own. Until now an

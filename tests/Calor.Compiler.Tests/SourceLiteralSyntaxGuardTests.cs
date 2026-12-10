@@ -11,6 +11,9 @@ namespace Calor.Compiler.Tests;
 /// A marker is <c>§</c> followed by a letter or <c>/</c>; a bare <c>§</c> (detection code) or
 /// <c>§</c> followed by a digit (a document section reference, "§4.5") is not syntax.
 /// Comments are not scanned.
+/// <para>#1803: the brace groups the 0.32 cut-over rejects (Calor0127) that can be recognised
+/// lexically are scanned the same way: a line that starts with <c>in{</c>, <c>out{</c>,
+/// <c>where{</c> or <c>invariant{</c>, and an empty group after <c>if</c> or <c>match</c>.</para>
 /// </summary>
 public sealed class SourceLiteralSyntaxGuardTests
 {
@@ -64,6 +67,36 @@ public sealed class SourceLiteralSyntaxGuardTests
 
         Assert.True(findings.Count == 0,
             "String literals teach retired § syntax (rewrite them in native syntax):\n" + string.Join("\n", findings));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex RetiredBraceGroup = new(
+        @"(?m)^\s*(?:in|out|where|invariant)\{|\b(?:if|match)\{\s*\}",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    [Fact]
+    public void SourceStringLiteralsUseNoRetiredBraceGroup()
+    {
+        var root = CliTestHarness.FindRepoRoot();
+        var findings = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal))
+                continue;
+            var text = File.ReadAllText(path);
+            if (!text.Contains('{'))
+                continue;
+            foreach (var token in CSharpSyntaxTree.ParseText(text).GetRoot().DescendantTokens())
+            {
+                if (!IsStringToken(token) || !RetiredBraceGroup.IsMatch(token.ValueText))
+                    continue;
+                var line = token.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+                findings.Add($"{relative}:{line}: {Shorten(token.Text)}");
+            }
+        }
+
+        Assert.True(findings.Count == 0,
+            "String literals teach a brace group the 0.32 cut-over rejects (Calor0127):\n" + string.Join("\n", findings));
     }
 
     [Fact]

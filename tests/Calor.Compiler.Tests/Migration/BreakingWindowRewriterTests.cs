@@ -151,7 +151,10 @@ public sealed class BreakingWindowRewriterTests : IDisposable
 
         var old = Program.Compile(before, "fixture.calr", new CompilationOptions());
         var rewritten = Program.Compile(result.Text, "fixture.calr", new CompilationOptions());
-        Assert.Contains(old.Diagnostics.Errors, d => d.Code == DiagnosticCode.ForbiddenEffect);
+        // Since the cut-over (#1803) a report-only rule's site is itself an error, which stops
+        // compilation before the effect pass reports the unrelated one.
+        Assert.Contains(old.Diagnostics.Errors, d => d.Code ==
+            (Rule(id).Kind == BatchRuleKind.Rewrite ? DiagnosticCode.ForbiddenEffect : DiagnosticCode.UnboundOldInPostcondition));
         Assert.Equal(ErrorSignature(old), ErrorSignature(rewritten));
     }
 
