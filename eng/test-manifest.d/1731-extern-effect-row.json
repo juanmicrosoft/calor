@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 11,
+  "note": "#1731: +11 ExternMethodEffectRowTests (a caller of an extern method is charged the row it declares: static, instance, private, through an inferred helper, with a refined parameter, and ! unknown; a declared caller and a pure extern still compile; a static extern keeps its type's static-constructor trigger; two abstract-method controls). No new skipped cases."
+}

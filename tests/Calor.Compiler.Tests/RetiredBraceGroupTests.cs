@@ -5,12 +5,13 @@ using Xunit;
 namespace Calor.Compiler.Tests;
 
 /// <summary>
-/// 0.32 window row for #1794 option 2 (#1793): the class A brace sections and the class C
-/// inert groups still compile, each with one Calor0127 warning. The replacement is the form
-/// without the group, which generates the same C#. Class B (<c>proof{...}</c>,
-/// <c>assume{...}</c>) is unchanged.
+/// 0.32 window row for #1794 option 2 (#1793, cut over in #1803): the class A brace sections
+/// and the class C inert groups are rejected, each with one Calor0127 error that names the
+/// replacement. The replacement is the form without the group, which compiles to the C# the old
+/// form generated before the cut-over. Class B (<c>proof{...}</c>, <c>assume{...}</c>) is
+/// unchanged.
 /// </summary>
-public class RetiringBraceGroupTests
+public class RetiredBraceGroupTests
 {
     // Each pair keeps the line count, so the #line directives in generated C# agree.
     public static TheoryData<string, string, string> Pairs => new()
@@ -57,32 +58,46 @@ public class RetiringBraceGroupTests
         },
     };
 
+    // The replacement each Calor0127 message names, by form.
+    private static readonly Dictionary<string, string> Replacements = new()
+    {
+        ["in section"] = "Declare the parameter in the header's parameter list",
+        ["out section"] = "Declare the return type in the header after '→'",
+        ["braced where"] = "Write 'where T : constraint'.",
+        ["empty if group"] = "Delete the empty group.",
+        ["empty match group"] = "Delete the empty group.",
+        ["function end group"] = "Delete the group; the indentation already ends the block.",
+        ["class end group"] = "Delete the group; the indentation already ends the block.",
+        ["if end group"] = "Delete the group; the indentation already ends the block.",
+    };
+
     [Theory]
     [MemberData(nameof(Pairs))]
-    public void OldForm_WarnsOnce_AndGeneratesTheSameCSharpAsTheReplacement(string form, string oldForm, string newForm)
+    public void OldForm_IsAnErrorThatNamesTheReplacement(string form, string oldForm, string newForm)
     {
         var oldResult = Program.Compile(oldForm, "m.calr");
         var newResult = Program.Compile(newForm, "m.calr");
 
-        Assert.False(oldResult.HasErrors, form + "\n" + string.Join("\n", oldResult.Diagnostics));
+        var error = Assert.Single(oldResult.Diagnostics, d => d.Code == DiagnosticCode.RetiredBraceGroup);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("is no longer accepted", error.Message);
+        Assert.Contains(Replacements[form], error.Message);
         Assert.False(newResult.HasErrors, form + "\n" + string.Join("\n", newResult.Diagnostics));
-        var warning = Assert.Single(oldResult.Diagnostics, d => d.Code == DiagnosticCode.RetiringBraceGroup);
-        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
-        Assert.DoesNotContain(newResult.Diagnostics, d => d.Code == DiagnosticCode.RetiringBraceGroup);
-        Assert.Equal(newResult.GeneratedCode, oldResult.GeneratedCode);
+        Assert.DoesNotContain(newResult.Diagnostics, d => d.Code == DiagnosticCode.RetiredBraceGroup);
     }
 
     [Theory]
     [MemberData(nameof(Pairs))]
-    public void CalorFormatter_LeavesEachFormUnchanged(string form, string oldForm, string newForm)
+    public void CalorFormatter_LeavesTheReplacementUnchanged_AndDoesNotRewriteTheOldForm(
+        string form, string oldForm, string newForm)
     {
         var formatter = new CalorFormatter();
-        foreach (var source in new[] { oldForm, newForm })
-        {
-            var result = formatter.FormatSource(source, "m.calr");
-            Assert.True(result.Success, form + "\n" + string.Join("\n", result.Errors));
-            Assert.Equal(source, result.Formatted);
-        }
+        var replacement = formatter.FormatSource(newForm, "m.calr");
+        Assert.True(replacement.Success, form + "\n" + string.Join("\n", replacement.Errors));
+        Assert.Equal(newForm, replacement.Formatted);
+
+        var old = formatter.FormatSource(oldForm, "m.calr");
+        Assert.True(!old.Success || old.Formatted == oldForm, form);
     }
 
     [Fact]
@@ -92,12 +107,12 @@ public class RetiringBraceGroupTests
             "module M\n  assume{env} \"pool initialized\"\n  func F public (int:x) → int\n    !\n    proof{\"same\"} x == x\n    return x\n",
             "m.calr");
         Assert.False(classB.HasErrors, string.Join("\n", classB.Diagnostics));
-        Assert.DoesNotContain(classB.Diagnostics, d => d.Code == DiagnosticCode.RetiringBraceGroup);
+        Assert.DoesNotContain(classB.Diagnostics, d => d.Code == DiagnosticCode.RetiredBraceGroup);
 
         var contentGroup = Program.Compile(
             "module M\n  func F public (int:x) → int\n    !\n    if{i1} x > 0\n      return 1\n    return 2\n",
             "m.calr");
         Assert.True(contentGroup.HasErrors);
-        Assert.DoesNotContain(contentGroup.Diagnostics, d => d.Code == DiagnosticCode.RetiringBraceGroup);
+        Assert.DoesNotContain(contentGroup.Diagnostics, d => d.Code == DiagnosticCode.RetiredBraceGroup);
     }
 }

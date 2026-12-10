@@ -854,7 +854,7 @@ public class Program
 
         // Lexical analysis
         phaseSw.Restart();
-        var lexer = new Lexer(source, diagnostics) { ReserveDecreases = options.ReserveDecreases };
+        var lexer = new Lexer(source, diagnostics);
         var tokens = lexer.TokenizeAllForParser();
         phaseSw.Stop();
         telemetry?.TrackPhase("Lexer", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors,
@@ -873,7 +873,7 @@ public class Program
 
         // Parsing
         phaseSw.Restart();
-        var parser = new Parser(tokens, diagnostics) { ReserveDecreases = options.ReserveDecreases };
+        var parser = new Parser(tokens, diagnostics);
         var ast = parser.Parse();
         RawCSharpFrame.ValidateInteropReasons(tokens, diagnostics);
         if (!diagnostics.HasErrors)
@@ -935,10 +935,10 @@ public class Program
         };
         binder.Bind(ast);
         foreach (var span in binder.UnboundOldCalls)
-            diagnostics.ReportWarning(span, DiagnosticCode.UnboundOldInPostcondition,
-                "This call to 'old' in a postcondition binds to no declaration. In a later release "
-                + "'old(e)' in a '=>' postcondition means the value of e on entry, and this call "
-                + "will be an error. Declare the 'old' you mean, or rename the call.");
+            diagnostics.ReportError(span, DiagnosticCode.UnboundOldInPostcondition,
+                "This call to 'old' in a postcondition binds to no declaration. 'old' in a '=>' "
+                + "postcondition is reserved for the value of an expression on entry. Declare the "
+                + "'old' you mean, or rename the call.");
         binder.ValidateCallableEffectRows(diagnostics);
         if (diagnostics.HasErrors)
         {
@@ -1430,12 +1430,6 @@ public sealed class CompilationOptions
     /// Enable verbose output.
     /// </summary>
     public bool Verbose { get; init; }
-
-    /// <summary>
-    /// Internal 0.32 window option (#1793), off by default: reserve the word <c>decreases</c>
-    /// (see <see cref="Parsing.Lexer.ReserveDecreases"/>). The cut-over (#1803) turns it on.
-    /// </summary>
-    internal bool ReserveDecreases { get; init; }
 
     /// <summary>
     /// Bare or explicit function target → actual emitted namespace/static-class

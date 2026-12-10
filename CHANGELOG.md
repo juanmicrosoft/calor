@@ -6,6 +6,25 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+These are the changes of the 0.32 breaking window (#1803). The window record,
+`docs/design/0.32-breaking-window.md`, lists every decision. None of them changes a
+`.calr` file in this repository: `calor fix --migrate 0.32 --dry-run` reports 0 edits.
+
+- **Retired brace groups are errors (`Calor0127`, #1794).** A `{...}` group written directly
+  after a keyword is left over from the retired `§` syntax. These groups no longer parse: an
+  `in{type:name}` or `out{type}` line, a braced `where{T:constraint}`, a group after
+  `invariant`, an empty group after `if` or `match` (`if{} x > 0`), and a group after the end
+  of a block. Each error names the replacement: declare parameters and the return type in the
+  header, write `where T : constraint`, or delete the group. `proof{...}` and `assume{...}`
+  are unchanged.
+- **`decreases` is a reserved word (`Calor0126`).** The word is kept for a termination
+  clause in a later release (#1888). An identifier named `decreases` is now an error; escape
+  it as `@decreases`, which keeps the generated C# name. `calor fix --migrate 0.32` makes the
+  change for you.
+- **An unbound `old` call in a postcondition is an error (`Calor0304`).** Inside a `=>`
+  postcondition, `old(...)` is reserved for the value of an expression on entry (#1890).
+  A call to `old` there that binds to no function, method, parameter or local is rejected.
+  A call that binds to a declaration keeps its meaning, and `old` outside `=>` is untouched.
 - **An inherited parameter refinement now fails like a direct one (#1735).** A method
   that implements an interface method, or overrides a base method, inherits that
   method's parameter refinements when it states no contracts of its own. Until now an
@@ -17,6 +36,8 @@ All notable changes to this project will be documented in this file.
   from an inherited refinement, or relies on `off` removing that check, behaves
   differently. Inherited postconditions are unchanged: they still throw
   `ContractViolationException` and still follow the contract mode.
+
+- A caller of an `extern` method is now charged the effect row that method declares (#1731). An effect row is the list of effects a function may perform, written after `!`. An `extern` method has no body, so the compiler cannot infer its effects; before this fix it charged callers nothing, and a function with a pure row (`!`) could call an `extern` method declared `! fs:w`. That call now reports `Calor0410` ("uses effect `fs:w` but does not declare it"). To fix it, add the effect to the caller's row. An `extern` method declared pure (`!`) still costs its callers nothing. The compiler cannot check an `extern` row against native code: the row is the declaration's own statement. `calor convert` writes a pure row for every `[DllImport]` method, so converted code compiles as before. None of the 1,823 `.calr` files in this repository declares an `extern` method, and neither does any of the 281 files that `calor migrate` writes for the three benchmark libraries (MediatR, Serilog, FluentValidation).
 
 ### Added
 

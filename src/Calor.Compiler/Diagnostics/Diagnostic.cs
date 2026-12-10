@@ -125,19 +125,19 @@ public static class DiagnosticCode
     public const string NonPublicEffectRow = "Calor0125";
 
     /// <summary>
-    /// Error, reported only when the internal <c>ReserveDecreases</c> option is on (0.32 window,
-    /// #1784, #1793): <c>decreases</c> is used as an unescaped identifier. The word is reserved
-    /// for the termination clause; the cut-over (#1803) turns the option on.
+    /// Error (0.32 window, #1784, #1803): <c>decreases</c> is used as an unescaped identifier.
+    /// The word is reserved for the termination clause (#1888); <c>@decreases</c> stays an
+    /// identifier.
     /// </summary>
     public const string ReservedWordDecreases = "Calor0126";
 
     /// <summary>
-    /// Warning (0.32 window, #1794 option 2, #1793): a retired brace group. Class A: an
+    /// Error (0.32 window, #1794 option 2, #1803): a retired brace group. Class A: an
     /// <c>in{...}</c> or <c>out{...}</c> section line, a braced <c>where{...}</c>, or a group after
     /// <c>invariant</c>. Class C: an empty group after <c>if</c> or <c>match</c>, or a group after a
-    /// block end. The cut-over (#1803) makes it an error.
+    /// block end. The message names the replacement.
     /// </summary>
-    public const string RetiringBraceGroup = "Calor0127";
+    public const string RetiredBraceGroup = "Calor0127";
 
     // Call-elision diagnostics (Calor0150-0159) — RFC v0.6 call-closer-elision
 
@@ -440,10 +440,9 @@ public static class DiagnosticCode
     public const string ModuleInvariantUnchecked = "Calor0303";
 
     /// <summary>
-    /// Warning (0.32 window, #1784): inside a <c>=&gt;</c> postcondition, a bare call to
+    /// Error (0.32 window, #1784, #1803): inside a <c>=&gt;</c> postcondition, a bare call to
     /// <c>old</c> that binds to no function, method, parameter or local. From #1890,
-    /// <c>old(e)</c> there means the value of <c>e</c> on entry. The warning becomes an
-    /// error in the 0.32 cut-over (#1803).
+    /// <c>old(e)</c> there means the value of <c>e</c> on entry.
     /// </summary>
     public const string UnboundOldInPostcondition = "Calor0304";
 
