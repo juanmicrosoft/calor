@@ -500,6 +500,25 @@ Run `dotnet build` to compile.
         Assert.Contains("Rule 4: Compile with `calor_compile`", template);
     }
 
+    [Theory]
+    [InlineData("CLAUDE.md.template")]
+    [InlineData("AGENTS.md.template")]
+    [InlineData("GEMINI.md.template")]
+    [InlineData("copilot-instructions.md.template")]
+    public void AgentTemplates_PermitCSharpTestFilesUnderTests(string name)
+    {
+        var template = EmbeddedResourceHelper.ReadTemplate(name);
+
+        Assert.Contains("You may create and edit C# test files under `tests/`.", template);
+    }
+
+    [Fact]
+    public void Primer_SaysWhereTestsGoAndWhatRunsThem()
+    {
+        Assert.Contains("Tests are xUnit C# files in `tests/`; `calor check <dir>` runs them.",
+            McpMessageHandler.GetPrimerContentPublic());
+    }
+
     [Fact]
     public async Task ClaudeInitializer_Initialize_ClaudeMdContainsAiGuidelines()
     {
