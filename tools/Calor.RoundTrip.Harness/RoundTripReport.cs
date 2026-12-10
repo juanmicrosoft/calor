@@ -20,6 +20,9 @@ public sealed class RoundTripReport
 
     /// <summary>Which conversion leg produced this report (#1586).</summary>
     public HarnessConversionMode ConversionMode { get; init; } = HarnessConversionMode.Lossy;
+
+    /// <summary>True when the Calor compile ran with the default contract mode and effects enforced (#1795).</summary>
+    public bool StrictCompile { get; init; }
     public string CalorVersion { get; set; } = "";
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset FinishedAt { get; set; }

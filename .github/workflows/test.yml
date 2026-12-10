@@ -1238,6 +1238,58 @@ jobs:
           path: conversion-reports/*-roundtrip.*
           retention-days: 90
 
+  roundtrip-strict-compile:
+    # #1795: the round-trip legs above compile the converted Calor with contracts off and
+    # effects unenforced, so a wrong converted effect row or a change in how a contract is
+    # emitted cannot fail them. This leg compiles the in-repository Synthetic subject with the
+    # compiler's default contract mode (Debug) and effects enforced (`--strict-compile`), in
+    # default conversion mode. It blocks on its own floors in ProjectConfigs.cs through the
+    # harness exit code; its report is not passed to scripts/roundtrip_baselines.py, which
+    # knows only the lossy and default legs over all five projects. No submodules needed.
+    # Same gate as roundtrip-verification: skipped on docs-only changes, fails safe otherwise.
+    name: roundtrip-verification (strict-compile)
+    if: >-
+      always() &&
+      needs.detect-changes.outputs.has_non_docs_changes != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [detect-changes]
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Bootstrap verified Z3 assets
+        uses: ./.github/actions/bootstrap-z3
+
+      - name: Build the harness
+        run: dotnet build tools/Calor.RoundTrip.Harness/ -c Release
+
+      - name: Run round-trip verification (Synthetic, strict compile)
+        run: |
+          dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release --no-build -- \
+            run Synthetic \
+            --mode default \
+            --strict-compile \
+            --dotnet dotnet \
+            --output ./conversion-reports/
+
+      - name: Upload round-trip reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roundtrip-reports-strict-compile
+          path: conversion-reports/*-roundtrip.*
+          retention-days: 90
+          if-no-files-found: error
+
   member-oracle:
     # #1587: the member-level differential oracle. For each corpus file that converts with the
     # default (Lossless) options, it builds the subject twice (original, and with only that file
