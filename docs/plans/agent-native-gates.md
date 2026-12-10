@@ -99,7 +99,7 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.14 (additive A-1.14, 2026-12-13 — registers the 0.32 paid-run designs of
+**Annex version: A-1.14 (additive A-1.14, 2026-12-10 — registers the 0.32 paid-run designs of
 issue #1816: Part A, the three-condition seeded-defect replication (PP-W7), and Part B, the #1645
 re-run; authorises no spend;
 additive A-1.13.7, 2026-12-06 — continues the activation a sixth
@@ -379,7 +379,7 @@ disclosures in the A-1.5 entry below.
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
 
-**A-1.14 — registers the 0.32 paid-run designs of #1816: Part A, the three-condition seeded-defect replication (PP-W7, for #1810), and Part B, the #1645 re-run (2026-12-13).**
+**A-1.14 — registers the 0.32 paid-run designs of #1816: Part A, the three-condition seeded-defect replication (PP-W7, for #1810), and Part B, the #1645 re-run (2026-12-10).**
 Additive registration, not a result and not a spend authorisation. Every prior frozen row,
 table header and entry stays byte-identical. One A.2 row is added: **PP-W7**, for Part A.
 Part B adds no row. `PP-W1` (the July two-arm row) is not edited, and nothing here re-reads
