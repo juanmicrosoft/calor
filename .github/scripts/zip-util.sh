@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Zip helpers for package-inspection scripts. Uses unzip when the runner has it,
 # otherwise Python's zipfile (some Windows runner images ship no unzip).
-# Source this file; do not execute it.
+# Source this file; do not execute it. Output uses LF line endings on every
+# platform: callers match entries with `grep -x`.
 
 _zip_python() {
   if command -v python3 >/dev/null 2>&1; then echo python3
@@ -17,7 +18,7 @@ zip_list() {
   else
     local py; py="$(_zip_python)" || return 1
     "$py" -c 'import sys, zipfile
-for n in zipfile.ZipFile(sys.argv[1]).namelist(): print(n)' "$1"
+sys.stdout.buffer.write("".join(n + "\n" for n in zipfile.ZipFile(sys.argv[1]).namelist()).encode("utf-8"))' "$1"
   fi
 }
 
