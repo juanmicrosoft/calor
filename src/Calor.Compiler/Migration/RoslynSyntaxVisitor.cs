@@ -1844,7 +1844,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     var tagName = element.StartTag.Name.ToString();
                     // Extract plain text from element content, stripping inline XML tags
                     var text = ExtractPlainTextFromXml(element.Content);
-                    if (!string.IsNullOrEmpty(text))
+                    if (tagName == "inheritdoc")
+                        lines.Add("@inheritdoc");
+                    else if (!string.IsNullOrEmpty(text))
                     {
                         lines.Add(tagName switch
                         {
@@ -1865,7 +1867,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 {
                     // Self-closing tags like <see cref="X"/> at top level
                     var tagName = emptyElem.Name.ToString();
-                    if (tagName is "see" or "seealso")
+                    // #1647: kept so the generated C# documents the member again (CS1591).
+                    if (tagName == "inheritdoc")
+                        lines.Add("@inheritdoc");
+                    else if (tagName is "see" or "seealso")
                     {
                         var cref = "";
                         foreach (var attr in emptyElem.Attributes)
@@ -1942,6 +1947,16 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         if (doc != null)
             astNode.DocComment = doc;
     }
+
+    // #1894: every member kind carries its documentation, so generated C# can emit it (CS1591).
+    private T WithDocComment<T>(T node, SyntaxNode syntax) where T : AstNode
+    {
+        AttachDocComment(node, syntax);
+        return node;
+    }
+
+    private IEnumerable<T> WithDocComment<T>(IEnumerable<T> nodes, SyntaxNode syntax) where T : AstNode
+        => nodes.Select(node => WithDocComment(node, syntax)).ToList();
 
     /// <summary>
     /// Gets the value of a named XML attribute from a start tag.
@@ -2308,7 +2323,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                             "interface-method-semantics",
                             InteropMemberKind.Method);
                     }
-                    return ConvertMethodSignature(methodSyntax);
+                    return WithDocComment(ConvertMethodSignature(methodSyntax), methodSyntax);
                 case PropertyDeclarationSyntax or IndexerDeclarationSyntax
                     when GetAccessorInteropFeature((BasePropertyDeclarationSyntax)member) is { } accessorFeature:
                     return CreateInteropBlock(
@@ -2701,8 +2716,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 var memberName = member.Identifier.Text;
                 var memberValue = GetEnumMemberValueText(member.EqualsValue);
                 var memberAttrs = ConvertAttributes(member.AttributeLists);
-                members.Add(new EnumMemberNode(GetTextSpan(member), memberName, memberValue, memberAttrs,
-                    GetTextSpan(member.Identifier)));
+                members.Add(WithDocComment(new EnumMemberNode(GetTextSpan(member), memberName, memberValue, memberAttrs,
+                    GetTextSpan(member.Identifier)), member));
             }
 
             var visibility = GetVisibility(node.Modifiers, Visibility.Internal);
@@ -2771,7 +2786,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
             // Convert return type
             var returnType = MapDeclarationType(node.ReturnType);
-            var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+            var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
 
             var delegateNode = new DelegateDefinitionNode(
                 GetTextSpan(node),
@@ -3265,7 +3280,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         switch (member)
         {
             case FieldDeclarationSyntax fieldSyntax:
-                fields.AddRange(ConvertFields(fieldSyntax));
+                fields.AddRange(WithDocComment(ConvertFields(fieldSyntax), fieldSyntax));
                 break;
             case PropertyDeclarationSyntax propertySyntax:
                 var propNode = ConvertProperty(propertySyntax);
@@ -3273,7 +3288,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 properties.Add(propNode);
                 break;
             case IndexerDeclarationSyntax indexerSyntax:
-                indexers?.Add(ConvertIndexer(indexerSyntax));
+                indexers?.Add(WithDocComment(ConvertIndexer(indexerSyntax), indexerSyntax));
                 break;
             case ConstructorDeclarationSyntax ctorSyntax:
                 var ctorNode = ConvertConstructor(ctorSyntax);
@@ -3286,13 +3301,13 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 methods.Add(methodNode);
                 break;
             case OperatorDeclarationSyntax opSyntax:
-                operatorOverloads.Add(ConvertOperatorOverload(opSyntax));
+                operatorOverloads.Add(WithDocComment(ConvertOperatorOverload(opSyntax), opSyntax));
                 break;
             case ConversionOperatorDeclarationSyntax convSyntax:
-                operatorOverloads.Add(ConvertConversionOperatorOverload(convSyntax));
+                operatorOverloads.Add(WithDocComment(ConvertConversionOperatorOverload(convSyntax), convSyntax));
                 break;
             case EventFieldDeclarationSyntax eventSyntax:
-                events.AddRange(ConvertEventFields(eventSyntax));
+                events.AddRange(WithDocComment(ConvertEventFields(eventSyntax), eventSyntax));
                 break;
             case EventDeclarationSyntax eventDeclSyntax:
                 events.Add(ConvertEventDeclaration(eventDeclSyntax));
@@ -3382,7 +3397,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             switch (member)
             {
                 case FieldDeclarationSyntax fieldSyntax:
-                    fields.AddRange(ConvertFields(fieldSyntax));
+                    fields.AddRange(WithDocComment(ConvertFields(fieldSyntax), fieldSyntax));
                     break;
                 case PropertyDeclarationSyntax propertySyntax:
                     var propNode2 = ConvertProperty(propertySyntax);
@@ -3390,7 +3405,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     properties.Add(propNode2);
                     break;
                 case IndexerDeclarationSyntax indexerSyntax:
-                    indexers.Add(ConvertIndexer(indexerSyntax));
+                    indexers.Add(WithDocComment(ConvertIndexer(indexerSyntax), indexerSyntax));
                     break;
                 case ConstructorDeclarationSyntax ctorSyntax:
                     var ctorNode2 = ConvertConstructor(ctorSyntax);
@@ -3403,10 +3418,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     methods.Add(methodNode2);
                     break;
                 case OperatorDeclarationSyntax opSyntax:
-                    operatorOverloads.Add(ConvertOperatorOverload(opSyntax));
+                    operatorOverloads.Add(WithDocComment(ConvertOperatorOverload(opSyntax), opSyntax));
                     break;
                 case ConversionOperatorDeclarationSyntax convSyntax:
-                    operatorOverloads.Add(ConvertConversionOperatorOverload(convSyntax));
+                    operatorOverloads.Add(WithDocComment(ConvertConversionOperatorOverload(convSyntax), convSyntax));
                     break;
                 default:
                     throw EscalateExpression(node, "record-member-" + member.Kind());
@@ -3906,7 +3921,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var typeParameters = ConvertTypeParameters(node.TypeParameterList, node.ConstraintClauses);
         var parameters = ConvertParameters(node.ParameterList);
         var returnType = MapDeclarationType(node.ReturnType);
-        var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+        var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
         var csharpAttrs = ConvertAttributes(node.AttributeLists);
 
         return new MethodSignatureNode(
@@ -3969,7 +3984,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var returnType = isAsync
             ? MapAsyncReturnType(node, returnTypeStr)
             : MapDeclarationType(node.ReturnType);
-        var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+        var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
         var body = modifiers.HasFlag(MethodModifiers.Extern)
             ? Array.Empty<StatementNode>()  // extern methods have no body
             : ConvertMethodBody(node.Body, node.ExpressionBody);
@@ -4039,7 +4054,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var id = _context.GenerateId("m");
         var parameters = ConvertParameters(node.ParameterList);
         var returnType = MapDeclarationType(node.ReturnType);
-        var output = returnType != "void" ? new OutputNode(GetTextSpan(node.ReturnType), returnType) : null;
+        var output = returnType != "void" ? MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType) : null;
         var body = ConvertMethodBody(node.Body, node.ExpressionBody);
         var csharpAttrs = ConvertAttributes(node.AttributeLists);
 
@@ -4157,7 +4172,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var visibility = GetVisibility(node.Modifiers);
         var parameters = ConvertParameters(node.ParameterList);
         var returnType = MapDeclarationType(node.ReturnType);
-        var output = new OutputNode(GetTextSpan(node.ReturnType), returnType);
+        var output = MarkSemanticCallback(new OutputNode(GetTextSpan(node.ReturnType), returnType), node.ReturnType);
         var body = ConvertMethodBody(node.Body, node.ExpressionBody);
         var csharpAttrs = ConvertAttributes(node.AttributeLists);
 
@@ -16939,7 +16954,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     _context.RecordFeatureUsage("default-parameter");
                 }
                 var paramAttrs = ConvertAttributes(p.AttributeLists);
-                return new ParameterNode(
+                var parameter = new ParameterNode(
                     GetTextSpan(p),
                     p.Identifier.ValueText,
                     p.Type == null
@@ -16949,8 +16964,32 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     new AttributeCollection(),
                     paramAttrs,
                     defaultValue);
+                MarkSemanticCallback(parameter, p.Type, isParams: modifier.HasFlag(ParameterModifier.Params));
+                return parameter;
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// #1647: records a callback position whose type the original compilation resolves to a
+    /// delegate. Effect-row synthesis rows the delegate spellings it can see in the module, but a
+    /// delegate declared in another file (MediatR's <c>RequestHandlerDelegate</c>) is visible only
+    /// here, through the project's semantic model. A recorded position that synthesis leaves
+    /// without a row gets <c>! unknown</c>; otherwise the project build rejects it (Calor0407).
+    /// The build binder also treats a <c>params</c> array of delegates as a callback position
+    /// (Serilog's <c>FallbackChain</c>), which synthesis does not.
+    /// </summary>
+    private T MarkSemanticCallback<T>(T node, TypeSyntax? type, bool isParams = false) where T : AstNode
+    {
+        if (type == null || _semanticModel == null
+            || !ReferenceEquals(type.SyntaxTree, _semanticModel.SyntaxTree))
+            return node;
+        var symbol = _semanticModel.GetTypeInfo(type).Type;
+        if (isParams && symbol is IArrayTypeSymbol array)
+            symbol = array.ElementType;
+        if (symbol is INamedTypeSymbol { TypeKind: TypeKind.Delegate })
+            _context.SemanticCallbackPositions.Add(node);
+        return node;
     }
 
     /// <summary>

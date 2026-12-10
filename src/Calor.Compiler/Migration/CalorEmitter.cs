@@ -2873,6 +2873,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     public string Visit(EnumMemberNode node)
     {
+        EmitDocComment(node);
         var attrs = EmitCSharpAttributes(node.CSharpAttributes);
         if (attrs.Length > 0)
             AppendLine(attrs);

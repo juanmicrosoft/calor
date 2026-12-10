@@ -249,6 +249,12 @@ public sealed class EffectEnforcementPass
     private readonly Dictionary<ClassDefinitionNode, (EffectSet Effects, IReadOnlyList<string> Assumptions)>
         _implicitStaticInitializations = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>#1802: the static-initializer rows the last <see cref="Enforce"/> checked.</summary>
+    internal IEnumerable<(string Owner, TextSpan Span, bool DeclaresUnknown, bool Assumed, bool ChargedUnknown)>
+        StaticInitializerFacts => _implicitStaticInitializations.Select(pair => (pair.Key.Name, pair.Key.Span,
+            pair.Key.StaticInitializerEffects is { IsUnknown: true },
+            pair.Value.Assumptions.Count > 0 && !pair.Value.Effects.IsUnknown, pair.Value.Effects.IsUnknown));
+
     /// <summary>
     /// 0.30 (gap A): static members whose execution may run their type's initialization —
     /// members of a type with an explicit static constructor (see
@@ -4245,6 +4251,7 @@ public sealed class EffectEnforcementPass
             IReadOnlyList<string?>? argumentModifiers = null,
             IReadOnlyList<string?>? argumentNames = null)
         {
+            using var site = UnknownEffectRecorder.Open(_context.CurrentFunctionId, "call", span);
             // 0.25 F3 (#847): the binder decides; without binder data a possible
             // local-function call is Unknown, never a same-named member. A call
             // the binder did not attribute (e.g. `§C Help …`) that may still name a
@@ -4571,6 +4578,7 @@ public sealed class EffectEnforcementPass
             {
                 return EffectSet.Empty;
             }
+            UnknownEffectRecorder.Charge(_context.CurrentFunctionId, target, span);
 
             var unknownSeverity = _context.StrictEffects
                 ? DiagnosticSeverity.Error
@@ -4954,6 +4962,8 @@ public sealed class EffectEnforcementPass
                     + $"Unknown ({why}). Add ! on the same line as the type to state what "
                     + $"{description} may do, or compile with --permissive-effects. '{owner}' is "
                     + "charged Unknown.");
+                if (_context.Policy != UnknownCallPolicy.Permissive)
+                    UnknownEffectRecorder.Charge(functionId, $"invoked value {description}", span);
                 return _context.Policy == UnknownCallPolicy.Permissive
                     ? EffectSet.Empty
                     : EffectSet.Unknown;
@@ -5943,6 +5953,7 @@ public sealed class EffectEnforcementPass
 
         private void ReportUnknownCall(string target, TextSpan span)
         {
+            UnknownEffectRecorder.Charge(_context.CurrentFunctionId, target, span);
             if (CurrentDeclaresUnknown)
                 return;
 
@@ -6439,6 +6450,7 @@ public sealed class EffectEnforcementPass
         private EffectSet InferFromMemberAccess(ExpressionNode target, string memberName, TextSpan span,
             CallGraphAnalysis.MetadataGetterSelection? selectedGetter = null)
         {
+            using var site = UnknownEffectRecorder.Open(_context.CurrentFunctionId, "member", span);
             if (_context.CallGraph.IsResolvedEnumConstant(_context.CurrentFunctionId, span))
                 return EffectSet.Empty;
             if (_context.CallGraph.SourceFieldAccess(_context.CurrentFunctionId, span)
@@ -6986,6 +6998,7 @@ public sealed class EffectEnforcementPass
 
         private EffectSet InferFromReference(ReferenceNode reference, bool chargeMethodGroup = true)
         {
+            using var site = UnknownEffectRecorder.Open(_context.CurrentFunctionId, "member", reference.Span);
             // A qualified type name (`System.Console` in `System.Console . Title`) evaluates nothing.
             if (reference.Name.Contains('.')
                 && _context.CallGraph.IsTypeReference(_context.CurrentFunctionId, reference.Span))
@@ -7827,6 +7840,7 @@ public sealed class EffectEnforcementPass
 
         private EffectSet InferOperatorEffects(AstNode node)
         {
+            using var site = UnknownEffectRecorder.Open(_context.CurrentFunctionId, "operator", node.Span);
             var effects = InferFromInternalFunctions(_context.CallGraph.OperatorCalls(node));
             foreach (var key in _context.CallGraph.ExternalOperatorCalls(node))
             {
@@ -8023,6 +8037,7 @@ public sealed class EffectEnforcementPass
 
         private EffectSet InferFromExpressionCall(ExpressionCallNode call)
         {
+            using var site = UnknownEffectRecorder.Open(_context.CurrentFunctionId, "call", call.Span);
             if (call.TargetExpression is NullConditionalNode conditional)
                 return InferFromExpressionCall(new ExpressionCallNode(call.Span,
                     new FieldAccessNode(conditional.Span, conditional.Target, conditional.MemberName),
@@ -8519,6 +8534,7 @@ public sealed class EffectEnforcementPass
         private EffectSet InferFromNewExpression(NewExpressionNode newExpr)
         {
             var effects = EffectSet.From("alloc").Union(InferFromMany(newExpr.Arguments));
+            using var site = UnknownEffectRecorder.Open(_context.CurrentFunctionId, "constructor", newExpr.Span);
             var constructorTarget = $"{newExpr.TypeName}..ctor";
             var selected = _context.CallGraph.SourceConstructor(newExpr);
             if (selected == null && IsTypeParameterConstruction(newExpr))

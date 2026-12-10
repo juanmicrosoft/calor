@@ -26,6 +26,8 @@
 #   CALOR_PACKAGE_FEED  consume an already packed tool instead of packing
 #   CALOR_CONSUMER_TFM  exercise init/build/check with an isolated global install for this TFM
 set -euo pipefail
+# shellcheck source=zip-util.sh
+source "$(dirname "${BASH_SOURCE[0]}")/zip-util.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -82,7 +84,7 @@ fi
 
 echo "== 2. package-content inspection =="
 ENTRIES="$WORK/entries.txt"
-unzip -Z1 "$NUPKG" >"$ENTRIES"
+zip_list "$NUPKG" >"$ENTRIES"
 
 if ! grep -qxF "$NATIVE_ENTRY" "$ENTRIES"; then
   echo "ERROR: package is missing the native for the runner RID: $NATIVE_ENTRY" >&2
@@ -138,7 +140,7 @@ dotnet tool install calor \
   "${install_location[@]}"
 
 INSTALLED_NATIVE="$TOOLDIR/.store/calor/$VERSION/calor/$VERSION/$NATIVE_ENTRY"
-if ! unzip -p "$NUPKG" "$NATIVE_ENTRY" | cmp -s - "$INSTALLED_NATIVE"; then
+if ! zip_cat "$NUPKG" "$NATIVE_ENTRY" | cmp -s - "$INSTALLED_NATIVE"; then
   echo "ERROR: installed $INSTALLED_NATIVE differs from the pin-checked package entry" >&2
   exit 1
 fi

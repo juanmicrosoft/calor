@@ -9208,6 +9208,7 @@ public sealed class Parser
             if (ConsumeContinuationDedent(startToken))
                 continue;
 
+            var memberDocToken = Current;
             // Parse optional C# attributes before enum member (e.g., [@Obsolete])
             var memberAttrs = ParseCSharpAttributes();
 
@@ -9236,7 +9237,9 @@ public sealed class Parser
                 }
 
                 var memberSpan = memberStartToken.Span.Union(Current.Span);
-                members.Add(new EnumMemberNode(memberSpan, memberName, memberValue, memberAttrs, memberNameToken.Span));
+                members.Add(WithDocumentation(
+                    new EnumMemberNode(memberSpan, memberName, memberValue, memberAttrs, memberNameToken.Span),
+                    memberDocToken));
             }
             else
             {

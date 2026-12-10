@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1647 part 2: converter writes ! unknown on callback positions whose delegate type is declared in another file, and on params arrays of delegates"
+}

@@ -18,7 +18,14 @@ internal sealed record ProjectFileParseContext(
     IReadOnlyList<string> CompileInputHashes,
     IReadOnlyList<string> AdditionalInputHashes,
     IReadOnlyList<ProjectBuildState> BuildStates,
-    IReadOnlyList<ProjectContextProvenance> Provenance);
+    IReadOnlyList<ProjectContextProvenance> Provenance)
+{
+    /// <summary>
+    /// #1647: the evaluated Compile items (including SDK-generated sources), so a file's
+    /// conversion can see its sibling declarations and global usings.
+    /// </summary>
+    public IReadOnlyList<string> CompileInputPaths { get; init; } = [];
+}
 
 internal sealed record ProjectReferenceIdentity(
     string Path,
@@ -737,7 +744,10 @@ internal static class ProjectParseContextResolver
                     new ProjectContextProvenance(
                         selection.ProjectGraphPath.ToList(),
                         CopyProperties(selection.GlobalProperties))
-                ]);
+                ])
+        {
+            CompileInputPaths = sourcePaths,
+        };
         return new EvaluatedProject(context, sourcePaths, references);
     }
 

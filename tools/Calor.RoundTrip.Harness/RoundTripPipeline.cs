@@ -269,11 +269,10 @@ public sealed class RoundTripPipeline
         provenance.RepositoryDiffSha256 = repositoryRoot is null ? null : await GitHash(repositoryRoot);
         provenance.CorpusRevision = await Git("rev-parse HEAD", config.OriginalProjectPath);
         provenance.CorpusDiffSha256 = await GitHash(config.OriginalProjectPath);
-        var info = await ProcessRunner.RunAsync(config.DotnetPath, "--info",
-            AppContext.BaseDirectory, TimeSpan.FromSeconds(30), cancellationToken: cancellationToken);
-        provenance.DotnetInfo = info.Stdout + info.Stderr;
-        if (info.ExitCode != 0)
-            evidence.Failures.Add($"dotnet --info failed with exit {info.ExitCode}.");
+        await CaptureDotnetInfoAsync(
+            () => ProcessRunner.RunAsync(config.DotnetPath, "--info",
+                AppContext.BaseDirectory, TimeSpan.FromSeconds(30), cancellationToken: cancellationToken),
+            evidence);
         evidence.Limitations.Add("Program.Compile diagnostics expose Binder provenance only when BindingContext "
             + "is present. Other producer passes are unavailable, not inferred from shared codes.");
         evidence.Limitations.Add("Semantic resolution is unassessed; evaluated project context or absence of "
@@ -298,6 +297,31 @@ public sealed class RoundTripPipeline
         {
             var diff = await Git("diff --no-ext-diff --binary HEAD -- .", directory);
             return diff is null ? null : ReportGenerator.Hash(diff);
+        }
+    }
+
+    internal const int DotnetInfoAttempts = 3;
+
+    // `dotnet --info` is provenance only. Scheduled runs saw it end with exit 143 (SIGTERM from
+    // outside the harness) on 2 of 8 nights (#1964); a single transient exit must not block a
+    // report whose measured results are complete, so retry and record each failed attempt.
+    internal static async Task CaptureDotnetInfoAsync(
+        Func<Task<(int ExitCode, string Stdout, string Stderr)>> run, RunEvidence evidence)
+    {
+        for (var attempt = 1; attempt <= DotnetInfoAttempts; attempt++)
+        {
+            var info = await run();
+            evidence.Provenance.DotnetInfo = info.Stdout + info.Stderr;
+            if (info.ExitCode == 0)
+                return;
+            if (attempt < DotnetInfoAttempts)
+            {
+                evidence.Limitations.Add($"dotnet --info attempt {attempt} of {DotnetInfoAttempts} exited "
+                    + $"{info.ExitCode} and was retried: {info.Stderr.Trim()}");
+                continue;
+            }
+            evidence.Failures.Add($"dotnet --info failed with exit {info.ExitCode} on all "
+                + $"{DotnetInfoAttempts} attempts.");
         }
     }
 
@@ -623,20 +647,56 @@ public sealed class RoundTripPipeline
                         config,
                         parseContext,
                         plan.PreprocessorMode);
-                candidate.ConversionOptions = ReportGenerator.SnapshotOptions(conversionOptions);
-                var converter = new CSharpToCalorConverter(conversionOptions);
+                ApplyProjectContext(conversionOptions, config, parseContext, csFile,
+                    GetProjectSemanticSyntaxTrees);
+                async Task<ConversionResult> ConvertWith(ConversionOptions options)
+                {
+                    var converter = new CSharpToCalorConverter(options);
+                    using var conversionCancellation =
+                        CancellationTokenSource.CreateLinkedTokenSource(token);
+                    conversionCancellation.CancelAfter(config.ConversionTimeout);
+                    var converted = await Task.Run(
+                        () => converter.Convert(
+                            originalSource,
+                            csFile,
+                            conversionCancellation.Token),
+                        CancellationToken.None);
+                    token.ThrowIfCancellationRequested();
+                    return converted;
+                }
 
-                // Step 3a: Convert C# → Calor
-                using var conversionCancellation =
-                    CancellationTokenSource.CreateLinkedTokenSource(token);
-                conversionCancellation.CancelAfter(config.ConversionTimeout);
-                var conversionResult = await Task.Run(
-                    () => converter.Convert(
-                        originalSource,
-                        csFile,
-                        conversionCancellation.Token),
-                    CancellationToken.None);
-                token.ThrowIfCancellationRequested();
+                // Step 3a: Convert C# → Calor. #1647: on the lossy leg, a file whose namespace
+                // declares its own imports first tries the scoped-import projection with the
+                // evaluated project context, as project migration does. Only a fully native
+                // result is kept; otherwise the file converts exactly as before.
+                ConversionResult? conversionResult = null;
+                foreach (var scopedOptions in CreateScopedImportConversionOptions(config, parseContext,
+                             plan.PreprocessorMode, originalSource, csFile, GetProjectSemanticSyntaxTrees))
+                {
+                    var scoped = await ConvertWith(scopedOptions);
+                    if (IsFullyNative(scoped))
+                    {
+                        conversionResult = scoped;
+                        conversionOptions = scopedOptions;
+                        break;
+                    }
+                    candidate.Diagnostics.Add(ReportGenerator.Identify(new DiagnosticEvidence
+                    {
+                        Severity = "Info",
+                        Message = $"Scoped-import projection ({scopedOptions.Fidelity}, {scopedOptions.PreprocessorMode}) "
+                            + "with project context did not convert natively. "
+                            + string.Join(" ", scoped.Issues
+                                .Where(issue => issue.Severity == ConversionIssueSeverity.Error
+                                    || issue.Feature == "namespace-split-refused")
+                                .Select(issue => issue.Message).Take(3)),
+                        Phase = "CSharpToCalorConverter.Convert(project context)",
+                        SourceKind = "OriginalCSharp",
+                        Path = relativePath,
+                        SourceSha256 = candidate.InputSha256,
+                    }));
+                }
+                candidate.ConversionOptions = ReportGenerator.SnapshotOptions(conversionOptions);
+                conversionResult ??= await ConvertWith(conversionOptions);
 
                 result.ConversionSuccess = conversionResult.Success;
                 result.ConversionRate = conversionResult.Context.Stats.ConversionRate;
@@ -1619,6 +1679,166 @@ public sealed class RoundTripPipeline
                 config,
                 parseContext,
                 preprocessorMode);
+
+    /// <summary>
+    /// #1647: the lossy leg converts each file with its evaluated project context, as project
+    /// migration does: the project's other sources (plus what its source generators add) and
+    /// its resolved references. Without them the converter cannot see sibling declarations,
+    /// so it cannot tell a base class from an interface or certify the scoped-import
+    /// projection. Returns false when there is no evaluated context; the default leg keeps
+    /// the flagless CLI options.
+    /// </summary>
+    internal static bool ApplyProjectContext(
+        ConversionOptions options,
+        RoundTripConfig config,
+        ProjectFileParseContext? parseContext,
+        string sourcePath,
+        Func<ProjectFileParseContext, IReadOnlyList<Microsoft.CodeAnalysis.SyntaxTree>> projectTrees)
+    {
+        if (config.ConversionMode == HarnessConversionMode.Default || parseContext is null
+            || parseContext.CompileInputPaths.Count == 0)
+            return false;
+        var references = ProjectMetadataReferencePaths(parseContext)
+            .Select(reference => new ConversionReference(reference.Path, reference.Aliases))
+            .ToArray();
+        var canonicalSource = ProjectParseContextResolver.Canonicalize(sourcePath);
+        options.References = references;
+        options.ReferencesAreComplete = references.Length > 0;
+        options.AdditionalSemanticSyntaxTrees = projectTrees(parseContext)
+            .Where(tree => string.IsNullOrEmpty(tree.FilePath)
+                || !ProjectParseContextResolver.PathComparer.Equals(
+                    ProjectParseContextResolver.Canonicalize(tree.FilePath), canonicalSource))
+            .ToArray();
+        options.OutputKind = parseContext.CompilationProperties.TryGetValue("OutputType", out var outputType)
+            && outputType.Equals("Exe", StringComparison.OrdinalIgnoreCase)
+                ? Microsoft.CodeAnalysis.OutputKind.ConsoleApplication
+                : Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary;
+        return true;
+    }
+
+    /// <summary>
+    /// #1647: options for the scoped-import projection on the lossy leg, in the order to try.
+    /// Empty unless the file is one the converter would otherwise keep whole as C# for its
+    /// namespace topology and an evaluated project context exists. The projection certifies
+    /// native output against the original compiled with its project context, and its
+    /// selected-branch form runs only with the converter's own round-trip validation on.
+    /// </summary>
+    internal static IReadOnlyList<ConversionOptions> CreateScopedImportConversionOptions(
+        RoundTripConfig config,
+        ProjectFileParseContext? parseContext,
+        PreprocessorConversionMode preprocessorMode,
+        string source,
+        string sourcePath,
+        Func<ProjectFileParseContext, IReadOnlyList<Microsoft.CodeAnalysis.SyntaxTree>> projectTrees)
+    {
+        if (config.ConversionMode == HarnessConversionMode.Default || parseContext is null
+            || parseContext.CompileInputPaths.Count == 0)
+            return [];
+        if (Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree
+                .ParseText(source, parseContext.ParseOptions, sourcePath)
+                .GetRoot() is not Microsoft.CodeAnalysis.CSharp.Syntax.CompilationUnitSyntax root
+            || !CSharpToCalorConverter.RequiresWholeFileNamespaceInterop(root))
+            return [];
+        ConversionOptions WithContext(PreprocessorConversionMode mode)
+        {
+            var options = CreateLossyHarnessConversionOptions(config, parseContext, mode);
+            ApplyProjectContext(options, config, parseContext, sourcePath, projectTrees);
+            options.ValidateRoundTripCSharp = true;
+            return options;
+        }
+        // A file with no directives selects the same text in every mode, so the lossless
+        // all-branches projection (the one project migration takes) converts it unchanged.
+        var candidates = new List<ConversionOptions>();
+        if (!root.ContainsDirectives
+            || preprocessorMode == PreprocessorConversionMode.PreserveAllBranches)
+            candidates.Add(WithContext(PreprocessorConversionMode.PreserveAllBranches));
+        if (preprocessorMode == PreprocessorConversionMode.SelectActiveBranchLossy)
+            candidates.Add(WithContext(PreprocessorConversionMode.SelectActiveBranchLossy));
+        return candidates;
+    }
+
+    internal static bool IsFullyNative(ConversionResult result)
+        => result.Success && result.CalorSource is not null && result.Context.Losses.Count == 0;
+
+    private static IEnumerable<ProjectReferenceIdentity> ProjectMetadataReferencePaths(
+        ProjectFileParseContext context)
+        => context.References.Where(reference => File.Exists(reference.Path)
+            && (reference.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                || reference.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)));
+
+    private readonly ConcurrentDictionary<ProjectFileParseContext, Lazy<IReadOnlyList<Microsoft.CodeAnalysis.SyntaxTree>>>
+        _projectSemanticSyntaxTrees = new(ReferenceEqualityComparer.Instance);
+
+    private IReadOnlyList<Microsoft.CodeAnalysis.SyntaxTree> GetProjectSemanticSyntaxTrees(
+        ProjectFileParseContext context)
+        => _projectSemanticSyntaxTrees.GetOrAdd(context,
+            key => new Lazy<IReadOnlyList<Microsoft.CodeAnalysis.SyntaxTree>>(() => ParseCompileInputs(key))).Value;
+
+    /// <summary>
+    /// The project's Compile items, plus the sources its source generators add (for example
+    /// <c>[GeneratedRegex]</c> implementations), so the original compiles as it does in the build.
+    /// </summary>
+    internal static IReadOnlyList<Microsoft.CodeAnalysis.SyntaxTree> ParseCompileInputs(
+        ProjectFileParseContext context)
+    {
+        var trees = context.CompileInputPaths
+            .Where(File.Exists)
+            .Select(path => Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+                File.ReadAllText(path), context.ParseOptions, path))
+            .ToArray();
+        var loader = new AnalyzerLoader(context.ProjectFile);
+        var generators = context.AnalyzerPaths
+            .Where(File.Exists)
+            .Select(path => new Microsoft.CodeAnalysis.Diagnostics.AnalyzerFileReference(path, loader))
+            .SelectMany(reference => reference.GetGenerators(Microsoft.CodeAnalysis.LanguageNames.CSharp))
+            .ToArray();
+        if (generators.Length == 0)
+            return trees;
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("HarnessProjectContext",
+            trees,
+            ProjectMetadataReferencePaths(context).Select(reference =>
+                Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(reference.Path)),
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(
+                Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary,
+                allowUnsafe: context.CompilationProperties.TryGetValue("AllowUnsafeBlocks", out var unsafeBlocks)
+                    && unsafeBlocks.Equals("true", StringComparison.OrdinalIgnoreCase)));
+        Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver
+            .Create(generators, parseOptions: context.ParseOptions)
+            .RunGeneratorsAndUpdateCompilation(compilation, out var generated, out _);
+        return generated.SyntaxTrees.ToArray();
+    }
+
+    // One load context per project: corpus projects reference different versions of the same
+    // generator assembly (for example the Regex generator of each targeting pack), and a shared
+    // context would hand a later project the generator an earlier one loaded.
+    private sealed class AnalyzerLoader(string name)
+        : System.Runtime.Loader.AssemblyLoadContext(name), Microsoft.CodeAnalysis.IAnalyzerAssemblyLoader
+    {
+        private readonly ConcurrentDictionary<string, string> _locations = new(StringComparer.OrdinalIgnoreCase);
+
+        public void AddDependencyLocation(string fullPath)
+            => _locations.TryAdd(Path.GetFileNameWithoutExtension(fullPath), fullPath);
+
+        public System.Reflection.Assembly LoadFromPath(string fullPath)
+        {
+            AddDependencyLocation(fullPath);
+            return LoadFromAssemblyPath(fullPath);
+        }
+
+        // Roslyn itself resolves from the host so generators bind to the compiler running them.
+        protected override System.Reflection.Assembly? Load(System.Reflection.AssemblyName assemblyName)
+        {
+            if (assemblyName.Name is not { } simple
+                || simple.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal))
+                return null;
+            if (_locations.TryGetValue(simple, out var path))
+                return LoadFromAssemblyPath(path);
+            var sibling = _locations.Values.Select(Path.GetDirectoryName).Distinct()
+                .Select(directory => Path.Combine(directory!, simple + ".dll"))
+                .FirstOrDefault(File.Exists);
+            return sibling is null ? null : LoadFromAssemblyPath(sibling);
+        }
+    }
 
     /// <summary>
     /// #1586: the default-mode leg converts with exactly what <c>calor convert</c>

@@ -119,7 +119,7 @@ chosen with `--mode`:
 
 | Leg | `--mode` | Conversion options |
 |-----|----------|--------------------|
-| Lossy | `lossy` (default) | `Fidelity = Lossy`; the active preprocessor branch is selected per evaluated project context (Lossless only for files whose branches diverge); `GracefulFallback` and `PassthroughOnError` on; the project's parse options, defines and nullable context |
+| Lossy | `lossy` (default) | `Fidelity = Lossy`; the active preprocessor branch is selected per evaluated project context (Lossless only for files whose branches diverge); `GracefulFallback` and `PassthroughOnError` on; the project's parse options, defines and nullable context; the project's other Compile items (plus their source-generator output) and resolved assembly references as semantic context (#1647). A file kept whole for its namespace topology (`namespace X;` with its own `using` directives) first tries the scoped-import projection, lossless then selected-branch, and keeps it only when the result is fully native |
 | Default | `default` | Exactly what `calor convert` builds with no flags (`ConvertCommand.BuildCSharpToCalorOptions`): `Fidelity = Lossless`, all preprocessor branches preserved, `GracefulFallback` on, `PassthroughOnError` off, round-trip validation on, no project defines or references |
 
 The default leg measures what a user gets from a plain `calor convert`. Lossless

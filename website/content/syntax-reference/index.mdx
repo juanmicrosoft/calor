@@ -156,6 +156,14 @@ Consecutive lines form one comment; a blank line or ordinary `//` comment
 ends the association. The formatter preserves documentation comments.
 `--require-docs` and `--strict-api` recognize them.
 
+Generated C# carries the text as XML documentation. Plain lines become
+`<summary>`; `@param`, `@typeparam`, `@returns`, `@value` and `@example` become
+those elements; `@inheritdoc` becomes `<inheritdoc/>`. `@throws`, `@see` and other
+tags become text in `<remarks>`, so a name the generated file cannot resolve does
+not fail a documentation build. A module's documentation becomes ordinary `//`
+comments at the top of its generated file, because a module is a file label, not
+a C# declaration.
+
 ```calor
 /// Arithmetic helpers.
 module DocumentedArithmetic
