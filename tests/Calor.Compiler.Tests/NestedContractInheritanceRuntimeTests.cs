@@ -35,7 +35,7 @@ public sealed class NestedContractInheritanceRuntimeTests
         var assembly = Compile(source, verify);
         var typeName = "NestedContracts." + string.Concat(
             Enumerable.Range(0, depth).Select(level => $"Outer{level}+")) + "Inner";
-        AssertGuards(assembly.GetType(typeName)!, 1, -1, 13);
+        AssertGuards(assembly.GetType(typeName)!, 1, refinement: [-1], postcondition: [13]);
     }
 
     [Theory]
@@ -64,7 +64,7 @@ public sealed class NestedContractInheritanceRuntimeTests
                       return value == 13 ? -1 : value
             """;
         AssertGuards(Compile(source, verify).GetType("NestedContracts.Outer+Middle+Inner")!,
-            1, -1, 13);
+            1, refinement: [-1], postcondition: [13]);
     }
 
     [Theory]
@@ -90,8 +90,8 @@ public sealed class NestedContractInheritanceRuntimeTests
             .Replace(" > ", " < ");
         var assembly = Compile("module NestedContracts NestedContracts block\n" + Indent(positive)
             + "\n" + Indent(negative), verify);
-        AssertGuards(assembly.GetType("NestedContracts.Positive+Inner")!, 1, -1);
-        AssertGuards(assembly.GetType("NestedContracts.Negative+Inner")!, -1, 1);
+        AssertGuards(assembly.GetType("NestedContracts.Positive+Inner")!, 1, refinement: [-1]);
+        AssertGuards(assembly.GetType("NestedContracts.Negative+Inner")!, -1, refinement: [1]);
     }
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class NestedContractInheritanceRuntimeTests
                 !
                 return value
             """));
-        AssertGuards(Compile(source, false).GetType("NestedContracts.Outer+Inner")!, 1, -1);
+        AssertGuards(Compile(source, false).GetType("NestedContracts.Outer+Inner")!, 1, refinement: [-1]);
     }
 
     [Theory]
@@ -135,7 +135,7 @@ public sealed class NestedContractInheritanceRuntimeTests
         var assembly = Compile(source, verify);
         var type = assembly.GetType("NestedContracts.Outer+Inner")!;
         Assert.Equal(assembly.GetType("NestedContracts.IValue"), Assert.Single(type.GetInterfaces()));
-        AssertGuards(type, 1, -1);
+        AssertGuards(type, 1, refinement: [-1]);
     }
 
     [Theory]
@@ -161,7 +161,7 @@ public sealed class NestedContractInheritanceRuntimeTests
         var assembly = Compile(source, verify);
         var type = assembly.GetType("NestedContracts.Outer+Inner")!;
         Assert.Equal(assembly.GetType("NestedContracts.Base+IPositive"), Assert.Single(type.GetInterfaces()));
-        AssertGuards(type, 1, -1, 13);
+        AssertGuards(type, 1, refinement: [-1], postcondition: [13]);
     }
 
     [Theory]
@@ -192,13 +192,13 @@ public sealed class NestedContractInheritanceRuntimeTests
                   return value
             """;
         var assembly = Compile(source, verify);
-        AssertGuards(assembly.GetType("NestedContracts.Inner")!, 1, -1, 13);
+        AssertGuards(assembly.GetType("NestedContracts.Inner")!, 1, refinement: [-1], postcondition: [13]);
         var type = assembly.GetType("NestedContracts.Typed")!;
         var instance = Activator.CreateInstance(type);
         var method = type.GetMethod("Check")!;
         Assert.Equal(1, method.Invoke(instance, [1]));
         var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, ["wrong type"]));
-        Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+        Assert.Equal(RefinementViolation, error.InnerException!.GetType().Name);
     }
 
     [Theory]
@@ -223,9 +223,9 @@ public sealed class NestedContractInheritanceRuntimeTests
             .Replace("im1", "im2").Replace("mt1", "mt2").Replace(" > ", " < ");
         var assembly = Compile("module NestedContracts NestedContracts block\n" + Indent(positive)
             + "\n" + Indent(negative), verify);
-        AssertGuards(assembly.GetType("NestedContracts.Outer+Inner")!, 1, -1);
+        AssertGuards(assembly.GetType("NestedContracts.Outer+Inner")!, 1, refinement: [-1]);
         AssertGuards(assembly.GetType("NestedContracts.Outer`1+Inner")!.MakeGenericType(typeof(int)),
-            -1, 1);
+            -1, refinement: [1]);
     }
 
     [Theory]
@@ -257,7 +257,7 @@ public sealed class NestedContractInheritanceRuntimeTests
             var method = type.GetMethod("Check")!;
             Assert.Equal("valid", method.Invoke(instance, ["valid"]));
             var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [1]));
-            Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+            Assert.Equal(refinement.Length > 0 ? RefinementViolation : ContractViolation, error.InnerException!.GetType().Name);
         }
     }
 
@@ -308,7 +308,7 @@ public sealed class NestedContractInheritanceRuntimeTests
             var method = type.GetMethod("Check")!;
             Assert.Same(valid, method.Invoke(instance, [valid]));
             var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [invalid]));
-            Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+            Assert.Equal(refinement.Length > 0 ? RefinementViolation : ContractViolation, error.InnerException!.GetType().Name);
         }
     }
 
@@ -348,7 +348,8 @@ public sealed class NestedContractInheritanceRuntimeTests
             var box = assembly.GetType("NestedContracts.Outer+Box`1")!;
             var valid = Activator.CreateInstance(box.MakeGenericType(assembly.GetType("NestedContracts.Outer+Marker")!));
             var invalid = Activator.CreateInstance(box.MakeGenericType(assembly.GetType("NestedContracts.Marker")!));
-            AssertObjectGuard(assembly.GetType("NestedContracts.Impl")!, valid, invalid);
+            AssertObjectGuard(assembly.GetType("NestedContracts.Impl")!, valid, invalid,
+                refinement.Length > 0 ? RefinementViolation : ContractViolation);
 
             var headerScoped = source.Replace("class Outer public", "class Outer<V> public")
                 .Replace("Box<Marker>", "Box<V>")
@@ -359,7 +360,8 @@ public sealed class NestedContractInheritanceRuntimeTests
             box = assembly.GetType("NestedContracts.Outer`1+Box`1")!;
             valid = Activator.CreateInstance(box.MakeGenericType(outerMarker, outerMarker));
             invalid = Activator.CreateInstance(box.MakeGenericType(outerMarker, innerMarker));
-            AssertObjectGuard(assembly.GetType("NestedContracts.Impl")!, valid, invalid);
+            AssertObjectGuard(assembly.GetType("NestedContracts.Impl")!, valid, invalid,
+                refinement.Length > 0 ? RefinementViolation : ContractViolation);
         }
     }
 
@@ -397,17 +399,17 @@ public sealed class NestedContractInheritanceRuntimeTests
             var invalid = Activator.CreateInstance(box.MakeGenericType(typeof(int), typeof(int)));
             Assert.Same(valid, method.Invoke(instance, [valid]));
             var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [invalid]));
-            Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+            Assert.Equal(refinement.Length > 0 ? RefinementViolation : ContractViolation, error.InnerException!.GetType().Name);
         }
     }
 
-    private static void AssertObjectGuard(Type type, object? valid, object? invalid)
+    private static void AssertObjectGuard(Type type, object? valid, object? invalid, string thrown)
     {
         var instance = Activator.CreateInstance(type);
         var method = type.GetMethod("Check")!;
         Assert.Same(valid, method.Invoke(instance, [valid]));
         var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [invalid]));
-        Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+        Assert.Equal(thrown, error.InnerException!.GetType().Name);
     }
 
     [Theory]
@@ -454,7 +456,8 @@ public sealed class NestedContractInheritanceRuntimeTests
             var prefix = "NestedContracts." + string.Concat(
                 Enumerable.Range(0, depth).Select(level => $"Outer{level}+"));
             var instance = Activator.CreateInstance(assembly.GetType(prefix + "Marker")!);
-            AssertObjectGuard(assembly.GetType(prefix + "Impl")!, instance, null);
+            AssertObjectGuard(assembly.GetType(prefix + "Impl")!, instance, null,
+                refinement.Length > 0 ? RefinementViolation : ContractViolation);
         }
     }
 
@@ -481,7 +484,7 @@ public sealed class NestedContractInheritanceRuntimeTests
         var method = type.GetMethod("Check")!.MakeGenericMethod(typeof(int));
         Assert.Equal("valid", method.Invoke(instance, ["valid"]));
         var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [null]));
-        Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+        Assert.Equal(RefinementViolation, error.InnerException!.GetType().Name);
     }
 
     [Theory]
@@ -548,7 +551,7 @@ public sealed class NestedContractInheritanceRuntimeTests
             };
             Assert.Equal(valid, method.Invoke(instance, [valid]));
             var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [invalid]));
-            Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+            Assert.Equal(mode == "post" ? ContractViolation : RefinementViolation, error.InnerException!.GetType().Name);
         }
     }
 
@@ -575,7 +578,7 @@ public sealed class NestedContractInheritanceRuntimeTests
                         return value
                 """;
             var assembly = Compile(source, verify);
-            AssertObjectGuard(assembly.GetType(namespacePrefix + "Outer+Impl")!, "valid", null);
+            AssertObjectGuard(assembly.GetType(namespacePrefix + "Outer+Impl")!, "valid", null, RefinementViolation);
         }
 
         const string shadowed = """
@@ -602,8 +605,8 @@ public sealed class NestedContractInheritanceRuntimeTests
                     return x
             """;
         var shadowAssembly = Compile(shadowed, verify);
-        AssertGuards(shadowAssembly.GetType("Scope.Container+Relative")!, -1, 1);
-        AssertGuards(shadowAssembly.GetType("Scope.Container+Absolute")!, 1, -1);
+        AssertGuards(shadowAssembly.GetType("Scope.Container+Relative")!, -1, refinement: [1]);
+        AssertGuards(shadowAssembly.GetType("Scope.Container+Absolute")!, 1, refinement: [-1]);
     }
 
     [Theory]
@@ -629,7 +632,11 @@ public sealed class NestedContractInheritanceRuntimeTests
                         !
                         return x
                 """;
-            AssertGuards(Compile(source, verify).GetType("N.Deep.Leaf.Outer+Impl")!, 1, -1);
+            var type = Compile(source, verify).GetType("N.Deep.Leaf.Outer+Impl")!;
+            if (refinement.Length > 0)
+                AssertGuards(type, 1, refinement: [-1]);
+            else
+                AssertGuards(type, 1, postcondition: [-1]);
         }
     }
 
@@ -669,7 +676,7 @@ public sealed class NestedContractInheritanceRuntimeTests
                     field int:Min public static = -10
                 {{Indent(implementation)}}
                 """;
-            AssertGuards(Compile(source, verify).GetType(typeName + "Impl")!, 1, -1, -11);
+            AssertGuards(Compile(source, verify).GetType(typeName + "Impl")!, 1, postcondition: [-1, -11]);
         }
 
         foreach (var parameter in new[] { "Limits", "value" })
@@ -699,7 +706,7 @@ public sealed class NestedContractInheritanceRuntimeTests
             Assert.Equal(1, method.Invoke(implementation, [payload]));
             field.SetValue(payload, -1);
             var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(implementation, [payload]));
-            Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+            Assert.Equal(RefinementViolation, error.InnerException!.GetType().Name);
         }
     }
 
@@ -742,7 +749,8 @@ public sealed class NestedContractInheritanceRuntimeTests
             payloadType.GetField("Min")!.SetValue(valid, 1);
             var invalid = Activator.CreateInstance(payloadType)!;
             payloadType.GetField("Min")!.SetValue(invalid, -1);
-            AssertObjectGuard(assembly.GetType("Scope.Impl")!, valid, invalid);
+            AssertObjectGuard(assembly.GetType("Scope.Impl")!, valid, invalid,
+                post ? ContractViolation : RefinementViolation);
         }
     }
 
@@ -789,7 +797,7 @@ public sealed class NestedContractInheritanceRuntimeTests
                 Assert.Equal(1, method.Invoke(instance, [1]));
                 payload.GetType().GetField("Min")!.SetValue(payload, -1);
                 var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [1]));
-                Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+                Assert.Equal(ContractViolation, error.InnerException!.GetType().Name);
             }
         }
     }
@@ -832,8 +840,8 @@ public sealed class NestedContractInheritanceRuntimeTests
                         return value
                 """;
             var assembly = Compile(source, verify);
-            AssertGuards(assembly.GetType("Scope.Outer+Base")!, 1, -1, -11);
-            AssertGuards(assembly.GetType("Scope.Container+Impl")!, 1, -1, -11);
+            AssertGuards(assembly.GetType("Scope.Outer+Base")!, 1, postcondition: [-1, -11]);
+            AssertGuards(assembly.GetType("Scope.Container+Impl")!, 1, postcondition: [-1, -11]);
         }
     }
 
@@ -886,9 +894,9 @@ public sealed class NestedContractInheritanceRuntimeTests
             var assembly = Compile(source, verify);
             assembly.GetType("Scope.Outer")!.GetField("Limits")!.SetValue(null,
                 Activator.CreateInstance(assembly.GetType("Scope.Payload")!));
-            AssertGuards(assembly.GetType("Scope.Outer+Base")!, 1, -1, -11);
-            AssertGuards(assembly.GetType("Scope.Outer+Impl")!, 1, -1, -11);
-            AssertGuards(assembly.GetType("Scope.Container+Impl")!, 1, -1, -11);
+            AssertGuards(assembly.GetType("Scope.Outer+Base")!, 1, postcondition: [-1, -11]);
+            AssertGuards(assembly.GetType("Scope.Outer+Impl")!, 1, postcondition: [-1, -11]);
+            AssertGuards(assembly.GetType("Scope.Container+Impl")!, 1, postcondition: [-1, -11]);
         }
     }
 
@@ -923,8 +931,8 @@ public sealed class NestedContractInheritanceRuntimeTests
                         return value
                 """;
             var assembly = Compile(source, verify);
-            AssertGuards(assembly.GetType("Scope.Outer+Base")!, 1, -1);
-            AssertGuards(assembly.GetType("Scope.Outer+Impl")!, 1, -1);
+            AssertGuards(assembly.GetType("Scope.Outer+Base")!, 1, postcondition: [-1]);
+            AssertGuards(assembly.GetType("Scope.Outer+Impl")!, 1, postcondition: [-1]);
         }
     }
 
@@ -962,7 +970,7 @@ public sealed class NestedContractInheritanceRuntimeTests
             var assembly = Compile(input, verify);
             var type = assembly.GetType(prefix + "Outer+Impl")!;
             Assert.Equal(assembly.GetType(prefix + "Outer+IValue"), Assert.Single(type.GetInterfaces()));
-            AssertGuards(type, 1, -1, 13);
+            AssertGuards(type, 1, refinement: [-1], postcondition: [13]);
             Assert.Null(assembly.GetType("Wrapper.Outer"));
         }
     }
@@ -990,16 +998,22 @@ public sealed class NestedContractInheritanceRuntimeTests
         return Assembly.Load(stream.ToArray());
     }
 
-    private static void AssertGuards(Type type, int valid, params int[] invalid)
+    // #1735: an inherited refinement throws what a direct refinement throws, in every contract
+    // mode; an inherited postcondition still throws the contract exception.
+    private const string RefinementViolation = "ArgumentOutOfRangeException";
+    private const string ContractViolation = "ContractViolationException";
+
+    private static void AssertGuards(Type type, int valid, int[]? refinement = null, int[]? postcondition = null)
     {
         var instance = Activator.CreateInstance(type);
         var method = type.GetMethod("Get")
             ?? Assert.Single(type.GetInterfaces()).GetMethod("Get")!;
         Assert.Equal(valid, method.Invoke(instance, [valid]));
-        foreach (var input in invalid)
+        foreach (var (input, thrown) in (refinement ?? []).Select(input => (input, RefinementViolation))
+                     .Concat((postcondition ?? []).Select(input => (input, ContractViolation))))
         {
             var error = Assert.Throws<TargetInvocationException>(() => method.Invoke(instance, [input]));
-            Assert.Equal("ContractViolationException", error.InnerException!.GetType().Name);
+            Assert.Equal(thrown, error.InnerException!.GetType().Name);
         }
     }
 

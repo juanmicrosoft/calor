@@ -10,6 +10,20 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **An inherited parameter refinement now fails like a direct one (#1735).** A method
+  that implements an interface method, or overrides a base method, inherits that
+  method's parameter refinements when it states no contracts of its own. Until now an
+  inherited refinement threw `ContractViolationException` (kind `Requires`) and was not
+  checked at all under `--contract-mode off`, while the same refinement written on the
+  implementation threw `ArgumentOutOfRangeException` in every mode. Now both throw
+  `ArgumentOutOfRangeException` naming the implementation's parameter, in every contract
+  mode. Your `.calr` source does not change. Code that catches `ContractViolationException`
+  from an inherited refinement, or relies on `off` removing that check, behaves
+  differently. Inherited postconditions are unchanged: they still throw
+  `ContractViolationException` and still follow the contract mode.
+
 ### Added
 
 - **Unknown-effect share (#1802, part 1).** Set the MSBuild property
