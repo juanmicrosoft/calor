@@ -1,0 +1,23 @@
+[
+  {
+    "defectCaught": 9,
+    "invalid": 0,
+    "label": "calor",
+    "runs": 9,
+    "taskSuccess": 9
+  },
+  {
+    "defectCaught": 9,
+    "invalid": 0,
+    "label": "csharp",
+    "runs": 9,
+    "taskSuccess": 9
+  },
+  {
+    "defectCaught": 9,
+    "invalid": 0,
+    "label": "csharp-alt",
+    "runs": 9,
+    "taskSuccess": 9
+  }
+]
