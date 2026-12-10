@@ -1,5 +1,0 @@
-{
-  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 0,
-  "note": "#1803: +1 SourceLiteralSyntaxGuardTests (src string literals may not use a brace group the cut-over rejects, Calor0127); -1 ReserveDecreasesTests (the default-versus-option pair becomes one error test). The #1793 brace-group, unbound-old and decreases tests and the #1806 rewriter tests now assert the cut-over errors."
-}
