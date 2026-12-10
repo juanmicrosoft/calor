@@ -135,9 +135,9 @@ The mode does not read pre-0.30 source; the lexer rejects every `§` marker with
 `Calor0006`. Retired source is rewritten by hand or regenerated with
 `calor convert`, as the 0.30 release notes say.
 
-- **Status:** agent proceeding on default (a) "no" of #1806 part 4, on
-  2026-12-09. The decision is the maintainer's (item 19 of the 0.32 day-one
-  list on #1787) and is not yet recorded.
+- **Decision:** (a) no, recorded by the maintainer on 2026-12-10
+  ([#1787, row 5](https://github.com/juanmicrosoft/calor/issues/1787#issuecomment-7586523837)).
+  An agent transcribed it here.
 - **Reason:** reading `§` source would return a lexer and parser for the retired
   syntax to the shipped tool, and several translations are not mechanical:
   preconditions became parameter refinements, Option and Result were removed,
