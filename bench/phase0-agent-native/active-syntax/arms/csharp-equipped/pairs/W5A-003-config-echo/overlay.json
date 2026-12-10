@@ -1,0 +1,5 @@
+{
+  "seededFunction": "FormatConfig",
+  "starterState": "build-blocked",
+  "diagnostic": "CSE003"
+}

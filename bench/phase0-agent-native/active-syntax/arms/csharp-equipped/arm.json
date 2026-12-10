@@ -1,0 +1,12 @@
+{
+  "key": "csharp-equipped",
+  "label": "csharp-equipped",
+  "language": "csharp",
+  "fixtures": "per-pair",
+  "project": "Src.csproj",
+  "sideFiles": [],
+  "catchChannels": {
+    "build-block": ["CSE003"],
+    "runtime-guard": ["PostconditionViolationException"]
+  }
+}
