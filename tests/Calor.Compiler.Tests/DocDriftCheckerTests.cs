@@ -2086,6 +2086,7 @@ public class DocDriftCheckerTests
             introduction = "",
             overview = "",
             agentInstructions = "Use Calor.\n",
+            serverInstructions = "Read the primer.\n",
             constructs = new[]
             {
                 new
