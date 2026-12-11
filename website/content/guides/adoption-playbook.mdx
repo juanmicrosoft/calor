@@ -17,14 +17,24 @@ repository benchmarks as an adoption result.
 ## Read This Before Adopting
 
 - **Calor is pre-1.0.** Syntax and semantics are versioned, but there is no
-  broader compatibility promise yet.
+  broader compatibility promise yet. An *edition*, a named set of spellings that
+  later compilers promise to keep accepting, is planned but not declared: 0.32
+  is the last breaking window before it, and the declaration is deferred to
+  0.33. Upgrading to 0.32 turns these into errors: a retired brace group
+  (`Calor0127`), an identifier named `decreases` (`Calor0126`), an unbound
+  `old` call in a postcondition (`Calor0304`), and a call to an `extern` method
+  whose declared effects the caller does not declare (`Calor0410`). A module
+  `invariant` now warns (`Calor0303`), and an inherited parameter refinement
+  now throws `ArgumentOutOfRangeException`. Run
+  `calor fix --migrate 0.32 --dry-run` to see what it can rewrite; see
+  [calor fix](/docs/cli/fix/#breaking-window-migration).
 - **The project has one maintainer.** The mitigation is a tested eject path:
   generated C# is yours and can be built without continuing to author Calor.
 - **Refinement types are not runtime-enforced.** Their obligations are
   compile-time analysis. Contracts (parameter refinements and `=>`) are the constructs that can
   emit runtime checks.
 - **Waivers void guarantees.** `--permissive-effects` assumes unknown calls are
-  pure. `--contract-mode off` removes postcondition and invariant checks;
+  pure. `--contract-mode off` removes postcondition checks;
   parameter refinements stay checked. A review packet produced
   with either option says so on its first line.
 - **Workflow savings are unmeasured.** The project has not established that
@@ -163,7 +173,7 @@ compiles and executes the result to pin these degradation rules:
 | `=>` on a structured early/nested-return body | Shared postcondition exit when runtime checks are enabled |
 | `=>` on an opaque raw-C# body | Rejected with `Calor1001` |
 | `=>` on an iterator | Rejected with `Calor1004`; iterator postconditions have no defined semantics |
-| `--contract-mode off` | Postcondition and invariant checks are stripped because the waiver requested it; parameter-refinement guards remain |
+| `--contract-mode off` | Postcondition checks are stripped because the waiver requested it; parameter-refinement guards remain |
 | Effect row (`!`) | No runtime footprint; the compile-time discipline disappears |
 | Refinement obligation | Still analysis-only; no runtime guard is invented |
 | Nullable values and exceptions | Native .NET types and exception handling |

@@ -125,7 +125,7 @@ statement emits a runtime check: `Transfer(3, 5)` throws
 refinement, which throws `ArgumentOutOfRangeException`.
 
 The proof-statement check remains even with `--contract-mode off`; that switch
-disables postcondition and invariant guards, not this explicit statement or
+disables postcondition guards, not this explicit statement or
 parameter refinements.
 A successful execution is not a static proof. Optional obligation verification
 and its actual status must be inspected separately before claiming discharge

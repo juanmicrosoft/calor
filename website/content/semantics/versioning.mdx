@@ -287,6 +287,21 @@ alone does not establish null safety. Use the current
 receiving boundaries and diagnostics; do not infer them from the helper's
 version comparison alone.
 
+### Breaking windows and the edition
+
+An *edition* is a named set of spellings that later compilers promise to keep
+accepting. Calor has not declared one. Compiler 0.32 is the last breaking
+window before it; the edition declaration is deferred to 0.33. Until it lands,
+there is no compatibility promise beyond what each release's changelog states.
+
+`calor fix --migrate 0.32` rewrites source for the 0.32 window: it escapes an
+identifier named `decreases` and lists each unbound `old` call in a postcondition.
+The other 0.32 errors name their replacement in the diagnostic. See
+[calor fix](/docs/cli/fix/#breaking-window-migration).
+
+The `semver "MAJOR.MINOR.PATCH"` declaration above is the semantics version,
+not an edition.
+
 ### Mixed-Version Projects
 
 There is no dual-semantics mode. Native modules in one compilation use the

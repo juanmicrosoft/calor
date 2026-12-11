@@ -71,7 +71,9 @@ covered `apply_patch`, Edit, and Write operations plus a `PostToolUse` lint hook
 for changed `.calr` files. Run `/hooks`, review the generated commands, and
 trust the exact project configuration before relying on them.
 
-The write hook validates rename destinations and multi-file patches, but it is
+The write hook allows C# test files under a directory named exactly `tests`
+(since 0.32) and blocks other `.cs` files; see [calor hook](/docs/cli/hook/).
+It validates rename destinations and multi-file patches, but it is
 a guardrail rather than a security boundary. Shell commands and specialized
 file-change paths can bypass lifecycle hooks. Run the smoke test in
 `bench/phase0-agent-native/CODEX-SMOKE.md` and keep repository CI checks enabled.
@@ -85,6 +87,12 @@ does not generate project-local Codex skill files. The guidance covers current
 indent-only syntax, contracts, effects, IDs, and the required validation loop.
 Re-running init updates the managed section without replacing unrelated project
 instructions.
+
+Since 0.32, `AGENTS.md` carries the Calor syntax primer by default, so the agent
+reads the syntax without an extra tool call. That adds about 1,590 tokens to
+every session. `calor init --ai codex --primer pointer` writes a shorter file
+that points to the primer (`calor://primer`, or `calor primer` on the command
+line) instead. See [calor init](/docs/cli/init/#default-primer-form-per-agent).
 
 ---
 

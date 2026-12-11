@@ -354,7 +354,13 @@ a whole — not to get warnings, which you now get either way.
 ## Project Configuration
 
 `calor init --ai codex`, `--ai claude`, `--ai gemini`, and `--ai github`
-write the client-specific MCP configuration. A direct Codex configuration is:
+write the client-specific MCP configuration. The language rules live in the
+agent file that `calor init` writes, which carries the syntax primer by default.
+Since 0.32 the server's own `initialize` instructions are a one-line pointer to
+that file and to `calor://primer`. A client configured by hand, with no agent
+file, gets only that pointer; give it the primer some other way, for example by
+reading `calor://primer` or running `calor primer`. A direct Codex
+configuration is:
 
 ```toml
 [mcp_servers.calor]

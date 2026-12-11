@@ -56,7 +56,7 @@ Calor provides first-class support for AI coding agents. The `calor init` comman
 
 | Agent | Flag | What Gets Created |
 |:------|:-----|:------------------|
-| Claude Code | `--ai claude` | Skills in `.claude/skills/`, `CLAUDE.md` project docs |
+| Claude Code | `--ai claude` | `CLAUDE.md` with the syntax primer, hooks and MCP configuration |
 | OpenAI Codex | `--ai codex` | Codex-optimized configuration |
 | Google Gemini | `--ai gemini` | Gemini-optimized configuration |
 | GitHub Copilot | `--ai github` | Copilot-optimized configuration |
@@ -73,18 +73,13 @@ This creates:
 
 | File | Purpose |
 |:-----|:--------|
-| `.claude/skills/calor/SKILL.md` | Calor code writing skill with YAML frontmatter |
-| `.claude/skills/calor-convert/SKILL.md` | C# to Calor conversion skill |
-| `CLAUDE.md` | Project documentation (creates new or updates Calor section) |
+| `CLAUDE.md` | Project documentation with the syntax primer (creates new or updates Calor section) |
+| `.claude/settings.json` | Calor write/edit checks and post-write lint hooks |
+| `~/.claude.json` | The project's `calor` MCP server configuration |
 
-### Claude Code Commands
-
-After initialization, use these commands in Claude Code:
-
-| Command | Description |
-|:--------|:------------|
-| `/calor` | Write new Calor code with Claude's assistance |
-| `/calor-convert` | Convert existing C# code to Calor syntax |
+The command installs no `/calor` or `/calor-convert` slash skills. Since 0.32
+the syntax primer is in `CLAUDE.md` by default; pass `--primer pointer` for a
+shorter file. See [Claude integration](/docs/getting-started/claude-integration/).
 
 ### MSBuild Integration
 

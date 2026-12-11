@@ -19,7 +19,7 @@ public sealed class ReceivingAndEffectDocumentationTests
     [Theory]
     [InlineData(Nullability, 10, 3, 10)]
     [InlineData(CrossModule, 3, 1, 6)]
-    [InlineData(Effects, 6, 0, 21)]
+    [InlineData(Effects, 7, 1, 22)]
     public void CompleteExamples_PreserveCoverageAndExactNegativeContracts(string page, int programs, int negatives,
         int fences)
     {
