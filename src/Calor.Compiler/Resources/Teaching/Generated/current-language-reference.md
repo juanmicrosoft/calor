@@ -407,7 +407,7 @@ Complete example: [Contracts](#example-primer_contracts).
 
 ## module invariant
 
-Declares an invariant checked at the corresponding compilation-unit or type boundaries. Preserve the native contract AST and proof obligations, not an opaque runtime call.
+Declares a module invariant. It is emitted as a C# comment and checked by neither the runtime nor the verifier; Calor0303 warns. Use a parameter refinement or => postcondition instead.
 
 Syntax: `invariant condition`
 
