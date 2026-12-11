@@ -15,9 +15,9 @@ export function WhatsNewBanner() {
         <div className="flex items-center justify-center gap-3 text-sm">
           <Sparkles className="h-4 w-4 text-calor-cerulean flex-shrink-0" />
           <p className="text-center">
-            <span className="font-semibold text-calor-cerulean">v0.31.0</span>
+            <span className="font-semibold text-calor-cerulean">v0.32.0</span>
             <span className="text-muted-foreground mx-1.5">&mdash;</span>
-            <span className="text-foreground">Install and build with only the .NET 11 SDK, a converter that reads C# 15, and the syntax primer from the CLI.</span>
+            <span className="text-foreground">The last breaking window: four retired forms become errors, calor fix --migrate 0.32 rewrites the one that can be rewritten, and inherited refinements fail like direct ones.</span>
             <Link
               href="/docs/changelog/"
               className="ml-2 font-medium text-calor-cerulean hover:text-calor-cerulean/80 underline underline-offset-4"

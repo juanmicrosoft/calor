@@ -10,6 +10,8 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-11
+
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
 spellings that later compilers promise to keep accepting. Four forms that no `.calr` file in
 this repository uses are now errors (see Breaking changes). `calor fix --migrate 0.32`
@@ -19,6 +21,15 @@ deferred to 0.33 (`docs/plans/0.32-edition-declaration.md`, #1805), because the 
 runs that measure its spellings are authorised but have not run yet. This release publishes
 no new benchmark results and makes no claim that the verifier's proofs are sound: the
 soundness sweep has not yet had the 14 consecutive green days that claim needs.
+
+### Release health
+
+- **Silent wrong-output reports since 0.31.0: 0 new reports** in the repository issue
+  inventory checked on 2026-12-11 (4 issues opened since 2026-12-08). This is a report
+  count, not proof that the package has no defects.
+- **Merge-to-publication lag: not measured** as a median. Compiler fixes merged to `main`
+  between 0.31.0 and this release; their merge dates were not tabulated against this
+  publication date. Package availability is checked separately after publication.
 
 ### Breaking changes
 
