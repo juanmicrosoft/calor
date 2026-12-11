@@ -463,7 +463,7 @@
         "invariant"
       ],
       "calorSyntax": "invariant condition",
-      "description": "Declares an invariant checked at the corresponding compilation-unit or type boundaries. Preserve the native contract AST and proof obligations, not an opaque runtime call.",
+      "description": "Declares a module invariant. It is emitted as a C# comment and checked by neither the runtime nor the verifier; Calor0303 warns. Use a parameter refinement or => postcondition instead.",
       "programs": [
         "complete_invariant"
       ],
