@@ -328,7 +328,7 @@ for (const width of [1366, 390]) {
     await expect(pill).toHaveAttribute('title', `Docs describe compiler v${currentRelease}`);
     if (width >= 640) await expect(pill).toBeVisible();
     await expect(page.getByText(
-      'Install and build with only the .NET 11 SDK, a converter that reads C# 15, and the syntax primer from the CLI.',
+      'The last breaking window: four retired forms become errors, calor fix --migrate 0.32 rewrites the one that can be rewritten, and inherited refinements fail like direct ones.',
       { exact: true },
     )).toBeVisible();
     await page.getByRole('link', { name: "See what's new", exact: true }).click();

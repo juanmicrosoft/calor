@@ -17,7 +17,7 @@ export function WhatsNewBanner() {
           <p className="text-center">
             <span className="font-semibold text-calor-cerulean">v0.32.0</span>
             <span className="text-muted-foreground mx-1.5">&mdash;</span>
-            <span className="text-foreground">The last breaking window: four retired forms become errors, <code>calor fix --migrate 0.32</code>, and inherited refinements fail like direct ones.</span>
+            <span className="text-foreground">The last breaking window: four retired forms become errors, calor fix --migrate 0.32 rewrites the one that can be rewritten, and inherited refinements fail like direct ones.</span>
             <Link
               href="/docs/changelog/"
               className="ml-2 font-medium text-calor-cerulean hover:text-calor-cerulean/80 underline underline-offset-4"
