@@ -118,7 +118,7 @@ public class DocDriftCheckerTests
             "coffee  |      3.50|7.0:${x}" },
         new[] { "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()",
             "GlobalModule.Main()" })]
-    [InlineData("contracts.mdx", 8, 0,
+    [InlineData("contracts.mdx", 10, 2,
         new[] { "ContractDivide", "AbsoluteValue", "ContractClamp", "NonEmptyCollection", "FunctionCallBoundary",
             "MatrixSymmetry", "NonNegativeArray", "ArraySearch" },
         new[] { "4", "5", "15", "42", "1", "True", "True", "2" },
@@ -240,7 +240,7 @@ public class DocDriftCheckerTests
                 finally { System.Console.SetOut(previousOutput); }
             }))()
             """ })]
-    [InlineData("structure-tags.mdx", 23, 1,
+    [InlineData("structure-tags.mdx", 25, 3,
         new[] { "Legacy", "StructureModules", "BlockNamespace", "FunctionHeaders", "AsyncFunctions", "AsyncMethods",
             "AwaitExpressions", "ConfigureAwaitLimit", "LambdaExamples", "AsyncLambdas", "LocalCallables", "DelegateDefinitions",
             "EnumDefinitions", "EnumExtensions", "EnumReceiverLimit", "EscapedEnumLimit", "EventDefinitions", "ParameterArrays", "ArrayDeclarations",

@@ -598,6 +598,33 @@ arguments, caller storage for `ref`/`out`, and their executable examples.
 Attribute metadata on a parameter goes after its name and before its effect
 row or default value.
 
+## Keywords as names
+
+A Calor keyword cannot be used as a name directly. Escape it with `@`, as in
+C#: `@out`, `@event`, `@decreases`. The escape is part of the source spelling and
+keeps the generated C# name. Using a keyword unescaped reports `Calor0100` with
+the fix, for example `'out' is a keyword; write '@out' to use it as a name`.
+
+Modifiers follow the declaration name. Writing a C# modifier first, as in
+`private func Helper`, also reports `Calor0100` and shows the Calor order:
+`func Helper private ...`.
+
+`decreases` is a reserved word (`Calor0126`, since 0.32). It is kept for a
+termination clause in a later release. An identifier named `decreases` is an
+error:
+
+```calor expect=Calor0126
+module ReservedDecreases
+  func Main () → int
+    !
+    let int:decreases = 3
+    return decreases
+```
+
+Both uses report `Calor0126`. Write `@decreases` instead, or run
+[`calor fix --migrate 0.32`](/docs/cli/fix/#breaking-window-migration), which
+makes that change for you.
+
 ## Output Type
 
 Write `→ Type` after the parameter list. Use `void` for no body result and
@@ -665,6 +692,28 @@ module IndentedBlocks
 `Main()` returns `15`; the final `return` is outside the loop.
 Lambdas with statement bodies also end at dedent. There are no structural
 closing tags.
+
+### Retired brace groups
+
+A `{...}` group written directly after a keyword is left over from the retired
+section-tag syntax. Since 0.32 these groups are errors (`Calor0127`): an `in{type:name}`
+or `out{type}` line, a braced `where{T:constraint}`, a group after `invariant`,
+an empty group after `if` or `match`, and a group after the end of a block.
+Each error names the replacement. Declare parameters and the return type in the
+function header, write `where T : constraint`, or delete the group.
+`proof{...}` and `assume{...}` are unchanged.
+
+```calor expect=Calor0127
+module RetiredBraces
+  func Main () → int
+    !
+    if{} 1 > 0
+      return 1
+    return 0
+```
+
+The compiler reports `Calor0127` at the `{` on line 4 and says to delete the
+empty group.
 
 ### Tag Reference
 

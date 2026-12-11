@@ -78,7 +78,11 @@ The configured hooks check Claude Code's supported write/edit operations.
 They direct new product code toward `.calr` files and run content/identity
 checks; post-write lint provides additional feedback.
 
-Generated C# and build artifacts have specific allowances. A hook is not an
+Generated C# and build artifacts have specific allowances. Since 0.32, C# test
+files are allowed too: a `.cs` path with a directory named exactly `tests` (for
+example `tests/MathTests.cs`) passes, so the agent can add an xUnit test. The
+match is case-sensitive, so `Tests/` and `contests/` stay blocked. See
+[calor hook](/docs/cli/hook/). A hook is not an
 operating-system sandbox and does not prove that every possible file-writing
 mechanism is covered. Read any refusal and correct its cause instead of
 changing the extension to evade it.
@@ -95,6 +99,12 @@ installed and discovered by the client. `calor init --ai claude` does not instal
 them. The generated `CLAUDE.md` and the compiler's
 [current-language catalog](/docs/syntax-reference/current-language/) supply the
 native syntax reference without depending on those slash commands.
+
+Since 0.32, `CLAUDE.md` carries the Calor syntax primer by default, so the agent
+reads the syntax without an extra tool call. That adds about 1,590 tokens to
+every session. `calor init --ai claude --primer pointer` writes a shorter file
+that points to the primer (`calor://primer`, or `calor primer` on the command
+line) instead. See [calor init](/docs/cli/init/#default-primer-form-per-agent).
 
 ## How Claude learns Calor
 

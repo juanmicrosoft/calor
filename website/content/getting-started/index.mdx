@@ -171,8 +171,7 @@ explains the journey and its limits.
 
 | Component | Description |
 |:----------|:------------|
-| Claude Code skills | `/calor` to write Calor code, `/calor-convert` to convert C# |
-| Hook configuration | Validates covered file writes, including attempts to create `.cs` files |
+| Hook configuration | Validates covered file writes, including attempts to create `.cs` files outside `tests/` |
 | CLAUDE.md | Project guidelines instructing Claude to prefer Calor for new code |
 
 ### With Codex (`calor init --ai codex`)
@@ -190,7 +189,6 @@ builds, tests, and repository-wide checks remain necessary.
 
 | Component | Description |
 |:----------|:------------|
-| Gemini CLI skills | `@calor` to write Calor code, `@calor-convert` to convert C# |
 | Hook configuration | Validates covered file writes through a supported `BeforeTool` hook |
 | GEMINI.md | Project guidelines instructing Gemini to prefer Calor for new code |
 
@@ -198,7 +196,6 @@ builds, tests, and repository-wide checks remain necessary.
 
 | Component | Description |
 |:----------|:------------|
-| Copilot skills | `calor` and `calor-convert` skills (referenced by name) |
 | copilot-instructions.md | Project guidelines with Calor-first rules |
 | MCP tools | `calor_compile`, `calor_verify`, `calor_analyze`, etc. via `.vscode/mcp.json` |
 
@@ -210,9 +207,8 @@ builds, tests, and repository-wide checks remain necessary.
 
 | Feature | Claude Code | Gemini CLI | Codex CLI | GitHub Copilot |
 |:--------|:------------|:-----------|:----------|:---------------|
-| Project-local skills | `.claude/skills/` | `.gemini/skills/` | Not generated; managed `AGENTS.md` guidance | `.github/copilot/skills/` |
 | Project instructions | `CLAUDE.md` | `GEMINI.md` | `AGENTS.md` | `copilot-instructions.md` |
-| Skill invocation | `/calor` | `@calor` | Not applicable | Reference skill name |
+| Syntax primer in the instructions file | Yes, by default | Yes, by default | Yes, by default | Yes, by default |
 | MCP tools | `~/.claude.json` | `.gemini/settings.json` | `.codex/config.toml` | `.vscode/mcp.json` |
 | Guardrails | Hooks for covered writes | Hooks for covered writes | Hooks for covered writes | Guidance + MCP tools |
 | Hook mechanism | `PreToolUse` | `BeforeTool` | Codex project hooks | None |
@@ -225,7 +221,7 @@ change; keep reviewing results and running tests.
 
 ## Manual Installation
 
-For alternative installation methods (global tool only, manual Claude skills setup, or building from source), see the [Installation](/docs/getting-started/installation/) page.
+For alternative installation methods (global tool only or building from source), see the [Installation](/docs/getting-started/installation/) page.
 
 ---
 

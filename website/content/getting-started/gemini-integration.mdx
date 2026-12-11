@@ -21,10 +21,8 @@ This creates:
 
 | File | Purpose |
 |:-----|:--------|
-| `.gemini/skills/calor/SKILL.md` | Teaches Gemini Calor syntax |
-| `.gemini/skills/calor-convert/SKILL.md` | Teaches Gemini C# to Calor conversion |
 | `.gemini/settings.json` | **MCP server + hooks** - AI agent tools and Calor-first enforcement |
-| `GEMINI.md` | Project documentation with Calor-first guidelines |
+| `GEMINI.md` | Project documentation with Calor-first guidelines and the syntax primer |
 
 ---
 
@@ -132,34 +130,24 @@ See [calor mcp](/docs/cli/mcp/) for the complete 19-tool surface.
 
 ---
 
-## Available Skills
+## Language guidance
 
-### The `@calor` Skill
+`calor init --ai gemini` writes no skill files. Since 0.32, `GEMINI.md` carries the Calor syntax primer by default, so the agent
+reads the syntax without an extra tool call. That adds about 1,590 tokens to
+every session. `calor init --ai gemini --primer pointer` writes a shorter file
+that points to the primer (`calor://primer`, or `calor primer` on the command
+line) instead. See [calor init](/docs/cli/init/#default-primer-form-per-agent).
 
-Use `@calor` to activate Calor-aware code generation:
+Ask for Calor in an ordinary prompt:
 
 ```
-@calor
-
-Write a function that calculates factorial with:
+Write a Calor function that calculates factorial with:
 - Precondition: n >= 0
 - Postcondition: result >= 1
 ```
 
-### The `@calor-convert` Skill
-
-Use `@calor-convert` to convert existing C# code to Calor:
-
-```
-@calor-convert
-
-Convert this C# class to Calor:
-
-public class Calculator
-{
-    public int Add(int a, int b) => a + b;
-}
-```
+To convert existing C#, run [`calor convert`](/docs/cli/convert/) or ask the
+agent to use the `calor_convert` MCP tool.
 
 ---
 
@@ -167,9 +155,8 @@ public class Calculator
 
 | Feature | Claude Code | Gemini CLI | Codex CLI |
 |:--------|:------------|:-----------|:----------|
-| Project-local skills | `.claude/skills/` | `.gemini/skills/<name>/` | Not generated; managed `AGENTS.md` guidance |
 | Project instructions | `CLAUDE.md` | `GEMINI.md` | `AGENTS.md` |
-| Skill invocation | `/calor` | `@calor` | Not applicable |
+| Syntax primer in the instructions file | Yes, by default | Yes, by default | Yes, by default |
 | Enforcement | **Hooks (enforced)** | **Hooks (enforced)** | Hooks for covered tools + guidance |
 | Hook mechanism | `PreToolUse` | `BeforeTool` | Codex project hooks |
 | **MCP tools** | **Yes** | **Yes** | **Yes** |
@@ -180,7 +167,7 @@ public class Calculator
 
 1. **Check enforcement coverage** - Inspect the generated hooks and verify that the tools you use run them
 2. **Use explicit instructions** - Be specific about contracts and effects
-3. **Start with skill reference** - Begin prompts with `@calor` or `@calor-convert`
+3. **Ask for Calor by name** - Say that you want Calor (`.calr`) code in the prompt
 4. **Review contracts** - Verify generated contracts match your requirements
 
 ---

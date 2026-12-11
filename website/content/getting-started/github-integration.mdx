@@ -21,9 +21,7 @@ This creates:
 
 | File | Purpose |
 |:-----|:--------|
-| `.github/copilot/skills/calor/SKILL.md` | Teaches Copilot Calor syntax |
-| `.github/copilot/skills/calor-convert/SKILL.md` | Teaches Copilot C# to Calor conversion |
-| `.github/copilot-instructions.md` | Project documentation with Calor-first guidelines |
+| `.github/copilot-instructions.md` | Project documentation with Calor-first guidelines and the syntax primer |
 | `.vscode/mcp.json` | Configures Calor MCP tools for Copilot Agent mode |
 
 ---
@@ -40,30 +38,24 @@ Unlike Claude Code and Gemini CLI which use hooks to enforce Calor-first develop
 
 ---
 
-## Available Skills
+## Language guidance
 
-### The `calor` Skill
+`calor init --ai github` writes no skill files. Since 0.32, `.github/copilot-instructions.md` carries the Calor syntax primer by default, so the agent
+reads the syntax without an extra tool call. That adds about 1,590 tokens to
+every session. `calor init --ai github --primer pointer` writes a shorter file
+that points to the primer (`calor://primer`, or `calor primer` on the command
+line) instead. See [calor init](/docs/cli/init/#default-primer-form-per-agent).
 
-Reference the `calor` skill to activate Calor-aware code generation:
+Ask for Calor in an ordinary prompt:
 
 ```
-Using the calor skill, write a function that calculates factorial with:
+Write a Calor function that calculates factorial with:
 - Precondition: n >= 0
 - Postcondition: result >= 1
 ```
 
-### The `calor-convert` Skill
-
-Reference the `calor-convert` skill to convert existing C# code to Calor:
-
-```
-Using the calor-convert skill, convert this C# class to Calor:
-
-public class Calculator
-{
-    public int Add(int a, int b) => a + b;
-}
-```
+To convert existing C#, run [`calor convert`](/docs/cli/convert/) or ask the
+agent to use the `calor_convert` MCP tool.
 
 ---
 
@@ -136,9 +128,8 @@ The `.vscode/mcp.json` file is created automatically by `calor init --ai github`
 
 | Feature | Claude Code | Gemini CLI | Codex CLI | GitHub Copilot |
 |:--------|:------------|:-----------|:----------|:---------------|
-| Project-local skills | `.claude/skills/` | `.gemini/skills/` | Not generated; managed `AGENTS.md` guidance | `.github/copilot/skills/` |
 | Project instructions | `CLAUDE.md` | `GEMINI.md` | `AGENTS.md` | `copilot-instructions.md` |
-| Skill invocation | `/calor` | `@calor` | Not applicable | Reference skill name |
+| Syntax primer in the instructions file | Yes, by default | Yes, by default | Yes, by default | Yes, by default |
 | Enforcement | **Hooks (enforced)** | **Hooks (enforced)** | Hooks for covered tools + guidance | Guidance + MCP tools |
 | Hook mechanism | `PreToolUse` | `BeforeTool` | Codex project hooks | None |
 
@@ -148,7 +139,7 @@ The `.vscode/mcp.json` file is created automatically by `calor init --ai github`
 
 1. **Review generated files** - Check that Copilot created `.calr` files, not `.cs`
 2. **Use explicit instructions** - Be specific about wanting Calor output
-3. **Reference skills clearly** - Mention "using the calor skill" in your prompts
+3. **Ask for Calor by name** - Say that you want Calor (`.calr`) code in the prompt
 4. **Run analysis regularly** - Use `calor assess` to find migration candidates
 5. **Include context** - Copilot works best with clear, detailed prompts about contracts and effects
 6. **Validate with MCP** - Use `calor_check` with `action: "diagnose"` after generation
@@ -161,14 +152,14 @@ The `.vscode/mcp.json` file is created automatically by `calor init --ai github`
 ### Starting a New Feature
 
 ```
-Using the calor skill, I need to implement [feature description].
+I need to implement [feature description] in Calor.
 Please create the Calor code with appropriate contracts and effects.
 ```
 
 ### Converting Existing Code
 
 ```
-Using the calor-convert skill, convert src/Services/PaymentService.cs to Calor
+Use the calor_convert tool to convert src/Services/PaymentService.cs to Calor
 ```
 
 ### Verifying Compliance

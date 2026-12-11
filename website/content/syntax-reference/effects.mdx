@@ -72,6 +72,25 @@ the constructor declares an optional own row after its header (for example
 `! throw` or `! unknown`), which then admits those effects too. Callers of `new`
 are charged what the constructor body actually does either way.
 
+Since 0.32 a call to an `extern` method is charged the row that method declares
+(#1731). Before, callers were charged nothing, so a pure function could call an
+`extern` method declared `! fs:w`. That call now reports `Calor0410`:
+
+```calor expect=Calor0410
+module ExternCharge
+  class Native
+    func WriteLog public static extern (string:path) → int
+      ! fs:w
+    func Run public static (string:path) → int
+      !
+      return Native.WriteLog(path)
+```
+
+Add `fs:w` to `Run`'s row to fix it. An `extern` method declared pure (`!`)
+still costs its callers nothing. The row is the declaration's own statement:
+nothing checks it against the native code. `calor convert` writes a pure row for
+every `[DllImport]` method, so review those rows after converting.
+
 Accessors work the same way since 0.30. A `get`, `set` or `init` body may always
 mutate and allocate; anything more is `Calor0423` unless the accessor declares an
 optional own row on its own line under the keyword. Readers and writers of the
@@ -781,6 +800,12 @@ For members that use ordinal or invariant rules the pure contract is correct:
 `Substring`, `ToUpperInvariant`, `ToLowerInvariant`, the `char` overloads of
 `IndexOf`, and overloads given `StringComparison.Ordinal`,
 `OrdinalIgnoreCase`, `InvariantCulture` or `InvariantCultureIgnoreCase`.
+
+The static properties `StringComparer.Ordinal`, `OrdinalIgnoreCase`,
+`InvariantCulture` and `InvariantCultureIgnoreCase` are pure since 0.32. Each
+returns a cached comparer that reads no culture, so passing one to a `HashSet`
+or `Dictionary` constructor no longer reports `Calor0410`.
+`StringComparer.CurrentCulture` has no pure contract.
 
 ### Numeric and `bool` formatting and parsing
 

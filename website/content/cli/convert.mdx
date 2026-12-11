@@ -461,6 +461,20 @@ does not turn into a second, auto-implemented property. It is reported as
   whole as `interface-property-semantics`, and a record as `record`.
 - Iterators in ordinary methods can convert natively using `yield`.
 
+### Effect rows in converted code (0.32)
+
+Since 0.32 the converter writes an effect row for a callback parameter whose
+delegate type is declared in another file. Before, converted MediatR and
+Serilog code failed with `Calor0407` (a callback parameter with no row). With
+effect checking off (`--no-enforce-effects`), both migrated libraries now
+build. With the default checks on, they still fail on effect errors; that work
+continues in 0.33.
+
+A converted `[DllImport]` method gets a pure row (`!`). Since 0.32 callers of an
+`extern` method are charged its declared row, so converted code compiles as
+before, but the row is only as accurate as you make it. See
+[Effects](/docs/syntax-reference/effects/).
+
 ### What Changed in 0.17
 
 This section and the 0.16 section below record historical release results,
