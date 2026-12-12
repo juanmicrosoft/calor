@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 5,
+  "note": "#1943: BCL Length binding bounds in proof obligations (array/string holding, two false predicates, path-fact bound)"
+}
