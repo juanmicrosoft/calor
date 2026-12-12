@@ -4,31 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Changes
+### Fixed
 
-- **Exact effect entries for BCL members proven pure (#1731).** The built-in effect manifest
-  already called these members pure through a broad entry: the `System.String` wildcard
-  (`"*"`), a member name such as `ToString`, or a type default. That broad entry is a
-  documented assumption, because other members it covers can run culture, provider or
-  override code. Each overload below now also has an *exact entry*, keyed on its whole
-  parameter list. An exact entry wins over the broad one, so these overloads stay pure even
-  if an assumption is later withdrawn. Every other member keeps its assumed contract, so no
-  program is rejected and no diagnostic changes. The effects reference lists both sets.
-  - `System.String`: 13 overloads, for example `Trim()`, `IsNullOrWhiteSpace(string)`,
-    `Equals(string)`, `CompareOrdinal` and the `char` overloads of `Contains`, `IndexOf`,
-    `StartsWith` and `EndsWith`. Culture-sensitive members (`ToUpper`, `Compare`, the
-    `string` overloads of `StartsWith` and `IndexOf`) and members that can throw
-    (`Substring`, `Replace`) stay assumed.
-  - Numbers and `bool`: `Equals(T)`, `CompareTo(T)` and `GetHashCode()` on `int`, `long`,
-    `double` and `bool`, plus both `bool.ToString` overloads. `Parse`, `TryParse` and
-    numeric `ToString` stay assumed.
-  - `System.Linq.Enumerable`: `Empty<T>()` only. The other 60 operators stay assumed.
-  - `Object.Equals` and `GetHashCode`: no exact entry is possible, because every overload
-    calls the runtime type's override; both stay assumed. `GetType()` and
-    `ReferenceEquals(object, object)` get exact entries.
-  - `Nullable<T>`: the `HasValue` getter, `GetValueOrDefault()`, and `GetValueOrDefault(T)`
-    and the constructor for `int`, `long`, `double` and `bool`. `Value`, `ToString`,
-    `Equals` and `GetHashCode` stay assumed.
+- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
+  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
+  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
+  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
+  row does not allow) without anyone reading the member. Now the call resolves, but callers
+  are still charged the `unknown` effect until you replace the entry with real effects. The
+  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
+  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
+  it replaced the file with the template.
 
 ## [0.32.0] - 2026-12-11
 
