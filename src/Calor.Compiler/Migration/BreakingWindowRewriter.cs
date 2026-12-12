@@ -373,6 +373,7 @@ internal static class BreakingWindowRules
     [
         new NamespaceDefaultUnknownReportRule(),
         new CancellationSourceCancelReportRule(),
+        new ExceptionThrowHelpersReportRule(),
     ];
 
     public static IReadOnlyDictionary<string, IReadOnlyList<BatchRule>> Batches { get; } =
@@ -579,4 +580,31 @@ internal sealed class CancellationSourceCancelReportRule : BatchRule
                 && key.DeclaringType == "System.Threading.CancellationTokenSource"
                 && key.MemberName == "Cancel",
             callee => $"'{callee}' was pure in 0.32 although it runs registered callbacks");
+}
+
+/// <summary>
+/// The static <c>ThrowIf*</c> helpers of the BCL argument exceptions and
+/// <c>ObjectDisposedException.ThrowIf</c> throw, but they read pure in 0.32 through their
+/// types' pure default, so a call laundered the <c>throw</c> a <c>throw</c> statement is
+/// charged. They are now <c>throw</c> (point 6 of #1805).
+/// </summary>
+internal sealed class ExceptionThrowHelpersReportRule : BatchRule
+{
+    public override string Id => "exception-throw-helpers";
+    public override string Row => "The static `ThrowIf*` helpers of the BCL exception types read pure although they throw";
+    public override string Owner => "#1731; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    private static readonly HashSet<string> Types = new(StringComparer.Ordinal)
+    {
+        "System.ArgumentNullException", "System.ArgumentException",
+        "System.ArgumentOutOfRangeException", "System.ObjectDisposedException",
+    };
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id,
+            key => key.Kind == Effects.EffectMemberKind.Method
+                && Types.Contains(key.DeclaringType)
+                && key.MemberName.StartsWith("ThrowIf", StringComparison.Ordinal),
+            callee => $"'{callee}' was pure in 0.32 although it throws");
 }
