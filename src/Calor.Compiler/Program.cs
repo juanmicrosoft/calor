@@ -955,6 +955,7 @@ public class Program
                 diagnostic.Code == DiagnosticCode.QuantifierRuntimeLoweringUnsupported);
 
         // Type checking (optional)
+        IReadOnlyDictionary<Ast.AstNode, TypeChecking.CalorType>? matchTargetTypes = null;
         if (options.EnableTypeChecking && !options.UnsafeTranspileOnly)
         {
             phaseSw.Restart();
@@ -970,6 +971,7 @@ public class Program
                 ProjectionContractMode = options.ContractMode
             };
             typeChecker.Check(ast);
+            matchTargetTypes = typeChecker.MatchTargetTypes;
             phaseSw.Stop();
             telemetry?.TrackPhase("TypeChecker", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
 
@@ -990,7 +992,12 @@ public class Program
 
         // Pattern exhaustiveness checking
         phaseSw.Restart();
-        var patternChecker = new PatternChecker(diagnostics);
+        var patternChecker = new PatternChecker(diagnostics, matchTargetTypes: matchTargetTypes)
+        {
+            // "Warning in this edition": the outcome #1800 recorded for making this check
+            // effective (docs/design/0.32-breaking-window.md). It may not become an error.
+            NonExhaustiveSeverity = DiagnosticSeverity.Warning
+        };
         patternChecker.Check(ast);
         phaseSw.Stop();
         telemetry?.TrackPhase("PatternChecker", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);

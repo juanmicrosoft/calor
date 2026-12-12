@@ -420,6 +420,23 @@ NonExhaustiveMatch` reports non-exhaustiveness where the checker can establish
 it. Include a fallback unless the covered cases are known to be exhaustive;
 do not assume complete reasoning about arbitrary guarded patterns.
 
+What the checker can establish today:
+
+- The target is a `bool`. The type comes from the type checker, so a parameter,
+  local, field or any other `bool` expression is checked, in a match statement
+  and in a match expression, anywhere in the module. `bool?`, enums and every
+  other type have no verdict.
+- An unguarded `case _`, `case var x` or bare-identifier case makes the match
+  exhaustive. A guarded case covers nothing.
+- A match with an unguarded case the checker does not model (a type test, a
+  negation, a named constant) has no verdict.
+- In a default build the diagnostic is a warning. The check has no verdict
+  under `--no-type-check`.
+
+`Calor0501: UnreachablePattern` reports an unguarded case after a catch-all.
+`Calor0502: DuplicatePattern` reports an unguarded case that repeats an earlier
+literal, constant or enum member. Both are warnings.
+
 ### 8.2 Evaluation
 
 ```calor
@@ -556,7 +573,9 @@ framework contract.
 | Calor0300 | InvalidPrecondition | Malformed REQUIRES |
 | Calor0301 | InvalidPostcondition | Malformed ENSURES |
 | Calor0302 | ContractViolation | Runtime contract failure |
-| Calor0500 | NonExhaustiveMatch | Match not exhaustive |
+| Calor0500 | NonExhaustiveMatch | Warning: match over a `bool` is not exhaustive |
+| Calor0501 | UnreachablePattern | Warning: case after a catch-all |
+| Calor0502 | DuplicatePattern | Warning: case repeats an earlier one |
 | Calor0700 | SemanticsVersionMismatch | Warning: version mismatch |
 | Calor0701 | SemanticsVersionIncompatible | Error: incompatible version |
 
