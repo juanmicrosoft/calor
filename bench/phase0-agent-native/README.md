@@ -793,14 +793,19 @@ reference under the names it declares. No runner change is needed:
 | `sourceGlobs`, `excludeDirs` | files in the edit hash and the declared-done archive | `*.cs`, `*.calr` minus `obj/`, `bin/` |
 | `shim` | the tool on `PATH` that journals iterations, its `executable` (for `command`), and which subcommands count as journal `build`, `test`, `run` | `dotnet`: `build`, `test`, `run` |
 | `build` | the build command (also the null-agent build) and the text quoted to the agent | `dotnet build --nologo -v q`, "dotnet build" |
-| `grader` | `xunit-heldout` (the `tests/*.cs` project on `Src.dll`) or `command` with `command` and `count` | `xunit-heldout` |
+| `graders` (or one `grader`) | per test runner of the manifest (`tests.runner`): `xunit-heldout` (the `tests/*.cs` project on `Src.dll`, runner `dotnet-test`) or `command` with `command` and `count` | `dotnet-test`: `xunit-heldout`; `process-oracle`: `oracle/oracle.py` (#1830) |
 | `preflight` | `calor-canary`, `none`, or a `command` that must exit 0 before any run | `calor-canary` / `none` |
 | `writeBlock` | the generated-file write block of the agent hook; `standalone` installs it without another block | `.g.cs` (standalone only for `calor`) |
 | `agentBuildPatterns` | regexes that select and label the agent's own build calls in `agent-builds.jsonl` | `dotnet-test`, `dotnet-build`, `calor` |
 
-Commands may use `{task}` (the pair directory), `{arm}`, `{src}` (the workspace
-sources), `{work}` (a hidden scratch directory), `{out}` (the result file) and
-`{typeDir}`. A `command` grader writes
+The manifest's `tests.runner` (default `dotnet-test`) selects the grader, so one
+arm (label, project, shim, preflight, canary) can be graded by either suite; a
+runner the arm type does not declare exits 3. `result.json` records a runner other
+than `dotnet-test` as `heldoutRunner`. Commands may use `{task}` (the pair
+directory), `{arm}`, `{src}` (the workspace sources), `{work}` (a hidden scratch
+directory), `{out}` (the result file), `{typeDir}` and `{bench}` (this directory).
+A command grader runs after the harness's own fresh build, in the loop and at the
+end, with `CALOR_P0_SHIM_OFF=1`. A `command` grader writes
 `{"total", "passed", "failed", "failedCases": [ids]}`; `failedCases` becomes
 `heldoutFinal.failedTests`. Its `count` prints the held-out case count. The
 process-level oracle of #1830 plugs in here.

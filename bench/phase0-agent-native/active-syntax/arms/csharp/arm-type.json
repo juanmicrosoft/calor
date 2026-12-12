@@ -42,8 +42,35 @@
     ],
     "prompt": "dotnet build"
   },
-  "grader": {
-    "kind": "xunit-heldout"
+  "graders": {
+    "dotnet-test": {
+      "kind": "xunit-heldout"
+    },
+    "process-oracle": {
+      "kind": "command",
+      "command": [
+        "python3",
+        "{bench}/oracle/oracle.py",
+        "grade",
+        "--task",
+        "{task}",
+        "--arm",
+        "{arm}",
+        "--src",
+        "{src}",
+        "--work",
+        "{work}",
+        "--out",
+        "{out}"
+      ],
+      "count": [
+        "python3",
+        "{bench}/oracle/oracle.py",
+        "count",
+        "--task",
+        "{task}"
+      ]
+    }
   },
   "preflight": {
     "kind": "none"

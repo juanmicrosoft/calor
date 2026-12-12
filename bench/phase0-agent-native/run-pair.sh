@@ -362,7 +362,6 @@ ARM_CALOR=0
 [[ "$(arm_type .calorProduct)" != "true" ]] || ARM_CALOR=1
 ARM_PROJECT_KIND="$(arm_type .project.kind)"
 ARM_PROJECT_FILE="$(arm_type '.project.file // ""')"
-ARM_GRADER_KIND="$(arm_type .grader.kind)"
 ARM_PREFLIGHT_KIND="$(arm_type .preflight.kind)"
 ARM_BUILD_PROMPT="$(arm_type .build.prompt)"
 ARM_SHIM_TOOL="$(arm_type .shim.tool)"
@@ -387,7 +386,7 @@ render_command() {  # <jq path> <src> <work> <out>; prints one word per line
     while IFS= read -r word; do
         word="${word//"{task}"/$PAIR_DIR}"; word="${word//"{arm}"/$ARM}"
         word="${word//"{src}"/$1}"; word="${word//"{work}"/$2}"; word="${word//"{out}"/$3}"
-        word="${word//"{typeDir}"/$ARM_TYPE_DIR}"
+        word="${word//"{typeDir}"/$ARM_TYPE_DIR}"; word="${word//"{bench}"/$SCRIPT_DIR}"
         printf '%s\n' "$word"
     done < <(arm_type "$4[]")
 }
@@ -503,6 +502,13 @@ if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
         || { echo "Initialized workspace currently supports non-probe pairs only" >&2; exit 3; }
 fi
 PAIR_ID="$(jq -r .id "$PAIR_DIR/pair.json")"
+# The manifest's test runner selects the arm type's grader (#1827): dotnet-test is
+# the xunit held-out project, process-oracle the language-neutral oracle (#1830).
+HELDOUT_RUNNER="$(jq -r '.tests.runner // "dotnet-test"' "$PAIR_DIR/pair.json")"
+ARM_TYPE_JSON="$(jq -c --arg r "$HELDOUT_RUNNER" '.grader = .graders[$r]' <<<"$ARM_TYPE_JSON")"
+[[ "$(arm_type '.grader // empty')" ]] \
+    || { echo "INVALID: arm type $ARM declares no grader for tests.runner $HELDOUT_RUNNER" >&2; exit 3; }
+ARM_GRADER_KIND="$(arm_type .grader.kind)"
 SOURCE_FRAGMENT_GLOB="*.calr"
 SOURCE_ASSEMBLY_ENABLED=0
 if jq -e 'has("sourceAssembly")' "$PAIR_DIR/pair.json" >/dev/null; then
@@ -1279,6 +1285,11 @@ write_shim() {
         write_command_shim "$@"
         return
     fi
+    local grader_words=""
+    if [[ "$ARM_GRADER_KIND" == "command" ]]; then
+        grader_words="$(render_command "$ws/src" "$ws_out/heldout" "$ws_out/.ho_last.json" .grader.command \
+            | while IFS= read -r word; do printf '%q ' "$word"; done)"
+    fi
     local real_dotnet
     real_dotnet="$(command -v dotnet)"
     mkdir -p "$shim_dir"
@@ -1384,7 +1395,13 @@ case "\${1:-}" in
     build_log="$ws_out/build-logs/\$hash.txt"
     [[ ! -e "\$build_log" ]] || build_log="$ws_out/.repeat-build.txt"
     if CALOR_P0_SHIM_OFF=1 "$real_dotnet" build "$ws/src/Src.csproj" --nologo -v q > "\$build_log" 2>&1; then
-      if CALOR_P0_SHIM_OFF=1 run_dotnet test "$ws_out/heldout/HeldOut.csproj" --nologo -v q > "$ws_out/.ho_last.txt" 2>&1; then
+      if [[ "$ARM_GRADER_KIND" == "command" ]]; then
+        rm -f "$ws_out/.ho_last.json"
+        if CALOR_P0_SHIM_OFF=1 $grader_words > "$ws_out/.grader_last.log" 2>&1 \\
+           && jq -e '(.passed|type)=="number" and (.failed|type)=="number"' "$ws_out/.ho_last.json" >/dev/null 2>&1; then
+          ho_pass=\$(jq -r .passed "$ws_out/.ho_last.json"); ho_fail=\$(jq -r .failed "$ws_out/.ho_last.json")
+        fi
+      elif CALOR_P0_SHIM_OFF=1 run_dotnet test "$ws_out/heldout/HeldOut.csproj" --nologo -v q > "$ws_out/.ho_last.txt" 2>&1; then
         ho_fail=0
         ho_pass=\$(grep -oE 'Passed:[[:space:]]+[0-9]+' "$ws_out/.ho_last.txt" | grep -oE '[0-9]+' | head -1 || echo 0)
       else
@@ -2125,6 +2142,10 @@ extract_metrics() {
           tokens:{input:$tin, output:$tout}, tokenUsage:$token_usage,
           nullAgent:($null_agent==1)}' \
         > "$ws_out/result.json"
+    if [[ "$HELDOUT_RUNNER" != "dotnet-test" ]]; then
+        jq --arg runner "$HELDOUT_RUNNER" '. + {heldoutRunner:$runner}' "$ws_out/result.json" > "$ws_out/.runner-result.json"
+        mv "$ws_out/.runner-result.json" "$ws_out/result.json"
+    fi
     if [[ -n "$ARM_CANARY_FILE" ]]; then
         jq --argjson input "$ARM_CANARY_INPUT_JSON" '. + {armCanaryInput:$input}' \
             "$ws_out/result.json" > "$ws_out/.canary-result.json"
