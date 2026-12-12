@@ -20,7 +20,11 @@ public class AgentTaskReferenceTests
         var programs = ExtractAgentTaskPrograms(content);
         using var authored = JsonDocument.Parse(File.ReadAllText(
             Path.Combine(directory.FullName, TeachingSourcePath)));
-        var authoredSources = authored.RootElement.GetProperty("programs").EnumerateArray()
+        var authoredPrograms = authored.RootElement.GetProperty("programs").EnumerateArray().ToArray();
+        Assert.Equal(88, authoredPrograms.Length);
+        // #1823 decision 5c: programs marked notRendered stay in lookup only.
+        var authoredSources = authoredPrograms
+            .Where(program => !(program.TryGetProperty("notRendered", out var marked) && marked.GetBoolean()))
             .Select(program => program.GetProperty("calor").GetString()!.TrimEnd()).ToArray();
         Assert.Equal(87, authoredSources.Length);
         Assert.Equal(authoredSources, programs.Select(program => program.Source));

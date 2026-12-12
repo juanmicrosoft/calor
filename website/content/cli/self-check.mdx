@@ -11,8 +11,9 @@ calor self-check docs [--root <repository>] [--format text|json] [--fix]
 
 The check verifies documented keywords, diagnostic codes and bands,
 effect codes, fenced Calor programs, exemplar C# compilation, version-text
-rules, and generated instruction mirrors. It exits 1 on drift and emits
-`Calor1320`–`Calor1334` diagnostics.
+rules, generated instruction mirrors, and the teaching text's statements about
+which .NET members are pure, `unknown` or need effect codes (each is compiled as a
+probe). It exits 1 on drift and emits `Calor1320`–`Calor1335` diagnostics.
 
 It also checks this website. Every complete Calor program on these pages
 (a `calor` code block whose first line starts with `module`) is compiled the way

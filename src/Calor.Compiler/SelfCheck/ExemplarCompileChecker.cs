@@ -81,9 +81,19 @@ public static class ExemplarCompileChecker
                 if (!programs.ContainsKey(id!.GetValue<string>()))
                     throw new InvalidDataException($"Unknown teaching program '{id}'.");
         }
+        var primerIds = root["primer"]!["programs"]!.AsArray().Select(id => id!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        foreach (var (id, program) in programs)
+            if (IsNotRendered(program) && (id == starterId || primerIds.Contains(id)))
+                throw new InvalidDataException($"Teaching program '{id}' is marked notRendered but taught by the primer.");
+        // #1734: the rendered reference carries `description`; lookup and hover also get `details`.
+        string LookupDescription(JsonNode construct) => construct["details"]?.GetValue<string>() is { Length: > 0 } details
+            ? Text(construct, "description") + " " + details
+            : Text(construct, "description");
         var lookupConstructs = constructs.DeepClone().AsArray();
         foreach (var construct in lookupConstructs)
         {
+            construct!["description"] = LookupDescription(construct);
+            construct.AsObject().Remove("details");
             construct!["examples"] = new JsonArray(construct["programs"]!.AsArray()
                 .Select(id => (JsonNode)new JsonObject
                 {
@@ -100,7 +110,7 @@ public static class ExemplarCompileChecker
             var construct = byId[target.GetValue<string>()];
             tag["name"] ??= Text(construct, "csharpConstruct");
             tag["syntax"] = Text(construct, "calorSyntax");
-            tag["description"] = Text(construct, "description");
+            tag["description"] = LookupDescription(construct);
             tag["csharpEquivalent"] = Text(construct, "csharpEquivalent");
             tag.AsObject().Remove("construct");
         }
@@ -108,19 +118,22 @@ public static class ExemplarCompileChecker
         const string banner = "<!-- Generated from src/Calor.Compiler/Resources/Teaching/reference.json by calor self-check docs --fix. Do not edit. -->\n\n";
         var reference = new StringBuilder(banner);
         reference.Append(Text(root, "introduction")).Append('\n').Append(Text(root, "overview")).Append('\n');
-        foreach (var construct in byId.Values)
+        // #1734: the rendered reference is the summary surface. C# equivalents and `details`
+        // stay in calor_help action=syntax and hover; #1823 decision 5c leaves notRendered
+        // constructs and programs out of the rendering.
+        foreach (var construct in byId.Values.Where(c => !IsNotRendered(c)))
         {
             reference.Append("## ").Append(Text(construct, "csharpConstruct")).Append("\n\n")
                 .Append(Text(construct, "description")).Append("\n\n")
-                .Append("Syntax: `").Append(Text(construct, "calorSyntax")).Append("`\n\n");
-            if (Text(construct, "csharpEquivalent").Length > 0)
-                reference.Append("C# equivalents (fragments):\n\n```csharp\n")
-                    .Append(Text(construct, "csharpEquivalent")).Append("\n```\n\n");
-            foreach (var id in construct["programs"]!.AsArray())
-                reference.Append("Complete example: [").Append(Text(programs[id!.GetValue<string>()], "title"))
-                    .Append("](#example-").Append(id.GetValue<string>()).Append(").\n\n");
+                .Append("Syntax: `").Append(Text(construct, "calorSyntax")).Append('`');
+            var examples = construct["programs"]!.AsArray().Select(id => id!.GetValue<string>())
+                .Where(id => !IsNotRendered(programs[id])).ToArray();
+            if (examples.Length > 0)
+                reference.Append(" Examples: ").Append(string.Join(", ", examples)).Append('.');
+            reference.Append("\n\n");
         }
-        foreach (var (id, program) in programs)
+        var renderedProgramSources = programs.Where(pair => !IsNotRendered(pair.Value)).ToArray();
+        foreach (var (id, program) in renderedProgramSources)
         {
             reference.Append("## Example ").Append(id).Append("\n\n")
                 .Append(Text(program, "title")).Append("\n\n```calor\n")
@@ -129,9 +142,9 @@ public static class ExemplarCompileChecker
 
         var referenceText = reference.ToString().TrimEnd() + "\n";
         var renderedPrograms = ExtractAgentTaskPrograms(referenceText);
-        if (renderedPrograms.Count != programs.Count || !renderedPrograms.Zip(programs.Values)
+        if (renderedPrograms.Count != renderedProgramSources.Length || !renderedPrograms.Zip(renderedProgramSources.Select(pair => pair.Value))
                 .All(pair => !pair.First.Wrapped && pair.First.Source == Text(pair.Second, "calor").TrimEnd()))
-            throw new InvalidDataException("Generated reference must preserve every authored teaching program without splitting or wrapping it.");
+            throw new InvalidDataException("Generated reference must preserve every teaching program not marked notRendered, without splitting or wrapping it.");
         var primerSource = root["primer"]!;
         var primer = new StringBuilder(banner).Append(Text(primerSource, "introduction"))
             .Append("## Complete programs (the compiler's tests prove every one compiles)\n\n");
@@ -161,11 +174,44 @@ public static class ExemplarCompileChecker
         // The templates are copied into every user project and re-read on every agent turn,
         // so they omit the repository-path banner (#1603 token budget, TokenBudgetTests);
         // the BEGIN marker already says not to edit, and self-check docs still detects drift.
-        foreach (var template in new[] { "CLAUDE", "AGENTS", "GEMINI", "copilot-instructions" })
-            outputs[$"src/Calor.Compiler/Resources/Templates/{template}.md.template"] =
-                "<!-- BEGIN CalorC SECTION - DO NOT EDIT -->\n<!-- calor-template-version: 1 -->\n"
-                + "## Calor-First Project\n\n" + instructions
-                + "\n*Generated by calor v{{VERSION}}*\n<!-- END CalorC SECTION -->\n";
+        static string AgentTemplate(string text) =>
+            "<!-- BEGIN CalorC SECTION - DO NOT EDIT -->\n<!-- calor-template-version: 1 -->\n"
+            + "## Calor-First Project\n\n" + text
+            + "\n*Generated by calor v{{VERSION}}*\n<!-- END CalorC SECTION -->\n";
+        // #1650: `agents` holds only what differs per agent; the shared rules stay in agentInstructions.
+        if (root["agents"] is not JsonObject agents)
+        {
+            foreach (var template in new[] { "CLAUDE", "AGENTS", "GEMINI", "copilot-instructions" })
+                outputs[$"src/Calor.Compiler/Resources/Templates/{template}.md.template"] = AgentTemplate(instructions);
+        }
+        else
+        {
+            if (!agents.Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal)
+                    .SetEquals(Init.AiInitializerFactory.SupportedAgents))
+                throw new InvalidDataException("Teaching agents must list exactly the agents calor init supports: "
+                    + string.Join(", ", Init.AiInitializerFactory.SupportedAgents) + ".");
+            var manifest = new JsonObject();
+            foreach (var (agent, entry) in agents)
+            {
+                var file = Text(entry!, "instructionFile");
+                var primerDefault = Text(entry!, "defaultPrimer");
+                if (primerDefault is not ("inline" or "pointer"))
+                    throw new InvalidDataException($"Teaching agent '{agent}' defaultPrimer must be 'inline' or 'pointer'.");
+                var writeHook = entry!["writeHook"]?.GetValue<bool>()
+                    ?? throw new InvalidDataException($"Teaching agent '{agent}' must state writeHook.");
+                var text = instructions.TrimEnd('\n') + "\n\n" + Text(entry!, "closing").TrimEnd('\n') + "\n";
+                if (!writeHook && ClaimsHook(text))
+                    throw new InvalidDataException($"Teaching agent '{agent}' installs no write hook, but its text claims one.");
+                outputs[$"src/Calor.Compiler/Resources/Templates/{Path.GetFileName(file)}.template"] = AgentTemplate(text);
+                manifest[agent] = new JsonObject
+                {
+                    ["instructionFile"] = file,
+                    ["defaultPrimer"] = primerDefault,
+                    ["writeHook"] = writeHook
+                };
+            }
+            outputs["src/Calor.Compiler/Resources/Teaching/Generated/agents.json"] = Json(manifest);
+        }
         foreach (var (name, value) in root["catalogs"]!.AsObject())
             outputs["src/Calor.Compiler/Resources/Teaching/Generated/" + name] =
                 name.EndsWith(".json", StringComparison.Ordinal) ? Json(value!) : value!.GetValue<string>();
@@ -198,6 +244,11 @@ public static class ExemplarCompileChecker
         outputs["website/content/syntax-reference/current-language.mdx"] = mdx.ToString().TrimEnd() + "\n";
         return outputs;
     }
+
+    /// <summary>#1823 decision 5c: a construct or program marked <c>notRendered</c> (a form only
+    /// the converter emits, or one over the reference budget) is kept for lookup and hover but
+    /// left out of the rendered reference.</summary>
+    internal static bool IsNotRendered(JsonNode node) => node["notRendered"]?.GetValue<bool>() == true;
 
     // A binding whose initializer is a call to an array-returning BCL API, e.g.
     // "let string[]:lines = File.ReadAllLines(path)". Captures the declared
@@ -400,6 +451,11 @@ public static class ExemplarCompileChecker
     private static readonly Regex ModuleStart = new(@"^(?:module(?:\s|$)|§M(?:\s|\{|$))");
     private static readonly Regex ReferenceDeclaration = new(
         @"^(?:module|func|class|record|interface|delegate)\s");
+
+    /// <summary>True when agent text mentions a hook other than to say there is no write hook.</summary>
+    internal static bool ClaimsHook(string text) =>
+        Regex.Replace(text, @"\bno write hook\b", "", RegexOptions.IgnoreCase)
+            .Contains("hook", StringComparison.OrdinalIgnoreCase);
 
     internal static bool StartsWithModule(IEnumerable<string> lines)
     {

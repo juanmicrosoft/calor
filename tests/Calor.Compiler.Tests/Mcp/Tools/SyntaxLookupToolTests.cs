@@ -18,6 +18,10 @@ public class SyntaxLookupToolTests
         return JsonDocument.Parse(result.Content[0].Text!).RootElement.Clone();
     }
 
+    /// <summary>Test sources that call a library module in another file. #1825's
+    /// ValidationLoopTests compiles and runs each beside that module.</summary>
+    private static readonly HashSet<string> CompiledWithCompanionModule = new(StringComparer.Ordinal) { "complete_unit_test" };
+
     [Fact]
     public async Task EveryTopic_ReturnsAtMostTwoByteIdenticalCanonicalPrograms_ThatActuallyCompile()
     {
@@ -47,7 +51,7 @@ public class SyntaxLookupToolTests
                 Assert.Equal(programs[id], source);
                 Assert.StartsWith("module ", source);
                 Assert.NotEqual(result.GetProperty("calorSyntax").GetString(), source);
-                if (compiledPrograms.Add(id))
+                if (compiledPrograms.Add(id) && !CompiledWithCompanionModule.Contains(id))
                 {
                     var compilation = Program.Compile(source, $"{id}.calr");
                     Assert.False(compilation.HasErrors, $"{topic}/{id}: {string.Join(Environment.NewLine, compilation.Diagnostics)}");
@@ -963,6 +967,56 @@ public class SyntaxLookupToolTests
 
         // All common keywords should find a match
         Assert.Empty(notFoundKeywords);
+    }
+
+    /// <summary>#1734: the rendered reference carries each construct's summary; the rules it
+    /// leaves out (<c>details</c>) still answer through lookup and hover.</summary>
+    [Fact]
+    public async Task LookupDescription_StatesTheRulesTheRenderedReferenceLeavesOut()
+    {
+        using var canonical = JsonDocument.Parse(File.ReadAllText(Path.Combine(CliTestHarness.FindRepoRoot(),
+            "src", "Calor.Compiler", "Resources", "Teaching", "reference.json")));
+        var reference = Calor.Compiler.Init.EmbeddedResourceHelper.ReadResource("Calor.Compiler.Resources.current-language-reference.md");
+        var withDetails = 0;
+        foreach (var construct in canonical.RootElement.GetProperty("constructs").EnumerateArray())
+        {
+            var description = construct.GetProperty("description").GetString()!;
+            var details = construct.TryGetProperty("details", out var value) ? value.GetString()! : "";
+            var result = await LookupAsync(construct.GetProperty("csharpConstruct").GetString()!);
+            Assert.Equal(details.Length == 0 ? description : description + " " + details,
+                result.GetProperty("description").GetString());
+            if (construct.TryGetProperty("notRendered", out var notRendered) && notRendered.GetBoolean())
+                continue;
+            Assert.Contains(description, reference);
+            if (details.Length == 0)
+                continue;
+            withDetails++;
+            Assert.DoesNotContain(details, reference);
+        }
+        Assert.True(withDetails > 40, "Most constructs keep their extended rules for lookup only.");
+    }
+
+    /// <summary>#1734: conversion limits moved out of construct descriptions are answered by
+    /// <c>calor_help action=features</c> from the FeatureSupport registry.</summary>
+    [Theory]
+    [InlineData("namespace-topology", "whole file is preserved as C#")]
+    [InlineData("namespace-topology", "ConvertProject or calor migrate --split-namespaces")]
+    [InlineData("record", "Record structs, partial or nested declarations")]
+    [InlineData("event-subscription", "the statement is preserved as C# interop")]
+    [InlineData("operator-overload", "explicit effect row, synthesized from the emitted native body")]
+    [InlineData("preprocessor-directive", "preserves all #if/#elif/#else branches")]
+    [InlineData("complex-is-pattern", "property and positional patterns preserve C#")]
+    [InlineData("pragma", "explicit source-ordered directive node")]
+    public async Task ConversionLimitMovedOutOfTheReference_IsAnsweredByFeatures(string feature, string limit)
+    {
+        var result = await _tool.ExecuteAsync(JsonSerializer.SerializeToElement(new { action = "features", feature }));
+        Assert.False(result.IsError, result.Content[0].Text);
+        using var json = JsonDocument.Parse(result.Content[0].Text!);
+        var text = json.RootElement.GetProperty("description").GetString() + " "
+            + (json.RootElement.TryGetProperty("workaround", out var workaround) ? workaround.GetString() : "");
+        Assert.Contains(limit, text);
+        var reference = Calor.Compiler.Init.EmbeddedResourceHelper.ReadResource("Calor.Compiler.Resources.current-language-reference.md");
+        Assert.DoesNotContain(limit, reference);
     }
 
     #endregion

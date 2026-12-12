@@ -94,6 +94,10 @@ public sealed class DocDriftInputs
     public DocFile? ExemplarDoc { get; init; }
     public DocFile? AgentTaskReferenceDoc { get; init; }
 
+    /// <summary>#1798: effect claims about .NET members in the teaching text, compile-checked by
+    /// <see cref="EffectClaimChecker"/>.</summary>
+    public EffectClaimInputs? EffectClaims { get; init; }
+
     /// <summary>
     /// Website pages (<c>website/content/**/*.mdx</c>, historical records excluded) whose
     /// examples, negative-example annotations and quoted output are checked by
@@ -210,6 +214,9 @@ public static class DocDriftChecker
         {
             diagnostics.AddRange(ExemplarCompileChecker.CheckAgentTaskReference(agentReference));
         }
+
+        if (inputs.EffectClaims is { } effectClaims)
+            diagnostics.AddRange(EffectClaimChecker.Check(effectClaims));
 
         diagnostics.AddRange(WebsiteExampleChecker.Check(inputs.WebsiteDocs));
         if (inputs.LandingSnippets != null || inputs.LandingComponents.Count > 0)
@@ -340,6 +347,7 @@ public static class DocDriftChecker
             MirrorDocs = mirrorDocs,
             ExemplarDoc = exemplarDoc,
             AgentTaskReferenceDoc = agentReferenceDoc,
+            EffectClaims = LoadEffectClaims(root, loadErrors, required: true),
         };
     }
 
@@ -417,8 +425,21 @@ public static class DocDriftChecker
             MirrorDocs = mirrors,
             KeywordDocs = reference == null ? [] : [reference],
             AgentTaskReferenceDoc = reference,
-            ExemplarDoc = primer
+            ExemplarDoc = primer,
+            EffectClaims = LoadEffectClaims(root, diagnostics, required: false)
         };
+    }
+
+    // The repository check requires the claim list; the teaching-only check also runs on
+    // scratch roots that hold only reference.json, so there it checks claims when present.
+    private static EffectClaimInputs? LoadEffectClaims(string root, List<Diagnostic> diagnostics, bool required)
+    {
+        if (!required && !File.Exists(Path.Combine(root, EffectClaimChecker.ClaimsPath)))
+            return null;
+        var claims = LoadDoc(root, EffectClaimChecker.ClaimsPath, diagnostics);
+        var reference = LoadDoc(root, ExemplarCompileChecker.TeachingSourcePath, diagnostics);
+        var page = LoadDoc(root, EffectClaimChecker.EffectsPagePath, diagnostics);
+        return claims == null || reference == null ? null : new EffectClaimInputs(claims, reference, page);
     }
 
     private static IReadOnlyList<MirrorDoc> LoadTeachingMirrors(string root, List<Diagnostic> diagnostics)
@@ -1917,4 +1938,289 @@ public static class WebsiteExampleChecker
 
     private static Diagnostic Finding(string code, string message, string path, int line) =>
         new(code, DiagnosticSeverity.Error, message, path, line, 1);
+}
+
+/// <summary>#1798: the effect-claim list, the teaching source it backs and the effects reference page.</summary>
+public sealed record EffectClaimInputs(DocFile Claims, DocFile Reference, DocFile? EffectsPage);
+
+/// <summary>
+/// Compile-checks the statements agent-facing text makes about whether a .NET member is pure,
+/// <c>unknown</c> or needs an effect code (#1798). Claims live in
+/// <see cref="ClaimsPath"/>, which no generated output renders. Every prose sentence of the
+/// teaching source that mentions <c>pure</c>, <c>unknown</c> or an effect contract, and every
+/// <c>[needs ...]</c> annotation of the primer, is backed by a claim or listed as an exemption
+/// with a reason. Claims on the hand-written effects page quote their sentence, which must still
+/// be on the page. Findings use <see cref="DiagnosticCode.DocDriftEffectClaim"/>.
+/// </summary>
+public static class EffectClaimChecker
+{
+    public const string ClaimsPath = "src/Calor.Compiler/Resources/Teaching/effect-claims.json";
+    public const string EffectsPagePath = "website/content/syntax-reference/effects.mdx";
+
+    private static readonly Regex Mentions = new(@"\bpure\b|\bunknown\b|effect contract", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex NeedsAnnotation = new(@"\[needs (?<codes>[^\]]+)\]", RegexOptions.Compiled);
+    private static readonly Regex UndeclaredEffect = new(@"uses effect '(?<code>[^']+)' but does not declare it", RegexOptions.Compiled);
+    private static readonly Regex SentenceBreak = new(@"(?<=[.?])\s+", RegexOptions.Compiled);
+    private static readonly Regex Whitespace = new(@"\s+", RegexOptions.Compiled);
+
+    // Every string field of reference.json is classified; a field matching none is a finding.
+    private static readonly Regex[] Prose =
+    [
+        new(@"^(introduction|overview|agentInstructions|serverInstructions|primer\.introduction|primer\.mistakes)$"),
+        new(@"^constructs\[[^\]]+\]\.(description|details|calorSyntax)$"),
+        new(@"^programs\[[^\]]+\]\.(title|cannotRun)$"),
+        new(@"^agents\[[^\]]+\]\.closing$"),
+        new(@"^tags\[[^\]]+\]\.(description|examples\[\d+\]\.description)$"),
+        new(@"^catalogs\[[^\]]+\.md\]$"),
+        new(@"^catalogs\[effects\.json\]\.effects\[\d+\]\.description$"),
+        new(@"^catalogs\[workflows\.json\]\.tasks\[[^\]]+\]\.(description|steps\[\d+\]\.(why|action|condition))$"),
+    ];
+
+    private static readonly Regex[] Programs =
+    [
+        new(@"^programs\[[^\]]+\]\.calor$"),
+        new(@"^tags\[[^\]]+\]\.examples\[\d+\]\.calor$"),
+    ];
+
+    private static readonly Regex[] Data =
+    [
+        new(@"^(version|starterProgram|primer\.programs\[\d+\])$"),
+        new(@"^constructs\[[^\]]+\]\.(id|csharpConstruct|csharpEquivalent|keywords\[\d+\]|programs\[\d+\])$"),
+        new(@"^programs\[[^\]]+\]\.(id|expectations\[\d+\]\.(call|setup|stdin|stdout|throws|returns(\[\d+\])?))$"),
+        new(@"^agents\[[^\]]+\]\.(instructionFile|defaultPrimer)$"),
+        new(@"^tags\[[^\]]+\]\.(name|syntax|close|construct|csharpEquivalent|examples\[\d+\]\.name)$"),
+        new(@"^catalogs\[effects\.json\]\.(format|effects\[\d+\]\.(code|kind|examples\[\d+\])|subtyping\[\d+\]\.(broad|encompasses\[\d+\]))$"),
+        new(@"^catalogs\[workflows\.json\]\.tasks\[[^\]]+\]\.steps\[\d+\]\.tool$"),
+        new(@"^catalogs\[[^\]]+\.json\]\..*$"),
+    ];
+
+    public sealed record Claim(string Source, string Sentence, string Member, bool Strict, string Expect, string Probe);
+    public sealed record Exemption(string Source, string Sentence, string Reason);
+
+    public static List<Diagnostic> Check(EffectClaimInputs inputs)
+    {
+        var findings = new List<Diagnostic>();
+        void Finding(string message) => findings.Add(new Diagnostic(DiagnosticCode.DocDriftEffectClaim,
+            DiagnosticSeverity.Error, message, inputs.Claims.Path, 1, 1));
+
+        List<Claim> claims;
+        List<Exemption> exemptions;
+        Dictionary<string, string> fields;
+        try
+        {
+            using var document = JsonDocument.Parse(inputs.Claims.Content);
+            claims = document.RootElement.GetProperty("claims").EnumerateArray().Select(claim => new Claim(
+                claim.GetProperty("source").GetString()!, claim.GetProperty("sentence").GetString()!,
+                claim.GetProperty("member").GetString()!, claim.TryGetProperty("strict", out var strict) && strict.GetBoolean(),
+                claim.GetProperty("expect").GetString()!, claim.GetProperty("probe").GetString()!)).ToList();
+            exemptions = document.RootElement.GetProperty("exemptions").EnumerateArray().Select(exemption => new Exemption(
+                exemption.GetProperty("source").GetString()!, exemption.GetProperty("sentence").GetString()!,
+                exemption.GetProperty("reason").GetString()!)).ToList();
+            fields = StringFields(inputs.Reference.Content);
+        }
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            Finding($"Cannot read the effect claims: {exception.Message}");
+            return findings;
+        }
+
+        // Classification and the units a claim or exemption may name.
+        var units = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var required = new List<(string Source, string Unit, bool Annotation)>();
+        foreach (var (path, text) in fields)
+        {
+            if (!Prose.Any(pattern => pattern.IsMatch(path)))
+            {
+                if (Programs.Any(pattern => pattern.IsMatch(path)) || Data.Any(pattern => pattern.IsMatch(path)))
+                    continue;
+                Finding($"reference.json field '{path}' is not classified as prose, program or data; " +
+                    $"classify it in {nameof(EffectClaimChecker)}.");
+                continue;
+            }
+            var fieldUnits = Units(text);
+            units[path] = fieldUnits.ToHashSet(StringComparer.Ordinal);
+            foreach (var unit in fieldUnits)
+            {
+                var annotation = NeedsAnnotation.IsMatch(unit);
+                if (annotation || Mentions.IsMatch(unit))
+                    required.Add((path, unit, annotation));
+            }
+        }
+
+        var page = inputs.EffectsPage is { } effectsPage ? Normalize(StripMdxComments(effectsPage.Content)) : null;
+        foreach (var claim in claims)
+        {
+            if (claim.Source == EffectsPagePath)
+            {
+                if (page == null || !page.Contains(claim.Sentence, StringComparison.Ordinal))
+                    Finding($"Effect claim for {claim.Member} quotes a sentence no longer on {EffectsPagePath}; " +
+                        $"re-read the page and update the claim: \"{claim.Sentence}\"");
+            }
+            else if (!units.TryGetValue(claim.Source, out var sourceUnits) || !sourceUnits.Contains(claim.Sentence))
+            {
+                Finding($"Effect claim for {claim.Member} names a sentence that is not in {claim.Source}: \"{claim.Sentence}\"");
+            }
+            if (NeedsAnnotation.Match(claim.Sentence) is { Success: true } needs
+                && claim.Expect != "needs " + needs.Groups["codes"].Value.Trim())
+                Finding($"Effect claim for {claim.Member} expects '{claim.Expect}', but its sentence annotates [needs {needs.Groups["codes"].Value}].");
+            if (Outcome(claim) is { } failure)
+                Finding($"Effect claim does not hold: {claim.Source}: \"{claim.Sentence}\" — {claim.Member} expected " +
+                    $"'{claim.Expect}'{(claim.Strict ? " under strict checking" : "")}, but {failure}");
+        }
+
+        foreach (var exemption in exemptions)
+        {
+            if (string.IsNullOrWhiteSpace(exemption.Reason))
+                Finding($"Effect-claim exemption has no reason: \"{exemption.Sentence}\"");
+            var present = exemption.Source == EffectsPagePath
+                ? page != null && page.Contains(exemption.Sentence, StringComparison.Ordinal)
+                : units.TryGetValue(exemption.Source, out var sourceUnits) && sourceUnits.Contains(exemption.Sentence);
+            if (!present)
+                Finding($"Effect-claim exemption names a sentence that is not in {exemption.Source}: \"{exemption.Sentence}\"");
+        }
+
+        foreach (var (source, unit, annotation) in required)
+        {
+            var claimed = claims.Any(claim => claim.Source == source && claim.Sentence == unit);
+            var exempt = !annotation && exemptions.Any(exemption => exemption.Source == source && exemption.Sentence == unit);
+            if (!claimed && !exempt)
+                Finding(annotation
+                    ? $"{source}: the [needs ...] annotation has no effect claim: \"{unit}\""
+                    : $"{source}: the sentence mentions pure, unknown or an effect contract but has no effect claim " +
+                      $"or exemption: \"{unit}\"");
+        }
+        return findings;
+    }
+
+    /// <summary>Null when the probe behaves as the claim expects; otherwise what it did instead.</summary>
+    public static string? Outcome(Claim claim)
+    {
+        var lines = claim.Probe.Split('\n');
+        var rows = lines.Select((line, index) => (line, index)).Where(pair => pair.line.Trim() == "!").ToList();
+        if (!claim.Probe.StartsWith("module ", StringComparison.Ordinal) || rows.Count != 1)
+            return "its probe is not a complete module with exactly one empty ! row";
+        var options = new CompilationOptions { StrictEffects = claim.Strict };
+        var result = Compile(claim.Probe, options);
+        var errors = result.Where(d => d.IsError).ToList();
+        var undeclared = result.Where(d => d.Code == DiagnosticCode.ForbiddenEffect)
+            .Select(d => UndeclaredEffect.Match(d.Message)).Where(m => m.Success)
+            .Select(m => m.Groups["code"].Value).ToHashSet(StringComparer.Ordinal);
+        string Describe(IEnumerable<Diagnostic> diagnostics) =>
+            string.Join("; ", diagnostics.Select(d => $"{d.Code} {d.Message.Split('\n')[0]}").Take(3));
+
+        if (claim.Expect == "pure")
+        {
+            var unsound = result.Where(d => d.Code is "Calor0411" or "Calor0419" or "Calor0425").ToList();
+            return errors.Count == 0 && unsound.Count == 0 ? null
+                : $"the probe reported {Describe(errors.Concat(unsound))}";
+        }
+
+        string[] codes;
+        if (claim.Expect == "unknown")
+            codes = ["unknown"];
+        else if (claim.Expect.StartsWith("needs ", StringComparison.Ordinal))
+            codes = claim.Expect["needs ".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        else
+            return "the expected outcome is not pure, unknown or needs <codes>";
+        if (!undeclared.SetEquals(codes))
+            return undeclared.Count == 0
+                ? $"the probe reported no {DiagnosticCode.ForbiddenEffect}{(errors.Count > 0 ? ": " + Describe(errors) : "")}"
+                : $"{DiagnosticCode.ForbiddenEffect} named {string.Join(", ", undeclared.Order(StringComparer.Ordinal))}";
+        var row = rows[0];
+        lines[row.index] = row.line.Replace("!", "! " + string.Join(",", codes), StringComparison.Ordinal);
+        var declared = Compile(string.Join('\n', lines), options);
+        var remaining = declared.Where(d => d.IsError).ToList();
+        return remaining.Count == 0 ? null : $"once its row declares them it still reports {Describe(remaining)}";
+    }
+
+    private static List<Diagnostic> Compile(string source, CompilationOptions options)
+    {
+        try
+        {
+            return Program.Compile(source, "effect-claim-probe.calr", options).Diagnostics.ToList();
+        }
+        catch (Exception exception)
+        {
+            return [new Diagnostic(DiagnosticCode.DocDriftEffectClaim, DiagnosticSeverity.Error,
+                $"the compiler crashed: {exception.Message}", "effect-claim-probe.calr", 1, 1)];
+        }
+    }
+
+    /// <summary>The checkable units of a prose field: each nonblank line inside a code fence,
+    /// each heading and list line, and each sentence of the remaining paragraphs, with runs of
+    /// whitespace collapsed.</summary>
+    public static List<string> Units(string text)
+    {
+        var units = new List<string>();
+        var paragraph = new List<string>();
+        void Flush()
+        {
+            if (paragraph.Count > 0)
+                units.AddRange(SentenceBreak.Split(Normalize(string.Join(' ', paragraph))).Where(s => s.Length > 0));
+            paragraph.Clear();
+        }
+        var fence = false;
+        foreach (var raw in text.Replace("\r\n", "\n").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("```", StringComparison.Ordinal))
+            {
+                Flush();
+                fence = !fence;
+                continue;
+            }
+            if (fence || line.StartsWith('#'))
+            {
+                Flush();
+                if (line.Length > 0)
+                    units.Add(Normalize(line));
+                continue;
+            }
+            if (line.Length == 0 || line.StartsWith("- ", StringComparison.Ordinal))
+                Flush();
+            if (line.Length > 0)
+                paragraph.Add(line);
+        }
+        Flush();
+        return units;
+    }
+
+    /// <summary>Every string field of the teaching source by path: array elements carrying an
+    /// <c>id</c> are named by it, map entries (tags, agents, catalogs, tasks) by their key.</summary>
+    public static Dictionary<string, string> StringFields(string referenceJson)
+    {
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        using var document = JsonDocument.Parse(referenceJson);
+        void Walk(JsonElement node, string path)
+        {
+            switch (node.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    var keyed = path is "tags" or "agents" or "catalogs" || path.EndsWith(".tasks", StringComparison.Ordinal);
+                    foreach (var property in node.EnumerateObject())
+                        Walk(property.Value, keyed ? $"{path}[{property.Name}]"
+                            : path.Length == 0 ? property.Name : $"{path}.{property.Name}");
+                    break;
+                case JsonValueKind.Array:
+                    var index = 0;
+                    foreach (var item in node.EnumerateArray())
+                    {
+                        var name = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out var id)
+                            && id.ValueKind == JsonValueKind.String ? id.GetString() : index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        Walk(item, $"{path}[{name}]");
+                        index++;
+                    }
+                    break;
+                case JsonValueKind.String:
+                    fields[path] = node.GetString()!;
+                    break;
+            }
+        }
+        Walk(document.RootElement, "");
+        return fields;
+    }
+
+    private static string Normalize(string text) => Whitespace.Replace(text, " ").Trim();
+
+    private static string StripMdxComments(string text) => Regex.Replace(text, @"\{/\*.*?\*/\}", " ", RegexOptions.Singleline);
 }

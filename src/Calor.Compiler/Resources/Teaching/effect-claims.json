@@ -1,0 +1,485 @@
+{
+  "description": "#1798: compile-checked statements about the effects of .NET members in the teaching text (reference.json) and the effects reference (effects.mdx). Checked by calor self-check docs (Calor1335); never rendered. expect: pure, unknown or needs <codes>; strict: compile with StrictEffects.",
+  "claims": [
+    {
+      "source": "constructs[linq_query].description",
+      "sentence": "Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> compile in an empty row, including under strict checking.",
+      "member": "System.Linq.Enumerable.Where",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (int[]:items) → System.Collections.Generic.IEnumerable<int>\n    !\n    return System.Linq.Enumerable.Where(items, (int:x) ! => x > 0)"
+    },
+    {
+      "source": "constructs[linq_query].description",
+      "sentence": "Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> compile in an empty row, including under strict checking.",
+      "member": "System.Linq.Enumerable.ToArray",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (System.Collections.Generic.IEnumerable<int>:items) → int[]\n    !\n    return System.Linq.Enumerable.ToArray(items)"
+    },
+    {
+      "source": "constructs[linq_query].description",
+      "sentence": "Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> compile in an empty row, including under strict checking.",
+      "member": "System.Linq.Enumerable.Where",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (int[]:items) → System.Collections.Generic.IEnumerable<int>\n    !\n    return System.Linq.Enumerable.Where(items, (int:x) ! => x > 0)"
+    },
+    {
+      "source": "constructs[linq_query].description",
+      "sentence": "Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> compile in an empty row, including under strict checking.",
+      "member": "System.Linq.Enumerable.ToArray",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (System.Collections.Generic.IEnumerable<int>:items) → int[]\n    !\n    return System.Linq.Enumerable.ToArray(items)"
+    },
+    {
+      "source": "constructs[string_interpolation].description",
+      "sentence": "int, long and double holes such as ${i}, ${l:D3}, ${d:F2} compile in an empty row.",
+      "member": "int, long and double ToString through interpolation holes",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (int:i, long:l, double:d) → string\n    !\n    return \"${i} ${l:D3} ${d:F2}\""
+    },
+    {
+      "source": "constructs[string_interpolation].details",
+      "sentence": "In the current BCL manifest, int, long and double ToString have pure rows, under default and strict checking.",
+      "member": "int, long and double ToString",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (int:i, long:l, double:d) → string\n    !\n    return \"${i} ${l:D3} ${d:F2}\""
+    },
+    {
+      "source": "constructs[string_interpolation].details",
+      "sentence": "In the current BCL manifest, int, long and double ToString have pure rows, under default and strict checking.",
+      "member": "int, long and double ToString",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (int:i, long:l, double:d) → string\n    !\n    return \"${i} ${l:D3} ${d:F2}\""
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.Concat(string, string)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:a, string:b) → string\n    !\n    return string.Concat(a, b)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Concat(string, string)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:a, string:b) → string\n    !\n    return string.Concat(a, b)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Concat(string, string)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:a, string:b) → string\n    !\n    return string.Concat(a, b)"
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.Contains(string)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → bool\n    !\n    return text.Contains(value)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Contains(string)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → bool\n    !\n    return text.Contains(value)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Contains(string)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → bool\n    !\n    return text.Contains(value)"
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.Substring(int)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, int:n) → string\n    !\n    return text.Substring(n)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Substring(int)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, int:n) → string\n    !\n    return text.Substring(n)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Substring(int)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, int:n) → string\n    !\n    return text.Substring(n)"
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.Trim()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.Trim()"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Trim()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.Trim()"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.Trim()",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.Trim()"
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.TrimStart()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.TrimStart()"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.TrimStart()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.TrimStart()"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.TrimStart()",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.TrimStart()"
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.TrimEnd()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.TrimEnd()"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.TrimEnd()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.TrimEnd()"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.TrimEnd()",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.TrimEnd()"
+    },
+    {
+      "source": "constructs[string_operations].description",
+      "sentence": "string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "member": "System.String.IndexOf(string, StringComparison)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → int\n    !\n    return text.IndexOf(value, StringComparison.Ordinal)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.IndexOf(string, StringComparison)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → int\n    !\n    return text.IndexOf(value, StringComparison.Ordinal)"
+    },
+    {
+      "source": "constructs[string_operations].details",
+      "sentence": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking.",
+      "member": "System.String.IndexOf(string, StringComparison)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → int\n    !\n    return text.IndexOf(value, StringComparison.Ordinal)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.Contains(string)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → bool\n    !\n    return text.Contains(value)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.Contains(string)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → bool\n    !\n    return text.Contains(value)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.Substring(int)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, int:n) → string\n    !\n    return text.Substring(n)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.Substring(int)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, int:n) → string\n    !\n    return text.Substring(n)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.Trim()",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.Trim()"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.Trim()",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → string\n    !\n    return text.Trim()"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.IndexOf(string, StringComparison)",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → int\n    !\n    return text.IndexOf(value, StringComparison.Ordinal)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Contains(string), Substring, Trim and IndexOf(value, StringComparison.Ordinal) compile in a pure row, even under strict checking.",
+      "member": "System.String.IndexOf(string, StringComparison)",
+      "strict": true,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text, string:value) → int\n    !\n    return text.IndexOf(value, StringComparison.Ordinal)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "Console.WriteLine(expression) Print line [needs cw]",
+      "member": "System.Console.WriteLine(int)",
+      "strict": false,
+      "expect": "needs cw",
+      "probe": "module EffectClaimProbe\n  func Probe (int:x) → void\n    !\n    Console.WriteLine(x)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "let string:copy = new string(chars) char[] buffer [needs alloc]",
+      "member": "System.String(char[]) constructor",
+      "strict": false,
+      "expect": "needs alloc",
+      "probe": "module EffectClaimProbe\n  func Probe (char[]:chars) → string\n    !\n    return new string(chars)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "items.Add(value) Append [needs mut]",
+      "member": "System.Collections.Generic.List<string>.Add",
+      "strict": false,
+      "expect": "needs mut",
+      "probe": "module EffectClaimProbe\n  using System.Collections.Generic\n  func Probe (List<string>:items, string:value) → void\n    !\n    items.Add(value)"
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "set ages[key] value Upsert, not Add [needs mut]",
+      "member": "System.Collections.Generic.Dictionary<string,int> indexer setter",
+      "strict": false,
+      "expect": "needs mut",
+      "probe": "module EffectClaimProbe\n  using System.Collections.Generic\n  func Probe (Dictionary<string,int>:ages, string:key, int:value) → void\n    !\n    set ages[key] value"
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "The built-in manifest declares `System.String.Empty` pure, so `return string.Empty` needs no effect row.",
+      "member": "System.String.Empty",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe () → string\n    !\n    return string.Empty"
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "Fields without an entry, such as `System.EventArgs.Empty`, remain Unknown.",
+      "member": "System.EventArgs.Empty",
+      "strict": false,
+      "expect": "unknown",
+      "probe": "module EffectClaimProbe\n  func Probe (System.EventArgs:e) → bool\n    !\n    return e == System.EventArgs.Empty"
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "A .NET indexer is charged its effect manifest entry (`List<T>`, `Dictionary<K,V>` and `string` indexers are pure; `config[\"key\"]` on `IConfiguration` is `env:r`).",
+      "member": "System.Collections.Generic.List<int> indexer getter",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  using System.Collections.Generic\n  func Probe (List<int>:items) → int\n    !\n    return items[0]"
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "A .NET indexer is charged its effect manifest entry (`List<T>`, `Dictionary<K,V>` and `string` indexers are pure; `config[\"key\"]` on `IConfiguration` is `env:r`).",
+      "member": "System.Collections.Generic.Dictionary<string,int> indexer getter",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  using System.Collections.Generic\n  func Probe (Dictionary<string,int>:map) → int\n    !\n    return map[\"a\"]"
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "A .NET indexer is charged its effect manifest entry (`List<T>`, `Dictionary<K,V>` and `string` indexers are pure; `config[\"key\"]` on `IConfiguration` is `env:r`).",
+      "member": "System.String indexer",
+      "strict": false,
+      "expect": "pure",
+      "probe": "module EffectClaimProbe\n  func Probe (string:text) → char\n    !\n    return text[0]"
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "An indexer the compiler cannot select, or one with no contract, is `unknown`.",
+      "member": "System.Collections.Hashtable indexer getter (no contract)",
+      "strict": false,
+      "expect": "unknown",
+      "probe": "module EffectClaimProbe\n  func Probe (System.Collections.Hashtable:table) → object?\n    !\n    return table[0]"
+    }
+  ],
+  "exemptions": [
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "A .NET indexer is charged its effect manifest entry (`List<T>`, `Dictionary<K,V>` and `string` indexers are pure; `config[\"key\"]` on `IConfiguration` is `env:r`).",
+      "reason": "The IConfiguration indexer (env:r) needs Microsoft.Extensions.Configuration, which is outside the default reference set; the List, Dictionary and string parts of this sentence have claims."
+    },
+    {
+      "source": "website/content/syntax-reference/effects.mdx",
+      "sentence": "A dotted name the compiler cannot resolve to a type, member, constant or enum member is charged `unknown`, never treated as pure.",
+      "reason": "A name Calor cannot resolve is not valid C# either, so a probe reports Calor0410 unknown (checked by hand with Contoso.Missing.Value) but cannot compile once its row is ! unknown."
+    },
+    {
+      "source": "overview",
+      "sentence": "Aliases or fully qualified names resolve CS0104 ambiguity; imports never make raw C# native or unknown calls pure.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[lambda_expression].description",
+      "sentence": "An explicit row follows the parameters on the same line: (int:x) ! cw => body; empty ! is pure.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].description",
+      "sentence": "Public/protected boundaries need an own row (empty ! is Pure); private/internal bodies infer theirs and reject annotations.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].description",
+      "sentence": "Callback, returned-callback and delegate types need explicit rows, ! unknown when no contract is known.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].description",
+      "sentence": "Unknown is not permission: strict invocation fails.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].details",
+      "sentence": "Strict invocation of an Unknown callback fails even when the caller declares every known effect.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].details",
+      "sentence": "An unused declared Unknown callback is allowed; transporting it can report Calor0425 when a row fit cannot be proved.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].details",
+      "sentence": "An unknown external call or manifest charge is not a metadata-resolution or purity proof.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].details",
+      "sentence": "! unknown is not a callable's own effect declaration, binding row or lambda row.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].details",
+      "sentence": "Effect variables bind with <! e> and occur in rows as ! e; a scoped variable named unknown retains its identity.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[effects_annotation].details",
+      "sentence": "Omitted binding and lambda rows can retain effects inferred from their initializer or body; they do not mean pure.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[operator_overload].details",
+      "sentence": "An empty ! declares Pure.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[delegate_definition].description",
+      "sentence": "Omission and ! unknown mean Unknown; empty ! means Pure.",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[delegate_definition].details",
+      "sentence": "Unknown is not a wildcard permission or a purity proof.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "constructs[unit_tests].description",
+      "sentence": "Import Xunit, put [@Fact] after the test function's name and declare ! unknown: assertions have no effect row.",
+      "reason": "Xunit.Assert is outside the default reference set; #1825's ValidationLoopTests compiles and runs this test form with xUnit."
+    },
+    {
+      "source": "programs[complete_postfix].title",
+      "sentence": "Expression-valued call target with an explicit pure delegate row",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "! Pure row; cw console write; fs:r/fs:w file I/O;",
+      "reason": "Describes row syntax, not the effect of a .NET member."
+    },
+    {
+      "source": "primer.introduction",
+      "sentence": "A caller declares at least its callees' effects; unknown effects prove nothing, and casts or fake types never earn a charge.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    },
+    {
+      "source": "catalogs[workflows.json].tasks[fix-compilation-errors].steps[2].condition",
+      "sentence": "Calor0411 unknown external calls",
+      "reason": "Names a diagnostic, not the effect of a .NET member."
+    },
+    {
+      "source": "catalogs[workflows.json].tasks[fix-compilation-errors].steps[2].action",
+      "sentence": "An unknown effect does not establish a safe contract.",
+      "reason": "States a rule of the effect system, not the effect of a .NET member."
+    }
+  ]
+}

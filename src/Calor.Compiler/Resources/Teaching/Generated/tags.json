@@ -4,21 +4,21 @@
       "open": "/// since 1.0.0",
       "close": "(none)",
       "tag": "/// since",
-      "description": "Records a declaration's introduction version in a documentation comment immediately before the declaration. Supply one valid version. This is structured API metadata, not a runtime version check.",
+      "description": "A /// since line before a declaration records its introduction version. Supply one valid version. This is structured API metadata, not a runtime version check.",
       "csharpEquivalent": "// Available since version 1.0.0"
     },
     {
       "open": "/// deprecated version [Replacement]",
       "close": "(none)",
       "tag": "/// deprecated",
-      "description": "Attach a declaration documentation line with the deprecation version and optional replacement. For an exact Obsolete attribute message, use the ordinary attribute form.",
+      "description": "A /// deprecated line gives the version and optional replacement. For an exact Obsolete attribute message, use the ordinary attribute form.",
       "csharpEquivalent": "[Obsolete(\"Use NewMethod instead\")]"
     },
     {
       "open": "/// breaking 2.0.0 \"Description of the change\"",
       "close": "(none)",
       "tag": "/// breaking",
-      "description": "Records a breaking change before a declaration. Supply a valid version and one C# string literal description; repeated lines retain multiple changes. Preserve the version and complete description rather than replacing them with an unstructured compatibility claim.",
+      "description": "A /// breaking line records a version and one string description; repeat it for several changes. Preserve the version and complete description rather than replacing them with an unstructured compatibility claim.",
       "csharpEquivalent": "// Breaking change in version 2.0.0: Description of the change"
     },
     {
@@ -46,42 +46,42 @@
       "open": "new ClassName(arg1, arg2)",
       "close": "(none)",
       "tag": "new",
-      "description": "Creates a new instance with ordinary constructor-call syntax. Arguments are comma-separated; a zero-argument constructor still uses (). Preserve the selected constructor and left-to-right argument evaluation.",
+      "description": "Creates an instance with constructor-call syntax; a zero-argument constructor still uses (). Arguments are comma-separated. Preserve the selected constructor and left-to-right argument evaluation.",
       "csharpEquivalent": "var user = new User(\"John\", 25);\nvar list = new List<int>();\nreturn new Widget(value);"
     },
     {
       "open": "let type:name = expression; var type:name = expression",
       "close": "(none)",
       "tag": "let",
-      "description": "let declares an immutable binding; var declares a mutable binding. Both infer an omitted type. Types precede names; var is mutability, not a type-inference keyword. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.",
+      "description": "let declares an immutable binding; var a mutable one. Both infer an omitted type; var is mutability, not type inference. Types precede names. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.",
       "csharpEquivalent": "var count = 0;\nint mutableCount = 0; // needs to be modified later\nstring name = \"John\";\nstring? name = null;"
     },
     {
       "open": "let type:name = expression; var type:name = expression",
       "close": "(none)",
       "tag": "var",
-      "description": "let declares an immutable binding; var declares a mutable binding. Both infer an omitted type. Types precede names; var is mutability, not a type-inference keyword. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.",
+      "description": "let declares an immutable binding; var a mutable one. Both infer an omitted type; var is mutability, not type inference. Types precede names. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.",
       "csharpEquivalent": "var count = 0;\nint mutableCount = 0; // needs to be modified later\nstring name = \"John\";\nstring? name = null;"
     },
     {
       "open": "func Name (type:param, ...) → returnType",
       "close": "(none)",
       "tag": "func",
-      "description": "Declares a function or class method. Visibility is public by default; explicitly private and protected declarations retain their intended visibility. Parameters put the type before the name; parameter modifiers precede the type. Class methods may carry virtual, override, abstract or static modifiers. Functions inside a named static module are implicitly static.",
+      "description": "Declares a function or class method, public by default. Parameter modifiers precede the type; functions in a named static module are implicitly static. Explicitly private and protected declarations retain their intended visibility. Class methods may carry virtual, override, abstract or static modifiers.",
       "csharpEquivalent": "public static int Add(int a, int b) { return a + b; }\nprivate void Log(string message) { Console.WriteLine(message); }"
     },
     {
       "open": "func Name async (type:param, ...) → returnType",
       "close": "(none)",
       "tag": "async",
-      "description": "Declares an async function or class method using the async modifier.\n\nAn async declaration with scalar output `T` is callable as `Task<T>`, but its body\nreturns `T`. A `void` output produces `Task`. Explicit .NET `Task<T>` and\n`ValueTask<T>` outputs preserve that carrier and return `T` in the body; their\nnon-generic forms have a void body result. Postconditions describe the body\nresult, not the task object. Ordinary synchronous task-returning declarations\nkeep their declared return type.",
+      "description": "An async function with output T is callable as Task<T> but its body returns T; void output produces Task. Postconditions describe the body result. Declares an async function or class method using the async modifier. Explicit .NET `Task<T>` and `ValueTask<T>` outputs preserve that carrier and return `T` in the body; their non-generic forms have a void body result. Postconditions describe the body result, not the task object. Ordinary synchronous task-returning declarations keep their declared return type.",
       "csharpEquivalent": "public async Task<string> FetchDataAsync() { ... }\npublic async Task ProcessAsync() { await DoWork(); }"
     },
     {
       "open": "module FileLabel Contoso.Tools",
       "close": "(none)",
       "tag": "module",
-      "description": "At file scope, labels the compilation unit. The optional qualified namespace follows the label; omission means the global namespace. That label is neither a namespace nor a static class declaration. A trailing block records block-namespace origin rather than file-scoped origin. Inside the compilation unit, a nested module declares a named static container with implicitly static functions.",
+      "description": "At file scope, labels the compilation unit; an optional namespace follows (omitted means global). A nested module declares a named static container. The label is neither a namespace nor a static class declaration. A trailing block records block-namespace origin rather than file-scoped origin. Functions in a nested module are implicitly static.",
       "csharpEquivalent": "namespace Contoso.Tools;"
     },
     {
@@ -95,21 +95,21 @@
       "open": "class Name",
       "close": "(none)",
       "tag": "class",
-      "description": "Declares a class, public by default. Its members have indented bodies. Preserve inheritance, implemented interfaces, generic constraints, visibility and supported modifiers.",
+      "description": "Declares a class, public by default, with indented members. Preserve inheritance, implemented interfaces, generic constraints, visibility and supported modifiers.",
       "csharpEquivalent": "public class User { }\npublic class Admin : User, IAdmin { }\npublic abstract class BaseEntity { }"
     },
     {
       "open": "for i from start to end step stepValue; for i = start; condition; i = next",
       "close": "(none)",
       "tag": "for",
-      "description": "One counted-loop keyword has two distinct semantics. The from/to/step header snapshots start, end and step once, in order, and includes the endpoint; omitted step is +1 and zero step throws. The =/semicolon form reevaluates its condition before each iteration and updates after the body or continue, not after break. Checked range overflow ends the snapshot range. Do not replace one form with the other. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.",
+      "description": "Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other. The update does not run after break. Checked range overflow ends the snapshot range. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.",
       "csharpEquivalent": "for (int i = 0; i < 10; i++) { ... }\nfor (int i = 0; i <= 10; i++) { ... }\nfor (int i = 0; i < 100; i += 2) { ... }"
     },
     {
       "open": "each item in collection; each Type:item in collection; each key, value in collection",
       "close": "(none)",
       "tag": "each",
-      "description": "Iterates synchronously over a collection with an indented body. An explicit type precedes the item name; string?:item retains a nullable string type. Two names deconstruct each element without tuple parentheses; collection evaluation remains once.",
+      "description": "each iterates a collection with an indented body; an explicit type precedes the item name, and two names deconstruct each element. Iteration is synchronous. string?:item retains a nullable string type. Deconstruction uses no tuple parentheses; collection evaluation remains once.",
       "csharpEquivalent": "foreach (var item in items) { ... }\nforeach (var (key, value) in dictionary) { ... }"
     },
     {
@@ -123,63 +123,63 @@
       "open": "do indentedBody; while condition at the do indentation",
       "close": "(none)",
       "tag": "do",
-      "description": "Executes the body at least once. The trailing while condition is at the same indentation as do; there is no structural closer.",
+      "description": "Runs the body at least once; the trailing while aligns with do. There is no structural closer.",
       "csharpEquivalent": "do { Process(); } while (HasMore());"
     },
     {
       "open": "if condition; else if condition; else",
       "close": "(none)",
       "tag": "if",
-      "description": "Conditional branches have indented bodies. else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.",
+      "description": "Branches have indented bodies; else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.",
       "csharpEquivalent": "if (x > 0) { return true; }\nif (x > 0) { a(); } else { b(); }\nif (x > 0) { } else if (x < 0) { } else { }"
     },
     {
       "open": "if condition; else if condition; else",
       "close": "(none)",
       "tag": "else",
-      "description": "Conditional branches have indented bodies. else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.",
+      "description": "Branches have indented bodies; else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.",
       "csharpEquivalent": "if (x > 0) { return true; }\nif (x > 0) { a(); } else { b(); }\nif (x > 0) { } else if (x < 0) { } else { }"
     },
     {
       "open": "await expression",
       "close": "(none)",
       "tag": "await",
-      "description": "Awaits an asynchronous operation.\n\nAwaiting a .NET `Task<T>` or `ValueTask<T>` produces `T`. Awaiting a non-generic\ncarrier produces no value and cannot initialize a binding. `await` can also be\nused as a statement. A custom type named `MyTask<T>` or a source declaration\nnamed `Task<T>` is not automatically a .NET async carrier. Unsupported custom\nawaitables are diagnosed or checked by generated C# validation, never inferred\nfrom a name suffix.",
+      "description": "Awaiting Task<T> or ValueTask<T> produces T; a non-generic carrier produces no value. await can be a statement. Awaiting a non-generic carrier cannot initialize a binding. A custom type named `MyTask<T>` or a source declaration named `Task<T>` is not automatically a .NET async carrier. Unsupported custom awaitables are diagnosed or checked by generated C# validation, never inferred from a name suffix.",
       "csharpEquivalent": "var result = await FetchAsync();\nawait Task.Delay(1000);"
     },
     {
       "open": "! effect1,effect2,...",
       "close": "(none)",
       "tag": "!",
-      "description": "Declares authoritative effects in the function header-clause region before the first body statement. Public/protected and declaration-only boundaries require an explicit own row; empty ! declares Pure. Private/internal bodies infer their rows and reject own annotations. Public callers must still cover every reachable effect. A body row does not certify open virtual dispatch. Callback parameter, returned-callback and delegate contracts require explicit rows, including ! unknown when no invocation contract is known. Unknown is not permission: strict invocation fails, even when the caller declares every known effect. An unused declared Unknown callback is allowed; transporting it can report Calor0425 when a row fit cannot be proved. Permissive mode waives uncertainty, never known undeclared effects. ! unknown is not a callable's own effect declaration, binding row or lambda row. Effect variables bind with <! e> and occur in rows as ! e; a scoped variable named unknown retains its identity. Parameter rows follow type:name; output rows follow the output type; binding rows precede =; lambda rows precede =>. Preserve these distinct positions. Omitted binding and lambda rows can retain effects inferred from their initializer or body; they do not mean pure. In expression position, ! is logical negation, not an effect row. An unknown external call or manifest charge is not a metadata-resolution or purity proof.",
+      "description": "Declares effects before the first body statement. Public/protected boundaries need an own row (empty ! is Pure); private/internal bodies infer theirs and reject annotations. Callback, returned-callback and delegate types need explicit rows, ! unknown when no contract is known. Unknown is not permission: strict invocation fails. Declaration-only boundaries also require an explicit own row. Public callers must still cover every reachable effect. A body row does not certify open virtual dispatch. Strict invocation of an Unknown callback fails even when the caller declares every known effect. An unused declared Unknown callback is allowed; transporting it can report Calor0425 when a row fit cannot be proved. Permissive mode waives uncertainty, never known undeclared effects. ! unknown is not a callable's own effect declaration, binding row or lambda row. Effect variables bind with <! e> and occur in rows as ! e; a scoped variable named unknown retains its identity. Parameter rows follow type:name; output rows follow the output type; binding rows precede =; lambda rows precede =>. Preserve these distinct positions. Omitted binding and lambda rows can retain effects inferred from their initializer or body; they do not mean pure. In expression position, ! is logical negation, not an effect row. An unknown external call or manifest charge is not a metadata-resolution or purity proof.",
       "csharpEquivalent": "// Method that writes to console\n// Method that reads file and writes console\n// Pure function (no effects)"
     },
     {
       "open": "=> condition",
       "close": "(none)",
       "tag": "=>",
-      "description": "Declares a postcondition before the first body statement. result denotes the body return value, including async body results rather than task objects. In expression lambdas => is the lambda delimiter, not a postcondition.",
+      "description": "Declared before the first body statement; result is the body return value, not an async task. In expression lambdas => is the lambda delimiter, not a postcondition.",
       "csharpEquivalent": "// Contract.Ensures(result >= 0)\n// Ensures non-empty result"
     },
     {
       "open": "break; continue",
       "close": "(none)",
       "tag": "break",
-      "description": "break exits the nearest loop; continue proceeds to its next iteration. A C#-form counted loop still performs its update after continue.",
+      "description": "break exits the nearest loop; continue goes to its next iteration (a C#-form for still updates).",
       "csharpEquivalent": "if (done) break;\nif (skip) continue;"
     },
     {
       "open": "break; continue",
       "close": "(none)",
       "tag": "continue",
-      "description": "break exits the nearest loop; continue proceeds to its next iteration. A C#-form counted loop still performs its update after continue.",
+      "description": "break exits the nearest loop; continue goes to its next iteration (a C#-form for still updates).",
       "csharpEquivalent": "if (done) break;\nif (skip) continue;"
     },
     {
       "open": "set target expression; set receiver[index] expression",
       "close": "(none)",
       "tag": "set",
-      "description": "Updates mutable bindings, fields or indexed storage. Indexed stores preserve left-to-right evaluate-once receiver, key and value evaluation, and dictionary updates are upserts rather than Add. Increment/decrement and compound assignment aliases are not separate expression forms. Inside a property or indexer, set declares a setter instead.",
+      "description": "set updates bindings, fields or indexed storage; dictionary stores are upserts. Increment/decrement and compound assignment aliases are not separate expression forms. Indexed stores preserve left-to-right evaluate-once receiver, key and value evaluation. Inside a property or indexer, set declares a setter instead.",
       "csharpEquivalent": "name = expression;"
     },
     {
@@ -193,105 +193,105 @@
       "open": "property type:Name",
       "close": "(none)",
       "tag": "property",
-      "description": "Declares a property with indented get, set or init accessors. Empty accessor bodies are auto-implemented; explicit bodies contain statements. Restricted accessor visibility follows its keyword, such as set private. Preserve defaults, modifiers and accessor effects.",
+      "description": "Declares a property with indented get, set or init accessors; empty accessor bodies are auto-implemented. Restricted visibility follows the keyword: set private. Explicit bodies contain statements. Preserve defaults, modifiers and accessor effects.",
       "csharpEquivalent": "public string Name { get; set; }\npublic int Count { get; private set; }\npublic int Value { get { return _value; } set { _value = value; } }"
     },
     {
       "open": "field type:name private = expression",
       "close": "(none)",
       "tag": "field",
-      "description": "Declares a field with type before name, optional visibility and modifiers, and an optional initializer. Public is the default; preserve explicit private or protected visibility and readonly or static modifiers.",
+      "description": "Declares a field, type before name, with optional visibility, modifiers and initializer; public is the default. Preserve explicit private or protected visibility and readonly or static modifiers.",
       "csharpEquivalent": "private string _name;\nprivate readonly int _id;"
     },
     {
       "open": "ctor (type:param, ...)",
       "close": "(none)",
       "tag": "ctor",
-      "description": "Declares a constructor with an indented body. Explicit visibility precedes the parameter list. A base(args) or this(args) initializer is the first body clause; preserve ordered arguments and base versus same-type delegation.",
+      "description": "Declares a constructor; a base(args) or this(args) initializer is the first body clause. Explicit visibility precedes the parameter list. Preserve ordered arguments and base versus same-type delegation.",
       "csharpEquivalent": "public User(string name) { _name = name; }\npublic Admin(string name) : base(name) { }"
     },
     {
       "open": "interface Name",
       "close": "(none)",
       "tag": "interface",
-      "description": "Declares an interface with indented func signatures. Preserve generic variance, inherited interfaces, effective visibility and method contracts. Explicit visibility follows the name and type parameters.",
+      "description": "Declares an interface with indented func signatures; explicit visibility follows the name and type parameters. Preserve generic variance, inherited interfaces, effective visibility and method contracts.",
       "csharpEquivalent": "public interface IRepository { void Save(Entity e); }"
     },
     {
       "open": "where T : class, new()",
       "close": "(none)",
       "tag": "where",
-      "description": "Adds generic constraints before a declaration body. Preserve each reference/value-type, constructor, base-type and interface requirement, rather than treating a type parameter as an unconstrained object. Inside a quantified contract, where introduces its guard instead of a generic constraint.",
+      "description": "Adds generic constraints before a declaration body; in a quantified contract, where is a guard instead. Preserve each reference/value-type, constructor, base-type and interface requirement, rather than treating a type parameter as an unconstrained object.",
       "csharpEquivalent": "public class Repository<T> where T : class, IEntity { }\npublic T Create<T>() where T : new() { return new T(); }\npublic void Process<T>(T item) where T : struct { }"
     },
     {
       "open": "using System.Text; using Text = System.Text; namespace using Text = System.Text; using type:name = resource",
       "close": "(none)",
       "tag": "using",
-      "description": "Ordinary using imports a namespace or declares an alias at compilation-unit scope. Under a named module header, namespace using retains namespace-local lookup; it is an import marker, not a namespace block. Global using applies across compilation units. Resolved imports do not establish the effects of calls. A file that is one named namespace with its own imports converts natively by default; other namespace topologies need ConvertProject or migrate --split-namespaces, and default single-file conversion preserves them as whole-file C#.\n\nIn a function body, using introduces a resource and an indented body that disposes it on exit, including exceptions. Preserve the distinction between imports and resource lifetime management.\n\nTyped resource headers preserve nullable annotations: `using System.IDisposable?:handle = input` keeps `handle` nullable inside the body.\n\nGenerated C# already imports `System`, so names such as `StringComparison` do not need an explicit `using System`. Source declarations, parameters, type parameters and aliases still participate in name lookup; the import does not override them.",
+      "description": "At file scope, using imports a namespace or alias; in a body, using type:name = resource disposes on exit. System is already imported. Under a named module header, namespace using retains namespace-local lookup; it is an import marker, not a namespace block. Global using applies across compilation units. Resolved imports do not establish the effects of calls. Conversion of namespace layouts is listed under calor_help action=features (namespace-topology). The resource body disposes on every exit, including exceptions. Preserve the distinction between imports and resource lifetime management. Typed resource headers preserve nullable annotations: `using System.IDisposable?:handle = input` keeps `handle` nullable inside the body. Generated C# already imports `System`, so names such as `StringComparison` do not need an explicit `using System`. Source declarations, parameters, type parameters and aliases still participate in name lookup; the import does not override them.",
       "csharpEquivalent": "using (var stream = File.OpenRead(path)) { ... }\nusing var connection = new SqlConnection(connStr);"
     },
     {
       "open": "try; catch ExceptionType:name when condition; finally",
       "close": "(none)",
       "tag": "try",
-      "description": "Groups an indented try body with one or more catch clauses and/or finally cleanup. Catch types, binders and filters are optional; preserve exception selection, filter evaluation and cleanup on every exit.",
+      "description": "An indented try body with catch clauses and/or finally; catch types, binders and filters are optional. Preserve exception selection, filter evaluation and cleanup on every exit.",
       "csharpEquivalent": "try { x(); } catch { y(); }\ntry { } catch (Exception ex) { Log(ex); }\ntry { } finally { Cleanup(); }"
     },
     {
       "open": "throw expression; throw",
       "close": "(none)",
       "tag": "throw",
-      "description": "Throws an exception expression. Bare throw rethrows the current exception inside a catch handler, preserving its original stack rather than constructing or throwing a replacement.",
+      "description": "Throws an exception; bare throw inside a catch rethrows with the original stack. Bare throw does not construct or throw a replacement.",
       "csharpEquivalent": "throw new ArgumentException(\"Invalid\");\nthrow;"
     },
     {
       "open": "match expression with indented case pattern → result arms",
       "close": "(none)",
       "tag": "match",
-      "description": "Matches an expression against ordered patterns. Expression arms use → followed by a result; statement arms have indented bodies. Preserve pattern guards and use return match when returning a match expression. Branching on one value against 3 or more constants uses match; otherwise use if. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
+      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one; branch on one value against 3+ constants with match, otherwise if. Preserve pattern guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
       "csharpEquivalent": "x switch { 1 => \"one\", 2 => \"two\", _ => \"other\" }\nshape switch { Circle c => c.Area(), Rectangle r => r.Width * r.Height }"
     },
     {
       "open": "lock gate",
       "close": "(none)",
       "tag": "lock",
-      "description": "Executes an indented body while holding the selected monitor. Preserve evaluate-once lock-object selection and monitor release on returns and exceptions.",
+      "description": "Runs an indented body while holding the monitor. Preserve evaluate-once lock-object selection and monitor release on returns and exceptions.",
       "csharpEquivalent": "lock (_sync) { _count++; }"
     },
     {
       "open": "unsafe",
       "close": "(none)",
       "tag": "unsafe",
-      "description": "Introduces an indented unsafe body. Preserve unsafe effects and compile with unsafe support; the keyword is not permission to bypass diagnostics.",
+      "description": "An indented unsafe body; it is not permission to bypass diagnostics. Preserve unsafe effects and compile with unsafe support.",
       "csharpEquivalent": "unsafe { int* ptr = &value; *ptr = 42; }"
     },
     {
       "open": "invariant condition",
       "close": "(none)",
       "tag": "invariant",
-      "description": "Declares a module invariant. It is emitted as a C# comment and checked by neither the runtime nor the verifier; Calor0303 warns. Use a parameter refinement or => postcondition instead.",
+      "description": "A module invariant is emitted as a C# comment and checked by neither runtime nor verifier (Calor0303 warns). Use a refinement or => postcondition.",
       "csharpEquivalent": "// [ContractInvariantMethod] void Invariants() { Contract.Invariant(_count >= 0); }"
     },
     {
       "open": "op + (type:left, type:right) → resultType; op implicit (type:value) → resultType",
       "close": "(none)",
       "tag": "op",
-      "description": "Declares an operator overload or conversion with an indented body. Conversion operators use implicit or explicit after op. Public operators require a standalone ! effect row before contracts and body statements; an empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. A missing row is a parse error, even when optional effect checking is disabled. The converter synthesizes explicit rows from the emitted native body. Operator effects are checked in every preprocessor configuration, up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.",
+      "description": "Declares an operator or conversion (op implicit/explicit) with an indented body. Public operators require a standalone ! row; a missing row is a parse error. An empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. The row is required even when optional effect checking is disabled. Operator effects are checked in every preprocessor configuration, up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.",
       "csharpEquivalent": "public static MyType operator+(MyType left, MyType right) { return new MyType(left.Value + right.Value); }\npublic static MyType operator-(MyType value) { return new MyType(-value.Value); }\npublic static implicit operator int(MyType value) { return value.Value; }\npublic static explicit operator MyType(int value) { return new MyType(value); }"
     },
     {
       "open": "pp CONDITION; pp elif CONDITION; pp else",
       "close": "(none)",
       "tag": "pp",
-      "description": "Conditionally includes indented code. Chained pp clauses align with their opening pp. Conditions retain verbatim C# preprocessor text; preserve nested conditions and inactive branch contents under converter fidelity rules.",
+      "description": "pp CONDITION includes indented code; pp elif and pp else align with the opening pp. Conditions retain verbatim C# preprocessor text. Conversion fidelity: calor_help action=features (preprocessor-directive).",
       "csharpEquivalent": "#if DEBUG\n    Console.WriteLine(\"Debug mode\");\n#endif\n#if NET8_0_OR_GREATER\n    UseNewApi();\n#else\n    UseLegacyApi();\n#endif"
     },
     {
       "open": "yield expression; yield break",
       "close": "(none)",
       "tag": "yield",
-      "description": "Yields a value from an iterator or ends iteration. Preserve lazy execution, suspension, iterator disposal and cleanup; do not materialize the sequence eagerly.",
+      "description": "Yields a value from an iterator or ends iteration; do not materialize the sequence eagerly. Preserve lazy execution, suspension, iterator disposal and cleanup.",
       "csharpEquivalent": "yield return item;\nyield break;\npublic IEnumerable<int> GetNumbers() { for (int i = 0; i < 10; i++) yield return i; }"
     },
     {
@@ -410,7 +410,7 @@
       "open": "goto case expression; goto default; goto label",
       "close": "(none)",
       "tag": "goto",
-      "description": "Transfers control to a constant match case, the default arm, or a label written name:. Preserve the target and surrounding cleanup; goto case does not repeat the match selector's evaluation.",
+      "description": "Jumps to a match case, the default arm, or a label written name:; the selector is not reevaluated. Preserve the target and surrounding cleanup.",
       "csharpEquivalent": "goto case 1;\ngoto case \"hello\";\ngoto default;\ngoto myLabel;"
     },
     {
@@ -424,21 +424,21 @@
       "open": "enum Name byte",
       "close": "(none)",
       "tag": "enum",
-      "description": "Declares an enumeration with indented named members and optional explicit values. Preserve the underlying CLR type; omission defaults to int.",
+      "description": "Declares an enumeration with indented members and optional values; the underlying type defaults to int. Preserve the underlying CLR type.",
       "csharpEquivalent": "public enum Status { Active, Inactive, Pending }\npublic enum Priority : byte { Low = 0, High = 1 }"
     },
     {
       "open": "delegate Name (type:param, ...) → returnType",
       "close": "(none)",
       "tag": "delegate",
-      "description": "Declares a delegate signature at compilation-unit or class scope. Parameters are inline; an optional indented ! row retains the delegate's effect contract. Omission and ! unknown mean Unknown, while empty ! means Pure. Unknown is not a wildcard permission or a purity proof. Callback parameter and return contracts follow the same distinction. Preserve parameter modifiers and the result type.",
+      "description": "Declares a delegate with inline parameters and an optional indented ! row. Omission and ! unknown mean Unknown; empty ! means Pure. Delegates may be declared at compilation-unit or class scope. Unknown is not a wildcard permission or a purity proof. Callback parameter and return contracts follow the same distinction. Preserve parameter modifiers and the result type.",
       "csharpEquivalent": "public delegate void EventCallback(string message);\npublic delegate int Transformer(int value);\npublic class MyClass { public delegate void Handler(int x); }"
     },
     {
       "open": "event DelegateType:Name",
       "close": "(none)",
       "tag": "event",
-      "description": "Declares an event, optionally with paired indented add and remove accessor bodies. Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. Converter preservation of an unsupported event shape is not an authoring spelling. The complete example demonstrates declaration only. Native event subscription and unsubscription statements are not admitted yet; do not write retired section markers or invent +=/-= statements. Convert original C# when preservation is needed.",
+      "description": "Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=. Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. The complete example demonstrates declaration only. Do not write retired section markers. Conversion of subscriptions: calor_help action=features (event-subscription).",
       "csharpEquivalent": "public event EventHandler OnDataReceived;"
     },
     {
@@ -459,7 +459,7 @@
       "open": "record Point (int:X, int:Y)",
       "close": "(none)",
       "tag": "record",
-      "description": "Declares a C# record class. Positional parameters retain their constructor defaults and public init properties. Indent properties and methods beneath the header. C# supplies value equality, hashing, ToString, deconstruction and with/copy behavior. Derived positional records use `record D (int:X, int:Y) : B(X)`. Record structs, partial or nested declarations and unrepresented member variants remain exact converter-owned C# fallback, not native records.",
+      "description": "Declares a record class; positional parameters become init properties, and members indent beneath the header. Derive with record D (int:X, int:Y) : B(X). Positional parameters retain their constructor defaults. C# supplies value equality, hashing, ToString, deconstruction and with/copy behavior. Record structs and other converter-only shapes: calor_help action=features (record).",
       "csharpEquivalent": "public record Point(int X, int Y);"
     }
   ],

@@ -1,0 +1,22 @@
+{
+  "claude": {
+    "instructionFile": "CLAUDE.md",
+    "defaultPrimer": "pointer",
+    "writeHook": true
+  },
+  "codex": {
+    "instructionFile": "AGENTS.md",
+    "defaultPrimer": "pointer",
+    "writeHook": true
+  },
+  "gemini": {
+    "instructionFile": "GEMINI.md",
+    "defaultPrimer": "inline",
+    "writeHook": true
+  },
+  "github": {
+    "instructionFile": ".github/copilot-instructions.md",
+    "defaultPrimer": "inline",
+    "writeHook": false
+  }
+}

@@ -29,6 +29,40 @@ public class ExemplarCompilesTests
         return directory?.FullName ?? throw new InvalidOperationException("Teaching source not found.");
     }
 
+    /// <summary>#1823 decision 5c, implemented by #1734: a construct or program marked notRendered
+    /// stays in lookup and hover but is left out of the rendered reference.</summary>
+    [Fact]
+    public void NotRenderedMarking_KeepsLookupAndLeavesTheRenderedReference()
+    {
+        var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
+        const string Program = "module ConverterOnlyProbe\n  func Probe () → int\n    return 7";
+        source["programs"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "converter_only_probe", ["title"] = "Converter-only probe", ["calor"] = Program, ["notRendered"] = true
+        });
+        source["constructs"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "converter_only_form", ["csharpConstruct"] = "converter only form", ["keywords"] = new JsonArray("converter only form"),
+            ["calorSyntax"] = "probe syntax", ["description"] = "Converter-only probe description.",
+            ["details"] = "Probe details.", ["programs"] = new JsonArray("converter_only_probe"), ["csharpEquivalent"] = "",
+            ["notRendered"] = true
+        });
+        var outputs = ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString());
+        var reference = outputs[ExemplarCompileChecker.TeachingReferencePath];
+        Assert.DoesNotContain("converter only form", reference);
+        Assert.DoesNotContain("converter_only_probe", reference);
+        Assert.DoesNotContain("ConverterOnlyProbe", reference);
+        Assert.Equal(source["programs"]!.AsArray().Count(p => p!["notRendered"] is null),
+            Regex.Matches(reference, "^## Example ", RegexOptions.Multiline).Count);
+        var lookup = JsonNode.Parse(outputs["src/Calor.Compiler/Resources/calor-syntax-documentation.json"])!["constructs"]!.AsArray()
+            .Single(c => c!["id"]!.GetValue<string>() == "converter_only_form")!;
+        Assert.Equal("Converter-only probe description. Probe details.", lookup["description"]!.GetValue<string>());
+        Assert.Equal(Program, lookup["examples"]![0]!["calor"]!.GetValue<string>());
+
+        source["primer"]!["programs"]!.AsArray().Add("converter_only_probe");
+        Assert.Throws<InvalidDataException>(() => ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString()));
+    }
+
     [Fact]
     public void TeachingOutputs_AreByteStableCurrentAndPackaged()
     {
@@ -36,7 +70,7 @@ public class ExemplarCompilesTests
         var source = File.ReadAllText(Path.Combine(root, ExemplarCompileChecker.TeachingSourcePath));
         var outputs = ExemplarCompileChecker.GenerateTeachingResources(source);
         var again = ExemplarCompileChecker.GenerateTeachingResources(source);
-        Assert.Equal(17, outputs.Count);
+        Assert.Equal(18, outputs.Count);
         foreach (var (path, expected) in outputs)
         {
             Assert.Equal(expected, again[path]);
@@ -60,6 +94,37 @@ public class ExemplarCompilesTests
     {
         var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
         source["constructs"]![0]!["programs"] = new JsonArray();
+        Assert.Throws<InvalidDataException>(() => ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString()));
+    }
+
+    [Fact]
+    public void TeachingGeneration_RendersPerAgentEntriesAndRejectsAClaimedHook()
+    {
+        var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
+        source["agentInstructions"] = string.Join('\n', source["agentInstructions"]!.GetValue<string>().Split('\n')
+            .Where(line => !line.Contains("hook", StringComparison.OrdinalIgnoreCase)));
+        JsonObject Agent(string file, bool hook, string closing) => new()
+        {
+            ["instructionFile"] = file, ["defaultPrimer"] = "inline", ["writeHook"] = hook, ["closing"] = closing
+        };
+        source["agents"] = new JsonObject
+        {
+            ["claude"] = Agent("CLAUDE.md", true, "Hooks are best-effort."),
+            ["codex"] = Agent("AGENTS.md", true, "Hooks are best-effort."),
+            ["gemini"] = Agent("GEMINI.md", true, "Hooks are best-effort."),
+            ["github"] = Agent(".github/copilot-instructions.md", false, "Copilot has no write hook.")
+        };
+        var outputs = ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString());
+        const string templates = "src/Calor.Compiler/Resources/Templates/";
+        Assert.Contains("\n\nCopilot has no write hook.\n\n*Generated", outputs[templates + "copilot-instructions.md.template"]);
+        Assert.Contains("\n\nHooks are best-effort.\n\n*Generated", outputs[templates + "GEMINI.md.template"]);
+        var manifest = JsonNode.Parse(outputs["src/Calor.Compiler/Resources/Teaching/Generated/agents.json"])!;
+        Assert.Equal(".github/copilot-instructions.md", manifest["github"]!["instructionFile"]!.GetValue<string>());
+        Assert.False(manifest["github"]!["writeHook"]!.GetValue<bool>());
+
+        source["agents"]!["github"]!["closing"] = "Hooks are best-effort.";
+        Assert.Throws<InvalidDataException>(() => ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString()));
+        source["agents"]!.AsObject().Remove("github");
         Assert.Throws<InvalidDataException>(() => ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString()));
     }
 
@@ -93,7 +158,9 @@ public class ExemplarCompilesTests
             Assert.Null(tag["description"]);
             var construct = source["constructs"]!.AsArray().Single(c => c!["id"]!.GetValue<string>() == target.GetValue<string>())!;
             Assert.Equal(construct["calorSyntax"]!.GetValue<string>(), lookup["tags"]![name]!["syntax"]!.GetValue<string>());
-            Assert.Equal(construct["description"]!.GetValue<string>(), lookup["tags"]![name]!["description"]!.GetValue<string>());
+            var details = construct["details"]?.GetValue<string>();
+            Assert.Equal(construct["description"]!.GetValue<string>() + (string.IsNullOrEmpty(details) ? "" : " " + details),
+                lookup["tags"]![name]!["description"]!.GetValue<string>());
         }
         var diagnostics = new List<Diagnostic>();
         var inputs = DocDriftChecker.LoadTeachingFromRepository(TeachingRoot(), diagnostics);

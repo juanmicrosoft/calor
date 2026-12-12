@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Effects;
 using Calor.Compiler.Parsing;
@@ -3082,6 +3083,121 @@ public class DocDriftCheckerTests
             Assert.Empty(diagnostics);
             Assert.Equal(DocDriftChecker.GenerateSyntaxReferenceMarkdown(new DocFile(relative, text)),
                 File.ReadAllText(mirror));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+    // #1798: effect claims about .NET members in the teaching text.
+    private static (JsonNode Claims, JsonNode Reference, string Page) EffectClaimSources()
+    {
+        var root = CliTestHarness.FindRepoRoot();
+        return (JsonNode.Parse(File.ReadAllText(Path.Combine(root, EffectClaimChecker.ClaimsPath)))!,
+            JsonNode.Parse(File.ReadAllText(Path.Combine(root, ExemplarCompileChecker.TeachingSourcePath)))!,
+            File.ReadAllText(Path.Combine(root, EffectClaimChecker.EffectsPagePath)));
+    }
+
+    private static List<Diagnostic> CheckEffectClaims(JsonNode claims, JsonNode reference, string page) =>
+        EffectClaimChecker.Check(new EffectClaimInputs(
+            new DocFile(EffectClaimChecker.ClaimsPath, claims.ToJsonString()),
+            new DocFile(ExemplarCompileChecker.TeachingSourcePath, reference.ToJsonString()),
+            new DocFile(EffectClaimChecker.EffectsPagePath, page)));
+
+    /// <summary>Keeps only the claims for <paramref name="member"/> so a mutation test compiles one probe.</summary>
+    private static void KeepClaimsFor(JsonNode claims, string member)
+    {
+        var kept = claims["claims"]!.AsArray().Where(c => c!["member"]!.GetValue<string>() == member)
+            .Select(c => c!.DeepClone()).ToArray();
+        claims["claims"] = new JsonArray(kept);
+    }
+
+    private static void AssertEffectClaimFinding(List<Diagnostic> findings, string fragment) =>
+        Assert.True(findings.Any(f => f.Code == DiagnosticCode.DocDriftEffectClaim && f.Message.Contains(fragment, StringComparison.Ordinal)),
+            $"No Calor1335 finding containing '{fragment}':\n{string.Join("\n", findings.Select(f => f.Message))}");
+
+    [Fact]
+    public void EffectClaims_HoldAndCoverEveryEffectSentenceOfTheTeachingText()
+    {
+        var (claims, reference, page) = EffectClaimSources();
+        var findings = CheckEffectClaims(claims, reference, page);
+        Assert.True(findings.Count == 0, string.Join("\n", findings.Select(f => f.Message)));
+        Assert.True(claims["claims"]!.AsArray().Count >= 40);
+    }
+
+    [Fact]
+    public void EffectClaims_AnInvertedOutcomeIsAFinding()
+    {
+        var (claims, reference, page) = EffectClaimSources();
+        KeepClaimsFor(claims, "System.String.Empty");
+        claims["claims"]![0]!["expect"] = "unknown";
+        AssertEffectClaimFinding(CheckEffectClaims(claims, reference, page), "Effect claim does not hold");
+    }
+
+    [Fact]
+    public void EffectClaims_AnUncoveredSentenceOrUnclassifiedFieldIsAFinding()
+    {
+        var (claims, reference, page) = EffectClaimSources();
+        KeepClaimsFor(claims, "none");
+        claims["exemptions"] = new JsonArray(claims["exemptions"]!.AsArray()
+            .Where(e => e!["sentence"]!.GetValue<string>() != "An empty ! declares Pure.").Select(e => e!.DeepClone()).ToArray());
+        reference["newProseField"] = "A new field.";
+        var findings = CheckEffectClaims(claims, reference, page);
+        AssertEffectClaimFinding(findings, "has no effect claim or exemption: \"An empty ! declares Pure.\"");
+        AssertEffectClaimFinding(findings, "'newProseField' is not classified");
+    }
+
+    [Fact]
+    public void EffectClaims_ANeedsAnnotationWithoutAClaimIsAFinding()
+    {
+        var (claims, reference, page) = EffectClaimSources();
+        KeepClaimsFor(claims, "none");
+        AssertEffectClaimFinding(CheckEffectClaims(claims, reference, page),
+            "annotation has no effect claim: \"Console.WriteLine(expression) Print line [needs cw]\"");
+    }
+
+    [Fact]
+    public void EffectClaims_AnEditedEffectsPageSentenceIsAFinding()
+    {
+        var (claims, reference, page) = EffectClaimSources();
+        KeepClaimsFor(claims, "System.EventArgs.Empty");
+        Assert.Contains("remain Unknown.", page);
+        AssertEffectClaimFinding(CheckEffectClaims(claims, reference, page.Replace("remain Unknown.", "remain unknown values.")),
+            "quotes a sentence no longer on");
+    }
+
+    [Fact]
+    public void EffectClaims_SelfCheckDocsExitsNonZeroOnAnInvertedClaim()
+    {
+        var source = CliTestHarness.FindRepoRoot();
+        var root = Directory.CreateTempSubdirectory("calor-effect-claims-").FullName;
+        try
+        {
+            foreach (var relative in new[] { ExemplarCompileChecker.TeachingSourcePath, EffectClaimChecker.EffectsPagePath })
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, relative))!);
+                File.Copy(Path.Combine(source, relative), Path.Combine(root, relative));
+            }
+            var regeneration = new List<Diagnostic>();
+            Assert.True(DocDriftChecker.RegenerateTeachingResources(root, regeneration), string.Join("\n", regeneration));
+            var (claims, _, _) = EffectClaimSources();
+            var inverted = claims["claims"]!.AsArray().First(c => c!["member"]!.GetValue<string>() == "System.String.Empty")!;
+            inverted["expect"] = "unknown";
+            File.WriteAllText(Path.Combine(root, EffectClaimChecker.ClaimsPath), claims.ToJsonString());
+
+            var output = new StringWriter();
+            var original = Console.Out;
+            Console.SetOut(output);
+            int exitCode;
+            try
+            {
+                exitCode = Calor.Compiler.Commands.SelfCheckCommand.Create()
+                    .Parse(["docs", "--root", root, "--teaching-only", "--format", "json"]).Invoke();
+            }
+            finally { Console.SetOut(original); }
+
+            Assert.Equal(1, exitCode);
+            using var report = JsonDocument.Parse(output.ToString());
+            var codes = report.RootElement.GetProperty("diagnostics").EnumerateArray()
+                .Select(d => d.GetProperty("code").GetString()).ToList();
+            Assert.Equal([DiagnosticCode.DocDriftEffectClaim], codes);
         }
         finally { Directory.Delete(root, recursive: true); }
     }
