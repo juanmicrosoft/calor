@@ -3,7 +3,7 @@
   "name": "Custom error message",
   "category": "advanced-contracts",
   "fixture": "contracts-project",
-  "prompt": "Add a public function called Divide to Contracts.calr that takes two integers (a and b) and returns a divided by b. Add a precondition with a custom error message \"Divisor must not be zero\" requiring b != 0.",
+  "prompt": "Add a public function called Divide to Contracts.calr that takes two integers (a and b) and returns a divided by b. Require b != 0, and reject b == 0 with the custom error message \"Divisor must not be zero\". A parameter refinement has no message clause; use calor_help for the current way to raise a custom message.",
   "verification": {
     "compilation": { "mustSucceed": true },
     "z3": { "enabled": false }

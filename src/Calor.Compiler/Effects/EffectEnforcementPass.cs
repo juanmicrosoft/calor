@@ -4330,8 +4330,12 @@ public sealed class EffectEnforcementPass
         {
             // Unknown argument inference cannot authorize a same-named manifest
             // overload. A declared delegate still supplies its invocation row.
+            // An unambiguous bare function exported by another module of this
+            // compilation is charged by name in the cross-module pass, never by
+            // argument types, so an untyped argument cannot change its row (#1736).
             if (_context.CallGraph.HasUnresolvedCallArguments(_context.CurrentFunctionId, span)
-                && (target.Contains('.') || ResolveLocalValueType(target) is null or UnknownLocalTypeSentinel))
+                && (target.Contains('.') || ResolveLocalValueType(target) is null or UnknownLocalTypeSentinel)
+                && !IsUnambiguousCrossModuleBareCall(target))
                 return UnknownResolvedOperation(target, span);
             var exactInternalIds = _context.CallGraph.ResolveCallSites(
                 _context.CurrentFunctionId,
@@ -6017,6 +6021,12 @@ public sealed class EffectEnforcementPass
                 .ToArray();
             return matches.Length == 1 ? matches[0] : null;
         }
+
+        private bool IsUnambiguousCrossModuleBareCall(string target) =>
+            !target.Contains('.')
+            && _context.CrossModuleFunctionNames.Contains(target)
+            && !_context.Functions.Values.Any(function => function.Name.Equals(target, StringComparison.Ordinal))
+            && !IsLocalFunctionName(target);
 
         /// <summary>
         /// Resolves a variable name to its manifest-ready declared type: parameters,
