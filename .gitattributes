@@ -13,3 +13,4 @@
 /src/Calor.Compiler/Resources/Templates/*.md.template text eol=lf
 /docs/syntax-reference/current-language.md text eol=lf
 /website/content/syntax-reference/current-language.mdx text eol=lf
+/tests/TestData/Tokenizers/** -text

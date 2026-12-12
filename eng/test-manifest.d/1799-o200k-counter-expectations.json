@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1799: ProxyTokenizer matches the pinned o200k counter expectations for one .calr and one .cs fixture"
+}

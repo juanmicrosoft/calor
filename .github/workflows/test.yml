@@ -115,6 +115,7 @@ jobs:
           python3 scripts/test_ppe1_historical_replay.py
           python3 scripts/test_registered_ledger_historical_replay.py
           python3 scripts/test_count_tokens.py
+          python3 scripts/test_tokenizer_counters.py
 
       # #1421 (0.24 G2): the determinism protocol's gate. The validator checks this step
       # structurally (D014): its own step, no condition, unmasked. With --baseline-ref it also
@@ -222,6 +223,17 @@ jobs:
           dotnet build tools/calor-allowlist-audit/CalorAllowlistAudit.csproj \
             -c Release --no-restore
           dotnet tools/calor-allowlist-audit/bin/Release/net10.0/calor-allowlist-audit.dll
+
+      # #1799: the offline o200k_base counter is a Calor program built with the
+      # solution. Run it twice in a network namespace that denies every connection
+      # (the test proves the denial first); both runs must be byte-identical and
+      # match the counts ProxyTokenizer is pinned to.
+      - name: Check the offline o200k counter without network (#1799)
+        run: |
+          set -euo pipefail
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          CALOR_O200K_COUNTER=tools/calor-o200k-count/bin/Release/net10.0/calor-o200k-count.dll \
+            python3 scripts/test_tokenizer_counters.py -v RealO200kCounterTests
 
       - name: Run index/query correctness gate
         run: >-
