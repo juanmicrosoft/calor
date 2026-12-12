@@ -100,6 +100,7 @@ After freezing, this document may be superseded only for a **documented empirica
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
 **Annex version: A-1.15 (additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
+additive A-1.14.2, 2026-12-12 — voids the shakedown round of `w5-replication-033` for a Seatbelt profile defect (client read of `/private/etc/auto_master`), allowlists that file and moves the harness commit to *H*₂; changes no count, ceiling, model or reading;
 additive A-1.14.1, 2026-12-12 — pins the A-1.14 harness at a commit *H*
 separate from the unchanged #1807 product commit, before any paid run; changes no count, ceiling,
 model or reading; authorises no spend;
@@ -426,6 +427,53 @@ change is a new sub-entry (`A-1.15.1`, …), and a ceiling is raised only by a n
 - Ceilings are cumulative. They include the pilot, retries and voided attempts.
 - The abort triggers are those of the record.
 - No figure is compared across epochs or across agents.
+
+**A-1.14.2 — voids the shakedown round of the first #1810 Part A epoch for a Seatbelt profile defect, and moves the harness commit (2026-12-12).**
+Additive amendment, recorded without sight of any catch. Every prior frozen row, table header and
+entry stays byte-identical, including A-1.14, A-1.14.1 and PP-W7. No pair, arm, run count, model,
+ceiling, per-run limit, measure or reading changes.
+
+**What happened.** Under A-1.14.1, at harness commit *H* `b39af1cc43e9c3938b7fa852c47568f1ba01bebb`:
+- The Part A zero-cost pass `w5-replication-033-null` was green: 27 of 27 runs, and every expected
+  catch-channel cell.
+- The pilot `w5-replication-033-pilot` ran 9 of 9 valid, with no Seatbelt denial. It cost
+  $1.211705 API-equivalent.
+- The registered epoch `w5-replication-033` then started. In its first interleaved round, the
+  shakedown, the operator inspected validity fields only. 26 of 27 runs were clean on every field.
+- One run, `W5A-003-config-echo/calor/run-1`, was valid, but its `isolation.sandboxDenials` held
+  one Seatbelt denial: `tool: claude`, `file-read-data`, `/private/etc/auto_master`, failed.
+- A-1.14 defines an isolation violation as a recorded Seatbelt denial. The operator therefore
+  stopped the collection during round 2 and killed the run in flight, which is unpriced. The
+  epoch spent $3.717732 API-equivalent over 28 attempts. Nothing was charged.
+
+**Classification.** This is a harness defect under the A-1.14 shakedown clause ("A harness defect
+voids the round; the collection restarts under a new epoch id, and the voided round still counts
+against the ceiling"), not an agent isolation violation:
+- The denied read is the client's own read of the macOS automount map.
+- It is not the checkout, a reference or held-out file, or a path the agent named.
+- The Seatbelt profile allows the comparable system files (`/private/etc/localtime`, `hosts`,
+  `resolv.conf`, `services`) but omitted this one.
+- A scan of every isolation record of the null pass, the pilot and round 1 (64 records) finds no
+  other denial.
+
+**Registered change.**
+- Round 1 of `w5-replication-033` is **void**. The epoch is not read and not counted toward any
+  reading. Its $3.717732 counts against the Part A ceiling, as does the pilot's $1.211705. The
+  remaining Part A ceiling is **$395.070563**.
+- `arm-isolation.py` adds `/private/etc/auto_master` to its system-file read allowlist. No other
+  rule changes. A test shows that file is readable under the profile, and that another
+  `/private/etc` file still is not.
+- **New harness commit *H*₂**: the merge commit of the pull request that adds this entry. It is
+  appended to the spend record before the new zero-cost pass. *H* rules of A-1.14.1 apply to
+  *H*₂ unchanged, including the fixture check against `619404fbd`. The product commit stays
+  `619404fbd`.
+- At *H*₂: a new zero-cost pass, a new 9-run pilot that counts against the ceiling, then the
+  registered epoch under a new epoch id. All are run with `--spend-ceiling` set to the ceiling
+  remaining at its start.
+- **The trigger stays literal** for any denial or recorded outside read that touches the
+  checkout, a reference, held-out or smoke file, the product tree, or the network. A further
+  denial of any kind in the new epoch is reported to the coordinator before the next round. A
+  second voided round needs a further sub-entry.
 
 **A-1.14.1 — separates the harness pin from the product pin for both A-1.14 parts, before any paid run (2026-12-12).**
 Additive amendment, not a result and not a spend authorisation. Recorded before any pilot,

@@ -249,7 +249,9 @@ SYSTEM_TREES = ("/System", "/usr/lib", "/usr/share", "/usr/bin", "/usr/sbin",
                 "/bin", "/sbin", "/Library/Apple/System")
 SYSTEM_FILES = ("/", "/dev/null", "/dev/urandom", "/dev/random",
                 "/private/etc/localtime", "/private/etc/hosts",
-                "/private/etc/resolv.conf", "/private/etc/services")
+                "/private/etc/resolv.conf", "/private/etc/services",
+                # Claude Code 2.1.326 reads the automount map at startup (A-1.14.2).
+                "/private/etc/auto_master")
 # macOS root compatibility links. getaddrinfo reaches mDNSResponder through
 # /var/run, so without link metadata even "localhost" fails (ENOTFOUND).
 ROOT_LINKS = ("/etc", "/tmp", "/var")
