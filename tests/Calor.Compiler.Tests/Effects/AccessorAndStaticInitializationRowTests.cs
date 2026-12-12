@@ -418,5 +418,104 @@ public class AccessorAndStaticInitializationRowTests
         Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics) + "\n" + source);
         return module;
     }
+    // #1511: a multi-file build (cross-module enforcement) treated every partial class as
+    // open, so its static initialization was Unknown and Calor0422 fired even when the
+    // only part was in this file, as after a lossy partial-class merge.
+    private static IReadOnlyList<Diagnostic> BuildErrors(params string[] sources)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-1511-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var files = sources.Select((source, index) =>
+            {
+                var path = Path.Combine(directory, $"M{index}.calr");
+                File.WriteAllText(path, source);
+                return new FileInfo(path);
+            }).ToList();
+            var sink = new DiagnosticBag();
+            var result = CompilationDriver.CompileAll(files,
+                _ => new CompilationOptions { StatusWriter = TextWriter.Null },
+                crossModuleEnforcement: true,
+                crossModulePolicy: Calor.Compiler.Effects.UnknownCallPolicy.Strict,
+                diagnosticSink: sink);
+            return result.Compiled.SelectMany(file => file.Result.Diagnostics.Errors)
+                .Concat(sink.Errors).ToList();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private const string OtherModule = """
+        module Other
+          func Two public () → int
+            !
+            return 2
+        """;
+
+    [Fact]
+    public void PartialStaticInitialization_OnlyPartInAMultiFileBuild_IsComplete()
+    {
+        const string bag = """
+            module Bags
+              class Bag partial
+                field int:started static = 0
+
+              func Started public () → int
+                !
+                return Bag.started
+            """;
+
+        Assert.Empty(BuildErrors(bag, OtherModule));
+    }
+
+    [Fact]
+    public void PartialStaticInitialization_OnlyPartInAMultiFileBuild_ReportsTheRealEffect()
+    {
+        var source = Defaults("", "! fs:r").Replace("class Defaults", "class Defaults partial");
+
+        var error = Assert.Single(BuildErrors(source, OtherModule),
+            e => e.Code == DiagnosticCode.ConstructorEffectContractUnavailable);
+        Assert.Contains("'fs:r'", error.Message);
+        Assert.DoesNotContain("'unknown'", error.Message);
+    }
+
+    [Fact]
+    public void PartialStaticInitialization_PartsInTwoFiles_StaysOpen()
+    {
+        const string first = """
+            module First
+              class Bag partial
+                field int:started static = 0
+            """;
+        const string second = """
+            module Second
+              class Bag partial
+                func Count public () → int
+                  !
+                  return 1
+            """;
+
+        Assert.Contains(BuildErrors(first, second), error =>
+            error.Code == DiagnosticCode.ConstructorEffectContractUnavailable
+            && error.Message.Contains("'unknown'"));
+    }
+    [Fact]
+    public void PartialStaticInitialization_PartInAnotherFilesPreservedCSharp_StaysOpen()
+    {
+        const string first = """
+            module First
+              class Bag partial
+                field int:started static = 0
+            """;
+        const string payload = "public partial class Bag { public static int Extra = 1; }";
+        var second = $"module Second\n  raw unit {System.Text.Encoding.UTF8.GetByteCount(payload)}\n{payload}\n";
+
+        Assert.Contains(BuildErrors(first, second), error =>
+            error.Code == DiagnosticCode.ConstructorEffectContractUnavailable
+            && error.Message.Contains("'unknown'"));
+    }
 }
 
