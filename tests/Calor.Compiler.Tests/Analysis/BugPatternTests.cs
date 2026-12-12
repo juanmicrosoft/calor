@@ -826,4 +826,54 @@ module Test Test block
     }
 
     #endregion
+
+    #region Deferred Division Tests (#909)
+
+    private const string CoalesceDivision = @"
+module Probe
+  func Fallback (int?:x, int:y) → int
+    !
+    return x ?? 10 / y";
+
+    private const string PlainDivision = @"
+module Probe
+  func Fallback (int?:x, int:y) → int
+    !
+    return 10 / y";
+
+    [Fact]
+    public void DivisionByZero_UnderCoalesce_ReportedAsOftenAsPlainDivision()
+    {
+        int Count(string source)
+        {
+            var func = GetFunction(source, out var parseDiag);
+            Assert.False(parseDiag.HasErrors, string.Join("; ", parseDiag.Select(d => d.Message)));
+            var diagnostics = new DiagnosticBag();
+            new DivisionByZeroChecker(DefaultOptions).Check(func, diagnostics);
+            return diagnostics.Count(d => d.Code == DiagnosticCode.DivisionByZero);
+        }
+
+        var plain = Count(PlainDivision);
+        Assert.Equal(1, plain);
+        Assert.Equal(plain, Count(CoalesceDivision));
+    }
+
+    [Fact]
+    public void PreconditionSuggester_SkipsDivisionOnlyReachedThroughDeferredChild()
+    {
+        IReadOnlyList<Diagnostic> Suggestions(string source)
+        {
+            var func = GetFunction(source, out var parseDiag);
+            Assert.False(parseDiag.HasErrors, string.Join("; ", parseDiag.Select(d => d.Message)));
+            var diagnostics = new DiagnosticBag();
+            new PreconditionSuggester(new BugPatternOptions { ReportOnlyVerified = false }).Check(func, diagnostics);
+            return diagnostics.Where(d => d.Code == DiagnosticCode.MissingPrecondition).ToList();
+        }
+
+        Assert.Empty(Suggestions(CoalesceDivision));
+        var unconditional = Assert.Single(Suggestions(PlainDivision));
+        Assert.Contains("y | (# != 0)", unconditional.Message, StringComparison.Ordinal);
+    }
+
+    #endregion
 }
