@@ -75,7 +75,7 @@ Syntax: `Property: obj.Property. Method: obj.Method(arg).` Examples: task_31, co
 
 ## for loop
 
-Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other.
+Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other. Count with from/to when the bound cannot change in the body; use while otherwise.
 
 Syntax: `for i from start to end step stepValue; for i = start; condition; i = next` Examples: primer_loops, complete_reevaluated_for, copilot_smoke.
 
@@ -99,7 +99,7 @@ Syntax: `if condition; else if condition; else` Examples: primer_branching.
 
 ## ternary / conditional expression
 
-Use a conditional expression to choose a value and if for statements; only the selected branch evaluates.
+Use a conditional expression when a condition chooses a value; use if for statement bodies and side effects. Only the selected branch evaluates.
 
 Syntax: `condition ? trueValue : falseValue` Examples: task_4.
 
@@ -147,7 +147,7 @@ Syntax: `! effect1,effect2,...` Examples: primer_effects.
 
 ## precondition
 
-A parameter refinement, with # for the value, checked on entry and every reassignment: (int:lo, int:hi | (# > lo)). Use it, not an if-throw guard; failure throws ArgumentOutOfRangeException.
+A parameter refinement, with # for the value, checked on entry and every reassignment: (int:lo, int:hi | (# > lo)). Use a refinement, not an if-throw guard. Failure throws ArgumentOutOfRangeException.
 
 Syntax: `type:name | (condition on #)` Examples: primer_contracts.
 
@@ -195,7 +195,7 @@ Syntax: `ctor (type:param, ...)` Examples: task_33.
 
 ## switch expression
 
-match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one; branch on one value against 3+ constants with match, otherwise if.
+match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one. Branching on one value against 3 or more constants uses match; otherwise use if.
 
 Syntax: `match expression with indented case pattern → result arms` Examples: complex_enum.
 

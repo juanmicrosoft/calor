@@ -102,7 +102,7 @@
       "open": "for i from start to end step stepValue; for i = start; condition; i = next",
       "close": "(none)",
       "tag": "for",
-      "description": "Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other. The update does not run after break. Checked range overflow ends the snapshot range. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.",
+      "description": "Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other. Count with from/to when the bound cannot change in the body; use while otherwise. The update does not run after break. Checked range overflow ends the snapshot range. while also leaves its counter in scope after the loop.",
       "csharpEquivalent": "for (int i = 0; i < 10; i++) { ... }\nfor (int i = 0; i <= 10; i++) { ... }\nfor (int i = 0; i < 100; i += 2) { ... }"
     },
     {
@@ -249,7 +249,7 @@
       "open": "match expression with indented case pattern → result arms",
       "close": "(none)",
       "tag": "match",
-      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one; branch on one value against 3+ constants with match, otherwise if. Preserve pattern guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
+      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one. Branching on one value against 3 or more constants uses match; otherwise use if. Preserve pattern guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
       "csharpEquivalent": "x switch { 1 => \"one\", 2 => \"two\", _ => \"other\" }\nshape switch { Circle c => c.Area(), Rectangle r => r.Width * r.Height }"
     },
     {

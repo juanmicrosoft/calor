@@ -199,8 +199,8 @@
         "for loop"
       ],
       "calorSyntax": "for i from start to end step stepValue; for i = start; condition; i = next",
-      "description": "Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other.",
-      "details": "The update does not run after break. Checked range overflow ends the snapshot range. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.",
+      "description": "Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other. Count with from/to when the bound cannot change in the body; use while otherwise.",
+      "details": "The update does not run after break. Checked range overflow ends the snapshot range. while also leaves its counter in scope after the loop.",
       "programs": [
         "primer_loops",
         "complete_reevaluated_for",
@@ -283,7 +283,7 @@
         "ternary expression"
       ],
       "calorSyntax": "condition ? trueValue : falseValue",
-      "description": "Use a conditional expression to choose a value and if for statements; only the selected branch evaluates.",
+      "description": "Use a conditional expression when a condition chooses a value; use if for statement bodies and side effects. Only the selected branch evaluates.",
       "details": "Conditional and null-coalescing operators associate right; ordinary binary operators associate left. Calor1305 offers a safe conditional-return patch for matching primitive literals and compatible declared return types; calls, assignments, lambdas, comments and mixed types are not rewritten.",
       "programs": [
         "task_4"
@@ -450,7 +450,7 @@
         "precondition"
       ],
       "calorSyntax": "type:name | (condition on #)",
-      "description": "A parameter refinement, with # for the value, checked on entry and every reassignment: (int:lo, int:hi | (# > lo)). Use it, not an if-throw guard; failure throws ArgumentOutOfRangeException.",
+      "description": "A parameter refinement, with # for the value, checked on entry and every reassignment: (int:lo, int:hi | (# > lo)). Use a refinement, not an if-throw guard. Failure throws ArgumentOutOfRangeException.",
       "details": "A condition on several parameters refines the last one and names the earlier ones. There is no separate precondition clause. The failure message is generated, so keep a guard only when callers need another exception type or a custom message.",
       "programs": [
         "primer_contracts"
@@ -602,7 +602,7 @@
         "switch expression"
       ],
       "calorSyntax": "match expression with indented case pattern → result arms",
-      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one; branch on one value against 3+ constants with match, otherwise if.",
+      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one. Branching on one value against 3 or more constants uses match; otherwise use if.",
       "details": "Preserve pattern guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
       "programs": [
         "complex_enum"
