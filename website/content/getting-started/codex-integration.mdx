@@ -93,11 +93,11 @@ indent-only syntax, contracts, effects, IDs, and the required validation loop.
 Re-running init updates the managed section without replacing unrelated project
 instructions.
 
-Since 0.32, `AGENTS.md` carries the Calor syntax primer by default, so the agent
-reads the syntax without an extra tool call. That adds about 1,590 tokens to
-every session. `calor init --ai codex --primer pointer` writes a shorter file
-that points to the primer (`calor://primer`, or `calor primer` on the command
-line) instead. See [calor init](/docs/cli/init/#default-primer-form-per-agent).
+Since 0.33, `AGENTS.md` points to the Calor syntax primer (`calor://primer`, or
+`calor primer` on the command line) by default, because the #1820 check recorded
+this client reading it through the MCP server. `calor init --ai codex --primer inline`
+puts the primer text in the file instead, which adds about 1,590 tokens to every
+session. See [calor init](/docs/cli/init/#default-primer-form-per-agent).
 
 ---
 

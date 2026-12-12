@@ -17,7 +17,8 @@ namespace Calor.Compiler.Tests;
 /// </summary>
 public sealed class InitAgentOutputTests : IDisposable
 {
-    private const string TestFileRule = "You may create and edit C# test files under `tests/`.";
+    // #1809 added the sentence; #1825 widens it to `.calr` tests. Both forms name tests/.
+    private const string TestFileRule = "test files under `tests/`.";
     private const string InlineRule = "Rule 0: Read the primer below before writing Calor";
     private const string PointerRule = "Rule 0: Read `calor://primer` before writing Calor";
     private static readonly Regex DotNetVersion = new(@"\.NET \d", RegexOptions.Compiled);

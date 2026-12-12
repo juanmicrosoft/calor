@@ -121,15 +121,17 @@ decision is `docs/plans/0.32-delivery-and-budget-record.md` (#1823).
 
 | Agent | Default `--primer` | Starter file by default |
 |:------|:-------------------|:------------------------|
-| `claude` | `inline` | No |
-| `codex` | `inline` | No |
+| `claude` | `pointer` | No |
+| `codex` | `pointer` | No |
 | `gemini` | `inline` | No |
 | `github` | `inline` | No |
 
-No client is yet recorded as reading `calor://primer` through the MCP server
-(see "Resource reads by client" in the `calor mcp` documentation), so each gets the
-primer text in its agent file. That adds about 1,590 tokens to every session.
-Pass `--primer pointer` for the shorter file. The rules are in the agent file in
+Since 0.33, Claude Code and Codex CLI are recorded as reading `calor://primer`
+through the MCP server (see "Resource reads by client" in the `calor mcp`
+documentation), so their agent files point to the primer. Gemini CLI and GitHub
+Copilot are not checked, so they get the primer text in the agent file, which adds
+about 1,590 tokens to every session. `--primer inline` or `--primer pointer`
+selects either form for any agent. The rules are in the agent file in
 both forms; the MCP server's own instructions only point to the primer and the agent
 file. An existing project changes only when you run `calor init` again.
 
