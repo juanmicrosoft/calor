@@ -66,6 +66,60 @@ syntax in the current compiler.
 Exit codes are `0` for success, `1` for remaining errors or failed writes, and
 `2` when `--apply` is missing or the options are misused.
 
+## Fix coverage for agent-hit diagnostics
+
+A *safe* fix is applied by `calor fix --apply`, by MCP `calor_check` with
+`apply: true` and by MCP `calor_compile`. Any other fix is a suggestion for
+review. A fix is marked safe only when the rewrite is syntactic and has one
+reading. A fix that edits an effect row (a `!` line), a parameter refinement or
+a postcondition is never marked safe (`SafeFixPolicyTests`).
+
+### The three codes agents hit most (#1605 Stage 1)
+
+Counted over failed iterations of the two 0.30 Calor arms (B and B′, 100 runs)
+in `bench/phase0-agent-native/epochs/eval-030-stage1-c6/report.json`, field
+`arms.<arm>.pairs.<pair>.runs[].failedIterations[].codes`. Causes are from the
+#1645 triage. #1605 recorded no `Calor0006` hit in any arm.
+
+| Code | Iterations | Site agents hit | Fix |
+|:-----|-----------:|:----------------|:----|
+| `Calor0100` | 28 | Empty source file at build time (22, a harness artifact) | None: an empty file has no intended content to restore. |
+| | | A keyword used as a name, such as a local named `out` (4) | Inserts `@`. Safe where the next token is `=`, `,` or `)`; elsewhere a suggestion. Test: `WrongFormFix_IsAppliedOnlyWhenSafe`. |
+| | | C# modifier order, `private func Name` (2) | Moves the modifiers after the name. Safe for `func`, `class`, `record` and `module` without type parameters; a suggestion for others. Same test. |
+| `Calor0102` | 25 | The same empty file (22), and the keyword-as-name cascade (3), which #1990 removed | None: the empty-file case has nothing to restore. |
+| `Calor0410` | 8 | A missing effect code, such as `alloc` | Unchanged: a row edit, offered for review and never marked safe. |
+
+Of these 61 code occurrences, 8 (13%) carried a fix before this change, all
+`Calor0410` row suggestions, and none (0%) a safe fix. With this change, 14
+(23%) carry a fix and 6 (10%) a safe one: the keyword-as-name and
+modifier-order sites. The 44 empty-file occurrences and the 3 cascade
+occurrences that #1990 removed have none.
+
+### Wrong-form visibility and modifier words
+
+0.30 reports a short or mis-cased visibility or modifier and names the C# word
+(`pub` → `public`, `virt` → `virtual`, `Static` → `static`). Where it lands
+depends on the header (`AgentDiagnosticTests`):
+
+| Header | Error | Fix |
+|:-------|:------|:----|
+| `class`, `record`, nested `module` | `Calor0107` unknown class modifier | Replaces the word. Safe unless the word is `int` (a type?), `st` (`struct`?) or `ext`, or the replacement is `static` (static classes are removed). |
+| Class `func`, `field`, `property` | `Calor0107` unknown member modifier | Replaces the word. Safe unless the word is `int` or `ext` (an extension?). Short visibilities now get a hint here too. |
+| Module-level `func` | `Calor0107` unsupported module-level function modifier | Names and replaces a visibility, `async` or `static` word. Safe unless the word is `int`. |
+| `ctor`, `enum`, `interface`, `delegate`, `event` | A header-specific error that does not name the word | No fix: the header check rejects the word before modifier parsing. |
+
+`Calor0122` (unknown visibility) and the parameter-modifier case error are not
+reached from native source. A header word that is not a visibility is read as a
+modifier, and an inline signature reads `Ref` as a type name. Compound
+visibilities are two words, `protected internal` and `private protected`.
+
+### Errors for old forms
+
+A future cut-over error for an old spelling may carry its own fix. That fix is
+safe under the same test: the rewrite is syntactic and has one reading, and it
+never edits an effect row or a contract. The batch rewriter's rules
+(`--migrate`) are a separate class and are never marked safe.
+
 ## Breaking-window migration (`--migrate`)
 
 `calor fix --migrate 0.32` rewrites 0.30 source to the forms decided in the 0.32

@@ -19,6 +19,14 @@ All notable changes to this project will be documented in this file.
   suggestion proposed `y | (# != 0)` for a division that runs only on some paths,
   such as the fallback of `x ?? 10 / y`. It now skips the `??` fallback, the
   consequent of an implication and lambda bodies (#909).
+- **More wrong-form errors carry a fix.** A short or mis-cased visibility or
+  modifier (`pub`, `virt`, `Static`) is `Calor0107` and now carries a fix that
+  replaces the word. A keyword used as a name gets an `@` escape, and C# modifier
+  order (`private func Name`) gets a move to `func Name private`. Each fix is
+  applied automatically only when the rewrite has one reading; `int` (a type?) and
+  `ext` stay suggestions. The teaching reference now spells compound visibility
+  as two words, `protected internal` and `private protected`, which is what the
+  parser accepts (#1790).
 - **The language server prefers only safe fixes.** A quick fix is marked
   preferred, which an editor's auto-fix command applies without review, only when
   the fix is marked safe to apply. A test now pins that no fix that edits an

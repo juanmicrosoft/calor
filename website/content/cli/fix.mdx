@@ -36,6 +36,25 @@ The archived section-tag migrations (`--heal-closers`, `--elide-call-closers`,
 `--revert`, `--log`) were removed in 0.30 with the `§` syntax, as were
 `--compact-ids` and `--drop-structural-ids`. Passing one is an error.
 
+## Fix coverage for agent-hit diagnostics
+
+A fix is marked safe, and applied without review, only when the rewrite is
+syntactic and has one reading. A fix that edits an effect row, a parameter
+refinement or a postcondition is never safe.
+
+The three codes the 0.30 Calor arms of the #1605 evaluation hit most were
+`Calor0100` (28 failed iterations), `Calor0102` (25) and `Calor0410` (8). Most
+`Calor0100` and `Calor0102` hits were an empty file from the harness, which has
+no fix. A keyword used as a name now gets an `@` escape, and C# modifier order
+(`private func Name`) gets a move to `func Name private`. `Calor0410` keeps its
+row suggestion, which is never applied automatically.
+
+A short or mis-cased visibility or modifier (`pub`, `virt`, `Static`) is
+`Calor0107` and now carries a fix that replaces the word. It is safe unless the
+word has a second reading: `int` may be a type, `st` may mean `struct`, `ext`
+may mean an extension, and `static` classes are removed. Compound visibilities
+are two words, `protected internal` and `private protected`.
+
 ## Breaking-window migration
 
 `calor fix --migrate 0.32` rewrites 0.30 source to the forms decided in the 0.32
