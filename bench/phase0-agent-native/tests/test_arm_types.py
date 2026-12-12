@@ -154,5 +154,80 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("names no arm type", json.loads(undeclared.stdout)["reason"])
 
 
+def _sdk():
+    try:
+        return subprocess.run(["dotnet", "--version"], cwd=BENCH, capture_output=True, text=True,
+                              timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+STUB_ORACLE = """import argparse, json, sys
+from pathlib import Path
+p = argparse.ArgumentParser(); p.add_argument("cmd")
+for name in ("--task", "--arm", "--src", "--work", "--out"):
+    p.add_argument(name)
+a = p.parse_args()
+if a.cmd == "count":
+    print(3); sys.exit(0)
+built = (Path(a.src) / "bin/Debug/net10.0/Src.dll").is_file()
+Path(a.out).write_text(json.dumps({"schema": "oracle-result/1", "total": 3, "passed": 3 if built else 0,
+    "failed": 0 if built else 3, "failedCases": [] if built else ["c1", "c2", "c3"]}))
+"""
+
+
+class GraderSelectionTests(unittest.TestCase):
+    def test_calor_and_csharp_declare_a_grader_per_runner(self):
+        for name in ("calor", "csharp"):
+            graders = arms.load_arm_type(name)["graders"]
+            self.assertEqual(graders["dotnet-test"], {"kind": "xunit-heldout"})
+            self.assertIn("{bench}/oracle/oracle.py", graders["process-oracle"]["command"])
+        self.assertEqual(set(arms.load_arm_type("toy", TYPES)["graders"]), {"command"})
+
+    @unittest.skipUnless(TOOLS, "bash, jq and shasum are required")
+    def test_a_runner_the_arm_type_cannot_grade_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pair = Path(tmp) / TOY_PAIR.name
+            shutil.copytree(TOY_PAIR, pair)
+            manifest = json.loads((pair / "pair.json").read_text())
+            manifest["tests"]["runner"] = "process-oracle"
+            (pair / "pair.json").write_text(json.dumps(manifest))
+            run = run_pair("--pair", pair, "--arm", "toy", "--arm-definitions", TYPES, "--null-agent",
+                           "--no-isolation", "--out", Path(tmp) / "out")
+            self.assertEqual(run.returncode, 3, run.stderr)
+            self.assertIn("no grader for tests.runner process-oracle", run.stderr)
+
+    @unittest.skipUnless(TOOLS and _sdk(), "the pinned .NET SDK is required")
+    def test_process_oracle_runner_grades_the_csharp_arm_in_loop_and_at_the_end(self):
+        with tempfile.TemporaryDirectory(prefix="p0-oracle-runner-") as tmp:
+            root = Path(tmp).resolve()
+            shutil.copyfile(BENCH.parents[1] / "global.json", root / "global.json")
+            types = root / "types"
+            shutil.copytree(BENCH / "active-syntax/arms/csharp", types / "csharp")
+            doc = json.loads((types / "csharp/arm-type.json").read_text())
+            (types / "csharp/oracle.py").write_text(STUB_ORACLE)
+            oracle = doc["graders"]["process-oracle"]
+            for field in ("command", "count"):
+                oracle[field] = [w.replace("{bench}/oracle", "{typeDir}") for w in oracle[field]]
+            (types / "csharp/arm-type.json").write_text(json.dumps(doc))
+            pair = root / "N1-001-string-utils"
+            shutil.copytree(BENCH / "pairs/N1-001-string-utils", pair)
+            manifest = json.loads((pair / "pair.json").read_text())
+            manifest["tests"]["runner"] = "process-oracle"
+            (pair / "pair.json").write_text(json.dumps(manifest))
+            out = root / "out"
+            run = run_pair("--pair", pair, "--arm", "csharp", "--arm-definitions", types, "--null-agent",
+                           "--no-isolation", "--out", out, env=dict(os.environ, TMPDIR=str(root)))
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            run_dir = out / pair.name / "csharp/run-1"
+            result = json.loads((run_dir / "result.json").read_text())
+            self.assertEqual((result["taskSuccess"], result["heldoutPassed"], result["heldoutRunner"]),
+                             (True, 3, "process-oracle"))
+            self.assertEqual(result["heldoutFinal"]["source"], "grader")
+            self.assertFalse((run_dir / "heldout/HeldOut.csproj").exists())
+            journal = [json.loads(line) for line in (run_dir / "journal.jsonl").read_text().splitlines()]
+            self.assertEqual([r["heldout_pass"] for r in journal], [3, 3])
+
+
 if __name__ == "__main__":
     unittest.main()
