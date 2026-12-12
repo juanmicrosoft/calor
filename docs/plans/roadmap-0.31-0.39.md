@@ -18,7 +18,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 2. Before adding or tightening a hard error, report the conversion scorecard's native file count, Calor:C# token density, and the number of files newly preserved whole as C#. Neither native count nor density may regress.
 3. Before adding a guarantee, measure the defect class in agent output. Specify the hold branch for a zero or unmeasurable base rate.
 4. Before a paid agent run, register one pinned model, a spend ceiling, abort triggers, a zero-cost `--null-agent` pass, and the reading for each possible outcome.
-5. No acceptance criterion assumes that models have learned Calor.
+5. No acceptance criterion assumes that models have learned Calor. Which Calor the project publishes, and why converted open-source code is not part of it, is in [Public Calor](../contributing/public-calor.md) (#1839).
 6. After the edition declaration (#1805), do not remove or reinterpret accepted syntax, change a compiling program's meaning, or add a default-on hard error. #1805 decides whether soundness corrections are exempt. Additive syntax is allowed. A later breaking edition ships a rewriter and migrates fixtures, pairs, and documentation in that change.
 7. Through 0.37 the gating comparators are conventional C# and equipped C# (executable specifications and analyzers). Rust may be reported; it does not decide a gate.
 8. File outreach, spend and edition choices as maintainer decisions, with their options written down.
