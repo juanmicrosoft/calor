@@ -405,6 +405,62 @@ public sealed class DeclarationIdentitySidecarTests : IDisposable
         Assert.False(File.Exists(PathFor(".calor/ids.transaction.json")));
     }
 
+    [Theory]
+    [InlineData("class", 2, 9, "Calculator", "class Calculator", "new Calculator()")]
+    [InlineData("label", 1, 8, "Arithmetic", "module Arithmetic", "new Adder()")]
+    public void CalorRenameCommandKeepsTypeAndFileLabelIdentityInRegisteredProject(
+        string target, int line, int column, string newName, string renamedText, string callerText)
+    {
+        const string library = "module Library\n  class Adder\n    func Add (int:x) → int\n      !\n      return x\n";
+        const string caller = "module Caller\n  func Use () → int\n    !\n    return new Adder().Add(1)\n";
+        var file = Write("library.calr", library);
+        var callerFile = Write("caller.calr", caller);
+        var before = Store.Sync([file, callerFile]);
+        var oldName = target == "class" ? "Adder" : "Library";
+
+        var (exitCode, stdout, stderr) = CliTestHarness.RunCli(_root,
+            "rename", _root, "--file", file, "--line", line.ToString(), "--column", column.ToString(), "--to", newName);
+
+        Assert.True(exitCode == 0, stdout + stderr);
+        Assert.Contains(renamedText, File.ReadAllText(file));
+        Assert.Contains(callerText, File.ReadAllText(callerFile));
+        var after = Store.Sync();
+        Assert.Equal(before.Declarations.Single(d => d.File == "library.calr" && d.Name == oldName).Id,
+            after.Declarations.Single(d => d.File == "library.calr" && d.Name == newName).Id);
+        Assert.Equal(before.Declarations.Single(d => d.Name == "Add").Id, after.Declarations.Single(d => d.Name == "Add").Id);
+        Assert.False(File.Exists(PathFor(".calor/ids.transaction.json")));
+    }
+
+    [Fact]
+    public void TextFileLabelRenameKeepsTheIdAfterSync()
+    {
+        var file = Write("active.calr", Original);
+        var before = Store.Sync([file]).Declarations;
+        File.WriteAllText(file, Original.Replace("module Demo", "module Renamed"));
+        var after = Store.Sync().Declarations;
+        Assert.Equal(before.Single(d => d.Name == "Demo").Id, after.Single(d => d.Name == "Renamed").Id);
+        Assert.Equal(before.Single(d => d.Name == "Add").Id, after.Single(d => d.Name == "Add").Id);
+    }
+
+    [Fact]
+    public void TextRenameOfSplitTypePartsRefusesAsAmbiguous()
+    {
+        const string first = "module First\n  class Worker partial\n    field int:Left\n";
+        const string second = "module Second\n  class Worker partial\n    field int:Right\n";
+        var firstFile = Write("first.calr", first);
+        var secondFile = Write("second.calr", second);
+        Store.Sync([firstFile, secondFile]);
+        var sidecar = File.ReadAllText(Store.SidecarPath);
+        File.WriteAllText(firstFile, first.Replace("Worker", "Employee"));
+        File.WriteAllText(secondFile, second.Replace("Worker", "Employee"));
+
+        var error = Assert.ThrowsAny<InvalidOperationException>(() => Store.Sync());
+
+        Assert.Contains("Ambiguous declaration identity", error.Message);
+        Assert.Contains("use an explicit tooling relocation", error.Message);
+        Assert.Equal(sidecar, File.ReadAllText(Store.SidecarPath));
+    }
+
     [Fact]
     public void TextMoveBetweenClassesInOneFileKeepsTheIdAfterSync()
     {

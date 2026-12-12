@@ -175,3 +175,19 @@ JSON-RPC error -32803 with its reason
 (`SidecarRename_FollowsNegotiatedTransactionalWorkspaceEditCapabilityAsync`).
 Transactional clients apply saved source and sidecar edits together; this does
 not add a filesystem compare-and-swap guarantee against noncooperating writers.
+
+### Support by tool
+
+Each cell names the test that pins it. S is `DeclarationIdentitySidecarTests`,
+R is `RenameEngineSmokeTests` (both in `tests/Calor.Compiler.Tests`), L is
+`RenameHandlerTests` and E is `LspE2ETests` (in `tests/Calor.LanguageServer.Tests`).
+The public version is `website/content/guides/rename-and-move.mdx`; keep both in
+step when behaviour changes.
+
+| Task | `calor rename` | MCP `calor_file_write` | Editor (LSP) rename | Text edit, then `ids sync` |
+|---|---|---|---|---|
+| Function or member | Keeps ID: S `CalorRenameCommandKeepsFunctionIdentityAcrossFilesInRegisteredProject` | Keeps ID: S `McpRenameUsesPositionsAndKeepsNavigationIdentity` | Keeps ID: L `SidecarIdentitySurvivesLspRenameAndSaveWithoutSourceIdsAsync`, E `SidecarRename_FollowsNegotiatedTransactionalWorkspaceEditCapabilityAsync` | Keeps ID when unique: S `TextRenameAndFileMovePreserveIdentityAfterSync`; refuses when ambiguous: S `AmbiguousTextRenamesWriteNothing` |
+| Class | Keeps ID: S `CalorRenameCommandKeepsTypeAndFileLabelIdentityInRegisteredProject` | Keeps ID: S `McpClassRenameKeepsClassAndOverloadIdentityAndEditsUses`; refuses an unplaceable use: S `McpClassRenameRefusesWithSentenceWhenATypeUseIsNotIndexed` | Keeps ID: L `ClassRenameKeepsSelfTypedMemberIdentityAsync` | Keeps ID when unique: S `TextClassRenamePreservesSelfTypedMemberIdentity`; refuses when ambiguous: S `AmbiguousSelfTypedOverloadEditsAfterClassRenameWriteNothing` |
+| File label | Keeps ID: S `CalorRenameCommandKeepsTypeAndFileLabelIdentityInRegisteredProject` | Keeps ID: S `McpFileLabelRenamePreservesNamespaceAndEveryPersistedIdentity` | Keeps ID: L `FileLabelRenamePreservesSidecarIdentityNamespaceAndClrOwnersAsync` | Keeps ID: S `TextFileLabelRenameKeepsTheIdAfterSync` |
+| Move a member to another class or file | Not offered | Keeps ID: S `McpMoveAcrossClassesAndFilesRetainsExactIdentity` | Not offered | Same file keeps ID: S `TextMoveBetweenClassesInOneFileKeepsTheIdAfterSync`; other file mints a new ID silently: S `TextMoveToClassInAnotherFileMintsANewIdWithoutAMessage` |
+| Type declared across files | Refuses `SplitDeclaration`: R `TypeSplitGuardUsesActualQualifiedIdentity`, corpus `RN-06` | Refuses `SplitDeclaration` (same engine) | Keeps every part's ID: L `SplitTypeRenameKeepsEveryPartSidecarIdentityAsync`, `SplitTypeRenameEditsEveryPartAndThirdFileTypeUsesAsync` | Refuses as ambiguous: S `TextRenameOfSplitTypePartsRefusesAsAmbiguous` |

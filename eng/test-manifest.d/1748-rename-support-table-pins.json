@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 4,
+  "note": "#1748: pins behind the rename support table (calor rename class and file label, text label rename, text rename of a split type)"
+}

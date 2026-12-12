@@ -71,10 +71,12 @@ directly inside `.calor`.
 
 ## Refactoring and recovery
 
-MCP and LSP refactoring preserve exact identity across supported renames and
-moves. Source and sidecar changes travel together. LSP rename requires a client
-with transactional text-edit support and refuses unsaved buffers that differ
-from disk.
+MCP and LSP refactoring and [`calor rename`](/docs/cli/rename/) preserve exact
+identity across supported renames and moves. Source and sidecar changes travel
+together. LSP rename requires a client with transactional text-edit support and
+refuses unsaved buffers that differ from disk.
+[Renaming and Moving Declarations](/docs/guides/rename-and-move/) lists, for each
+task, which tool keeps the ID and what each one refuses.
 
 An interrupted journaled update recovers during synchronization. Recovery
 refuses to overwrite a conflicting external edit. Independent branch additions

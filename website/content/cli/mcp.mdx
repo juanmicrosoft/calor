@@ -112,6 +112,13 @@ The two-example limit is not a measured model-token budget.
 | `calor_query` | `facet` | `callers`, `callees`, `impact`, `effects` |
 | `calor_file_write` | `action` | `write`, `rename`, `move` |
 
+`calor_file_write action=rename` and `action=move` take a project position
+(`projectDirectory`, `filePath`, `line`, `column`) plus `newName` for a rename,
+or `changes`, `destinationFile`, `destinationLine` and `destinationColumn` for a
+move. Both require a project with a `.calor/ids.json` sidecar and keep the
+declaration's ID; see
+[Renaming and Moving Declarations](/docs/guides/rename-and-move/).
+
 `calor_analyze action=minimize` reports possible native constructs using syntax
 templates from the current teaching reference. `calorEquivalent` is not a
 replacement patch or a proof of convertibility. Preserve modifiers, constructor
