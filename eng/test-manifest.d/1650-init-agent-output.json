@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 15,
+  "note": "#1650: per-agent init output, non-default form, calor check case and documentation tables (13); Copilot template registry checks (2)"
+}
