@@ -1,0 +1,8 @@
+{"type":"session.start","id":"e1","timestamp":"2026-12-12T00:00:00.000Z","data":{"sessionId":"<id>","selectedModel":"gpt-6.2-sol"}}
+{"type":"user.message","id":"e2","timestamp":"2026-12-12T00:00:00.100Z","data":{"content":"You are working in <path>/src."}}
+{"type":"assistant.message","id":"e3","timestamp":"2026-12-12T00:00:01.000Z","data":{"messageId":"m1","content":"Reading the spec.","toolRequests":[{"toolCallId":"t1","name":"view","arguments":{"path":"../spec.md"}}]}}
+{"type":"tool.execution_complete","id":"e4","timestamp":"2026-12-12T00:00:01.200Z","data":{"toolCallId":"t1","success":true,"result":{"content":"# Clamp"}}}
+{"type":"assistant.message","id":"e5","timestamp":"2026-12-12T00:00:02.000Z","data":{"messageId":"m2","content":"","toolRequests":[{"toolCallId":"t2","name":"calor-calor_help","arguments":{"action":"syntax"}},{"toolCallId":"t3","name":"bash","arguments":{"command":"dotnet build"}}]}}
+{"type":"tool.execution_complete","id":"e6","timestamp":"2026-12-12T00:00:02.500Z","data":{"toolCallId":"t2","success":true,"result":{"content":"..."}}}
+{"type":"tool.execution_complete","id":"e7","timestamp":"2026-12-12T00:00:04.000Z","data":{"toolCallId":"t3","success":true,"result":{"content":"Build succeeded."}}}
+{"type":"assistant.message","id":"e8","timestamp":"2026-12-12T00:00:05.000Z","data":{"messageId":"m3","content":"Done.","toolRequests":[]}}
