@@ -903,9 +903,11 @@ public sealed class HelpTool : McpToolBase
 
     #region FeatureSupport Models
 
-    private const string FeatureSupportGuidance =
+    // #1822: the preserved-C# procedure is generated from Teaching/reference.json (preservedCSharp).
+    private static readonly string FeatureSupportGuidance =
         "C# conversion capabilities and preservation boundaries, not an authoring grammar. "
-        + "Use action=syntax for current forms. Raw interop is converter-owned; do not handwrite passthrough frames.";
+        + "Use action=syntax for current forms. "
+        + EmbeddedResourceHelper.ReadResource("Calor.Compiler.Resources.preserved-csharp.md").TrimEnd();
 
     private sealed class FeatureQueryResult
     {

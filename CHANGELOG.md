@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **One procedure for changing preserved C#** (#1822). Preserved C# is original C# that the
+  converter kept inside a `.calr` file in a `raw` frame (a header with a UTF-8 byte count).
+  To change it, edit the C# as text and pass it to the MCP tool `calor_convert` with
+  `outputPath` set to the `.calr` file; never edit the frame by hand. Rule 2 of the agent
+  file now says so and points to `calor_help` (`action=features`), which states the
+  procedure. The guide section
+  [Changing preserved C#](https://calor.dev/docs/guides/csharp-interoperability/#changing-preserved-c)
+  says where the C# comes from and why `calor convert` and `calor migrate` then refuse to
+  overwrite the file. Existing agent files change only when `calor init` runs again.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

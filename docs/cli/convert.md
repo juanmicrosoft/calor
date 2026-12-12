@@ -140,6 +140,9 @@ An unchanged generated file can be refreshed from its original C# path. Edited
 outputs, missing receipts and outputs associated with another original path are
 refused without overwriting either file. Keep those files and convert to a new
 destination. A neighboring `.conversion.lock` serializes cooperating conversions.
+To change C# the converter preserved in a `raw` frame, follow
+[Changing preserved C#](https://calor.dev/docs/guides/csharp-interoperability/#changing-preserved-c): it uses the MCP tool `calor_convert`, and this
+command then refuses to overwrite the file it wrote.
 
 Output and receipt are not one atomic transaction. If the receipt cannot be saved
 after output commits, the command reports the written output and exits with an
@@ -519,6 +522,9 @@ Review the converted file src/Services/UserService.calr and:
 After converting a `.cs` file to `.calr`, both files will exist in your project. When you compile the `.calr` file, Calor generates a `.g.cs` file. If the original `.cs` file is still included in compilation, you will get **CS0101 duplicate type** errors because both files define the same types.
 
 ### Resolution strategies
+
+Whichever you choose, change preserved C# as [Changing preserved C#](https://calor.dev/docs/guides/csharp-interoperability/#changing-preserved-c)
+describes; it says where the C# comes from under each strategy.
 
 **1. Exclude originals from compilation (recommended for incremental migration)**
 

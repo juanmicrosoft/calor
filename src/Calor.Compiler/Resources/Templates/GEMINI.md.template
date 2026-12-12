@@ -8,7 +8,7 @@ Calor is a DSL that compiles to C# on .NET 10.
 
 Rule 0: Read `calor://primer` before writing Calor; use `calor_help` for other constructs.
 Rule 1: Never create new `.cs` files. Write new code in Calor (`.calr`). You may create and edit C# test files under `tests/`.
-Rule 2: Convert C# to Calor before modifying it (`calor_convert`), then edit the `.calr` file.
+Rule 2: Convert C# to Calor before modifying it (`calor_convert`), then edit the `.calr` file; never edit `raw` frames (`calor_help` action=features).
 Rule 3: Never edit generated files (`.g.cs`).
 Rule 4: Compile with `calor_compile` after each edit and fix every diagnostic; `calor_verify` checks contracts.
 

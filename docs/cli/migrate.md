@@ -209,6 +209,8 @@ those files and choose a new destination. It also checks for changed inputs and
 generation bases before committing. Cooperating writers hold generation locks.
 Dry runs and cancellation or validation refusal before commit write neither
 output nor receipt.
+To change C# that migration preserved in a `raw` frame, follow
+[Changing preserved C#](https://calor.dev/docs/guides/csharp-interoperability/#changing-preserved-c); migration then refuses to overwrite the file it wrote.
 
 Calor outputs and declaration identities commit together, but receipts are
 separate writes. If a final receipt cannot be saved, migration reports an error

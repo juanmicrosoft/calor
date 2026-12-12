@@ -1,0 +1,1 @@
+Preserved C# (a `raw` frame) is converter-owned: never edit the frame. To change it, edit its C# as text (the original `.cs`, the receipt's `Original.Text`, or a whole-file frame's payload), pass that text as `source` to `calor_convert` with `outputPath` set to the `.calr` file, then run `calor_compile`.
