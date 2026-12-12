@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Example bank (#1835).** `calor_help` now serves a bank of 103 compiler-checked Calor
+  programs. 87 are the existing teaching programs. 16 are new whole-task programs of 20 to 60
+  lines, two for each of eight task shapes: file journals, delimited text, integer rules,
+  array windows, keyed state, class state, async I/O and enum matching. `action=example`
+  lists the bank (`list=true`) or returns one program with its recorded expectations
+  (`name=<id>`); it no longer returns the ten `calor self-test` scenarios. `action=syntax`
+  returns a bank program when a query matches its task-phrased lookup query, and still
+  returns at most two programs. In CI every bank program compiles, runs against its
+  expectations, passes `calor format --check` and `calor lint --check`, and shares fewer than
+  two function names with any benchmark pair's solution. The new programs are served only on
+  request, so the full reference (`calor://reference`), the `calor init` files and the primer
+  do not grow; `tools/list` shrinks by 4 o200k tokens. The `calor init --starter` file is the
+  bank program `primer_branching`, byte for byte. The bank's effect on agents is unmeasured:
+  no comparison run was made.
+- **Example uses in the evaluation report (#1835).** `bench/phase0-agent-native/eval-report.py`
+  reports "example uses per run": `calor_help` results that carry a bank program, plus reads of
+  the starter file. A transcript with no tool calls reports "not available".
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

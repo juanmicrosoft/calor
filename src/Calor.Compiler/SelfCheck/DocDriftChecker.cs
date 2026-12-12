@@ -428,12 +428,23 @@ public static class DocDriftChecker
             return [];
         try
         {
-            return ExemplarCompileChecker.GenerateTeachingResources(source.Content).Select(pair =>
+            var mirrors = ExemplarCompileChecker.GenerateTeachingResources(source.Content).Select(pair =>
             {
                 var path = Path.Combine(root, pair.Key);
                 return new MirrorDoc(pair.Key, source.Path,
                     File.Exists(path) ? File.ReadAllText(path) : null, pair.Value);
             }).ToList();
+            // The bank source is optional here: ExampleBankTests fail when it is missing.
+            var bankSource = File.Exists(Path.Combine(root, ExemplarCompileChecker.ExampleBankSourcePath))
+                ? LoadDoc(root, ExemplarCompileChecker.ExampleBankSourcePath, diagnostics) : null;
+            if (bankSource != null)
+            {
+                var bankPath = Path.Combine(root, ExemplarCompileChecker.ExampleBankPath);
+                mirrors.Add(new MirrorDoc(ExemplarCompileChecker.ExampleBankPath, bankSource.Path,
+                    File.Exists(bankPath) ? File.ReadAllText(bankPath) : null,
+                    ExemplarCompileChecker.GenerateExampleBank(source.Content, bankSource.Content)));
+            }
+            return mirrors;
         }
         catch (Exception exception) when (exception is JsonException or InvalidDataException
             or InvalidOperationException or KeyNotFoundException or ArgumentException)

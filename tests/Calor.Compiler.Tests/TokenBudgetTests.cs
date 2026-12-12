@@ -90,6 +90,18 @@ public sealed class TokenBudgetTests
     /// </summary>
     private const int ToolDescriptionCeiling = 200;
 
+    /// <summary>
+    /// #1835: <c>calor_help action=example list=true</c> returns the id, title, shape and constructs
+    /// of every example-bank entry. 2026-12-12: 2,852 for 103 entries, so the ceiling is 3,000 (the next multiple of 250).
+    /// </summary>
+    private const int ExampleListCeiling = 3000;
+
+    /// <summary>
+    /// #1835: the largest single <c>calor_help action=example name=&lt;id&gt;</c> response (one
+    /// program with its expectations). 2026-12-12: 719 (bank_event_log), so the ceiling is 750 (the next multiple of 250).
+    /// </summary>
+    private const int SingleExampleCeiling = 750;
+
     private readonly ITestOutputHelper _output;
 
     public TokenBudgetTests(ITestOutputHelper output) => _output = output;
@@ -225,6 +237,34 @@ public sealed class TokenBudgetTests
         Assert.True(over.Count == 0,
             $"Tool descriptions over the #1614 per-tool ceiling of {ToolDescriptionCeiling} o200k tokens: " +
             string.Join(", ", over));
+    }
+
+    [Fact]
+    public async Task ExampleBankResponses_FitTheirCeilings()
+    {
+        var tool = new Calor.Compiler.Mcp.Tools.HelpTool();
+        async Task<string> Call(object arguments)
+        {
+            var result = await tool.ExecuteAsync(JsonSerializer.SerializeToElement(arguments));
+            Assert.False(result.IsError, result.Content[0].Text);
+            return result.Content[0].Text!;
+        }
+
+        var listTokens = ProxyTokenizer.Count(await Call(new { action = "example", list = true }));
+        var largest = 0;
+        var largestId = "";
+        foreach (var (id, _, _, _) in Calor.Compiler.Mcp.Tools.HelpTool.GetExampleBankForTesting())
+        {
+            var tokens = ProxyTokenizer.Count(await Call(new { action = "example", name = id }));
+            if (tokens > largest)
+                (largest, largestId) = (tokens, id);
+        }
+        _output.WriteLine($"example list: {listTokens}; largest single example: {largestId} {largest}");
+
+        Assert.True(listTokens <= ExampleListCeiling,
+            $"calor_help action=example list=true measures {listTokens} o200k tokens; the #1835 ceiling is {ExampleListCeiling}.");
+        Assert.True(largest <= SingleExampleCeiling,
+            $"calor_help action=example name={largestId} measures {largest} o200k tokens; the #1835 ceiling is {SingleExampleCeiling}.");
     }
 
     /// <summary>The exact <c>tools/list</c> result a client receives, serialized as the server writes it.</summary>

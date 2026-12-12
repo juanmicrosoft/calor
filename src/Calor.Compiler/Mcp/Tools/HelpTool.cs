@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Calor.Compiler.Init;
 using Calor.Compiler.Migration;
-using Calor.Compiler.SelfTest;
 using Calor.Compiler.Telemetry;
 using Calor.Compiler.Diagnostics;
 
@@ -20,6 +19,7 @@ public sealed class HelpTool : McpToolBase
     private static readonly Lazy<SyntaxDocumentation?> SyntaxDoc = new(LoadSyntaxDocumentation);
     private static Lazy<string> ReferenceContent = new(LoadReferenceContent);
     private static readonly Lazy<List<ErrorPattern>> ErrorPatterns = new(LoadErrorPatterns);
+    private static readonly Lazy<ExampleBank> Bank = new(LoadExampleBank);
 
     /// <summary>
     /// Environment variable to override the generated reference path.
@@ -37,7 +37,7 @@ public sealed class HelpTool : McpToolBase
     public override string Name => "calor_help";
 
     public override string Description =>
-        "Get help with Calor syntax through one or two closest complete examples, conversion feature support, error explanations, or the example catalog";
+        "Get help with Calor syntax through one or two closest complete examples, conversion feature support, error explanations, or the compiler-checked example bank";
 
     public override McpToolAnnotations? Annotations => new() { ReadOnlyHint = true, IdempotentHint = true };
 
@@ -48,7 +48,7 @@ public sealed class HelpTool : McpToolBase
                 "action": {
                     "type": "string",
                     "enum": ["syntax", "features", "error", "example", "primer"],
-                    "description": "syntax=closest complete canonical examples (at most two), features=conversion support, error=explain diagnostic, example=existing example catalog, primer=syntax primer",
+                    "description": "syntax=closest complete canonical examples (at most two), features=conversion support, error=explain diagnostic, example=example bank (list or one program by id), primer=syntax primer",
                     "default": "syntax"
                 },
                 "query": {
@@ -70,11 +70,11 @@ public sealed class HelpTool : McpToolBase
                 },
                 "name": {
                     "type": "string",
-                    "description": "Name or keyword to search for (e.g., 'foreach', 'async', 'generic', 'hello_world'). Used with action=example."
+                    "description": "Example id or search words (e.g., 'bank_todo_file', 'csv'). Used with action=example."
                 },
                 "list": {
                     "type": "boolean",
-                    "description": "If true, list all available examples with descriptions. Used with action=example.",
+                    "description": "If true, list every example with its title, shape and constructs. Used with action=example.",
                     "default": false
                 }
             },
@@ -130,6 +130,9 @@ public sealed class HelpTool : McpToolBase
         }
 
         var matches = FindConstructMatches(doc, query);
+        var bankMatches = IsTopicName(doc, query) ? new List<BankEntry>() : FindBankMatches(query, matches.Count > 0 ? matches[0].Id : null);
+        if (bankMatches.Count > 0)
+            return Task.FromResult(BankLookupResult(doc, query, bankMatches));
         if (matches.Count == 0)
         {
             if (CalorTelemetry.IsInitialized)
@@ -192,6 +195,74 @@ public sealed class HelpTool : McpToolBase
                 examples.Count, examples.Count > 0 ? bestMatch.CSharpConstruct : null);
 
         return Task.FromResult(McpToolResult.Json(result));
+    }
+
+    /// <summary>
+    /// #1835: a bank program answers a lookup when the query is its lookup query, or when a
+    /// task-phrased query (three or more significant words) shares at least three word stems and
+    /// half of its words with the program's lookup query and title. Ties prefer programs
+    /// that demonstrate the best-matching construct. Short topic queries keep the construct path.
+    /// </summary>
+    private static List<BankEntry> FindBankMatches(string query, string? constructId)
+    {
+        var normalized = NormalizeQuery(query);
+        var entries = Bank.Value.Entries;
+        var exact = entries.Where(e => NormalizeQuery(e.Query) == normalized).ToList();
+        if (exact.Count > 0)
+            return exact.Take(1).ToList();
+        var terms = QueryTerms(normalized).Where(t => t.Length > 2 && !BankStopWords.Contains(t))
+            .Select(Stem).Distinct(StringComparer.Ordinal).ToArray();
+        if (terms.Length < 3)
+            return [];
+        return entries
+            .Select(e => (Entry: e, Overlap: terms.Intersect(QueryTerms(NormalizeQuery(e.Query + " " + e.Title))
+                .Select(w => Stem(w.Trim('.', ',')))).Count()))
+            .Where(m => m.Overlap >= 3 && m.Overlap * 2 >= terms.Length)
+            .OrderByDescending(m => m.Overlap)
+            .ThenByDescending(m => constructId != null && m.Entry.Constructs.Contains(constructId))
+            .ThenBy(m => m.Entry.Id, StringComparer.Ordinal)
+            .Take(2)
+            .Select(m => m.Entry)
+            .ToList();
+    }
+
+    private static bool IsTopicName(SyntaxDocumentation doc, string query)
+    {
+        var normalized = NormalizeQuery(query);
+        return FeatureAliases.ContainsKey(query) || doc.Constructs.Any(c => NormalizeQuery(c.CSharpConstruct) == normalized
+            || c.Keywords.Any(k => NormalizeQuery(k) == normalized));
+    }
+
+    private static readonly HashSet<string> BankStopWords = new(StringComparer.Ordinal)
+        { "and", "its", "into", "from", "that", "this", "then", "them", "using", "one", "some", "can", "use" };
+
+    // Crude stem so "rewrite" meets "rewriting" and "lines" meets "line".
+    private static string Stem(string word)
+    {
+        var trimmed = word.EndsWith('s') && word.Length > 3 ? word[..^1] : word;
+        return trimmed.Length > 5 ? trimmed[..5] : trimmed;
+    }
+
+    private static McpToolResult BankLookupResult(SyntaxDocumentation doc, string query, List<BankEntry> entries)
+    {
+        var construct = doc.Constructs.FirstOrDefault(c => c.Id == entries[0].Constructs[0]);
+        if (CalorTelemetry.IsInitialized)
+            CalorTelemetry.Instance.TrackSyntaxHelpQuery(query, ResolveCategory(query), entries.Count, construct?.CSharpConstruct);
+        return McpToolResult.Json(new LookupResult
+        {
+            Found = true,
+            Query = query,
+            Feature = query,
+            Construct = construct?.CSharpConstruct,
+            CalorSyntax = construct?.CalorSyntax,
+            Examples = entries.Select(e => new SyntaxExampleOutput
+            {
+                ProgramId = e.Id,
+                Shape = e.Shape,
+                Calor = e.Calor
+            }).ToList(),
+            AvailableFeatures = FeatureAliases.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList()
+        });
     }
 
     private static List<SyntaxConstruct> FindConstructMatches(SyntaxDocumentation doc, string query)
@@ -543,127 +614,67 @@ public sealed class HelpTool : McpToolBase
     // ── action: "example" ── GetExampleTool logic ────────────────────
     // ═══════════════════════════════════════════════════════════════════
 
-    private static readonly Dictionary<string, string> ScenarioDescriptions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["01_hello_world"] = "Basic hello world program with Console.WriteLine",
-        ["02_fizzbuzz"] = "FizzBuzz implementation with loops and conditionals",
-        ["03_contracts"] = "Function contracts with requires/ensures clauses",
-        ["04_option_result"] = "Option and Result types for safe error handling",
-        ["05_skill_syntax"] = "Skill (class) syntax with methods and properties",
-        ["06_pattern_matching"] = "Pattern matching with match expressions",
-        ["07_collections"] = "Collection types and operations (lists, arrays)",
-        ["07_quantifiers"] = "Quantifier expressions (forall, exists) for contracts",
-        ["08_contract_inheritance_z3"] = "Contract inheritance with Z3 verification",
-        ["09_codegen_bugfixes"] = "Miscellaneous codegen edge cases and bug fixes",
-    };
-
+    // #1835: the example bank replaces the ten self-test scenarios, which stay `calor self-test` fixtures.
     private Task<McpToolResult> HandleExample(JsonElement? arguments)
     {
-        try
-        {
-            var listMode = GetBool(arguments, "list");
-            var nameFilter = GetString(arguments, "name");
-
-            var scenarios = SelfTestRunner.LoadScenarios();
-
-            if (listMode)
+        var bank = Bank.Value;
+        if (GetBool(arguments, "list"))
+            return Task.FromResult(McpToolResult.Json(new ExampleListOutput
             {
-                return Task.FromResult(McpToolResult.Json(new ExampleListOutput
-                {
-                    Examples = scenarios.Select(s => new ExampleSummary
-                    {
-                        Name = s.Name,
-                        Description = GetScenarioDescription(s.Name)
-                    }).ToList()
-                }));
-            }
-
-            if (string.IsNullOrWhiteSpace(nameFilter))
-            {
-                return Task.FromResult(McpToolResult.Error(
-                    "Provide 'name' to search for an example, or set 'list' to true to see all available examples."));
-            }
-
-            // Exact match first
-            var match = scenarios.FirstOrDefault(s =>
-                s.Name.Equals(nameFilter, StringComparison.OrdinalIgnoreCase));
-
-            if (match != null)
-            {
-                return Task.FromResult(McpToolResult.Json(new ExampleOutput
-                {
-                    Name = match.Name,
-                    Description = GetScenarioDescription(match.Name),
-                    CalorSource = match.Input,
-                    ExpectedCSharp = match.ExpectedOutput
-                }));
-            }
-
-            // Keyword search: match against name and description
-            var keyword = nameFilter.ToLowerInvariant();
-            var matchingScenarios = scenarios
-                .Where(s => s.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                         || GetScenarioDescription(s.Name).Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (matchingScenarios.Count == 1)
-            {
-                var single = matchingScenarios[0];
-                return Task.FromResult(McpToolResult.Json(new ExampleOutput
-                {
-                    Name = single.Name,
-                    Description = GetScenarioDescription(single.Name),
-                    CalorSource = single.Input,
-                    ExpectedCSharp = single.ExpectedOutput
-                }));
-            }
-
-            if (matchingScenarios.Count > 1)
-            {
-                return Task.FromResult(McpToolResult.Json(new ExampleListOutput
-                {
-                    Examples = matchingScenarios.Select(s => new ExampleSummary
-                    {
-                        Name = s.Name,
-                        Description = GetScenarioDescription(s.Name)
-                    }).ToList()
-                }));
-            }
-
-            // No match — suggest closest names
-            var available = scenarios.Select(s => new ExampleSummary
-            {
-                Name = s.Name,
-                Description = GetScenarioDescription(s.Name)
-            }).ToList();
-
-            return Task.FromResult(McpToolResult.Json(new NoMatchOutput
-            {
-                Error = $"No example found matching '{nameFilter}'.",
-                AvailableExamples = available
+                Starter = bank.Starter,
+                Examples = bank.Entries.Select(Summary).ToList()
             }));
-        }
-        catch (Exception ex)
+
+        var name = GetString(arguments, "name")?.Trim();
+        if (string.IsNullOrEmpty(name))
+            return Task.FromResult(McpToolResult.Error(
+                "Provide 'name' (an example id or search words), or set 'list' to true to see every example."));
+
+        var match = bank.Entries.FirstOrDefault(e => e.Id.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (match == null)
         {
-            return Task.FromResult(McpToolResult.Error($"Failed to load examples: {ex.Message}"));
+            var terms = QueryTerms(NormalizeQuery(name)).Where(t => t.Length > 1).ToArray();
+            var found = bank.Entries
+                .Select(e => (Entry: e, Hits: terms.Count(t =>
+                    ContainsTerm(e.Id.Replace('_', ' ') + " " + e.Title + " " + e.Query + " " + e.Shape, t))))
+                .Where(m => terms.Length > 0 && m.Hits == terms.Length)
+                .Select(m => m.Entry)
+                .ToList();
+            if (found.Count == 0)
+                return Task.FromResult(McpToolResult.Json(new NoMatchOutput
+                {
+                    Error = $"No example matches '{name}'. Set 'list' to true to see every example id."
+                }));
+            if (found.Count > 1)
+                return Task.FromResult(McpToolResult.Json(new ExampleListOutput
+                {
+                    Examples = found.Select(Summary).ToList()
+                }));
+            match = found[0];
         }
+
+        return Task.FromResult(McpToolResult.Json(new ExampleOutput
+        {
+            Id = match.Id,
+            Title = match.Title,
+            Shape = match.Shape,
+            Constructs = match.Constructs,
+            Expectations = match.Expectations,
+            CannotRun = match.CannotRun,
+            Calor = match.Calor
+        }));
+
+        static ExampleSummary Summary(BankEntry e) => new()
+        {
+            Id = e.Id,
+            Title = e.Title,
+            Shape = e.Shape,
+            Constructs = e.Constructs
+        };
     }
 
-    private static string GetScenarioDescription(string scenarioName)
-    {
-        return ScenarioDescriptions.TryGetValue(scenarioName, out var desc)
-            ? desc
-            : FormatNameAsDescription(scenarioName);
-    }
-
-    private static string FormatNameAsDescription(string name)
-    {
-        // Strip leading number prefix like "01_" and convert underscores to spaces
-        var trimmed = name;
-        if (trimmed.Length > 3 && char.IsDigit(trimmed[0]) && char.IsDigit(trimmed[1]) && trimmed[2] == '_')
-            trimmed = trimmed[3..];
-        return trimmed.Replace('_', ' ');
-    }
+    internal static IReadOnlyList<(string Id, string Shape, string Query, string Calor)> GetExampleBankForTesting() =>
+        Bank.Value.Entries.Select(e => (e.Id, e.Shape, e.Query, e.Calor)).ToList();
 
     // ═══════════════════════════════════════════════════════════════════
     // ── Resource Loading ─────────────────────────────────────────────
@@ -678,6 +689,11 @@ public sealed class HelpTool : McpToolBase
         JsonSerializer.Deserialize<SyntaxDocumentation>(
             EmbeddedResourceHelper.ReadResource("Calor.Compiler.Resources.calor-syntax-documentation.json"), JsonOptions)
         ?? throw new InvalidDataException("Packaged syntax documentation is empty.");
+
+    private static ExampleBank LoadExampleBank() =>
+        JsonSerializer.Deserialize<ExampleBank>(
+            EmbeddedResourceHelper.ReadResource("Calor.Compiler.Resources.example-bank.json"), JsonOptions)
+        ?? throw new InvalidDataException("Packaged example bank is empty.");
 
     private static string LoadReferenceContent()
     {
@@ -867,8 +883,13 @@ public sealed class HelpTool : McpToolBase
         [JsonPropertyName("programId")]
         public required string ProgramId { get; init; }
 
+        [JsonPropertyName("shape")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Shape { get; init; }
+
         [JsonPropertyName("csharp")]
-        public required string CSharp { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? CSharp { get; init; }
 
         [JsonPropertyName("calor")]
         public required string Calor { get; init; }
@@ -1039,43 +1060,97 @@ public sealed class HelpTool : McpToolBase
 
     #region GetExample Models
 
+    private sealed class ExampleBank
+    {
+        [JsonPropertyName("starter")]
+        public string Starter { get; set; } = "";
+
+        [JsonPropertyName("entries")]
+        public List<BankEntry> Entries { get; set; } = new();
+    }
+
+    private sealed class BankEntry
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("title")]
+        public string Title { get; set; } = "";
+
+        [JsonPropertyName("shape")]
+        public string Shape { get; set; } = "";
+
+        [JsonPropertyName("constructs")]
+        public List<string> Constructs { get; set; } = new();
+
+        [JsonPropertyName("query")]
+        public string Query { get; set; } = "";
+
+        [JsonPropertyName("expectations")]
+        public JsonElement? Expectations { get; set; }
+
+        [JsonPropertyName("cannotRun")]
+        public string? CannotRun { get; set; }
+
+        [JsonPropertyName("calor")]
+        public string Calor { get; set; } = "";
+    }
+
     private sealed class ExampleListOutput
     {
+        [JsonPropertyName("starter")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Starter { get; init; }
+
         [JsonPropertyName("examples")]
         public required List<ExampleSummary> Examples { get; init; }
     }
 
     private sealed class ExampleSummary
     {
-        [JsonPropertyName("name")]
-        public required string Name { get; init; }
+        [JsonPropertyName("id")]
+        public required string Id { get; init; }
 
-        [JsonPropertyName("description")]
-        public required string Description { get; init; }
+        [JsonPropertyName("title")]
+        public required string Title { get; init; }
+
+        [JsonPropertyName("shape")]
+        public required string Shape { get; init; }
+
+        [JsonPropertyName("constructs")]
+        public required List<string> Constructs { get; init; }
     }
 
     private sealed class ExampleOutput
     {
-        [JsonPropertyName("name")]
-        public required string Name { get; init; }
+        [JsonPropertyName("id")]
+        public required string Id { get; init; }
 
-        [JsonPropertyName("description")]
-        public required string Description { get; init; }
+        [JsonPropertyName("title")]
+        public required string Title { get; init; }
 
-        [JsonPropertyName("calorSource")]
-        public required string CalorSource { get; init; }
+        [JsonPropertyName("shape")]
+        public required string Shape { get; init; }
 
-        [JsonPropertyName("expectedCSharp")]
-        public required string ExpectedCSharp { get; init; }
+        [JsonPropertyName("constructs")]
+        public required List<string> Constructs { get; init; }
+
+        [JsonPropertyName("expectations")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Expectations { get; init; }
+
+        [JsonPropertyName("cannotRun")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? CannotRun { get; init; }
+
+        [JsonPropertyName("calor")]
+        public required string Calor { get; init; }
     }
 
     private sealed class NoMatchOutput
     {
         [JsonPropertyName("error")]
         public required string Error { get; init; }
-
-        [JsonPropertyName("availableExamples")]
-        public required List<ExampleSummary> AvailableExamples { get; init; }
     }
 
     #endregion

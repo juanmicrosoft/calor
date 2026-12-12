@@ -206,9 +206,44 @@ capabilities; preserved C# is not native authoring syntax.
 | `calor://id-prefixes` | Tooling-owned identity guidance; source ID prefixes are retired |
 | `calor://workflows` | Agent editing workflows |
 
+### Example bank
+
+`{"action":"example","list":true}` lists every program in the example bank:
+its `id`, `title`, `shape` and `constructs`, plus `starter`, the id of the
+program `calor init --starter` writes. `{"action":"example","name":"bank_todo_file"}`
+returns one program: its exact `calor` source and either its `expectations`
+(a call with its arguments and the expected return value, exception type or
+console output) or a one-line `cannotRun` reason. A `name` that is not an id
+is matched word by word against ids, titles, lookup queries and shapes. One
+match returns that program; several return a list.
+
+The bank holds 103 programs. 87 are the teaching programs of the full reference.
+16 are whole-task programs of 20 to 60 lines, two for each task shape:
+`file-journal`, `delimited-text`, `integer-rules`, `array-window`, `keyed-state`,
+`class-state`, `async-io` and `match-enum`. A program that shows one construct
+rather than a task has the shape `construct-only`. The whole-task programs are
+served only on request. None of them is rendered into `calor://reference`.
+
+Every program has a lookup query, a task phrased in words. `action=syntax` returns
+a bank program first, with its `shape`, when the query is that program's lookup
+query. It also does so when a query of three or more significant words shares at
+least three of them, and at least half, with the program's lookup query and title.
+Ties prefer programs that demonstrate the best-matching construct. A query that
+names a construct or keyword, such as `dictionary`, keeps the construct lookup
+described above. The response still holds at most two programs.
+
+CI holds every bank program to four checks. It compiles to valid C#. It runs
+against each recorded expectation, or carries a `cannotRun` reason. It passes
+`calor format --check` and `calor lint --check` unchanged. It shares fewer than
+two function names with any benchmark pair's reference solution, so no example
+is the answer to an evaluation task. The ten code-generation scenarios that
+`action=example` returned before 0.33 remain `calor self-test` fixtures.
+
 `src/Calor.Compiler/Resources/Teaching/reference.json` authors the generated
-teaching resources. `calor self-check docs --teaching-only --fix` regenerates
-them; without `--fix`, it rejects stale output.
+teaching resources, and `src/Calor.Compiler/Resources/Teaching/example-bank.json`
+authors the bank index and the bank-only programs.
+`calor self-check docs --teaching-only --fix` regenerates both;
+without `--fix`, it rejects stale output.
 `CALOR_REFERENCE_FILE` overrides only explicit full-reference requests.
 It cannot inject examples into normal topic lookup.
 

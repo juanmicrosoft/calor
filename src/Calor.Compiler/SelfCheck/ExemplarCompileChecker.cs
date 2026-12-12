@@ -37,6 +37,93 @@ public static class ExemplarCompileChecker
 {
     public const string TeachingSourcePath = "src/Calor.Compiler/Resources/Teaching/reference.json";
     public const string TeachingReferencePath = "src/Calor.Compiler/Resources/Teaching/Generated/current-language-reference.md";
+    public const string ExampleBankSourcePath = "src/Calor.Compiler/Resources/Teaching/example-bank.json";
+    public const string ExampleBankPath = "src/Calor.Compiler/Resources/Teaching/Generated/example-bank.json";
+    public const string ConstructOnlyShape = "construct-only";
+
+    /// <summary>
+    /// #1835: packages the example bank served by <c>calor_help action=example</c>. Index entries
+    /// for teaching programs take their source and expectations from <c>reference.json</c>; bank-only
+    /// programs live in the bank source, so none of them is rendered into the full reference.
+    /// </summary>
+    public static string GenerateExampleBank(string teachingSource, string bankSource)
+    {
+        var teaching = JsonNode.Parse(teachingSource)?.AsObject()
+            ?? throw new InvalidDataException("Teaching source must be an object.");
+        var bank = JsonNode.Parse(bankSource)?.AsObject()
+            ?? throw new InvalidDataException("Example bank source must be an object.");
+        if (bank["schemaVersion"]?.GetValue<int>() != 1)
+            throw new InvalidDataException("Unsupported example bank schema version.");
+        string Text(JsonNode? node, string key, string owner) =>
+            node?[key] is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)
+                ? text : throw new InvalidDataException($"Example bank '{owner}': field '{key}' must be nonblank text.");
+        var programs = teaching["programs"]!.AsArray().Select(p => p!)
+            .ToDictionary(p => Text(p, "id", "reference"), StringComparer.Ordinal);
+        var constructs = teaching["constructs"]!.AsArray()
+            .Select(c => Text(c, "id", "reference")).ToHashSet(StringComparer.Ordinal);
+        var shapes = bank["shapes"]?.AsObject()
+            ?? throw new InvalidDataException("Example bank must define its shapes.");
+        var entries = new JsonArray();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var queries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in bank["entries"]?.AsArray() ?? throw new InvalidDataException("Example bank has no entries."))
+        {
+            var id = Text(node, "id", "entry");
+            if (!ids.Add(id))
+                throw new InvalidDataException($"Example bank '{id}' is listed twice.");
+            var shape = Text(node, "shape", id);
+            if (shape != ConstructOnlyShape && !shapes.ContainsKey(shape))
+                throw new InvalidDataException($"Example bank '{id}': unknown shape '{shape}'.");
+            var query = Text(node, "query", id);
+            if (query.IndexOfAny(['\r', '\n']) >= 0 || !queries.Add(query.Trim()))
+                throw new InvalidDataException($"Example bank '{id}': the lookup query must be one unique line.");
+            if (node!["constructs"] is not JsonArray { Count: > 0 } linked
+                || linked.Any(c => c is not JsonValue v || !v.TryGetValue<string>(out var cid) || !constructs.Contains(cid)))
+                throw new InvalidDataException($"Example bank '{id}': constructs must name reference constructs.");
+            var owned = node["calor"] != null;
+            JsonNode program;
+            if (programs.TryGetValue(id, out var referenceProgram))
+            {
+                if (owned || node["title"] != null || node["expectations"] != null || node["cannotRun"] != null)
+                    throw new InvalidDataException($"Example bank '{id}' indexes a reference program; its source, title and expectations stay in reference.json.");
+                program = referenceProgram;
+            }
+            else if (owned)
+                program = node;
+            else
+                throw new InvalidDataException($"Example bank '{id}' is neither a reference program nor a bank program.");
+            var source = Text(program, "calor", id);
+            if (!StartsWithModule(source.Split('\n')))
+                throw new InvalidDataException($"Example bank '{id}' must declare a complete module.");
+            if ((program["expectations"] != null) == (program["cannotRun"] != null))
+                throw new InvalidDataException($"Example bank '{id}': provide either expectations or cannotRun.");
+            var entry = new JsonObject
+            {
+                ["id"] = id,
+                ["title"] = Text(program, "title", id),
+                ["shape"] = shape,
+                ["constructs"] = linked.DeepClone(),
+                ["query"] = query.Trim(),
+                ["source"] = owned ? "bank" : "reference",
+            };
+            if (program["expectations"] is { } expectations)
+                entry["expectations"] = expectations.DeepClone();
+            else
+                entry["cannotRun"] = Text(program, "cannotRun", id);
+            entry["calor"] = source.TrimEnd();
+            entries.Add(entry);
+        }
+        var missing = programs.Keys.Where(id => !ids.Contains(id)).ToList();
+        if (missing.Count > 0)
+            throw new InvalidDataException($"Example bank does not index teaching programs: {string.Join(", ", missing)}.");
+        var options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        return new JsonObject
+        {
+            ["starter"] = Text(teaching, "starterProgram", "reference"),
+            ["shapes"] = shapes.DeepClone(),
+            ["entries"] = entries
+        }.ToJsonString(options) + "\n";
+    }
 
     /// <summary>Renders checked-in teaching mirrors; runtime consumers read only packaged output.</summary>
     public static IReadOnlyDictionary<string, string> GenerateTeachingResources(string source)

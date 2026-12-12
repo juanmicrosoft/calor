@@ -1,0 +1,2402 @@
+{
+  "starter": "primer_branching",
+  "shapes": {
+    "file-journal": "reads, appends to and rewrites a text file under fs:r and fs:w effect rows",
+    "delimited-text": "splits, escapes and joins fields into lists",
+    "integer-rules": "integer arithmetic with refined parameters and postconditions",
+    "array-window": "array and window computations with contracts bounded by a length",
+    "keyed-state": "a dictionary or list updated in place under mut",
+    "class-state": "a class with fields, a constructor and methods",
+    "async-io": "an async function that calls an effectful API",
+    "match-enum": "a match over an enum or a pattern"
+  },
+  "entries": [
+    {
+      "id": "complete_records",
+      "title": "Native record construction and copying",
+      "shape": "construct-only",
+      "constructs": [
+        "record_type"
+      ],
+      "query": "create a record with a default value and copy it with one field changed",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Shift(GlobalModule.Create()).X",
+          "returns": 3
+        },
+        {
+          "call": "new[] { original.X, original.Y, shifted.X, shifted.Y }",
+          "setup": "var original = GlobalModule.Create(); var shifted = GlobalModule.Shift(original);",
+          "returns": [
+            1,
+            2,
+            3,
+            2
+          ]
+        }
+      ],
+      "calor": "module Records\n  record Point (int:X, int:Y = 2)\n  func Create () → Point\n    ! alloc,mut\n    return new Point(1)\n  func Shift (Point:point) → Point\n    ! alloc,mut\n    return point with { X = 3 }"
+    },
+    {
+      "id": "copilot_smoke",
+      "title": "Collection allocation, loop mutation and count",
+      "shape": "construct-only",
+      "constructs": [
+        "for_loop",
+        "collection_operations"
+      ],
+      "query": "fill a list in a counted loop and return how many items it holds",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Collect(3)",
+          "returns": 3
+        },
+        {
+          "call": "GlobalModule.Collect(0)",
+          "returns": 0
+        }
+      ],
+      "calor": "module CopilotSmoke\n  func Collect (int:n) → int\n    ! mut,alloc\n    let List<int>:items = new List<int>()\n    for i from 1 to n step 1\n      items.Add(i)\n    let int:count = items.Count\n    return count"
+    },
+    {
+      "id": "complete_arrays",
+      "title": "Array values and indexed access",
+      "shape": "construct-only",
+      "constructs": [
+        "array_creation"
+      ],
+      "query": "create an int array literal and read its first element",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.First()",
+          "returns": 10
+        }
+      ],
+      "calor": "module ArrayValues\n  func First () → int\n    ! alloc\n    let items = new int[]{10, 20, 30}\n    return items[0]"
+    },
+    {
+      "id": "task_0",
+      "title": "ReadInput",
+      "shape": "construct-only",
+      "constructs": [
+        "effects_annotation",
+        "method_call"
+      ],
+      "query": "read one line of input from the console",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.ReadInput()",
+          "stdin": "Ada\n",
+          "returns": "Ada"
+        },
+        {
+          "call": "GlobalModule.ReadInput()",
+          "stdin": "",
+          "returns": null
+        }
+      ],
+      "calor": "module AgentReference0\n  func ReadInput () → string?\n    ! cr\n    let line = Console.ReadLine()\n    return line"
+    },
+    {
+      "id": "task_1",
+      "title": "PrintValue",
+      "shape": "construct-only",
+      "constructs": [
+        "effects_annotation",
+        "method_call"
+      ],
+      "query": "print an integer to the console",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.PrintValue(42)",
+          "stdout": "42\n"
+        }
+      ],
+      "calor": "module AgentReference1\n  func PrintValue (int:x) → void\n    ! cw\n    Console.WriteLine(x)"
+    },
+    {
+      "id": "task_2",
+      "title": "ClampScore",
+      "shape": "construct-only",
+      "constructs": [
+        "method_call"
+      ],
+      "query": "clamp a score between 0 and 100 with named arguments",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.ClampScore(-1)",
+          "returns": 0
+        },
+        {
+          "call": "GlobalModule.ClampScore(42)",
+          "returns": 42
+        },
+        {
+          "call": "GlobalModule.ClampScore(101)",
+          "returns": 100
+        }
+      ],
+      "calor": "module AgentReference2\n  func ClampScore (int:score) → int\n    !\n    let int:value = Math.Clamp(value: score, min: 0, max: 100)\n    return value"
+    },
+    {
+      "id": "task_3",
+      "title": "SquareRoot",
+      "shape": "construct-only",
+      "constructs": [
+        "precondition"
+      ],
+      "query": "accept only a non-negative integer parameter",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.SquareRoot(9)",
+          "returns": 9
+        },
+        {
+          "call": "GlobalModule.SquareRoot(-1)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module AgentReference3\n  func SquareRoot (int:x | (# >= 0)) → int\n    !\n    return x"
+    },
+    {
+      "id": "task_4",
+      "title": "Abs",
+      "shape": "construct-only",
+      "constructs": [
+        "ternary_expression",
+        "return_statement",
+        "prefix_expressions"
+      ],
+      "query": "compute an absolute value with a conditional expression",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Abs(-7)",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.Abs(7)",
+          "returns": 7
+        }
+      ],
+      "calor": "module AgentReference4\n  func Abs (int:x) → int\n    !\n    => (result >= 0)\n    return ((x < 0) ? (0 - x) : x)"
+    },
+    {
+      "id": "task_5",
+      "title": "PrintNumber",
+      "shape": "construct-only",
+      "constructs": [
+        "effects_annotation",
+        "method_call"
+      ],
+      "query": "write a number to standard output",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.PrintNumber(-7)",
+          "stdout": "-7\n"
+        }
+      ],
+      "calor": "module AgentReference5\n  func PrintNumber (int:x) → void\n    ! cw\n    Console.WriteLine(x)"
+    },
+    {
+      "id": "task_6",
+      "title": "TryDouble",
+      "shape": "construct-only",
+      "constructs": [
+        "null_check",
+        "primitive_types"
+      ],
+      "query": "parse a string as a double or return null",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.TryDouble(21)",
+          "returns": 42
+        },
+        {
+          "call": "GlobalModule.TryDouble(0)",
+          "returns": null
+        }
+      ],
+      "calor": "module AgentReference6\n  func TryDouble (int:x) → int?\n    !\n    if (x > 0)\n      return (x * 2)\n    else\n      return null"
+    },
+    {
+      "id": "task_7",
+      "title": "TryParseDigit",
+      "shape": "construct-only",
+      "constructs": [
+        "if_statement",
+        "character_operations"
+      ],
+      "query": "convert a digit character to its value or return null",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.TryParseDigit('7')",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.TryParseDigit('x')",
+          "returns": null
+        }
+      ],
+      "calor": "module AgentReference7\n  func TryParseDigit (char:c) → int?\n    !\n    if ((c >= '0') && (c <= '9'))\n      return (c - '0')\n    else\n      return null"
+    },
+    {
+      "id": "task_8",
+      "title": "SafeDivide",
+      "shape": "construct-only",
+      "constructs": [
+        "throw_statement"
+      ],
+      "query": "divide two integers and throw on division by zero",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.SafeDivide(84, 2)",
+          "returns": 42
+        },
+        {
+          "call": "GlobalModule.SafeDivide(1, 0)",
+          "throws": "System.ArgumentException"
+        }
+      ],
+      "calor": "module AgentReference8\n  func SafeDivide (int:a, int:b) → int\n    ! alloc,throw\n    if b != 0\n      return a / b\n    else\n      throw new ArgumentException(\"Division by zero\")"
+    },
+    {
+      "id": "task_9",
+      "title": "Classify",
+      "shape": "construct-only",
+      "constructs": [
+        "if_statement"
+      ],
+      "query": "classify an integer as negative zero or positive",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Classify(-1)",
+          "returns": "negative"
+        },
+        {
+          "call": "GlobalModule.Classify(0)",
+          "returns": "zero"
+        },
+        {
+          "call": "GlobalModule.Classify(1)",
+          "returns": "positive"
+        }
+      ],
+      "calor": "module AgentReference9\n  func Classify (int:n) → string\n    !\n    if (n < 0)\n      return \"negative\"\n    else if (n == 0)\n      return \"zero\"\n    else\n      return \"positive\""
+    },
+    {
+      "id": "task_10",
+      "title": "Max",
+      "shape": "construct-only",
+      "constructs": [
+        "prefix_expressions"
+      ],
+      "query": "return the larger of two integers",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Max(7, 3)",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.Max(3, 7)",
+          "returns": 7
+        }
+      ],
+      "calor": "module AgentReference10\n  func Max (int:a, int:b) → int\n    !\n    if (a >= b)\n      return a\n    else\n      return b"
+    },
+    {
+      "id": "task_11",
+      "title": "GetGrade",
+      "shape": "construct-only",
+      "constructs": [
+        "if_statement",
+        "assignment"
+      ],
+      "query": "assign a letter grade with an else-if chain",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.GetGrade(90), GlobalModule.GetGrade(80), GlobalModule.GetGrade(70), GlobalModule.GetGrade(69) }",
+          "returns": [
+            "A",
+            "B",
+            "C",
+            "F"
+          ]
+        }
+      ],
+      "calor": "module AgentReference11\n  func GetGrade (int:score) → string\n    !\n    var string:grade = \"F\"\n    if (score >= 90)\n      set grade \"A\"\n    else if (score >= 80)\n      set grade \"B\"\n    else if (score >= 70)\n      set grade \"C\"\n    else\n      set grade \"F\"\n    return grade"
+    },
+    {
+      "id": "task_12",
+      "title": "Countdown",
+      "shape": "construct-only",
+      "constructs": [
+        "while_loop"
+      ],
+      "query": "count down to zero with a while loop",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Countdown()",
+          "stdout": "5\n4\n3\n2\n1\n"
+        }
+      ],
+      "calor": "module AgentReference12\n  func Countdown () → void\n    ! cw\n    var int:count = 5\n    while (count > 0)\n      Console.WriteLine(count)\n      set count (count - 1)"
+    },
+    {
+      "id": "task_13",
+      "title": "DoWhileDemo",
+      "shape": "construct-only",
+      "constructs": [
+        "do_while_loop"
+      ],
+      "query": "run a loop body at least once with do while",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.DoWhileDemo()",
+          "stdout": "0\n1\n2\n"
+        }
+      ],
+      "calor": "module AgentReference13\n  func DoWhileDemo () → void\n    ! cw\n    var int:x = 0\n    do\n      Console.WriteLine(x)\n      set x (x + 1)\n    while (x < 3)"
+    },
+    {
+      "id": "task_14",
+      "title": "SumList",
+      "shape": "construct-only",
+      "constructs": [
+        "foreach_loop",
+        "collection_operations"
+      ],
+      "query": "sum the numbers in a list with foreach",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.SumList()",
+          "returns": 60
+        }
+      ],
+      "calor": "module AgentReference14\n  func SumList () → int\n    ! alloc,mut\n    let List<int>:nums = new List<int>()\n    nums.Add(10)\n    nums.Add(20)\n    nums.Add(30)\n    var int:sum = 0\n    each n in nums\n      set sum sum + n\n    return sum"
+    },
+    {
+      "id": "task_15",
+      "title": "GetListLength",
+      "shape": "construct-only",
+      "constructs": [
+        "collection_operations"
+      ],
+      "query": "build a list of n numbers and return its count",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.GetListLength(3)",
+          "returns": 3
+        },
+        {
+          "call": "GlobalModule.GetListLength(0)",
+          "returns": 0
+        }
+      ],
+      "calor": "module AgentReference15\n  func GetListLength (int:n | (# >= 0)) → int\n    ! alloc,mut\n    let List<int>:nums = new List<int>()\n    for i from 1 to n step 1\n      nums.Add(i)\n    return nums.Count"
+    },
+    {
+      "id": "task_16",
+      "title": "PrintDictionary",
+      "shape": "keyed-state",
+      "constructs": [
+        "foreach_loop",
+        "collection_operations"
+      ],
+      "query": "print every key and value in a dictionary",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.PrintDictionary(new Dictionary<string, int> { [\"Ada\"] = 42 })",
+          "stdout": "Ada\n42\n"
+        }
+      ],
+      "calor": "module AgentReference16\n  func PrintDictionary (Dictionary<string,int>:scores) → void\n    ! cw\n    each k, v in scores\n      Console.WriteLine(k)\n      Console.WriteLine(v)"
+    },
+    {
+      "id": "task_17",
+      "title": "GetDataAsync",
+      "shape": "construct-only",
+      "constructs": [
+        "async_method"
+      ],
+      "query": "return a value from an async function",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "await GlobalModule.GetDataAsync()",
+          "returns": 42
+        }
+      ],
+      "calor": "module AgentReference17\n  func GetDataAsync async () → Task<int>\n    !\n    return 42"
+    },
+    {
+      "id": "task_18",
+      "title": "GetStatus",
+      "shape": "match-enum",
+      "constructs": [
+        "switch_expression"
+      ],
+      "query": "map an HTTP status code to a message with match",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.GetStatus(200), GlobalModule.GetStatus(404), GlobalModule.GetStatus(500), GlobalModule.GetStatus(0) }",
+          "returns": [
+            "OK",
+            "Not Found",
+            "Server Error",
+            "Unknown"
+          ]
+        }
+      ],
+      "calor": "module AgentReference18\n  func GetStatus (int:code) → string\n    !\n    return match code\n      case 200 → \"OK\"\n      case 404 → \"Not Found\"\n      case 500 → \"Server Error\"\n      case _ → \"Unknown\""
+    },
+    {
+      "id": "task_19",
+      "title": "DayName",
+      "shape": "construct-only",
+      "constructs": [
+        "switch_expression"
+      ],
+      "query": "map day numbers to categories with match cases",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.DayName(1), GlobalModule.DayName(5), GlobalModule.DayName(6), GlobalModule.DayName(7), GlobalModule.DayName(0) }",
+          "returns": [
+            100,
+            100,
+            200,
+            200,
+            0
+          ]
+        }
+      ],
+      "calor": "module AgentReference19\n  func DayName (int:day) → int\n    !\n    return match day\n      case 1 → 100\n      case 2 → 100\n      case 3 → 100\n      case 4 → 100\n      case 5 → 100\n      case 6 → 200\n      case 7 → 200\n      case _ → 0"
+    },
+    {
+      "id": "task_20",
+      "title": "GetGrade",
+      "shape": "construct-only",
+      "constructs": [
+        "switch_expression",
+        "is_pattern_combinators"
+      ],
+      "query": "assign a letter grade with relational match patterns",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.GetGrade(90), GlobalModule.GetGrade(80), GlobalModule.GetGrade(70), GlobalModule.GetGrade(69) }",
+          "returns": [
+            "A",
+            "B",
+            "C",
+            "F"
+          ]
+        }
+      ],
+      "calor": "module AgentReference20\n  func GetGrade (int:score) → string\n    !\n    return match score\n      case >= 90 → \"A\"\n      case >= 80 → \"B\"\n      case >= 70 → \"C\"\n      case _ → \"F\""
+    },
+    {
+      "id": "task_21",
+      "title": "Describe",
+      "shape": "construct-only",
+      "constructs": [
+        "switch_expression"
+      ],
+      "query": "describe a number with match guards",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.Describe(101), GlobalModule.Describe(-1), GlobalModule.Describe(0), GlobalModule.Describe(1) }",
+          "returns": [
+            "large",
+            "negative",
+            "zero",
+            "normal"
+          ]
+        }
+      ],
+      "calor": "module AgentReference21\n  func Describe (int:x) → string\n    !\n    return match x\n      case var n when (n > 100) → \"large\"\n      case var n when (n < 0) → \"negative\"\n      case 0 → \"zero\"\n      case _ → \"normal\""
+    },
+    {
+      "id": "task_22",
+      "title": "IsSingleDigit",
+      "shape": "construct-only",
+      "constructs": [
+        "switch_expression"
+      ],
+      "query": "check whether a number is a single digit with match",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.IsSingleDigit(9)",
+          "returns": true
+        },
+        {
+          "call": "GlobalModule.IsSingleDigit(10)",
+          "returns": false
+        }
+      ],
+      "calor": "module AgentReference22\n  func IsSingleDigit (int:n) → bool\n    !\n    return match n\n      case 0 → true\n      case 1 → true\n      case 2 → true\n      case 3 → true\n      case 4 → true\n      case 5 → true\n      case 6 → true\n      case 7 → true\n      case 8 → true\n      case 9 → true\n      case _ → false"
+    },
+    {
+      "id": "task_23",
+      "title": "Event declaration; subscription statements are not yet native",
+      "shape": "construct-only",
+      "constructs": [
+        "event_definition"
+      ],
+      "query": "declare an event on a class",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "typeof(EventPublisher).GetEvent(\"OnDataReceived\")!.EventHandlerType!.FullName",
+          "returns": "System.EventHandler"
+        }
+      ],
+      "calor": "module AgentReference23\n  class EventPublisher\n    event EventHandler:OnDataReceived"
+    },
+    {
+      "id": "task_24",
+      "title": "ApplyDouble",
+      "shape": "construct-only",
+      "constructs": [
+        "lambda_expression"
+      ],
+      "query": "store a lambda in a Func variable and call it",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.ApplyDouble(21)",
+          "returns": 42
+        }
+      ],
+      "calor": "module AgentReference24\n  func ApplyDouble (int:x) → int\n    !\n    let Func<int,int>:doubler = (int:n) => (n * 2)\n    return doubler(x)"
+    },
+    {
+      "id": "task_25",
+      "title": "ApplyComplex",
+      "shape": "construct-only",
+      "constructs": [
+        "lambda_expression"
+      ],
+      "query": "write a lambda with a block body",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.ApplyComplex(21)",
+          "returns": 42
+        },
+        {
+          "call": "GlobalModule.ApplyComplex(-1)",
+          "returns": 0
+        }
+      ],
+      "calor": "module AgentReference25\n  func ApplyComplex (int:x) → int\n    !\n    let Func<int,int>:process = (int:n) =>\n      return n > 0 ? n * 2 : 0\n    return process(x)"
+    },
+    {
+      "id": "task_26",
+      "title": "MathOperation",
+      "shape": "construct-only",
+      "constructs": [
+        "delegate_definition"
+      ],
+      "query": "declare a delegate type for a binary integer operation",
+      "source": "reference",
+      "cannotRun": "Delegate declaration only; no implementation or call is supplied.",
+      "calor": "module AgentReference26\n  delegate MathOperation (int:x, int:y) → int\n    ! unknown"
+    },
+    {
+      "id": "task_27",
+      "title": "Accumulate",
+      "shape": "construct-only",
+      "constructs": [
+        "assignment"
+      ],
+      "query": "accumulate a running total with compound assignment",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Accumulate(7)",
+          "returns": 21
+        }
+      ],
+      "calor": "module AgentReference27\n  func Accumulate (int:n) → int\n    !\n    var int:acc = 0          // Bind mutable variable acc = 0\n    set acc (acc + n)   // Assign acc = acc + n\n    set acc (acc + n)   // Assign again\n    set acc (acc + n)   // And again\n    return acc"
+    },
+    {
+      "id": "task_28",
+      "title": "Calculator",
+      "shape": "construct-only",
+      "constructs": [
+        "method_definition"
+      ],
+      "query": "define an instance method on a calculator class",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Calculator().Add(20, 22)",
+          "returns": 42
+        }
+      ],
+      "calor": "module AgentReference28\n  class Calculator\n    func Add (int:a, int:b) → int\n      !\n      return (a + b)"
+    },
+    {
+      "id": "task_29",
+      "title": "Container",
+      "shape": "construct-only",
+      "constructs": [
+        "generic_type"
+      ],
+      "query": "write a generic container class that stores one value",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "container.Get()",
+          "setup": "var container = new Container<int>(); container.HashSet(42);",
+          "returns": 42
+        }
+      ],
+      "calor": "module AgentReference29\n  class Container<T>\n    field T:_value private\n    func Get () → T\n      !\n      return _value\n    func HashSet (T:value) → void\n      ! mut\n      set _value value"
+    },
+    {
+      "id": "task_30",
+      "title": "Repository",
+      "shape": "construct-only",
+      "constructs": [
+        "generic_constraint"
+      ],
+      "query": "write a generic repository with a type constraint",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Repository<string>().Count()",
+          "returns": 0
+        },
+        {
+          "call": "repository.Count()",
+          "setup": "var repository = new Repository<string>(); repository.Add(\"a\"); repository.Add(\"b\");",
+          "returns": 2
+        }
+      ],
+      "calor": "module AgentReference30\n  class Repository<T>\n    where T : class\n    field List<T>:_items private = new List<T>()\n    func Add (T:item) → void\n      ! mut\n      _items.Add(item)\n    func Count () → int\n      !\n      return _items.Count"
+    },
+    {
+      "id": "task_31",
+      "title": "Product",
+      "shape": "construct-only",
+      "constructs": [
+        "property_definition",
+        "property_access_vs_method_call"
+      ],
+      "query": "define a property with a backing field",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "product.Price",
+          "setup": "var product = new Product(); product.Price = 12.5;",
+          "returns": 12.5
+        }
+      ],
+      "calor": "module AgentReference31\n  class Product\n    field double:_price private\n    property double:Price\n      get\n        return _price\n      set\n        set _price value"
+    },
+    {
+      "id": "task_32",
+      "title": "Person",
+      "shape": "construct-only",
+      "constructs": [
+        "property_definition"
+      ],
+      "query": "define an auto property on a class",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Person { Name = \"Ada\" }.Name",
+          "returns": "Ada"
+        }
+      ],
+      "calor": "module AgentReference32\n  class Person\n    property string:Name\n      get\n      set"
+    },
+    {
+      "id": "task_33",
+      "title": "Person",
+      "shape": "construct-only",
+      "constructs": [
+        "field_definition",
+        "constructor"
+      ],
+      "query": "give a class private fields and a constructor",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Person(\"Ada\", 30).GetName()",
+          "returns": "Ada"
+        }
+      ],
+      "calor": "module AgentReference33\n  class Person\n    field string:_name private\n    field int:_age private\n    ctor (string:name, int:age)\n      set _name name\n      set _age age\n    func GetName () → string\n      !\n      return _name"
+    },
+    {
+      "id": "task_34",
+      "title": "AbsoluteValue",
+      "shape": "construct-only",
+      "constructs": [
+        "postcondition"
+      ],
+      "query": "state postconditions for an absolute value function",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.AbsoluteValue(-7)",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.AbsoluteValue(7)",
+          "returns": 7
+        }
+      ],
+      "calor": "module AgentReference34\n  func AbsoluteValue (int:x) → int\n    !\n    => (result >= 0)\n    => (!((x >= 0)) || (result == x))\n    => (!((x < 0)) || (result == (0 - x)))\n    return ((x < 0) ? (0 - x) : x)"
+    },
+    {
+      "id": "task_35",
+      "title": "LogToFileAndConsole",
+      "shape": "file-journal",
+      "constructs": [
+        "effects_annotation",
+        "method_call"
+      ],
+      "query": "log a message to both the console and a file",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "File.ReadAllText(\"log.txt\")",
+          "setup": "GlobalModule.LogToFileAndConsole(\"log.txt\", \"hello\"); GlobalModule.LogToFileAndConsole(\"log.txt\", \" again\");",
+          "returns": "hello again",
+          "stdout": "hello\n again\n"
+        }
+      ],
+      "calor": "module AgentReference35\n  func LogToFileAndConsole (string:path, string:message) → void\n    ! cw,fs:w\n    Console.WriteLine(message)\n    File.AppendAllText(path, message)"
+    },
+    {
+      "id": "task_36",
+      "title": "GetFirstChar",
+      "shape": "construct-only",
+      "constructs": [
+        "character_operations"
+      ],
+      "query": "get the first character of a string",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.GetFirstChar(\"Ada\")",
+          "returns": "A"
+        },
+        {
+          "call": "GlobalModule.GetFirstChar(\"\")",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module AgentReference36\n  func GetFirstChar (string:s | (#.Length > 0)) → char\n    !\n    return s[0]"
+    },
+    {
+      "id": "task_37",
+      "title": "StringContains",
+      "shape": "construct-only",
+      "constructs": [
+        "string_operations"
+      ],
+      "query": "check whether one string contains another without library search",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.StringContains(\"aaab\", \"aab\")",
+          "returns": true
+        },
+        {
+          "call": "GlobalModule.StringContains(\"A\", \"a\")",
+          "returns": false
+        },
+        {
+          "call": "GlobalModule.StringContains(\"abc\", \"\")",
+          "returns": true
+        }
+      ],
+      "calor": "module AgentReference37\n  func StringContains (string:s, string:sub) → bool\n    !\n    if sub.Length > s.Length\n      return false\n    var int:start = 0\n    while start <= s.Length - sub.Length\n      var int:offset = 0\n      while offset < sub.Length && s[start + offset] == sub[offset]\n        set offset offset + 1\n      if offset == sub.Length\n        return true\n      set start start + 1\n    return false"
+    },
+    {
+      "id": "task_38",
+      "title": "BuildGreeting",
+      "shape": "construct-only",
+      "constructs": [
+        "string_operations"
+      ],
+      "query": "build a greeting with StringBuilder",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.BuildGreeting(\"Ada\")",
+          "returns": "Hello, Ada!"
+        }
+      ],
+      "calor": "module AgentReference38\n  func BuildGreeting (string:name) → string\n    ! alloc,mut\n    let System.Text.StringBuilder:sb = new System.Text.StringBuilder()\n    sb.Append(\"Hello, \")\n    sb.Append(name)\n    sb.Append(\"!\")\n    return sb.ToString()"
+    },
+    {
+      "id": "task_39",
+      "title": "AllPositive",
+      "shape": "array-window",
+      "constructs": [
+        "quantified_contracts"
+      ],
+      "query": "prove that every array element is positive with a quantifier",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.AllPositive(new[] { 1, 2 }, 2)",
+          "returns": true
+        },
+        {
+          "call": "GlobalModule.AllPositive(new[] { 1, 0 }, 2)",
+          "returns": false
+        },
+        {
+          "call": "GlobalModule.AllPositive(Array.Empty<int>(), 0)",
+          "returns": true
+        }
+      ],
+      "calor": "module AgentReference39\n  func AllPositive (int[]:arr, int:n | (# == arr.Length)) → bool\n    !\n    => !result || !(exists int:i in 0..n : arr[i] <= 0)\n    var bool:allPos = true\n    for i from 0 to arr.Length - 1 step 1\n      if arr[i] <= 0\n        set allPos false\n    return allPos"
+    },
+    {
+      "id": "task_40",
+      "title": "HasNegative",
+      "shape": "construct-only",
+      "constructs": [
+        "quantified_contracts"
+      ],
+      "query": "state that an array has a negative element with exists",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.HasNegative(new[] { 1, -2 }, 2)",
+          "returns": true
+        },
+        {
+          "call": "GlobalModule.HasNegative(new[] { 1, 0 }, 2)",
+          "returns": false
+        },
+        {
+          "call": "GlobalModule.HasNegative(Array.Empty<int>(), 0)",
+          "returns": false
+        }
+      ],
+      "calor": "module AgentReference40\n  func HasNegative (int[]:arr, int:n | (# == arr.Length)) → bool\n    !\n    => result == (exists int:i in 0..n : arr[i] < 0)\n    for i from 0 to arr.Length - 1 step 1\n      if arr[i] < 0\n        return true\n    return false"
+    },
+    {
+      "id": "task_41",
+      "title": "DigitValue",
+      "shape": "construct-only",
+      "constructs": [
+        "char_type",
+        "character_operations"
+      ],
+      "query": "convert a digit character to its integer value",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.DigitValue('7')",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.DigitValue('x')",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module AgentReference41\n  func DigitValue (char:c | (char.IsDigit(#))) → int\n    !\n    return c - '0'"
+    },
+    {
+      "id": "task_42",
+      "title": "Offset",
+      "shape": "construct-only",
+      "constructs": [
+        "character_operations"
+      ],
+      "query": "shift a character code by an offset",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Offset('7')",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.Offset('/')",
+          "returns": -1
+        }
+      ],
+      "calor": "module AgentReference42\n  func Offset (char:c) → int\n    !\n    return (c - '0')"
+    },
+    {
+      "id": "primer_contracts",
+      "title": "Contracts",
+      "shape": "integer-rules",
+      "constructs": [
+        "function_definition",
+        "precondition",
+        "postcondition"
+      ],
+      "query": "square a number with a precondition and a postcondition",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Square(5)",
+          "returns": 25
+        },
+        {
+          "call": "GlobalModule.Square(-1)",
+          "throws": "System.ArgumentOutOfRangeException"
+        },
+        {
+          "call": "GlobalModule.Divide(84, 2)",
+          "returns": 42
+        },
+        {
+          "call": "GlobalModule.Divide(1, 0)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module Contracts\n  func Square (int:x | (# >= 0)) → int\n    !\n    => result >= 0\n    return x * x\n\n  func Divide (int:a, int:b | (# != 0)) → int\n    !\n    return a / b"
+    },
+    {
+      "id": "primer_branching",
+      "title": "Branching",
+      "shape": "construct-only",
+      "constructs": [
+        "if_statement"
+      ],
+      "query": "choose between branches with if and else",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Sign(-7)",
+          "returns": -1
+        },
+        {
+          "call": "GlobalModule.Sign(0)",
+          "returns": 0
+        },
+        {
+          "call": "GlobalModule.Sign(7)",
+          "returns": 1
+        }
+      ],
+      "calor": "module Branching\n  func Sign (int:x) → int\n    !\n    if (x > 0)\n      return 1\n    else if (x < 0)\n      return (-1)\n    else\n      return 0"
+    },
+    {
+      "id": "primer_files",
+      "title": "Files",
+      "shape": "file-journal",
+      "constructs": [
+        "method_call",
+        "array_access"
+      ],
+      "query": "append key value lines to a file and count its lines",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.CountLines(\"missing.txt\")",
+          "returns": 0
+        },
+        {
+          "call": "GlobalModule.CountLines(\"input.txt\")",
+          "setup": "GlobalModule.Append(\"input.txt\", \"name\", \"Ada\"); GlobalModule.Append(\"input.txt\", \"lang\", \"Calor\");",
+          "returns": 2
+        },
+        {
+          "call": "File.ReadAllText(\"input.txt\")",
+          "setup": "GlobalModule.Append(\"input.txt\", \"name\", \"Ada\"); GlobalModule.Append(\"input.txt\", \"lang\", \"Calor\");",
+          "returns": "name=Ada\nlang=Calor\n"
+        }
+      ],
+      "calor": "module Files\n  func Append (string:path, string:key, string:value) → void\n    ! fs:w\n    File.AppendAllText(path, (key + (\"=\" + (value + \"\\n\"))))\n\n  func CountLines (string:path) → int\n    ! fs:r\n    let bool:ok = File.Exists(path)\n    if (!ok)\n      return 0\n    let string[]:lines = File.ReadAllLines(path)\n    return lines.Length"
+    },
+    {
+      "id": "primer_strings",
+      "title": "Strings",
+      "shape": "delimited-text",
+      "constructs": [
+        "string_operations"
+      ],
+      "query": "return the first comma-separated field of a line",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.FirstField(\"head,tail,rest\")",
+          "returns": "head"
+        },
+        {
+          "call": "GlobalModule.FirstField(\"no delimiter\")",
+          "returns": "no delimiter"
+        },
+        {
+          "call": "GlobalModule.FirstField(\",tail\")",
+          "returns": ""
+        }
+      ],
+      "calor": "module Strings\n  func FirstField (string:line) → string\n    ! alloc, mut\n    var int:end = 0\n    while end < line.Length && line[end] != ','\n      set end end + 1\n    if end == line.Length\n      return line\n    let char[]:prefix = new char[end]\n    var int:i = 0\n    while i < end\n      set prefix[i] line[i]\n      set i i + 1\n    return new string(prefix)"
+    },
+    {
+      "id": "primer_collections",
+      "title": "Collections",
+      "shape": "keyed-state",
+      "constructs": [
+        "collection_operations"
+      ],
+      "query": "store a count in a dictionary",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Tally(\"Ada\")",
+          "returns": 1
+        }
+      ],
+      "calor": "module Collections\n  func Tally (string:key) → int\n    ! mut,alloc\n    let Dictionary<string,int>:counts = new Dictionary<string,int>()\n    set counts[key] 1\n    return counts[key]"
+    },
+    {
+      "id": "primer_effects",
+      "title": "Effects",
+      "shape": "construct-only",
+      "constructs": [
+        "effects_annotation"
+      ],
+      "query": "declare console and file effects on functions",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Greet(\"Ada\")",
+          "stdout": "Hello\nAda\n"
+        }
+      ],
+      "calor": "module Effects\n  func Greet (string:name) → void\n    ! cw\n    Console.WriteLine(\"Hello\")\n    Console.WriteLine(name)"
+    },
+    {
+      "id": "primer_loops",
+      "title": "Loops",
+      "shape": "construct-only",
+      "constructs": [
+        "for_loop"
+      ],
+      "query": "print the numbers one to five with a for loop",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.PrintOneToFive()",
+          "stdout": "1\n2\n3\n4\n5\n"
+        }
+      ],
+      "calor": "module Loops\n  func PrintOneToFive () → void\n    ! cw\n    for i from 1 to 5 step 1\n      Console.WriteLine(i)"
+    },
+    {
+      "id": "primer_bindings",
+      "title": "Bindings",
+      "shape": "construct-only",
+      "constructs": [
+        "variable_declaration",
+        "primitive_types"
+      ],
+      "query": "declare immutable and mutable local variables",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Demo()",
+          "stdout": "Ada\n0\n"
+        }
+      ],
+      "calor": "module Bindings\n  func Demo () → void\n    ! cw\n    let string:greeting = \"Ada\"\n    var int:count = 0\n    Console.WriteLine(greeting)\n    Console.WriteLine(count)"
+    },
+    {
+      "id": "primer_classes",
+      "title": "Classes",
+      "shape": "construct-only",
+      "constructs": [
+        "class_definition"
+      ],
+      "query": "define a class with one method",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Greeter().Greet()",
+          "returns": "hello"
+        }
+      ],
+      "calor": "module Classes\n  class Greeter\n    func Greet () → string\n      !\n      return \"hello\""
+    },
+    {
+      "id": "nested_arrays",
+      "title": "Nested array expressions",
+      "shape": "construct-only",
+      "constructs": [
+        "variable_declaration",
+        "array_access",
+        "prefix_expressions"
+      ],
+      "query": "index into nested arrays",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.SumPair(new[] { 2, 3 })",
+          "returns": 5
+        },
+        {
+          "call": "GlobalModule.MixFirst(new[] { 2 }, 10)",
+          "returns": 8
+        }
+      ],
+      "calor": "module NestedArrayExpressions\n  func SumPair (int[]:data) → int\n    !\n    => (result == (data[0] + data[1]))\n    var sum = 0\n    set sum (sum + data[0])\n    return (sum + data[1])\n\n  func MixFirst (int[]:data, int:hash) → int\n    !\n    return (hash ^ data[0])"
+    },
+    {
+      "id": "complex_class",
+      "title": "Class with Fields, Constructor + Operators",
+      "shape": "class-state",
+      "constructs": [
+        "class_definition",
+        "operator_overload"
+      ],
+      "query": "define a class with equality operators and a hash code",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Point(1, 2) == new Point(1, 2)",
+          "returns": true
+        },
+        {
+          "call": "new Point(1, 2) == new Point(2, 1)",
+          "returns": false
+        },
+        {
+          "call": "new Point(1, 2) != new Point(1, 3)",
+          "returns": true
+        },
+        {
+          "call": "new Point(1, 2).Equals(new Point(1, 2))",
+          "returns": true
+        },
+        {
+          "call": "new Point(1, 2).Equals(null!)",
+          "returns": false
+        },
+        {
+          "call": "null! == new Point(1, 2)",
+          "returns": false
+        },
+        {
+          "call": "(Point)null! == (Point)null!",
+          "returns": true
+        },
+        {
+          "call": "((object)new Point(1, 2)).Equals(new Point(1, 2))",
+          "returns": true
+        },
+        {
+          "call": "new HashSet<Point> { new Point(1, 2) }.Contains(new Point(1, 2))",
+          "returns": true
+        },
+        {
+          "call": "new HashSet<Point> { new Point(1, 2) }.Contains(new Point(2, 1))",
+          "returns": false
+        }
+      ],
+      "calor": "module PointModule\n  class Point\n    field int:_x private\n    field int:_y private\n\n    ctor (int:x, int:y)\n      set this._x x\n      set this._y y\n\n    func Equals (Point?:other) → bool\n      !\n      if ((object?)other == null)\n        return false\n      else\n        return ((this._x == other._x) && (this._y == other._y))\n\n    func Equals override (object?:obj) → bool\n      !\n      return this.Equals(obj as Point)\n\n    func GetHashCode override () → int\n      !\n      return (this._x ^ (this._y << 16))\n\n    op == (Point:left, Point:right) → bool\n      !\n      if ((object)left == null)\n        return ((object)right == null)\n      else\n        return left.Equals(right)\n\n    op != (Point:left, Point:right) → bool\n      !\n      return (!(left == right))"
+    },
+    {
+      "id": "complex_async",
+      "title": "Async Method with Try/Catch",
+      "shape": "async-io",
+      "constructs": [
+        "async_method",
+        "await_expression",
+        "try_catch"
+      ],
+      "query": "await a delay inside try catch in an async method",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "await new DataService().FetchAsync(\"example\")",
+          "returns": "data from example"
+        }
+      ],
+      "calor": "module ConvertedModule\n  using System\n  using System.Threading.Tasks\n  class DataService\n    func FetchAsync async (string:url) → string\n      !\n      try\n        await Task.Delay(100)\n        return \"data from \" + url\n      catch Exception:ex\n        return \"error: \" + ex.Message"
+    },
+    {
+      "id": "complex_enum",
+      "title": "Enum with Switch/Match",
+      "shape": "match-enum",
+      "constructs": [
+        "enum_definition",
+        "switch_expression"
+      ],
+      "query": "map enum values to labels with match",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { StatusHelper.GetLabel(Status.Pending), StatusHelper.GetLabel(Status.Active), StatusHelper.GetLabel(Status.Suspended), StatusHelper.GetLabel(Status.Closed), StatusHelper.GetLabel((Status)99) }",
+          "returns": [
+            "Pending Review",
+            "Active",
+            "Temporarily Suspended",
+            "Closed",
+            "Unknown"
+          ]
+        }
+      ],
+      "calor": "module ConvertedModule\n  enum Status\n    Pending\n    Active\n    Suspended\n    Closed\n\n  class StatusHelper\n    func GetLabel static (Status:s) → string\n      !\n      return match s\n        case Status.Pending → \"Pending Review\"\n        case Status.Active → \"Active\"\n        case Status.Suspended → \"Temporarily Suspended\"\n        case Status.Closed → \"Closed\"\n        case _ → \"Unknown\""
+    },
+    {
+      "id": "complex_yield",
+      "title": "Yield Iterator",
+      "shape": "construct-only",
+      "constructs": [
+        "yield_return"
+      ],
+      "query": "write an iterator with yield return",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new NumberGen().GetEvens(5).ToArray()",
+          "returns": [
+            0,
+            2,
+            4
+          ]
+        },
+        {
+          "call": "new NumberGen().GetEvens(4).ToArray()",
+          "returns": [
+            0,
+            2,
+            4
+          ]
+        }
+      ],
+      "calor": "module ConvertedModule\n  using System.Collections.Generic\n\n  class NumberGen\n    func GetEvens (int:max) → IEnumerable<int>\n      !\n      for i from 0 to max step 2\n        yield i"
+    },
+    {
+      "id": "complete_objects",
+      "title": "objects",
+      "shape": "construct-only",
+      "constructs": [
+        "object_instantiation",
+        "property_access_vs_method_call",
+        "null_conditional_operator"
+      ],
+      "query": "create an object and read a property with null-conditional access",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.ReadName(person)",
+          "setup": "var person = GlobalModule.Create(); person.Name = \"Ada\";",
+          "returns": "Ada"
+        }
+      ],
+      "calor": "module Objects\n  class Person\n    property string:Name\n      get\n      set\n  func Create () → Person\n    ! alloc\n    return new Person()\n  func ReadName (Person:person) → string?\n    !\n    return person?.Name"
+    },
+    {
+      "id": "complete_indexer",
+      "title": "indexer",
+      "shape": "construct-only",
+      "constructs": [
+        "indexer_definition"
+      ],
+      "query": "define an indexer on a class",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Numbers()[4]",
+          "returns": 5
+        }
+      ],
+      "calor": "module Indexers\n  class Numbers\n    this[int:index] → int\n      get\n        return index + 1"
+    },
+    {
+      "id": "complete_invariant",
+      "title": "invariant",
+      "shape": "construct-only",
+      "constructs": [
+        "invariant"
+      ],
+      "query": "state a class invariant",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Read()",
+          "returns": 1
+        }
+      ],
+      "calor": "module Invariants\n  invariant (1 > 0)\n  func Read () → int\n    !\n    return 1"
+    },
+    {
+      "id": "complete_interface",
+      "title": "interface",
+      "shape": "construct-only",
+      "constructs": [
+        "interface_definition"
+      ],
+      "query": "declare an interface and implement it",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "((ICounter)new Counter()).Count()",
+          "returns": 1
+        }
+      ],
+      "calor": "module Interfaces\n  interface ICounter\n    func Count () → int\n      !\n  class Counter\n    implements ICounter\n    func Count () → int\n      !\n      return 1"
+    },
+    {
+      "id": "complete_using",
+      "title": "using",
+      "shape": "construct-only",
+      "constructs": [
+        "using_statement"
+      ],
+      "query": "dispose a resource with a using statement",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Read(\"first\\nsecond\")",
+          "returns": "first\nsecond"
+        }
+      ],
+      "calor": "module Resources\n  func Read (string:value) → string\n    ! alloc\n    using System.IO.StringReader:reader = new System.IO.StringReader(value)\n      return reader.ReadToEnd()"
+    },
+    {
+      "id": "complete_linq",
+      "title": "Stable positive-array filtering (native loop alternative, not LINQ)",
+      "shape": "construct-only",
+      "constructs": [
+        "linq_query"
+      ],
+      "query": "filter positive numbers from an array without LINQ",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Positive(new[] { -1, 2, 3 }).Length",
+          "returns": 2
+        },
+        {
+          "call": "GlobalModule.Positive(new[] { -1, 2, 0, 3, 2 })",
+          "returns": [
+            2,
+            3,
+            2
+          ]
+        },
+        {
+          "call": "GlobalModule.Positive(Array.Empty<int>())",
+          "returns": []
+        }
+      ],
+      "calor": "module Queries\n  func Positive (int[]:values) → int[]\n    ! alloc, mut\n    let int[]:buffer = new int[values.Length]\n    var int:count = 0\n    each int:value in values\n      if value > 0\n        set buffer[count] value\n        set count count + 1\n    let int[]:filtered = new int[count]\n    var int:index = 0\n    while index < count\n      set filtered[index] buffer[index]\n      set index index + 1\n    return filtered"
+    },
+    {
+      "id": "complete_interpolation",
+      "title": "interpolation",
+      "shape": "construct-only",
+      "constructs": [
+        "string_interpolation"
+      ],
+      "query": "insert a value into a string with interpolation",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Greet(\"Ada\")",
+          "returns": "Hello Ada"
+        }
+      ],
+      "calor": "module Interpolation\n  func Greet (string:name) → string\n    !\n    return \"Hello ${name}\""
+    },
+    {
+      "id": "complete_break_continue",
+      "title": "break continue",
+      "shape": "construct-only",
+      "constructs": [
+        "break_continue"
+      ],
+      "query": "skip and stop loop iterations with continue and break",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.FirstPositive(new[] { -1, 0, 3, 4 })",
+          "returns": 3
+        },
+        {
+          "call": "GlobalModule.FirstPositive(new[] { -1, 0 })",
+          "returns": 0
+        }
+      ],
+      "calor": "module LoopControl\n  func FirstPositive (int[]:values) → int\n    !\n    var int:answer = 0\n    each int:value in values\n      if (value <= 0)\n        continue\n      set answer value\n      break\n    return answer"
+    },
+    {
+      "id": "complete_inheritance",
+      "title": "inheritance",
+      "shape": "construct-only",
+      "constructs": [
+        "virtual_method",
+        "override_method",
+        "abstract_class",
+        "abstract_method",
+        "sealed_class"
+      ],
+      "query": "override a virtual method from an abstract base class",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "((Base)new Derived()).Read()",
+          "returns": 7
+        },
+        {
+          "call": "((Base)new Derived()).Label()",
+          "returns": "derived"
+        }
+      ],
+      "calor": "module Inheritance\n  class Base abstract\n    func Read abstract () → int\n      !\n    func Label virtual () → string\n      !\n      return \"base\"\n  class Derived sealed\n    extends Base\n    func Read override () → int\n      !\n      return 7\n    func Label override () → string\n      !\n      return \"derived\""
+    },
+    {
+      "id": "complete_sync",
+      "title": "sync",
+      "shape": "construct-only",
+      "constructs": [
+        "lock_statement"
+      ],
+      "query": "protect shared state with a lock",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Read(new object())",
+          "returns": 7
+        }
+      ],
+      "calor": "module Synchronization\n  func Read (object:gate) → int\n    !\n    lock (gate)\n      return 7"
+    },
+    {
+      "id": "complete_documentation",
+      "title": "documentation",
+      "shape": "construct-only",
+      "constructs": [
+        "todo_comment",
+        "deprecated_annotation",
+        "complexity_annotation",
+        "visibility_modifiers",
+        "since_annotation",
+        "breaking_change_annotation"
+      ],
+      "query": "document a function with since deprecated and complexity annotations",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Read()",
+          "returns": 7
+        }
+      ],
+      "calor": "module Documentation\n  // TODO: add another algorithm.\n  // Complexity: O(1).\n  /// deprecated 1.0.0 ReadCurrent\n  func Read () → int\n    !\n    return 7\n  /// since 1.0.0\n  /// breaking 2.0.0 \"Returns the current value instead of the cached value.\"\n  func ReadCurrent private () → int\n    return 8"
+    },
+    {
+      "id": "complete_decimal",
+      "title": "decimal",
+      "shape": "construct-only",
+      "constructs": [
+        "decimal_literal"
+      ],
+      "query": "add money amounts with decimal literals",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Price()",
+          "returns": 18.00
+        }
+      ],
+      "calor": "module Decimals\n  func Price () → decimal\n    !\n    return 18.00m"
+    },
+    {
+      "id": "complete_preprocessor",
+      "title": "preprocessor",
+      "shape": "construct-only",
+      "constructs": [
+        "preprocessor_directive"
+      ],
+      "query": "select code with preprocessor conditions",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Mode()",
+          "returns": "release"
+        }
+      ],
+      "calor": "module Preprocessor\n  func Mode () → string\n    !\n    pp DEBUG\n      return \"debug\"\n    pp else\n      return \"release\""
+    },
+    {
+      "id": "complete_struct",
+      "title": "struct",
+      "shape": "construct-only",
+      "constructs": [
+        "struct_definition",
+        "attribute_annotation"
+      ],
+      "query": "declare a serializable struct with a property",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Point { X = 7 }.X",
+          "returns": 7
+        }
+      ],
+      "calor": "module Values\n  class Point struct [@Serializable]\n    property int:X\n      get\n      set"
+    },
+    {
+      "id": "complete_partial",
+      "title": "partial",
+      "shape": "construct-only",
+      "constructs": [
+        "partial_class"
+      ],
+      "query": "split a class across partial declarations",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Counter().Read()",
+          "returns": 1
+        }
+      ],
+      "calor": "module PartialTypes\n  class Counter partial\n    func Read () → int\n      !\n      return 1"
+    },
+    {
+      "id": "complete_unsafe",
+      "title": "unsafe",
+      "shape": "construct-only",
+      "constructs": [
+        "unsafe_block"
+      ],
+      "query": "use pointers in an unsafe block",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Size()",
+          "returns": 4
+        }
+      ],
+      "calor": "module UnsafeCode\n  func Size () → int\n    ! unsafe\n    unsafe\n      return 4"
+    },
+    {
+      "id": "complete_nullable",
+      "title": "nullable",
+      "shape": "construct-only",
+      "constructs": [
+        "null_coalescing_assignment",
+        "null_coalescing_operator"
+      ],
+      "query": "supply a default with null coalescing assignment",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.DefaultName(null)",
+          "returns": "unknown"
+        },
+        {
+          "call": "GlobalModule.DefaultName(\"Ada\")",
+          "returns": "Ada"
+        }
+      ],
+      "calor": "module NullableValues\n  func DefaultName (string?:name) → string\n    !\n    var string?:value = name\n    if (value == null)\n      set value \"unknown\"\n    return (value ?? \"unknown\")"
+    },
+    {
+      "id": "complete_patterns",
+      "title": "patterns",
+      "shape": "construct-only",
+      "constructs": [
+        "is_pattern_combinators",
+        "positional_property_pattern"
+      ],
+      "query": "test a value with is patterns and combinators",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.InRange(0), GlobalModule.InRange(1), GlobalModule.InRange(99), GlobalModule.InRange(100) }",
+          "returns": [
+            false,
+            true,
+            true,
+            false
+          ]
+        }
+      ],
+      "calor": "module Patterns\n  func InRange (int:value) → bool\n    !\n    return ((value > 0) && (value < 100))"
+    },
+    {
+      "id": "complete_tuples",
+      "title": "tuples",
+      "shape": "construct-only",
+      "constructs": [
+        "tuple_type"
+      ],
+      "query": "return two values as a tuple",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new object[] { pair.Item1, pair.Item2 }",
+          "setup": "var pair = GlobalModule.Pair(7);",
+          "returns": [
+            7,
+            "value"
+          ]
+        }
+      ],
+      "calor": "module Tuples\n  func Pair (int:value) → (int, string)\n    !\n    return (value, \"value\")"
+    },
+    {
+      "id": "complete_goto",
+      "title": "goto",
+      "shape": "construct-only",
+      "constructs": [
+        "goto_case"
+      ],
+      "query": "jump between switch cases with goto case",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.Normalize(0), GlobalModule.Normalize(1), GlobalModule.Normalize(2) }",
+          "returns": [
+            1,
+            1,
+            0
+          ]
+        }
+      ],
+      "calor": "module Jumps\n  func Normalize (int:value) → int\n    !\n    match value\n      case 0\n        goto case 1\n      case 1\n        return 1\n      case _\n        return 0"
+    },
+    {
+      "id": "complete_ranges",
+      "title": "array ranges",
+      "shape": "construct-only",
+      "constructs": [
+        "range_expression"
+      ],
+      "query": "take a slice of an array with a range",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.FirstTwo(new[] { 1, 2, 3 }).Length",
+          "returns": 2
+        },
+        {
+          "call": "GlobalModule.FirstTwo(new[] { 1, 2, 3 })",
+          "returns": [
+            1,
+            2
+          ]
+        }
+      ],
+      "calor": "module ArrayRanges\n  func FirstTwo (int[]:values) → int[]\n    !\n    return values[0..2]"
+    },
+    {
+      "id": "complete_postfix",
+      "title": "Expression-valued call target with an explicit pure delegate row",
+      "shape": "construct-only",
+      "constructs": [
+        "lambda_expression",
+        "method_call",
+        "prefix_expressions"
+      ],
+      "query": "call a function returned by another call",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Apply(new Holder())",
+          "returns": 42
+        }
+      ],
+      "calor": "module PostfixCalls\n  func Apply (Holder:h) → int\n    !\n    return h.Make()(41)\n  class Holder\n    func Make () → Func<int,int> !\n      !\n      return (int:x) ! => x + 1"
+    },
+    {
+      "id": "complete_reevaluated_for",
+      "title": "Reevaluated counted-loop condition with a changing local bound",
+      "shape": "construct-only",
+      "constructs": [
+        "for_loop"
+      ],
+      "query": "loop while the bound changes inside the loop",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Count()",
+          "returns": 4
+        }
+      ],
+      "calor": "module ReevaluatedLoops\n  func Count () → int\n    !\n    var int:limit = 3\n    var int:count = 0\n    for i = 0; i < limit; i = i + 1\n      set count count + 1\n      if i == 0\n        set limit 4\n    return count"
+    },
+    {
+      "id": "complete_static_class",
+      "title": "Named static module with implicit static function",
+      "shape": "construct-only",
+      "constructs": [
+        "static_class",
+        "module_definition"
+      ],
+      "query": "group functions in a named static module",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "GlobalModule.Run()",
+          "returns": 7
+        },
+        {
+          "call": "Counter.Read()",
+          "returns": 7
+        }
+      ],
+      "calor": "module StaticTypes\n  module Counter\n    func Read () → int\n      !\n      return 7\n  func Run () → int\n    !\n    return Counter.Read()"
+    },
+    {
+      "id": "complete_namespace",
+      "title": "Explicit file-scoped namespace, independent of the file label",
+      "shape": "construct-only",
+      "constructs": [
+        "using_statement",
+        "module_definition"
+      ],
+      "query": "put a module in a file-scoped namespace",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Contoso.Tools.Box().Read()",
+          "returns": 7
+        }
+      ],
+      "calor": "module NamespaceFile Contoso.Tools\n  using Text = System.Text\n  class Box\n    field Text.StringBuilder?:Builder\n    func Read () → int\n      !\n      return 7"
+    },
+    {
+      "id": "complete_block_namespace",
+      "title": "Explicit block namespace with the same CLR type identity",
+      "shape": "construct-only",
+      "constructs": [
+        "using_statement",
+        "module_definition"
+      ],
+      "query": "put a module in a block namespace",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "new Contoso.Tools.Box().Read()",
+          "returns": 7
+        }
+      ],
+      "calor": "module BlockFile Contoso.Tools block\n  using Text = System.Text\n  class Box\n    field Text.StringBuilder?:Builder\n    func Read () → int\n      !\n      return 7"
+    },
+    {
+      "id": "complete_enum_extensions",
+      "title": "Enum extension functions in their named static container",
+      "shape": "construct-only",
+      "constructs": [
+        "enum_extension"
+      ],
+      "query": "add extension functions to an enum",
+      "source": "reference",
+      "expectations": [
+        {
+          "call": "ModeExtensions.IsActive(Mode.Active)",
+          "returns": true
+        },
+        {
+          "call": "ModeExtensions.IsActive(Mode.Inactive)",
+          "returns": false
+        }
+      ],
+      "calor": "module EnumExtensionExample\n  enum Mode byte\n    Inactive = 0\n    Active = 1\n  module ModeExtensions\n    func IsActive (this Mode:value) → bool\n      !\n      return value == Mode.Active"
+    },
+    {
+      "id": "bank_todo_file",
+      "title": "A to-do list kept in a text file",
+      "shape": "file-journal",
+      "constructs": [
+        "effects_annotation",
+        "foreach_loop",
+        "array_access"
+      ],
+      "query": "append to-do items to a text file and mark one done by rewriting the file",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.PendingTodos(\"missing.txt\")",
+          "returns": 0
+        },
+        {
+          "call": "GlobalModule.MarkDone(\"todo.txt\", 0)",
+          "setup": "GlobalModule.AddTodo(\"todo.txt\", \"buy milk\"); GlobalModule.AddTodo(\"todo.txt\", \"call Ada\");",
+          "returns": true
+        },
+        {
+          "call": "new object[] { GlobalModule.PendingTodos(\"todo.txt\"), GlobalModule.MarkDone(\"todo.txt\", 0), File.ReadAllLines(\"todo.txt\")[0] }",
+          "setup": "GlobalModule.AddTodo(\"todo.txt\", \"buy milk\"); GlobalModule.AddTodo(\"todo.txt\", \"call Ada\"); GlobalModule.MarkDone(\"todo.txt\", 0);",
+          "returns": [
+            1,
+            false,
+            "[x] buy milk"
+          ]
+        },
+        {
+          "call": "GlobalModule.MarkDone(\"todo.txt\", 5)",
+          "setup": "GlobalModule.AddTodo(\"todo.txt\", \"buy milk\");",
+          "returns": false
+        }
+      ],
+      "calor": "module TodoFile\n  func AddTodo (string:path, string:text) → void\n    ! fs:w\n    File.AppendAllText(path, \"[ ] \" + text + \"\\n\")\n\n  func PendingTodos (string:path) → int\n    ! fs:r\n    if !File.Exists(path)\n      return 0\n    var int:pending = 0\n    each line in File.ReadAllLines(path)\n      if line.StartsWith(\"[ ] \")\n        set pending pending + 1\n    return pending\n\n  func MarkDone (string:path, int:index | (# >= 0)) → bool\n    ! fs:r, fs:w, mut\n    if !File.Exists(path)\n      return false\n    let string[]:lines = File.ReadAllLines(path)\n    if index >= lines.Length || !lines[index].StartsWith(\"[ ] \")\n      return false\n    set lines[index] \"[x] \" + lines[index].Substring(4)\n    File.WriteAllLines(path, lines)\n    return true"
+    },
+    {
+      "id": "bank_event_log",
+      "title": "An append-only event log with level counts and truncation",
+      "shape": "file-journal",
+      "constructs": [
+        "effects_annotation",
+        "while_loop",
+        "array_creation"
+      ],
+      "query": "append level and message lines to a log file, count one level, and keep only the newest lines",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.CountLevel(\"app.log\", \"info\")",
+          "setup": "GlobalModule.Record(\"app.log\", \"info\", \"start\"); GlobalModule.Record(\"app.log\", \"warn\", \"slow\"); GlobalModule.Record(\"app.log\", \"info\", \"stop\");",
+          "returns": 2
+        },
+        {
+          "call": "new[] { GlobalModule.KeepNewest(\"app.log\", 2), GlobalModule.CountLevel(\"app.log\", \"info\"), GlobalModule.CountLevel(\"app.log\", \"warn\") }",
+          "setup": "GlobalModule.Record(\"app.log\", \"info\", \"start\"); GlobalModule.Record(\"app.log\", \"warn\", \"slow\"); GlobalModule.Record(\"app.log\", \"info\", \"stop\");",
+          "returns": [
+            2,
+            1,
+            1
+          ]
+        },
+        {
+          "call": "GlobalModule.KeepNewest(\"missing.log\", 3)",
+          "returns": 0
+        }
+      ],
+      "calor": "module EventLog\n  func Record (string:path, string:level, string:message) → void\n    ! fs:w\n    File.AppendAllText(path, level + \"|\" + message + \"\\n\")\n\n  func CountLevel (string:path, string:level) → int\n    ! fs:r\n    if !File.Exists(path)\n      return 0\n    var int:count = 0\n    each line in File.ReadAllLines(path)\n      let int:bar = line.IndexOf('|')\n      if bar > 0 && line.Substring(0, bar) == level\n        set count count + 1\n    return count\n\n  func KeepNewest (string:path, int:keep | (# >= 0)) → int\n    ! fs:r, fs:w, alloc, mut\n    if !File.Exists(path)\n      return 0\n    let string[]:lines = File.ReadAllLines(path)\n    if lines.Length <= keep\n      return lines.Length\n    let string[]:newest = new string[keep]\n    var int:i = 0\n    while i < keep\n      set newest[i] lines[lines.Length - keep + i]\n      set i i + 1\n    File.WriteAllLines(path, newest)\n    return keep"
+    },
+    {
+      "id": "bank_tsv_cells",
+      "title": "Tab-separated cells with backslash escaping",
+      "shape": "delimited-text",
+      "constructs": [
+        "string_operations",
+        "character_operations",
+        "collection_operations"
+      ],
+      "query": "escape tabs and backslashes in fields, join them into a tab-separated line, and split the line back into a list",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.EscapeCell(\"a\tb\\\\c\")",
+          "returns": "a\\tb\\\\c"
+        },
+        {
+          "call": "GlobalModule.JoinCells(new List<string> { \"x\", \"y\tz\", \"\" })",
+          "returns": "x\ty\\tz\t"
+        },
+        {
+          "call": "GlobalModule.SplitCells(GlobalModule.JoinCells(new List<string> { \"x\", \"y\tz\", \"back\\\\slash\" }))",
+          "returns": [
+            "x",
+            "y\tz",
+            "back\\slash"
+          ]
+        }
+      ],
+      "calor": "module TsvCells\n  func EscapeCell (string:cell) → string\n    ! alloc, mut\n    let System.Text.StringBuilder:sb = new System.Text.StringBuilder()\n    each char:c in cell\n      if c == '\\\\'\n        sb.Append(\"\\\\\\\\\")\n      else if c == '\\t'\n        sb.Append(\"\\\\t\")\n      else\n        sb.Append(c)\n    return sb.ToString()\n\n  func JoinCells (List<string>:cells) → string\n    ! alloc, mut\n    let System.Text.StringBuilder:sb = new System.Text.StringBuilder()\n    for i from 0 to cells.Count - 1 step 1\n      if i > 0\n        sb.Append('\\t')\n      sb.Append(EscapeCell(cells[i]))\n    return sb.ToString()\n\n  func SplitCells (string:line) → List<string>\n    ! alloc, mut\n    let List<string>:cells = new List<string>()\n    let System.Text.StringBuilder:current = new System.Text.StringBuilder()\n    var int:i = 0\n    while i < line.Length\n      let char:c = line[i]\n      if c == '\\\\' && i + 1 < line.Length\n        set i i + 1\n        current.Append(line[i] == 't' ? '\\t' : line[i])\n      else if c == '\\t'\n        cells.Add(current.ToString())\n        current.Clear()\n      else\n        current.Append(c)\n      set i i + 1\n    cells.Add(current.ToString())\n    return cells"
+    },
+    {
+      "id": "bank_path_segments",
+      "title": "Slash-separated path segments, normalized and rejoined",
+      "shape": "delimited-text",
+      "constructs": [
+        "string_operations",
+        "collection_operations",
+        "foreach_loop"
+      ],
+      "query": "split a slash-separated path into segments, resolve dot and dot-dot, and join it back",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.Normalize(\"/a//b/./c/../d/\")",
+          "returns": "/a/b/d"
+        },
+        {
+          "call": "GlobalModule.Segments(\"../x/y\")",
+          "returns": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "call": "new[] { GlobalModule.Parent(\"/a/b/c\"), GlobalModule.Parent(\"/a\"), GlobalModule.Parent(\"/\") }",
+          "returns": [
+            "/a/b",
+            "/",
+            "/"
+          ]
+        },
+        {
+          "call": "GlobalModule.Depth(\"x/y/z\")",
+          "returns": 3
+        }
+      ],
+      "calor": "module PathSegments\n  func Segments (string:path) → List<string>\n    ! alloc, mut\n    let string[]:raw = path.Split('/')\n    let string[]:kept = new string[raw.Length]\n    var int:count = 0\n    each string:part in raw\n      if part == \"..\"\n        if count > 0\n          set count count - 1\n      else if part != \"\" && part != \".\"\n        set kept[count] part\n        set count count + 1\n    let List<string>:parts = new List<string>()\n    for i from 0 to count - 1 step 1\n      parts.Add(kept[i])\n    return parts\n\n  func Normalize (string:path) → string\n    ! alloc, mut\n    return \"/\" + string.Join(\"/\", Segments(path))\n\n  func Parent (string:path) → string\n    ! alloc, mut\n    let List<string>:parts = Segments(path)\n    let List<string>:parent = new List<string>()\n    for i from 0 to parts.Count - 2 step 1\n      parent.Add(parts[i])\n    return \"/\" + string.Join(\"/\", parent)\n\n  func Depth (string:path) → int\n    ! alloc, mut\n    return Segments(path).Count"
+    },
+    {
+      "id": "bank_parking_fee",
+      "title": "Parking fees with refined minutes and bounded results",
+      "shape": "integer-rules",
+      "constructs": [
+        "precondition",
+        "postcondition",
+        "ternary_expression"
+      ],
+      "query": "compute a parking fee from minutes with hourly rounding, a free first hour and a daily cap",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.BilledHours(0), GlobalModule.BilledHours(60), GlobalModule.BilledHours(61) }",
+          "returns": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "call": "new[] { GlobalModule.DayFee(60), GlobalModule.DayFee(150), GlobalModule.DayFee(1440) }",
+          "returns": [
+            0,
+            500,
+            2000
+          ]
+        },
+        {
+          "call": "GlobalModule.StayFee(1530)",
+          "returns": 2250
+        },
+        {
+          "call": "GlobalModule.BilledHours(-1)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module ParkingFee\n  func BilledHours (int:minutes | (# >= 0)) → int\n    !\n    => result >= 0\n    => result * 60 >= minutes\n    return (minutes + 59) / 60\n\n  func DayFee (int:minutes | (# >= 0 && # <= 1440)) → int\n    !\n    => result >= 0 && result <= 2000\n    let int:hours = BilledHours(minutes)\n    if hours <= 1\n      return 0\n    let int:fee = (hours - 1) * 250\n    return fee > 2000 ? 2000 : fee\n\n  func StayFee (int:minutes | (# >= 0 && # <= 100000)) → int\n    !\n    => result >= 0\n    let int:days = minutes / 1440\n    let int:rest = minutes % 1440\n    return days * 2000 + DayFee(rest)"
+    },
+    {
+      "id": "bank_retry_backoff",
+      "title": "Capped exponential retry delays",
+      "shape": "integer-rules",
+      "constructs": [
+        "precondition",
+        "postcondition",
+        "while_loop"
+      ],
+      "query": "compute capped exponential backoff delays for retries and decide whether to retry a status code",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.DelayMs(0, 100, 1000), GlobalModule.DelayMs(3, 100, 1000), GlobalModule.DelayMs(10, 100, 1000) }",
+          "returns": [
+            100,
+            800,
+            1000
+          ]
+        },
+        {
+          "call": "GlobalModule.TotalWaitMs(4, 100, 1000)",
+          "returns": 1500
+        },
+        {
+          "call": "new[] { GlobalModule.ShouldRetry(0, 3, 503), GlobalModule.ShouldRetry(2, 3, 503), GlobalModule.ShouldRetry(0, 3, 404) }",
+          "returns": [
+            true,
+            false,
+            false
+          ]
+        },
+        {
+          "call": "GlobalModule.DelayMs(31, 100, 1000)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module RetryBackoff\n  func DelayMs (int:attempt | (# >= 0 && # <= 30), int:baseMs | (# >= 1 && # <= 1000), int:capMs | (# >= 1 && # <= 600000)) → int\n    !\n    => result >= 0 && result <= capMs\n    var int:delay = baseMs\n    var int:doublings = 0\n    while doublings < attempt && delay < capMs\n      set delay delay * 2\n      set doublings doublings + 1\n    return delay > capMs ? capMs : delay\n\n  func TotalWaitMs (int:attempts | (# >= 0 && # <= 30), int:baseMs | (# >= 1 && # <= 1000), int:capMs | (# >= 1 && # <= 600000)) → int\n    !\n    => result >= 0\n    var int:total = 0\n    for a from 0 to attempts - 1 step 1\n      set total total + DelayMs(a, baseMs, capMs)\n    return total\n\n  func ShouldRetry (int:attempt | (# >= 0), int:maxAttempts | (# >= 1), int:status) → bool\n    !\n    if attempt + 1 >= maxAttempts\n      return false\n    return status == 429 || status >= 500"
+    },
+    {
+      "id": "bank_moving_average",
+      "title": "Sliding-window averages bounded by the array length",
+      "shape": "array-window",
+      "constructs": [
+        "precondition",
+        "postcondition",
+        "array_access"
+      ],
+      "query": "compute moving averages over a sliding window of an int array and find the smoothest window",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.Averages(new[] { 1, 2, 3, 4, 5 }, 2)",
+          "returns": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "call": "GlobalModule.Smoothest(new[] { 5, 1, 1, 9 }, 2)",
+          "returns": 1
+        },
+        {
+          "call": "new[] { GlobalModule.WindowCount(5, 2), GlobalModule.WindowCount(3, 5) }",
+          "returns": [
+            4,
+            0
+          ]
+        },
+        {
+          "call": "GlobalModule.Averages(new[] { 1, 2 }, 3)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module MovingAverage\n  func WindowCount (int:length | (# >= 0), int:width | (# >= 1)) → int\n    !\n    => result >= 0\n    return length >= width ? length - width + 1 : 0\n\n  func Averages (int[]:values, int:width | (# >= 1 && # <= values.Length)) → int[]\n    ! alloc, mut\n    => result.Length == values.Length - width + 1\n    let int[]:averages = new int[values.Length - width + 1]\n    var int:sum = 0\n    for i from 0 to values.Length - 1 step 1\n      set sum sum + values[i]\n      if i >= width\n        set sum sum - values[i - width]\n      if i >= width - 1\n        set averages[i - width + 1] sum / width\n    return averages\n\n  func Smoothest (int[]:values, int:width | (# >= 1 && # <= values.Length)) → int\n    ! alloc, mut\n    => result >= 0 && result < values.Length - width + 1\n    let int[]:averages = Averages(values, width)\n    var int:best = 0\n    for i from 1 to averages.Length - 1 step 1\n      if averages[i] < averages[best]\n        set best i\n    return best"
+    },
+    {
+      "id": "bank_peak_finder",
+      "title": "Peaks, rising runs and ranges in an array",
+      "shape": "array-window",
+      "constructs": [
+        "for_loop",
+        "array_access",
+        "postcondition"
+      ],
+      "query": "count local peaks, find the longest rising run, and measure the range between two indexes of an array",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.CountPeaks(new[] { 1, 3, 2, 4, 1 })",
+          "returns": 2
+        },
+        {
+          "call": "new[] { GlobalModule.LongestRise(new[] { 1, 2, 3, 1, 2 }), GlobalModule.LongestRise(Array.Empty<int>()) }",
+          "returns": [
+            3,
+            0
+          ]
+        },
+        {
+          "call": "GlobalModule.RangeBetween(new[] { 4, 9, 2, 7 }, 1, 3)",
+          "returns": 7
+        },
+        {
+          "call": "GlobalModule.RangeBetween(new[] { 4, 9 }, 1, 2)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module PeakFinder\n  func CountPeaks (int[]:heights) → int\n    !\n    => result >= 0 && result <= heights.Length\n    var int:peaks = 0\n    for i from 1 to heights.Length - 2 step 1\n      if heights[i] > heights[i - 1] && heights[i] > heights[i + 1]\n        set peaks peaks + 1\n    return peaks\n\n  func LongestRise (int[]:heights) → int\n    !\n    => result >= 0 && result <= heights.Length\n    if heights.Length == 0\n      return 0\n    var int:best = 1\n    var int:run = 1\n    for i from 1 to heights.Length - 1 step 1\n      if heights[i] > heights[i - 1]\n        set run run + 1\n      else\n        set run 1\n      if run > best\n        set best run\n    return best\n\n  func RangeBetween (int[]:heights, int:start | (# >= 0), int:finish | (# >= start && # < heights.Length)) → int\n    !\n    => result >= 0\n    var int:low = heights[start]\n    var int:high = heights[start]\n    for i from start to finish step 1\n      if heights[i] < low\n        set low heights[i]\n      if heights[i] > high\n        set high heights[i]\n    return high - low"
+    },
+    {
+      "id": "bank_word_tally",
+      "title": "Word counts updated in a dictionary",
+      "shape": "keyed-state",
+      "constructs": [
+        "collection_operations",
+        "foreach_loop",
+        "string_operations"
+      ],
+      "query": "count words into a dictionary in place, find the most frequent one, and drop rare words",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new object[] { GlobalModule.CountWords(counts, \"the cat  The dog\"), counts[\"the\"] }",
+          "setup": "var counts = new Dictionary<string, int>();",
+          "returns": [
+            4,
+            2
+          ]
+        },
+        {
+          "call": "GlobalModule.MostFrequent(counts)",
+          "setup": "var counts = new Dictionary<string, int>(); GlobalModule.CountWords(counts, \"b a b a c\");",
+          "returns": "a"
+        },
+        {
+          "call": "new[] { GlobalModule.DropRare(counts, 2), counts.Count }",
+          "setup": "var counts = new Dictionary<string, int>(); GlobalModule.CountWords(counts, \"x y x z\");",
+          "returns": [
+            2,
+            1
+          ]
+        }
+      ],
+      "calor": "module WordTally\n  func CountWords (Dictionary<string,int>:counts, string:text) → int\n    ! alloc, mut\n    var int:added = 0\n    each string:raw in text.Split(' ')\n      let string:word = raw.Trim().ToLowerInvariant()\n      if word != \"\"\n        if counts.ContainsKey(word)\n          set counts[word] counts[word] + 1\n        else\n          set counts[word] 1\n        set added added + 1\n    return added\n\n  func MostFrequent (Dictionary<string,int>:counts) → string\n    !\n    var string:best = \"\"\n    var int:bestCount = 0\n    each word, count in counts\n      if count > bestCount || (count == bestCount && string.CompareOrdinal(word, best) < 0)\n        set best word\n        set bestCount count\n    return best\n\n  func DropRare (Dictionary<string,int>:counts, int:minimum) → int\n    ! alloc, mut\n    var int:dropped = 0\n    each string:word in new List<string>(counts.Keys)\n      if counts[word] < minimum\n        counts.Remove(word)\n        set dropped dropped + 1\n    return dropped"
+    },
+    {
+      "id": "bank_cart_lines",
+      "title": "A shopping cart kept as a dictionary of quantities",
+      "shape": "keyed-state",
+      "constructs": [
+        "collection_operations",
+        "precondition",
+        "string_interpolation"
+      ],
+      "query": "add and remove item quantities in a dictionary-backed cart and print sorted receipt lines",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "GlobalModule.AddToCart(cart, \"pen\", 3)",
+          "setup": "var cart = new Dictionary<string, int>(); GlobalModule.AddToCart(cart, \"pen\", 2);",
+          "returns": 5
+        },
+        {
+          "call": "new object[] { GlobalModule.TakeFromCart(cart, \"pen\", 3), GlobalModule.TakeFromCart(cart, \"pen\", 2), cart.Count, GlobalModule.TakeFromCart(cart, \"ink\", 1) }",
+          "setup": "var cart = new Dictionary<string, int> { [\"pen\"] = 2 };",
+          "returns": [
+            false,
+            true,
+            0,
+            false
+          ]
+        },
+        {
+          "call": "new object[] { GlobalModule.UnitsInCart(cart), GlobalModule.Receipt(cart) }",
+          "setup": "var cart = new Dictionary<string, int> { [\"pen\"] = 2, [\"ink\"] = 1 };",
+          "returns": [
+            3,
+            [
+              "ink x1",
+              "pen x2"
+            ]
+          ]
+        },
+        {
+          "call": "GlobalModule.AddToCart(new Dictionary<string, int>(), \"pen\", 0)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module CartLines\n  func AddToCart (Dictionary<string,int>:cart, string:sku, int:quantity | (# > 0)) → int\n    ! mut\n    => result >= quantity\n    var int:current = 0\n    if cart.ContainsKey(sku)\n      set current cart[sku]\n    set cart[sku] current + quantity\n    return current + quantity\n\n  func TakeFromCart (Dictionary<string,int>:cart, string:sku, int:quantity | (# > 0)) → bool\n    ! mut\n    if !cart.ContainsKey(sku) || cart[sku] < quantity\n      return false\n    if cart[sku] == quantity\n      cart.Remove(sku)\n    else\n      set cart[sku] cart[sku] - quantity\n    return true\n\n  func UnitsInCart (Dictionary<string,int>:cart) → int\n    !\n    var int:units = 0\n    each sku, quantity in cart\n      set units units + quantity\n    return units\n\n  func Receipt (Dictionary<string,int>:cart) → List<string>\n    ! alloc, mut\n    let List<string>:lines = new List<string>()\n    each sku, quantity in cart\n      lines.Add(\"${sku} x${quantity}\")\n    lines.Sort(StringComparer.Ordinal)\n    return lines"
+    },
+    {
+      "id": "bank_bank_account",
+      "title": "A bank account class with a constructor, fields and methods",
+      "shape": "class-state",
+      "constructs": [
+        "class_definition",
+        "constructor",
+        "field_definition",
+        "property_definition",
+        "throw_statement"
+      ],
+      "query": "model a bank account class with deposits, withdrawals and a summary",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new BankAccount(\"Ada\", 10).Deposit(5)",
+          "returns": 15
+        },
+        {
+          "call": "new object[] { account.Withdraw(50), account.Withdraw(3), account.Balance }",
+          "setup": "var account = new BankAccount(\"Ada\", 10);",
+          "returns": [
+            false,
+            true,
+            7
+          ]
+        },
+        {
+          "call": "account.Summary()",
+          "setup": "var account = new BankAccount(\"Ada\", 10); account.Deposit(5); account.Withdraw(3);",
+          "returns": "Ada: 12 after 2 transactions"
+        },
+        {
+          "call": "new BankAccount(\"Ada\", 10).Deposit(0)",
+          "throws": "System.ArgumentOutOfRangeException"
+        }
+      ],
+      "calor": "module Accounts\n  class BankAccount\n    field string:_owner private\n    field int:_balance private\n    field int:_transactions private\n\n    ctor (string:owner, int:opening)\n      set _owner owner\n      set _balance opening\n      set _transactions 0\n\n    property int:Balance\n      get\n        return _balance\n\n    func Deposit (int:amount) → int\n      ! mut, alloc, throw\n      if amount <= 0\n        throw new ArgumentOutOfRangeException(\"amount\")\n      set _balance _balance + amount\n      set _transactions _transactions + 1\n      return _balance\n\n    func Withdraw (int:amount) → bool\n      ! mut\n      if amount <= 0 || amount > _balance\n        return false\n      set _balance _balance - amount\n      set _transactions _transactions + 1\n      return true\n\n    func Summary () → string\n      !\n      return \"${_owner}: ${_balance} after ${_transactions} transactions\""
+    },
+    {
+      "id": "bank_ring_buffer",
+      "title": "A fixed-capacity ring buffer class",
+      "shape": "class-state",
+      "constructs": [
+        "class_definition",
+        "constructor",
+        "field_definition",
+        "array_access"
+      ],
+      "query": "keep the last few integers in a fixed-size ring buffer class",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new[] { buffer.Latest(), buffer.Count, buffer.Total() }",
+          "setup": "var buffer = new RingBuffer(3); buffer.Push(1); buffer.Push(2); buffer.Push(3); buffer.Push(4);",
+          "returns": [
+            4,
+            3,
+            9
+          ]
+        },
+        {
+          "call": "new RingBuffer(2).Latest()",
+          "throws": "System.InvalidOperationException"
+        }
+      ],
+      "calor": "module Buffers\n  class RingBuffer\n    field int[]:_items private\n    field int:_next private\n    field int:_count private\n\n    ctor (int:capacity)\n      set _items new int[capacity]\n      set _next 0\n      set _count 0\n\n    property int:Count\n      get\n        return _count\n\n    func Push (int:value) → void\n      ! mut\n      set _items[_next] value\n      set _next (_next + 1) % _items.Length\n      if _count < _items.Length\n        set _count _count + 1\n\n    func Latest () → int\n      ! alloc, throw\n      if _count == 0\n        throw new InvalidOperationException(\"empty\")\n      return _items[(_next + _items.Length - 1) % _items.Length]\n\n    func Total () → int\n      !\n      var int:total = 0\n      for i from 0 to _count - 1 step 1\n        set total total + _items[i]\n      return total"
+    },
+    {
+      "id": "bank_async_word_count",
+      "title": "Async file reads that count words and find the longest line",
+      "shape": "async-io",
+      "constructs": [
+        "async_method",
+        "await_expression",
+        "effects_annotation"
+      ],
+      "query": "read a text file asynchronously and count its words",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "await GlobalModule.CountWordsAsync(\"notes.txt\")",
+          "setup": "File.WriteAllText(\"notes.txt\", \"one two\\nthree  four\\n\");",
+          "returns": 4
+        },
+        {
+          "call": "await GlobalModule.LongestLineAsync(\"notes.txt\")",
+          "setup": "File.WriteAllText(\"notes.txt\", \"one two\\nthree  four\\n\");",
+          "returns": "three  four"
+        },
+        {
+          "call": "await GlobalModule.CountWordsAsync(\"missing.txt\")",
+          "returns": 0
+        }
+      ],
+      "calor": "module AsyncWordCount\n  func CountWordsAsync async (string:path) → int\n    ! fs:r\n    if !File.Exists(path)\n      return 0\n    let string:text = await File.ReadAllTextAsync(path)\n    var int:words = 0\n    var bool:inWord = false\n    each char:c in text\n      if c == ' ' || c == '\\n' || c == '\\r' || c == '\\t'\n        set inWord false\n      else if !inWord\n        set inWord true\n        set words words + 1\n    return words\n\n  func LongestLineAsync async (string:path) → string\n    ! fs:r\n    if !File.Exists(path)\n      return \"\"\n    let string[]:lines = await File.ReadAllLinesAsync(path)\n    var string:longest = \"\"\n    each string:line in lines\n      if line.Length > longest.Length\n        set longest line\n    return longest"
+    },
+    {
+      "id": "bank_async_report",
+      "title": "Async save and load of a name=score file",
+      "shape": "async-io",
+      "constructs": [
+        "async_method",
+        "await_expression",
+        "collection_operations"
+      ],
+      "query": "save a dictionary of scores to a file asynchronously and load it back",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "await GlobalModule.SaveScoresAsync(\"scores.txt\", new Dictionary<string, int> { [\"bo\"] = 7, [\"ada\"] = 9 })",
+          "returns": 2
+        },
+        {
+          "call": "new object[] { await GlobalModule.BestScoreAsync(\"scores.txt\"), File.ReadAllLines(\"scores.txt\")[0] }",
+          "setup": "await GlobalModule.SaveScoresAsync(\"scores.txt\", new Dictionary<string, int> { [\"bo\"] = 7, [\"ada\"] = 9 });",
+          "returns": [
+            9,
+            "ada=9"
+          ]
+        },
+        {
+          "call": "(await GlobalModule.LoadScoresAsync(\"missing.txt\")).Count",
+          "returns": 0
+        }
+      ],
+      "calor": "module AsyncReport\n  func SaveScoresAsync async (string:path, Dictionary<string,int>:scores) → int\n    ! fs:w, alloc, mut\n    let List<string>:lines = new List<string>()\n    each name, score in scores\n      lines.Add(\"${name}=${score}\")\n    lines.Sort(StringComparer.Ordinal)\n    await File.WriteAllLinesAsync(path, lines)\n    return lines.Count\n\n  func LoadScoresAsync async (string:path) → Dictionary<string,int>\n    ! fs:r, alloc, mut\n    let Dictionary<string,int>:scores = new Dictionary<string,int>()\n    if !File.Exists(path)\n      return scores\n    let string[]:lines = await File.ReadAllLinesAsync(path)\n    each string:line in lines\n      let int:equals = line.IndexOf('=')\n      if equals > 0\n        set scores[line.Substring(0, equals)] int.Parse(line.Substring(equals + 1))\n    return scores\n\n  func BestScoreAsync async (string:path) → int\n    ! fs:r, alloc, mut\n    let Dictionary<string,int>:scores = await LoadScoresAsync(path)\n    var int:best = 0\n    each name, score in scores\n      if score > best\n        set best score\n    return best"
+    },
+    {
+      "id": "bank_traffic_light",
+      "title": "A traffic-light enum stepped with match",
+      "shape": "match-enum",
+      "constructs": [
+        "enum_definition",
+        "switch_expression",
+        "for_loop"
+      ],
+      "query": "step a traffic light enum to its next state with match and total the cycle time",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.Next(Light.Red).ToString(), GlobalModule.Next(Light.Amber).ToString() }",
+          "returns": [
+            "RedAmber",
+            "Red"
+          ]
+        },
+        {
+          "call": "new[] { GlobalModule.CycleSeconds(Light.Red), GlobalModule.CycleSeconds(Light.Green) }",
+          "returns": [
+            60,
+            60
+          ]
+        },
+        {
+          "call": "new[] { GlobalModule.MayDrive(Light.Green), GlobalModule.MayDrive(Light.Amber) }",
+          "returns": [
+            true,
+            false
+          ]
+        }
+      ],
+      "calor": "module TrafficLights\n  enum Light\n    Red\n    RedAmber\n    Green\n    Amber\n\n  func Next (Light:light) → Light\n    !\n    return match light\n      case Light.Red → Light.RedAmber\n      case Light.RedAmber → Light.Green\n      case Light.Green → Light.Amber\n      case _ → Light.Red\n\n  func Seconds (Light:light) → int\n    !\n    return match light\n      case Light.Red → 30\n      case Light.RedAmber → 2\n      case Light.Green → 25\n      case _ → 3\n\n  func MayDrive (Light:light) → bool\n    !\n    return light == Light.Green\n\n  func CycleSeconds (Light:start) → int\n    !\n    var Light:current = start\n    var int:total = 0\n    for i from 1 to 4 step 1\n      set total total + Seconds(current)\n      set current Next(current)\n    return total"
+    },
+    {
+      "id": "bank_ticket_triage",
+      "title": "Ticket severity from relational and guarded patterns",
+      "shape": "match-enum",
+      "constructs": [
+        "enum_definition",
+        "switch_expression",
+        "is_pattern_combinators"
+      ],
+      "query": "classify support tickets into a severity enum with relational patterns and guards",
+      "source": "bank",
+      "expectations": [
+        {
+          "call": "new[] { GlobalModule.FromMinutesOpen(90, true), GlobalModule.FromMinutesOpen(90, false), GlobalModule.FromMinutesOpen(300, false), GlobalModule.FromMinutesOpen(5, false) }.Select(s => s.ToString()).ToArray()",
+          "returns": [
+            "Critical",
+            "Normal",
+            "High",
+            "Low"
+          ]
+        },
+        {
+          "call": "new object[] { GlobalModule.ResponseHours(Severity.High), GlobalModule.Label(Severity.High), GlobalModule.Label(Severity.Low) }",
+          "returns": [
+            4,
+            "urgent",
+            "backlog"
+          ]
+        },
+        {
+          "call": "GlobalModule.Escalate(Severity.Normal).ToString()",
+          "returns": "High"
+        }
+      ],
+      "calor": "module TicketTriage\n  enum Severity\n    Low\n    Normal\n    High\n    Critical\n\n  func FromMinutesOpen (int:minutes, bool:customerFacing) → Severity\n    !\n    return match minutes\n      case < 0 → Severity.Low\n      case var m when customerFacing && m >= 60 → Severity.Critical\n      case >= 240 → Severity.High\n      case >= 30 → Severity.Normal\n      case _ → Severity.Low\n\n  func ResponseHours (Severity:severity) → int\n    !\n    return match severity\n      case Severity.Critical → 1\n      case Severity.High → 4\n      case Severity.Normal → 24\n      case _ → 72\n\n  func Label (Severity:severity) → string\n    !\n    return match severity\n      case Severity.Critical → \"urgent\"\n      case Severity.High → \"urgent\"\n      case Severity.Normal → \"queued\"\n      case _ → \"backlog\"\n\n  func Escalate (Severity:severity) → Severity\n    !\n    return match severity\n      case Severity.Low → Severity.Normal\n      case Severity.Normal → Severity.High\n      case _ → Severity.Critical"
+    }
+  ]
+}
