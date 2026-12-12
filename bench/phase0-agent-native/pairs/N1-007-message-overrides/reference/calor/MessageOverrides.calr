@@ -1,0 +1,67 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  class MessageOverrides internal
+    func Set static (string:path, string?:culture, string:key, string:message) → void
+      ! fs:w, alloc
+      using System.IO.StreamWriter:writer = new System.IO.StreamWriter(path, true)
+        writer.Write(culture + "\t" + key + "\t" + message + "\n")
+
+    func Find static (string:path, string?:culture, string:key) → string?
+      ! fs:r, alloc
+      if !File.Exists(path)
+        return null
+      var string?:found = null
+      using System.IO.StreamReader:reader = new System.IO.StreamReader(path)
+        var string?:line = reader.ReadLine()
+        while line != null
+          if CultureOf(line) == culture && KeyOf(line) == key
+            set found MessageOf(line)
+          set line reader.ReadLine()
+      return found
+
+    func Remove static (string:path, string?:culture, string:key) → void
+      ! fs:rw, mut, alloc
+      if !File.Exists(path)
+        return
+      let List<string>:kept = new System.Collections.Generic.List<string>()
+      using System.IO.StreamReader:reader = new System.IO.StreamReader(path)
+        var string?:line = reader.ReadLine()
+        while line != null
+          if !(CultureOf(line) == culture && KeyOf(line) == key)
+            kept.Add(line)
+          set line reader.ReadLine()
+      using System.IO.StreamWriter:writer = new System.IO.StreamWriter(path, false)
+        each kept_line in kept
+          writer.Write(kept_line + "\n")
+
+    func Count static (string:path, string?:culture) → int
+      ! fs:r, mut, alloc
+      if !File.Exists(path)
+        return 0
+      let List<string>:keys = new System.Collections.Generic.List<string>()
+      using System.IO.StreamReader:reader = new System.IO.StreamReader(path)
+        var string?:line = reader.ReadLine()
+        while line != null
+          if CultureOf(line) == culture && !keys.Contains(KeyOf(line))
+            keys.Add(KeyOf(line))
+          set line reader.ReadLine()
+      return keys.Count
+
+    func CultureOf private static (string:line) → string
+      let int:first = line.IndexOf("\t", StringComparison.Ordinal)
+      if first < 0
+        return line
+      return line.Substring(0, first)
+
+    func KeyOf private static (string:line) → string
+      let int:first = line.IndexOf("\t", StringComparison.Ordinal)
+      let int:second = line.IndexOf("\t", first + 1, StringComparison.Ordinal)
+      if second < 0
+        return ""
+      return line.Substring(first + 1, second - first - 1)
+
+    func MessageOf private static (string:line) → string
+      let int:first = line.IndexOf("\t", StringComparison.Ordinal)
+      let int:second = line.IndexOf("\t", first + 1, StringComparison.Ordinal)
+      if second < 0
+        return ""
+      return line.Substring(second + 1)

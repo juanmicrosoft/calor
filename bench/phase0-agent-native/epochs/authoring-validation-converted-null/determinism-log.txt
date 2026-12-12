@@ -1,0 +1,23 @@
+compiler-commit: e699f73973a57d6bc73b648b3895f6b0420765a6
+command: TMPDIR=<dir holding a copy of global.json> ./run-pair.sh --pair pairs/<P> --arm <A> --null-agent --syntax 0.30 --runs 5 --out <out>
+format: <pair> <arm> run<N>: taskSuccess escapedBugs heldoutPassed, then heldout_fail of the first journal record (the unmodified starter)
+N1-006-legacy-message-keys calor run1: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys calor run2: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys calor run3: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys calor run4: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys calor run5: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys csharp run1: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys csharp run2: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys csharp run3: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys csharp run4: true 0 15 starter_heldout_fail=7
+N1-006-legacy-message-keys csharp run5: true 0 15 starter_heldout_fail=7
+N1-007-message-overrides calor run1: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides calor run2: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides calor run3: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides calor run4: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides calor run5: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides csharp run1: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides csharp run2: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides csharp run3: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides csharp run4: true 0 18 starter_heldout_fail=17
+N1-007-message-overrides csharp run5: true 0 18 starter_heldout_fail=17

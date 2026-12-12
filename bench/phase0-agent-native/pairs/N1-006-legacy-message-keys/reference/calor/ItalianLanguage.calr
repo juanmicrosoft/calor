@@ -1,0 +1,40 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class ItalianLanguage internal
+    field string?:Culture const = "it"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      return match LegacyMessageKeys.Resolve(key)
+        case "EmailValidator" → "'{PropertyName}' non è un indirizzo email valido."
+        case "EqualValidator" → "'{PropertyName}' dovrebbe essere uguale a '{ComparisonValue}'."
+        case "ExactLengthValidator" → "'{PropertyName}' deve essere lungo {MaxLength} caratteri. Hai inserito {TotalLength} caratteri."
+        case "ExclusiveBetweenValidator" → "'{PropertyName}' deve essere compreso tra {From} e {To} (esclusi). Hai inserito {PropertyValue}."
+        case "GreaterThanOrEqualValidator" → "'{PropertyName}' deve essere maggiore o uguale a '{ComparisonValue}'."
+        case "GreaterThanValidator" → "'{PropertyName}' deve essere maggiore di '{ComparisonValue}'."
+        case "InclusiveBetweenValidator" → "'{PropertyName}' deve essere compreso tra {From} e {To}. Hai inserito {PropertyValue}."
+        case "LengthValidator" → "'{PropertyName}' deve essere lungo tra i {MinLength} e {MaxLength} caratteri. Hai inserito {TotalLength} caratteri."
+        case "MinimumLengthValidator" → "'{PropertyName}' deve essere maggiore o uguale a {MinLength} caratteri. Hai inserito {TotalLength} caratteri."
+        case "MaximumLengthValidator" → "'{PropertyName}' deve essere minore o uguale a {MaxLength} caratteri. Hai inserito {TotalLength} caratteri."
+        case "LessThanOrEqualValidator" → "'{PropertyName}' deve essere minore o uguale a '{ComparisonValue}'."
+        case "LessThanValidator" → "'{PropertyName}' deve essere minore di '{ComparisonValue}'."
+        case "NotEmptyValidator" → "'{PropertyName}' non può essere vuoto."
+        case "NotEqualValidator" → "'{PropertyName}' non può essere uguale a '{ComparisonValue}'."
+        case "NotNullValidator" → "'{PropertyName}' non può essere vuoto."
+        case "PredicateValidator" → "La condizione non è verificata per '{PropertyName}'."
+        case "AsyncPredicateValidator" → "La condizione non è verificata per '{PropertyName}'."
+        case "RegularExpressionValidator" → "'{PropertyName}' non è nel formato corretto."
+        case "CreditCardValidator" → "'{PropertyName}' non è un numero di carta di credito valido."
+        case "ScalePrecisionValidator" → "'{PropertyName}' non può avere più di {ExpectedPrecision} cifre in totale, con una tolleranza per {ExpectedScale} decimali. Sono state trovate {Digits} cifre e {ActualScale} decimali."
+        case "EmptyValidator" → "'{PropertyName}' dovrebbe essere vuoto."
+        case "NullValidator" → "'{PropertyName}' dovrebbe essere vuoto."
+        case "EnumValidator" → "'{PropertyName}' ha un intervallo di valori che non include '{PropertyValue}'."
+        case "ExactLength_Simple" → "'{PropertyName}' deve essere lungo {MaxLength} caratteri."
+        case "InclusiveBetween_Simple" → "'{PropertyName}' deve essere compreso tra {From} e {To}."
+        case "Length_Simple" → "'{PropertyName}' deve essere lungo tra i {MinLength} e {MaxLength} caratteri."
+        case "MinimumLength_Simple" → "'{PropertyName}' deve essere maggiore o uguale a {MinLength} caratteri."
+        case "MaximumLength_Simple" → "'{PropertyName}' deve essere minore o uguale a {MaxLength} caratteri."
+        case _ → null
+
+
