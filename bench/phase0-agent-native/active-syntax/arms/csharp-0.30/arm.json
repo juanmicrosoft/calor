@@ -1,0 +1,7 @@
+{
+  "key": "csharp-0.30",
+  "label": "csharp",
+  "language": "csharp",
+  "fixtures": "pair",
+  "syntax": "0.30"
+}
