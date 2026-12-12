@@ -4,26 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Test and CI health
+### Fixed
 
-- **Warm edit-to-diagnostic latency is measured nightly and budgeted.** The new `latency`
-  job of `performance.yml` times three feedback paths on the 106-file latency fixture in
-  0.30 syntax and checks them against `eng/latency-budgets.json`. The record is
-  `bench/phase0-agent-native/latency/ml1-004/` (commit `5ac1db33a`, one GitHub-hosted
-  Linux runner, medians of five). Figures:
-  - MCP write (`calor_file_write`): P50 30 ms, P99 125 ms over 230 writes; within the
-    PP-L1 bounds (300 ms, 1 s). All 30 breaking renames were wrongly accepted (#2029).
-  - `dotnet build`, `CompileCalor` task time after a one-file body edit: 19.0 s for a
-    module no other file uses and 18.8 s for a called function (72 of 107 files
-    recompiled), 5.9 s for a base-class method (109 of 109). The budget is 1 s; all over.
-  - `calor check` on the 106 files: 65.0 s in the in-process compile and verification,
-    then 1.1 s `dotnet build` and 1.8 s `dotnet test`. Budget 1 s; over.
-  - `calor watch` was not measured: the first rebuild compiled 71 files, not one.
-  The 1 s budgets are the recommended default, adopted by the agent under delegation;
-  no maintainer comment sets them. (#1818)
-- **`calor check` reports how long each stage took.** The `compile`, `build` and `test`
-  stages of `calor check --format json` and `calor_check` carry `durationMs`. `compile`
-  includes contract verification. (#1818)
+- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
+  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
+  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
+  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
+  row does not allow) without anyone reading the member. Now the call resolves, but callers
+  are still charged the `unknown` effect until you replace the entry with real effects. The
+  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
+  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
+  it replaced the file with the template.
 
 ## [0.32.0] - 2026-12-11
 
