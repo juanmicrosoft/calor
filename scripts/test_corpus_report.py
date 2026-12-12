@@ -14,6 +14,8 @@ import corpus_report as report
 
 
 class CorpusReportTests(unittest.TestCase):
+    real_count = staticmethod(report.count_o200k)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -43,10 +45,22 @@ class CorpusReportTests(unittest.TestCase):
                 (report, "PROJECTS", {"MediatR": report.PROJECTS["MediatR"]}),
                 (report, "NATIVE_FLOORS", {"MediatR": 2}),
                 (report, "git", self.fake_git),
-                (report, "run_logged", self.fake_run)):
+                (report, "run_logged", self.fake_run),
+                (report, "count_o200k", self.fake_count),
+                (report, "index_contracts", self.fake_index)):
             patcher = patch.object(module, attribute, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    contracts = frozenset()
+
+    @staticmethod
+    def fake_count(paths):
+        return {path: len(path.read_text()) for path in paths}
+
+    def fake_index(self, directory):
+        self.indexed = directory
+        return set(self.contracts), set()
 
     def fake_git(self, directory, *args):
         if args[0] == "status":
@@ -139,6 +153,7 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("failed", rows["Unverified"]["round_trip"])
         self.assertEqual(["fixture"], rows["Member"]["trigger"])
         self.assertEqual("unwritten", rows["linked"]["class"])
+        self.assertEqual({"unknown_effect_share", "code_density"}, set(data["columns"]))
         self.assertEqual({"unknown_effect_share": {
             "unknown_declared_share": 0.1, "unknown_charged_site_share": 0.2,
             "measured_files": 2,
@@ -148,7 +163,8 @@ class CorpusReportTests(unittest.TestCase):
             "unknown_charged_body_callables": 1, "sites": 20, "unknown_charged_sites": 4,
             "distinct_unknown_callees": 2,
             "top_unknown_callees": [{"callee": "System.Version..ctor", "sites": 3},
-                                    {"callee": "r.Next", "sites": 1}]}}, data["columns"])
+                                    {"callee": "r.Next", "sites": 1}]}},
+                         {"unknown_effect_share": data["columns"]["unknown_effect_share"]})
         archived = self.output / "unknown-effects/MediatR"
         self.assertTrue((archived / "nested/Member.calr.unknown-effects.json").is_file())
         self.assertEqual(3, json.loads((archived / "unknown-callees.json").read_text())[0]["sites"])
@@ -164,6 +180,45 @@ class CorpusReportTests(unittest.TestCase):
         self.assertFalse(any("CalorUnknownEffectReport" in arg for arg in self.build_commands[0]))
         self.assertEqual(4, len(list((self.output / "migrated").rglob("*.calr"))))
         self.assertIn("#1782 (32a0d1f64)", (self.output / "summary.md").read_text())
+
+    def test_code_density_ratios_per_class_and_contracts(self):
+        self.contracts = frozenset({"Unverified.calr"})
+        self.assertEqual(0, self.run_report(), self.errors)
+        density = self.result()["columns"]["code_density"]
+        # Fake tokens are character counts: "module X\n" over "class X {}".
+        part = lambda *names: {"files": len(names),
+                               "calor_tokens": sum(len(f"module {n}\n") for n in names),
+                               "csharp_tokens": sum(len(f"class {n} {{}}") for n in names)}
+        for key, names in (("overall", ("Native", "Member", "Whole", "Unverified")),
+                           ("native", ("Native", "Unverified")),
+                           ("preserved", ("Member", "Whole")), ("partly_preserved", ("Member",)),
+                           ("whole_file_preserved", ("Whole",)), ("with_contracts", ("Unverified",))):
+            expected = part(*names)
+            expected["ratio"] = round(expected["calor_tokens"] / expected["csharp_tokens"], 4)
+            self.assertEqual(expected, {k: density[key][k] for k in expected}, key)
+        self.assertEqual(0.4, density["native_file_fraction"])
+        self.assertEqual("o200k_base (o200k proxy)", density["tokenizer"])
+        self.assertEqual("MediatR", self.indexed.name)
+        summary = (self.output / "summary.md").read_text()
+        self.assertIn("## Code density (#1746, o200k proxy)", summary)
+        self.assertIn("| MediatR | 0.4 (2 / 5) | ", summary)
+        self.assertIn("(1 files) |\n", summary)
+
+    def test_code_density_without_contracts_reads_not_applicable(self):
+        self.assertEqual(0, self.run_report(), self.errors)
+        density = self.result()["columns"]["code_density"]
+        self.assertEqual({"files": 0, "calor_tokens": 0, "csharp_tokens": 0, "ratio": None},
+                         {k: density["with_contracts"][k] for k in ("files", "calor_tokens",
+                                                                    "csharp_tokens", "ratio")})
+        self.assertIn("| n/a (0 files) |", (self.output / "summary.md").read_text())
+
+    def test_code_density_without_the_counter_fails_the_column_only(self):
+        with patch.object(report, "count_o200k", CorpusReportTests.real_count):
+            self.assertEqual(1, self.run_report())
+        columns = self.result()["columns"]
+        self.assertIn("o200k counter not built", columns["code_density"]["error"])
+        self.assertNotIn("error", columns["unknown_effect_share"])
+        self.assertIn("| MediatR | error | ValueError", (self.output / "summary.md").read_text())
 
     def test_native_count_below_floor_fails_job_but_keeps_report(self):
         with patch.object(report, "NATIVE_FLOORS", {"MediatR": 3}):
