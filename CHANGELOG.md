@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Editor rename covers `partial` types declared in several files (#922).** Before, editor
+  rename returned no edit for such a type, and gave no reason. It now renames every part and
+  every use, including uses in other files. In a project with a sidecar (`.calor/ids.json`,
+  where tools keep each declaration's ID), every part keeps its ID. `calor rename` and MCP
+  `calor_file_write` still refuse these types, and the message now says to use editor
+  rename.
+- **`calor rename` and MCP `calor_file_write` rename classes and other types (#1744).** Both
+  used to refuse every type rename. They now edit the declaration and every use the project
+  index records: parameter, return and field types, `new` expressions and static calls. The
+  type and its members keep their IDs. They still refuse in two cases, and write nothing:
+  - a use has no exact position in the index, such as a generic constraint
+    (`TypeReferencesNotIndexed`);
+  - the renamed project's generated C# would gain a compile error
+    (`IntroducesCompileErrors`).
+
+  Refusals are now full sentences that say what to do instead, not only an enum name.
+- **Guide: renaming and moving declarations (#1748).** A new page,
+  [Renaming and Moving Declarations](https://calor.dev/docs/guides/rename-and-move/), shows
+  which tool keeps a declaration's ID for each task. Its table covers 5 tasks and 4 tools,
+  and each cell is backed by a test. A new [`calor rename`](https://calor.dev/docs/cli/rename/)
+  reference page lists the command's arguments and refusals.
+
+### Fixed
+
+- **Editors now see why a sidecar-backed rename was refused (#1744).** The language server
+  refuses such a rename when the editor cannot apply a multi-file edit as one transaction, or
+  when a file is unsaved. Each refusal reached editors as JSON-RPC error -32800, "Request
+  Cancelled", without its reason. Editors now receive error -32803 with the reason.
+
+### Documentation
+
+- **A text move to another file loses the member's ID, with no message (#1744).** Moving a
+  member to a class in another file by editing text, then running `calor ids sync`, gives it
+  a new ID. Within one file the ID is kept. `docs/ids.md` and the new guide now say so, and
+  name MCP `calor_file_write` with `action: "move"` as the tool that keeps the ID.
+- `docs/cli/ids.md` no longer documents the removed `calor ids assign` command (#1748).
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
