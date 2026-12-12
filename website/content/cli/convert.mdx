@@ -121,6 +121,10 @@ original-source association, stale inputs or a concurrent change are explicit
 errors, not permission to overwrite user work. Changing the original C# is
 allowed only while the destination still matches its previous generation.
 
+To change C# the converter preserved in a `raw` frame, follow
+[Changing preserved C#](/docs/guides/csharp-interoperability/#changing-preserved-c). It uses the MCP tool `calor_convert`; this
+command then refuses to overwrite the file it wrote.
+
 The output/identity commit and final receipt write are **separate artifacts,
 not one atomic transaction**. A final receipt error can happen after the output
 is written. The command then exits `1`, reports that output was already written
