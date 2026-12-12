@@ -293,19 +293,22 @@ class StubRunTests(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_epoch_pins_record_agent_version_and_model(self):
-        env = self.env("codex", CALOR_P0_EPOCHS_DIR=str(self.root / "epochs"))
         stub_runner = self.root / "run-pair-stub"
         stub_runner.write_text("#!/bin/sh\nexit 0\n")
         stub_runner.chmod(0o755)
-        env["CALOR_P0_RUN_PAIR"] = str(stub_runner)
-        run = subprocess.run([sys.executable, str(BENCH / "run-arms-epoch.py"), "--epoch", "pins-null",
-                              "--arms", "csharp", "--pairs", "W5A-001", "--null-agent", "--agent", "codex",
-                              "--run-count-limit", "1"],
-                             capture_output=True, text=True, env=env, timeout=60)
-        self.assertNotEqual(run.returncode, 2, run.stderr)
-        pins = json.loads((self.root / "epochs/pins-null/pins.json").read_text())
-        self.assertEqual((pins["agent"], pins["agentVersion"], pins["modelPin"]),
-                         ("codex", "codex-cli 0.172.0", "pinned-model"))
+        versions = {"codex": "codex-cli 0.172.0", "gemini": "0.73.0", "copilot": "GitHub Copilot CLI 1.0.124"}
+        for agent, version in versions.items():
+            with self.subTest(agent=agent):
+                env = self.env(agent, CALOR_P0_EPOCHS_DIR=str(self.root / "epochs"),
+                               CALOR_P0_RUN_PAIR=str(stub_runner))
+                run = subprocess.run([sys.executable, str(BENCH / "run-arms-epoch.py"), "--epoch", agent + "-pins",
+                                      "--arms", "csharp", "--pairs", "W5A-001", "--null-agent", "--agent", agent,
+                                      "--run-count-limit", "1"],
+                                     capture_output=True, text=True, env=env, timeout=60)
+                self.assertNotEqual(run.returncode, 2, run.stderr)
+                pins = json.loads((self.root / "epochs" / (agent + "-pins") / "pins.json").read_text())
+                self.assertEqual((pins["agent"], pins["agentVersion"], pins["modelPin"]),
+                                 (agent, version, "pinned-model"))
 
 
 @unittest.skipUnless(HAVE_PRODUCT, "build Release Compiler and Tasks first")
