@@ -42,7 +42,8 @@ incur charges; it needs a dated authorisation before it is started.
 Agents (#1651). --agent selects the agent driver (agent-drivers.py), default
 claude; run-pair.sh gets --agent for any other. A CLI that reports no cost
 (codex, gemini, copilot) cannot be stopped by a spend sum, so a live epoch with
-it requires --run-count-limit N: no attempt starts once N attempts (voided ones
+it requires --run-count-limit N and --agent-config-dir (the dedicated client
+directory the operator logged in once): no attempt starts once N attempts (voided ones
 included) have started, and the collection stops with `stopped-run-count`. The
 same limit may be set for claude or a null epoch. Its billing route is the
 driver's subscription admission (`agent-drivers.py admit`), checked before the
@@ -315,6 +316,7 @@ def parse(argv):
     parser.add_argument("--oauth-token-file")
     parser.add_argument("--agent", default="claude")
     parser.add_argument("--run-count-limit", type=int)
+    parser.add_argument("--agent-config-dir")
     return parser.parse_args(argv)
 
 
@@ -337,8 +339,16 @@ def drive(args):
         if args.run_count_limit is None:
             raise Refusal("%s reports no cost; a live epoch requires --run-count-limit"
                           % agent["label"], 3)
+        if not args.agent_config_dir:
+            raise Refusal("%s needs --agent-config-dir: the dedicated directory the operator logged "
+                          "in once" % agent["label"], 2)
+        env = subprocess.run([sys.executable, str(AGENT_DRIVERS), "environment", args.agent,
+                              args.agent_config_dir], capture_output=True, text=True)
+        if env.returncode:
+            raise Refusal(env.stderr.strip(), 2)
         admission = subprocess.run([sys.executable, str(AGENT_DRIVERS), "admit", args.agent],
-                                   capture_output=True, text=True)
+                                   capture_output=True, text=True,
+                                   env=dict(os.environ, **json.loads(env.stdout)))
         if admission.returncode:
             raise Refusal("subscription admission refused: %s" % admission.stderr.strip(), 3)
     elif not args.null_agent:
@@ -459,6 +469,8 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
             argv.append("--null-agent")
         if args.agent != "claude":
             argv += ["--agent", args.agent]
+            if args.agent_config_dir and not args.null_agent:
+                argv += ["--agent-config-dir", args.agent_config_dir]
         if args.oauth_token_file:
             argv += ["--oauth-token-file", args.oauth_token_file]
         proc = subprocess.run(argv, env=arm_env(arm), stdout=subprocess.PIPE, text=True)

@@ -885,7 +885,7 @@ contract; `agent-drivers.py describe <agent>` prints it.
 | CLI version → `pins.json` `agentVersion` | `claude --version` | `codex --version` | `gemini --version` | `copilot --version` |
 | `calor init --ai` (initialized Calor arm) | `claude` | `codex` | `gemini` | `github` |
 | MCP registration for one run | `--mcp-config` + `--strict-mcp-config` | `-c mcp_servers.calor.command/args` (no project trust needed) | the init's `.gemini/settings.json`, folder trusted in the disposable home | `--additional-mcp-config @file` from init's `.vscode/mcp.json`, `--allow-all-mcp-server-instructions` |
-| User-level MCP servers and instructions kept out | `--strict-mcp-config`; disposable HOME when isolated | disposable `CODEX_HOME` holding only `auth.json` | disposable HOME holding only the OAuth credentials, auth type and folder trust | disposable `COPILOT_HOME`; built-in MCP servers off |
+| User-level MCP servers and instructions kept out | `--strict-mcp-config`; disposable HOME when isolated | dedicated `CODEX_HOME` (`--agent-config-dir`), `--ignore-user-config`, `--ephemeral` | dedicated HOME (`--agent-config-dir`), folder trust recorded there | dedicated `COPILOT_HOME` (`--agent-config-dir`); built-in MCP servers off |
 | Harness write blocks (`.g.cs`, smoke suite) | `PreToolUse` hook | post-run check of the declared-done tree; a hit invalidates the run | same | same |
 | Transcript | `transcript.jsonl` is the stream-json; `agent.json` its result event | raw output archived (sanitised) as `agent-raw.jsonl`, normalised into `transcript.jsonl` and `agent.json` | same | same, tokens from `--usage-output-file` |
 | Cost | `total_cost_usd` | not reported | not reported | not in money (`totalNanoAiu` AI credits in `client-usage.json`) |
@@ -914,6 +914,22 @@ iteration with journal `cmd: "check"` through the same observation as
 check starts itself are not counted again. `check` is in the `cmd` enum of
 `loop-telemetry.schema.json` and `validate-telemetry.sh`. #1767, which would have
 added both, was closed as not planned.
+
+**Operator prerequisite (no credential is copied).** A live run of a non-Claude
+agent needs `--agent-config-dir <dir>`: a dedicated directory, outside every
+checkout and epoch output and not `$HOME`, that the operator logged in once. The
+harness never reads `~/.codex`, `~/.gemini` or `~/.copilot` and never copies a
+credential: a copied refresh token can rotate and break the operator's own login.
+For Codex, once per machine:
+
+```bash
+mkdir -p "$HOME/.calor-eval/codex-home"
+CODEX_HOME="$HOME/.calor-eval/codex-home" codex login        # ChatGPT sign-in, not an API key
+CODEX_HOME="$HOME/.calor-eval/codex-home" codex login status # must print "Logged in using ChatGPT"
+```
+
+then pass `--agent-config-dir "$HOME/.calor-eval/codex-home"` to `run-pair.sh` or
+`run-arms-epoch.py`. Admission and the client canary read that directory only.
 
 **Codex under isolation.** An isolated live Codex run starts the client through
 `arm-isolation.py launch` with the prepared agent environment (disposable HOME,

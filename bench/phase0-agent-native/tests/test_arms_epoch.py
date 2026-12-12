@@ -254,11 +254,13 @@ class DriverTests(unittest.TestCase):
         refused = self.drive(*base, "--confirm-live", path=path)
         self.assertEqual(refused.returncode, 3, refused.stderr)
         self.assertIn("--run-count-limit", refused.stderr)
-        run = self.drive(*base, "--confirm-live", "--run-count-limit", "3", path=path)
+        config = self.root / "codex-home"
+        config.mkdir()
+        run = self.drive(*base, "--confirm-live", "--run-count-limit", "3", "--agent-config-dir", config, path=path)
         self.assertEqual(run.returncode, 4, run.stderr + run.stdout)
         self.assertEqual(len(self.runs()), 3)
         self.assertTrue(all(self.opt(c, "--agent") == "codex" and "--oauth-token-file" not in c["argv"]
-                            for c in self.runs()))
+                            and self.opt(c, "--agent-config-dir") == str(config) for c in self.runs()))
         collection = json.loads((self.epochs / "c/collection.json").read_text())
         self.assertEqual((collection["status"], collection["unpricedAttempts"]), ("stopped-run-count", 3))
         pins = json.loads((self.epochs / "c/pins.json").read_text())

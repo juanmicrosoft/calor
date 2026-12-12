@@ -180,27 +180,20 @@ class ContractTests(unittest.TestCase):
             stub.write_text("#!/bin/sh\necho 'Logged in using ChatGPT'\n")
             self.assertEqual(drivers.admit("codex", {"PATH": tmp})["status"], "Logged in using ChatGPT")
 
-    def test_client_homes_hold_no_user_configuration(self):
+    def test_clients_use_the_dedicated_directory_and_nothing_is_copied(self):
         with tempfile.TemporaryDirectory() as tmp:
-            source = Path(tmp) / "operator"
-            (source / ".codex").mkdir(parents=True)
-            (source / ".codex/auth.json").write_text("{}")
-            (source / ".codex/config.toml").write_text("[mcp_servers.other]\n")
-            (source / ".codex/AGENTS.md").write_text("user instructions")
-            env = dict(os.environ)
-            env.pop("CODEX_HOME", None)
-            saved = os.environ.pop("CODEX_HOME", None)
-            try:
-                codex = drivers.client_environment("codex", Path(tmp) / "home", source_home=source)
-            finally:
-                if saved is not None:
-                    os.environ["CODEX_HOME"] = saved
-            self.assertEqual(sorted(p.name for p in Path(codex["CODEX_HOME"]).iterdir()), ["auth.json"])
-            gemini = drivers.client_environment("gemini", Path(tmp) / "g", workspace=tmp, source_home=source)
-            trusted = json.loads((Path(gemini["HOME"]) / ".gemini/trustedFolders.json").read_text())
+            config = Path(tmp) / "codex-home"
+            config.mkdir()
+            self.assertEqual(drivers.client_environment("codex", config), {"CODEX_HOME": str(config.resolve())})
+            self.assertEqual(list(config.iterdir()), [])
+            with self.assertRaisesRegex(drivers.Refusal, "--agent-config-dir"):
+                drivers.client_environment("codex", None)
+            with self.assertRaisesRegex(drivers.Refusal, "not \\$HOME"):
+                drivers.client_environment("copilot", Path.home())
+            gemini = drivers.client_environment("gemini", config, workspace=tmp)
+            self.assertEqual(gemini["HOME"], str(config.resolve()))
+            trusted = json.loads((config / ".gemini/trustedFolders.json").read_text())
             self.assertEqual(trusted, {str(Path(tmp).resolve()): "TRUST_FOLDER"})
-            copilot = drivers.client_environment("copilot", Path(tmp) / "c")
-            self.assertEqual(list(Path(copilot["COPILOT_HOME"]).iterdir()), [])
 
     def test_post_run_check_invalidates_blocked_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -239,7 +232,9 @@ class StubRunTests(unittest.TestCase):
         args = ["bash", str(RUN_PAIR), "--pair", str(TOY_PAIR), "--arm", "toy", "--arm-definitions", str(TYPES),
                 "--no-isolation", "--out", str(out)]
         if agent != "claude":
-            args += ["--agent", agent]
+            config = self.root / ("%s-home" % agent)
+            config.mkdir(exist_ok=True)
+            args += ["--agent", agent, "--agent-config-dir", str(config)]
         return subprocess.run(args, capture_output=True, text=True, timeout=300, env=self.env(agent, **extra))
 
     def calls(self):
@@ -260,9 +255,8 @@ class StubRunTests(unittest.TestCase):
                     agent, prompt, "pinned-model", None,
                     out / "T1-001-toy-clamp/toy/run-1/client-usage.json" if agent == "copilot" else None)[:-1])
                 home = {"codex": "CODEX_HOME", "gemini": "HOME", "copilot": "COPILOT_HOME"}[agent]
-                self.assertIn("/.client-home", call["env"][home])
+                self.assertEqual(call["env"][home], str(self.root / ("%s-home" % agent)))
                 run_dir = out / "T1-001-toy-clamp/toy/run-1"
-                self.assertFalse((run_dir / ".client-home").exists())
                 result = json.loads((run_dir / "result.json").read_text())
                 self.assertEqual((result["agent"], result["taskSuccess"], result["invalid"]), (agent, True, False))
                 self.assertEqual(result["turns"]["assistantMessages"], expected_turns[agent])
@@ -338,7 +332,8 @@ class InitializedCheckTests(unittest.TestCase):
                         "--initialized-workspace", "--syntax", "0.30", "--out", str(out),
                         "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)]
                 if agent != "claude":
-                    args += ["--agent", agent]
+                    (root / "client-home").mkdir()
+                    args += ["--agent", agent, "--agent-config-dir", str(root / "client-home")]
                 run = subprocess.run(args, capture_output=True, text=True, timeout=900, env=env, cwd=root)
                 self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
                 run_dir = out / pair.name / "calor+initialized/run-1"
