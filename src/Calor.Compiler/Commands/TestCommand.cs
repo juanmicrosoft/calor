@@ -101,7 +101,8 @@ public static class TestCommand
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    internal sealed record LoopStage(string Name, string Status, int? ExitCode = null);
+    // DurationMs is wall time of the stage; compile includes in-process contract verification.
+    internal sealed record LoopStage(string Name, string Status, int? ExitCode = null, long? DurationMs = null);
     internal sealed record LoopFailure(string Stage, string Message, EnvelopeDiagnostic? Diagnostic = null);
     internal sealed class LoopResult
     {
@@ -174,6 +175,7 @@ public static class TestCommand
             var diagnostics = new DiagnosticBag();
             var resolver = new DeclarationIdResolver();
             var options = new List<CompilationOptions>();
+            var compileClock = System.Diagnostics.Stopwatch.StartNew();
             var units = new List<ExecutionWorkspace.CompiledUnit>();
             var compiled = CompilationDriver.CompileAll(snapshots, file =>
             {
@@ -196,10 +198,11 @@ public static class TestCommand
                 onAst: (file, source, ast) => resolver.AddFile(file.FullName, source, ast),
                 onCompiled: (_, result) => units.Add(new($"source{units.Count}.g.cs", result.GeneratedCode)));
             cancellationToken.ThrowIfCancellationRequested();
+            var compileMs = compileClock.ElapsedMilliseconds;
             var entries = DiagnosticEnvelope.Build(diagnostics, resolver);
             foreach (var entry in entries.Where(d => d.Severity == "error"))
                 output.Failures.Add(new("compile", entry.Message, Remap(entry)));
-            output.Stages.Add(new("compile", compiled.AnyErrors ? "failed" : "passed", compiled.AnyErrors ? 1 : 0));
+            output.Stages.Add(new("compile", compiled.AnyErrors ? "failed" : "passed", compiled.AnyErrors ? 1 : 0, compileMs));
             var verificationFailures = entries.Where(d => IsProofFailure(d.Verification)).ToList();
             foreach (var entry in verificationFailures.Where(d => d.Severity != "error"))
                 output.Failures.Add(new("verify", entry.Message, Remap(entry)));
@@ -228,12 +231,14 @@ public static class TestCommand
             var dotnet = ExecutionWorkspace.FindDotnet();
             if (dotnet == null)
                 throw new InvalidOperationException(ExecutionWorkspace.DotnetMissingMessage);
+            var buildClock = System.Diagnostics.Stopwatch.StartNew();
             var project = ExecutionWorkspace.WriteProject(Path.Combine(workspace, "src"), "CalorSrc", false, units,
                 includeImplicitSystemUsing);
             var build = await ExecutionWorkspace.CaptureProcessAsync(dotnet,
                 ["build", testProject ?? project, "--nologo", "-v", "quiet", "-clp:ErrorsOnly;NoSummary"],
                 workspace, TimeSpan.FromSeconds(timeoutSeconds), cancellationToken);
-            output.Stages.Add(new("build", build.TimedOut ? "timeout" : build.ExitCode == 0 ? "passed" : "failed", build.ExitCode));
+            output.Stages.Add(new("build", build.TimedOut ? "timeout" : build.ExitCode == 0 ? "passed" : "failed", build.ExitCode,
+                buildClock.ElapsedMilliseconds));
             if (build.ExitCode != 0)
             {
                 output.ExitCode = build.ExitCode;
@@ -249,6 +254,7 @@ public static class TestCommand
             else
             {
                 activeStage = "test";
+                var testClock = System.Diagnostics.Stopwatch.StartNew();
                 var resultsDir = Path.Combine(workspace, "results");
                 var test = await ExecutionWorkspace.CaptureProcessAsync(dotnet,
                     ["test", testProject, "--no-build", "--no-restore", "--nologo", "-v", "quiet",
@@ -285,7 +291,7 @@ public static class TestCommand
                     if (output.ExitCode == 0) output.ExitCode = 2;
                     output.Failures.Add(new("test", test.TimedOut ? test.Output : $"Test runner did not produce results. {test.Output.Trim()}"));
                 }
-                output.Stages.Add(new("test", status, output.ExitCode));
+                output.Stages.Add(new("test", status, output.ExitCode, testClock.ElapsedMilliseconds));
             }
             output.Stages.Add(verificationStage);
             if (!verificationPassed && output.ExitCode == 0) output.ExitCode = 1;

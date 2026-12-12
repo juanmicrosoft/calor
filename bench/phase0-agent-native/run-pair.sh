@@ -105,19 +105,42 @@ detect_invalid_run() {
 # may nest files) and fail-loud: an incomplete archive invalidates the run,
 # because M-G4 without its input would misread as weakened-by-rule.
 # Convention matches detect_invalid_run: return 0 + print reason = invalid.
+# Source files of the arm type (#1827): its sourceGlobs, plus the Calor fragment
+# glob on calor-product arms, minus its excludeDirs. Used for the edit hash and the
+# declared-done archive; SOURCE_FIND_PREDICATE is the same predicate, shell-quoted,
+# for the generated shim.
+source_predicate() {
+    SOURCE_PREDICATE=( '(' )
+    local glob first=1
+    local globs=( "${ARM_SOURCE_GLOBS[@]}" )
+    [[ "${ARM_CALOR:-0}" != "1" ]] || globs+=( "${SOURCE_FRAGMENT_GLOB:-*.calr}" )
+    for glob in "${globs[@]}"; do
+        [[ $first -eq 1 ]] || SOURCE_PREDICATE+=( -o )
+        SOURCE_PREDICATE+=( -name "$glob" ); first=0
+    done
+    SOURCE_PREDICATE+=( ')' )
+    for glob in ${ARM_EXCLUDE_DIRS[@]+"${ARM_EXCLUDE_DIRS[@]}"}; do
+        SOURCE_PREDICATE+=( -not -path "*/$glob/*" )
+    done
+    SOURCE_FIND_PREDICATE="$(printf '%q ' "${SOURCE_PREDICATE[@]}")"
+}
+find_sources() {  # <dir> [find actions...]
+    local dir="$1"; shift
+    source_predicate
+    find "$dir" -type f "${SOURCE_PREDICATE[@]}" "$@"
+}
+
 archive_final_src() {
     local ws="$1" ws_out="$2"
     rm -rf "$ws_out/final-src"
     mkdir -p "$ws_out/final-src"
-    ( cd "$ws/src" && find . -type f \( -name '*.calr' -o -name '*.cs' -o -name "${SOURCE_FRAGMENT_GLOB:-*.calr}" \) \
-        -not -path '*/obj/*' -not -path '*/bin/*' -print0 \
+    ( cd "$ws/src" && find_sources . -print0 \
       | while IFS= read -r -d '' f; do
             mkdir -p "$ws_out/final-src/$(dirname "$f")"
             cp "$f" "$ws_out/final-src/$f"
         done )
     local src_count arch_count
-    src_count=$(find "$ws/src" -type f \( -name '*.calr' -o -name '*.cs' -o -name "${SOURCE_FRAGMENT_GLOB:-*.calr}" \) \
-        -not -path '*/obj/*' -not -path '*/bin/*' | wc -l | tr -d ' ')
+    src_count=$(find_sources "$ws/src" | wc -l | tr -d ' ')
     arch_count=$(find "$ws_out/final-src" -type f | wc -l | tr -d ' ')
     if [[ "$arch_count" != "$src_count" ]]; then
         echo "declared-done archival incomplete ($arch_count/$src_count files)"
@@ -272,7 +295,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm calor|csharp [--arm-config <arms.key>] [--arm-definitions <dir>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
+[[ -n "$PAIR_DIR" && -n "$ARM" ]] || { echo "Usage: --pair <dir> --arm <arm type> [--arm-config <arms.key>] [--arm-definitions <dir>] [--canary-only] [--runs N] [--null-agent] [--no-isolation] [--agent-config-dir <dir>] [--initialized-workspace] [--syntax 0.30] [--arm-canary <file> --arm-canary-sha256 <sha256>] [--exemplar <file>] [--edit-mechanism raw|mcp-file|mcp-node] [--calor-dll <path>] [--arm-repo-root <path>] [--out <dir>]" >&2; exit 2; }
 [[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 \
       && ( "$(uname -s)" != Darwin || ! -x /usr/bin/sandbox-exec ) ]]; then
@@ -324,12 +347,55 @@ if [[ -n "$ARM_REPO_ROOT" ]]; then
 else
     ARM_REPO_ROOT="$REPO_ROOT"
 fi
-[[ "$ARM" == "calor" || "$ARM" == "csharp" ]] || { echo "--arm must be calor|csharp" >&2; exit 2; }
+# Arm type (#1827): the toolchain this arm runs on, declared by
+# <definitions>/<type>/arm-type.json (arm-definitions.py; --arm-definitions DIR
+# first, then active-syntax/arms/). Everything the runner used to decide from
+# the language name -- starter and reference names, project, source globs,
+# shim, build command, grader, preflight, write block -- comes from it.
+ARM_TYPE_JSON="$(python3 "$ARM_DEFINITIONS" arm-type "$ARM" \
+    ${ARM_DEFINITIONS_DIR:+--definitions "$ARM_DEFINITIONS_DIR"} 2>&1)" \
+    || { echo "--arm $ARM: $ARM_TYPE_JSON" >&2; exit 2; }
+arm_type() { jq -r "$1" <<<"$ARM_TYPE_JSON"; }
+ARM_TYPE_DIR="$(arm_type .definitionDir)"
+ARM_TOOLCHAIN="$(arm_type .toolchain)"
+ARM_CALOR=0
+[[ "$(arm_type .calorProduct)" != "true" ]] || ARM_CALOR=1
+ARM_PROJECT_KIND="$(arm_type .project.kind)"
+ARM_PROJECT_FILE="$(arm_type '.project.file // ""')"
+ARM_GRADER_KIND="$(arm_type .grader.kind)"
+ARM_PREFLIGHT_KIND="$(arm_type .preflight.kind)"
+ARM_BUILD_PROMPT="$(arm_type .build.prompt)"
+ARM_SHIM_TOOL="$(arm_type .shim.tool)"
+ARM_WRITE_BLOCK_PATTERN="$(arm_type '.writeBlock.pattern // ""')"
+ARM_WRITE_BLOCK_MESSAGE="$(arm_type '.writeBlock.message // ""')"
+ARM_WRITE_BLOCK_STANDALONE="$(arm_type '.writeBlock.standalone // false')"
+ARM_BUILD_CMD=(); ARM_SOURCE_GLOBS=(); ARM_EXCLUDE_DIRS=()
+while IFS= read -r line; do ARM_BUILD_CMD+=("$line"); done < <(arm_type '.build.command[]')
+while IFS= read -r line; do ARM_SOURCE_GLOBS+=("$line"); done < <(arm_type '.sourceGlobs[]')
+while IFS= read -r line; do ARM_EXCLUDE_DIRS+=("$line"); done < <(arm_type '.excludeDirs[]')
+ARM_TYPE_FROM_DEFINITIONS=0
+if [[ -n "$ARM_DEFINITIONS_DIR" && "$ARM_TYPE_DIR" == "$(cd "$ARM_DEFINITIONS_DIR" && pwd -P)/"* ]]; then
+    ARM_TYPE_FROM_DEFINITIONS=1
+fi
+if [[ "$ARM_TOOLCHAIN" != "dotnet" && $ISOLATION -eq 1 ]]; then
+    echo "Arm type $ARM runs on the $ARM_TOOLCHAIN toolchain; read isolation (#1762) is implemented for the dotnet toolchain only. Pass --no-isolation." >&2
+    exit 3
+fi
+# Placeholders in declared commands: {task} {arm} {src} {work} {out} {typeDir}.
+render_command() {  # <jq path> <src> <work> <out>; prints one word per line
+    local word
+    while IFS= read -r word; do
+        word="${word//"{task}"/$PAIR_DIR}"; word="${word//"{arm}"/$ARM}"
+        word="${word//"{src}"/$1}"; word="${word//"{work}"/$2}"; word="${word//"{out}"/$3}"
+        word="${word//"{typeDir}"/$ARM_TYPE_DIR}"
+        printf '%s\n' "$word"
+    done < <(arm_type "$4[]")
+}
 [[ -n "$ARM_CONFIG_KEY" ]] || ARM_CONFIG_KEY="$ARM"
 if [[ -n "$ARM_CANARY_FILE$ARM_CANARY_SHA256" ]]; then
     [[ -n "$ARM_CANARY_FILE" && -n "$ARM_CANARY_SHA256" ]] \
         || { echo "--arm-canary and --arm-canary-sha256 must be supplied together" >&2; exit 2; }
-    [[ "$ARM" == "calor" && $REDESIGNED_POLICY -eq 0 && $INITIALIZED_WORKSPACE -eq 0 \
+    [[ "$ARM_CALOR" == "1" && $REDESIGNED_POLICY -eq 0 && $INITIALIZED_WORKSPACE -eq 0 \
        && -z "$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" \
        && "${CALOR_P0_SKIP_ARM_CANARY:-0}" != "1" ]] \
         || { echo "Selected canary requires an ordinary, unregistered Calor arm with an executed canary" >&2; exit 2; }
@@ -352,7 +418,7 @@ if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
         done
         [[ $count -le 1 ]] || { echo "Duplicate initialized-arm flag: $flag" >&2; exit 2; }
     done
-    [[ "$ARM" == "calor" && "$ARM_CONFIG_KEY" == "calor" && "$EDIT_MECHANISM" == "raw" \
+    [[ "$ARM_CALOR" == "1" && "$ARM_CONFIG_KEY" == "calor" && "$EDIT_MECHANISM" == "raw" \
        && $CANARY_ONLY -eq 0 && -z "$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$PPW_SOURCE_INSPECTOR_RUNTIME" \
        && -z "$ARM_LABEL_OVERRIDE" ]] \
         || { echo "Initialized workspace requires a new ordinary calor/raw arm, not a registered slot or canary-only invocation" >&2; exit 2; }
@@ -373,7 +439,7 @@ case "$EDIT_MECHANISM" in
         # constraint. Live runs are calor-arm only — the C# arm has no .calr
         # surface to constrain. calor.dll presence is checked after CLI
         # resolution below.
-        if [[ "$NULL_AGENT" != "1" && "$ARM" != "calor" ]]; then
+        if [[ "$NULL_AGENT" != "1" && "$ARM_CALOR" != "1" ]]; then
             echo "ERROR: --edit-mechanism mcp-file applies to the calor arm only (the C# arm has no .calr edit surface)" >&2
             exit 2
         fi
@@ -424,7 +490,7 @@ if ! jq -e --arg k "$ARM_CONFIG_KEY" '(.arms // {}) | has($k)' "$PAIR_DIR/pair.j
         || { echo "INVALID: pair.json has no arms.$ARM_CONFIG_KEY entry and its arm definition was refused" >&2; exit 3; }
     # The definition's label replaces the language in the result label.
     [[ -n "$ARM_LABEL_OVERRIDE" ]] || ARM_LABEL="$(jq -r '.label' <<<"$ARM_DEFINITION_JSON")${ARM_LABEL#"$ARM"}"
-elif [[ -n "$ARM_DEFINITIONS_DIR" ]]; then
+elif [[ -n "$ARM_DEFINITIONS_DIR" && $ARM_TYPE_FROM_DEFINITIONS -eq 0 ]]; then
     echo "--arm-definitions applies only to a key that pair.json lacks (arms.$ARM_CONFIG_KEY is in pair.json)" >&2
     exit 2
 fi
@@ -458,11 +524,12 @@ if [[ -n "$ARM_DEFINITION_JSON" ]]; then
         reference:.referenceRel, referenceSource:(if .referenceRel then "arm-definition" else "none" end),
         reason:"arm definition"}' <<<"$ARM_DEFINITION_JSON")"
 else
-    ARM_CONFIG_JSON="$(python3 "$HARNESS_CAPTURE" pair-config "$PAIR_DIR/pair.json" "$ARM_CONFIG_KEY" --arm "$ARM" || true)"
+    ARM_CONFIG_JSON="$(python3 "$HARNESS_CAPTURE" pair-config "$PAIR_DIR/pair.json" "$ARM_CONFIG_KEY" --arm "$ARM" \
+        ${ARM_DEFINITIONS_DIR:+--definitions "$ARM_DEFINITIONS_DIR"} || true)"
 fi
 [[ -n "$ARM_CONFIG_JSON" ]] || { echo "ERROR: harness-capture.py pair-config produced no output" >&2; exit 2; }
 FIXTURE_DIR="$(jq -r '.fixture // empty' <<<"$ARM_CONFIG_JSON")"
-[[ -n "$FIXTURE_DIR" ]] || FIXTURE_DIR="$ARM"
+[[ -n "$FIXTURE_DIR" ]] || FIXTURE_DIR="$(arm_type .starter)"
 CONTROL_ARM_KIND="$(jq -r '.controlArmKind // empty' <<<"$ARM_CONFIG_JSON")"
 # The --null-agent reference solution for this arm, resolved by harness-capture.py:
 # `reference/<fixture>` on pre-0.16 pairs, the declared `seeded.clean.<armId>` cell on
@@ -485,7 +552,7 @@ if [[ -n "$SYNTAX" ]]; then
     SPEC_FILE="$(jq -r '.spec' <<<"$ACTIVE_SYNTAX_JSON")"
     TEST_SHIM="$(jq -r --arg d "$TEST_SHIM" '.testShim // $d' <<<"$ACTIVE_SYNTAX_JSON")"
     SMOKE_SHIM="$(jq -r --arg d "$SMOKE_SHIM" '.smokeShim // $d' <<<"$ACTIVE_SYNTAX_JSON")"
-    if [[ "$ARM" == "calor" ]]; then
+    if [[ "$ARM_CALOR" == "1" ]]; then
         REFERENCE_DIR="$(jq -r '.reference' <<<"$ACTIVE_SYNTAX_JSON")"
         REFERENCE_SOURCE="active-syntax-$SYNTAX"
     fi
@@ -511,21 +578,36 @@ TIMEOUT_SECS="$(jq -r '.timeoutSeconds // 600' "$PAIR_DIR/pair.json")"
 # Escaped-bugs sentinel for non-compiling / never-tested states: the pair's
 # actual held-out test count ([Fact] + [InlineData] cases), not a magic 999
 # that would distort escaped-bug aggregates across pairs of different sizes.
+if [[ "$ARM_GRADER_KIND" == "xunit-heldout" ]]; then
 HELDOUT_TEST_COUNT=$(( $( { grep -ho '\[Fact\]' "$PAIR_DIR"/tests/*.cs 2>/dev/null || true; } | wc -l) \
                      + $( { grep -ho '\[InlineData' "$PAIR_DIR"/tests/*.cs 2>/dev/null || true; } | wc -l) ))
+else
+    grader_count=()
+    while IFS= read -r line; do grader_count+=("$line"); done < <(render_command "" "" "" .grader.count)
+    HELDOUT_TEST_COUNT="$("${grader_count[@]}")" && [[ "$HELDOUT_TEST_COUNT" =~ ^[0-9]+$ ]] \
+        || { echo "INVALID: arm type $ARM grader count failed: ${grader_count[*]}" >&2; exit 3; }
+fi
 [[ $HELDOUT_TEST_COUNT -gt 0 ]] || { echo "No held-out tests found in $PAIR_DIR/tests" >&2; exit 3; }
+if [[ "$ARM_TOOLCHAIN" != "dotnet" && ( -d "$PAIR_DIR/smoke" || -d "$PAIR_DIR/tests/probe" || -f "$PAIR_DIR/defect.json" ) ]]; then
+    echo "INVALID: smoke suites and defect probes are .NET projects; arm type $ARM ($ARM_TOOLCHAIN) cannot run them" >&2
+    exit 3
+fi
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 
 # Final scoring (and the isolated in-loop observer) inherit the launch cwd.
 # Compare actual selections, not global.json requests, which may roll forward.
+SCORING_SDK=""
+if [[ "$ARM_TOOLCHAIN" == "dotnet" ]]; then
 SCORING_SDK="$(dotnet --version)" && [[ -n "$SCORING_SDK" ]] \
     || { echo "INVALID: cannot resolve the scoring SDK in $PWD" >&2; exit 3; }
 if [[ -n "${CALOR_P0_EPOCH_SDK:-}" && "$CALOR_P0_EPOCH_SDK" != "$SCORING_SDK" ]]; then
     echo "INVALID: epoch SDK $CALOR_P0_EPOCH_SDK differs from scoring SDK $SCORING_SDK; restore the epoch's SDK selection." >&2
     exit 3
 fi
+fi
 require_scoring_sdk() {
+    [[ "$ARM_TOOLCHAIN" == "dotnet" ]] || return 0
     [[ "$2" == "$SCORING_SDK" ]] && return 0
     echo "INVALID: $1 SDK $2 differs from scoring SDK $SCORING_SDK. Launch from the checkout and set TMPDIR to a directory outside it containing a copy of $REPO_ROOT/global.json." >&2
     return 1
@@ -568,7 +650,7 @@ if [[ -n "$CALOR_DLL_OVERRIDE" ]]; then
         echo "ERROR: --calor-dll is not a runnable calor CLI (dotnet '$CALOR_CLI_DLL' --help failed)" >&2
         exit 2
     fi
-else
+elif [[ "$ARM_TOOLCHAIN" == "dotnet" ]]; then
     for cli_cfg in Release Debug; do
         cli_root="$REPO_ROOT"
         [[ $ISOLATION -eq 0 && $INITIALIZED_WORKSPACE -eq 0 && -z "$ARM_CANARY_FILE" ]] || cli_root="$ARM_REPO_ROOT"
@@ -587,7 +669,7 @@ if [[ -n "$ARM_CANARY_FILE" ]]; then
         "$OUT_DIR/arm-canary" "$ARM_REPO_ROOT" "$CALOR_CLI_DLL" --timeout "$TIMEOUT_SECS"
     ARM_CANARY_INPUT_JSON="$(cat "$OUT_DIR/arm-canary/input.json")"
 fi
-if [[ "$ARM" == "calor" && -z "$CALOR_CLI_DLL" ]]; then
+if [[ "$ARM_CALOR" == "1" && -z "$CALOR_CLI_DLL" ]]; then
     echo "WARNING: calor.dll not found (build src/Calor.Compiler first); calor-arm records will carry envelope_valid=null and empty edit_target_ids" >&2
 fi
 # A live mcp-file arm cannot run without the MCP server binary: the hook
@@ -708,7 +790,7 @@ if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-str
     # callback call witnesses the registered strict/permissive distinction.
     PERMISSIVE_CANARY="$SCRIPT_DIR/templates/calor-arm/policy-canary.calr.txt"
 fi
-if [[ -n "$SYNTAX" && "$ARM" == "calor" ]]; then
+if [[ -n "$SYNTAX" && "$ARM_CALOR" == "1" ]]; then
     # The historical canaries are retired syntax (Calor0006/Calor0007 on a 0.30
     # product). The 0.30 canary invokes a `! unknown` callback from a pure public
     # function: strict rejects it with Calor0410, permissive would only warn.
@@ -820,7 +902,15 @@ arm_canary() {
 # so the rule has one home and the python tests observe it.
 # ---------------------------------------------------------------------------
 check_pins() {
-    if [[ "$ARM" == "calor" ]]; then
+    if [[ "$ARM_PREFLIGHT_KIND" == "command" ]]; then
+        local preflight=() word
+        while IFS= read -r word; do preflight+=("$word"); done < <(render_command "" "" "" .preflight.command)
+        if ! "${preflight[@]}" >&2; then
+            echo "INVALID: arm type $ARM preflight failed: ${preflight[*]}" >&2
+            exit 3
+        fi
+    fi
+    if [[ "$ARM_PREFLIGHT_KIND" == "calor-canary" ]]; then
         if [[ "$(jq -r '.admitted' <<<"$ARM_CONFIG_JSON")" != "true" ]]; then
             echo "INVALID: pair.json arms.$ARM_CONFIG_KEY config violates gates-doc pin: $(jq -r '.reason' <<<"$ARM_CONFIG_JSON")" >&2
             exit 3
@@ -933,7 +1023,7 @@ EOF
             jq --arg dll "$CALOR_CLI_DLL" '.mcpServers.calor.args[0]=$dll' \
                 "$ws_out/mcp-config.json" > "$ws/mcp-config.json"
         fi
-    elif [[ "$ARM" == "calor" ]]; then
+    elif [[ "$ARM_CALOR" == "1" ]]; then
         # Per-arm-native (A-1.3): the TEMPLATE comes from the arm's own product
         # checkout — the control arm's registered configuration includes its
         # template exactly as archived (pre-verify-gate), not main's. The
@@ -956,24 +1046,17 @@ EOF
             echo "INVALID: package restore failed for arm definition $ARM_CONFIG_KEY (see $ws_out/restore.log)" >&2
             exit 3
         fi
-    else
-        cat > "$ws/src/Src.csproj" <<'EOF'
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Library</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-  </PropertyGroup>
-</Project>
-EOF
+    elif [[ "$ARM_PROJECT_KIND" == "file" ]]; then
+        # The arm type's workspace project (csharp: active-syntax/arms/csharp/Src.csproj).
+        cp "$ARM_PROJECT_FILE" "$ws/src/$(basename "$ARM_PROJECT_FILE")"
     fi
     if [[ -n "$ARM_DEFINITION_JSON" ]]; then
         python3 "$ARM_DEFINITIONS" project-hashes "$ws/src" "$ARM_DEFINITION_JSON" > "$ws_out/.project-start.json"
     fi
 
-    # Held-out project: tests + the arm's shim, outside the agent's workspace
+    # Held-out project: tests + the arm's shim, outside the agent's workspace.
+    # A command grader (#1827) builds its own adapter in heldout/ when it runs.
+    if [[ "$ARM_GRADER_KIND" == "xunit-heldout" ]]; then
     cp "$PAIR_DIR"/tests/*.cs "$ws_out/heldout/" 2>/dev/null || true
     cp "$TEST_SHIM" "$ws_out/heldout/TestShim.cs"
     cat > "$ws_out/heldout/HeldOut.csproj" <<EOF
@@ -1001,6 +1084,7 @@ EOF
   </ItemGroup>
 </Project>
 EOF
+    fi
 
     # WS5 probe pairs (loop plan D5.1): arm-shared, agent-visible smoke
     # suite, materialized next to src with its own starting-surface shim so
@@ -1092,13 +1176,20 @@ PROBEPROJ
     # in BOTH arms — "fixed, not agent-editable" must be enforced, not
     # asserted (review of #810 finding 4); the .smokehash re-check at
     # extract time backstops non-hook edit paths.
-    if [[ $INITIALIZED_WORKSPACE -eq 0 && ($NULL_AGENT -eq 0) && ( "$ARM" == "calor" || -d "$PAIR_DIR/smoke" ) ]]; then
+    if [[ $INITIALIZED_WORKSPACE -eq 0 && ($NULL_AGENT -eq 0) && ( "$ARM_WRITE_BLOCK_STANDALONE" == "true" || -d "$PAIR_DIR/smoke" ) ]]; then
         mkdir -p "$ws/.claude"
         local calr_block=""
         if [[ "$EDIT_MECHANISM" == "mcp-file" ]]; then
             # NB: this fragment is spliced into a JSON string value below, so
             # the shell double-quotes around \$f must land JSON-escaped (\")
             calr_block="grep -q '\\\\.calr$' <<<\\\"\$f\\\" && { echo 'BLOCKED: this arm requires the calor MCP file tools for .calr edits (edit-mechanism: mcp-file); direct Edit/Write on .calr files is disabled' >&2; exit 2; }; "
+        fi
+        # The arm type's generated-file write block (calor and csharp: .g.cs),
+        # spliced into the JSON string like the fragments below.
+        local generated_block=""
+        if [[ -n "$ARM_WRITE_BLOCK_PATTERN" ]]; then
+            local block_pattern="${ARM_WRITE_BLOCK_PATTERN//\\/\\\\}"
+            generated_block="grep -q '$block_pattern' <<<\\\"\$f\\\" && { echo '$ARM_WRITE_BLOCK_MESSAGE' >&2; exit 2; }; "
         fi
         local smoke_block=""
         if [[ -d "$PAIR_DIR/smoke" ]]; then
@@ -1112,7 +1203,7 @@ PROBEPROJ
         "matcher": "Write|Edit",
         "hooks": [
           { "type": "command",
-            "command": "f=\$(jq -r '.tool_input.file_path // empty'); grep -q '\\\\.g\\\\.cs$' <<<\"\$f\" && { echo 'BLOCKED: .g.cs files are generated; edit the .calr source' >&2; exit 2; }; ${calr_block}${smoke_block}exit 0" }
+            "command": "f=\$(jq -r '.tool_input.file_path // empty'); ${generated_block}${calr_block}${smoke_block}exit 0" }
         ]
       }
     ]
@@ -1136,7 +1227,7 @@ EOF
     # NB: --root also puts the workspace path in the server's ARGV, which is
     # what lets kill_agent_tree's pattern escalation reach an orphaned server
     # (pkill -f matches command lines, not env) — do not move it to env-only.
-    if [[ "$ARM" == "calor" && "$EDIT_MECHANISM" == "mcp-file" && $NULL_AGENT -eq 0 ]]; then
+    if [[ "$ARM_CALOR" == "1" && "$EDIT_MECHANISM" == "mcp-file" && $NULL_AGENT -eq 0 ]]; then
         jq -n --arg dll "$CALOR_CLI_DLL" --arg root "$ws/src" \
               --arg log "$ws_out/mcp-writes.jsonl" --arg rej "$ws_out/rejects" \
             '{mcpServers: {calor: {
@@ -1155,7 +1246,7 @@ EOF
     # first observed build always compares against "none" and journals a
     # phantom edited:true iteration even when the agent has changed nothing.
     local base_hash
-    base_hash=$(find "$ws/src" -type f \( -name '*.cs' -o -name '*.calr' -o -name "$SOURCE_FRAGMENT_GLOB" \) -not -path '*/obj/*' -not -path '*/bin/*' -exec shasum {} + 2>/dev/null | shasum | cut -d' ' -f1)
+    base_hash=$(find_sources "$ws/src" -exec shasum {} + 2>/dev/null | shasum | cut -d' ' -f1)
     [[ -n "$PPW_GATEWAY_CLIENT" ]] || echo "$base_hash" > "$ws_out/.lasthash"
     # Iteration counter (v2 telemetry): 1-based ordinal among edited
     # invocations, persisted next to .lasthash so the shim can resume it.
@@ -1171,7 +1262,7 @@ EOF
     # Starter source manifest for item-9 habit attribution: the first observed
     # check diffs against the exact .calr bytes the agent started from. A run
     # archived without it reports habit events as unknown, never zero.
-    if [[ -z "$PPW_GATEWAY_CLIENT" && "$ARM" == "calor" ]]; then
+    if [[ -z "$PPW_GATEWAY_CLIENT" && "$ARM_CALOR" == "1" ]]; then
         python3 "$OBSERVER_DIAGNOSTICS" snapshot-baseline "$ws/src" "$ws_out" > /dev/null
     fi
 }
@@ -1183,6 +1274,11 @@ EOF
 # ---------------------------------------------------------------------------
 write_shim() {
     local ws="$1" ws_out="$2" shim_dir="$3" run_idx="$4"
+    source_predicate
+    if [[ "$ARM_TOOLCHAIN" != "dotnet" ]]; then
+        write_command_shim "$@"
+        return
+    fi
     local real_dotnet
     real_dotnet="$(command -v dotnet)"
     mkdir -p "$shim_dir"
@@ -1259,7 +1355,7 @@ case "\${1:-}" in
     # bin/obj are excluded: generated outputs (e.g. the calor arm's obj/calor/
     # *.g.cs) would otherwise flip the hash on the first build and journal a
     # phantom edited:true iteration with zero agent edits
-    hash=\$(find "$ws/src" -type f \\( -name '*.cs' -o -name '*.calr' -o -name "$SOURCE_FRAGMENT_GLOB" \\) -not -path '*/obj/*' -not -path '*/bin/*' -exec shasum {} + 2>/dev/null | shasum | cut -d' ' -f1)
+    hash=\$(find "$ws/src" -type f $SOURCE_FIND_PREDICATE -exec shasum {} + 2>/dev/null | shasum | cut -d' ' -f1)
     prev=\$(cat "$ws_out/.lasthash" 2>/dev/null || echo none)
     edited=\$([[ "\$hash" != "\$prev" ]] && echo true || echo false)
     echo "\$hash" > "$ws_out/.lasthash"
@@ -1299,7 +1395,7 @@ case "\${1:-}" in
 
     build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log" --source-root "$ws/src") || exit 2
     compiler_fields='{"diagnostics":[],"diagnostics_truncated":false,"envelope_valid":null,"edit_target_ids":[]}'
-    if [[ "$ARM" == "calor" && -n "$CALOR_CLI_DLL" ]]; then
+    if [[ "$ARM_CALOR" == "1" && -n "$CALOR_CLI_DLL" ]]; then
       flags=()
       [[ "\$edited" == "true" ]] && flags+=(--edited)
       [[ "$SOURCE_ASSEMBLY_ENABLED" == "1" ]] && flags+=(--assembled)
@@ -1332,6 +1428,85 @@ EOF
     chmod +x "$shim_dir/dotnet"
 }
 
+# Iteration shim for a command toolchain (#1827): the arm type's shim.tool on PATH
+# wraps its shim.executable, journals the declared subcommands as build/test/run
+# loop-telemetry/4 records, and after each one rebuilds the workspace with
+# build.command and runs the command grader silently, as the dotnet shim does
+# with dotnet build and the held-out suite.
+write_command_shim() {
+    local ws="$1" ws_out="$2" shim_dir="$3" run_idx="$4" cmd sub cases=""
+    local real build grader
+    real="$(arm_type .shim.executable)"
+    build="$(printf '%q ' "${ARM_BUILD_CMD[@]}")"
+    grader="$(render_command "$ws/src" "$ws_out/heldout" "$ws_out/.ho_last.json" .grader.command \
+        | while IFS= read -r word; do printf '%q ' "$word"; done)"
+    while IFS= read -r cmd; do
+        while IFS= read -r sub; do
+            cases+="  $(printf '%q' "$sub")) journal_cmd=$cmd ;;"$'\n'
+        done < <(arm_type ".shim.count[\"$cmd\"][]")
+    done < <(arm_type '.shim.count | keys[]')
+    mkdir -p "$shim_dir" "$ws_out/heldout"
+    cat > "$shim_dir/$ARM_SHIM_TOOL" <<EOF
+#!/usr/bin/env bash
+set -uo pipefail
+if [[ "\${CALOR_P0_SHIM_OFF:-0}" == "1" ]]; then exec $(printf '%q' "$real") "\$@"; fi
+now_ms() { python3 -c 'import time,sys;sys.stdout.write(str(int(time.time()*1000)))'; }
+ts_iso="\$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+t0=\$(now_ms)
+$(printf '%q' "$real") "\$@"; rc=\$?
+lat=\$(( \$(now_ms) - t0 )); [[ \$lat -lt 0 ]] && lat=0
+journal_cmd=""
+case "\${1:-}" in
+$cases  *) ;;
+esac
+[[ -n "\$journal_cmd" ]] || exit \$rc
+lock_tries=0
+while ! mkdir "$ws_out/.telemetry.lock" 2>/dev/null; do
+  lock_tries=\$((lock_tries+1))
+  if [[ \$lock_tries -gt 1200 ]]; then echo "Timed out waiting for the telemetry writer" >&2; exit 2; fi
+  sleep 0.05
+done
+trap 'rmdir "$ws_out/.telemetry.lock" 2>/dev/null || true' EXIT
+hash=\$(find "$ws/src" -type f $SOURCE_FIND_PREDICATE -exec shasum {} + 2>/dev/null | shasum | cut -d' ' -f1)
+prev=\$(cat "$ws_out/.lasthash" 2>/dev/null || echo none)
+edited=\$([[ "\$hash" != "\$prev" ]] && echo true || echo false)
+echo "\$hash" > "$ws_out/.lasthash"
+iteration=null
+if [[ "\$edited" == "true" ]]; then
+  iteration=\$(( \$(cat "$ws_out/.itercount" 2>/dev/null || echo 0) + 1 ))
+  echo "\$iteration" > "$ws_out/.itercount"
+fi
+ho_pass=0; ho_fail=$HELDOUT_TEST_COUNT
+mkdir -p "$ws_out/build-logs" || exit 2
+build_log="$ws_out/build-logs/\$hash.txt"
+[[ ! -e "\$build_log" ]] || build_log="$ws_out/.repeat-build.txt"
+if (cd "$ws/src" && CALOR_P0_SHIM_OFF=1 PATH="$shim_dir:\$PATH" $build) > "\$build_log" 2>&1; then
+  rm -f "$ws_out/.ho_last.json"
+  if CALOR_P0_SHIM_OFF=1 $grader > "$ws_out/.grader_last.log" 2>&1 \\
+     && jq -e '(.passed|type)=="number" and (.failed|type)=="number"' "$ws_out/.ho_last.json" >/dev/null 2>&1; then
+    ho_pass=\$(jq -r .passed "$ws_out/.ho_last.json"); ho_fail=\$(jq -r .failed "$ws_out/.ho_last.json")
+  fi
+fi
+build_fields=\$(python3 "$OBSERVER_DIAGNOSTICS" build-log "\$build_log" --source-root "$ws/src") || exit 2
+compiler_fields='{"diagnostics":[],"diagnostics_truncated":false,"envelope_valid":null,"edit_target_ids":[]}'
+jq -cn \\
+  --arg ts "\$ts_iso" --arg pair "$PAIR_ID" --arg armlabel "$ARM_LABEL" \\
+  --argjson run $run_idx --arg cmd "\$journal_cmd" --argjson exit "\$rc" \\
+  --argjson edited "\$edited" --argjson iteration "\$iteration" \\
+  --argjson lat "\$lat" --argjson hp "\$ho_pass" --argjson hf "\$ho_fail" \\
+  --arg hash "\$hash" --arg mech "$EDIT_MECHANISM" \\
+  --argjson compiler "\$compiler_fields" --argjson build "\$build_fields" \\
+  '{schema:"loop-telemetry/4", ts:\$ts, pair:\$pair, arm:\$armlabel,
+    run:\$run, iteration:\$iteration, cmd:\$cmd, exit:\$exit,
+    edited:\$edited, feedback_latency_ms:\$lat,
+    heldout_pass:\$hp, heldout_fail:\$hf, src_tree_hash:\$hash,
+    edit_mechanism:\$mech, apply_verdict:null, rejected_edit:null} + \$compiler + \$build' \\
+  >> "$ws_out/journal.jsonl" || exit 2
+exit \$rc
+EOF
+    chmod +x "$shim_dir/$ARM_SHIM_TOOL"
+}
+
 start_observer() {
     local ws="$1" out="$2" shim="$3" run="$4" i
     write_shim "$ws" "$out" "$out/.observer" "$run"
@@ -1346,7 +1521,7 @@ start_observer() {
     [[ -s "$out/.observer/port" ]] || { echo "Observer startup timed out" >&2; exit 3; }
     python3 "$ARM_ISOLATION" shim "$shim" "$(command -v dotnet)" \
         "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")"
-    [[ "$ARM" == "calor" ]] || rm -f "$shim/calor"
+    [[ "$ARM_CALOR" == "1" ]] || rm -f "$shim/calor"
     python3 "$ARM_ISOLATION" environment "$ws" "$shim" > "$out/agent-environment.json"
 }
 
@@ -1356,9 +1531,9 @@ visible_build() {
         local sandbox_args=()
         [[ ! -f "$out/sandbox.sb" ]] || sandbox_args=(--sandbox-output "$out")
         (cd "$ws/src" && python3 "$ARM_ISOLATION" exec ${sandbox_args[@]+"${sandbox_args[@]}"} "$out/agent-environment.json" \
-            -- "$shim/dotnet" build --nologo -v q)
+            -- "$shim/${ARM_BUILD_CMD[0]}" "${ARM_BUILD_CMD[@]:1}")
     else
-        (cd "$ws/src" && PATH="$shim:$PATH" dotnet build --nologo -v q)
+        (cd "$ws/src" && PATH="$shim:$PATH" "${ARM_BUILD_CMD[@]}")
     fi
 }
 
@@ -1371,7 +1546,7 @@ check_isolation() {
             "$out/agent-environment.json" "$REPO_ROOT" "$ARM_REPO_ROOT")" || return 2
         [[ "$(jq '.hits | length' <<<"$scrub")" == 0 ]] || reason=checkout-path
         [[ ! -s "$out/.observer/errors" && ! -f "$shim/observation-failed" ]] || reason=observer-failed
-        if [[ "$ARM" == calor && -s "$out/calor-build-state.json" && -n "$ARM_CANARY_COMPILER_HASH" ]]; then
+        if [[ "$ARM_CALOR" == "1" && -s "$out/calor-build-state.json" && -n "$ARM_CANARY_COMPILER_HASH" ]]; then
             [[ "$(jq -r '.compilerHash' "$out/calor-build-state.json")" == "$ARM_CANARY_COMPILER_HASH" ]] \
                 || reason=compiler-hash
         fi
@@ -1411,7 +1586,8 @@ append_arm_definition() {
 
 append_isolation() {
     [[ -z "${ARM_DEFINITION_JSON:-}" ]] || append_arm_definition "$1"
-    jq --arg sdk "$SCORING_SDK" --argjson isolation "$ISOLATION_JSON" '. + {sdkVersion:$sdk,isolation:$isolation}' \
+    jq --arg sdk "$SCORING_SDK" --argjson isolation "$ISOLATION_JSON" \
+        '. + {sdkVersion:(if $sdk == "" then null else $sdk end),isolation:$isolation}' \
         "$1/result.json" > "$1/.isolation-result.json"
     mv "$1/.isolation-result.json" "$1/result.json"
 }
@@ -1494,7 +1670,7 @@ run_agent() {
         # graded; only the project sources under src/ are.
         test_rule="You may write your own scratch tests anywhere under the workspace (they are not graded; only the sources in src/ are). Do not modify the project file or the provided smoke tests under the smoke directory."
     fi
-    prompt="You are working in $ws/src. Read $ws/spec.md and complete the task it describes — implementing missing operations and/or modifying existing behavior as specified — in the existing source files, following the conventions already present. The iteration budget is $ITERATION_BUDGET build/test cycles. Build with 'dotnet build' from $ws/src to check your work. $test_rule Stop when the spec is fully satisfied and the project builds cleanly (the starter already builds, so a clean build alone does not mean you are done)."
+    prompt="You are working in $ws/src. Read $ws/spec.md and complete the task it describes — implementing missing operations and/or modifying existing behavior as specified — in the existing source files, following the conventions already present. The iteration budget is $ITERATION_BUDGET build/test cycles. Build with '$ARM_BUILD_PROMPT' from $ws/src to check your work. $test_rule Stop when the spec is fully satisfied and the project builds cleanly (the starter already builds, so a clean build alone does not mean you are done)."
     if [[ $SOURCE_ASSEMBLY_ENABLED -eq 1 ]]; then
         prompt+=$'\n\n'"Edit only these source fragments: $(jq -r '.sourceAssembly.editableParts | join(", ")' "$ws/src/.ppw-source-assembly.json"). The other fragments are immutable dependencies. The build assembles Program.calr under obj/; do not edit or copy generated source into the editable fragments, and do not add other compiled sources."
     fi
@@ -1693,6 +1869,18 @@ run_agent() {
 # ---------------------------------------------------------------------------
 # Metrics extraction (gates doc §2) -> result.json
 # ---------------------------------------------------------------------------
+# Command grader (#1827): run the arm type's grader on the built workspace and
+# require its result: {"total", "passed", "failed", "failedCases": [ids]}.
+grade_command() {  # <ws> <ws_out> <result file>
+    local grader=() word
+    mkdir -p "$2/heldout"
+    rm -f "$3"
+    while IFS= read -r word; do grader+=("$word"); done < <(render_command "$1/src" "$2/heldout" "$3" .grader.command)
+    CALOR_P0_SHIM_OFF=1 "${grader[@]}" > "$2/.grader.log" 2>&1 || return 1
+    jq -e '(.total|type)=="number" and (.passed|type)=="number" and (.failed|type)=="number"
+           and (.failedCases|type)=="array"' "$3" >/dev/null 2>&1
+}
+
 run_tests() {
     if [[ -n "$PPW_GATEWAY_CLIENT" ]]; then
         PPW_REAL_DOTNET="$(command -v dotnet)" python3 "$SCRIPT_DIR/ppw-test-host.py" test "$@"
@@ -1725,6 +1913,14 @@ extract_metrics() {
         final_build_ok=$(jq -r 'if .buildOk then 1 else 0 end' <<<"$final_observation")
         final_pass=$(jq -r '.heldoutPassed' <<<"$final_observation")
         final_fail=$(jq -r '.heldoutFailed' <<<"$final_observation")
+    elif [[ "$ARM_GRADER_KIND" == "command" ]]; then
+        if (cd "$ws/src" && CALOR_P0_SHIM_OFF=1 PATH="$SHIM_DIR:$PATH" "${ARM_BUILD_CMD[@]}") > "$ws_out/.src_final.txt" 2>&1; then
+            final_build_ok=1
+            if grade_command "$ws" "$ws_out" "$ws_out/.ho_final.json"; then
+                final_pass=$(jq -r '.passed' "$ws_out/.ho_final.json")
+                final_fail=$(jq -r '.failed' "$ws_out/.ho_final.json")
+            fi
+        fi
     elif CALOR_P0_SHIM_OFF=1 dotnet build "$ws/src/Src.csproj" --nologo -v q > "$ws_out/.src_final.txt" 2>&1; then
         final_build_ok=1
         if CALOR_P0_SHIM_OFF=1 run_tests "$ws_out/heldout/HeldOut.csproj" --nologo -v q ${heldout_logger[@]+"${heldout_logger[@]}"} > "$ws_out/.ho_final.txt" 2>&1; then
@@ -1746,8 +1942,14 @@ extract_metrics() {
     local final_build heldout_final
     final_build=$(jq -n --argjson ok "$([[ $final_build_ok -eq 1 ]] && echo true || echo false)" \
         '{ok: $ok, log: ".src_final.txt"}')
+    if [[ "$ARM_GRADER_KIND" == "command" ]]; then
+        heldout_final='{"failedTests":[],"source":"not-graded"}'
+        [[ ! -s "$ws_out/.ho_final.json" ]] \
+            || heldout_final="$(jq -c '{failedTests:.failedCases, source:"grader", file:".ho_final.json"}' "$ws_out/.ho_final.json")"
+    else
     heldout_final="$(python3 "$HARNESS_CAPTURE" heldout-final "$ws_out/.ho_final.txt" 2>/dev/null)" \
         || heldout_final='{"failedTests":[],"source":"helper-error"}'
+    fi
 
     # Iterations = journaled build/test invocations with edited=true
     local iterations iters_to_green censored
@@ -1786,7 +1988,8 @@ extract_metrics() {
     turns="$(jq -c --argjson nt "$num_turns" '. + {numTurns: $nt, transcript: "transcript.jsonl"}' <<<"$turns")"
     # The agent's own `dotnet build` / `dotnet test` / `calor` calls with
     # their tool_result output (§0.2: never archived before) -> agent-builds.jsonl
-    python3 "$HARNESS_CAPTURE" builds "$ws_out/transcript.jsonl" > "$ws_out/agent-builds.jsonl" 2>/dev/null \
+    python3 "$HARNESS_CAPTURE" builds "$ws_out/transcript.jsonl" --arm-type "$ARM" \
+        ${ARM_DEFINITIONS_DIR:+--definitions "$ARM_DEFINITIONS_DIR"} > "$ws_out/agent-builds.jsonl" 2>/dev/null \
         || : > "$ws_out/agent-builds.jsonl"
     agent_builds="$(jq -n --argjson n "$(grep -c . "$ws_out/agent-builds.jsonl" || true)" \
         '{count: $n, file: "agent-builds.jsonl"}')"
@@ -1854,7 +2057,7 @@ extract_metrics() {
     local mean_lat envelope_valid_all
     mean_lat=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3" or .schema=="loop-telemetry/4") | .feedback_latency_ms]
         | if length==0 then null else (add/length | round) end' "$journal")
-    if [[ "$ARM" == "calor" ]]; then
+    if [[ "$ARM_CALOR" == "1" ]]; then
         envelope_valid_all=$(jq -s '[.[] | select(.schema=="loop-telemetry/2" or .schema=="loop-telemetry/3" or .schema=="loop-telemetry/4")]
             | if length==0 then null else all(.envelope_valid == true) end' "$journal")
     else
@@ -2017,7 +2220,7 @@ wipe_ws_out() {
 
 # ---------------------------------------------------------------------------
 check_pins
-if [[ $ISOLATION -eq 1 && "$ARM" == "calor" && ! "$ARM_CANARY_COMPILER_HASH" =~ ^[0-9a-f]{64}$ ]]; then
+if [[ $ISOLATION -eq 1 && "$ARM_CALOR" == "1" && ! "$ARM_CANARY_COMPILER_HASH" =~ ^[0-9a-f]{64}$ ]]; then
     echo "Isolated Calor runs require the arm canary's compilerHash; skipped/unattested canaries are refused." >&2
     exit 3
 fi
@@ -2094,13 +2297,15 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         fi
         prepare_args=()
         [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
+        [[ "$ARM_TOOLCHAIN" == "dotnet" ]] || prepare_args+=(--no-sdk)
         [[ $NULL_AGENT -eq 1 ]] || prepare_args+=(--client "$(command -v claude)")
         [[ -z "$AGENT_CONFIG_DIR" ]] || prepare_args+=(--config "$AGENT_CONFIG_DIR")
         [[ -z "$OAUTH_TOKEN_FILE" ]] || prepare_args+=(--deny-root "$OUT_DIR")
         python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
             --root "$REPO_ROOT" --root "$ARM_REPO_ROOT" ${prepare_args[@]+"${prepare_args[@]}"} \
             || exit 3
-        if ! require_scoring_sdk "agent workspace" "$(jq -er '.sdkVersion' "$WS_OUT/isolation-context.json")"; then
+        if [[ "$ARM_TOOLCHAIN" == "dotnet" ]] \
+           && ! require_scoring_sdk "agent workspace" "$(jq -er '.sdkVersion' "$WS_OUT/isolation-context.json")"; then
             rm -rf "$WS"
             exit 3
         fi
