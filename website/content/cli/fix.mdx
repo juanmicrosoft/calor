@@ -55,10 +55,16 @@ postcondition that binds to no declaration, and edits nothing.
 
 `calor fix --migrate 0.33` lists the sites changed by 0.33's soundness fixes to
 built-in effect contracts, which point 6 of the compatibility promise admits. It
-has one report-only rule, `namespace-default-unknown`. Before 0.33, a member of
-`System.Reflection`, `System.Threading` or `System.Threading.Tasks` with no
-manifest entry read as pure. The rule compiles each file and lists every call
-whose contract is no longer pure, with the effect it now charges. Fix a site by
+has two report-only rules:
+
+- `namespace-default-unknown`: before 0.33, a member of `System.Reflection`,
+  `System.Threading` or `System.Threading.Tasks` with no manifest entry read as
+  pure.
+- `cancellation-source-cancel-unknown`: `CancellationTokenSource.Cancel` read as
+  pure, although it runs the token's registered callbacks.
+
+Each rule compiles the file and lists every call whose contract is no longer
+pure, with the effect it now charges. Fix a site by
 declaring that effect on the enclosing function or by adding a
 `.calor-effects.json` entry. A single file is compiled without project
 references or other modules, so `Calor0410` from the project build is the

@@ -35,6 +35,16 @@ All notable changes to this project will be documented in this file.
     `unknown` call site (MediatR, 253 to 254 of 325) inside a callable that already declared
     `! unknown`.
 
+- **`CancellationTokenSource.Cancel` is no longer pure (#1731).** `Cancel()` runs every
+  callback registered on the token synchronously, on the calling thread, so a function
+  declared `!` (pure) could run arbitrary code by calling it. Its contract is now
+  `unknown`, which can reject a program that compiled with 0.32 (point 6 of the
+  compatibility promise, #1805). To fix an affected function, declare `! unknown` on it.
+  `calor fix <path> --migrate 0.33` lists each call. `CancelAfter`, `CancelAsync` and the
+  timed constructors run callbacks later, on another thread, and keep their contracts.
+  - Measured impact: no tracked `.calr` file or conversion-scorecard input calls `Cancel`.
+    The only corpus call, in Serilog's `BatchingSink`, is inside preserved C#.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

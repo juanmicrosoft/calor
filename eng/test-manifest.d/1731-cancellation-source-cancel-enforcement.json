@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1731: CancellationTokenSource.Cancel is unknown — rejected in a pure function, accepted under ! unknown"
+}

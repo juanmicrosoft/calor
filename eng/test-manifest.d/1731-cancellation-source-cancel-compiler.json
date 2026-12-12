@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 8,
+  "note": "#1731: report-only rule cancellation-source-cancel-unknown adds one row to each of the 8 rule-contract theories"
+}

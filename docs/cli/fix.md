@@ -94,8 +94,9 @@ the compatibility promise (#1805):
 | Rule | Row | Kind |
 |:-----|:----|:-----|
 | `namespace-default-unknown` | Namespace defaults that read pure: `System.Reflection`, `System.Threading`, `System.Threading.Tasks` (#1731) | Report-only: compiles the file and lists each call whose contract changed from the 0.32 pure reading to a non-pure one, with the effect now charged |
+| `cancellation-source-cancel-unknown` | `CancellationTokenSource.Cancel` read pure although it runs registered callbacks (#1731) | Report-only: compiles the file and lists each call to `Cancel` |
 
-The rule compiles one file at a time, without project references or other
+The rules compile one file at a time, without project references or other
 modules, so `Calor0410` from the project build is authoritative.
 
 The escape keeps the identifier's name, so generated C# names do not change. A

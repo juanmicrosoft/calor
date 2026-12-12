@@ -879,9 +879,14 @@ member of these namespaces is pure only if it has its own manifest entry:
 | `ValueTask` | `CompletedTask`, `FromResult`, `ConfigureAwait`: pure |
 | `ValueTask<T>` | constructors and `ConfigureAwait`: pure; `Result`, `IsCompleted` and the other status getters, `AsTask`, `GetAwaiter`, `Preserve`, `Equals`, `GetHashCode`, `ToString` and `==`: `unknown`, because they can call a custom `IValueTaskSource` or the result type's overrides |
 
-The existing entries for `Thread`, `Task`, `Task<T>` and `CancellationTokenSource`
-are unchanged. A lambda passed to one of them is still charged its own row at the
-call site.
+The existing entries for `Thread`, `Task` and `Task<T>` are unchanged. A lambda
+passed to one of them is still charged its own row at the call site.
+
+`CancellationTokenSource.Cancel` is `unknown` since 0.33. It runs the callbacks
+registered on the token synchronously, on the calling thread, so its old pure
+contract let a pure function run arbitrary code. The other
+`CancellationTokenSource` members keep their contracts: `CancelAfter`,
+`CancelAsync` and the timed constructors run callbacks later, on another thread.
 
 Reflection members that can load an assembly, raise the `AssemblyResolve` event
 (your handler runs) or dispatch to an override in a subclass are named `unknown`

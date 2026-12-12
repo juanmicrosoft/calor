@@ -1,0 +1,8 @@
+module CancelSites
+  func Stop public (System.Threading.CancellationTokenSource:source) → void
+    ! unknown
+    source.Cancel()
+
+  func Requested public (System.Threading.CancellationTokenSource:source) → bool
+    !
+    return source.IsCancellationRequested
