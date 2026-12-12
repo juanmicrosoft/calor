@@ -4,13 +4,19 @@
     run-arms-epoch.py --epoch <id> --arms "csharp csharp-alt calor" --runs N
         [--pairs "W5A-001 W5B-001 ..."] [--null-agent] [--syntax 0.30]
         [--arm-definitions DIR] [--verify <calor arm key> ...]
-        [--spend-ceiling USD] [--run-cost-limit USD] [--confirm-live]
+        [--pair-runs ID=N ...] [--spend-ceiling USD] [--run-cost-limit USD]
+        [--confirm-live --oauth-token-file FILE]
 
 Arm keys are `calor` and `csharp` (the pair.json arms) or keys of arm
 definitions (arm-definitions.py). For every run k, every pair and every arm,
 in that order, the driver starts one `run-pair.sh --runs 1 --run-offset k-1`
 into epochs/<id>/<pair>/<label>/run-k/. Before the first run it proves each
 Calor arm with `run-pair.sh --canary-only`.
+
+`--pair-runs ID=N` (repeatable; ID as in --pairs) gives one pair N runs per
+arm instead of --runs. Rounds stay interleaved: round k runs every pair that
+has at least k runs, so with `--runs 10 --pair-runs X=15` rounds 11-15 run X
+only.
 
 `--verify <key>` turns build-time verification on for that Calor arm: its
 canary and runs get CALOR_P0_VERIFY_EXPECTED=1 and CALOR_P0_VERIFY_GATE=1;
@@ -29,11 +35,21 @@ retries a slot itself, at most twice, moving each voided attempt to
 void/<pair>.<label>.run-<k>.attempt-<n>/ so its cost stays counted.
 
 A live epoch (no --null-agent) is refused unless --confirm-live,
---spend-ceiling and --run-cost-limit are all given. It may incur charges; it
-needs a dated authorisation before it is started.
+--spend-ceiling, --run-cost-limit and --oauth-token-file are all given. It may
+incur charges; it needs a dated authorisation before it is started.
+
+Billing route. The only live route is the subscription route of A-1.13: the
+OAuth token file is passed to every run-pair.sh run (which admits the client
+with `arm-isolation.py admit`), and after every attempt the driver runs
+`arm-isolation.py billing-check` on the slot with --pins pins.json. A refused
+admission (run-pair.sh exit 3) or a failed billing check stops the collection
+(exit 4, status `stopped-billing`) before any further run; there is no API-key
+fallback. CLAUDE_MODEL must be the Stage-1 pin. The spend ceiling and per-run
+limit then apply to the API-price-equivalent `total_cost_usd`.
 
 pins.json: epochId, mode ("live" or "null-agent"), startedAt, modelPin,
-agentVersion, runsPerArm, productCommit (and compilerCommit), sdkVersion,
+agentVersion, runsPerArm, pairRuns, billingRoute, billingAdmission (live),
+productCommit (and compilerCommit), sdkVersion,
 suite, syntax, spend limits, seededFunctions (from the arm overlays) and per
 arm: key, label, language, verify, projectSha256, definition and its
 SHA-256, catchChannels, binding and the canary record.
@@ -57,6 +73,8 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
 RUN_PAIR = os.environ.get("CALOR_P0_RUN_PAIR") or str(SCRIPT_DIR / "run-pair.sh")
+ARM_ISOLATION = SCRIPT_DIR / "arm-isolation.py"
+SUBSCRIPTION_MODEL = "claude-opus-5-5"  # arm-isolation.py STAGE1_MODEL; billing-check enforces it
 EPOCHS_DIR = Path(os.environ.get("CALOR_P0_EPOCHS_DIR") or SCRIPT_DIR / "epochs")
 TELEMETRY_SCHEMA = "loop-telemetry/4"
 MAX_INVALID_RETRIES = 2
@@ -111,6 +129,24 @@ def select_pairs(spec):
             raise Refusal("--pairs names %s twice" % hits[0].name)
         chosen.append(hits[0])
     return chosen
+
+
+def pair_runs(specs, pairs, default):
+    """Per-pair run counts from repeated ID=N options; every other pair gets --runs."""
+    counts = {p.name: default for p in pairs}
+    named = set()
+    for spec in specs:
+        token, _, value = spec.partition("=")
+        if not token or not re.match(r"^[1-9][0-9]*$", value):
+            raise Refusal("--pair-runs takes ID=N with N a positive integer: %r" % spec)
+        hits = [p.name for p in pairs if p.name == token or p.name.startswith(token + "-")]
+        if len(hits) != 1:
+            raise Refusal("--pair-runs entry %r matches %d selected pairs" % (token, len(hits)))
+        if hits[0] in named:
+            raise Refusal("--pair-runs names %s twice" % hits[0])
+        named.add(hits[0])
+        counts[hits[0]] = int(value)
+    return counts
 
 
 def command_output(argv, cwd=None):
@@ -248,6 +284,8 @@ def parse(argv):
     parser.add_argument("--spend-ceiling")
     parser.add_argument("--run-cost-limit")
     parser.add_argument("--confirm-live", action="store_true")
+    parser.add_argument("--pair-runs", action="append", default=[], metavar="ID=N")
+    parser.add_argument("--oauth-token-file")
     return parser.parse_args(argv)
 
 
@@ -264,12 +302,22 @@ def drive(args):
                           "under a dated spend authorisation, or --null-agent for zero spend.", 3)
         if ceiling is None or run_limit is None:
             raise Refusal("a live epoch requires --spend-ceiling and --run-cost-limit", 3)
+        if not args.oauth_token_file:
+            raise Refusal("a live epoch requires --oauth-token-file: the subscription route is the "
+                          "only billing route; there is no API-key fallback", 3)
+        if not Path(args.oauth_token_file).is_file():
+            raise Refusal("--oauth-token-file is not a regular file", 3)
+        if os.environ.get("CLAUDE_MODEL") != SUBSCRIPTION_MODEL:
+            raise Refusal("the subscription route requires CLAUDE_MODEL=%s" % SUBSCRIPTION_MODEL, 3)
     elif args.confirm_live:
         raise Refusal("--confirm-live applies to live epochs only")
+    elif args.oauth_token_file:
+        raise Refusal("--oauth-token-file applies to live epochs only")
     out = EPOCHS_DIR / args.epoch
     if out.exists() or out.is_symlink():
         raise Refusal("epoch directory exists: %s (a re-run is a new epoch id)" % out)
     pairs = select_pairs(args.pairs)
+    runs_by_pair = pair_runs(args.pair_runs, pairs, args.runs)
     definitions_root = args.arm_definitions
     arms, seeded = describe_arms(args.arms.split(), definitions_root, set(args.verify),
                                  args.syntax, pairs)
@@ -284,7 +332,9 @@ def drive(args):
         "epochId": args.epoch, "kind": "arms-epoch", "mode": mode, "startedAt": now(),
         "modelPin": os.environ.get("CLAUDE_MODEL") or "default",
         "agentVersion": command_output(["claude", "--version"]) or "unavailable",
-        "runsPerArm": args.runs, "productCommit": commit, "compilerCommit": commit,
+        "runsPerArm": args.runs, "pairRuns": runs_by_pair,
+        "billingRoute": "subscription-oauth" if args.oauth_token_file else None,
+        "productCommit": commit, "compilerCommit": commit,
         "sdkVersion": sdk, "suite": [p.name for p in pairs], "syntax": args.syntax,
         "suiteDirtyFiles": len((command_output(
             ["git", "-C", str(REPO_ROOT), "status", "--porcelain", str(SCRIPT_DIR)]) or "").splitlines()),
@@ -318,8 +368,10 @@ def drive(args):
     write_json(out / "pins.json", pins)
 
     ledger = Ledger(out / "spend.jsonl")
-    for k in range(1, args.runs + 1):
+    for k in range(1, max(runs_by_pair.values()) + 1):
         for pair in pairs:
+            if k > runs_by_pair[pair.name]:
+                continue
             for arm in arms:
                 stop = run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit)
                 if stop:
@@ -342,7 +394,10 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
                 "--run-offset", str(k - 1), "--no-invalid-retries", "--out", str(out)]
         if args.null_agent:
             argv.append("--null-agent")
+        if args.oauth_token_file:
+            argv += ["--oauth-token-file", args.oauth_token_file]
         proc = subprocess.run(argv, env=arm_env(arm), stdout=subprocess.PIPE, text=True)
+        billing = billing_stop(out, slot, proc.returncode) if args.oauth_token_file else None
         cost = attempt_cost(slot)
         try:
             result = json.loads((slot / "result.json").read_text(encoding="utf-8"))
@@ -354,6 +409,9 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
         line = {"pair": pair_id, "label": arm["label"], "run": k, "attempt": attempt,
                 "exit": proc.returncode, "invalid": invalid, "costUsd": cost, "spentUsd": ledger.spent}
         print(json.dumps(line, sort_keys=True), flush=True)
+        if billing:
+            return ("stopped-billing", "%s/%s/run-%d attempt %d: %s"
+                    % (pair_id, arm["label"], k, attempt, billing))
         if run_limit is not None and cost is not None and cost > run_limit:
             return ("stopped-run-cost-limit",
                     "%s/%s/run-%d attempt %d cost %.4f USD, above the per-run limit %.4f USD"
@@ -367,6 +425,22 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
         void.parent.mkdir(exist_ok=True)
         shutil.move(str(slot), str(void))
     return None
+
+
+def billing_stop(out, slot, exit_code):
+    """None when the subscription billing check passed; otherwise the stop reason (fail closed)."""
+    if exit_code == 3:
+        return "run-pair.sh exited 3 (client admission or isolation refused)"
+    check = subprocess.run([sys.executable, str(ARM_ISOLATION), "billing-check", str(slot),
+                            os.environ.get("CLAUDE_MODEL", ""), "--pins", str(out / "pins.json")],
+                           capture_output=True, text=True)
+    if check.returncode == 0:
+        return None
+    try:
+        reason = json.loads((Path(slot) / "billing-check.json").read_text(encoding="utf-8"))["reason"]
+    except (OSError, ValueError, KeyError, TypeError):
+        reason = None
+    return "billing check failed: %s" % (reason or check.stderr.strip() or "exit %d" % check.returncode)
 
 
 def finish(out, status, ledger, reason, arms):
