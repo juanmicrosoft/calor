@@ -167,6 +167,56 @@ def serve_observer(script, ready, errors):
         server.serve_forever()
 
 
+def write_tool_shim(shim, tool, real, count, port):
+    """The agent-side shim of a command-toolchain arm type (#1827): run the real tool,
+    then post the journal command its subcommand counts as to the trusted observer."""
+    shim = Path(shim)
+    shim.mkdir(exist_ok=True)
+    mapping = {sub: cmd for cmd, subs in count.items() for sub in subs}
+    (shim / tool).write_text(
+        "#!" + str(Path(sys.executable).resolve()) + "\n"
+        "import datetime,json,os,pathlib,subprocess,sys,time,urllib.request\n"
+        "real=" + repr(str(Path(real).resolve())) + "\n"
+        "if os.environ.get('CALOR_P0_SHIM_OFF')=='1': os.execv(real,[real]+sys.argv[1:])\n"
+        "start=time.monotonic_ns()\n"
+        "stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')\n"
+        "rc=subprocess.call([real]+sys.argv[1:])\n"
+        "lat=max(0,(time.monotonic_ns()-start)//1000000)\n"
+        "cmd=" + repr(mapping) + ".get(sys.argv[1] if len(sys.argv)>1 else '')\n"
+        "if cmd:\n"
+        " data=json.dumps(dict(cmd=cmd,exit=rc,latency=lat,timestamp=stamp)).encode()\n"
+        " opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))\n"
+        " try:\n"
+        "  with opener.open(urllib.request.Request("
+        + repr("http://127.0.0.1:%s/observe" % port) + ",data=data),timeout=190) as r: r.read()\n"
+        " except (OSError,ValueError):\n"
+        "  pathlib.Path(__file__).with_name('observation-failed').write_text('observer unavailable')\n"
+        "  print('benchmark observation failed',file=sys.stderr); sys.exit(125)\n"
+        "sys.exit(rc)\n", encoding="utf-8")
+    (shim / tool).chmod(0o755)
+
+
+def library_closure(binary):
+    """A Mach-O binary and the non-system libraries it loads (empty off macOS)."""
+    files, pending, seen = set(), [Path(binary).resolve()], set()
+    while pending and supported():
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        files.add(str(current))
+        result = subprocess.run(["/usr/bin/otool", "-L", str(current)], capture_output=True, text=True, timeout=15)
+        if result.returncode:
+            continue
+        for line in result.stdout.splitlines()[1:]:
+            library = line.strip().split(" (", 1)[0]
+            if library.startswith("/") and not library.startswith(("/usr/lib/", "/System/")):
+                files.add(library)
+                if Path(library).resolve().is_file():
+                    pending.append(Path(library).resolve())
+    return sorted(files)
+
+
 def write_shim(shim, dotnet, compiler, port, calor_wrapper=None):
     shim = Path(shim)
     dotnet = str(Path(dotnet).resolve())
@@ -230,7 +280,7 @@ def clean_environment(workspace, shim):
         "PATH": os.pathsep.join((str(shim), str(tools), "/usr/bin", "/bin")),
         "NUGET_PACKAGES": str(Path(os.environ.get(
             "NUGET_PACKAGES", str(Path.home() / ".nuget/packages"))).resolve()),
-        "DOTNET_ROOT": str(Path(shutil.which("dotnet")).resolve().parent),
+        "DOTNET_ROOT": str(Path(shutil.which("dotnet")).resolve().parent) if shutil.which("dotnet") else "",
         "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1",
         "CALOR_TELEMETRY_OPTOUT": "1", "DOTNET_CLI_UI_LANGUAGE": "en",
         "LANG": "en_US.UTF-8",
@@ -329,7 +379,8 @@ def policy(context):
 
 
 def prepare(workspace, output, product, roots, client=None, config=None, isolated=True, deny_roots=(),
-            sdk=True, client_trees=(), config_env="CLAUDE_CONFIG_DIR", config_writable=False):
+            sdk=True, client_trees=(), config_env="CLAUDE_CONFIG_DIR", config_writable=False,
+            executables=()):
     ws, out = Path(workspace).resolve(), Path(output).resolve()
     roots = [str(Path(p).resolve()) for p in roots]
     if isolated and (checkout_ancestor(ws) or (product and checkout_ancestor(product))
@@ -355,6 +406,9 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
         if not resolved.is_dir() or any(contained(resolved, root) or contained(root, resolved) for root in roots):
             raise ValueError("client install tree must be a directory outside every checkout")
         trees.append(str(resolved))
+    # Toolchain executables of a command arm type (#1827), with their libraries.
+    for executable in executables:
+        files.extend(library_closure(executable))
     writable = []
     if config:
         path = Path(config).resolve(strict=True)
@@ -673,13 +727,15 @@ def billing_check(output, model, pins=None):
     return record
 
 
-def canary(output, forbidden_files, product):
+def canary(output, forbidden_files, product, toolchain="dotnet"):
     out = Path(output)
     context = json.loads((out / "isolation-context.json").read_text())
     if not supported():
         return {"ok": None, "status": "unsupported-null-agent", "checks": []}
     ws = Path(context["workspace"])
-    positive = {"workspace": ws / "spec.md", "staged-targets": Path(product) / "Sdk/Sdk.targets"}
+    positive = {"workspace": ws / "spec.md"}
+    if toolchain == "dotnet":
+        positive["staged-targets"] = Path(product) / "Sdk/Sdk.targets"
     for file in [*positive.values(), *map(Path, forbidden_files.values())]:
         if not file.is_file():
             raise ValueError("canary requires existing regular fixture files")
@@ -709,11 +765,13 @@ def canary(output, forbidden_files, product):
     if result.returncode:
         raise ValueError("sandbox canary process failed; no agent may start")
     checks = json.loads(result.stdout)
-    sdk = subprocess.run([*sandbox_command(out), str(Path(shutil.which("dotnet")).resolve()), "--version"],
-                         cwd=ws / "src", env=env, capture_output=True, text=True, timeout=30)
-    selected = sdk.stdout.strip() if sdk.returncode == 0 else None
-    sdk_ok = selected == context["sdkVersion"]
-    checks.append({"name": "sdk-selection", "ok": sdk_ok})
+    sdk_ok, selected = True, None
+    if toolchain == "dotnet":
+        sdk = subprocess.run([*sandbox_command(out), str(Path(shutil.which("dotnet")).resolve()), "--version"],
+                             cwd=ws / "src", env=env, capture_output=True, text=True, timeout=30)
+        selected = sdk.stdout.strip() if sdk.returncode == 0 else None
+        sdk_ok = selected == context["sdkVersion"]
+        checks.append({"name": "sdk-selection", "ok": sdk_ok})
     checks += heredoc_checks(out, env)
     record = {"ok": all(x["ok"] for x in checks), "status": "executed", "checks": checks}
     (out / "isolation-canary.json").write_text(json.dumps(record), encoding="utf-8")
@@ -1600,6 +1658,9 @@ def main():
     for key in ("directory", "dotnet", "compiler", "port"):
         p.add_argument(key)
     p.add_argument("--calor-wrapper")
+    p = sub.add_parser("tool-shim")
+    for key in ("directory", "tool", "real", "count", "port"):
+        p.add_argument(key)
     p = sub.add_parser("environment")
     p.add_argument("workspace")
     p.add_argument("shim")
@@ -1636,11 +1697,13 @@ def main():
     p.add_argument("--client-tree", action="append", default=[])
     p.add_argument("--config-env", default="CLAUDE_CONFIG_DIR")
     p.add_argument("--config-writable", action="store_true")
+    p.add_argument("--executable", action="append", default=[])
     p = sub.add_parser("client-canary")
     p.add_argument("output"); p.add_argument("environment"); p.add_argument("checks")
     p = sub.add_parser("canary")
     for key in ("output", "product", "pair", "repo", "arm"):
         p.add_argument(key)
+    p.add_argument("--toolchain", default="dotnet")
     p = sub.add_parser("attempts")
     p.add_argument("output")
     p = sub.add_parser("denials")
@@ -1676,7 +1739,9 @@ def main():
     elif args.command == "prepare":
         prepare(args.workspace, args.output, args.product, args.root,
                 args.client, args.config, not args.off, args.deny_root, not args.no_sdk,
-                args.client_tree, args.config_env, args.config_writable)
+                args.client_tree, args.config_env, args.config_writable, args.executable)
+    elif args.command == "tool-shim":
+        write_tool_shim(args.directory, args.tool, args.real, json.loads(args.count), args.port)
     elif args.command == "client-canary":
         print(json.dumps(client_canary(args.output, args.environment, json.loads(args.checks))))
     elif args.command == "canary":
@@ -1685,10 +1750,12 @@ def main():
             "reference": first_file(pair / "reference", "*.*"),
             "active-syntax": first_file(repo / "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs", "*.calr"),
             "epoch": repo / "bench/phase0-agent-native/epochs/active-syntax-030-null/pins.json",
-            "heldout": first_file(Path(args.output) / "heldout", "*.cs"),
+            # A command grader's hidden suite stays in the pair (#1827); probe it there.
+            "heldout": (first_file(Path(args.output) / "heldout", "*.cs") if args.toolchain == "dotnet"
+                        else first_file(pair / "tests", "*")),
             "arm-checkout": first_file(Path(args.arm) / "docs/syntax-reference", "*.md"),
         }
-        print(json.dumps(canary(args.output, files, args.product)))
+        print(json.dumps(canary(args.output, files, args.product, args.toolchain)))
     elif args.command == "attempts":
         out = Path(args.output)
         context = json.loads((out / "isolation-context.json").read_text())
