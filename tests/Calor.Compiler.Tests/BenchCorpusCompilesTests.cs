@@ -64,11 +64,47 @@ public class BenchCorpusCompilesTests
         Assert.NotNull(root);
 
         var full = ActiveSyntaxInputs.ForCurrentCompiler(root!, relativePath);
-        var result = Program.Compile(File.ReadAllText(full), full, new CompilationOptions());
+        var result = SiblingReferences(root!, relativePath) is { Count: > 1 } siblings
+            ? CompileAsOneProject(siblings, full)
+            : Program.Compile(File.ReadAllText(full), full, new CompilationOptions());
 
         Assert.False(result.HasErrors,
             $"{relativePath} must compile clean:\n  " +
             string.Join("\n  ", result.Diagnostics.Errors.Select(d => $"{d.Code}: {d.Message}")));
+    }
+
+    /// <summary>
+    /// A multi-file reference whose files call each other (#1789: the converted-module pairs)
+    /// cannot compile one file at a time: a cross-file call has no known effects. Such a
+    /// reference compiles as one project, the way the Calor arm builds it, and each file is
+    /// still asserted on its own result. Single-file references keep the per-file compile.
+    /// </summary>
+    private static List<string> SiblingReferences(string root, string relativePath)
+    {
+        var directory = Path.GetDirectoryName(Path.Combine(root, relativePath))!;
+        return Directory.EnumerateFiles(directory, "*.calr")
+            .Order(StringComparer.Ordinal)
+            .Select(file => ActiveSyntaxInputs.ForCurrentCompiler(root, Path.GetRelativePath(root, file)))
+            .ToList();
+    }
+
+    private static CompilationResult CompileAsOneProject(IReadOnlyList<string> files, string target)
+    {
+        var options = new CompilationOptions();
+        CompilationResult? result = null;
+        CompilationDriver.CompileAll(
+            files.Select(file => new FileInfo(file)).ToList(),
+            _ => new CompilationOptions(),
+            crossModuleEnforcement: true,
+            crossModulePolicy: options.UnknownCallPolicy,
+            onFileResult: (file, compiled) =>
+            {
+                if (string.Equals(file.FullName, Path.GetFullPath(target), StringComparison.Ordinal))
+                {
+                    result = compiled;
+                }
+            });
+        return result ?? throw new InvalidOperationException($"{target} produced no compilation result");
     }
 
     /// <summary>

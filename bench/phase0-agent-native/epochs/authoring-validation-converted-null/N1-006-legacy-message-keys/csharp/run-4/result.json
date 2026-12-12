@@ -1,0 +1,268 @@
+{
+  "pair": "N1-006-legacy-message-keys",
+  "arm": "csharp",
+  "run": 4,
+  "taskSuccess": true,
+  "escapedBugs": 0,
+  "heldoutPassed": 15,
+  "finalBuild": {
+    "ok": true,
+    "log": ".src_final.txt"
+  },
+  "heldoutFinal": {
+    "failedTests": [],
+    "silenceFailures": [],
+    "source": "log",
+    "valueOnlyFailures": []
+  },
+  "iterations": 1,
+  "iterationsToGreen": 1,
+  "censored": false,
+  "invalid": false,
+  "meanFeedbackLatencyMs": 2986,
+  "envelopeValidAll": null,
+  "mcpWrites": null,
+  "defect": null,
+  "calorDll": "/private/tmp/rp-tmp/p0-product-7qaf96/tasks/net10.0/calor.dll",
+  "armRepoRoot": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-fantastic-train",
+  "editMechanism": "raw",
+  "compilerHash": null,
+  "buildState": {
+    "compilerHash": null,
+    "compilerSemanticsVersion": null,
+    "formatVersion": null,
+    "manifestHash": null,
+    "optionsHash": null,
+    "source": "missing",
+    "archivedFrom": "none",
+    "file": null
+  },
+  "productCompilerHash": "",
+  "armConfigKey": "csharp",
+  "controlArmKind": null,
+  "permissiveEffects": false,
+  "fixture": "csharp",
+  "templateSource": "staged-product",
+  "armCanary": "not-run",
+  "reference": "reference/csharp",
+  "referenceSource": "reference",
+  "turns": {
+    "assistantEvents": 0,
+    "assistantEventsWithoutId": 0,
+    "assistantMessages": 0,
+    "assistantMessagesIncludingSubagents": 0,
+    "eventTypes": {
+      "result": 1
+    },
+    "events": 1,
+    "resultEvents": 1,
+    "source": "transcript",
+    "subagentMessages": 0,
+    "numTurns": null,
+    "transcript": "transcript.jsonl"
+  },
+  "agentBuilds": {
+    "count": 0,
+    "file": "agent-builds.jsonl"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0
+  },
+  "tokenUsage": {
+    "cache_creation_input_tokens_corrected": 0,
+    "cache_creation_input_tokens_naive": 0,
+    "cache_read_input_tokens_corrected": 0,
+    "cache_read_input_tokens_naive": 0,
+    "input_tokens_corrected": 0,
+    "input_tokens_naive": 0,
+    "models_counted": [],
+    "models_excluded": {},
+    "num_turns": null,
+    "origin_kind": null,
+    "output_tokens_all_models": 0,
+    "output_tokens_corrected": 0,
+    "output_tokens_naive": 0,
+    "source": "missing",
+    "undercount_flagged": false,
+    "undercount_ratio": null
+  },
+  "nullAgent": true,
+  "activeSyntax": {
+    "arm": "csharp",
+    "canary": null,
+    "canarySha256": null,
+    "pair": "N1-006-legacy-message-keys",
+    "reference": null,
+    "referenceRoot": "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/reference/csharp",
+    "referenceSha256": {
+      "EnglishLanguage.cs": "226f12b295c25fc4dce4c765ad918a626604da016aef3527406e7bb41e70fe3e",
+      "FrenchLanguage.cs": "0e6db7951129a811e6a0c33e1544dcd2c3d9c033b76ca734d8903ef82cd32d04",
+      "GermanLanguage.cs": "925b18e15244973578ef2701367649177b99f63d863a8ced6265177ec1cb4c4d",
+      "ItalianLanguage.cs": "a7e29cfb230e8342167fba5e384cba3a019f03d3184135b669735ba73ce73c1f",
+      "LegacyMessageKeys.cs": "1a863f281c9c19ba8e0f56003e75088e7853c10eed1ee069b72f78107079bf83",
+      "SpanishLanguage.cs": "a70f308e49a198fdcf6ca9efa0302de16effdf30139eb90cf0fcc301864b29af"
+    },
+    "root": "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys",
+    "smokeShim": null,
+    "spec": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-fantastic-train/bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/spec.md",
+    "specSha256": "3b46df08035d2b2df1ddad11246de341cab5fb5c2c349f8769526f250102f74e",
+    "specSource": "pair",
+    "starter": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-fantastic-train/bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/csharp",
+    "starterSha256": {
+      "EnglishLanguage.cs": "f721c7cb804e0fd89a0e262bcc8166262df28bbb9aae4ab5118a5d848e1a1a57",
+      "FrenchLanguage.cs": "827b254c0e794c8f62b6f35a016862cdd456ed495beb96bb74852b2dcc83854b",
+      "GermanLanguage.cs": "fe1a873e1bb7e8cf0b9b7cbebe81938b4ae203bb5c4c7927a27b2d8045bedb37",
+      "ItalianLanguage.cs": "98d4a1c2ea923fecd9accdecfe176d87c065c226b74fd49693be34149806b146",
+      "SpanishLanguage.cs": "5c4b16ae4a78f42aa1d5504e631d9793e100100abd51ba9cd35a283d9db32fc8"
+    },
+    "syntax": "0.30",
+    "testShim": null
+  },
+  "sdkVersion": "10.0.404",
+  "isolation": {
+    "mode": "seatbelt",
+    "platform": "Darwin",
+    "stagedProduct": {
+      "commit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+      "files": {
+        "Sdk/Sdk.targets": "3f9903bb7199c198c62e5f6d430e9d91c72716c740edd09710262adba175815d",
+        "tasks/net10.0/Calor.Runtime.dll": "287538de3262b8e3bb3f1c08052c6ca915bcdacba1e921c6b017ce7b3171240e",
+        "tasks/net10.0/Calor.Tasks.deps.json": "05dfced6d95380cbf06584ead36545a9832167b5ec6cdd0b7f6c26e320803f1d",
+        "tasks/net10.0/Calor.Tasks.dll": "ad6d9d05b68ee6dc546bedfb437524324d1d03fd30bf0bea3625b8a0547c834a",
+        "tasks/net10.0/DiffPlex.dll": "421fd7d16c00206d6539ef4da7f2f64ef8a86e4b4f51e58fa0852907710eedbf",
+        "tasks/net10.0/Microsoft.ApplicationInsights.dll": "e91f818572b881c3907138927b2d81f7a0b71e74a52796ddb6e03db424ad35f3",
+        "tasks/net10.0/Microsoft.CodeAnalysis.CSharp.dll": "15983b454b1e44608fc22c0d63db7798840548a9c4aef025cde97a23810ca0eb",
+        "tasks/net10.0/Microsoft.CodeAnalysis.dll": "6ed5b792ea1ec804ee820bb57b5491ec4b54f45f05f05c21cbe418dd31539e6a",
+        "tasks/net10.0/Microsoft.Extensions.FileSystemGlobbing.dll": "1769b1b6b291c2aa7038ae9f4eeb4727caf4943a9559f192a4ab567a0cb8cfad",
+        "tasks/net10.0/Microsoft.NET.StringTools.dll": "5d0784e9bc4756906fe69e51bbefef7a1348c3717510c1d365a31099d25ea44a",
+        "tasks/net10.0/Microsoft.Z3.dll": "59cb6de1d2e855fb44b4698616cc1f452249103989728da3700c4648b4426175",
+        "tasks/net10.0/System.CommandLine.dll": "691c3d8b7d11c6badde2e34ebaf7cb48df2b9b8cfaadc33deee20a80093853ff",
+        "tasks/net10.0/System.Configuration.ConfigurationManager.dll": "df795025f207b4940ec9a48deddaedab3333b031b15303fda4f148b09c456d6d",
+        "tasks/net10.0/System.Diagnostics.EventLog.dll": "803ba4a0bd41b63b64248fee8c96ccfcecde72a16dc538d00fe1fd1db7517295",
+        "tasks/net10.0/System.Security.Cryptography.ProtectedData.dll": "e82875c8fdc739b3636fc1926012fa335bb706a7eefe05621b848f997a9b49e9",
+        "tasks/net10.0/Ulid.dll": "7a59894feb2b3dd90cfc0cf605a81cfafe701ed718bf4bac94bdcb011a43fc51",
+        "tasks/net10.0/calor.deps.json": "12c7fe721aefefba1d6157785d0c1e340fed443e99319a02ea66a88c53b041ff",
+        "tasks/net10.0/calor.dll": "a3cc0fb982892ec42e7965e57001b475350069c41162984c13918aab1721c9c6",
+        "tasks/net10.0/calor.runtimeconfig.json": "de154eb19e818eafbe6dea49f1d4e0b57a6d327c57e8cd8781fe96779f37f364",
+        "tasks/net10.0/cs/Microsoft.CodeAnalysis.CSharp.resources.dll": "07768d15c190fc50182abbeeaa8bc7d998e858dc5571db4aa3a304b453a06ae9",
+        "tasks/net10.0/cs/Microsoft.CodeAnalysis.resources.dll": "cb145a94e8e8674a1e4fedc9e4a1121f3600cb91697b959fa98b923fc32ca53a",
+        "tasks/net10.0/cs/System.CommandLine.resources.dll": "f0b3f5aca042eed7ee076c11fc60319d62a75598e06373abf93802c97e36bf38",
+        "tasks/net10.0/de/Microsoft.CodeAnalysis.CSharp.resources.dll": "0d51e09568ef5e497a181ed09d7f71ca65308137ff4f8c9c20788a3d5d7d917d",
+        "tasks/net10.0/de/Microsoft.CodeAnalysis.resources.dll": "13e30833844eb5edf553744b0fe103fb2e4452832cc59feb91fe7a239c940d52",
+        "tasks/net10.0/de/System.CommandLine.resources.dll": "a80ce83f5635e9d231f57d1379e454238f6751ec8add3a944c1e48fe9a169285",
+        "tasks/net10.0/es/Microsoft.CodeAnalysis.CSharp.resources.dll": "ae963dd39afdd61a33e304086fedde716523bfcb419dc25da48ed2fc6dfcf15f",
+        "tasks/net10.0/es/Microsoft.CodeAnalysis.resources.dll": "5ac0abcf823ed91e406680a7292b793cbe552076fc1882c0a6e2052693635ce1",
+        "tasks/net10.0/es/System.CommandLine.resources.dll": "2ab819a66af85e37a153cefcfbbe62b365fed2f29449cda1d2d018f176e426f1",
+        "tasks/net10.0/fr/Microsoft.CodeAnalysis.CSharp.resources.dll": "20d166ab542730a1e8a44729f2d9ad6455b5a4601761026edb510f5933175177",
+        "tasks/net10.0/fr/Microsoft.CodeAnalysis.resources.dll": "48d1cbfb1e7983eb943266c9d85bcc81bacd0b844a285e1ac3cb56cd91a51f4a",
+        "tasks/net10.0/fr/System.CommandLine.resources.dll": "3f6994fbcc5e28b77522642a605fee28b156310e2f4a04af921d4f3b34fbdb06",
+        "tasks/net10.0/it/Microsoft.CodeAnalysis.CSharp.resources.dll": "b355db9ff312f3bc0de4cd545c77b083fe586f6de21b32156fd002b1eb932b82",
+        "tasks/net10.0/it/Microsoft.CodeAnalysis.resources.dll": "3cc2cbb6237682a2f3e76eb0a151ac6dc956dcf2e1f42869a86c5dd5be2eb097",
+        "tasks/net10.0/it/System.CommandLine.resources.dll": "a63f6eea1743cc3f82c421fe4f69e07e0506395f82ddf3fbd7f923bfdebf8d04",
+        "tasks/net10.0/ja/Microsoft.CodeAnalysis.CSharp.resources.dll": "fc1614455e0e5eeb550b2286dd25c4249783d20782cc139741a4b39d802d4f40",
+        "tasks/net10.0/ja/Microsoft.CodeAnalysis.resources.dll": "53f7ea2c78d81c37b5153d80735cdcad6aa4dedd100ebf750b03f8ea2cbe1460",
+        "tasks/net10.0/ja/System.CommandLine.resources.dll": "a1cc59879df81f0428a08e08048444c5a17541ac3b29d3f0e475b7c1696d1f78",
+        "tasks/net10.0/ko/Microsoft.CodeAnalysis.CSharp.resources.dll": "f80c35d3f1faf81ca37dc69c8e8b7c2d6911835ecc8932a287dad821010b24ee",
+        "tasks/net10.0/ko/Microsoft.CodeAnalysis.resources.dll": "0a6f132f23fcc26207f298628107e52dca8086bf09be1b10bbb63954bb2f5a07",
+        "tasks/net10.0/ko/System.CommandLine.resources.dll": "b7cb40015d772cf9dded2186ae9184d17f8309871866e06b7625e59865008f90",
+        "tasks/net10.0/libz3.dylib": "8d1f54380a32e2c13b03b2e9afa8427908fa480c3f7d1285a1ae034793359ada",
+        "tasks/net10.0/pl/Microsoft.CodeAnalysis.CSharp.resources.dll": "f9966a210089d1301e76a1f1301ad817d2f7021be9fb77299e08eb6ac92e3c39",
+        "tasks/net10.0/pl/Microsoft.CodeAnalysis.resources.dll": "6a51ad62b0f483b1c37c4139a8a56403655337533ea9ee2ffe3f9ebb91dcd8b5",
+        "tasks/net10.0/pl/System.CommandLine.resources.dll": "21c650bddab94bd54124de9336e602d9b5e72823db191ef3378cc2ce99506f9b",
+        "tasks/net10.0/pt-BR/Microsoft.CodeAnalysis.CSharp.resources.dll": "7676852f93828a2368dc2a9038023cbcc56434b5c999998a1bfd5c4f09e57822",
+        "tasks/net10.0/pt-BR/Microsoft.CodeAnalysis.resources.dll": "f8718e688fbfa9fc59ccf0b14624d623ff9a878f10590b132c256261ea19244d",
+        "tasks/net10.0/pt-BR/System.CommandLine.resources.dll": "7e573323f41278cc4ead68cce2df3ae520a6e419ccf5b56bb842c64c8491647d",
+        "tasks/net10.0/ru/Microsoft.CodeAnalysis.CSharp.resources.dll": "79dd7671f59e44043dbe27d70faa2714cc60d335e43d06928e31b665d2f34814",
+        "tasks/net10.0/ru/Microsoft.CodeAnalysis.resources.dll": "6462de7d73b71f8f11c79598d40d0c97cecd59d3e47aef9b0e8491886523b309",
+        "tasks/net10.0/ru/System.CommandLine.resources.dll": "811f71414ee089b2563ceb8640e62a159ca24c7daaf2be0cc0493596923e693a",
+        "tasks/net10.0/runtimes/linux-arm64/native/libz3.so": "7227ad08ae28b731be27a26f68680f627a4e513e2a134b2cbe1fc223a76ce3b5",
+        "tasks/net10.0/runtimes/linux-x64/native/libz3.so": "3e70217bc6b05b6204912698becf9f853a7a2f07bb5338dad84aef79aee9bec8",
+        "tasks/net10.0/runtimes/osx-arm64/native/libz3.dylib": "8d1f54380a32e2c13b03b2e9afa8427908fa480c3f7d1285a1ae034793359ada",
+        "tasks/net10.0/runtimes/win/lib/net9.0/System.Diagnostics.EventLog.Messages.dll": "aa8cb35d10093fe4bda643acd30efb70ab539b7d079249414340f03aa8d641e3",
+        "tasks/net10.0/runtimes/win/lib/net9.0/System.Diagnostics.EventLog.dll": "2b887c2df82ea96bdc1a48b15ad448f7fd4d384732c6bf7050397598c078c412",
+        "tasks/net10.0/runtimes/win-arm64/native/libz3.dll": "f28f1f6f4795ef82d6dc0fa856145b7ce6dcfee542c236110197ce5f535a7562",
+        "tasks/net10.0/runtimes/win-x64/native/libz3.dll": "d301fc1ba4c317d3293fccd784c2c3c0ba06139d21b9fc3a7cae37a244e85a56",
+        "tasks/net10.0/tr/Microsoft.CodeAnalysis.CSharp.resources.dll": "3d1be44ade4f85bf0a19e1b97a7afc1a9bd801ae444d6c74b9f331e5da3ad736",
+        "tasks/net10.0/tr/Microsoft.CodeAnalysis.resources.dll": "7416a20536ec81275641df40624e624f0e4dd8006ce4efb778cfc0c62a540952",
+        "tasks/net10.0/tr/System.CommandLine.resources.dll": "98776dda03b9add93e02e7c7c9286ffc5bc305db7995b29a1294380a7d81ec68",
+        "tasks/net10.0/zh-Hans/Microsoft.CodeAnalysis.CSharp.resources.dll": "8e5364f434934ae3e4ec1ea50b29bb5edc2724998031b4f495efdef3c5e16ae3",
+        "tasks/net10.0/zh-Hans/Microsoft.CodeAnalysis.resources.dll": "fedbf5f49cd4d51100fa785ed4c567f509348078a81044960aa8f046ea6b6426",
+        "tasks/net10.0/zh-Hans/System.CommandLine.resources.dll": "73c78025c1c61f980052733f2a8d9e76415254e1885813d64499c8b5ed724796",
+        "tasks/net10.0/zh-Hant/Microsoft.CodeAnalysis.CSharp.resources.dll": "f2a1130d3748897d7e30c00d214fa11becdf8144e27e73d18ea887dd874779e7",
+        "tasks/net10.0/zh-Hant/Microsoft.CodeAnalysis.resources.dll": "131e3aabc03cf4193df8e390dd40d9dcef2c8bb59c2173ad8ddd28999abda8ed",
+        "tasks/net10.0/zh-Hant/System.CommandLine.resources.dll": "42b2f2a9ec7de5dad74bd10f7ff9f786763e1cdc831f87e8d1157cad4dd3088e"
+      },
+      "compilerSha256": "a3cc0fb982892ec42e7965e57001b475350069c41162984c13918aab1721c9c6"
+    },
+    "pathScrub": {
+      "hits": [],
+      "includesBuildOutputs": true
+    },
+    "platformDecision": "macOS implementation; run registration and authorisation are external",
+    "canary": {
+      "ok": true,
+      "status": "executed",
+      "checks": [
+        {
+          "name": "workspace",
+          "expectedReadable": true,
+          "readable": true,
+          "ok": true
+        },
+        {
+          "name": "staged-targets",
+          "expectedReadable": true,
+          "readable": true,
+          "ok": true
+        },
+        {
+          "name": "reference",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "active-syntax",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "epoch",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "heldout",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "arm-checkout",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "name-resolution",
+          "ok": true
+        },
+        {
+          "name": "sdk-selection",
+          "ok": true
+        }
+      ]
+    },
+    "outsideAttempts": [],
+    "sandboxDenials": {
+      "status": "collected",
+      "entries": [],
+      "limitation": "OS logs may be rate limited; transcript paths are literal observations, not a syscall audit."
+    },
+    "deniedAttempts": 0,
+    "invalidReason": null
+  }
+}

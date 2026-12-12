@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 12,
+  "note": "#1789: BenchCorpusCompilesTests discovers the 12 reference/calor files of N1-006 and N1-007"
+}

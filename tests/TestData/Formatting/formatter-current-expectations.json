@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "purpose": "Current formatter regression expectations; original formatter-corpus-baseline.json is replayed with its producing compiler.",
-  "trackedFileCount": 934,
-  "successfulTransformationCount": 741,
+  "trackedFileCount": 956,
+  "successfulTransformationCount": 753,
   "parseFailurePaths": [
     "bench/mcp/tasks/02-fix-missing-effect/input.calr",
     "bench/mcp/tasks/18-fix-wrong-effect-code/input.calr",
@@ -196,7 +196,17 @@
       "tests/TestData/QueryCorpus/project/app.calr",
       "tests/TestData/QueryCorpus/project/asks-across.calr",
       "tests/TestData/RenameScripts/RN-01-function-across-files/app.calr",
-      "tests/TestData/RenameScripts/RN-03-parameter-vs-field/reader.calr"
+      "tests/TestData/RenameScripts/RN-03-parameter-vs-field/reader.calr",
+      "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/reference/calor/EnglishLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/reference/calor/FrenchLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/reference/calor/GermanLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/reference/calor/ItalianLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-006-legacy-message-keys/reference/calor/SpanishLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-007-message-overrides/reference/calor/DanishLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-007-message-overrides/reference/calor/DutchLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-007-message-overrides/reference/calor/PolishLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-007-message-overrides/reference/calor/PortugueseLanguage.calr",
+      "bench/phase0-agent-native/pairs/N1-007-message-overrides/reference/calor/SwedishLanguage.calr"
     ],
     "generatedCSharpErrors": [
       "bench/mcp/tasks/17-fix-missing-return/input.calr",
