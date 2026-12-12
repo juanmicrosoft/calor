@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "purpose": "Current formatter regression expectations; original formatter-corpus-baseline.json is replayed with its producing compiler.",
-  "trackedFileCount": 934,
-  "successfulTransformationCount": 741,
+  "trackedFileCount": 935,
+  "successfulTransformationCount": 742,
   "parseFailurePaths": [
     "bench/mcp/tasks/02-fix-missing-effect/input.calr",
     "bench/mcp/tasks/18-fix-wrong-effect-code/input.calr",

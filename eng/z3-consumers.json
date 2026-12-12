@@ -107,6 +107,7 @@
       {"path": "tools/Calor.RoundTrip.Harness/Calor.RoundTrip.Harness.csproj", "role": "Tool; its gen-tasks addressability probe uses Z3. Its library is tested through Calor.RoundTrip.Harness.Tests (guarded test host, linux-x64)."},
       {"path": "tools/Calor.IndentMigrator/Calor.IndentMigrator.csproj", "role": "Developer tool; no verification path and no CI job. Not a registered Z3 consumer."},
       {"path": "tools/calor-allowlist-audit/CalorAllowlistAudit.csproj", "role": "Dogfood utility built through Calor.Tasks in the test job (linux-x64) after the bootstrap."},
+      {"path": "tools/calor-o200k-count/CalorO200kCount.csproj", "role": "Offline o200k counter (#1799), built through Calor.Tasks with the solution in the test job (linux-x64) after the bootstrap."},
       {"path": "samples/SdkSample/SdkSample.csproj", "role": "Sample built through Calor.Tasks in solution builds after the bootstrap; not a registered Z3 consumer."},
       {"path": "bench/ILAnalysisBench/ILAnalysisBench.csproj", "role": "Benchmark harness outside G1 scope; builds only after the bootstrap. Not a registered Z3 consumer."},
       {"path": "bench/IncrementalBuildBench/IncrementalBuildBench.csproj", "role": "Benchmark harness outside G1 scope; builds only after the bootstrap. Not a registered Z3 consumer."},
