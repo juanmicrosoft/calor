@@ -1,0 +1,7 @@
+module SnapshotLoop
+  func Sum (int:n) → int
+    !
+    var int:total = 0
+    for i from 1 to n step 2
+      set total total + i
+    return total

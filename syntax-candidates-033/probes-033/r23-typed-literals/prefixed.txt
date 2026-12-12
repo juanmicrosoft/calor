@@ -1,0 +1,8 @@
+module Literals
+  func Values () → string
+    !
+    let int:n = INT:42
+    let bool:flag = BOOL:true
+    let double:d = FLOAT:3.5
+    let string:s = STR:"hi"
+    return s + n + flag + d

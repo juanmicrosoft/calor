@@ -1,0 +1,6 @@
+module Demo Demo overflow unchecked
+  raw reason=ref-struct 45
+public ref struct Span2
+{
+    public int X;
+}

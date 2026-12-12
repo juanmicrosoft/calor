@@ -1,0 +1,7 @@
+module TypedPattern
+  func Describe (object:value) → string
+    !
+    return match value
+      case string:text → text
+      case int:n → "number ${n}"
+      case _ → "other"

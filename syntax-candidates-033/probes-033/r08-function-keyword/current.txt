@@ -1,0 +1,4 @@
+module Keywords
+  func Twice (int:x) → int
+    !
+    return x * 2

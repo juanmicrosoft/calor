@@ -1,0 +1,7 @@
+module LambdaBlock
+  func Run (int:x) → int
+    ! cw
+    let Func<int,int>:f = (int:n) effects cw =>
+      Console.WriteLine(n)
+      return n + 1
+    return f(x)

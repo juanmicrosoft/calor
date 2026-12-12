@@ -1,0 +1,11 @@
+module MatchVsIf
+  func Classify (int:code) → string
+    !
+    if code == 1
+      return "one"
+    else if code == 2
+      return "two"
+    else if code == 3
+      return "three"
+    else
+      return "other"

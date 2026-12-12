@@ -1,0 +1,9 @@
+module LambdaExpr
+  func Run (int:x) → int
+    ! cw
+    let Func<int,int>:f = (int:n) ! cw => Show(n)
+    return f(x)
+  func Show (int:n) → int
+    ! cw
+    Console.WriteLine(n)
+    return n

@@ -1,0 +1,7 @@
+module CountedVsWhile
+  func Sum (int[]:xs) → int
+    !
+    var int:total = 0
+    for i from 0 to xs.Length - 1 step 1
+      set total total + xs[i]
+    return total

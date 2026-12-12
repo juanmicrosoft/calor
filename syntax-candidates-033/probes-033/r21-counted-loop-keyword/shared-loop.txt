@@ -1,0 +1,9 @@
+module LoopKeyword
+  func Sum (int:n) → int
+    !
+    var int:total = 0
+    loop i from 1 to n step 1
+      set total total + i
+    loop j = 0; j < n; j = j + 1
+      set total total + j
+    return total

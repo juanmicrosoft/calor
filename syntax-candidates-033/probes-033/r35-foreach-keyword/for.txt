@@ -1,0 +1,7 @@
+module ForeachKeyword
+  func Sum (List<int>:xs) → int
+    !
+    var int:total = 0
+    for x in xs
+      set total total + x
+    return total

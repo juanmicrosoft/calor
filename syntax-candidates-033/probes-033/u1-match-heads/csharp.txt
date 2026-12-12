@@ -1,0 +1,10 @@
+module Heads
+  func Normalize (int:value) → int
+    !
+    switch value
+      case 0
+        goto case 1
+      case 1
+        return 1
+      default
+        return 0

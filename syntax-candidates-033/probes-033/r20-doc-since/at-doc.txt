@@ -1,0 +1,5 @@
+module Docs
+  /// @since 1.2.0
+  func Old () → void
+    !
+    return

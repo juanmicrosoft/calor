@@ -1,0 +1,8 @@
+module Exists
+  func HasNegative (int[]:arr, int:n | (# == arr.Length)) → bool
+    !
+    => result == (exists int:i : 0 <= i && i < n && arr[i] < 0)
+    for i from 0 to arr.Length - 1 step 1
+      if arr[i] < 0
+        return true
+    return false

@@ -1,0 +1,4 @@
+module Interpolation
+  func Describe (string:name, int:n) → string
+    !
+    return "name=${name} n=${n} sum=${n + 1} literal=\${name}"

@@ -1,0 +1,11 @@
+module ComputedCall
+  class Box
+    func Get (int:i) → Box
+      !
+      return this
+    func Size (int:k) → int
+      !
+      return k
+  func Use (Box:box, int:i, int:k) → int
+    !
+    return box.Get(i).Get(i + 1).Size(k)

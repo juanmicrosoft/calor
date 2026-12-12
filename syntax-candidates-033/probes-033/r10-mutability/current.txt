@@ -1,0 +1,6 @@
+module Mutability
+  func Count (int:n) → int
+    !
+    var int:count = 0
+    set count count + n
+    return count

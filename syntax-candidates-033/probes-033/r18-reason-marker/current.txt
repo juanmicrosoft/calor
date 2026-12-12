@@ -1,0 +1,6 @@
+module Demo Demo overflow unchecked
+  raw member:ref-struct:Class:Unsupported%20Class%3A%20public%20ref%20struct%20Span2%0A%7B%0A%20%20%20%20public%20int%20X%3B%0A%7D 45
+public ref struct Span2
+{
+    public int X;
+}

@@ -1,0 +1,8 @@
+module Forall
+  func AllPositive (int[]:arr, int:n | (# == arr.Length)) → bool
+    !
+    => !result || (forall int:i : !(0 <= i && i < n) || arr[i] > 0)
+    for i from 0 to arr.Length - 1 step 1
+      if arr[i] <= 0
+        return false
+    return true

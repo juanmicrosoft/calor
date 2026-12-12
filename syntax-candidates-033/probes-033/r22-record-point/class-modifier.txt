@@ -1,0 +1,2 @@
+module RecordPoint
+  class Point record (int:X, int:Y)

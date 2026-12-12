@@ -1,0 +1,11 @@
+module Pets
+  record Cat (string:Name)
+  record Dog (string:Name)
+  record Bird (string:Name)
+  union Pet (Cat, Dog, Bird)
+  func Describe (Pet:pet) → string
+    !
+    return match pet
+      case Cat c → "cat ${c.Name}"
+      case Dog d → "dog ${d.Name}"
+      case Bird b → "bird ${b.Name}"

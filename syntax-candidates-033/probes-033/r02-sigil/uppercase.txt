@@ -1,0 +1,6 @@
+module Sigils
+  func Clamp (int:x) → int
+    !
+    IF x >= 0
+      R x
+    R 0

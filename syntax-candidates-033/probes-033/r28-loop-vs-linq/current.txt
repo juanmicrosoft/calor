@@ -1,0 +1,8 @@
+module LoopVsLinq
+  func Doubled (List<int>:xs) → List<int>
+    ! alloc,mut
+    let List<int>:result = new List<int>()
+    each x in xs
+      if x > 0
+        result.Add(x * 2)
+    return result

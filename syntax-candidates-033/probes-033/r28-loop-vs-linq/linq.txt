@@ -1,0 +1,6 @@
+module LoopVsLinq
+  func Doubled (List<int>:xs) → List<int>
+    ! alloc
+    let IEnumerable<int>:kept = System.Linq.Enumerable.Where(xs, (int:x) => x > 0)
+    let IEnumerable<int>:doubled = System.Linq.Enumerable.Select(kept, (int:x) => x * 2)
+    return System.Linq.Enumerable.ToList(doubled)

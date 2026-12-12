@@ -1,0 +1,4 @@
+module TypeNames
+  func Mix (int:x, double:y, long:z, byte:b, string:s) → double
+    !
+    return y + x + z + b + s.Length

@@ -1,0 +1,7 @@
+module ReevaluatedLoop
+  func Sum (int:n) → int
+    !
+    var int:total = 0
+    for i = 0; i < n; i = i + 1
+      set total total + i
+    return total

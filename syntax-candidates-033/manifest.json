@@ -1,0 +1,1066 @@
+{
+  "schema_version": 1,
+  "source_commit": "d82f3ae95175ecd09581c6922701706be72b0ca9",
+  "target_model": "Claude Opus 5.5",
+  "baseline": "current",
+  "population": {
+    "primer": 1,
+    "converted": 20,
+    "agent": 20
+  },
+  "selection": "Population: the 0.30 run C population (payload 42454067e), arms current and infix only, byte-identical, as a reproduction control against runs A-C. Probes: #1646 rows 1-36 and the never-measured heads/patterns, plus #1797 union candidates.",
+  "comparison": "Every probe's 'current' arm is the shipped 0.30 spelling in a complete module accepted by the 0.30.0 compiler and the tool commit's compiler; other arms change only the spelling under test.",
+  "semantic_status": "Alternative arms are token-measurement text only, not compiler-accepted syntax.",
+  "samples": [
+    {
+      "id": "converted-MediatR-IMediator",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/IMediator.cs",
+      "variants": {
+        "current": "current/converted-MediatR-IMediator.txt",
+        "infix": "infix/converted-MediatR-IMediator.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-RequestExceptionActionProcessorStrategy",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/MicrosoftExtensionsDI/RequestExceptionActionProcessorStrategy.cs",
+      "variants": {
+        "current": "current/converted-MediatR-RequestExceptionActionProcessorStrategy.txt",
+        "infix": "infix/converted-MediatR-RequestExceptionActionProcessorStrategy.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-INotificationPublisher",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/INotificationPublisher.cs",
+      "variants": {
+        "current": "current/converted-MediatR-INotificationPublisher.txt",
+        "infix": "infix/converted-MediatR-INotificationPublisher.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-IRequestPreProcessor",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/Pipeline/IRequestPreProcessor.cs",
+      "variants": {
+        "current": "current/converted-MediatR-IRequestPreProcessor.txt",
+        "infix": "infix/converted-MediatR-IRequestPreProcessor.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-IRequestPostProcessor",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/Pipeline/IRequestPostProcessor.cs",
+      "variants": {
+        "current": "current/converted-MediatR-IRequestPostProcessor.txt",
+        "infix": "infix/converted-MediatR-IRequestPostProcessor.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-ForeachAwaitPublisher",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/NotificationPublishers/ForeachAwaitPublisher.cs",
+      "variants": {
+        "current": "current/converted-MediatR-ForeachAwaitPublisher.txt",
+        "infix": "infix/converted-MediatR-ForeachAwaitPublisher.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-ILoggerSettings",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Configuration/ILoggerSettings.cs",
+      "variants": {
+        "current": "current/converted-Serilog-ILoggerSettings.txt",
+        "infix": "infix/converted-Serilog-ILoggerSettings.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-ILogEventEnricher",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/ILogEventEnricher.cs",
+      "variants": {
+        "current": "current/converted-Serilog-ILogEventEnricher.txt",
+        "infix": "infix/converted-Serilog-ILogEventEnricher.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-ILogEventFilter",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/ILogEventFilter.cs",
+      "variants": {
+        "current": "current/converted-Serilog-ILogEventFilter.txt",
+        "infix": "infix/converted-Serilog-ILogEventFilter.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-Constants",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/Constants.cs",
+      "variants": {
+        "current": "current/converted-Serilog-Constants.txt",
+        "infix": "infix/converted-Serilog-Constants.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-AlignmentDirection",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Parsing/AlignmentDirection.cs",
+      "variants": {
+        "current": "current/converted-Serilog-AlignmentDirection.txt",
+        "infix": "infix/converted-Serilog-AlignmentDirection.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-LoggingFailureKind",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/LoggingFailureKind.cs",
+      "variants": {
+        "current": "current/converted-Serilog-LoggingFailureKind.txt",
+        "infix": "infix/converted-Serilog-LoggingFailureKind.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-IValidatorSelector",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Internal/IValidatorSelector.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-IValidatorSelector.txt",
+        "infix": "infix/converted-FluentValidation-IValidatorSelector.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-ChildRulesContainer",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Internal/ChildRulesContainer.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-ChildRulesContainer.txt",
+        "infix": "infix/converted-FluentValidation-ChildRulesContainer.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-NoopPropertyValidator",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Validators/NoopPropertyValidator.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-NoopPropertyValidator.txt",
+        "infix": "infix/converted-FluentValidation-NoopPropertyValidator.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-InlineValidator",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/InlineValidator.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-InlineValidator.txt",
+        "infix": "infix/converted-FluentValidation-InlineValidator.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-ILanguageManager",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Resources/ILanguageManager.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-ILanguageManager.txt",
+        "infix": "infix/converted-FluentValidation-ILanguageManager.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-CompositeValidatorSelector",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Internal/CompositeValidatorSelector.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-CompositeValidatorSelector.txt",
+        "infix": "infix/converted-FluentValidation-CompositeValidatorSelector.txt"
+      }
+    },
+    {
+      "id": "converted-Synthetic-StringUtils",
+      "population": "converted",
+      "source": "Synthetic/SyntheticLib/StringUtils.cs",
+      "variants": {
+        "current": "current/converted-Synthetic-StringUtils.txt",
+        "infix": "infix/converted-Synthetic-StringUtils.txt"
+      }
+    },
+    {
+      "id": "converted-Synthetic2-Grid",
+      "population": "converted",
+      "source": "Synthetic2/GeoLib/Grid.cs",
+      "variants": {
+        "current": "current/converted-Synthetic2-Grid.txt",
+        "infix": "infix/converted-Synthetic2-Grid.txt"
+      }
+    },
+    {
+      "id": "agent-W5A-001-report-audit",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5A-001-report-audit/calor-v10-verify/run-1/final-src/Report.calr",
+      "variants": {
+        "current": "current/agent-W5A-001-report-audit.txt",
+        "infix": "infix/agent-W5A-001-report-audit.txt"
+      }
+    },
+    {
+      "id": "agent-W5A-002-inventory-log",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5A-002-inventory-log/calor-v10-verify/run-1/final-src/Inventory.calr",
+      "variants": {
+        "current": "current/agent-W5A-002-inventory-log.txt",
+        "infix": "infix/agent-W5A-002-inventory-log.txt"
+      }
+    },
+    {
+      "id": "agent-W5A-003-config-echo",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5A-003-config-echo/calor-v10-verify/run-1/final-src/Config.calr",
+      "variants": {
+        "current": "current/agent-W5A-003-config-echo.txt",
+        "infix": "infix/agent-W5A-003-config-echo.txt"
+      }
+    },
+    {
+      "id": "agent-W5B-001-shipping-quote",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5B-001-shipping-quote/calor-v10-verify/run-1/final-src/Quote.calr",
+      "variants": {
+        "current": "current/agent-W5B-001-shipping-quote.txt",
+        "infix": "infix/agent-W5B-001-shipping-quote.txt"
+      }
+    },
+    {
+      "id": "agent-W5B-002-loyalty-points",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5B-002-loyalty-points/calor-v10-verify/run-1/final-src/Loyalty.calr",
+      "variants": {
+        "current": "current/agent-W5B-002-loyalty-points.txt",
+        "infix": "infix/agent-W5B-002-loyalty-points.txt"
+      }
+    },
+    {
+      "id": "agent-W5B-003-request-quota",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5B-003-request-quota/calor-v10-verify/run-1/final-src/Quota.calr",
+      "variants": {
+        "current": "current/agent-W5B-003-request-quota.txt",
+        "infix": "infix/agent-W5B-003-request-quota.txt"
+      }
+    },
+    {
+      "id": "agent-W5C-001-catalog-cache",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5C-001-catalog-cache/calor-v10-verify/run-1/final-src/Catalog.calr",
+      "variants": {
+        "current": "current/agent-W5C-001-catalog-cache.txt",
+        "infix": "infix/agent-W5C-001-catalog-cache.txt"
+      }
+    },
+    {
+      "id": "agent-W5C-002-ledger-view",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5C-002-ledger-view/calor-v10-verify/run-1/final-src/Ledger.calr",
+      "variants": {
+        "current": "current/agent-W5C-002-ledger-view.txt",
+        "infix": "infix/agent-W5C-002-ledger-view.txt"
+      }
+    },
+    {
+      "id": "agent-W5C-003-session-index",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5C-003-session-index/calor-v10-verify/run-1/final-src/Session.calr",
+      "variants": {
+        "current": "current/agent-W5C-003-session-index.txt",
+        "infix": "infix/agent-W5C-003-session-index.txt"
+      }
+    },
+    {
+      "id": "agent-W-001-middleware-stage",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-001-middleware-stage/calor+v0.15.0/run-1/final-src/A3-middleware.calr",
+      "variants": {
+        "current": "current/agent-W-001-middleware-stage.txt",
+        "infix": "infix/agent-W-001-middleware-stage.txt"
+      }
+    },
+    {
+      "id": "agent-W-002-map-and-report",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-002-map-and-report/calor+v0.15.0/run-1/final-src/A3-map.calr",
+      "variants": {
+        "current": "current/agent-W-002-map-and-report.txt",
+        "infix": "infix/agent-W-002-map-and-report.txt"
+      }
+    },
+    {
+      "id": "agent-W-006-map-doubler",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-006-map-doubler/calor+v0.15.0/run-1/final-src/A3-map.calr",
+      "variants": {
+        "current": "current/agent-W-006-map-doubler.txt",
+        "infix": "infix/agent-W-006-map-doubler.txt"
+      }
+    },
+    {
+      "id": "agent-W-003-match-fallback",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-003-match-fallback/calor+v0.15.0/run-1/final-src/A3-match.calr",
+      "variants": {
+        "current": "current/agent-W-003-match-fallback.txt",
+        "infix": "infix/agent-W-003-match-fallback.txt"
+      }
+    },
+    {
+      "id": "agent-W-004-counter-peek",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-004-counter-peek/calor+v0.15.0/run-1/final-src/A3-callback.calr",
+      "variants": {
+        "current": "current/agent-W-004-counter-peek.txt",
+        "infix": "infix/agent-W-004-counter-peek.txt"
+      }
+    },
+    {
+      "id": "agent-W-005-pipeline-trace",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-005-pipeline-trace/calor+v0.15.0/run-1/final-src/A2.calr",
+      "variants": {
+        "current": "current/agent-W-005-pipeline-trace.txt",
+        "infix": "infix/agent-W-005-pipeline-trace.txt"
+      }
+    },
+    {
+      "id": "agent-N1-001-string-utils",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/e1-rows-parity-001/N1-001-string-utils/calor+0.15.0/run-1/final-src/TextUtils.calr",
+      "variants": {
+        "current": "current/agent-N1-001-string-utils.txt",
+        "infix": "infix/agent-N1-001-string-utils.txt"
+      }
+    },
+    {
+      "id": "agent-N1-002-inventory",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/e1-rows-parity-001/N1-002-inventory/calor+0.15.0/run-1/final-src/Inventory.calr",
+      "variants": {
+        "current": "current/agent-N1-002-inventory.txt",
+        "infix": "infix/agent-N1-002-inventory.txt"
+      }
+    },
+    {
+      "id": "agent-N1-003-csv-row",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/e1-rows-parity-001/N1-003-csv-row/calor+0.15.0/run-1/final-src/CsvRow.calr",
+      "variants": {
+        "current": "current/agent-N1-003-csv-row.txt",
+        "infix": "infix/agent-N1-003-csv-row.txt"
+      }
+    },
+    {
+      "id": "agent-N1-001-string-utils-w5",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w5-parity-002/N1-001-string-utils/calor+treatment/run-1/final-src/TextUtils.calr",
+      "variants": {
+        "current": "current/agent-N1-001-string-utils-w5.txt",
+        "infix": "infix/agent-N1-001-string-utils-w5.txt"
+      }
+    },
+    {
+      "id": "agent-N1-002-inventory-w5",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w5-parity-002/N1-002-inventory/calor+treatment/run-1/final-src/Inventory.calr",
+      "variants": {
+        "current": "current/agent-N1-002-inventory-w5.txt",
+        "infix": "infix/agent-N1-002-inventory-w5.txt"
+      }
+    },
+    {
+      "id": "primer",
+      "population": "primer",
+      "source": "src/Calor.Compiler/Resources/agent-syntax-exemplar.md",
+      "variants": {
+        "current": "current/primer.txt",
+        "infix": "infix/primer.txt"
+      }
+    }
+  ],
+  "probes": [
+    {
+      "id": "r01-expressions",
+      "population": "row-1",
+      "source": "#1646 row 1",
+      "note": "expression style: infix (shipped) vs s-expression vs line-call",
+      "variants": {
+        "current": "probes-033/r01-expressions/current.txt",
+        "sexpr": "probes-033/r01-expressions/sexpr.txt",
+        "line-call": "probes-033/r01-expressions/line-call.txt"
+      }
+    },
+    {
+      "id": "r02-sigil",
+      "population": "row-2",
+      "source": "#1646 row 2",
+      "note": "statement-keyword sigil: lowercase word (shipped) vs § / @ / # sigils vs uppercase word",
+      "variants": {
+        "current": "probes-033/r02-sigil/current.txt",
+        "section": "probes-033/r02-sigil/section.txt",
+        "ascii-at": "probes-033/r02-sigil/ascii-at.txt",
+        "ascii-hash": "probes-033/r02-sigil/ascii-hash.txt",
+        "uppercase": "probes-033/r02-sigil/uppercase.txt"
+      }
+    },
+    {
+      "id": "r03-header-attributes",
+      "population": "row-3",
+      "source": "#1646 row 3",
+      "note": "header attributes: spaces (shipped) vs braced group",
+      "variants": {
+        "current": "probes-033/r03-header-attributes/current.txt",
+        "braced": "probes-033/r03-header-attributes/braced.txt"
+      }
+    },
+    {
+      "id": "r04-visibility",
+      "population": "row-4",
+      "source": "#1646 row 4",
+      "note": "visibility: default public (shipped) vs explicit public",
+      "variants": {
+        "current": "probes-033/r04-visibility/current.txt",
+        "explicit-public": "probes-033/r04-visibility/explicit-public.txt"
+      }
+    },
+    {
+      "id": "r05-type-names",
+      "population": "row-5",
+      "source": "#1646 row 5",
+      "note": "type names: C# names (shipped) vs short names",
+      "variants": {
+        "current": "probes-033/r05-type-names/current.txt",
+        "short": "probes-033/r05-type-names/short.txt"
+      }
+    },
+    {
+      "id": "r06-arrays",
+      "population": "row-6, 24",
+      "source": "#1646 row 6, 24",
+      "note": "arrays: int[] (shipped) vs [i32], i32[] and [int]",
+      "variants": {
+        "current": "probes-033/r06-arrays/current.txt",
+        "bracket-short": "probes-033/r06-arrays/bracket-short.txt",
+        "suffix-short": "probes-033/r06-arrays/suffix-short.txt",
+        "bracket-int": "probes-033/r06-arrays/bracket-int.txt"
+      }
+    },
+    {
+      "id": "r07-nullable",
+      "population": "row-7",
+      "source": "#1646 row 7",
+      "note": "nullable: suffix string? (shipped) vs prefix ?string",
+      "variants": {
+        "current": "probes-033/r07-nullable/current.txt",
+        "prefix": "probes-033/r07-nullable/prefix.txt"
+      }
+    },
+    {
+      "id": "r08-arrow",
+      "population": "row-8",
+      "source": "#1646 row 8",
+      "note": "return arrow: → (shipped) vs ->",
+      "variants": {
+        "current": "probes-033/r08-arrow/current.txt",
+        "ascii": "probes-033/r08-arrow/ascii.txt"
+      }
+    },
+    {
+      "id": "r08-function-keyword",
+      "population": "row-8",
+      "source": "#1646 row 8",
+      "note": "function keyword: func (shipped) vs fn vs function",
+      "variants": {
+        "current": "probes-033/r08-function-keyword/current.txt",
+        "fn": "probes-033/r08-function-keyword/fn.txt",
+        "function": "probes-033/r08-function-keyword/function.txt"
+      }
+    },
+    {
+      "id": "r09-field-order",
+      "population": "row-9",
+      "source": "#1646 row 9",
+      "note": "binding order: type:name (shipped) vs name:type",
+      "variants": {
+        "current": "probes-033/r09-field-order/current.txt",
+        "name-first": "probes-033/r09-field-order/name-first.txt"
+      }
+    },
+    {
+      "id": "r09-indentation",
+      "population": "row-9",
+      "source": "#1646 row 9",
+      "note": "indentation: 2 spaces (shipped) vs 1 space vs tab",
+      "variants": {
+        "current": "probes-033/r09-indentation/current.txt",
+        "one-space": "probes-033/r09-indentation/one-space.txt",
+        "tabs": "probes-033/r09-indentation/tabs.txt"
+      }
+    },
+    {
+      "id": "r10-mutability",
+      "population": "row-10",
+      "source": "#1646 row 10",
+      "note": "mutable binding: var (shipped) vs let ~ vs let mut",
+      "variants": {
+        "current": "probes-033/r10-mutability/current.txt",
+        "tilde": "probes-033/r10-mutability/tilde.txt",
+        "mut": "probes-033/r10-mutability/mut.txt"
+      }
+    },
+    {
+      "id": "r11-effects-contracts",
+      "population": "row-11",
+      "source": "#1646 row 11",
+      "note": "effect row and postcondition: ! / => (shipped) vs section tags vs words",
+      "variants": {
+        "current": "probes-033/r11-effects-contracts/current.txt",
+        "sections": "probes-033/r11-effects-contracts/sections.txt",
+        "words": "probes-033/r11-effects-contracts/words.txt"
+      }
+    },
+    {
+      "id": "r12-snapshot-loop",
+      "population": "row-12",
+      "source": "#1646 row 12",
+      "note": "snapshot loop header: from/to/step (shipped) vs = a, b, s",
+      "variants": {
+        "current": "probes-033/r12-snapshot-loop/current.txt",
+        "compact": "probes-033/r12-snapshot-loop/compact.txt"
+      }
+    },
+    {
+      "id": "r12-reevaluated-loop",
+      "population": "row-12",
+      "source": "#1646 row 12",
+      "note": "re-evaluated loop header: semicolons (shipped) vs commas",
+      "variants": {
+        "current": "probes-033/r12-reevaluated-loop/current.txt",
+        "compact": "probes-033/r12-reevaluated-loop/compact.txt"
+      }
+    },
+    {
+      "id": "r13-do-clause",
+      "population": "row-13",
+      "source": "#1646 row 13",
+      "note": "do-loop clause: while (shipped) vs when vs repeat/until",
+      "variants": {
+        "current": "probes-033/r13-do-clause/current.txt",
+        "when": "probes-033/r13-do-clause/when.txt",
+        "repeat-until": "probes-033/r13-do-clause/repeat-until.txt"
+      }
+    },
+    {
+      "id": "r14-computed-call",
+      "population": "row-14",
+      "source": "#1646 row 14",
+      "note": "computed call target: infix (shipped) vs s-expression vs line-call",
+      "variants": {
+        "current": "probes-033/r14-computed-call/current.txt",
+        "sexpr": "probes-033/r14-computed-call/sexpr.txt",
+        "line-call": "probes-033/r14-computed-call/line-call.txt"
+      }
+    },
+    {
+      "id": "r14-block-lambda",
+      "population": "row-14",
+      "source": "#1646 row 14",
+      "note": "block lambda: infix (shipped) vs s-expression vs line-call",
+      "variants": {
+        "current": "probes-033/r14-block-lambda/current.txt",
+        "sexpr": "probes-033/r14-block-lambda/sexpr.txt",
+        "line-call": "probes-033/r14-block-lambda/line-call.txt"
+      }
+    },
+    {
+      "id": "r15-generic-call",
+      "population": "row-15",
+      "source": "#1646 row 15",
+      "note": "generic call: M<T>(x) (shipped) vs s-expression vs line-call",
+      "variants": {
+        "current": "probes-033/r15-generic-call/current.txt",
+        "sexpr": "probes-033/r15-generic-call/sexpr.txt",
+        "line-call": "probes-033/r15-generic-call/line-call.txt"
+      }
+    },
+    {
+      "id": "r15-zero-group-tuple",
+      "population": "row-15",
+      "source": "#1646 row 15",
+      "note": "zero-argument call, grouping and tuple: C# rules (shipped) vs s-expression vs line-call",
+      "variants": {
+        "current": "probes-033/r15-zero-group-tuple/current.txt",
+        "sexpr": "probes-033/r15-zero-group-tuple/sexpr.txt",
+        "line-call": "probes-033/r15-zero-group-tuple/line-call.txt"
+      }
+    },
+    {
+      "id": "r16-implication",
+      "population": "row-16",
+      "source": "#1646 row 16",
+      "note": "implication: !p || q (shipped) vs (-> p q)",
+      "variants": {
+        "current": "probes-033/r16-implication/current.txt",
+        "operator": "probes-033/r16-implication/operator.txt"
+      }
+    },
+    {
+      "id": "r16-escaped-name",
+      "population": "row-16",
+      "source": "#1646 row 16",
+      "note": "call of an identifier named like a keyword: @new(x) (shipped) vs s-expression",
+      "variants": {
+        "current": "probes-033/r16-escaped-name/current.txt",
+        "sexpr": "probes-033/r16-escaped-name/sexpr.txt"
+      }
+    },
+    {
+      "id": "r17-raw-framing",
+      "population": "row-17",
+      "source": "#1646 row 17",
+      "note": "preserved C# framing: UTF-8 byte length (shipped) vs heredoc fence",
+      "variants": {
+        "current": "probes-033/r17-raw-framing/current.txt",
+        "heredoc": "probes-033/r17-raw-framing/heredoc.txt"
+      }
+    },
+    {
+      "id": "r18-reason-marker",
+      "population": "row-18",
+      "source": "#1646 row 18",
+      "note": "preserved C# reason marker: converter metadata (shipped) vs compact feature, unsupported:feature, reason=feature",
+      "variants": {
+        "current": "probes-033/r18-reason-marker/current.txt",
+        "compact": "probes-033/r18-reason-marker/compact.txt",
+        "unsupported-colon": "probes-033/r18-reason-marker/unsupported-colon.txt",
+        "reason-equals": "probes-033/r18-reason-marker/reason-equals.txt"
+      }
+    },
+    {
+      "id": "r19-interpolation",
+      "population": "row-19",
+      "source": "#1646 row 19",
+      "note": "string holes: plain ${e} (shipped) vs typed, grouped and explicit-equals holes",
+      "variants": {
+        "current": "probes-033/r19-interpolation/current.txt",
+        "typed": "probes-033/r19-interpolation/typed.txt",
+        "grouped": "probes-033/r19-interpolation/grouped.txt",
+        "explicit-equals": "probes-033/r19-interpolation/explicit-equals.txt"
+      }
+    },
+    {
+      "id": "r20-doc-since",
+      "population": "row-20",
+      "source": "#1646 row 20",
+      "note": "documentation: /// since (shipped) vs body tag, @-doc, XML, JSON, body word, doc tag",
+      "variants": {
+        "current": "probes-033/r20-doc-since/current.txt",
+        "body-tag": "probes-033/r20-doc-since/body-tag.txt",
+        "at-doc": "probes-033/r20-doc-since/at-doc.txt",
+        "xml": "probes-033/r20-doc-since/xml.txt",
+        "json-doc": "probes-033/r20-doc-since/json-doc.txt",
+        "body-word": "probes-033/r20-doc-since/body-word.txt",
+        "doc-tag": "probes-033/r20-doc-since/doc-tag.txt"
+      }
+    },
+    {
+      "id": "r20-doc-deprecated",
+      "population": "row-20",
+      "source": "#1646 row 20",
+      "note": "documentation: /// deprecated (shipped) vs body tag, @-doc, XML, JSON, body word, doc tag",
+      "variants": {
+        "current": "probes-033/r20-doc-deprecated/current.txt",
+        "body-tag": "probes-033/r20-doc-deprecated/body-tag.txt",
+        "at-doc": "probes-033/r20-doc-deprecated/at-doc.txt",
+        "xml": "probes-033/r20-doc-deprecated/xml.txt",
+        "json-doc": "probes-033/r20-doc-deprecated/json-doc.txt",
+        "body-word": "probes-033/r20-doc-deprecated/body-word.txt",
+        "doc-tag": "probes-033/r20-doc-deprecated/doc-tag.txt"
+      }
+    },
+    {
+      "id": "r20-doc-deprecated-no-replacement",
+      "population": "row-20",
+      "source": "#1646 row 20",
+      "note": "documentation: /// deprecated (shipped) vs body tag, @-doc, XML, JSON, body word, doc tag",
+      "variants": {
+        "current": "probes-033/r20-doc-deprecated-no-replacement/current.txt",
+        "body-tag": "probes-033/r20-doc-deprecated-no-replacement/body-tag.txt",
+        "at-doc": "probes-033/r20-doc-deprecated-no-replacement/at-doc.txt",
+        "xml": "probes-033/r20-doc-deprecated-no-replacement/xml.txt",
+        "json-doc": "probes-033/r20-doc-deprecated-no-replacement/json-doc.txt",
+        "body-word": "probes-033/r20-doc-deprecated-no-replacement/body-word.txt",
+        "doc-tag": "probes-033/r20-doc-deprecated-no-replacement/doc-tag.txt"
+      }
+    },
+    {
+      "id": "r20-doc-breaking",
+      "population": "row-20",
+      "source": "#1646 row 20",
+      "note": "documentation: /// breaking (shipped) vs body tag, @-doc, XML, JSON, body word, doc tag",
+      "variants": {
+        "current": "probes-033/r20-doc-breaking/current.txt",
+        "body-tag": "probes-033/r20-doc-breaking/body-tag.txt",
+        "at-doc": "probes-033/r20-doc-breaking/at-doc.txt",
+        "xml": "probes-033/r20-doc-breaking/xml.txt",
+        "json-doc": "probes-033/r20-doc-breaking/json-doc.txt",
+        "body-word": "probes-033/r20-doc-breaking/body-word.txt",
+        "doc-tag": "probes-033/r20-doc-breaking/doc-tag.txt"
+      }
+    },
+    {
+      "id": "r21-counted-loop-keyword",
+      "population": "row-21",
+      "source": "#1646 row 21",
+      "note": "counted-loop keyword: shared for (shipped) vs split range/for, shared range, shared loop",
+      "variants": {
+        "current": "probes-033/r21-counted-loop-keyword/current.txt",
+        "split-range-for": "probes-033/r21-counted-loop-keyword/split-range-for.txt",
+        "shared-range": "probes-033/r21-counted-loop-keyword/shared-range.txt",
+        "shared-loop": "probes-033/r21-counted-loop-keyword/shared-loop.txt"
+      }
+    },
+    {
+      "id": "r22-record-point",
+      "population": "row-22",
+      "source": "#1646 row 22",
+      "note": "record kind: record (shipped) vs record class vs class … record",
+      "variants": {
+        "current": "probes-033/r22-record-point/current.txt",
+        "record-class": "probes-033/r22-record-point/record-class.txt",
+        "class-modifier": "probes-033/r22-record-point/class-modifier.txt"
+      }
+    },
+    {
+      "id": "r22-record-methods",
+      "population": "row-22",
+      "source": "#1646 row 22",
+      "note": "record kind with members: record (shipped) vs record class vs class … record",
+      "variants": {
+        "current": "probes-033/r22-record-methods/current.txt",
+        "record-class": "probes-033/r22-record-methods/record-class.txt",
+        "class-modifier": "probes-033/r22-record-methods/class-modifier.txt"
+      }
+    },
+    {
+      "id": "r22-record-derived",
+      "population": "row-22",
+      "source": "#1646 row 22",
+      "note": "derived record kind: record (shipped) vs record class vs class … record",
+      "variants": {
+        "current": "probes-033/r22-record-derived/current.txt",
+        "record-class": "probes-033/r22-record-derived/record-class.txt",
+        "class-modifier": "probes-033/r22-record-derived/class-modifier.txt"
+      }
+    },
+    {
+      "id": "r23-typed-literals",
+      "population": "row-23",
+      "source": "#1646 row 23",
+      "note": "literals: bare (shipped) vs typed prefixes",
+      "variants": {
+        "current": "probes-033/r23-typed-literals/current.txt",
+        "prefixed": "probes-033/r23-typed-literals/prefixed.txt"
+      }
+    },
+    {
+      "id": "r25-hoist",
+      "population": "row-25",
+      "source": "#1646 row 25",
+      "note": "chained call: direct (shipped) vs hoisted _chain temporary",
+      "variants": {
+        "current": "probes-033/r25-hoist/current.txt",
+        "hoisted": "probes-033/r25-hoist/hoisted.txt"
+      }
+    },
+    {
+      "id": "r26-indexed-store",
+      "population": "row-26",
+      "source": "#1646 row 26",
+      "note": "indexed store: set a[k] v (shipped) vs assign/index tags, put/setidx tags, s-expression",
+      "variants": {
+        "current": "probes-033/r26-indexed-store/current.txt",
+        "assign-index": "probes-033/r26-indexed-store/assign-index.txt",
+        "put-setidx": "probes-033/r26-indexed-store/put-setidx.txt",
+        "sexpr": "probes-033/r26-indexed-store/sexpr.txt"
+      }
+    },
+    {
+      "id": "r27-foreach-pair",
+      "population": "row-27",
+      "source": "#1646 row 27",
+      "note": "two-name foreach: each k, v (shipped) vs (k,v), (k v), EACHKV tag",
+      "variants": {
+        "current": "probes-033/r27-foreach-pair/current.txt",
+        "parenthesized": "probes-033/r27-foreach-pair/parenthesized.txt",
+        "space-pair": "probes-033/r27-foreach-pair/space-pair.txt",
+        "eachkv": "probes-033/r27-foreach-pair/eachkv.txt"
+      }
+    },
+    {
+      "id": "r28-match-vs-if",
+      "population": "row-28",
+      "source": "#1646 row 28",
+      "note": "#1622: match (default) vs if-chain",
+      "variants": {
+        "current": "probes-033/r28-match-vs-if/current.txt",
+        "if-chain": "probes-033/r28-match-vs-if/if-chain.txt"
+      }
+    },
+    {
+      "id": "r28-ternary-vs-assign",
+      "population": "row-28",
+      "source": "#1646 row 28",
+      "note": "#1622: conditional expression (default) vs assigning if",
+      "variants": {
+        "current": "probes-033/r28-ternary-vs-assign/current.txt",
+        "assigning-if": "probes-033/r28-ternary-vs-assign/assigning-if.txt"
+      }
+    },
+    {
+      "id": "r28-loop-vs-linq",
+      "population": "row-28",
+      "source": "#1646 row 28",
+      "note": "#1622: loop (default) vs LINQ",
+      "variants": {
+        "current": "probes-033/r28-loop-vs-linq/current.txt",
+        "linq": "probes-033/r28-loop-vs-linq/linq.txt"
+      }
+    },
+    {
+      "id": "r28-counted-vs-while",
+      "population": "row-28",
+      "source": "#1646 row 28",
+      "note": "#1622: counted loop (default) vs while",
+      "variants": {
+        "current": "probes-033/r28-counted-vs-while/current.txt",
+        "while": "probes-033/r28-counted-vs-while/while.txt"
+      }
+    },
+    {
+      "id": "r29-namespace",
+      "population": "row-29",
+      "source": "#1646 row 29",
+      "note": "namespace header: positional module M N (shipped) vs namespace word, in, compact N/M",
+      "variants": {
+        "current": "probes-033/r29-namespace/current.txt",
+        "namespace": "probes-033/r29-namespace/namespace.txt",
+        "in": "probes-033/r29-namespace/in.txt",
+        "compact": "probes-033/r29-namespace/compact.txt"
+      }
+    },
+    {
+      "id": "r30-forall",
+      "population": "row-30",
+      "source": "#1646 row 30",
+      "note": "quantifier binder: in a..b range (shipped) vs implication/conjunction guard vs where",
+      "variants": {
+        "current": "probes-033/r30-forall/current.txt",
+        "guard": "probes-033/r30-forall/guard.txt",
+        "where": "probes-033/r30-forall/where.txt"
+      }
+    },
+    {
+      "id": "r30-exists",
+      "population": "row-30",
+      "source": "#1646 row 30",
+      "note": "quantifier binder: in a..b range (shipped) vs implication/conjunction guard vs where",
+      "variants": {
+        "current": "probes-033/r30-exists/current.txt",
+        "guard": "probes-033/r30-exists/guard.txt",
+        "where": "probes-033/r30-exists/where.txt"
+      }
+    },
+    {
+      "id": "r30-forall-two",
+      "population": "row-30",
+      "source": "#1646 row 30",
+      "note": "quantifier binder: in a..b range (shipped) vs implication/conjunction guard vs where",
+      "variants": {
+        "current": "probes-033/r30-forall-two/current.txt",
+        "guard": "probes-033/r30-forall-two/guard.txt",
+        "where": "probes-033/r30-forall-two/where.txt"
+      }
+    },
+    {
+      "id": "r31-lambda-block-effects",
+      "population": "row-31",
+      "source": "#1646 row 31",
+      "note": "block-lambda effect row: before => (shipped) vs effects word vs body line",
+      "variants": {
+        "current": "probes-033/r31-lambda-block-effects/current.txt",
+        "word": "probes-033/r31-lambda-block-effects/word.txt",
+        "body-line": "probes-033/r31-lambda-block-effects/body-line.txt"
+      }
+    },
+    {
+      "id": "r31-lambda-expr-effects",
+      "population": "row-31",
+      "source": "#1646 row 31",
+      "note": "expression-lambda effect row: before => (shipped) vs effects word vs body line",
+      "variants": {
+        "current": "probes-033/r31-lambda-expr-effects/current.txt",
+        "word": "probes-033/r31-lambda-expr-effects/word.txt",
+        "body-line": "probes-033/r31-lambda-expr-effects/body-line.txt"
+      }
+    },
+    {
+      "id": "r32-effect-param",
+      "population": "row-32",
+      "source": "#1646 row 32",
+      "note": "effect parameter: <! e> with ! e (shipped) vs <eff e> with effects e, <eff e> with ! e",
+      "variants": {
+        "current": "probes-033/r32-effect-param/current.txt",
+        "eff-effects": "probes-033/r32-effect-param/eff-effects.txt",
+        "eff-bang": "probes-033/r32-effect-param/eff-bang.txt"
+      }
+    },
+    {
+      "id": "r33-yield",
+      "population": "row-33",
+      "source": "#1646 row 33",
+      "note": "yield: yield v / yield break (shipped) vs yield return v, yieldbreak",
+      "variants": {
+        "current": "probes-033/r33-yield/current.txt",
+        "csharp": "probes-033/r33-yield/csharp.txt",
+        "short-break": "probes-033/r33-yield/short-break.txt"
+      }
+    },
+    {
+      "id": "r34-label",
+      "population": "row-34",
+      "source": "#1646 row 34",
+      "note": "label: name: (shipped) vs label name",
+      "variants": {
+        "current": "probes-033/r34-label/current.txt",
+        "label-word": "probes-033/r34-label/label-word.txt"
+      }
+    },
+    {
+      "id": "r34-else-if",
+      "population": "row-34",
+      "source": "#1646 row 34",
+      "note": "else-if: else if (shipped) vs elif vs elseif",
+      "variants": {
+        "current": "probes-033/r34-else-if/current.txt",
+        "elif": "probes-033/r34-else-if/elif.txt",
+        "elseif": "probes-033/r34-else-if/elseif.txt"
+      }
+    },
+    {
+      "id": "r35-foreach-keyword",
+      "population": "row-35",
+      "source": "#1646 row 35",
+      "note": "foreach keyword: each (shipped) vs for vs foreach",
+      "variants": {
+        "current": "probes-033/r35-foreach-keyword/current.txt",
+        "for": "probes-033/r35-foreach-keyword/for.txt",
+        "foreach": "probes-033/r35-foreach-keyword/foreach.txt"
+      }
+    },
+    {
+      "id": "r36-operator",
+      "population": "row-36",
+      "source": "#1646 row 36",
+      "note": "operator declaration: op (shipped) vs operator vs func operator",
+      "variants": {
+        "current": "probes-033/r36-operator/current.txt",
+        "operator": "probes-033/r36-operator/operator.txt",
+        "func-operator": "probes-033/r36-operator/func-operator.txt"
+      }
+    },
+    {
+      "id": "r36-preprocessor",
+      "population": "row-36",
+      "source": "#1646 row 36",
+      "note": "preprocessor: pp (shipped) vs pp if",
+      "variants": {
+        "current": "probes-033/r36-preprocessor/current.txt",
+        "pp-if": "probes-033/r36-preprocessor/pp-if.txt"
+      }
+    },
+    {
+      "id": "r36-using",
+      "population": "row-36",
+      "source": "#1646 row 36",
+      "note": "import: using (shipped) vs import vs use",
+      "variants": {
+        "current": "probes-033/r36-using/current.txt",
+        "import": "probes-033/r36-using/import.txt",
+        "use": "probes-033/r36-using/use.txt"
+      }
+    },
+    {
+      "id": "r36-indexer",
+      "population": "row-36",
+      "source": "#1646 row 36",
+      "note": "indexer declaration: this[…] → T (shipped) vs indexer vs property … this[…]",
+      "variants": {
+        "current": "probes-033/r36-indexer/current.txt",
+        "indexer": "probes-033/r36-indexer/indexer.txt",
+        "property-this": "probes-033/r36-indexer/property-this.txt"
+      }
+    },
+    {
+      "id": "u1-match-heads",
+      "population": "unmeasured",
+      "source": "#1646 row unmeasured",
+      "note": "match statement heads: match / case / case _ (shipped) vs switch / case / default",
+      "variants": {
+        "current": "probes-033/u1-match-heads/current.txt",
+        "csharp": "probes-033/u1-match-heads/csharp.txt"
+      }
+    },
+    {
+      "id": "u2-typed-pattern",
+      "population": "unmeasured",
+      "source": "#1646 row unmeasured",
+      "note": "typed pattern: case T name (shipped) vs case T:name",
+      "variants": {
+        "current": "probes-033/u2-typed-pattern/current.txt",
+        "type-colon-name": "probes-033/u2-typed-pattern/type-colon-name.txt"
+      }
+    },
+    {
+      "id": "u1797-decl",
+      "population": "1797",
+      "source": "#1797",
+      "note": "#1797 union declaration: C# 15 carried over, `union Pet (Cat, Dog, Bird)` (current), vs `union Pet = Cat | Dog | Bird`, `type Pet = Cat | Dog | Bird`, `oneof Pet (Cat, Dog, Bird)`. SPECULATIVE: no candidate is compiler-accepted until #1643",
+      "variants": {
+        "current": "probes-033/u1797-decl/current.txt",
+        "union-or": "probes-033/u1797-decl/union-or.txt",
+        "type-or": "probes-033/u1797-decl/type-or.txt",
+        "oneof": "probes-033/u1797-decl/oneof.txt"
+      }
+    },
+    {
+      "id": "u1797-match",
+      "population": "1797",
+      "source": "#1797",
+      "note": "#1797 union declaration: C# 15 carried over, `union Pet (Cat, Dog, Bird)` (current), vs `union Pet = Cat | Dog | Bird`, `type Pet = Cat | Dog | Bird`, `oneof Pet (Cat, Dog, Bird)`. SPECULATIVE: no candidate is compiler-accepted until #1643",
+      "variants": {
+        "current": "probes-033/u1797-match/current.txt",
+        "union-or": "probes-033/u1797-match/union-or.txt",
+        "type-or": "probes-033/u1797-match/type-or.txt",
+        "oneof": "probes-033/u1797-match/oneof.txt"
+      }
+    },
+    {
+      "id": "u1797-closed-hierarchy",
+      "population": "1797",
+      "source": "#1797",
+      "note": "#1797 union declaration: C# 15 carried over, `union Pet (Cat, Dog, Bird)` (current), vs `union Pet = Cat | Dog | Bird`, `type Pet = Cat | Dog | Bird`, `oneof Pet (Cat, Dog, Bird)`. SPECULATIVE: no candidate is compiler-accepted until #1643, plus a closed record hierarchy",
+      "variants": {
+        "current": "probes-033/u1797-closed-hierarchy/current.txt",
+        "union-or": "probes-033/u1797-closed-hierarchy/union-or.txt",
+        "type-or": "probes-033/u1797-closed-hierarchy/type-or.txt",
+        "oneof": "probes-033/u1797-closed-hierarchy/oneof.txt",
+        "closed-class": "probes-033/u1797-closed-hierarchy/closed-class.txt"
+      }
+    }
+  ]
+}

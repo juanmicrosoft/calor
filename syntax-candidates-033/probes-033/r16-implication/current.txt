@@ -1,0 +1,5 @@
+module Implication
+  func Implies (bool:p, bool:q) → bool
+    !
+    let Func<bool,bool,bool>:f = (bool:a, bool:b) => !a || b
+    return f(p, q)

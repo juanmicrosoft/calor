@@ -1,0 +1,5 @@
+module Docs
+  func Old () → void
+    !
+    doc deprecated 1.4.0 NewApi
+    return

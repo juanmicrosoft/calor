@@ -1,0 +1,5 @@
+module Shapes
+  union Shape (Circle, Square, Tri)
+  record Circle (double:R)
+  record Square (double:S)
+  record Tri (double:B, double:H)

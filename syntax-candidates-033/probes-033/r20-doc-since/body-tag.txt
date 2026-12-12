@@ -1,0 +1,5 @@
+module Docs
+  func Old () → void
+    !
+    §SN{1.2.0}
+    return

@@ -1,0 +1,5 @@
+module RecordMethods
+  record class Person (string:First, string:Last)
+    func FullName () → string
+      !
+      return First + " " + Last

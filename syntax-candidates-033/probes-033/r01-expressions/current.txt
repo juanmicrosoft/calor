@@ -1,0 +1,13 @@
+module ExprStyle
+  func Score (int:a, int:b, int:c) → int
+    !
+    let int:sum = (a + b) * Scale(c) - c / 2
+    if sum > a && b < c
+      return Larger(sum, a)
+    return sum % 7
+  func Scale (int:x) → int
+    !
+    return x * 3
+  func Larger (int:x, int:y) → int
+    !
+    return x > y ? x : y

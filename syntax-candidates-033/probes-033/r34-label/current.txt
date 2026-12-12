@@ -1,0 +1,10 @@
+module Labels
+  func Find (int[]:xs) → int
+    !
+    var int:found = -1
+    for i from 0 to xs.Length - 1 step 1
+      if xs[i] == 0
+        set found i
+        goto done
+    done:
+    return found

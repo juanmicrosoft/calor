@@ -1,0 +1,9 @@
+module ZeroGroupTuple
+  func Seed () → int
+    !
+    return 4
+  func Use () → (int, int)
+    !
+    let int:x = Seed()
+    let int:y = (x)
+    return (y, x)

@@ -1,0 +1,3 @@
+module RecordDerived
+  class Base record (int:X)
+  class Derived record (int:X, int:Y) : Base(X)

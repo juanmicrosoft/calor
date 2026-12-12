@@ -1,0 +1,8 @@
+module DoClause
+  func Halve (int:start) → int
+    !
+    var int:r = start
+    repeat
+      set r r / 2
+    until !(r > 10)
+    return r

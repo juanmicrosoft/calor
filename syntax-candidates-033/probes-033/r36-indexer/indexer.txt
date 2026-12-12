@@ -1,0 +1,5 @@
+module Indexers
+  class Numbers
+    indexer (int:index) → int
+      get
+        return index + 1

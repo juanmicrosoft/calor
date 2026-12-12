@@ -1,0 +1,5 @@
+module Indexers
+  class Numbers
+    property int:this[int:index]
+      get
+        return index + 1

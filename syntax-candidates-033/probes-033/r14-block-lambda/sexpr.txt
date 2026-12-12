@@ -1,0 +1,8 @@
+module BlockLambda
+  func Apply (int:x) → int
+    !
+    let Func<int,int>:f = (lambda (int:n)
+      let int:y = (+ n 1)
+      return y
+    )
+    return (f x)

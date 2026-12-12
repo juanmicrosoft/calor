@@ -1,0 +1,7 @@
+module Preprocessor
+  func Mode () → string
+    !
+    pp if DEBUG
+      return "debug"
+    pp else
+      return "release"

@@ -1,0 +1,7 @@
+module TernaryVsAssign
+  func Label (int:n) → string
+    !
+    var string:label = "other"
+    if n > 0
+      set label "positive"
+    return label + "!"

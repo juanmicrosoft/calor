@@ -1,0 +1,5 @@
+module Pets
+  record Cat (string:Name)
+  record Dog (string:Name)
+  record Bird (string:Name)
+  union Pet (Cat, Dog, Bird)

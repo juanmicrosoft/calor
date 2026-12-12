@@ -1,0 +1,6 @@
+module Hoist
+  func Trimmed (string:text) → string
+    !
+    let _chain0 = text.Trim()
+    let _chain1 = _chain0.ToUpperInvariant()
+    return _chain1.Substring(1)

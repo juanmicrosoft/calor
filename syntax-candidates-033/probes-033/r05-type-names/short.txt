@@ -1,0 +1,4 @@
+module TypeNames
+  func Mix (i32:x, f64:y, i64:z, u8:b, str:s) → f64
+    !
+    return y + x + z + b + s.Length

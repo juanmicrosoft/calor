@@ -1,0 +1,5 @@
+module Shapes
+  record Shape closed
+  record Circle (double:R) : Shape
+  record Square (double:S) : Shape
+  record Tri (double:B, double:H) : Shape

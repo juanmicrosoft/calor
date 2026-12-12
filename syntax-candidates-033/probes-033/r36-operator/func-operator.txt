@@ -1,0 +1,11 @@
+module Operators
+  class Money
+    field int:_cents private
+    ctor (int:cents)
+      set this._cents cents
+    property int:Cents
+      get
+        return this._cents
+    func operator + (Money:a, Money:b) → Money
+      ! alloc,mut
+      return new Money(a.Cents + b.Cents)

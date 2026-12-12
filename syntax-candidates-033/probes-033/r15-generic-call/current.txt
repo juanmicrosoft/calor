@@ -1,0 +1,9 @@
+module GenericCall
+  func Wrap<T> (T:x) → List<T>
+    ! alloc,mut
+    let List<T>:items = new List<T>()
+    items.Add(x)
+    return items
+  func Use (int:x) → List<int>
+    ! alloc,mut
+    return Wrap<int>(x)

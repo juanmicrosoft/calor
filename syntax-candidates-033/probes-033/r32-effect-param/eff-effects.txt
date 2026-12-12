@@ -1,0 +1,5 @@
+module HigherOrder
+  func Twice<eff e> (Func<int,int>:callback effects e, int:value) → int
+    effects e
+    let int:first = callback(value)
+    return callback(first)

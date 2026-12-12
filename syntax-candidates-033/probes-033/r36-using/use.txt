@@ -1,0 +1,7 @@
+module Imports
+  use System.Text
+  func Build () → string
+    ! alloc,mut
+    let StringBuilder:b = new StringBuilder()
+    b.Append("x")
+    return b.ToString()

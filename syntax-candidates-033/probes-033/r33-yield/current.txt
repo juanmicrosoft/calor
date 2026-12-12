@@ -1,0 +1,8 @@
+module Yields
+  class Gen
+    func Evens (int:max) → IEnumerable<int>
+      !
+      for i from 0 to max step 2
+        if i > 100
+          yield break
+        yield i

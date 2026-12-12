@@ -1,0 +1,4 @@
+module Nullables
+  func Pick (?string:x) → ?string
+    !
+    return x

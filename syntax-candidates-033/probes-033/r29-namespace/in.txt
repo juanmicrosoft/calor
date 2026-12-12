@@ -1,0 +1,4 @@
+module Billing in Contoso.Billing
+  func Rate () → int
+    !
+    return 3

@@ -1,0 +1,4 @@
+module Keywords
+  function Twice (int:x) → int
+    !
+    return x * 2

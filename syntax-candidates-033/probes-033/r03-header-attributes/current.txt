@@ -1,0 +1,5 @@
+module Headers
+  class Shape
+    func Area virtual (int:w, int:h) → int
+      !
+      return w * h

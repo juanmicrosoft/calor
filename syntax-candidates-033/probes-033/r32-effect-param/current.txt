@@ -1,0 +1,5 @@
+module HigherOrder
+  func Twice<! e> (Func<int,int>:callback ! e, int:value) → int
+    ! e
+    let int:first = callback(value)
+    return callback(first)

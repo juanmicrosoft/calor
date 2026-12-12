@@ -1,0 +1,7 @@
+module ForeachPair
+  func Total (Dictionary<string,int>:d) → int
+    !
+    var int:total = 0
+    each k, v in d
+      set total total + v + k.Length
+    return total

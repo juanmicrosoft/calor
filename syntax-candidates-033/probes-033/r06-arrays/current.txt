@@ -1,0 +1,4 @@
+module Arrays
+  func First (int[]:a, int[,]:b, int[][]:c) → int[]
+    !
+    return a

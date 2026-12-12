@@ -1,0 +1,5 @@
+module ForallTwo
+  func Symmetric (int[,]:m, int:n) → bool
+    !
+    => !result || forall int:i, int:j where 0 <= i && i < n && 0 <= j && j < n : m[i, j] == m[j, i]
+    return false

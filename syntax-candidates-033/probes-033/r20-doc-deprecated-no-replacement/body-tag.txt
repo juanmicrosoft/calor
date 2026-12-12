@@ -1,0 +1,5 @@
+module Docs
+  func Old () → void
+    !
+    §DP{1.4.0}
+    return

@@ -1,0 +1,7 @@
+module EscapedName
+  func @new (int:x) → int
+    !
+    return x + 1
+  func Use (int:x, int:y) → int
+    !
+    return @new(x) + y

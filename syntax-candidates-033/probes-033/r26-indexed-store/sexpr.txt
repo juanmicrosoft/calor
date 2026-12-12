@@ -1,0 +1,5 @@
+module IndexedStore
+  func Store (Dictionary<string,int>:d, int[]:xs, string:key, int:i) → void
+    ! mut
+    set (index d key) i
+    set (index xs i) 7
