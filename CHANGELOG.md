@@ -21,9 +21,11 @@ All notable changes to this project will be documented in this file.
     complete list.
   - Incremental builds rebuild once: the build-state format moves from 4.0 to 4.1, because
     effect summaries now record parameter and argument types.
-  - Measured impact: the corpus report for MediatR, Serilog and FluentValidation is unchanged
-    (same file counts, build status and unknown-effect shares; the effects-default build errors
-    differ only by one minted declaration ID).
+  - Measured impact: compiling each of the 151 repository directories that hold two or more
+    tracked `.calr` files (1,125 files) as one project gives the same errors before and after.
+    The corpus report for MediatR, Serilog and FluentValidation is unchanged (same file counts,
+    build status and unknown-effect shares; the effects-default build errors differ only by one
+    minted declaration ID).
 
 - **Members of `System.Reflection`, `System.Threading` and `System.Threading.Tasks` are no
   longer pure by default (#1731).** These three namespaces had a *namespace default* (the
