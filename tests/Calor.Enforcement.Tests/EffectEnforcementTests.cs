@@ -979,6 +979,37 @@ module Test Test block
         AssertResolvedCleanly(result);
     }
 
+    // #1841: the dependency-injection family. A ServiceDescriptor constructed and read under
+    // its exact row compiles with no unknown call; a pure function that constructs one is
+    // rejected for 'throw' (argument validation), not for 'unknown'. The factory overload
+    // stores the delegate without invoking it.
+    private static CompilationResult CompileServiceDescriptor(string declaredEffects, string construction) =>
+        TestHarness.CompileWithEffects($$"""
+            module Test Test block
+              using Microsoft.Extensions.DependencyInjection
+
+              func Describe public (System.Type:service, System.Type:implementation) → bool
+                ! {{declaredEffects}}
+                let descriptor = {{construction}}
+                let implementationType = descriptor.ImplementationType
+                return descriptor.IsKeyedService
+            """, enforceEffects: true, policy: Calor.Compiler.Effects.UnknownCallPolicy.Strict,
+            references: TestHarness.FrameworkReferences);
+
+    [Theory]
+    [InlineData("new ServiceDescriptor(service, implementation, ServiceLifetime.Transient)")]
+    [InlineData("new ServiceDescriptor(service, (object)implementation)")]
+    [InlineData("new ServiceDescriptor(service, (System.IServiceProvider:provider) => (object)provider, ServiceLifetime.Singleton)")]
+    public void TierB_E2E_ServiceDescriptor_ResolvesToItsExactRow(string construction)
+    {
+        AssertResolvedCleanly(CompileServiceDescriptor("throw, alloc", construction));
+
+        var pure = CompileServiceDescriptor("alloc", construction);
+        Assert.DoesNotContain(pure.Diagnostics, d => d.Code == DiagnosticCode.UnknownExternalCall);
+        Assert.Contains(pure.Diagnostics.Errors, d => d.Code == DiagnosticCode.ForbiddenEffect
+            && d.Message.Contains("'throw'", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TierB_E2E_MultipleFrameworkCalls_WithoutReferences_StayUnknown()
     {

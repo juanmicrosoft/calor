@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 11,
+  "note": "#1841: 8 TierB_ServiceDescriptor_HasExactRows rows and 3 TierB_E2E_ServiceDescriptor_ResolvesToItsExactRow cases (dependency-injection family)"
+}
