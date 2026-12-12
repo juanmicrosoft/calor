@@ -90,6 +90,7 @@ for this commit is `../eval-030-stage1-c6-null/`.
 | `rollup.json` | Per-arm run count, success rate, mean escaped defects, censored fraction | epoch rollup, unchanged |
 | `pins.json` | Epoch pins with checkout roots replaced | epoch, sanitized |
 | `token-budget.md` | `TokenBudgetTests` counts at the evaluation commit | console log, transcribed |
+| `unknown-effects.md`, `unknown-effects.json` | Unknown-effect share of each Calor arm's final sources (#1802) | `eval-report.py --unknown-effects-root` on the private epoch, added after publication |
 
 `bench/phase0-agent-native/tests/test_stage1_c6_archive.py` checks the file set, the replay,
 the cost cross-check and the absence of local paths.
