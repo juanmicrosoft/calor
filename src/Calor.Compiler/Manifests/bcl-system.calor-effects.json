@@ -723,6 +723,26 @@
     {
       "type": "System.ObjectDisposedException",
       "defaultEffects": []
+    },
+    {
+      "type": "System.TimeoutException",
+      "constructors": { "(String)": [] }
+    },
+    {
+      "type": "System.Attribute",
+      "constructors": { "()": [] }
+    },
+    {
+      "type": "System.Index",
+      "methods": { "op_Implicit": ["throw"] }
+    },
+    {
+      "type": "System.TimeProvider",
+      "getters": { "System": [] }
+    },
+    {
+      "type": "System.ReadOnlySpan`1",
+      "getters": { "Item": ["throw"] }
     }
   ],
   "namespaceDefaults": {

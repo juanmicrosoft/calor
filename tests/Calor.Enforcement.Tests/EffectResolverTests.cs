@@ -1513,6 +1513,31 @@ public class EffectResolverTests
         Assert.Contains(resolution.Effects.Effects, e => e.Value == "database_readwrite");
     }
 
+    // #1841, System family: members the corpus reaches whose bodies run no user code.
+    // TimeoutException(string) and Attribute() store fields; TimeProvider.System returns a
+    // singleton; Index's implicit conversion and ReadOnlySpan's indexer throw on a bad value.
+    [Theory]
+    [InlineData("System.TimeoutException", ".ctor", EffectMemberKind.Constructor, new[] { "String" }, null)]
+    [InlineData("System.Attribute", ".ctor", EffectMemberKind.Constructor, new string[0], null)]
+    [InlineData("System.TimeProvider", "System", EffectMemberKind.Getter, null, null)]
+    [InlineData("System.Index", "op_Implicit", EffectMemberKind.Method, null, "throw")]
+    [InlineData("System.ReadOnlySpan`1", "Item", EffectMemberKind.Getter, null, "throw")]
+    public void System_CorpusMembers_HaveExactRows(string type, string member, EffectMemberKind kind,
+        string[]? parameters, string? effect)
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(type, member, parameters, kind));
+
+        Assert.NotEqual(EffectResolutionStatus.Unknown, resolution.Status);
+        Assert.False(resolution.Effects.IsUnknown);
+        if (effect is null)
+            Assert.True(resolution.Effects.IsEmpty, resolution.Effects.ToString());
+        else
+            Assert.Equal(effect, Assert.Single(resolution.Effects.ToDisplayString().Split(", ")));
+    }
+
     // #1841: ServiceDescriptor only validates its arguments (ArgumentNullException) and stores
     // them; a factory is stored, not invoked. ImplementationType throws on a keyed descriptor.
     [Theory]
