@@ -1,0 +1,42 @@
+{
+  "id": "N1-006-legacy-message-keys",
+  "category": "N1",
+  "spec": "spec.md",
+  "tests": {
+    "path": "tests",
+    "runner": "dotnet-test",
+    "heldOut": true
+  },
+  "arms": {
+    "csharp": {
+      "fixture": "csharp",
+      "toolkit": "full"
+    },
+    "calor": {
+      "fixture": "calor",
+      "activeSyntaxSource": "pair",
+      "config": {
+        "enforceEffects": true,
+        "permissiveEffects": false,
+        "contractMode": "debug",
+        "z3Required": true
+      }
+    }
+  },
+  "parity": {
+    "csharpDeclCount": 19,
+    "calorDeclCount": 19,
+    "csharpComplexity": 161,
+    "calorComplexity": 161,
+    "startingFixture": {
+      "csharpDeclCount": 17,
+      "calorDeclCount": 17,
+      "csharpComplexity": 145,
+      "calorComplexity": 145
+    },
+    "notes": "Converted-module pair (#1789). Project: FluentValidation, submodule bench/corpus/FluentValidation at 71b3c60cb5a16e02cb7957e478ec3fb6b983a73c (tag 12.1.1). Slice: src/FluentValidation/Resources/Languages/{English,French,German,Spanish,Italian}Language.cs, which build alone (no reference to the rest of the library). csharp/ is those five files byte for byte at the pin. calor/ is what default project-mode migrate wrote for them at Calor commit e699f73973a57d6bc73b648b3895f6b0420765a6, unedited: in a copy of the submodule without global.json, `dotnet restore src/FluentValidation/FluentValidation.csproj -p:NuGetAudit=false`, then `dotnet <repo>/src/Calor.Compiler/bin/Release/net10.0/calor.dll migrate src/FluentValidation/FluentValidation.csproj --report report.json` (no --framework: the library declares net8.0 only). All five files are native in that report (empty losses list); none is preserved C#. No hand edit. Counts: declarations = classes + functions + const fields; complexity = 1 per function + 1 per non-default switch/match arm + 1 per branch or loop. The reference adds one helper type (LegacyMessageKeys) with one function and a 15-arm switch/match, and routes each GetTranslation through it; both arms are structurally identical. The language classes are internal, so both shims bind by reflection on the built Src assembly (identical shim text)."
+  },
+  "wedgeWhitelistCheck": "n/a (neutral category). No contracts. Calor arm: GetTranslation and the helper keep the pure row (!) the migrator wrote.",
+  "iterationBudget": 10,
+  "timeoutSeconds": 600
+}

@@ -600,7 +600,19 @@ def resolve_active_syntax(pair_dir, key, arm, syntax, repo_root=None):
         raise ValueError("--syntax requires the arm's own starter, not a control or fixture override")
     if arm == "calor" and entry.get("config") != STRICT_CONFIG:
         raise ValueError("--syntax requires the strict calor arm config")
+    # A pair authored natively in 0.30 syntax has no retired-syntax original, so
+    # no mirror entry (#1789): `arms.calor.activeSyntaxSource: "pair"` reads its
+    # Calor starter and reference from the pair directory itself.
+    calor_entry = pair.get("arms", {}).get("calor")
+    source = calor_entry.get("activeSyntaxSource") if isinstance(calor_entry, dict) else None
+    if source not in (None, "pair"):
+        raise ValueError("arms.calor.activeSyntaxSource accepts only \"pair\" (got %r)" % (source,))
     mirror = root / ACTIVE_SYNTAX_MIRROR / name
+    if source == "pair":
+        if mirror.exists():
+            raise ValueError("pair %s declares activeSyntaxSource \"pair\" but has a %s mirror entry"
+                             % (name, ACTIVE_SYNTAX_MIRROR.as_posix()))
+        mirror = pair_path
     mirror_starter, mirror_reference = mirror / "calor", mirror / "reference" / "calor"
     if not mirror_starter.is_dir() or not mirror_reference.is_dir():
         raise ValueError("no %s mirror for pair %s under %s"

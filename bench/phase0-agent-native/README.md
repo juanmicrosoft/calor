@@ -594,6 +594,14 @@ changes.
 | Calor test/smoke shims | `pairs/<P>/{tests,smoke}/shims/*.calor.cs` | `active-syntax/pairs/<P>/…` if present, else the pair's |
 | `pair.json`, tests, smoke, probe tests, C# starter/reference | pair | pair (unchanged) |
 
+Pairs authored in 0.30 syntax have no retired-syntax original and no mirror
+entry: `N1-006-legacy-message-keys` and `N1-007-message-overrides` (#1789, two
+modify-a-converted-module pairs on FluentValidation). Their `arms.calor` entry
+sets `"activeSyntaxSource": "pair"`, so `--syntax 0.30` reads the Calor starter
+and reference from the pair directory itself; a pair that also has a mirror
+entry, or any other value, is refused. Their determinism log is
+`epochs/authoring-validation-converted-null/determinism-log.txt`.
+
 Only `W5A-003-config-echo` needs a 0.30 spec: its line 14 quotes the effect row
 `§E{fs:r}`, which the copy spells `! fs:r`. Both arms get that same copy. No
 shim override exists: the 25 mirrored pairs keep their module namespaces, so the

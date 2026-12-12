@@ -1,0 +1,54 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class PolishLanguage internal
+    field string?:Culture const = "pl"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      return match key
+        case "EmailValidator" → "Pole '{PropertyName}' nie zawiera poprawnego adresu email."
+        case "GreaterThanOrEqualValidator" → "Wartość pola '{PropertyName}' musi być równa lub większa niż '{ComparisonValue}'."
+        case "GreaterThanValidator" → "Wartość pola '{PropertyName}' musi być większa niż '{ComparisonValue}'."
+        case "LengthValidator" → "Długość pola '{PropertyName}' musi zawierać się pomiędzy {MinLength} i {MaxLength} znaki(ów). Wprowadzono {TotalLength} znaki(ów)."
+        case "MinimumLengthValidator" → "Długość pola '{PropertyName}' musi być większa lub równa {MinLength} znaki(ów). Wprowadzono {TotalLength} znaki(ów)."
+        case "MaximumLengthValidator" → "Długość pola '{PropertyName}' musi być mniejsza lub równa {MaxLength} znaki(ów). Wprowadzono {TotalLength} znaki(ów)."
+        case "LessThanOrEqualValidator" → "Wartość pola '{PropertyName}' musi być równa lub mniejsza niż '{ComparisonValue}'."
+        case "LessThanValidator" → "Wartość pola '{PropertyName}' musi być mniejsza niż '{ComparisonValue}'."
+        case "NotEmptyValidator" → "Pole '{PropertyName}' nie może być puste."
+        case "NotEqualValidator" → "Pole '{PropertyName}' nie może być równe '{ComparisonValue}'."
+        case "NotNullValidator" → "Pole '{PropertyName}' nie może być puste."
+        case "PredicateValidator" → "Określony warunek nie został spełniony dla pola '{PropertyName}'."
+        case "AsyncPredicateValidator" → "Określony warunek nie został spełniony dla pola '{PropertyName}'."
+        case "RegularExpressionValidator" → "'{PropertyName}' wprowadzono w niepoprawnym formacie."
+        case "EqualValidator" → "Wartość pola '{PropertyName}' musi być równa '{ComparisonValue}'."
+        case "ExactLengthValidator" → "Pole '{PropertyName}' musi posiadać długość {MaxLength} znaki(ów). Wprowadzono {TotalLength} znaki(ów)."
+        case "InclusiveBetweenValidator" → "Wartość pola '{PropertyName}' musi zawierać się pomiędzy {From} i {To}. Wprowadzono {PropertyValue}."
+        case "ExclusiveBetweenValidator" → "Wartość pola '{PropertyName}' musi zawierać się pomiędzy {From} i {To} (wyłącznie). Wprowadzono {PropertyValue}."
+        case "CreditCardValidator" → "Pole '{PropertyName}' nie zawiera poprawnego numeru karty kredytowej."
+        case "ScalePrecisionValidator" → "Wartość pola '{PropertyName}' nie może mieć więcej niż {ExpectedPrecision} cyfr z dopuszczalną dokładnością {ExpectedScale} cyfr po przecinku. Znaleziono {Digits} cyfr i {ActualScale} cyfr po przecinku."
+        case "EmptyValidator" → "Pole '{PropertyName}' musi być puste."
+        case "NullValidator" → "Pole '{PropertyName}' musi być puste."
+        case "EnumValidator" → "Pole '{PropertyName}' ma zakres wartości, który nie obejmuje {PropertyValue}."
+        case "Length_Simple" → "Długość pola '{PropertyName}' musi zawierać się pomiędzy {MinLength} i {MaxLength} znaki(ów)."
+        case "MinimumLength_Simple" → "Długość pola '{PropertyName}' musi być większa lub równa {MinLength} znaki(ów)."
+        case "MaximumLength_Simple" → "Długość pola '{PropertyName}' musi być mniejsza lub równa {MaxLength} znaki(ów)."
+        case "ExactLength_Simple" → "Pole '{PropertyName}' musi posiadać długość {MaxLength} znaki(ów)."
+        case "InclusiveBetween_Simple" → "Wartość pola '{PropertyName}' musi zawierać się pomiędzy {From} i {To}."
+        case _ → null
+
+    func Translate static (string:overridesPath, string:key) → string?
+      ! fs:r, alloc
+      return MessageOverrides.Find(overridesPath, Culture, key) ?? GetTranslation(key)
+
+    func SetOverride static (string:overridesPath, string:key, string:message) → void
+      ! fs:w, alloc
+      MessageOverrides.Set(overridesPath, Culture, key, message)
+
+    func RemoveOverride static (string:overridesPath, string:key) → void
+      ! fs:rw, mut, alloc
+      MessageOverrides.Remove(overridesPath, Culture, key)
+
+    func CountOverrides static (string:overridesPath) → int
+      ! fs:r, mut, alloc
+      return MessageOverrides.Count(overridesPath, Culture)

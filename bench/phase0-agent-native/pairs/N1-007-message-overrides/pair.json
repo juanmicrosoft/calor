@@ -1,0 +1,42 @@
+{
+  "id": "N1-007-message-overrides",
+  "category": "N1",
+  "spec": "spec.md",
+  "tests": {
+    "path": "tests",
+    "runner": "dotnet-test",
+    "heldOut": true
+  },
+  "arms": {
+    "csharp": {
+      "fixture": "csharp",
+      "toolkit": "full"
+    },
+    "calor": {
+      "fixture": "calor",
+      "activeSyntaxSource": "pair",
+      "config": {
+        "enforceEffects": true,
+        "permissiveEffects": false,
+        "contractMode": "debug",
+        "z3Required": true
+      }
+    }
+  },
+  "parity": {
+    "csharpDeclCount": 43,
+    "calorDeclCount": 43,
+    "csharpComplexity": 190,
+    "calorComplexity": 190,
+    "startingFixture": {
+      "csharpDeclCount": 15,
+      "calorDeclCount": 15,
+      "csharpComplexity": 145,
+      "calorComplexity": 145
+    },
+    "notes": "Converted-module pair (#1789). Project: FluentValidation, submodule bench/corpus/FluentValidation at 71b3c60cb5a16e02cb7957e478ec3fb6b983a73c (tag 12.1.1). Slice: src/FluentValidation/Resources/Languages/{Dutch,Portuguese,Polish,Swedish,Danish}Language.cs, which build alone. csharp/ is those five files byte for byte at the pin. calor/ is what default project-mode migrate wrote for them at Calor commit e699f73973a57d6bc73b648b3895f6b0420765a6, unedited (same command as N1-006: in a copy of the submodule without global.json, `dotnet restore src/FluentValidation/FluentValidation.csproj -p:NuGetAudit=false`, then `dotnet <repo>/src/Calor.Compiler/bin/Release/net10.0/calor.dll migrate src/FluentValidation/FluentValidation.csproj --report report.json`). All five files are native in that report (empty losses list); none is preserved C#. No hand edit. Counts: declarations = classes + functions + const fields; complexity = 1 per function + 1 per non-default switch/match arm + 1 per branch, loop, ?? or ?: . The reference adds one helper type (MessageOverrides: four file operations, three line-splitting helpers) and four delegating functions per language. The migrator typed each Culture constant string? (the library leaves Nullable unset), so the Calor helper takes culture as string?; the C# helper takes string. The language classes are internal, so both shims bind by reflection on the built Src assembly (identical shim text). Opportunities: the five resource sites (IDisposable locals) are in the new MessageOverrides helper the task requires (file I/O added by the change), not in converted code; the converted language files hold no resource site. This is a recorded choice to reach the registered minimum of 5 per class across N1-006 and N1-007."
+  },
+  "wedgeWhitelistCheck": "n/a (neutral category). No contracts. Calor arm: the new public functions declare fs:r / fs:w / fs:rw with alloc (and mut where a list is built); GetTranslation keeps the pure row (!) the migrator wrote.",
+  "iterationBudget": 10,
+  "timeoutSeconds": 600
+}

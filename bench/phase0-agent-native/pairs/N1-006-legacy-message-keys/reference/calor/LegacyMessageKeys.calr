@@ -1,0 +1,21 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  class LegacyMessageKeys internal
+    func Resolve static (string?:key) → string?
+      !
+      return match key
+        case "email_error" → "EmailValidator"
+        case "greaterthanorequal_error" → "GreaterThanOrEqualValidator"
+        case "greaterthan_error" → "GreaterThanValidator"
+        case "length_error" → "LengthValidator"
+        case "lessthanorequal_error" → "LessThanOrEqualValidator"
+        case "lessthan_error" → "LessThanValidator"
+        case "notempty_error" → "NotEmptyValidator"
+        case "notequal_error" → "NotEqualValidator"
+        case "notnull_error" → "NotNullValidator"
+        case "predicate_error" → "PredicateValidator"
+        case "regex_error" → "RegularExpressionValidator"
+        case "equal_error" → "EqualValidator"
+        case "exact_length_error" → "ExactLengthValidator"
+        case "inclusivebetween_error" → "InclusiveBetweenValidator"
+        case "exclusivebetween_error" → "ExclusiveBetweenValidator"
+        case _ → key
