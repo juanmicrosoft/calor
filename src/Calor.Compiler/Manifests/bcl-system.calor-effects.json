@@ -553,6 +553,7 @@
         "Range": [],
         "Repeat": [],
         "Empty": [],
+        "Empty()": [],
         "ElementAt": [],
         "ElementAtOrDefault": [],
         "Chunk": [],

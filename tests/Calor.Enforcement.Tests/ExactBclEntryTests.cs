@@ -77,6 +77,16 @@ public class ExactBclEntryTests
         { "System.Double", "Parse", ["System.String"], EffectMemberKind.Method, false },
         { "System.Boolean", "Parse", ["System.String"], EffectMemberKind.Method, false },
         { "System.Boolean", "TryParse", ["System.String"], EffectMemberKind.Method, false },
+        // Enumerable.Empty takes no argument, runs no callback and has no throw path.
+        { "System.Linq.Enumerable", "Empty", [], EffectMemberKind.Method, true },
+        // The other operators run the source's enumerator, a comparer or an element override, or
+        // throw on a null source (the exception message reads the UI culture). AsEnumerable runs
+        // nothing, but an exact entry cannot spell its generic parameter type, so it stays assumed.
+        { "System.Linq.Enumerable", "Where", ["System.Collections.Generic.IEnumerable`1", "System.Func`2"], EffectMemberKind.Method, false },
+        { "System.Linq.Enumerable", "Select", ["System.Collections.Generic.IEnumerable`1", "System.Func`2"], EffectMemberKind.Method, false },
+        { "System.Linq.Enumerable", "Distinct", ["System.Collections.Generic.IEnumerable`1"], EffectMemberKind.Method, false },
+        { "System.Linq.Enumerable", "AsEnumerable", ["System.Collections.Generic.IEnumerable`1"], EffectMemberKind.Method, false },
+        { "System.Linq.Enumerable", "Range", ["System.Int32", "System.Int32"], EffectMemberKind.Method, false },
     };
 
     [Theory]
