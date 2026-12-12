@@ -25,7 +25,7 @@ discriminator, not today's producer version, when interpreting an archive.
 | `arm` | string | full arm label incl. variants (e.g. `calor`, `calor+exemplar`, `calor+mcp-file`) |
 | `run` | int | run ordinal within the epoch |
 | `iteration` | int \| null | 1-based ordinal **among edited invocations**; null when `edited` is false (unedited rebuilds are observations, not iterations, per gates §2) |
-| `cmd` | string | `build` \| `test` \| `run` |
+| `cmd` | string | `build` \| `test` \| `run` \| `check` (a `calor check` in an initialized workspace, journalled by the `calor` wrapper, #1651) |
 | `exit` | int | agent-visible exit code of the invocation |
 | `edited` | bool | src-tree hash changed since previous invocation |
 | `feedback_latency_ms` | int | wall time from invocation start to agent-visible completion (the loop's edit→feedback latency; M-L1's agent-run analogue) |

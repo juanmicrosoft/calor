@@ -863,6 +863,81 @@ bash bench/phase0-agent-native/check-probe-pair.sh --syntax 0.30 --arm csharp-al
   --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions bench/phase0-agent-native/pairs/W5*
 ```
 
+### Agent drivers (`--agent`, #1651)
+
+A *driver* starts one agent CLI non-interactively and reads what it did.
+`run-pair.sh`, `run-epoch.sh` and `run-arms-epoch.py` take `--agent <name>`,
+default `claude`. The Claude Code invocation is the one every earlier run used
+(a stub test asserts its argument list); the other drivers share everything but
+the invocation and the transcript normalisation. `agent-drivers.py` holds the
+contract; `agent-drivers.py describe <agent>` prints it.
+
+| Contract item | claude | codex | gemini | copilot |
+|---|---|---|---|---|
+| Command and non-interactive flags | `claude --print --verbose --output-format stream-json --forward-subagent-text --dangerously-skip-permissions` | `codex exec --json --ephemeral --ignore-user-config --skip-git-repo-check --sandbox workspace-write --color never -- <prompt>` | `gemini --output-format stream-json --approval-mode yolo --prompt <prompt>` | `copilot --output-format json --allow-all-tools --no-ask-user --disable-builtin-mcps --no-auto-update --disable-client-telemetry -p <prompt>` |
+| Model pin (variable → `--model`/`-m`; `pins.json` `modelPin`) | `CLAUDE_MODEL` | `CODEX_MODEL` | `GEMINI_MODEL` | `COPILOT_MODEL` |
+| CLI version → `pins.json` `agentVersion` | `claude --version` | `codex --version` | `gemini --version` | `copilot --version` |
+| `calor init --ai` (initialized Calor arm) | `claude` | `codex` | `gemini` | `github` |
+| MCP registration for one run | `--mcp-config` + `--strict-mcp-config` | `-c mcp_servers.calor.command/args` (no project trust needed) | the init's `.gemini/settings.json`, folder trusted in the disposable home | `--additional-mcp-config @file` from init's `.vscode/mcp.json`, `--allow-all-mcp-server-instructions` |
+| User-level MCP servers and instructions kept out | `--strict-mcp-config`; disposable HOME when isolated | disposable `CODEX_HOME` holding only `auth.json` | disposable HOME holding only the OAuth credentials, auth type and folder trust | disposable `COPILOT_HOME`; built-in MCP servers off |
+| Harness write blocks (`.g.cs`, smoke suite) | `PreToolUse` hook | post-run check of the declared-done tree; a hit invalidates the run | same | same |
+| Transcript | `transcript.jsonl` is the stream-json; `agent.json` its result event | raw output archived (sanitised) as `agent-raw.jsonl`, normalised into `transcript.jsonl` and `agent.json` | same | same, tokens from `--usage-output-file` |
+| Cost | `total_cost_usd` | not reported | not reported | not in money (`totalNanoAiu` AI credits in `client-usage.json`) |
+| Spend control | `--max-budget-usd` (registered PP-W runs); the epoch driver's spend stop | wall-clock timeout plus the epoch driver's `--run-count-limit` | same | `--max-ai-credits` per session (`budget`), timeout, `--run-count-limit` |
+| Billing route (fail closed, no API fallback) | `--oauth-token-file`, `arm-isolation.py admit` and `billing-check` | no `OPENAI_API_KEY`/`CODEX_API_KEY`; `codex login status` says ChatGPT | no Gemini/Google API key variables; `oauth-personal` login | no provider API key; additional paid usage off is maintainer-attested |
+| Isolation (#1762) must allow | the resolved client; the token file on a descriptor | not yet admitted: a live non-claude run needs `--no-isolation` (exit 3 otherwise); declared paths in `describe` | same | same |
+
+The normaliser writes a Claude-compatible `transcript.jsonl`: one assistant
+message per model turn, each shell command as a `Bash` tool use with its result,
+and a final `result` event that is also `agent.json` (`num_turns`, `usage`,
+`modelUsage`, `total_cost_usd` or null, `toolCalls`, `primerRead`). So
+`harness-capture.py turns` and `builds`, `token-usage.py` and the report scripts
+read every agent alike. A *turn* is a top-level model response; for Codex each
+completed item the model produced counts as one, so turn counts across agents
+are comparable only with that caveat. Sanitising replaces session ids, UUIDs and
+local paths before anything is committed.
+
+**Primer reads and `calor check`.** In an initialized workspace the `calor` on
+`PATH` and the registered MCP command are `calor-wrapper.py` (isolated or not).
+It journals every JSON-RPC request the client sends to the server and every
+`calor primer` to `calor-journal.jsonl`, so a `resources/read` of
+`calor://primer` or a `calor_help` call is a server-side primer-read event for
+any agent (`result.json` `primerRead`). A `calor check` is observed as one
+iteration with journal `cmd: "check"` through the same observation as
+`dotnet build` (edit detection, silent held-out run, diagnostics); builds the
+check starts itself are not counted again. `check` is in the `cmd` enum of
+`loop-telemetry.schema.json` and `validate-telemetry.sh`. #1767, which would have
+added both, was closed as not planned.
+
+**Epochs.** `run-arms-epoch.py --agent codex|gemini|copilot` records `agent`,
+`agentVersion` and `modelPin` in `pins.json`. These CLIs report no cost, so a
+live epoch requires `--run-count-limit N` and stops with `stopped-run-count`
+once N attempts (voided ones included) have started; it checks the driver's
+subscription admission before the canary, and `run-pair.sh` checks it again
+before each run.
+
+| Driver | Written against | Not verified against a live run |
+|---|---|---|
+| claude | Claude Code 2.1.326 | (the #1605 path) |
+| codex | Codex CLI 0.172.0 | the `exec --json` events in a harness run (sample hand-built from the documented format); init's project hooks are not loaded because the project is not trusted, so write blocks are checked after the run; quota event text |
+| gemini | Gemini CLI 0.73.0 folder-trust behaviour (#1650 track); the CLI was not installed here | every flag and the stream-json format (hand-built sample); token and quota reporting |
+| copilot | GitHub Copilot CLI 1.0.124 | the `--output-format json` events (hand-built sample following the session event names); that prompt mode loads `.github/copilot-instructions.md` |
+
+The Copilot client is the headless CLI. It reads MCP servers from `.mcp.json`,
+`.github/mcp.json` or `--additional-mcp-config`, not the `.vscode/mcp.json` that
+`calor init --ai github` writes, so the driver passes that file's server with
+`--additional-mcp-config`. Because the CLI can load both the instruction file and
+the server headlessly, the driver is a real driver, not a "not measurable
+headlessly" stub.
+
+Zero-cost pass per driver: `epochs/agent-driver-<agent>-null/` (`run-epoch.sh
+--agent <agent> --null-agent`, the #1605 pairs, Calor arm with
+`--initialized-workspace --syntax 0.30`, C# arm ordinary). Tests:
+
+```bash
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_agent_drivers.py -v
+```
+
 ### Multi-arm epoch driver with a spend stop (`run-arms-epoch.py`, #1815)
 
 `run-arms-epoch.py` runs an epoch over any ordered list of arm keys: `calor` and

@@ -13,7 +13,7 @@
     "arm": { "type": "string", "minLength": 1 },
     "run": { "type": "integer", "minimum": 1 },
     "iteration": { "type": ["integer", "null"], "minimum": 1 },
-    "cmd": { "enum": ["build", "test", "run"] },
+    "cmd": { "enum": ["build", "test", "run", "check"] },
     "exit": { "type": "integer" },
     "edited": { "type": "boolean" },
     "feedback_latency_ms": { "type": "integer", "minimum": 0 },

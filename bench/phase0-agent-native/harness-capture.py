@@ -718,7 +718,32 @@ def _initialized_command(command, cwd, env, timeout, input_text=None):
     return stdout, stderr
 
 
-def initialize_workspace(workspace, output, repo_root, compiler, template, timeout, exemplar=None):
+INIT_FILES = {"claude": ("CLAUDE.md", ".claude/settings.json"),
+              "codex": ("AGENTS.md", ".codex/config.toml"),
+              "gemini": ("GEMINI.md", ".gemini/settings.json"),
+              "github": (".github/copilot-instructions.md", ".vscode/mcp.json")}
+INIT_INPUTS = ("CLAUDE.md", ".claude", ".calor", ".mcp.json", "AGENTS.md", ".codex",
+               "GEMINI.md", ".gemini", ".github", ".vscode")
+
+
+def generated_registration(ai, ws, home):
+    """The calor MCP server entry `calor init --ai <ai>` wrote (#1651), and its file."""
+    if ai == "claude":
+        path = Path(home) / ".claude.json"
+        return json.loads(path.read_text(encoding="utf-8"))["projects"][str(ws)]["mcpServers"]["calor"], path
+    if ai == "codex":
+        import tomllib
+        path = ws / ".codex/config.toml"
+        return tomllib.loads(path.read_text(encoding="utf-8"))["mcp_servers"]["calor"], path
+    if ai == "gemini":
+        path = ws / ".gemini/settings.json"
+        return json.loads(path.read_text(encoding="utf-8"))["mcpServers"]["calor"], path
+    path = ws / ".vscode/mcp.json"
+    return json.loads(path.read_text(encoding="utf-8"))["servers"]["calor"], path
+
+
+def initialize_workspace(workspace, output, repo_root, compiler, template, timeout, exemplar=None,
+                         ai="claude"):
     """Run real init in a disposable home, then bind the existing harness SDK pin.
 
     The raw initializer output is archived before the local-build adapter. No
@@ -731,14 +756,16 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
     digest = arm_compiler_digest(root, dll)
     if not (ws / ".git").is_dir():
         raise ValueError("initialized workspace requires its own disposable git root")
-    for relative in ("CLAUDE.md", ".claude", ".calor", ".mcp.json"):
+    if ai not in INIT_FILES:
+        raise ValueError("unsupported init target %r" % ai)
+    for relative in INIT_INPUTS:
         if (ws / relative).exists():
             raise ValueError("refusing to overwrite existing initialized input: " + relative)
     for path in ws.rglob("*"):
         relative = path.relative_to(ws)
         if relative.parts[0] == ".git":
             continue
-        if path.is_symlink() or path.name in (".git", "CLAUDE.md", ".claude", ".mcp.json"):
+        if path.is_symlink() or path.name in (".git",) + INIT_INPUTS:
             raise ValueError("conflicting initialized workspace input: " + str(relative))
     archive = out / "initialized-inputs"
     if archive.exists():
@@ -765,13 +792,13 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
         declared_version = ET.parse(root / "Directory.Build.props").findtext(".//Version")
         if not declared_version or version.strip() != declared_version:
             raise ValueError("selected compiler version does not match the arm repo root")
-        command = ["dotnet", str(dll), "init", "--ai", "claude",
+        command = ["dotnet", str(dll), "init", "--ai", ai,
                    "--project", "src/Src.csproj"]
         stdout, stderr = _initialized_command(command, ws, env, timeout)
         (archive / "init.stdout.txt").write_text(stdout, encoding="utf-8")
         (archive / "init.stderr.txt").write_text(stderr, encoding="utf-8")
-        for relative in ("CLAUDE.md", ".claude/settings.json", ".calor/config.json",
-                         ".gitattributes", ".gitignore", "src/Src.csproj"):
+        for relative in INIT_FILES[ai] + (".calor/config.json", ".gitattributes", ".gitignore",
+                                          "src/Src.csproj"):
             source = ws / relative
             if not source.is_file() or source.is_symlink() or not source.stat().st_size:
                 raise ValueError("init did not generate required input: " + relative)
@@ -789,12 +816,15 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
         shutil.copyfile(template, archive / "arm-template.csproj")
         if exemplar:
             shutil.copyfile(exemplar, archive / "exemplar.txt")
-        registration = Path(home) / ".claude.json"
-        config = json.loads(registration.read_text(encoding="utf-8"))
-        server = config["projects"][str(ws)]["mcpServers"]["calor"]
+        try:
+            server, registration = generated_registration(ai, ws, home)
+        except (OSError, ValueError, KeyError) as exc:
+            raise ValueError("init wrote no calor MCP registration for %s: %s" % (ai, exc))
+        server = {k: v for k, v in server.items() if k in ("command", "args", "env", "type")}
         if server.get("command") != "calor" or server.get("args") != ["mcp", "--stdio"]:
             raise ValueError("unsupported generated MCP registration; refusing to guess invocation")
-        shutil.copyfile(registration, archive / "claude-home.json")
+        if ai == "claude":
+            shutil.copyfile(registration, archive / "claude-home.json")
         requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize",
              "params": {"protocolVersion": "2024-11-05", "capabilities": {},
@@ -838,7 +868,7 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
               for p in sorted(archive.rglob("*")) if p.is_file()}
     commit, _ = _initialized_command(
         ["git", "-C", str(root), "rev-parse", "HEAD"], ws, os.environ, timeout)
-    identity = {"mode": "calor-init", "ai": "claude", "repoRoot": str(root),
+    identity = {"mode": "calor-init", "ai": ai, "repoRoot": str(root),
                 "repoCommit": commit.strip(),
                 "compiler": str(dll), "compilerSha256": digest, "version": version.strip(),
                 "command": command, "inputs": hashes,
@@ -1262,6 +1292,7 @@ def main(argv=None):
         p.add_argument(name)
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--exemplar")
+    p.add_argument("--ai", default="claude", choices=("claude", "codex", "gemini", "github"))
     p = sub.add_parser("canary-admission")
     p.add_argument("pair_json"); p.add_argument("output")
     p = sub.add_parser("select-canary")
@@ -1302,7 +1333,8 @@ def main(argv=None):
                 initialized_arm_admission(args.pair_json, args.key, args.arm, args.output)
             else:
                 initialize_workspace(args.workspace, args.output, args.repo_root,
-                                     args.compiler, args.template, args.timeout, args.exemplar)
+                                     args.compiler, args.template, args.timeout, args.exemplar,
+                                     args.ai)
             return 0
         except (OSError, ValueError, KeyError, ET.ParseError, subprocess.TimeoutExpired) as exc:
             sys.stderr.write("invalid initialized workspace: %s\n" % exc)

@@ -84,7 +84,7 @@ try:
         return [e.message for e in validators[discriminator].iter_errors(record)]
 except ImportError:
     mode = "hand-rolled (python3 stdlib; install 'jsonschema' for full validation)"
-    CMD_ENUM = {"build", "test", "run"}
+    CMD_ENUM = {"build", "test", "run", "check"}
     MECH_ENUM = {"raw", "mcp-file", "mcp-node", "unknown"}
     VERDICT_ENUM = {"applied", "rejected", None}
 

@@ -133,7 +133,7 @@ def serve_observer(script, ready, errors):
                     raise ValueError("invalid observer request")
                 data = json.loads(self.rfile.read(size))
                 if (set(data) != {"cmd", "exit", "latency", "timestamp"}
-                        or data["cmd"] not in ("build", "test", "run")
+                        or data["cmd"] not in ("build", "test", "run", "check")
                         or type(data["exit"]) is not int
                         or type(data["latency"]) is not int or data["latency"] < 0
                         or not isinstance(data["timestamp"], str)
@@ -167,7 +167,7 @@ def serve_observer(script, ready, errors):
         server.serve_forever()
 
 
-def write_shim(shim, dotnet, compiler, port):
+def write_shim(shim, dotnet, compiler, port, calor_wrapper=None):
     shim = Path(shim)
     dotnet = str(Path(dotnet).resolve())
     shim.mkdir(exist_ok=True)
@@ -190,9 +190,18 @@ def write_shim(shim, dotnet, compiler, port):
         "  print('benchmark observation failed',file=sys.stderr); sys.exit(125)\n"
         "sys.exit(rc)\n", encoding="utf-8")
     (shim / "dotnet").chmod(0o755)
-    (shim / "calor").write_text(
-        "#!/bin/sh\nexec %s %s \"$@\"\n" %
-        (shlex.quote(dotnet), shlex.quote(compiler)), encoding="utf-8")
+    if calor_wrapper:
+        # Initialized arms (#1651): journal primer reads and observe `calor check`.
+        source = Path(calor_wrapper).read_text(encoding="utf-8").split("\n", 1)[1]
+        (shim / "calor").write_text("#!" + str(Path(sys.executable).resolve()) + "\n" + source,
+                                    encoding="utf-8")
+        (shim / "calor-wrapper.json").write_text(json.dumps({
+            "dotnet": dotnet, "compiler": compiler, "journal": str(shim / "calor-journal.jsonl"),
+            "observe": {"url": "http://127.0.0.1:%s/observe" % port}}), encoding="utf-8")
+    else:
+        (shim / "calor").write_text(
+            "#!/bin/sh\nexec %s %s \"$@\"\n" %
+            (shlex.quote(dotnet), shlex.quote(compiler)), encoding="utf-8")
     (shim / "calor").chmod(0o755)
 
 
@@ -1520,6 +1529,7 @@ def main():
     p = sub.add_parser("shim")
     for key in ("directory", "dotnet", "compiler", "port"):
         p.add_argument(key)
+    p.add_argument("--calor-wrapper")
     p = sub.add_parser("environment")
     p.add_argument("workspace")
     p.add_argument("shim")
@@ -1568,7 +1578,7 @@ def main():
     elif args.command == "observe":
         serve_observer(args.script, args.ready, args.errors)
     elif args.command == "shim":
-        write_shim(args.directory, args.dotnet, args.compiler, args.port)
+        write_shim(args.directory, args.dotnet, args.compiler, args.port, args.calor_wrapper)
     elif args.command == "environment":
         print(json.dumps(clean_environment(args.workspace, args.shim)))
     elif args.command == "exec":

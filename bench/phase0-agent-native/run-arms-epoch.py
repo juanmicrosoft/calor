@@ -6,6 +6,7 @@
         [--arm-definitions DIR] [--verify <calor arm key> ...]
         [--pair-runs ID=N ...] [--spend-ceiling USD] [--run-cost-limit USD]
         [--confirm-live --oauth-token-file FILE]
+        [--agent claude|codex|gemini|copilot] [--run-count-limit N]
 
 Arm keys are `calor` and `csharp` (the pair.json arms) or keys of arm
 definitions (arm-definitions.py). For every run k, every pair and every arm,
@@ -37,6 +38,16 @@ void/<pair>.<label>.run-<k>.attempt-<n>/ so its cost stays counted.
 A live epoch (no --null-agent) is refused unless --confirm-live,
 --spend-ceiling, --run-cost-limit and --oauth-token-file are all given. It may
 incur charges; it needs a dated authorisation before it is started.
+
+Agents (#1651). --agent selects the agent driver (agent-drivers.py), default
+claude; run-pair.sh gets --agent for any other. A CLI that reports no cost
+(codex, gemini, copilot) cannot be stopped by a spend sum, so a live epoch with
+it requires --run-count-limit N: no attempt starts once N attempts (voided ones
+included) have started, and the collection stops with `stopped-run-count`. The
+same limit may be set for claude or a null epoch. Its billing route is the
+driver's subscription admission (`agent-drivers.py admit`), checked before the
+canary and by run-pair.sh before every run; a refusal stops the collection with
+`stopped-billing`. It takes no OAuth token file.
 
 Billing route. The only live route is the subscription route of A-1.13: the
 OAuth token file is passed to every run-pair.sh run (which admits the client
@@ -75,6 +86,7 @@ REPO_ROOT = SCRIPT_DIR.parents[1]
 RUN_PAIR = os.environ.get("CALOR_P0_RUN_PAIR") or str(SCRIPT_DIR / "run-pair.sh")
 ARM_ISOLATION = SCRIPT_DIR / "arm-isolation.py"
 SUBSCRIPTION_MODEL = "claude-opus-5-5"  # arm-isolation.py STAGE1_MODEL; billing-check enforces it
+AGENT_DRIVERS = SCRIPT_DIR / "agent-drivers.py"
 EPOCHS_DIR = Path(os.environ.get("CALOR_P0_EPOCHS_DIR") or SCRIPT_DIR / "epochs")
 TELEMETRY_SCHEMA = "loop-telemetry/4"
 MAX_INVALID_RETRIES = 2
@@ -129,6 +141,21 @@ def select_pairs(spec):
             raise Refusal("--pairs names %s twice" % hits[0].name)
         chosen.append(hits[0])
     return chosen
+
+
+def describe_agent(name):
+    run = subprocess.run([sys.executable, str(AGENT_DRIVERS), "describe", name], capture_output=True, text=True)
+    if run.returncode:
+        raise Refusal("--agent: %s" % run.stderr.strip())
+    return json.loads(run.stdout)
+
+
+def agent_version(name):
+    run = subprocess.run([sys.executable, str(AGENT_DRIVERS), "version", name], capture_output=True, text=True)
+    try:
+        return json.loads(run.stdout).get("version")
+    except ValueError:
+        return None
 
 
 def pair_runs(specs, pairs, default):
@@ -286,6 +313,8 @@ def parse(argv):
     parser.add_argument("--confirm-live", action="store_true")
     parser.add_argument("--pair-runs", action="append", default=[], metavar="ID=N")
     parser.add_argument("--oauth-token-file")
+    parser.add_argument("--agent", default="claude")
+    parser.add_argument("--run-count-limit", type=int)
     return parser.parse_args(argv)
 
 
@@ -296,7 +325,23 @@ def drive(args):
         raise Refusal("--runs must be at least 1")
     ceiling = money(args.spend_ceiling, "--spend-ceiling") if args.spend_ceiling else None
     run_limit = money(args.run_cost_limit, "--run-cost-limit") if args.run_cost_limit else None
-    if not args.null_agent:
+    agent = describe_agent(args.agent)
+    if args.run_count_limit is not None and args.run_count_limit < 1:
+        raise Refusal("--run-count-limit must be at least 1")
+    if not args.null_agent and args.agent != "claude":
+        if not args.confirm_live:
+            raise Refusal("REFUSING a live epoch: it may incur charges. Pass --confirm-live only "
+                          "under a dated authorisation, or --null-agent.", 3)
+        if args.oauth_token_file:
+            raise Refusal("--oauth-token-file belongs to the claude driver", 2)
+        if args.run_count_limit is None:
+            raise Refusal("%s reports no cost; a live epoch requires --run-count-limit"
+                          % agent["label"], 3)
+        admission = subprocess.run([sys.executable, str(AGENT_DRIVERS), "admit", args.agent],
+                                   capture_output=True, text=True)
+        if admission.returncode:
+            raise Refusal("subscription admission refused: %s" % admission.stderr.strip(), 3)
+    elif not args.null_agent:
         if not args.confirm_live:
             raise Refusal("REFUSING a live epoch: it may incur charges. Pass --confirm-live only "
                           "under a dated spend authorisation, or --null-agent for zero spend.", 3)
@@ -330,10 +375,13 @@ def drive(args):
     commit = command_output(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"])
     pins = {
         "epochId": args.epoch, "kind": "arms-epoch", "mode": mode, "startedAt": now(),
-        "modelPin": os.environ.get("CLAUDE_MODEL") or "default",
-        "agentVersion": command_output(["claude", "--version"]) or "unavailable",
+        "agent": args.agent,
+        "modelPin": os.environ.get(agent["modelEnv"]) or "default",
+        "agentVersion": agent_version(args.agent) or "unavailable",
+        "runCountLimit": args.run_count_limit,
         "runsPerArm": args.runs, "pairRuns": runs_by_pair,
-        "billingRoute": "subscription-oauth" if args.oauth_token_file else None,
+        "billingRoute": ("subscription-oauth" if args.oauth_token_file else
+                         "subscription-admission" if not args.null_agent else None),
         "productCommit": commit, "compilerCommit": commit,
         "sdkVersion": sdk, "suite": [p.name for p in pairs], "syntax": args.syntax,
         "suiteDirtyFiles": len((command_output(
@@ -396,6 +444,10 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
     pair_id = json.loads((pair / "pair.json").read_text(encoding="utf-8"))["id"]
     slot = out / pair_id / arm["label"] / ("run-%d" % k)
     for attempt in range(1, MAX_INVALID_RETRIES + 2):
+        if args.run_count_limit is not None and len(ledger.attempts) >= args.run_count_limit:
+            return ("stopped-run-count",
+                    "%d attempts reached the run-count limit before %s/%s/run-%d"
+                    % (len(ledger.attempts), pair_id, arm["label"], k))
         if ceiling is not None and ledger.spent >= ceiling:
             return ("stopped-spend-ceiling",
                     "spent %.4f USD reached the ceiling %.4f USD before %s/%s/run-%d"
@@ -405,10 +457,14 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
                 "--run-offset", str(k - 1), "--no-invalid-retries", "--out", str(out)]
         if args.null_agent:
             argv.append("--null-agent")
+        if args.agent != "claude":
+            argv += ["--agent", args.agent]
         if args.oauth_token_file:
             argv += ["--oauth-token-file", args.oauth_token_file]
         proc = subprocess.run(argv, env=arm_env(arm), stdout=subprocess.PIPE, text=True)
         billing = billing_stop(out, slot, proc.returncode) if args.oauth_token_file else None
+        if not billing and not args.null_agent and args.agent != "claude" and proc.returncode == 3:
+            billing = "run-pair.sh exited 3 (subscription admission or isolation refused)"
         cost = attempt_cost(slot)
         try:
             result = json.loads((slot / "result.json").read_text(encoding="utf-8"))

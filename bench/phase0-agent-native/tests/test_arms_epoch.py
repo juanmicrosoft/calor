@@ -84,7 +84,7 @@ class DriverTests(unittest.TestCase):
             "armRepoRoot": str(self.root), "calorDll": str(dll), "exemplar": str(exemplar)}))
         self.dll, self.exemplar = dll, exemplar
 
-    def drive(self, *args, costs=None, invalid=None, billing=None, model=None):
+    def drive(self, *args, costs=None, invalid=None, billing=None, model=None, path=None):
         config = self.root / "stub.json"
         config.write_text(json.dumps({"log": str(self.log), "costs": costs or {},
                                       "invalidAttempts": invalid or {}, "billing": billing or {}}))
@@ -93,6 +93,10 @@ class DriverTests(unittest.TestCase):
         env.pop("CLAUDE_MODEL", None)
         if model:
             env["CLAUDE_MODEL"] = model
+        if path:
+            env["PATH"] = path
+        for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "AZURE_OPENAI_API_KEY"):
+            env.pop(key, None)
         return subprocess.run([sys.executable, str(DRIVER), "--arm-definitions", str(self.definitions),
                                *map(str, args)], capture_output=True, text=True, env=env, timeout=120)
 
@@ -237,6 +241,29 @@ class DriverTests(unittest.TestCase):
             collection = json.loads((self.epochs / "e/collection.json").read_text())
             self.assertEqual(collection["status"], "stopped-billing", billing)
             self.assertIn(reason, collection["reason"], billing)
+
+    def test_a_cli_that_reports_no_cost_stops_on_a_run_count(self):
+        stubs = self.root / "agent-bin"
+        stubs.mkdir()
+        (stubs / "codex").write_text("#!/bin/sh\n[ \"$1\" = --version ] && echo 'codex-cli 0.172.0' && exit 0\n"
+                                     "echo 'Logged in using ChatGPT'\n")
+        (stubs / "codex").chmod(0o755)
+        path = str(stubs) + os.pathsep + os.environ["PATH"]
+        base = ("--epoch", "c", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--runs", "2",
+                "--syntax", "0.30", "--agent", "codex")
+        refused = self.drive(*base, "--confirm-live", path=path)
+        self.assertEqual(refused.returncode, 3, refused.stderr)
+        self.assertIn("--run-count-limit", refused.stderr)
+        run = self.drive(*base, "--confirm-live", "--run-count-limit", "3", path=path)
+        self.assertEqual(run.returncode, 4, run.stderr + run.stdout)
+        self.assertEqual(len(self.runs()), 3)
+        self.assertTrue(all(self.opt(c, "--agent") == "codex" and "--oauth-token-file" not in c["argv"]
+                            for c in self.runs()))
+        collection = json.loads((self.epochs / "c/collection.json").read_text())
+        self.assertEqual((collection["status"], collection["unpricedAttempts"]), ("stopped-run-count", 3))
+        pins = json.loads((self.epochs / "c/pins.json").read_text())
+        self.assertEqual((pins["agent"], pins["agentVersion"], pins["runCountLimit"]),
+                         ("codex", "codex-cli 0.172.0", 3))
 
     def test_pair_runs_extend_some_pairs_in_interleaved_rounds(self):
         run = self.drive("--epoch", "p", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001",

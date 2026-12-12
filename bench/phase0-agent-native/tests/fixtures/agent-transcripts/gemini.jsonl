@@ -1,0 +1,12 @@
+{"type":"init","timestamp":"2026-12-12T00:00:00.000Z","session_id":"<id>","model":"gemini-3-pro"}
+{"type":"message","timestamp":"2026-12-12T00:00:01.000Z","role":"user","content":"You are working in <path>/src."}
+{"type":"message","timestamp":"2026-12-12T00:00:02.000Z","role":"assistant","content":"I will read the spec.","delta":true}
+{"type":"tool_use","timestamp":"2026-12-12T00:00:02.100Z","tool_name":"read_file","tool_id":"read_file-1","parameters":{"file_path":"../spec.md"}}
+{"type":"tool_result","timestamp":"2026-12-12T00:00:02.200Z","tool_id":"read_file-1","status":"success","output":"# Clamp"}
+{"type":"message","timestamp":"2026-12-12T00:00:03.000Z","role":"assistant","content":"Now I edit and build.","delta":true}
+{"type":"tool_use","timestamp":"2026-12-12T00:00:03.100Z","tool_name":"replace","tool_id":"replace-2","parameters":{"file_path":"calc.py"}}
+{"type":"tool_result","timestamp":"2026-12-12T00:00:03.200Z","tool_id":"replace-2","status":"success","output":"ok"}
+{"type":"tool_use","timestamp":"2026-12-12T00:00:04.000Z","tool_name":"run_shell_command","tool_id":"run_shell_command-3","parameters":{"command":"dotnet build"}}
+{"type":"tool_result","timestamp":"2026-12-12T00:00:05.000Z","tool_id":"run_shell_command-3","status":"success","output":"Build succeeded."}
+{"type":"message","timestamp":"2026-12-12T00:00:06.000Z","role":"assistant","content":"Done.","delta":true}
+{"type":"result","timestamp":"2026-12-12T00:00:06.100Z","status":"success","stats":{"total_tokens":20900,"input_tokens":20000,"output_tokens":900,"cached":15000,"duration_ms":6100,"tool_calls":3}}
