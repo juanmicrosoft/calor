@@ -180,7 +180,13 @@ mirror, an archived epoch, `heldout/`, and the arm checkout. A no-op wrapper fai
 this canary with exit 3. The workspace pins the SDK that `dotnet --version` actually
 selected there, so the sandbox need not read an external `global.json`. The
 canary also confirms that SDK version inside the boundary, and that `localhost`
-resolves there; it makes no network request.
+resolves there; it makes no network request. Its empty-source check (#1985) runs
+`cat > Canary.calr <<'EOF'` under each of `/bin/zsh`, `/bin/bash` and `/bin/sh`
+inside the boundary and requires the exact non-empty bytes. zsh writes here-document
+temp files under `TMPPREFIX` (default `/tmp/zsh`), not `TMPDIR`, so the agent
+environment sets `TMPPREFIX` under the workspace `TMPDIR`. Before this, a denied
+temp file left the target empty; an empty `.cs` compiles but an empty `.calr`
+does not, so only Calor arms were charged the failed iteration.
 
 Every result has `isolation.canary`, `stagedProduct`, `pathScrub`,
 `outsideAttempts` and `sandboxDenials`. File-tool paths and literal paths in shell
