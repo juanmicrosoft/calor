@@ -589,7 +589,23 @@
     },
     {
       "type": "System.Nullable`1",
-      "defaultEffects": []
+      "defaultEffects": [],
+      "methods": {
+        "GetValueOrDefault()": [],
+        "GetValueOrDefault(System.Int32)": [],
+        "GetValueOrDefault(System.Int64)": [],
+        "GetValueOrDefault(System.Double)": [],
+        "GetValueOrDefault(System.Boolean)": []
+      },
+      "getters": {
+        "HasValue": []
+      },
+      "constructors": {
+        "(System.Int32)": [],
+        "(System.Int64)": [],
+        "(System.Double)": [],
+        "(System.Boolean)": []
+      }
     },
     {
       "type": "System.Type",

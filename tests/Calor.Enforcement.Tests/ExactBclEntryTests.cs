@@ -94,6 +94,22 @@ public class ExactBclEntryTests
         { "System.Object", "Equals", ["System.Object"], EffectMemberKind.Method, false },
         { "System.Object", "Equals", ["System.Object", "System.Object"], EffectMemberKind.Method, false },
         { "System.Object", "GetHashCode", [], EffectMemberKind.Method, false },
+        // Nullable<T>: reads and copies of the flag and the stored value.
+        { "System.Nullable`1", "HasValue", null, EffectMemberKind.Getter, true },
+        { "System.Nullable`1", "GetValueOrDefault", [], EffectMemberKind.Method, true },
+        { "System.Nullable`1", "GetValueOrDefault", ["System.Int32"], EffectMemberKind.Method, true },
+        { "System.Nullable`1", "GetValueOrDefault", ["System.Int64"], EffectMemberKind.Method, true },
+        { "System.Nullable`1", "GetValueOrDefault", ["System.Double"], EffectMemberKind.Method, true },
+        { "System.Nullable`1", "GetValueOrDefault", ["System.Boolean"], EffectMemberKind.Method, true },
+        { "System.Nullable`1", ".ctor", ["System.Int32"], EffectMemberKind.Constructor, true },
+        { "System.Nullable`1", ".ctor", ["System.Int64"], EffectMemberKind.Constructor, true },
+        { "System.Nullable`1", ".ctor", ["System.Double"], EffectMemberKind.Constructor, true },
+        { "System.Nullable`1", ".ctor", ["System.Boolean"], EffectMemberKind.Constructor, true },
+        // Value throws when empty; ToString, Equals and GetHashCode forward to the stored value.
+        { "System.Nullable`1", "Value", null, EffectMemberKind.Getter, false },
+        { "System.Nullable`1", "ToString", [], EffectMemberKind.Method, false },
+        { "System.Nullable`1", "Equals", ["System.Object"], EffectMemberKind.Method, false },
+        { "System.Nullable`1", "GetHashCode", [], EffectMemberKind.Method, false },
     };
 
     [Theory]
