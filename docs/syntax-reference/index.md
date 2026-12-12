@@ -147,8 +147,8 @@ See [effects](https://calor.dev/docs/syntax-reference/effects/) and
 
 Declaration IDs do not appear in source. Tools maintain persistent identities in
 the project's `.calor/ids.json` sidecar and synchronize active compilation inputs.
-Use supported rename and move tools to carry identity across refactoring.
-Plain-text reconciliation refuses ambiguous matches.
+Use supported [rename and move tools](https://calor.dev/docs/guides/rename-and-move/) to carry
+identity across refactoring. Plain-text reconciliation refuses ambiguous matches.
 
 Names such as `count` and `items` are ordinary program identifiers, not identity
 fields. See [stable identifiers](https://calor.dev/docs/philosophy/stable-identifiers/).

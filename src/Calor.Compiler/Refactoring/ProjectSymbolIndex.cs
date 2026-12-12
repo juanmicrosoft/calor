@@ -98,6 +98,7 @@ public sealed class ProjectSymbolIndex
     private readonly List<ProjectCallEdge> _callEdges = [];
     private readonly List<ProjectUnresolvedCall> _unresolvedCalls = [];
     private readonly SortedSet<string> _ambiguousCallees = new(StringComparer.Ordinal);
+    private readonly HashSet<SymbolId> _incompleteTypeSymbols = new();
 
     public IReadOnlyList<IndexedDocument> Documents { get; }
     internal CrossModuleTypeRegistry SourceTypes { get; }
@@ -315,6 +316,13 @@ public sealed class ProjectSymbolIndex
             ? occurrences
             : Array.Empty<SymbolOccurrence>();
 
+    /// <summary>
+    /// True when some reference to the type could not be placed on an exact
+    /// identifier span, so a rename built from this index would miss it.
+    /// </summary>
+    public bool HasUnindexedTypeReferences(SymbolId symbolId) =>
+        _incompleteTypeSymbols.Contains(symbolId);
+
     public IReadOnlyList<SymbolOccurrence> Occurrences(SymbolId symbolId) =>
         _bySymbol.TryGetValue(symbolId, out var occurrences)
             ? occurrences
@@ -359,6 +367,12 @@ public sealed class ProjectSymbolIndex
                 StringComparer.Ordinal);
 
         var seen = new HashSet<(string File, SymbolId Id, int Start, SymbolOccurrenceKind Kind)>();
+        var typeSymbols = Documents
+            .SelectMany(document => document.BoundModule.SymbolsById.Values
+                .OfType<TypeSymbol>()
+                .Where(symbol => !symbol.Id.IsNone)
+                .Select(symbol => (document.FilePath, Symbol: symbol)))
+            .ToArray();
 
         foreach (var document in Documents)
         {
@@ -434,6 +448,29 @@ public sealed class ProjectSymbolIndex
                         // apply-recompile-and-run oracle over the rename corpus,
                         // not by this switch being complete.
                         break;
+                }
+            }
+
+            // Type references: annotations, `new`, and static call receivers. A
+            // private type is visible only in its own file. A reference the index
+            // cannot place exactly marks its type, so renaming it refuses.
+            var visibleTypes = typeSymbols
+                .Where(candidate => candidate.FilePath == document.FilePath
+                    || candidate.Symbol.Visibility != Visibility.Private)
+                .Select(candidate => candidate.Symbol)
+                .ToArray();
+            var typeIndex = TypeReferenceIndex.BuildDetailed(
+                document.Ast, document.BoundModule, document.Source, visibleTypes);
+            _incompleteTypeSymbols.UnionWith(typeIndex.IncompleteSymbolIds);
+            foreach (var reference in typeIndex.References)
+                Add(document, reference.SymbolId, reference.Span, SymbolOccurrenceKind.Reference, false);
+            foreach (var node in Descendants(document.BoundModule))
+            {
+                if (node is (BoundCallExpression { ReceiverSymbol: null } or BoundCallStatement { ReceiverSymbol: null })
+                    && TypeReferenceIndex.ResolveReceiverType(node, visibleTypes) is { Id.IsNone: false } receiverType
+                    && TypeReferenceIndex.GetReceiverTypeReferenceSpan(node) is { } receiverSpan)
+                {
+                    Add(document, receiverType.Id, receiverSpan, SymbolOccurrenceKind.Reference, false);
                 }
             }
 
@@ -644,5 +681,611 @@ public sealed class ProjectSymbolIndex
             foreach (var descendant in Descendants(child))
                 yield return descendant;
         }
+    }
+}
+
+public readonly record struct IndexedTypeReference(
+    SymbolId SymbolId,
+    string Name,
+    TextSpan Span);
+
+public sealed record TypeReferenceIndexResult(
+    IReadOnlyList<IndexedTypeReference> References,
+    IReadOnlySet<SymbolId> IncompleteSymbolIds);
+
+/// <summary>
+/// Builds an identity-aware index from parser-recorded type annotation spans.
+/// </summary>
+public static class TypeReferenceIndex
+{
+    public static IReadOnlyList<IndexedTypeReference> Build(
+        ModuleNode ast,
+        BoundModule boundModule,
+        string source,
+        IReadOnlyList<TypeSymbol>? workspaceTypeSymbols = null) =>
+        BuildDetailed(ast, boundModule, source, workspaceTypeSymbols).References;
+
+    public static TypeReferenceIndexResult BuildDetailed(
+        ModuleNode ast,
+        BoundModule boundModule,
+        string source,
+        IReadOnlyList<TypeSymbol>? workspaceTypeSymbols = null)
+    {
+        ArgumentNullException.ThrowIfNull(ast);
+        ArgumentNullException.ThrowIfNull(boundModule);
+        ArgumentNullException.ThrowIfNull(source);
+
+        var typeSymbols = (workspaceTypeSymbols
+                ?? boundModule.SymbolsById.Values.OfType<TypeSymbol>().ToArray())
+            .Where(symbol => !symbol.Id.IsNone)
+            .DistinctBy(symbol => symbol.Id)
+            .ToArray();
+        if (typeSymbols.Length == 0)
+        {
+            return new TypeReferenceIndexResult(
+                Array.Empty<IndexedTypeReference>(),
+                new HashSet<SymbolId>());
+        }
+
+        var references = new List<IndexedTypeReference>();
+        var incompleteSymbolIds = new HashSet<SymbolId>();
+        foreach (var creation in Calor.Compiler.Analysis.Dataflow.BoundNodeHelpers
+                     .DescendantsAndSelf(boundModule)
+                     .OfType<BoundNewExpression>())
+        {
+            AddBoundTypeReference(
+                creation.TypeReference,
+                source,
+                typeSymbols,
+                references,
+                incompleteSymbolIds);
+        }
+
+        foreach (var node in DescendantsAndSelf(ast))
+        {
+            switch (node)
+            {
+                case OutputNode output:
+                    AddTypePosition(output.TypeName, output.TypeNameSpan);
+                    break;
+                case ParameterNode parameter:
+                    AddTypePosition(parameter.TypeName, parameter.TypeNameSpan);
+                    break;
+                case ClassFieldNode field:
+                    AddTypePosition(field.TypeName, field.TypeNameSpan);
+                    break;
+                case PropertyNode property:
+                    AddTypePosition(property.TypeName, property.TypeNameSpan);
+                    break;
+                case BindStatementNode bind
+                    when bind.TypeName != null
+                         && bind.TypeNameSpan.Length == 0
+                         && bind.Initializer is ArrayCreationNode
+                             or MultiDimArrayCreationNode
+                             or ListCreationNode
+                             or DictionaryCreationNode
+                             or SetCreationNode:
+                    break;
+                case BindStatementNode bind when bind.TypeName != null:
+                    AddTypePosition(bind.TypeName, bind.TypeNameSpan);
+                    break;
+                case ClassDefinitionNode cls:
+                    if (cls.BaseClassSpan is { } baseSpan)
+                        AddTypePosition(cls.BaseClass, baseSpan);
+                    else
+                        MarkIncompleteAnnotation(cls.BaseClass);
+                    foreach (var interfaceSpan in cls.ImplementedInterfaceSpans)
+                        AddAnnotation(interfaceSpan, source, typeSymbols, references);
+                    if (cls.ImplementedInterfaces.Count > 0
+                        && cls.ImplementedInterfaceSpans.Count == 0)
+                    {
+                        foreach (var interfaceName in cls.ImplementedInterfaces)
+                            MarkIncompleteAnnotation(interfaceName);
+                    }
+                    break;
+                case InterfaceDefinitionNode @interface:
+                    foreach (var interfaceBaseSpan in @interface.BaseInterfaceSpans)
+                        AddAnnotation(interfaceBaseSpan, source, typeSymbols, references);
+                    if (@interface.BaseInterfaces.Count > 0
+                        && @interface.BaseInterfaceSpans.Count == 0)
+                    {
+                        foreach (var baseInterface in @interface.BaseInterfaces)
+                            MarkIncompleteAnnotation(baseInterface);
+                    }
+                    break;
+                case CatchClauseNode @catch:
+                    AddTypePosition(@catch.ExceptionType, @catch.ExceptionTypeSpan);
+                    break;
+                case ArrayCreationNode array:
+                    AddTypePosition(array.ElementType, array.ElementTypeSpan);
+                    break;
+                case MultiDimArrayCreationNode array:
+                    AddTypePosition(array.ElementType, array.ElementTypeSpan);
+                    break;
+                case ForeachStatementNode @foreach:
+                    AddTypePosition(@foreach.VariableType, @foreach.VariableTypeSpan);
+                    break;
+                case ListCreationNode list:
+                    AddTypePosition(list.ElementType, list.ElementTypeSpan);
+                    break;
+                case DictionaryCreationNode dictionary:
+                    AddTypePosition(dictionary.KeyType, dictionary.KeyTypeSpan);
+                    AddTypePosition(dictionary.ValueType, dictionary.ValueTypeSpan);
+                    break;
+                case SetCreationNode set:
+                    AddTypePosition(set.ElementType, set.ElementTypeSpan);
+                    break;
+                case TypeOperationNode operation:
+                    AddTypePosition(operation.TargetType, operation.TargetTypeSpan);
+                    break;
+                case IsPatternNode pattern:
+                    AddTypePosition(pattern.TargetType, pattern.TargetTypeSpan);
+                    break;
+                case TypeOfExpressionNode typeOf:
+                    AddTypePosition(typeOf.TypeName, typeOf.TypeNameSpan);
+                    break;
+                case SizeOfNode sizeOf:
+                    AddTypePosition(sizeOf.TypeName, sizeOf.TypeNameSpan);
+                    break;
+                case StackAllocNode stackAlloc:
+                    AddTypePosition(stackAlloc.ElementType, stackAlloc.ElementTypeSpan);
+                    break;
+                case FixedStatementNode fixedStatement:
+                    AddTypePosition(fixedStatement.PointerType, fixedStatement.PointerTypeSpan);
+                    break;
+                case EventDefinitionNode @event:
+                    AddTypePosition(@event.DelegateType, @event.DelegateTypeSpan);
+                    break;
+                case LambdaParameterNode lambdaParameter:
+                    AddTypePosition(lambdaParameter.TypeName, lambdaParameter.TypeNameSpan);
+                    break;
+                case QuantifierVariableNode quantifier:
+                    AddTypePosition(quantifier.TypeName, quantifier.TypeNameSpan);
+                    break;
+                case PositionalPatternNode positionalPattern:
+                    AddTypePosition(
+                        positionalPattern.TypeName,
+                        positionalPattern.TypeNameSpan);
+                    break;
+                case PropertyPatternNode propertyPattern:
+                    AddTypePosition(
+                        propertyPattern.TypeName,
+                        propertyPattern.TypeNameSpan);
+                    break;
+                case TypePatternNode typePattern:
+                    AddTypePosition(typePattern.TypeName, typePattern.TypeNameSpan);
+                    break;
+                case RecordCreationNode recordCreation:
+                    AddTypePosition(
+                        recordCreation.TypeName,
+                        recordCreation.TypeNameSpan);
+                    break;
+                case FieldDefinitionNode fieldDefinition:
+                    AddTypePosition(
+                        fieldDefinition.TypeName,
+                        fieldDefinition.TypeNameSpan);
+                    break;
+                case TypeConstraintNode constraint:
+                    MarkIncompleteAnnotation(constraint.TypeName);
+                    break;
+                case GenericTypeNode genericType:
+                    AddTypePosition(genericType.TypeName, genericType.TypeNameSpan);
+                    foreach (var typeArgument in genericType.TypeArguments)
+                        MarkIncompleteAnnotation(typeArgument);
+                    break;
+                case RefinementTypeNode refinement:
+                    AddTypePosition(
+                        refinement.BaseTypeName,
+                        refinement.BaseTypeNameSpan);
+                    break;
+                case IndexedTypeNode indexed:
+                    AddTypePosition(indexed.BaseTypeName, indexed.BaseTypeNameSpan);
+                    break;
+            }
+        }
+
+        return new TypeReferenceIndexResult(
+            references
+                .Distinct()
+                .OrderBy(reference => reference.Span.Start)
+                .ThenBy(reference => reference.Span.End)
+                .ToArray(),
+            incompleteSymbolIds);
+
+        void AddTypePosition(string? typeName, TextSpan? span)
+        {
+            if (string.IsNullOrWhiteSpace(typeName))
+                return;
+
+            if (span is { Length: > 0 })
+                AddAnnotation(span.Value, source, typeSymbols, references);
+            else
+                MarkIncompleteAnnotation(typeName);
+        }
+
+        void MarkIncompleteAnnotation(string? annotation)
+        {
+            if (string.IsNullOrWhiteSpace(annotation))
+                return;
+
+            var annotationSpan = annotation.AsSpan();
+            var identifiers = ScanIdentifiers(annotationSpan);
+            for (var index = 0; index < identifiers.Count; index++)
+            {
+                var symbol = ResolveTypeSymbol(
+                    annotationSpan,
+                    identifiers,
+                    index,
+                    typeSymbols);
+                if (symbol is { Id.IsNone: false })
+                    incompleteSymbolIds.Add(symbol.Id);
+            }
+        }
+    }
+
+    private static void AddAnnotation(
+        TextSpan annotationSpan,
+        string source,
+        IReadOnlyList<TypeSymbol> typeSymbols,
+        ICollection<IndexedTypeReference> references)
+    {
+        if (annotationSpan.Length <= 0
+            || annotationSpan.Start < 0
+            || annotationSpan.End > source.Length)
+        {
+            return;
+        }
+
+        var annotation = source.AsSpan(annotationSpan.Start, annotationSpan.Length);
+        var identifiers = ScanIdentifiers(annotation);
+        for (var index = 0; index < identifiers.Count; index++)
+        {
+            var identifier = identifiers[index];
+            var symbol = ResolveTypeSymbol(annotation, identifiers, index, typeSymbols);
+            if (symbol == null)
+                continue;
+
+            references.Add(new IndexedTypeReference(
+                symbol.Id,
+                identifier.Text,
+                CreateSubspan(annotationSpan, source, identifier.Start, identifier.Length)));
+        }
+    }
+
+    private static void AddBoundTypeReference(
+        BoundTypeReference reference,
+        string source,
+        IReadOnlyList<TypeSymbol> typeSymbols,
+        ICollection<IndexedTypeReference> references,
+        ISet<SymbolId> incompleteSymbolIds)
+    {
+        var resolvedType = reference.ResolvedType
+            ?? ResolveTypeSymbol(
+                reference.Name,
+                typeSymbols,
+                reference.TypeArguments.Count);
+        if (resolvedType is { Id.IsNone: false }
+            && reference.Span.Length > 0
+            && reference.Span.Start >= 0
+            && reference.Span.End <= source.Length)
+        {
+            references.Add(new IndexedTypeReference(
+                resolvedType.Id,
+                source.Substring(reference.Span.Start, reference.Span.Length),
+                reference.Span));
+        }
+        else if (resolvedType is { Id.IsNone: false })
+        {
+            incompleteSymbolIds.Add(resolvedType.Id);
+        }
+
+        foreach (var typeArgument in reference.TypeArguments)
+        {
+            AddBoundTypeReference(
+                typeArgument,
+                source,
+                typeSymbols,
+                references,
+                incompleteSymbolIds);
+        }
+    }
+
+    private static TypeSymbol? ResolveTypeSymbol(
+        string typeName,
+        IReadOnlyList<TypeSymbol> typeSymbols,
+        int? explicitArity = null)
+    {
+        if (!TryGetLookupName(typeName, explicitArity, out var lookupName))
+            return null;
+
+        var simpleLookupName = lookupName[
+            (lookupName.LastIndexOf('.') + 1)..];
+        var matches = lookupName.Contains('.', StringComparison.Ordinal)
+            ? typeSymbols.Where(symbol =>
+                string.Equals(
+                    symbol.QualifiedName,
+                    lookupName,
+                    StringComparison.Ordinal)
+                || symbol.QualifiedName.EndsWith(
+                    "." + lookupName,
+                    StringComparison.Ordinal))
+            : typeSymbols.Where(symbol =>
+                string.Equals(
+                    symbol.QualifiedName[
+                        (symbol.QualifiedName.LastIndexOf('.') + 1)..],
+                    simpleLookupName,
+                    StringComparison.Ordinal));
+        return SingleTypeIdentity(matches);
+    }
+
+    /// <summary>
+    /// Returns the one type identity among <paramref name="candidates"/>, or null when
+    /// none or several match. The parts of a type declared across files share a
+    /// qualified name and count as one candidate; the first part represents them.
+    /// </summary>
+    public static TypeSymbol? SingleTypeIdentity(IEnumerable<TypeSymbol> candidates)
+    {
+        TypeSymbol? first = null;
+        foreach (var candidate in candidates)
+        {
+            if (first == null)
+                first = candidate;
+            else if (!string.Equals(first.QualifiedName, candidate.QualifiedName, StringComparison.Ordinal))
+                return null;
+        }
+        return first;
+    }
+
+    /// <summary>The type a static call names as its receiver (`Worker.Make()`), if exactly one.</summary>
+    public static TypeSymbol? ResolveReceiverType(
+        BoundNode call,
+        IReadOnlyList<TypeSymbol> visibleTypes)
+    {
+        var (target, receiver, resolvedType) = call switch
+        {
+            BoundCallExpression expression => (
+                expression.Target,
+                expression.ReceiverSymbol,
+                expression.ReceiverTypeSymbol),
+            BoundCallStatement statement => (
+                statement.Target,
+                statement.ReceiverSymbol,
+                statement.ReceiverTypeSymbol),
+            _ => (string.Empty, null, null),
+        };
+        if (receiver != null)
+            return null;
+        if (resolvedType != null)
+            return resolvedType;
+
+        const string globalPrefix = "global::";
+        if (target.StartsWith(globalPrefix, StringComparison.Ordinal))
+            target = target[globalPrefix.Length..];
+
+        var lastDot = target.LastIndexOf('.');
+        if (lastDot <= 0)
+            return null;
+
+        if (!TryGetLookupName(
+                target[..lastDot],
+                explicitArity: null,
+                out var receiverName))
+        {
+            return null;
+        }
+
+        var simpleReceiverName = receiverName[
+            (receiverName.LastIndexOf('.') + 1)..];
+        var matches = visibleTypes
+            .Where(type =>
+                string.Equals(
+                    type.QualifiedName,
+                    receiverName,
+                    StringComparison.Ordinal)
+                || string.Equals(
+                    type.QualifiedName[
+                        (type.QualifiedName.LastIndexOf('.') + 1)..],
+                    simpleReceiverName,
+                    StringComparison.Ordinal));
+        return TypeReferenceIndex.SingleTypeIdentity(matches);
+    }
+
+    /// <summary>The span of the receiver type identifier in a static call's callee text.</summary>
+    public static TextSpan? GetReceiverTypeReferenceSpan(BoundNode call)
+    {
+        var (target, calleeSpan) = call switch
+        {
+            BoundCallExpression expression => (
+                expression.Target,
+                expression.CalleeSpan),
+            BoundCallStatement statement => (
+                statement.Target,
+                statement.CalleeSpan),
+            _ => (string.Empty, TextSpan.Empty),
+        };
+        var lastDot = target.LastIndexOf('.');
+        if (lastDot <= 0)
+            return null;
+
+        var receiver = target[..lastDot];
+        var identifierStart = receiver.LastIndexOf('.') + 1;
+        var genericStart = receiver.IndexOf('<', identifierStart);
+        var identifierEnd = genericStart >= 0
+            ? genericStart
+            : receiver.Length;
+        var identifierLength = identifierEnd - identifierStart;
+        if (identifierLength <= 0)
+            return null;
+
+        var targetStart = calleeSpan.Start - (lastDot + 1);
+        var targetColumn = calleeSpan.Column - (lastDot + 1);
+        return new TextSpan(
+            targetStart + identifierStart,
+            identifierLength,
+            calleeSpan.Line,
+            targetColumn + identifierStart);
+    }
+
+    private static bool TryGetLookupName(
+        string? typeName,
+        int? explicitArity,
+        out string lookupName)
+    {
+        lookupName = string.Empty;
+        if (string.IsNullOrWhiteSpace(typeName))
+            return false;
+
+        lookupName = TypeIdentity.ToLookupName(typeName, explicitArity);
+        return true;
+    }
+
+    private static TypeSymbol? ResolveTypeSymbol(
+        ReadOnlySpan<char> annotation,
+        IReadOnlyList<IdentifierPart> identifiers,
+        int index,
+        IReadOnlyList<TypeSymbol> typeSymbols)
+    {
+        var identifier = identifiers[index];
+        var chainStart = index;
+        while (chainStart > 0
+               && IsQualifiedSeparator(
+                   annotation,
+                   identifiers[chainStart - 1].End,
+                   identifiers[chainStart].Start))
+        {
+            chainStart--;
+        }
+
+        var chainEnd = index;
+        while (chainEnd + 1 < identifiers.Count
+               && IsQualifiedSeparator(
+                   annotation,
+                   identifiers[chainEnd].End,
+                   identifiers[chainEnd + 1].Start))
+        {
+            chainEnd++;
+        }
+
+        if (chainStart != chainEnd)
+        {
+            if (index != chainEnd)
+                return null;
+
+            var qualifiedName = string.Join(
+                ".",
+                identifiers.Skip(chainStart).Take(chainEnd - chainStart + 1)
+                    .Select(part => part.Text));
+            var qualifiedMatches = typeSymbols
+                .Where(symbol =>
+                    string.Equals(symbol.Name, identifier.Text, StringComparison.Ordinal)
+                    && (string.Equals(
+                            symbol.QualifiedName,
+                            qualifiedName,
+                            StringComparison.Ordinal)
+                        || symbol.QualifiedName.EndsWith(
+                            "." + qualifiedName,
+                            StringComparison.Ordinal)));
+            return SingleTypeIdentity(qualifiedMatches);
+        }
+
+        return SingleTypeIdentity(typeSymbols
+            .Where(symbol => string.Equals(symbol.Name, identifier.Text, StringComparison.Ordinal)));
+    }
+
+    private static bool IsQualifiedSeparator(
+        ReadOnlySpan<char> annotation,
+        int previousEnd,
+        int nextStart)
+    {
+        var sawDot = false;
+        for (var i = previousEnd; i < nextStart; i++)
+        {
+            if (annotation[i] == '.')
+            {
+                if (sawDot)
+                    return false;
+                sawDot = true;
+            }
+            else if (!char.IsWhiteSpace(annotation[i]))
+            {
+                return false;
+            }
+        }
+
+        return sawDot;
+    }
+
+    private static List<IdentifierPart> ScanIdentifiers(ReadOnlySpan<char> annotation)
+    {
+        var result = new List<IdentifierPart>();
+        for (var index = 0; index < annotation.Length;)
+        {
+            if (!IsIdentifierStart(annotation[index]))
+            {
+                index++;
+                continue;
+            }
+
+            var start = index++;
+            while (index < annotation.Length && IsIdentifierPart(annotation[index]))
+                index++;
+
+            result.Add(new IdentifierPart(
+                annotation[start..index].ToString(),
+                start,
+                index - start));
+        }
+
+        return result;
+    }
+
+    private static TextSpan CreateSubspan(
+        TextSpan annotationSpan,
+        string source,
+        int relativeStart,
+        int length)
+    {
+        var line = annotationSpan.Line;
+        var column = annotationSpan.Column;
+        for (var offset = annotationSpan.Start;
+             offset < annotationSpan.Start + relativeStart;
+             offset++)
+        {
+            if (source[offset] == '\n')
+            {
+                line++;
+                column = 1;
+            }
+            else
+            {
+                column++;
+            }
+        }
+
+        return new TextSpan(annotationSpan.Start + relativeStart, length, line, column);
+    }
+
+    private static IEnumerable<AstNode> DescendantsAndSelf(AstNode node)
+    {
+        yield return node;
+        foreach (var child in Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node))
+        {
+            foreach (var descendant in DescendantsAndSelf(child))
+                yield return descendant;
+        }
+    }
+
+    private static bool IsIdentifierStart(char value) =>
+        char.IsLetter(value) || value == '_';
+
+    private static bool IsIdentifierPart(char value) =>
+        char.IsLetterOrDigit(value) || value == '_';
+
+    private readonly record struct IdentifierPart(
+        string Text,
+        int Start,
+        int Length)
+    {
+        public int End => Start + Length;
     }
 }
