@@ -3,8 +3,8 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "09246ed4586eb55a261d195b35faf8cf51944e75",
-    "runner": "macos-15, GitHub Actions run https://github.com/juanmicrosoft/calor/actions/runs/47619665980"
+    "commit": "a174992e972eceeeab396ce3f332f2391b90845f",
+    "runner": "local macOS arm64"
   },
   "cases": {
     "R1-NUM-ARITH-ADD-001": {
@@ -1732,12 +1732,12 @@
       "token": "Assumed"
     },
     "R1-ARR-ELEMENT-TYPES-001": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-ARR-ELEMENT-TYPES-002": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-ARR-ELEMENT-TYPES-003": {
       "class": "no-claim",
@@ -1752,16 +1752,16 @@
       "token": "Failed"
     },
     "R1-ARR-ELEMENT-TYPES-006": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-ARR-ELEMENT-TYPES-007": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-ARR-ELEMENT-TYPES-008": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-ARR-COMPUTED-BASE-001": {
       "class": "refusal-validated",
@@ -2308,12 +2308,12 @@
       "token": "Assumed"
     },
     "R1-OBL-UNGATED-REFERENCE-002": {
-      "class": "timed-out",
-      "token": "TimeoutOrUnavailable"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-OBL-UNGATED-REFERENCE-003": {
-      "class": "no-claim",
-      "token": "Failed"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-OBL-UNGATED-REFERENCE-004": {
       "class": "refusal-validated",

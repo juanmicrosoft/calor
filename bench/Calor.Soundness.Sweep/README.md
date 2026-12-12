@@ -21,7 +21,7 @@ dotnet build bench/Calor.Soundness.Sweep/Calor.Soundness.Sweep.csproj -c Release
 scripts/run-soundness-sweep.sh --out /tmp/sweep-$(date +%s)
 ```
 
-The run takes about 5 minutes (1,438 case executions). The script points `HOME`, `CALOR_HOME`
+The run takes about 5 minutes (1,436 case executions). The script points `HOME`, `CALOR_HOME`
 and `DOTNET_CLI_HOME` at a fresh directory under `--out`, so it does not touch your home
 directory. It then runs `scripts/soundness_sweep_gate.py gate`, prints the summary, and exits
 1 on failure. The harness's own `run` exits 0 even with findings, so always read the gate.
@@ -61,10 +61,11 @@ which passed the unchanged `freeze` command. The
 passed against that fixture before merge. The [registration record](../../docs/plans/0.31-toolchain-and-sweep-record.md#successor-packet-registration)
 classifies all changed, retired and new cases.
 
-Timeouts count as verdicts. The successor has four observed timeout cases:
-`NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, `STR-NULL-NONASCII-005`, and
-`OBL-UNGATED-REFERENCE-002`. With eight retry executions, the complete run is
-1,438 executions (2 x 705 cases, 20 P845 controls, and eight retries).
+Timeouts count as verdicts. The successor has three observed timeout cases:
+`NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, and `STR-NULL-NONASCII-005`.
+With six retry executions, the complete run is 1,436 executions (2 x 705 cases,
+20 P845 controls, and six retries). `OBL-UNGATED-REFERENCE-002` stopped timing out
+when #1943 was fixed.
 A new timeout, or an expected timeout that now completes, fails the job. The summary
 marks timeout changes; check the runner's speed before suspecting the compiler.
 
