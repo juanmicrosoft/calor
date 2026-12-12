@@ -547,6 +547,18 @@
       }
     },
     {
+      "type": "System.Text.Encoding",
+      "getters": {
+        "UTF8": [],
+        "ASCII": [],
+        "Unicode": [],
+        "BigEndianUnicode": [],
+        "UTF32": [],
+        "Latin1": [],
+        "Default": []
+      }
+    },
+    {
       "type": "System.Object",
       "constructors": { "()": [] },
       "methods": {

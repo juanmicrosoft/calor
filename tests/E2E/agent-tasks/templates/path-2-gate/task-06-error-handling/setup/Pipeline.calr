@@ -2,7 +2,7 @@ module Pipeline Pipeline block
   func FetchAndStore (string:url) → int
     ! net, db
     var closed = false
-    let string:data = FetchRemote(url)
+    let data = FetchRemote(url)
     let rc = WriteRecord(data)
     return rc
 

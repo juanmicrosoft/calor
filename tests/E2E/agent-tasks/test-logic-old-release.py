@@ -20,6 +20,9 @@ BENCHMARK_GENERATOR = "df1aeeda87ac8aff8f66a66ad311e9ee07f4f3a9"
 # Commits whose control-flow verifiers still generate the original v0.29 inputs.
 CONTROL_FLOW_REVISION = "cf81fb40a655d1be46ee69779b6935ce283e0545"
 REMAINING_CONTROL_FLOW_REVISION = "51543fb1c8e74295795a5820cb9a5f37d5fc1466"
+# Last suite whose effects and advanced-contract runners author their controls in
+# the retired notation and replay both arms (#1736). HEAD's runners are native-only.
+LEGACY_NOTATION_SUITE = "aa7056cddeb2dbb7a76e10973989fc8fdd7fd602"
 # Archived v0.29 inputs. The current language retired this syntax (#1736), so the
 # old arm keeps its own explicit sources instead of deriving them from native samples.
 OLD_DECLARATIONS = {
@@ -89,6 +92,41 @@ def benchmark_original(verifier, directory, deadline):
     with tarfile.open(archive) as source:
         source.extractall(tree, filter="data")
     return tree / suite / "test-refactoring-benchmark-verifiers.py"
+
+
+def archived_suite(verifier, directory, deadline, revision, filename):
+    """Load a runner from the complete archived suite, with its own verifier and tasks."""
+    suite = "tests/E2E/agent-tasks"
+    archive = directory / f"suite-{revision[:12]}.tar"
+    verifier.run(["git", "archive", "--format=tar", f"--output={archive}", revision, suite], ROOT, deadline)
+    tree = directory / f"suite-{revision[:12]}"
+    tree.mkdir()
+    with tarfile.open(archive) as source:
+        source.extractall(tree, filter="data")
+    return load(f"archived_{Path(filename).stem.replace('-', '_')}", tree / suite / filename)
+
+
+def archived_effects_controls(original):
+    """The archived runner's bounded v0.29 subset, selected exactly as it selected it,
+    in that release's syntax (local helpers included)."""
+    controls = []
+    for profile in original.TASKS:
+        for index, (text, expected, detail) in enumerate(original.cases(profile)):
+            if (index in (0, 1, 2, 3, 4, 5, 7, 8)
+                or detail and ("Effects coupling" in detail or "counterfactual runtime" in detail
+                               or detail == "Required resolved BCL effects operation missing"
+                               or detail == "FetchUrl is a simulation")
+                or profile == "eff006" and detail in ("Original declared effects missing", "Effects BCL provenance/arguments")
+                or profile in ("eff002", "eff003") and detail == "Wrong instrumented effects baseline"
+                or profile == "eff005" and '§R (+ url "Response from: ")' in text):
+                controls.append((profile, original.historical_syntax(text), expected, detail, False))
+    if len(controls) != 60:
+        raise RuntimeError(f"Expected exactly 60 archived effects cases, observed {len(controls)}.")
+    controls += [("eff005", original.historical_syntax(text), expected, detail, True)
+                 for text, expected, detail in original.local_cases(True)]
+    controls.append(("eff002", original.historical_syntax(original.source("eff002", body="§R §C{System.Console.ReadLine} §/C")),
+                     False, "Calor0273", False))
+    return controls
 
 
 def benchmark_lineage(verifier, task, files, deadline):
@@ -439,7 +477,13 @@ def main():
             return
         if sys.argv[1:] == ["--advanced-contracts"]:
             advanced = load("advanced_controls", HERE / "test-advanced-contract-verifiers.py")
-            advanced.run_compatibility(old, current, deadline)
+            original = archived_suite(verifier, directory, deadline, LEGACY_NOTATION_SUITE,
+                                      "test-advanced-contract-verifiers.py")
+            archived = [(category, profile, original.historical_syntax(text) if text is not None else None, ok, detail)
+                        for category, profile, text, ok, detail in advanced.representative(original.matrix())]
+            if len(archived) != 78 or sum(item[3] for item in archived) != 16:
+                raise RuntimeError("Archived advanced representative matrix/count changed.")
+            advanced.run_compatibility(old, current, deadline, archived)
             return
         if sys.argv[1:] == ["--native-prerequisite"]:
             for arm, root in (("v0.29", old), ("current", current)):
@@ -521,7 +565,9 @@ def main():
             return
         if sys.argv[1:] == ["--effects-system"]:
             effects = load("effects_controls", HERE / "test-effects-verifiers.py")
-            effects.run_compatibility(old, current, deadline)
+            original = archived_suite(verifier, directory, deadline, LEGACY_NOTATION_SUITE,
+                                      "test-effects-verifiers.py")
+            effects.run_compatibility(old, current, deadline, archived_effects_controls(original))
             return
         if sys.argv[1:] == ["--carrier-patterns"]:
             patterns = load("carrier_pattern_controls", HERE / "test-carrier-pattern-verifiers.py")

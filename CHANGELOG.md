@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Untyped bindings across modules** (#1736). `let lo = ClampLowerBound(val)`, where
+  `ClampLowerBound` is a public function of another module, no longer makes the next call
+  `ClampScore(lo, cap)` an unknown call. Before, it raised `Calor0411` (unknown call) and then
+  `Calor0410` (undeclared effect) on a pure caller. The callee's declared effect row is still
+  charged, exactly as for a typed binding.
+- **`System.Text.Encoding` getters are pure** (#1736). `Encoding.UTF8`, `ASCII`, `Unicode`,
+  `BigEndianUnicode`, `UTF32`, `Latin1` and `Default` now resolve through the BCL effect
+  manifest, so `File.ReadAllText(path, Encoding.UTF8)` needs only `! fs:r`. Encoding methods
+  such as `GetEncoding` stay unmapped.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

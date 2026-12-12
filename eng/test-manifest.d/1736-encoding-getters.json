@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 8,
+  "note": "#1736: seven pure System.Text.Encoding singleton getters and one unmapped Encoding method"
+}

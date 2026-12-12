@@ -39,7 +39,12 @@ basic, scalar-pattern, generic, arithmetic, idiom, string, contract-writing,
 collection, carrier, carrier-pattern, async, OOP, lambda, refactoring and both
 control-flow replays use their original generators in Git for the old arm, not
 translations of current programs. The paired refactoring benchmark separately
-checks the independent C# and native comparisons. Their sections below give the commands,
+checks the independent C# and native comparisons. The effects and advanced-contract
+replays (`--effects-system`, `--advanced-contracts`) take the v0.29 arm's inputs from
+the runners of the complete archived suite at
+`aa7056cddeb2dbb7a76e10973989fc8fdd7fd602`, selected as those runners selected them,
+and the current arm from the native runners at HEAD (#1736).
+Their sections below give the commands,
 input counts and limits. Keep these compatibility checks separate from the
 after-only benchmark. To check native
 solver loading on the archived and selected current compiler without a provider, run
@@ -61,6 +66,13 @@ results so dead calls cannot pass just by appearing in the source. The remote
 gate injects exceptions into the compiled stubs; it never uses a network or
 database. These are bounded checks of scalar programs, not a proof of
 equivalence for every input or an agent measurement.
+
+Gates 04 and 06 again bind a cross-module call result without a type
+(`let lo = ClampLowerBound(val)`, `let data = FetchRemote(url)`), as originally
+authored. Before 0.33 that untyped binding made the next cross-module call
+unresolved (`Calor0411`, then `Calor0410` on the pure caller); the compiler now
+charges an unambiguous cross-module function by name, as it does for a typed
+argument (#1736).
 
 The ten paired scenarios are also embedded in `calor self-test`. Canonical
 inputs and goldens live in `scenarios/`; synchronize embedded copies explicitly
@@ -2291,8 +2303,8 @@ in at least one case. Counterfactual compilation/runtime errors are failures,
 not dependence evidence. File byte-read/write alternatives are guarded too,
 so correct-baseline decoys that ignore ReadAllText or overwrite the result
 of WriteAllText/AppendAllText independently fail coupling. Disposable native
-UTF-8 codec helpers make those decoys compilable without changing effect
-manifests or weakening compilation. There is no universal codec claim.
+UTF-8 codec helpers keep those decoys away from the BCL text APIs under test.
+There is no universal codec claim.
 
 The console streams are deterministic and restored in `finally` after each
 invocation, including failures. Eight independently varied strings include
@@ -2534,6 +2546,33 @@ and genuine-old/current matrices remain deferred to the parent integration/repla
 schedule; no whole heavy matrix ran here, and these focused results do not grant
 whole-suite or milestone acceptance.
 
+#### Native-only runner (0.33, #1736)
+
+`test-effects-verifiers.py` now writes native controls directly; it has no
+authoring adapter and no retired notation. Retired spellings (type aliases,
+prefix nullability, prefix operators) and nested `func` helpers remain
+compile-failure negatives; section-marker inputs are no longer authored here.
+The three explicit-encoding
+positives (`ReadAllText`, `WriteAllText`, `AppendAllText` with
+`System.Text.Encoding.UTF8`) pass: `bcl-system` maps the seven
+`System.Text.Encoding` singleton getters as pure, so the getter no longer raises
+`Calor0411`/`Calor0410`. Parameter-refinement equivalents are positives; the
+verifier admits the refinement guard's `nameof(...)` argument and its
+`ArgumentOutOfRangeException` only inside a `throw`. The old/current replay
+(`--effects-system`) runs the archived suite's v0.29 inputs (60 prompt controls,
+eight local-helper controls and the direct-`ReadLine` `Calor0273` control) and
+this runner's native subset (`compatibility_controls()`, the local-helper controls
+and the same `Calor0273` control); see "Retained old-release controls" above.
+On the 0.33 branch it passed 142 real entries in 6.6 minutes (69 archived v0.29,
+73 native current; 33 positive, 109 rejected).
+
+On the 0.33 branch (Debug build, macOS ARM64) `python3
+tests/E2E/agent-tasks/test-effects-verifiers.py` passed nine tests in 882 seconds:
+130 of 130 attempted entries validated (30 positive, 99 rejected, one zero-credit
+bootstrap refusal; the rejections include one entered-body timeout and six
+native-image refusals), plus 34 preserved-profile positives and one native-only
+prerequisite.
+
 **Limits:** this is finite process supervision, not a sandbox or universal
 proof. The interposer refuses non-owned supplied paths and unmodeled external
 call/constructor surfaces before original IO. Supported console/string/math,
@@ -2683,7 +2722,7 @@ full milestone, agent-task-set, publication or release acceptance.
 
 ### Original advanced-contract verifier prerequisites
 
-The five unchanged `advanced-contracts` prompts now dispatch through the shared
+The five `advanced-contracts` prompts (ac-004 restated for 0.30, below) dispatch through the shared
 selected-compiler helper, rather than grepping `Contracts.calr`. Run:
 
 ```bash
@@ -2714,7 +2753,7 @@ fallbacks or finite candidate rejections.
 | `AllPositive(int[])` | Native result implication with a universal quantifier: every valid index has a positive signed element | 225, plus 13 successful read counterfactuals |
 | `HasNegative(int[])` | Native result implication with an existential quantifier: a valid index has a negative signed element | 225, plus 13 successful read counterfactuals |
 | `SafeIncrement(int x)` | Actual conditional postcondition `x > 0 => result > x` | 12 |
-| `Divide(int a, int b)` | Exact nonzero-divisor entry domain; the native nonzero predicate owns the exact message `Divisor must not be zero` | 155 valid divisions and 5 real Requires/message rejections |
+| `Divide(int a, int b)` | Exact nonzero-divisor entry domain; the exact message `Divisor must not be zero` belongs to a top-level body guard on that predicate (a refinement has no message clause) | 155 valid divisions and 5 real message rejections |
 | `ClampValue(int min, int max, int value)` | Multiple substantive native entry predicates, both bounds and in-range identity; no valid clamp output excluded | 1,183 valid clamps and 3 real Requires rejections |
 
 Array proofs model arbitrary signed Int32 elements and non-null arrays of
@@ -2814,6 +2853,30 @@ This unit changes no product source, authoritative task/fixture, TestData,
 active `.calr`/corpus subject, historical ledger/floor, version or workflow.
 The current five-task controls do not resolve the archived blocker or establish
 all 129 prerequisites, agent evaluation, milestone acceptance or release readiness.
+
+#### Native-only runner (0.33, #1736)
+
+`test-advanced-contract-verifiers.py` writes native controls directly:
+preconditions are parameter refinements, implications are `!p || q`, and
+quantifiers use `forall`/`exists` over `0..arr.Length`. The ac-004 prompt is
+restated for the 0.30 language: it asks for `b != 0` and the exact rejection
+message, and says a refinement has no message clause. The 0.30 reference spells
+such a message as an explicit body guard (`contracts.md`, "Declaration order and
+failure messages"); the verifier proves that guard's predicate equals the required
+entry domain and rejects a message on a vacuous or foreign predicate. The
+old/current replay (`--advanced-contracts`) runs this runner's native
+representative matrix (78 entries, every distinct category) and then the archived
+suite's 78 v0.29 inputs. On the 0.33 branch all 78 current entries passed; the
+v0.29 arm then stopped on the archived-arm blocker above (`Calor0200` on the
+original ac001/ac002 array postconditions), so the replay still exits 1.
+
+On the 0.33 branch (Debug build, macOS ARM64) `python3
+tests/E2E/agent-tasks/test-advanced-contract-verifiers.py` passed seven tests in
+1,301 seconds: 139 real advanced controls (23 positive including both ac-004
+positives, 114 finite rejections, two declared bounded timeouts) and 66
+preserved-profile positives. The finite-rejection classifier now also accepts
+the helper's identity line before its failure, which is the order a child
+prints with `PYTHONUNBUFFERED=1`; the identity value is still checked exactly.
 
 ### Paired refactoring benchmark prerequisites
 
