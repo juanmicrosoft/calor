@@ -1,0 +1,53 @@
+{
+  "attempts": [
+    {
+      "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+      "calorTreeDirty": false,
+      "classification": "server not loaded",
+      "costUsd": 0.0,
+      "date": "2026-12-12",
+      "journal": "codex.attempt-1.journal.jsonl",
+      "metered": "no",
+      "noStartReason": "Codex CLI 0.172.0 printed 'Untrusted project-local configuration is disabled. Run codex exec --trust to allow project configuration and MCP servers'; the client started no MCP server. The only calor mcp start (wrapper pid 23088) was a python3 script the model ran through /bin/zsh, sending its own initialize with clientInfo codex/1.",
+      "notes": "ChatGPT-plan login (auth_mode chatgpt, no API key): no API billing. Usage 130,721 input (116,608 cached) and 739 output tokens. A second attempt needs the operator to grant project trust (codex exec --trust, which persists trust in ~/.codex/config.toml); the agent did not grant it.",
+      "number": 1,
+      "observations": {
+        "calorHelpCalled": false,
+        "calorHelpCompleted": false,
+        "clientName": null,
+        "clientVersion": null,
+        "initialize": false,
+        "mcpStarts": 0,
+        "methods": [],
+        "primerRead": false,
+        "protocolVersion": null,
+        "resourcesList": false,
+        "resourcesRead": [],
+        "shellDrivenMcpStarts": 1,
+        "toolsList": false,
+        "userActionPrimerRead": null,
+        "wrapperStarts": 2
+      },
+      "prepared": "2026-12-12T05:07:42+00:00",
+      "prompts": 1,
+      "registrationUnchanged": true,
+      "userActionRead": "not-tried"
+    }
+  ],
+  "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+  "calorVersion": "0.32.0",
+  "client": "codex",
+  "clientLabel": "Codex CLI",
+  "clientVersion": "codex-cli 0.172.0",
+  "clientVersionSource": "codex --version; the client sent no initialize to the Calor server",
+  "date": "2026-12-12",
+  "initCommand": "calor init --ai codex --project src/Src.csproj --primer pointer",
+  "invocation": "codex exec --dangerously-bypass-hook-trust --sandbox workspace-write --json -m gpt-6.2-sol 'List the resources of the MCP server named `calor`. Read `calor://primer` and reply with its first line. Call the `calor_help` tool with action=syntax and query=overview. Do not write any file.'",
+  "issue": 1820,
+  "model": "gpt-6.2-sol",
+  "operatingSystem": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "outcome": "pending",
+  "prompt": "List the resources of the MCP server named `calor`. Read `calor://primer` and reply with its first line. Call the `calor_help` tool with action=syntax and query=overview. Do not write any file.",
+  "registration": ".codex/config.toml",
+  "schema": 1
+}

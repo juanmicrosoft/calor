@@ -50,6 +50,13 @@ Fixed by #1820 before any session. `classify` reads them from one journal:
 | server not loaded | a `calor mcp` start line, but no `initialize` |
 | void | no `calor mcp` start line: the client never reached the wrapper |
 
+The wrapper records the process that started it. A `calor mcp` started by a
+shell or by Python is the model driving the server through a tool call, not the
+client loading the registration `calor init` wrote: its requests do not count
+toward the outcome, and `shellDrivenMcpStarts` records it. For a journal written
+before the wrapper recorded its parent, pass `record --shell-driven-pid <pid>`.
+The dry pass starts the wrapper from this script and is exempt.
+
 A void attempt is not classified: fix the launch (PATH, workspace trust,
 server start) and prepare a new attempt. Void attempts do not count toward the
 two attempts, but their prompts count toward the prompt limit. If the client
@@ -107,6 +114,12 @@ Build the compiler first: `dotnet build src/Calor.Compiler -c Release`.
    | `claude` | `claude -p --model <model> --dangerously-skip-permissions --output-format json '<prompt>'`, with `HOME` set to the disposable home (authenticate inside it) |
    | `copilot-cli` | Optional: `copilot --model <model> --allow-all-tools --prompt '<prompt>'`. `calor init` does not configure this client; the row records whether it loads `.vscode/mcp.json` at all. "Not checked" is acceptable. |
 
+   Codex CLI 0.172.0 loads a project's `.codex/config.toml`, and so the
+   server `calor init` registered, only for a trusted project; otherwise it
+   prints "Untrusted project-local configuration is disabled". Granting trust
+   (`codex exec --trust`) is the operator's decision and persists in the
+   operator's `~/.codex/config.toml`; the script does not grant it.
+
    The Gemini and Copilot CLI invocations are not on record elsewhere in the
    repository. If an installed version rejects a flag, pass the command actually
    run to `record --invocation`.
@@ -154,5 +167,6 @@ authorise that spend; the maintainer authorises it by running the sessions.
 
 ## Prompts sent and metered spend
 
-No session has run. Prompts sent: 0 of 10. Metered spend: $0.00 of $5.00.
+One session has run: Codex CLI attempt 1 (2026-12-12, ChatGPT-plan login, no
+API key, not metered). Prompts sent: 1 of 10. Metered spend: $0.00 of $5.00.
 Update this line from `summary` after the sessions.
