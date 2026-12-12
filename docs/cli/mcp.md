@@ -229,8 +229,41 @@ Desktop configuration can contain:
 ```
 
 For VS Code, use the same entry under `servers` in `.vscode/mcp.json`.
-`calor init --ai claude` and `calor init --ai gemini` generate their respective
-client configuration.
+
+### What `calor init` registers, per client
+
+Each row names the file `calor init --ai <agent>` writes and the recorded
+`initialize` request that `McpClientCompatibilityTests` replays against a real
+`calor mcp --stdio` process (#1652). A fixture's `source` field says whether it was
+recorded from the client, built from the client's installed source, or built
+from documentation.
+
+| Client | `--ai` | Registration written | Handshake fixture | Known limits |
+|---|---|---|---|---|
+| Claude Code 2.1.326 | `claude` | `~/.claude.json`, under the project's entry | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/claude-code.json) from `claude mcp list` (no model call) | Sends `server/discover` first and falls back to `initialize` on the error. Schema limits below. No transcript shows a tool call returning. |
+| Codex CLI 0.172.0 | `codex` | `.codex/config.toml` | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/codex.json) from one `codex exec` session | Ignores the project's `.codex/config.toml` until the project is trusted (`codex exec --trust`). No transcript shows a tool call returning through the `calor init` registration. |
+| Gemini CLI 0.73.0 | `gemini` | `.gemini/settings.json` | [built from the client's installed source](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/gemini-cli.json) | Disables the stdio server of an untrusted folder. No session recorded. |
+| GitHub Copilot in VS Code agent mode | `github` | `.vscode/mcp.json` | [built from documentation](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/vscode-copilot.json) | No session recorded. GitHub Copilot CLI reads `.mcp.json` or `.github/mcp.json`, not `.vscode/mcp.json`, and passes server instructions to the model only for allowlisted servers. |
+
+### Tool schema limits by client
+
+A lint checks every tool's `inputSchema` against each client's sourced rules:
+the tool-name pattern of the client's model API, an `object` input schema
+([MCP tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)),
+Gemini's parameter-name pattern, and the 128-tool limits of Gemini and VS Code.
+These findings are the known limits:
+
+| Client | Tool | Rule | Source |
+|---|---|---|---|
+| Claude Code | `calor_check` | `anthropic-top-level-combiner` | [Messages API rejection reported in opencode#38616](https://github.com/anomalyco/opencode/issues/38616) |
+| Claude Code | `calor_file_write` | `anthropic-top-level-combiner` | [Messages API rejection reported in opencode#38616](https://github.com/anomalyco/opencode/issues/38616) |
+
+`calor_check` has a top-level `anyOf` and `calor_file_write` a top-level `allOf`.
+The Anthropic Messages API is reported to reject a tool `input_schema` with a
+top-level `anyOf`, `oneOf` or `allOf`. Claude Code 2.1.326 lists both tools. Whether
+it rewrites them before calling the API is not verified. A client that forwards
+MCP schemas to the Messages API unchanged may fail on them. The server checks
+these requirements itself, so the combiners only document them.
 
 ### Resource reads by client
 
