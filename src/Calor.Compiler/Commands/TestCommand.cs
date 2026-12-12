@@ -362,11 +362,16 @@ public static class TestCommand
             var reusedContracts = 0;
             var reusedComplete = true;
             var reusedModules = new List<(string Path, string Text, Ast.ModuleNode Module)>();
+            // Declaration IDs are looked up only for files that carry a diagnostic. A reused
+            // file has none of its own, but cross-module enforcement can report into it.
+            var diagnosedFiles = diagnostics.Select(d => d.FilePath).OfType<string>()
+                .Select(Path.GetFullPath).ToHashSet(BuildStateCache.GetPathComparer());
             foreach (var file in compiled.Skipped)
             {
                 generated[file.FullName] = reuse!.ReadOutput(file);
                 var text = File.ReadAllText(file.FullName);
-                if (new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
+                if (diagnosedFiles.Contains(Path.GetFullPath(file.FullName))
+                    && new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
                     is { } module)
                     reusedModules.Add((file.FullName, text, module));
                 if (reuse.RecordedContracts(file) is { } count)
