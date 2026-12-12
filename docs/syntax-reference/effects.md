@@ -863,17 +863,43 @@ For `HasValue` and `GetValueOrDefault()` the pure contract is correct.
 
 ### Namespace defaults: `System.Reflection`, `System.Threading`, `System.Threading.Tasks`
 
-These three namespaces have an empty default effect list. A member of them
-with no manifest entry of its own is therefore pure. For example, a public
-function declared `!` whose body is
-`return System.Reflection.Assembly.LoadFrom(path)` compiles without an effect
-diagnostic, although loading an assembly reads a file and can run its code.
-Some reflection calls are already charged `unknown` and rejected in a pure
-function, for example `MethodInfo.Invoke` and `System.Activator.CreateInstance`.
+This is no longer an assumption. Before 0.33 these three namespaces had an empty
+default effect list, so a member with no manifest entry of its own was pure.
+For example, a public function declared `!` whose body is
+`return System.Reflection.Assembly.LoadFrom(path)` compiled, although loading an
+assembly reads a file and can run its code.
 
-This is a known gap, and it is fixed after 0.32. The fix corrects a built-in
-contract, so it may reject a program that compiles today; the compatibility
-promise allows that for soundness corrections
+Since 0.33 the default for all three namespaces is `unknown`. That call now
+reports `Calor0410` (the function uses an effect its row does not declare). A
+member of these namespaces is pure only if it has its own manifest entry:
+
+| Type | Entries |
+|:-----|:--------|
+| `AssemblyName` | `Name`, `Version`, `FullName`: pure |
+| `TargetInvocationException` | `InnerException`: pure |
+| `CancellationToken` | `None`, `IsCancellationRequested`, `CanBeCanceled`, `new CancellationToken(bool)`: pure; `ThrowIfCancellationRequested`: `throw`; `Register`, `UnsafeRegister`: `unknown` |
+| `Interlocked` | `Read`, `MemoryBarrier`: pure; `Increment`, `Decrement`, `Add`, `Exchange`, `CompareExchange`, `And`, `Or`: `mut` |
+| `Volatile` | `Read`: pure; `Write`: `mut` |
+| `Monitor` | `IsEntered`: pure; `Enter`, `TryEnter`, `Exit`, `Wait`, `Pulse`, `PulseAll`: `mut` |
+| `ValueTask` | `CompletedTask`, `FromResult`, `ConfigureAwait`: pure |
+| `ValueTask<T>` | constructors and `ConfigureAwait`: pure; `Result`, `IsCompleted` and the other status getters, `AsTask`, `GetAwaiter`, `Preserve`, `Equals`, `GetHashCode`, `ToString` and `==`: `unknown`, because they can call a custom `IValueTaskSource` or the result type's overrides |
+
+The existing entries for `Thread`, `Task`, `Task<T>` and `CancellationTokenSource`
+are unchanged. A lambda passed to one of them is still charged its own row at the
+call site.
+
+Reflection members that can load an assembly, raise the `AssemblyResolve` event
+(your handler runs) or dispatch to an override in a subclass are named `unknown`
+explicitly. These include `Assembly.Load`, `LoadFrom`, `LoadFile`, `GetName`,
+`GetTypes`, `GetType` and `ExportedTypes`, `MethodInfo.GetParameters`,
+`IsDefined` and `Name`, and `ParameterInfo.Name`, `ParameterType` and
+`HasDefaultValue`.
+
+If your code calls one of these members, declare `! unknown` on the function, or
+add an entry for the member to your project's effect manifest (see
+[Effect manifests](/guides/effect-manifests/)) if you know its effects. This
+correction may reject a program that compiled before. The compatibility promise
+allows that for a soundness correction to a built-in contract
 ([#1805](https://github.com/juanmicrosoft/calor/issues/1805)).
 
 ---
