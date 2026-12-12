@@ -1,12 +1,12 @@
 {
   "claude": {
     "instructionFile": "CLAUDE.md",
-    "defaultPrimer": "inline",
+    "defaultPrimer": "pointer",
     "writeHook": true
   },
   "codex": {
     "instructionFile": "AGENTS.md",
-    "defaultPrimer": "inline",
+    "defaultPrimer": "pointer",
     "writeHook": true
   },
   "gemini": {
