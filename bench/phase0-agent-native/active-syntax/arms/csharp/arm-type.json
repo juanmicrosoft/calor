@@ -1,0 +1,70 @@
+{
+  "schema": "arm-type/1",
+  "name": "csharp",
+  "description": "C# on .NET: an inline SDK-style library project, no preflight.",
+  "toolchain": "dotnet",
+  "calorProduct": false,
+  "starter": "csharp",
+  "reference": "reference/csharp",
+  "project": {
+    "kind": "file",
+    "file": "Src.csproj"
+  },
+  "sourceGlobs": [
+    "*.cs",
+    "*.calr"
+  ],
+  "excludeDirs": [
+    "obj",
+    "bin"
+  ],
+  "shim": {
+    "tool": "dotnet",
+    "count": {
+      "build": [
+        "build"
+      ],
+      "test": [
+        "test"
+      ],
+      "run": [
+        "run"
+      ]
+    }
+  },
+  "build": {
+    "command": [
+      "dotnet",
+      "build",
+      "--nologo",
+      "-v",
+      "q"
+    ],
+    "prompt": "dotnet build"
+  },
+  "grader": {
+    "kind": "xunit-heldout"
+  },
+  "preflight": {
+    "kind": "none"
+  },
+  "writeBlock": {
+    "pattern": "\\.g\\.cs$",
+    "message": "BLOCKED: .g.cs files are generated; edit the .calr source",
+    "standalone": false
+  },
+  "agentBuildPatterns": [
+    {
+      "class": "dotnet-test",
+      "regex": "\\bdotnet\\s+test\\b"
+    },
+    {
+      "class": "dotnet-build",
+      "regex": "\\bdotnet\\s+build\\b"
+    },
+    {
+      "class": "calor",
+      "regex": "(?:^|[;&|(]\\s*|\\s)(?:dotnet\\s+\\S*calor\\.dll|calor)(?=\\s|$)"
+    }
+  ]
+}

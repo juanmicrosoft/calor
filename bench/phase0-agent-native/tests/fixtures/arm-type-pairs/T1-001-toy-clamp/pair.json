@@ -1,0 +1,12 @@
+{
+  "id": "T1-001-toy-clamp",
+  "category": "T1",
+  "spec": "spec.md",
+  "tests": {"path": "tests", "runner": "command", "heldOut": true},
+  "arms": {"toy": {"fixture": "toy"}},
+  "parity": {"counts": {"toy": {"declCount": 2, "complexity": 4}}, "notes": "Test fixture for the arm abstraction (#1827); not a benchmark pair."},
+  "iterationBudget": 10,
+  "timeoutSeconds": 120,
+  "gateEligible": false,
+  "retiredReason": "test fixture; never pooled"
+}

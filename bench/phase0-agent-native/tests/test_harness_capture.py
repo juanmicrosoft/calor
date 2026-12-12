@@ -368,7 +368,9 @@ class AgentBuildsAreArchived(unittest.TestCase):
     def test_runners_write_agent_builds_jsonl(self):
         for runner in (RUN_PAIR, RUN_BUNDLE):
             src = _read(runner)
-            self.assertIn('builds "$ws_out/transcript.jsonl" > "$ws_out/agent-builds.jsonl"', src, runner)
+            # run-pair.sh passes the arm type's build-call patterns between the two (#1827).
+            self.assertRegex(src, r'builds "\$ws_out/transcript\.jsonl"(?:[^>\n]|\\\n)*> "\$ws_out/agent-builds\.jsonl"',
+                             runner)
             self.assertIn("agentBuilds:$agent_builds", src, runner)
             self.assertIn("turns:$turns", src, runner)
 
