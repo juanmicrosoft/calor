@@ -1,0 +1,9 @@
+{
+  "key": "arm-a-v0.29.0",
+  "label": "A",
+  "language": "calor",
+  "fixtures": "pair",
+  "armRepoRoot": "../calor-eval-products/v0.29.0",
+  "calorDll": "../calor-eval-products/v0.29.0/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+  "exemplar": "bench/phase0-agent-native/registrations/eval-0.30-primers/arm-a.md"
+}
