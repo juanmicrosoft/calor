@@ -240,8 +240,8 @@ from documentation.
 
 | Client | `--ai` | Registration written | Handshake fixture | Known limits |
 |---|---|---|---|---|
-| Claude Code 2.1.326 | `claude` | `~/.claude.json`, under the project's entry | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/claude-code.json) from `claude mcp list` (no model call) | Sends `server/discover` first and falls back to `initialize` on the error. Schema limits below. No transcript shows a tool call returning. |
-| Codex CLI 0.172.0 | `codex` | `.codex/config.toml` | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/codex.json) from one `codex exec` session | Ignores the project's `.codex/config.toml` until the project is trusted (`codex exec --trust`). No transcript shows a tool call returning through the `calor init` registration. |
+| Claude Code 2.1.326 | `claude` | `~/.claude.json`, under the project's entry | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/claude-code.json) from `claude mcp list` (no model call); [#1820 session](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/client-resource-check/evidence/claude.attempt-1.journal.jsonl) lists the tools and gets a `calor_help` result | Sends `server/discover` first and falls back to `initialize` on the error. Schema limits below. |
+| Codex CLI 0.172.0 | `codex` | `.codex/config.toml` | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/codex.json) from one `codex exec` session; [#1820 session](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/client-resource-check/evidence/codex.attempt-2.journal.jsonl) lists the tools and gets a `calor_help` result | Ignores the project's `.codex/config.toml` until the project is trusted (`codex exec --trust`). |
 | Gemini CLI 0.73.0 | `gemini` | `.gemini/settings.json` | [built from the client's installed source](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/gemini-cli.json) | Disables the stdio server of an untrusted folder. No session recorded. |
 | GitHub Copilot in VS Code agent mode | `github` | `.vscode/mcp.json` | [built from documentation](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/vscode-copilot.json) | No session recorded. GitHub Copilot CLI reads `.mcp.json` or `.github/mcp.json`, not `.vscode/mcp.json`, and passes server instructions to the model only for allowlisted servers. |
 
@@ -276,11 +276,11 @@ client has no outcome yet; the Limits column says why.
 
 | Client | Version | Date | Calor commit | Outcome | Limits |
 |---|---|---|---|---|---|
-| Codex CLI | 0.172.0 | 2026-12-12 | `e699f73973a5` | pending | Attempt 1: server not loaded. Codex ignores the `.codex/config.toml` that `calor init` writes until the project is trusted (`codex exec --trust`, or the trust prompt of an interactive session). The model then started `calor mcp` itself from a shell script; the check does not count that as the client. Attempt 2 needs the operator to grant trust. |
-| Gemini CLI | | | | pending | Not installed on the checking host. |
-| GitHub Copilot in VS Code agent mode | | | | pending | VS Code not installed on the checking host; needs an operator in the editor. |
-| Claude Code | | | | pending | Needs an operator to sign in inside the disposable `HOME`. |
-| GitHub Copilot CLI (optional) | | | | pending | |
+| Codex CLI | 0.172.0 | 2026-12-12 | `f2de281077d3` | reads | Codex ignores the `.codex/config.toml` that `calor init` writes until the project is trusted. Attempt 1 (untrusted) did not load the server; the model then started `calor mcp` from a shell, which the check does not count. Attempt 2 trusted only the disposable project (`codex exec --trust`); the entry was removed afterwards. |
+| Gemini CLI | | 2026-12-12 | | not checked | No unattended subscription login on the checking host, and only $0 runs were allowed. Gemini CLI 0.73.0 also disables a project stdio server until the folder is trusted. |
+| GitHub Copilot in VS Code agent mode | | 2026-12-12 | | not checked | VS Code is not installed on the checking host; the session needs an operator in the editor. |
+| Claude Code | 2.1.326 | 2026-12-12 | `f2de281077d3` | reads | |
+| GitHub Copilot CLI (optional) | 1.0.124 | 2026-12-12 | | not checked | Premium requests may bill, and only $0 runs were allowed. It reads `.mcp.json` or `.github/mcp.json`, not the `.vscode/mcp.json` that `calor init` writes. |
 
 Outcomes: **reads** (the client read `calor://primer` after the prompt alone),
 **cannot read** (the server initialized, but no read in two attempts),

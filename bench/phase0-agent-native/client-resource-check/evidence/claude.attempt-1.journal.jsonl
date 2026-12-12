@@ -1,0 +1,40 @@
+{"argv": ["mcp", "--stdio"], "cwd": "<project>", "effectiveArgv": ["mcp", "--stdio", "--verbose"], "kind": "start", "parent": {"command": "claude", "pid": 43590}, "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"id\":\"server-discover-probe-1\",\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"claude-code\",\"title\":\"Claude Code\",\"version\":\"2.1.326\",\"description\":\"Anthropic's agentic coding tool\",\"websiteUrl\":\"https://claude.com/claude-code\"},\"io.modelcontextprotocol/clientCapabilities\":{\"roots\":{\"listChanged\":true},\"elicitation\":{\"form\":{},\"url\":{}},\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}}}}}", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] MCP server starting...", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 508 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Received request: server/discover", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 116 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"roots\":{\"listChanged\":true},\"elicitation\":{\"form\":{},\"url\":{}}},\"clientInfo\":{\"name\":\"claude-code\",\"title\":\"Claude Code\",\"version\":\"2.1.326\",\"description\":\"Anthropic's agentic coding tool\",\"websiteUrl\":\"https://claude.com/claude-code\"}},\"jsonrpc\":\"2.0\",\"id\":0}", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 341 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Received request: initialize", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Handling initialize", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 459 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"method\":\"tools/list\",\"jsonrpc\":\"2.0\",\"id\":1}", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"method\":\"prompts/list\",\"jsonrpc\":\"2.0\",\"id\":2}", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"method\":\"resources/list\",\"jsonrpc\":\"2.0\",\"id\":3}", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 54 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Received request: notifications/initialized", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 46 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Received request: tools/list", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Handling tools/list (19 tools)", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 34217 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 48 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Received request: prompts/list", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Handling prompts/list (2 prompts)", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 438 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 50 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Received request: resources/list", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP] Handling resources/list (9 resources)", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 1728 bytes", "pid": 43704, "time": "2026-12-12T06:02:03Z"}
+{"kind": "request", "line": "{\"method\":\"resources/read\",\"params\":{\"uri\":\"calor://primer\"},\"jsonrpc\":\"2.0\",\"id\":4}", "pid": 43704, "time": "2026-12-12T06:02:06Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 84 bytes", "pid": 43704, "time": "2026-12-12T06:02:06Z"}
+{"kind": "log", "line": "[MCP] Received request: resources/read", "pid": 43704, "time": "2026-12-12T06:02:06Z"}
+{"kind": "log", "line": "[MCP] Handling resources/read: calor://primer", "pid": 43704, "time": "2026-12-12T06:02:06Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 7533 bytes", "pid": 43704, "time": "2026-12-12T06:02:06Z"}
+{"kind": "request", "line": "{\"method\":\"tools/call\",\"params\":{\"name\":\"calor_help\",\"arguments\":{\"action\":\"syntax\",\"query\":\"overview\"},\"_meta\":{\"claudecode/toolUseId\":\"toolu_01Wkhm6tpLZ5WsbQseSq4c7p\",\"progressToken\":5}},\"jsonrpc\":\"2.0\",\"id\":5}", "pid": 43704, "time": "2026-12-12T06:02:07Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 212 bytes", "pid": 43704, "time": "2026-12-12T06:02:07Z"}
+{"kind": "log", "line": "[MCP] Received request: tools/call", "pid": 43704, "time": "2026-12-12T06:02:07Z"}
+{"kind": "log", "line": "[MCP] Handling tools/call: calor_help", "pid": 43704, "time": "2026-12-12T06:02:07Z"}
+{"kind": "log", "line": "[MCP] Tool calor_help completed in 15ms (isError: False)", "pid": 43704, "time": "2026-12-12T06:02:07Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 2481 bytes", "pid": 43704, "time": "2026-12-12T06:02:07Z"}

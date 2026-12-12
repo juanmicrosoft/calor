@@ -1,0 +1,10 @@
+{
+  "attempts": [],
+  "client": "copilot-cli",
+  "clientLabel": "GitHub Copilot CLI (optional)",
+  "date": "2026-12-12",
+  "issue": 1820,
+  "notCheckedReason": "Premium requests may bill and the user allowed only $0 runs. Copilot CLI 1.0.124 reads workspace MCP config from .mcp.json or .github/mcp.json, not the .vscode/mcp.json that calor init writes.",
+  "outcome": "not checked",
+  "schema": 1
+}
