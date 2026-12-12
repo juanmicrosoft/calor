@@ -1,0 +1,2 @@
+{"schema":"watch-rebuild/1","ts":"2026-12-12T06:25:55.3287764Z","rebuild":1,"initial":true,"compiled":106,"skipped":0,"anyErrors":false,"latencyMs":58315,"debounceMs":200}
+{"schema":"watch-rebuild/1","ts":"2026-12-12T06:26:50.2539445Z","rebuild":2,"initial":false,"compiled":71,"skipped":35,"anyErrors":false,"latencyMs":54679,"debounceMs":200}
