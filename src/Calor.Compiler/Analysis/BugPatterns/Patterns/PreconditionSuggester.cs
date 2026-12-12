@@ -192,7 +192,14 @@ public sealed class PreconditionSuggester : IBugPatternChecker
             }
         }
 
+        // #909: a deferred child (the fallback of ??, a conditional branch) runs only on some
+        // paths, so a function-level refinement would be stronger than the code requires.
+        var deferred = BoundChildren.DeferredOf(expr).ToHashSet(ReferenceEqualityComparer.Instance);
         foreach (var child in BoundNodeHelpers.GetChildExpressions(expr))
+        {
+            if (deferred.Contains(child))
+                continue;
             CheckExpression(child, parameterIds, guardedParameterIds, guardedParams, diagnostics, function);
+        }
     }
 }

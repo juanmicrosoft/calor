@@ -224,7 +224,7 @@ module Test Test block
     public void V062_InlineSiblingContext_StmtCalls_KeepCloser()
     {
         // Lambda short-statement-body emits multiple statements space-joined
-        // on a single line, inside _inInlineSiblingContext. Stmt-context
+        // on a single line. Stmt-context
         // elision must be suppressed there to avoid sibling absorption.
         var lam = new LambdaExpressionNode(
             default,

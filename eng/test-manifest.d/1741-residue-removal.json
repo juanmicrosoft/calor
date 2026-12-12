@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": -78,
+  "note": "#1741: drop 79 tests of deleted OperatorSuggestions and AttributeHelper heuristics; add 2 removed dbr/dbw code cases; retire the inline-sibling emitter guard"
+}

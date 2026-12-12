@@ -290,8 +290,7 @@ module Test Test block
     public void Bug3_BindWithBothPascalCase_FallsToNameTypeFormat()
     {
         // When both positions are PascalCase (e.g., §B{HttpClient:MyClient}),
-        // both pass IsLikelyType, so the condition !IsLikelyType(pos1) is false,
-        // and we fall through to {name:type} format.
+        // the binding reads {name:type}.
         // This means: HttpClient is the name, MyClient is the type.
         var source = @"
 module Test Test block
@@ -462,82 +461,6 @@ module Transliterator Transliterator block
     // --- Parametric/fuzz tests for attribute heuristics ---
 
     [Theory]
-    [InlineData("i32", true)]
-    [InlineData("i64", true)]
-    [InlineData("u8", true)]
-    [InlineData("f32", true)]
-    [InlineData("str", true)]
-    [InlineData("string", true)]
-    [InlineData("bool", true)]
-    [InlineData("char", true)]
-    [InlineData("void", true)]
-    [InlineData("int", true)]
-    [InlineData("float", true)]
-    // Nullable/Result/Generic types
-    [InlineData("?i32", true)]
-    [InlineData("str!Exception", true)]
-    [InlineData("List<i32>", true)]
-    [InlineData("Dictionary<str,i32>", true)]
-    // Array types
-    [InlineData("[i32]", true)]
-    [InlineData("[str]", true)]
-    // PascalCase .NET types
-    [InlineData("StringBuilder", true)]
-    [InlineData("ConsoleKeyInfo", true)]
-    [InlineData("HttpClient", true)]
-    [InlineData("Encoding", true)]
-    [InlineData("IO", false)]        // All caps, 2 chars — no lowercase
-    [InlineData("A", false)]         // Single char
-    // camelCase identifiers — should NOT be types
-    [InlineData("myVar", false)]
-    [InlineData("keyPressed", false)]
-    [InlineData("buf1", false)]
-    [InlineData("count", false)]
-    [InlineData("result", false)]
-    [InlineData("sb", false)]
-    // Edge cases
-    [InlineData("", false)]
-    [InlineData("x", false)]
-    [InlineData("X", false)]         // Single uppercase — too short for PascalCase heuristic
-    [InlineData("ABC", false)]       // All caps, no lowercase
-    [InlineData("URL", false)]       // All caps abbreviation
-    [InlineData("Id", true)]         // Short but PascalCase with lowercase
-    public void IsLikelyType_ClassifiesCorrectly(string value, bool expected)
-    {
-        var actual = AttributeHelper.IsLikelyType(value);
-        Assert.Equal(expected, actual);
-    }
-
-    [Theory]
-    // {type:name} format — type-first when type is recognized and name isn't
-    [InlineData("ConsoleKeyInfo", "keyPressed", "keyPressed", "ConsoleKeyInfo")]  // Bug 3 pattern
-    [InlineData("i32", "count", "count", "INT")]                                  // Primitive type first
-    [InlineData("str", "name", "name", "STRING")]                                 // str type first
-    [InlineData("StringBuilder", "sb", "sb", "StringBuilder")]                    // PascalCase type
-    [InlineData("?i32", "result", "result", "NULLABLE[inner=INT]")]                 // Nullable type
-    // {name:type} format — fallback when pos0 isn't a type
-    [InlineData("myVar", "i32", "myVar", "INT")]                                  // Original format
-    [InlineData("count", "u64", "count", "INT[bits=64][signed=false]")]           // name:type
-    // Both PascalCase — ambiguous, falls to {name:type}
-    [InlineData("HttpClient", "MyService", "HttpClient", "MyService")]            // Both PascalCase
-    [InlineData("StringBuilder", "StringBuilder", "StringBuilder", "StringBuilder")] // Same name
-    public void InterpretBindAttributes_DetectsCorrectFormat(
-        string pos0, string pos1, string expectedName, string expectedType)
-    {
-        var attrs = new AttributeCollection();
-        attrs.Add("_pos0", pos0);
-        attrs.Add("_pos1", pos1);
-        attrs.Add("_posCount", "2");
-
-        var (name, mutable, typeName) = AttributeHelper.InterpretBindAttributes(attrs);
-
-        Assert.Equal(expectedName, name);
-        Assert.NotNull(typeName);
-        Assert.Equal(expectedType, typeName);
-        Assert.False(mutable);
-    }
-
-    [Theory]
     [InlineData("buf1", "char", "char")]
     [InlineData("arr1", "i32", "int")]
     [InlineData("names", "str", "string")]
@@ -628,44 +551,6 @@ module Test Test block
         var result = ParseAndEmit(source);
         Assert.Contains("'\\n'", result);
     }
-
-    #region Bind :const Backward Compatibility
-
-    [Fact]
-    public void InterpretBindAttributes_NameConst_ParsesAsImmutableNoType()
-    {
-        // Legacy format: {name:const}
-        var attrs = new AttributeCollection();
-        attrs.Add("_pos0", "count");
-        attrs.Add("_pos1", "const");
-        attrs.Add("_posCount", "2");
-
-        var (name, mutable, typeName) = AttributeHelper.InterpretBindAttributes(attrs);
-
-        Assert.Equal("count", name);
-        Assert.False(mutable);
-        Assert.Null(typeName);
-    }
-
-    [Fact]
-    public void InterpretBindAttributes_TypeNameConst_ParsesAsImmutableWithType()
-    {
-        // Legacy format: {type:name:const}
-        var attrs = new AttributeCollection();
-        attrs.Add("_pos0", "i32");
-        attrs.Add("_pos1", "count");
-        attrs.Add("_pos2", "const");
-        attrs.Add("_posCount", "3");
-
-        var (name, mutable, typeName) = AttributeHelper.InterpretBindAttributes(attrs);
-
-        Assert.Equal("count", name);
-        Assert.False(mutable);
-        Assert.NotNull(typeName);
-        Assert.Equal("INT", typeName);
-    }
-
-    #endregion
 
     #region CalorEmitter Bind Format
 

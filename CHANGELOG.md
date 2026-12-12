@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changes
+
+- **`Calor0006` names the replacement for every retired `§` marker.** The lexer
+  error for a retired section marker now covers all 235 markers that compilers
+  before 0.30 accepted, not 15. For example, `§R` says "Use 'return expression'."
+  and `§IDX` says "Use 'items[index]'.". Option and Result markers point to
+  nullable types and exceptions. `calor_help` now explains `Calor0006` (#1788).
+- **`! dbr` and `! dbw` name their replacement.** These old database effect
+  spellings were still in the effect registry as internal values. They are gone,
+  and a row that writes them is the error `Calor0403` naming `db:r` or `db:w`.
+  No program that compiled before changes meaning (#1741).
+- **`Calor0926` no longer over-suggests a refinement.** This `--all-findings`
+  suggestion proposed `y | (# != 0)` for a division that runs only on some paths,
+  such as the fallback of `x ?? 10 / y`. It now skips the `??` fallback, the
+  consequent of an implication and lambda bodies (#909).
+- **The language server prefers only safe fixes.** A quick fix is marked
+  preferred, which an editor's auto-fix command applies without review, only when
+  the fix is marked safe to apply. A test now pins that no fix that edits an
+  effect row or a contract is ever marked safe (#1801).
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
@@ -265,7 +285,9 @@ This release publishes no new benchmark results.
   reads only the native syntax: lowercase keywords (`module`, `func`, `let`, `if`),
   indentation for blocks, and ordinary C# expressions and calls (`x * x`,
   `items.Count`, `Console.WriteLine(s)`). Every `§` marker is the lexer error
-  `Calor0006`, which names the native form to use. Closer tags, typed-literal
+  `Calor0006`. In 0.30 its message named the native form for 15 markers (such as
+  `§M`, `§F` and `§B`) and for closers; every other marker got one generic
+  sentence. Closer tags, typed-literal
   prefixes such as `INT:42`, prefix (Lisp-style) operators, Option/Result, statement
   and declaration IDs in source (they live in `.calor/ids.json`), and the
   synonym spellings are gone too. This was a deliberate no-compatibility change

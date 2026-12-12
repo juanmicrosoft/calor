@@ -27,6 +27,19 @@ public class ExplainErrorToolTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_Calor0006_ExplainsRetiredMarkers()
+    {
+        // #1788: calor_help explains the code so the one-line error can stay short.
+        var args = JsonDocument.Parse("""{"action": "error", "error": "Calor0006"}""").RootElement;
+        var result = await _tool.ExecuteAsync(args);
+        Assert.False(result.IsError);
+        var json = JsonDocument.Parse(result.Content[0].Text!).RootElement;
+        var explanation = json.GetProperty("explanation").GetString();
+        Assert.Contains("'§' section marker", explanation, StringComparison.Ordinal);
+        Assert.Contains("nullable types and exceptions", explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WithMissingParameter_ReturnsError()
     {
         var args = JsonDocument.Parse("""{"action": "error"}""").RootElement;
