@@ -138,9 +138,10 @@ public sealed class EffectRowCorpusShapeTests
         // (14 bench/mcp task files, nine stale conversion snapshots, 07_collections'
         // output.g.calr and mismatched_ids.calr) and moves scripts/h2_edit_fixture.calr and
         // h2_deep_fixture.calr to scripts/historical/*.calr.txt, bringing it to 934.
-        // The sweep below still covers every file. A drift from 934 means the sweep is no
+        // #1799 adds tools/calor-o200k-count/o200k-count.calr, bringing it to 935.
+        // The sweep below still covers every file. A drift from 935 means the sweep is no
         // longer measuring the corpus it claims to.
-        Assert.Equal(934, files.Count);
+        Assert.Equal(935, files.Count);
 
         // The allowlist must not go stale: an entry earns its place by actually
         // writing a same-line row, and it must still be a committed file.
