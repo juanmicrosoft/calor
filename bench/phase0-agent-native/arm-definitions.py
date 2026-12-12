@@ -109,11 +109,12 @@ def definitions_root(root=None):
 ARM_TYPE_FILE = "arm-type.json"
 ARM_TYPE_SCHEMA = "arm-type/1"
 ARM_TYPE_KEYS = {"schema", "name", "toolchain", "calorProduct", "starter", "reference", "project",
-                 "sourceGlobs", "excludeDirs", "shim", "build", "grader", "preflight",
+                 "sourceGlobs", "excludeDirs", "shim", "build", "grader", "graders", "preflight",
                  "writeBlock", "agentBuildPatterns", "description"}
 TOOLCHAINS = ("dotnet", "command")
 JOURNAL_COMMANDS = ("build", "test", "run")
-PLACEHOLDERS = ("{task}", "{arm}", "{src}", "{work}", "{out}", "{typeDir}")
+PLACEHOLDERS = ("{task}", "{arm}", "{src}", "{work}", "{out}", "{typeDir}", "{bench}")
+RUNNERS = ("dotnet-test", "process-oracle", "command")
 
 
 def _search_roots(root=None):
@@ -137,6 +138,24 @@ def _command(value, what, base):
             if match not in PLACEHOLDERS:
                 raise ValueError("%s uses unknown placeholder %s" % (what, match))
     return words
+
+
+def _grader(grader, toolchain, base, runner):
+    if not isinstance(grader, dict) or grader.get("kind") not in ("xunit-heldout", "command"):
+        raise ValueError('grader must be {"kind": "xunit-heldout" | "command"}')
+    resolved = {"kind": grader["kind"]}
+    if grader["kind"] == "xunit-heldout":
+        if toolchain != "dotnet" or set(grader) != {"kind"} or runner != "dotnet-test":
+            raise ValueError("the xunit-heldout grader belongs to the dotnet toolchain and the "
+                             "dotnet-test runner, and takes no fields")
+    else:
+        if set(grader) != {"kind", "command", "count"}:
+            raise ValueError("a command grader holds command and count")
+        if runner == "dotnet-test":
+            raise ValueError("the dotnet-test runner is the xunit-heldout grader")
+        resolved.update(command=_command(grader["command"], "grader.command", base),
+                        count=_command(grader["count"], "grader.count", base))
+    return resolved
 
 
 def arm_type_names(root=None):
@@ -217,18 +236,19 @@ def load_arm_type(name, root=None):
     build_command = _strings(build["command"], "build.command")
     if build_command[0] != shim["tool"]:
         raise ValueError("build.command must start with the shim tool %r" % shim["tool"])
-    grader = doc.get("grader")
-    if not isinstance(grader, dict) or grader.get("kind") not in ("xunit-heldout", "command"):
-        raise ValueError('grader must be {"kind": "xunit-heldout" | "command"}')
-    resolved_grader = {"kind": grader["kind"]}
-    if grader["kind"] == "xunit-heldout":
-        if toolchain != "dotnet" or set(grader) != {"kind"}:
-            raise ValueError("the xunit-heldout grader belongs to the dotnet toolchain and takes no fields")
-    else:
-        if set(grader) != {"kind", "command", "count"}:
-            raise ValueError("a command grader holds command and count")
-        resolved_grader.update(command=_command(grader["command"], "grader.command", base),
-                               count=_command(grader["count"], "grader.count", base))
+    # One grader per test runner (tests.runner of the manifest selects it), or a
+    # single `grader`, which serves the runner its kind implies.
+    if ("grader" in doc) == ("graders" in doc):
+        raise ValueError("declare exactly one of grader and graders")
+    graders = doc.get("graders")
+    if "grader" in doc:
+        grader = doc["grader"]
+        kind = grader.get("kind") if isinstance(grader, dict) else None
+        graders = {"dotnet-test" if kind == "xunit-heldout" else "command": grader}
+    if not isinstance(graders, dict) or not graders or set(graders) - set(RUNNERS):
+        raise ValueError("graders maps test runners (%s) to graders" % ", ".join(RUNNERS))
+    resolved_graders = {runner: _grader(grader, toolchain, base, runner)
+                        for runner, grader in graders.items()}
     preflight = doc.get("preflight")
     if not isinstance(preflight, dict) or preflight.get("kind") not in ("calor-canary", "none", "command"):
         raise ValueError('preflight must be {"kind": "calor-canary" | "none" | "command"}')
@@ -265,7 +285,7 @@ def load_arm_type(name, root=None):
         "starter": doc["starter"], "reference": doc["reference"], "project": resolved_project,
         "sourceGlobs": globs, "excludeDirs": excludes, "shim": resolved_shim,
         "build": {"command": build_command, "prompt": build["prompt"]},
-        "grader": resolved_grader, "preflight": resolved_preflight, "writeBlock": block,
+        "graders": resolved_graders, "preflight": resolved_preflight, "writeBlock": block,
         "agentBuildPatterns": [dict(item) for item in patterns],
     }
 

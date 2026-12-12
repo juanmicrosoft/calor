@@ -46,6 +46,7 @@ HARNESS_CAPTURE="$SCRIPT_DIR/harness-capture.py"
 SOURCE_ASSEMBLY="$SCRIPT_DIR/ppw-source-assembly.py"
 ARM_ISOLATION="$SCRIPT_DIR/arm-isolation.py"
 ARM_DEFINITIONS="$SCRIPT_DIR/arm-definitions.py"
+AGENT_DRIVERS="$SCRIPT_DIR/agent-drivers.py"
 
 # ---------------------------------------------------------------------------
 # Invalid-run detection (gates doc §0.2): historical callers may retry invalid
@@ -85,6 +86,11 @@ detect_invalid_run() {
     # Crashed agent that produced no observed work
     if [[ "$agent_rc" -ne 0 && ! -s "$ws_out/journal.jsonl" ]]; then
         echo "agent exit code $agent_rc with empty journal.jsonl"
+        return 0
+    fi
+    # #1651: a client without a write hook is checked after the run.
+    if [[ -s "$ws_out/write-block.txt" ]]; then
+        cat "$ws_out/write-block.txt"
         return 0
     fi
     # W1 pin (roadmap v0.16 §3.1 W1, gate 8): a run without its per-turn
@@ -246,6 +252,10 @@ ACTIVE_SYNTAX_JSON=""
 # (default active-syntax/arms/; see arm-definitions.py).
 ARM_DEFINITIONS_DIR=""
 ARM_DEFINITION_JSON=""
+# --agent <name> (#1651): the agent driver (agent-drivers.py). The claude path
+# below is the one every earlier run used; other drivers share everything but
+# the invocation and the transcript normalisation.
+AGENT="claude"
 INVOCATION_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
@@ -253,6 +263,7 @@ while [[ $# -gt 0 ]]; do
         --pair) PAIR_DIR="$2"; shift 2 ;;
         --arm) ARM="$2"; shift 2 ;;
         --arm-config) ARM_CONFIG_KEY="$2"; shift 2 ;;
+        --agent) AGENT="$2"; shift 2 ;;
         --arm-definitions)
             [[ -z "$ARM_DEFINITIONS_DIR" && -n "${2:-}" ]] || { echo "Missing or duplicate --arm-definitions" >&2; exit 2; }
             ARM_DEFINITIONS_DIR="$2"; shift 2 ;;
@@ -301,6 +312,29 @@ if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 \
       && ( "$(uname -s)" != Darwin || ! -x /usr/bin/sandbox-exec ) ]]; then
     echo "Supported read-isolation platform: macOS (sandbox-exec). Use --no-isolation explicitly or --null-agent." >&2
     exit 3
+fi
+AGENT_JSON="$(python3 "$AGENT_DRIVERS" describe "$AGENT" 2>&1)" \
+    || { echo "--agent $AGENT: $AGENT_JSON" >&2; exit 2; }
+INVALID_MARKERS=()
+while IFS= read -r marker; do INVALID_MARKERS+=("$marker"); done < <(jq -r '.invalidMarkers[]' <<<"$AGENT_JSON")
+AGENT_ISOLATION_JSON='{"admitted":false}'
+if [[ "$AGENT" != "claude" && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 ]]; then
+    [[ -z "$OAUTH_TOKEN_FILE$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT" ]] \
+        || { echo "--agent $AGENT: OAuth token files and PP-W bindings belong to the claude driver" >&2; exit 2; }
+    if [[ $ISOLATION -eq 1 ]]; then
+        AGENT_ISOLATION_JSON="$(python3 "$AGENT_DRIVERS" isolation "$AGENT")" || exit 3
+        if [[ "$(jq -r .admitted <<<"$AGENT_ISOLATION_JSON")" != "true" ]]; then
+            echo "--agent $AGENT: arm isolation (#1762) does not admit this client's install and credentials ($(jq -c .isolation <<<"$AGENT_JSON")). Pass --no-isolation for an unisolated run." >&2
+            exit 3
+        fi
+        [[ -n "$(jq -r '.client // empty' <<<"$AGENT_ISOLATION_JSON")" ]] \
+            || { echo "--agent $AGENT: client $(jq -r .command <<<"$AGENT_JSON") is not installed" >&2; exit 3; }
+    fi
+    # The client's own state and credentials live in a dedicated directory the operator
+    # logged in once (e.g. CODEX_HOME=$HOME/.calor-eval/codex-home codex login); nothing
+    # is copied from ~/.codex and the operator's own login is never read.
+    [[ -n "$AGENT_CONFIG_DIR" && -d "$AGENT_CONFIG_DIR" ]] \
+        || { echo "--agent $AGENT: a live run requires --agent-config-dir <dedicated, logged-in client directory>" >&2; exit 2; }
 fi
 REDESIGNED_POLICY=0
 if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-strict" ]]; then
@@ -362,7 +396,6 @@ ARM_CALOR=0
 [[ "$(arm_type .calorProduct)" != "true" ]] || ARM_CALOR=1
 ARM_PROJECT_KIND="$(arm_type .project.kind)"
 ARM_PROJECT_FILE="$(arm_type '.project.file // ""')"
-ARM_GRADER_KIND="$(arm_type .grader.kind)"
 ARM_PREFLIGHT_KIND="$(arm_type .preflight.kind)"
 ARM_BUILD_PROMPT="$(arm_type .build.prompt)"
 ARM_SHIM_TOOL="$(arm_type .shim.tool)"
@@ -387,7 +420,7 @@ render_command() {  # <jq path> <src> <work> <out>; prints one word per line
     while IFS= read -r word; do
         word="${word//"{task}"/$PAIR_DIR}"; word="${word//"{arm}"/$ARM}"
         word="${word//"{src}"/$1}"; word="${word//"{work}"/$2}"; word="${word//"{out}"/$3}"
-        word="${word//"{typeDir}"/$ARM_TYPE_DIR}"
+        word="${word//"{typeDir}"/$ARM_TYPE_DIR}"; word="${word//"{bench}"/$SCRIPT_DIR}"
         printf '%s\n' "$word"
     done < <(arm_type "$4[]")
 }
@@ -503,6 +536,13 @@ if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
         || { echo "Initialized workspace currently supports non-probe pairs only" >&2; exit 3; }
 fi
 PAIR_ID="$(jq -r .id "$PAIR_DIR/pair.json")"
+# The manifest's test runner selects the arm type's grader (#1827): dotnet-test is
+# the xunit held-out project, process-oracle the language-neutral oracle (#1830).
+HELDOUT_RUNNER="$(jq -r '.tests.runner // "dotnet-test"' "$PAIR_DIR/pair.json")"
+ARM_TYPE_JSON="$(jq -c --arg r "$HELDOUT_RUNNER" '.grader = .graders[$r]' <<<"$ARM_TYPE_JSON")"
+[[ "$(arm_type '.grader // empty')" ]] \
+    || { echo "INVALID: arm type $ARM declares no grader for tests.runner $HELDOUT_RUNNER" >&2; exit 3; }
+ARM_GRADER_KIND="$(arm_type .grader.kind)"
 SOURCE_FRAGMENT_GLOB="*.calr"
 SOURCE_ASSEMBLY_ENABLED=0
 if jq -e 'has("sourceAssembly")' "$PAIR_DIR/pair.json" >/dev/null; then
@@ -1018,10 +1058,15 @@ EOF
         [[ -z "$EXEMPLAR_FILE" ]] || init_exemplar_args=(--exemplar "$EXEMPLAR_FILE")
         python3 "$HARNESS_CAPTURE" initialize-workspace "$ws" "$ws_out" "$ARM_REPO_ROOT" \
             "$ORIGINAL_CLI_DLL" "$ws_out/arm-template.csproj" --timeout "$TIMEOUT_SECS" \
+            --ai "$(jq -r .initAi <<<"$AGENT_JSON")" \
             ${init_exemplar_args[@]+"${init_exemplar_args[@]}"}
+        # #1651: the server starts through the arm's `calor` wrapper, which journals
+        # primer reads and `calor check` iterations for any agent.
+        jq --arg wrapper "$SHIM_DIR/calor" '.mcpServers.calor |= (.command=$wrapper | .args=.args[1:])' \
+            "$ws_out/mcp-config.json" > "$ws_out/.mcp-config.json"
+        mv "$ws_out/.mcp-config.json" "$ws_out/mcp-config.json"
         if [[ $ISOLATION -eq 1 ]]; then
-            jq --arg dll "$CALOR_CLI_DLL" '.mcpServers.calor.args[0]=$dll' \
-                "$ws_out/mcp-config.json" > "$ws/mcp-config.json"
+            cp "$ws_out/mcp-config.json" "$ws/mcp-config.json"
         fi
     elif [[ "$ARM_CALOR" == "1" ]]; then
         # Per-arm-native (A-1.3): the TEMPLATE comes from the arm's own product
@@ -1279,11 +1324,20 @@ write_shim() {
         write_command_shim "$@"
         return
     fi
+    local grader_words=""
+    if [[ "$ARM_GRADER_KIND" == "command" ]]; then
+        grader_words="$(render_command "$ws/src" "$ws_out/heldout" "$ws_out/.ho_last.json" .grader.command \
+            | while IFS= read -r word; do printf '%q ' "$word"; done)"
+    fi
     local real_dotnet
     real_dotnet="$(command -v dotnet)"
     mkdir -p "$shim_dir"
     if [[ $INITIALIZED_WORKSPACE -eq 1 ]]; then
-        printf '#!/usr/bin/env bash\nexec %q %q "$@"\n' "$real_dotnet" "$CALOR_CLI_DLL" > "$shim_dir/calor"
+        { printf '#!%s\n' "$(command -v python3)"; tail -n +2 "$SCRIPT_DIR/calor-wrapper.py"; } > "$shim_dir/calor"
+        jq -n --arg dotnet "$real_dotnet" --arg compiler "$CALOR_CLI_DLL" \
+              --arg journal "$ws_out/calor-journal.jsonl" --arg shim "$shim_dir/dotnet" \
+            '{dotnet:$dotnet, compiler:$compiler, journal:$journal, observe:{exec:$shim}}' \
+            > "$shim_dir/calor-wrapper.json"
         chmod +x "$shim_dir/calor"
     fi
     cat > "$shim_dir/dotnet" <<EOF
@@ -1325,8 +1379,9 @@ fi
 
 ts_iso="\$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 t0=\$(now_ms)
-if [[ "$ISOLATION" == "1" ]]; then
-  # This copy runs only in the trusted observer, never in the agent process tree.
+if [[ "$ISOLATION" == "1" || "\${CALOR_P0_OBSERVED:-0}" == "1" ]]; then
+  # This copy runs only in the trusted observer, never in the agent process tree,
+  # or for an observation the calor wrapper already timed (calor check, #1651).
   rc="\$2"; lat="\$3"; ts_iso="\$4"
 else
   run_dotnet "\$@"; rc=\$?
@@ -1339,7 +1394,7 @@ fi
 # build drives the full Calor.Tasks pipeline) — including it would bias the
 # latency comparison (review of #758 item 2; CLAUDE.md benchmark-fairness).
 case "\${1:-}" in
-  build|test|run)
+  build|test|run|check)
     # Serialize the telemetry section: .lasthash/.itercount are read-modify-
     # write and journal.jsonl is appended — concurrent dotnet invocations
     # would corrupt iteration ordinals (review of #758 minor 2). mkdir is the
@@ -1384,7 +1439,13 @@ case "\${1:-}" in
     build_log="$ws_out/build-logs/\$hash.txt"
     [[ ! -e "\$build_log" ]] || build_log="$ws_out/.repeat-build.txt"
     if CALOR_P0_SHIM_OFF=1 "$real_dotnet" build "$ws/src/Src.csproj" --nologo -v q > "\$build_log" 2>&1; then
-      if CALOR_P0_SHIM_OFF=1 run_dotnet test "$ws_out/heldout/HeldOut.csproj" --nologo -v q > "$ws_out/.ho_last.txt" 2>&1; then
+      if [[ "$ARM_GRADER_KIND" == "command" ]]; then
+        rm -f "$ws_out/.ho_last.json"
+        if CALOR_P0_SHIM_OFF=1 $grader_words > "$ws_out/.grader_last.log" 2>&1 \\
+           && jq -e '(.passed|type)=="number" and (.failed|type)=="number"' "$ws_out/.ho_last.json" >/dev/null 2>&1; then
+          ho_pass=\$(jq -r .passed "$ws_out/.ho_last.json"); ho_fail=\$(jq -r .failed "$ws_out/.ho_last.json")
+        fi
+      elif CALOR_P0_SHIM_OFF=1 run_dotnet test "$ws_out/heldout/HeldOut.csproj" --nologo -v q > "$ws_out/.ho_last.txt" 2>&1; then
         ho_fail=0
         ho_pass=\$(grep -oE 'Passed:[[:space:]]+[0-9]+' "$ws_out/.ho_last.txt" | grep -oE '[0-9]+' | head -1 || echo 0)
       else
@@ -1422,7 +1483,7 @@ case "\${1:-}" in
       >> "$ws_out/journal.jsonl" || exit 2
     ;;
 esac
-[[ "$ISOLATION" == "0" ]] || exit 0
+[[ "$ISOLATION" == "0" && "\${CALOR_P0_OBSERVED:-0}" != "1" ]] || exit 0
 exit \$rc
 EOF
     chmod +x "$shim_dir/dotnet"
@@ -1519,8 +1580,10 @@ start_observer() {
         sleep 0.05
     done
     [[ -s "$out/.observer/port" ]] || { echo "Observer startup timed out" >&2; exit 3; }
+    local wrapper_args=()
+    [[ $INITIALIZED_WORKSPACE -eq 0 ]] || wrapper_args=(--calor-wrapper "$SCRIPT_DIR/calor-wrapper.py")
     python3 "$ARM_ISOLATION" shim "$shim" "$(command -v dotnet)" \
-        "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")"
+        "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")" ${wrapper_args[@]+"${wrapper_args[@]}"}
     [[ "$ARM_CALOR" == "1" ]] || rm -f "$shim/calor"
     python3 "$ARM_ISOLATION" environment "$ws" "$shim" > "$out/agent-environment.json"
 }
@@ -1657,6 +1720,64 @@ terminate_gateway_group() {
     return 1
 }
 
+# A non-Claude agent (#1651): the driver builds the argument list, a disposable
+# client home keeps user-level MCP servers and instructions out, the raw output is
+# archived (sanitised) as agent-raw.jsonl and normalised into the transcript.jsonl
+# and agent.json the rest of the harness reads. Subscription admission fails closed.
+run_driver_agent() {
+    local ws="$1" ws_out="$2" shim_dir="$3" rc=0 model_env model line
+    local argv=() env_args=() driver_args=()
+    local admit_env=()
+    while IFS= read -r -d '' line; do admit_env+=("$line"); done < <(
+        python3 "$AGENT_DRIVERS" environment "$AGENT" "$AGENT_CONFIG_DIR" --workspace "$ws" \
+            | jq -j 'to_entries[] | "\(.key)=\(.value)" + "\u0000"')
+    env ${admit_env[@]+"${admit_env[@]}"} python3 "$AGENT_DRIVERS" admit "$AGENT" > "$ws_out/client-admission.json" \
+        || { echo "INVALID: $AGENT subscription admission refused; no agent was started" >&2; exit 3; }
+    model_env="$(jq -r .modelEnv <<<"$AGENT_JSON")"
+    model="${!model_env:-}"
+    [[ -z "$model" ]] || driver_args+=(--model "$model")
+    [[ ! -f "$ws_out/mcp-config.json" ]] || driver_args+=(--mcp-config "$ws_out/mcp-config.json")
+    [[ "$AGENT" != "copilot" ]] || driver_args+=(--usage-file "$ws_out/client-usage.json")
+    [[ $ISOLATION -eq 0 ]] || driver_args+=(--isolated)
+    while IFS= read -r -d '' line; do argv+=("$line"); done < <(
+        python3 "$AGENT_DRIVERS" argv "$AGENT" --prompt-file "$ws_out/prompt.txt" \
+            ${driver_args[@]+"${driver_args[@]}"} | jq -j '.[] | . + "\u0000"')
+    [[ ${#argv[@]} -gt 0 ]] || { echo "INVALID: $AGENT driver built no invocation" >&2; exit 3; }
+    printf '%s\n' "${argv[@]:0:${#argv[@]}-1}" > "$ws_out/client-argv.txt"
+    if [[ $ISOLATION -eq 0 ]]; then
+        env_args=(${admit_env[@]+"${admit_env[@]}"})
+    else
+        # Inside Seatbelt: the prepared agent environment (disposable HOME, shim PATH,
+        # the dedicated client config) and the resolved client.
+        argv[0]="$(jq -r .client <<<"$AGENT_ISOLATION_JSON")"
+    fi
+    local timeout_args=()
+    if command -v timeout >/dev/null 2>&1; then timeout_args=(timeout -k 10 "$TIMEOUT_SECS")
+    elif command -v gtimeout >/dev/null 2>&1; then timeout_args=(gtimeout -k 10 "$TIMEOUT_SECS")
+    else echo "WARNING: no timeout(1); $AGENT runs without a wall-clock limit" >&2; fi
+    if [[ $ISOLATION -eq 1 ]]; then
+        ( cd "$ws/src" && ${timeout_args[@]+"${timeout_args[@]}"} \
+            python3 "$ARM_ISOLATION" launch "$ws_out/agent-environment.json" "$ws_out" -- "${argv[@]}" ) \
+            > "$ws_out/agent-raw.jsonl" 2> "$ws_out/agent.err" < /dev/null || rc=$?
+    else
+        ( cd "$ws/src" && env PATH="$shim_dir:$PATH" ${env_args[@]+"${env_args[@]}"} \
+            ${timeout_args[@]+"${timeout_args[@]}"} "${argv[@]}" ) \
+            > "$ws_out/agent-raw.jsonl" 2> "$ws_out/agent.err" < /dev/null || rc=$?
+    fi
+    AGENT_RC=$rc
+    [[ $rc -eq 0 ]] || echo "agent exit: $rc" >> "$ws_out/agent.err"
+    local journal="$ws_out/calor-journal.jsonl"
+    [[ $ISOLATION -eq 0 || ! -f "$ws/.shim/calor-journal.jsonl" ]] || journal="$ws/.shim/calor-journal.jsonl"
+    python3 "$AGENT_DRIVERS" normalize "$AGENT" "$ws_out/agent-raw.jsonl" "$ws_out" \
+        --usage-file "$ws_out/client-usage.json" --journal "$journal" > "$ws_out/client-normalized.json" \
+        || echo "normaliser failed" >> "$ws_out/agent.err"
+    python3 "$AGENT_DRIVERS" sanitize "$ws_out/agent-raw.jsonl" --path "$ws" --path "$ws_out" > /dev/null
+    local exclude_args=() dir
+    for dir in ${ARM_EXCLUDE_DIRS[@]+"${ARM_EXCLUDE_DIRS[@]}"}; do exclude_args+=(--exclude "$dir"); done
+    python3 "$AGENT_DRIVERS" post-run-check "$AGENT" "$ws/src" ${ARM_WRITE_BLOCK_PATTERN:+--pattern "$ARM_WRITE_BLOCK_PATTERN"} \
+        ${exclude_args[@]+"${exclude_args[@]}"} > "$ws_out/write-block.txt" || true
+}
+
 run_agent() {
     local ws="$1" ws_out="$2" shim_dir="$3" run_idx="$4"
     AGENT_RC=0
@@ -1728,6 +1849,10 @@ run_agent() {
                 --url "$PPW_TRUSTED_OBSERVER_URL" >/dev/null || return 2
             jq -n '{exitCode:0,synthetic:true}' > "$ws_out/client-invocation.json"
         fi
+        return 0
+    fi
+    if [[ "$AGENT" != "claude" ]]; then
+        run_driver_agent "$ws" "$ws_out" "$shim_dir"
         return 0
     fi
 
@@ -2125,6 +2250,19 @@ extract_metrics() {
           tokens:{input:$tin, output:$tout}, tokenUsage:$token_usage,
           nullAgent:($null_agent==1)}' \
         > "$ws_out/result.json"
+    if [[ "$AGENT" != "claude" || -f "$ws_out/calor-journal.jsonl" ]]; then
+        local primer_read
+        primer_read="$(python3 -c 'import importlib.util,json,sys
+s=importlib.util.spec_from_file_location("d",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(json.dumps(m.primer_reads(sys.argv[2])))' "$AGENT_DRIVERS" "$ws_out/calor-journal.jsonl")"
+        jq --arg agent "$AGENT" --argjson primer "$primer_read" '. + {agent:$agent, primerRead:$primer}' \
+            "$ws_out/result.json" > "$ws_out/.agent-result.json"
+        mv "$ws_out/.agent-result.json" "$ws_out/result.json"
+    fi
+    if [[ "$HELDOUT_RUNNER" != "dotnet-test" ]]; then
+        jq --arg runner "$HELDOUT_RUNNER" '. + {heldoutRunner:$runner}' "$ws_out/result.json" > "$ws_out/.runner-result.json"
+        mv "$ws_out/.runner-result.json" "$ws_out/result.json"
+    fi
     if [[ -n "$ARM_CANARY_FILE" ]]; then
         jq --argjson input "$ARM_CANARY_INPUT_JSON" '. + {armCanaryInput:$input}' \
             "$ws_out/result.json" > "$ws_out/.canary-result.json"
@@ -2298,7 +2436,13 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         prepare_args=()
         [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
         [[ "$ARM_TOOLCHAIN" == "dotnet" ]] || prepare_args+=(--no-sdk)
-        [[ $NULL_AGENT -eq 1 ]] || prepare_args+=(--client "$(command -v claude)")
+        if [[ $NULL_AGENT -eq 0 && "$AGENT" != "claude" ]]; then
+            prepare_args+=(--client "$(jq -r '.client // empty' <<<"$AGENT_ISOLATION_JSON")")
+            [[ $ISOLATION -eq 0 ]] || prepare_args+=(--client-tree "$(jq -r .installRoot <<<"$AGENT_ISOLATION_JSON")"
+                --config-env "$(jq -r .configEnv <<<"$AGENT_ISOLATION_JSON")" --config-writable)
+        elif [[ $NULL_AGENT -eq 0 ]]; then
+            prepare_args+=(--client "$(command -v claude)")
+        fi
         [[ -z "$AGENT_CONFIG_DIR" ]] || prepare_args+=(--config "$AGENT_CONFIG_DIR")
         [[ -z "$OAUTH_TOKEN_FILE" ]] || prepare_args+=(--deny-root "$OUT_DIR")
         python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
@@ -2313,6 +2457,11 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         if [[ $ISOLATION -eq 1 ]]; then
             ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \
                 "$WS_OUT" "$STAGED_PRODUCT" "$PAIR_DIR" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        fi
+        if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && "$AGENT" != "claude" ]]; then
+            # The client starts and reaches its dedicated credentials inside the boundary.
+            python3 "$ARM_ISOLATION" client-canary "$WS_OUT" "$WS_OUT/agent-environment.json" \
+                "$(jq -c .canary <<<"$AGENT_ISOLATION_JSON")" > /dev/null || exit 3
         fi
         if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
             admission_client="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
@@ -2339,6 +2488,7 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         fi
         if [[ $ISOLATION -eq 1 ]]; then
             [[ ! -f "$WS/mcp-writes.jsonl" ]] || cp "$WS/mcp-writes.jsonl" "$WS_OUT/mcp-writes.jsonl"
+            [[ ! -f "$SHIM_DIR/calor-journal.jsonl" ]] || cp "$SHIM_DIR/calor-journal.jsonl" "$WS_OUT/calor-journal.jsonl"
             [[ ! -d "$WS/rejects" ]] || cp -R "$WS/rejects" "$WS_OUT/rejects"
         fi
 

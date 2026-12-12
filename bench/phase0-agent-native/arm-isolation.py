@@ -133,7 +133,7 @@ def serve_observer(script, ready, errors):
                     raise ValueError("invalid observer request")
                 data = json.loads(self.rfile.read(size))
                 if (set(data) != {"cmd", "exit", "latency", "timestamp"}
-                        or data["cmd"] not in ("build", "test", "run")
+                        or data["cmd"] not in ("build", "test", "run", "check")
                         or type(data["exit"]) is not int
                         or type(data["latency"]) is not int or data["latency"] < 0
                         or not isinstance(data["timestamp"], str)
@@ -167,7 +167,7 @@ def serve_observer(script, ready, errors):
         server.serve_forever()
 
 
-def write_shim(shim, dotnet, compiler, port):
+def write_shim(shim, dotnet, compiler, port, calor_wrapper=None):
     shim = Path(shim)
     dotnet = str(Path(dotnet).resolve())
     shim.mkdir(exist_ok=True)
@@ -190,9 +190,18 @@ def write_shim(shim, dotnet, compiler, port):
         "  print('benchmark observation failed',file=sys.stderr); sys.exit(125)\n"
         "sys.exit(rc)\n", encoding="utf-8")
     (shim / "dotnet").chmod(0o755)
-    (shim / "calor").write_text(
-        "#!/bin/sh\nexec %s %s \"$@\"\n" %
-        (shlex.quote(dotnet), shlex.quote(compiler)), encoding="utf-8")
+    if calor_wrapper:
+        # Initialized arms (#1651): journal primer reads and observe `calor check`.
+        source = Path(calor_wrapper).read_text(encoding="utf-8").split("\n", 1)[1]
+        (shim / "calor").write_text("#!" + str(Path(sys.executable).resolve()) + "\n" + source,
+                                    encoding="utf-8")
+        (shim / "calor-wrapper.json").write_text(json.dumps({
+            "dotnet": dotnet, "compiler": compiler, "journal": str(shim / "calor-journal.jsonl"),
+            "observe": {"url": "http://127.0.0.1:%s/observe" % port}}), encoding="utf-8")
+    else:
+        (shim / "calor").write_text(
+            "#!/bin/sh\nexec %s %s \"$@\"\n" %
+            (shlex.quote(dotnet), shlex.quote(compiler)), encoding="utf-8")
     (shim / "calor").chmod(0o755)
 
 
@@ -304,6 +313,7 @@ def policy(context):
              "(deny file-write*)",
              '(allow file-write* (literal "/dev/null"))',
              "(allow file-write* (subpath %s))" % quote(context["workspace"]),
+             *["(allow file-write* (subpath %s))" % quote(p) for p in context.get("writable", [])],
              "(deny process-info*)", "(allow process-info* (target same-sandbox))",
              "(deny signal)", "(allow signal (target same-sandbox))",
              "(deny mach-priv-task-port)", "(deny appleevent-send)", "(deny lsopen)"]
@@ -319,7 +329,7 @@ def policy(context):
 
 
 def prepare(workspace, output, product, roots, client=None, config=None, isolated=True, deny_roots=(),
-            sdk=True):
+            sdk=True, client_trees=(), config_env="CLAUDE_CONFIG_DIR", config_writable=False):
     ws, out = Path(workspace).resolve(), Path(output).resolve()
     roots = [str(Path(p).resolve()) for p in roots]
     if isolated and (checkout_ancestor(ws) or (product and checkout_ancestor(product))
@@ -339,13 +349,23 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
     trees.append(env["NUGET_PACKAGES"])
     if client:
         files.append(str(Path(client).resolve()))
+    # A client installed as a directory (Codex: the cask's version root, #1651).
+    for tree in client_trees:
+        resolved = Path(tree).resolve(strict=True)
+        if not resolved.is_dir() or any(contained(resolved, root) or contained(root, resolved) for root in roots):
+            raise ValueError("client install tree must be a directory outside every checkout")
+        trees.append(str(resolved))
+    writable = []
     if config:
         path = Path(config).resolve(strict=True)
         if not path.is_dir() or path == Path.home() or any(
                 contained(root, path) or contained(path, root) for root in [*roots, str(out)]):
             raise ValueError("client configuration must be a dedicated directory outside checkouts/output")
         trees.append(str(path))
-        env["CLAUDE_CONFIG_DIR"] = str(path)
+        env[config_env] = str(path)
+        if config_writable:
+            # The client keeps its own credentials and session state here (CODEX_HOME).
+            writable.append(str(path))
     if isolated:
         env_path.write_text(json.dumps(env), encoding="utf-8")
     # A non-.NET arm type (#1827) selects no SDK; only unisolated runs reach here.
@@ -360,6 +380,7 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
     context = {
         "workspace": str(ws), "trees": sorted(set(trees)), "files": sorted(set(files)),
         "forbidden": forbidden, "logTag": "p0-isolation-" + uuid.uuid4().hex,
+        "writable": writable,
         "sdkVersion": sdk, "platform": platform.system(), "osVersion": platform.mac_ver()[0],
         "isolated": isolated, "home": env["HOME"] if isolated else str(Path.home()),
         "aliases": {str(ws): "$WORKSPACE", str(out): "$OUTPUT",
@@ -731,6 +752,31 @@ def heredoc_checks(out, env):
                        "ok": result.returncode == 0 and written == HEREDOC_TEXT.encode()})
     shutil.rmtree(scratch, ignore_errors=True)
     return checks
+
+
+def client_canary(output, environment, checks):
+    """The agent client starts and reaches its own credentials inside the boundary (#1651).
+
+    checks: [[argv..., "must-contain"]]; each runs under the run's sandbox with the
+    agent environment and must exit 0 with the text in its output. No model call."""
+    out = Path(output)
+    env = strict_json(Path(environment).read_text())
+    context = strict_json((out / "isolation-context.json").read_text())
+    if not supported():
+        return {"ok": None, "status": "unsupported-null-agent", "checks": []}
+    records = []
+    for check in checks:
+        *argv, expected = check
+        result = subprocess.run([*sandbox_command(out), *argv], env=env, cwd=context["workspace"],
+                                capture_output=True, text=True, timeout=60)
+        text = (result.stdout + result.stderr).strip()
+        records.append({"argv": [Path(argv[0]).name, *argv[1:]], "exit": result.returncode,
+                        "expected": expected, "ok": result.returncode == 0 and expected in text})
+    record = {"ok": all(r["ok"] for r in records), "status": "executed", "checks": records}
+    (out / "isolation-client-canary.json").write_text(json.dumps(record), encoding="utf-8")
+    if not record["ok"]:
+        raise ValueError("client canary failed inside the sandbox; no agent may start")
+    return record
 
 
 def first_file(directory, pattern):
@@ -1553,6 +1599,7 @@ def main():
     p = sub.add_parser("shim")
     for key in ("directory", "dotnet", "compiler", "port"):
         p.add_argument(key)
+    p.add_argument("--calor-wrapper")
     p = sub.add_parser("environment")
     p.add_argument("workspace")
     p.add_argument("shim")
@@ -1586,6 +1633,11 @@ def main():
     p.add_argument("--config")
     p.add_argument("--off", action="store_true")
     p.add_argument("--no-sdk", action="store_true")
+    p.add_argument("--client-tree", action="append", default=[])
+    p.add_argument("--config-env", default="CLAUDE_CONFIG_DIR")
+    p.add_argument("--config-writable", action="store_true")
+    p = sub.add_parser("client-canary")
+    p.add_argument("output"); p.add_argument("environment"); p.add_argument("checks")
     p = sub.add_parser("canary")
     for key in ("output", "product", "pair", "repo", "arm"):
         p.add_argument(key)
@@ -1601,7 +1653,7 @@ def main():
     elif args.command == "observe":
         serve_observer(args.script, args.ready, args.errors)
     elif args.command == "shim":
-        write_shim(args.directory, args.dotnet, args.compiler, args.port)
+        write_shim(args.directory, args.dotnet, args.compiler, args.port, args.calor_wrapper)
     elif args.command == "environment":
         print(json.dumps(clean_environment(args.workspace, args.shim)))
     elif args.command == "exec":
@@ -1623,7 +1675,10 @@ def main():
         billing_check(args.output, args.model, args.pins)
     elif args.command == "prepare":
         prepare(args.workspace, args.output, args.product, args.root,
-                args.client, args.config, not args.off, args.deny_root, not args.no_sdk)
+                args.client, args.config, not args.off, args.deny_root, not args.no_sdk,
+                args.client_tree, args.config_env, args.config_writable)
+    elif args.command == "client-canary":
+        print(json.dumps(client_canary(args.output, args.environment, json.loads(args.checks))))
     elif args.command == "canary":
         pair, repo = Path(args.pair), Path(args.repo)
         files = {
