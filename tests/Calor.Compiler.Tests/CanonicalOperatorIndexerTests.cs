@@ -735,6 +735,97 @@ public sealed class CanonicalOperatorIndexerTests
             && diagnostic.Message.Contains("preprocessor condition symbols", StringComparison.Ordinal));
     }
 
+    // Nine condition symbols: more than the exhaustive bound. The operator is effectful
+    // only when A is defined.
+    private const string StatedConfigurationSource = """
+        module StatedConfigurationOperator
+          class Box
+            pp A
+              op explicit (Box:value) → int
+                ! cw
+                System.Console.WriteLine("A")
+                return 7
+            pp else
+              op explicit (Box:value) → int
+                !
+                return 8
+          class Calls
+            pp A || B || C || D || E || F || G || H || I || !A
+              func Run public static (Box:value) → int
+                !
+                return (int)value
+        """;
+
+    [Fact]
+    public void OperatorRows_StatedConfiguration_BindsThatConfigurationBeyondTheExhaustiveBound()
+    {
+        var exhaustive = Program.Compile(StatedConfigurationSource, "Stated.calr", new CompilationOptions());
+        Assert.Contains(exhaustive.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCode.ForbiddenEffect
+            && diagnostic.Message.Contains("preprocessor condition symbols", StringComparison.Ordinal));
+
+        var withoutA = Program.Compile(StatedConfigurationSource, "Stated.calr",
+            new CompilationOptions { PreprocessorSymbols = ["B", "TRACE"] });
+        Assert.False(withoutA.HasErrors, string.Join("\n", withoutA.Diagnostics));
+
+        // The stated configuration is checked, not waived: with A the cast runs the
+        // printing operator, and the pure caller is rejected for cw.
+        var withA = Program.Compile(StatedConfigurationSource, "Stated.calr",
+            new CompilationOptions { PreprocessorSymbols = ["A"] });
+        Assert.Contains(withA.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCode.ForbiddenEffect
+            && diagnostic.Message.Contains("cw", StringComparison.Ordinal));
+        Assert.DoesNotContain(withA.Diagnostics, diagnostic =>
+            diagnostic.Message.Contains("preprocessor condition symbols", StringComparison.Ordinal));
+    }
+
+    // MediatR's NotificationHandlerExecutor shape (#1647): a lambda passed to a positional
+    // record declared in another module. The caller declares ! unknown because a
+    // cross-module record construction is not given a contract; the lambda must still
+    // be mapped to the record parameter, whose row it has to fit.
+    [Theory]
+    [InlineData("! unknown", "(int:v) => v + 1", false)]
+    [InlineData("!", "(int:v) => v + 1", false)]
+    [InlineData("!", "(int:v) => System.Console.ReadLine()!.Length + v", true)]
+    public void RecordPrimaryConstructor_InAnotherModule_BindsItsCallbackArgument(
+        string callbackRow, string lambda, bool rejected)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-record-companion-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "a.calr"), $$"""
+                module Records Records
+                  record Executor public (object:Instance, Func<int, int>:Callback {{callbackRow}})
+
+                """);
+            File.WriteAllText(Path.Combine(directory, "b.calr"), $$"""
+                module Callers Callers
+                  class Make public
+                    func Build public static (string:x) → Records.Executor
+                      ! unknown
+                      return new Records.Executor(x, {{lambda}})
+
+                """);
+            var diagnostics = new DiagnosticBag();
+            CompilationDriver.CompileAll(
+                Directory.GetFiles(directory, "*.calr").Order(StringComparer.Ordinal)
+                    .Select(path => new FileInfo(path)).ToList(),
+                _ => new CompilationOptions { EnforceEffects = true, UnknownCallPolicy = UnknownCallPolicy.Strict },
+                crossModuleEnforcement: true, crossModulePolicy: UnknownCallPolicy.Strict,
+                diagnosticSink: diagnostics);
+            Assert.DoesNotContain(diagnostics, diagnostic =>
+                diagnostic.Message.Contains("has no Calor declaration origin", StringComparison.Ordinal));
+            if (rejected)
+                Assert.Contains(diagnostics, diagnostic => diagnostic.IsError
+                    && diagnostic.Message.Contains("cr", StringComparison.Ordinal));
+            else
+                Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(UnaryOperator.PostIncrement)]
     [InlineData(UnaryOperator.PreIncrement)]

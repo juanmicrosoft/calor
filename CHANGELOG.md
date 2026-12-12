@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **MSBuild builds check effects in the configuration they compile (#1647).** The effect
+  pass binds source calls, such as operator and constructor calls, in the module's C#
+  projection. It used to bind every combination of the preprocessor symbols the project
+  tests, and it reported `Calor0410` when there were more than eight. The migrated
+  Serilog library has nine, so 82 files failed. An MSBuild build now passes its
+  `DefineConstants` and binds that one configuration, which is the only one its generated
+  C# is compiled in. Each target framework's build is checked on its own. The CLI, the
+  language server and the project index have no stated configuration, so they still bind
+  every configuration up to eight symbols.
+- **A lambda passed to a record declared in another module now binds (#1647).** The
+  record's primary constructor had no Calor origin when the record was in a different
+  file, so the call failed with `Calor0410` ("no Calor declaration origin for its
+  implicit argument conversion"). MediatR's `NotificationHandlerWrapper` hit this. The
+  lambda is now matched to the record parameter and must fit its effect row.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

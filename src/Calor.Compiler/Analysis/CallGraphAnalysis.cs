@@ -444,6 +444,42 @@ public sealed class CallGraphAnalysis
         CompanionTrees.GetOrCreateValue(companion).GetOrAdd(options,
             selected => CSharpSyntaxTree.ParseText(companion.Source, selected, companion.Path));
 
+    // The preprocessor configuration of the build in progress, when the build states
+    // it (MSBuild's DefineConstants for one target framework). The generated C# of
+    // that build is compiled with exactly these symbols, so its source bindings are
+    // read in that one configuration. Without a stated configuration every
+    // configuration of the image's condition symbols is bound (see
+    // ResolveOperatorCallsCore). AsyncLocal keeps concurrent compilations apart.
+    private static readonly AsyncLocal<BuildConfiguration?> AmbientConfiguration = new();
+
+    internal sealed class BuildConfiguration(IEnumerable<string> symbols)
+    {
+        public string[] Symbols { get; } = symbols.Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>The stated build configuration (null when every configuration is bound); identity only.</summary>
+    internal static BuildConfiguration? CurrentBuildConfiguration => AmbientConfiguration.Value;
+
+    /// <summary>
+    /// States the preprocessor symbols the generated C# of this compilation is built
+    /// with, until the returned scope is disposed. Null restores exhaustive binding:
+    /// an inner compilation never inherits an outer one's configuration.
+    /// </summary>
+    internal static ConfigurationScope UseBuildConfiguration(IEnumerable<string>? definedSymbols)
+    {
+        var previous = AmbientConfiguration.Value;
+        AmbientConfiguration.Value = definedSymbols is null ? null : new BuildConfiguration(definedSymbols);
+        return new ConfigurationScope(previous);
+    }
+
+    internal readonly struct ConfigurationScope : IDisposable
+    {
+        private readonly BuildConfiguration? _previous;
+        internal ConfigurationScope(BuildConfiguration? previous) => _previous = previous;
+        public void Dispose() => AmbientConfiguration.Value = _previous;
+    }
+
     // The preprocessor symbols a parsed companion's #if/#elif conditions name. A tree
     // is immutable, so this is read once per companion tree, not once per module
     // binding against it.
@@ -541,6 +577,17 @@ public sealed class CallGraphAnalysis
                 if (TryReadMarker(trivia, marker, out var index)
                     && model.GetDeclaredSymbol(declaration) is IMethodSymbol method)
                     yield return (method, callables[index]);
+            }
+        }        foreach (var record in tree.GetRoot().DescendantNodes().OfType<RecordDeclarationSyntax>())
+        {
+            if (record.ParameterList?.Parameters.FirstOrDefault() is not { } parameter
+                || model.GetDeclaredSymbol(parameter) is not IParameterSymbol { ContainingSymbol: IMethodSymbol primary })
+                continue;
+            foreach (var trivia in record.GetLeadingTrivia())
+            {
+                if (TryReadMarker(trivia, marker, out var index)
+                    && callables[index] is ConstructorNode origin)
+                    yield return (primary, origin);
             }
         }
     }
@@ -931,7 +978,7 @@ public sealed class CallGraphAnalysis
     internal sealed class OperatorBindingsMemo
     {
         internal sealed record Request(ModuleNode Module, ContractMode Mode, bool SingleModuleContext,
-            string? SourcePath, object References, object? ReferenceScope)
+            string? SourcePath, object References, object? ReferenceScope, object? Configuration)
         {
             // Identity, not structure: the module and the reference set are the objects
             // the answer was computed from.
@@ -940,7 +987,8 @@ public sealed class CallGraphAnalysis
                 && SingleModuleContext == other.SingleModuleContext
                 && string.Equals(SourcePath, other.SourcePath, StringComparison.Ordinal)
                 && ReferenceEquals(References, other.References)
-                && ReferenceEquals(ReferenceScope, other.ReferenceScope);
+                && ReferenceEquals(ReferenceScope, other.ReferenceScope)
+                && ReferenceEquals(Configuration, other.Configuration);
 
             public override int GetHashCode() => HashCode.Combine(
                 System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Module), Mode, SingleModuleContext,
@@ -969,7 +1017,8 @@ public sealed class CallGraphAnalysis
         /// caller's own module-context flag and cross-module map (by reference).
         /// </summary>
         internal sealed record Repeat(ModuleNode Module, ContractMode Mode, bool SingleModuleContext,
-            string? SourcePath, object References, object? ReferenceScope, object? CrossModuleFunctions)
+            string? SourcePath, object References, object? ReferenceScope, object? Configuration,
+            object? CrossModuleFunctions)
         {
             public bool Equals(Repeat? other) => other is not null
                 && ReferenceEquals(Module, other.Module) && Mode == other.Mode
@@ -977,6 +1026,7 @@ public sealed class CallGraphAnalysis
                 && string.Equals(SourcePath, other.SourcePath, StringComparison.Ordinal)
                 && ReferenceEquals(References, other.References)
                 && ReferenceEquals(ReferenceScope, other.ReferenceScope)
+                && ReferenceEquals(Configuration, other.Configuration)
                 && ReferenceEquals(CrossModuleFunctions, other.CrossModuleFunctions);
 
             public override int GetHashCode() => HashCode.Combine(
@@ -1083,7 +1133,8 @@ public sealed class CallGraphAnalysis
         var repeat = memo is null || IsReferencePass ? null
             : new OperatorBindingsMemo.Repeat(module, contractMode, singleModuleContext, sourcePath,
                 Binding.Metadata.MetadataContext.ProjectionReferences(),
-                Binding.Metadata.MetadataContext.CurrentReferenceScope, crossModuleFunctions);
+                Binding.Metadata.MetadataContext.CurrentReferenceScope, CurrentBuildConfiguration,
+                crossModuleFunctions);
         if (repeat is null)
             return ResolveOperatorCallsCore(module, diagnostics, contractMode, singleModuleContext,
                 crossModuleTypes, sourcePath, crossModuleFunctions, null, version);
@@ -1279,7 +1330,7 @@ public sealed class CallGraphAnalysis
         var memoKey = new OperatorBindingsMemo.Request(module, contractMode,
             singleModuleContext || !emittedTypes.Any(type => type.IsPartial), sourcePath,
             Binding.Metadata.MetadataContext.ProjectionReferences(),
-            Binding.Metadata.MetadataContext.CurrentReferenceScope);
+            Binding.Metadata.MetadataContext.CurrentReferenceScope, CurrentBuildConfiguration);
         if (memo?.Find(memoKey, source) is { } answered)
         {
             if (repeat is not null)
@@ -1287,23 +1338,34 @@ public sealed class CallGraphAnalysis
             return answered;
         }
         var options = new CSharpParseOptions(LanguageVersion.Preview);
-        var initial = CSharpSyntaxTree.ParseText(source, options);
-        // A companion's condition symbols are read once per parsed companion, not once
-        // per module that binds against it; the union is the same set.
-        var symbols = companions.Select(companion => ParseCompanion(companion, options))
-            .Select(ConditionSymbols).Prepend(ReadConditionSymbols(initial)).SelectMany(names => names)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        // Match the converter's exhaustive conditional-analysis bound. An image
-        // we cannot exhaust is an explicit failure, never proof of a pure caller.
-        const int exhaustiveSymbolLimit = 8;
-        if (symbols.Length > exhaustiveSymbolLimit)
+        CSharpParseOptions[] configurations;
+        if (CurrentBuildConfiguration is { } stated)
         {
-            bindingFailures.Add($"Source operator binding requires at most {exhaustiveSymbolLimit} preprocessor condition symbols; found {symbols.Length}.");
-            return bindings;
+            // The build compiles the generated C# in this one configuration; binding
+            // any other would check code that this build never produces. Each target
+            // framework's build states its own symbols and is checked on its own.
+            configurations = [options.WithPreprocessorSymbols(stated.Symbols)];
         }
-        var configurations = Enumerable.Range(0, 1 << symbols.Length)
-            .Select(mask => options.WithPreprocessorSymbols(symbols.Where((_, index) => (mask & 1 << index) != 0)))
-            .ToArray();
+        else
+        {
+            var initial = CSharpSyntaxTree.ParseText(source, options);
+            // A companion's condition symbols are read once per parsed companion, not once
+            // per module that binds against it; the union is the same set.
+            var symbols = companions.Select(companion => ParseCompanion(companion, options))
+                .Select(ConditionSymbols).Prepend(ReadConditionSymbols(initial)).SelectMany(names => names)
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            // Match the converter's exhaustive conditional-analysis bound. An image
+            // we cannot exhaust is an explicit failure, never proof of a pure caller.
+            const int exhaustiveSymbolLimit = 8;
+            if (symbols.Length > exhaustiveSymbolLimit)
+            {
+                bindingFailures.Add($"Source operator binding requires at most {exhaustiveSymbolLimit} preprocessor condition symbols; found {symbols.Length}. A build that states its configuration (MSBuild DefineConstants) binds only that configuration.");
+                return bindings;
+            }
+            configurations = Enumerable.Range(0, 1 << symbols.Length)
+                .Select(mask => options.WithPreprocessorSymbols(symbols.Where((_, index) => (mask & 1 << index) != 0)))
+                .ToArray();
+        }
         // The shared image serves this module only when its text is exactly this
         // projection and every configuration passed the image's equivalence check.
         // Otherwise the module binds against its own compilation, as before.
@@ -1541,7 +1603,9 @@ public sealed class CallGraphAnalysis
                 BindInitializations();
             // This narrow initializer proof is independent of the header-only
             // signature projection gate. No other generated operations gain authority.
-            if (initializerCreations.Count > 0 && symbols.Length == 0
+            // It holds only when this is the one configuration bound: an image with no
+            // condition symbols, or the configuration the build states.
+            if (initializerCreations.Count > 0 && configurations.Length == 1
                 && !HasCompilationErrors(compilation))
             {
                 var objectConstructor = compilation.GetSpecialType(SpecialType.System_Object)
