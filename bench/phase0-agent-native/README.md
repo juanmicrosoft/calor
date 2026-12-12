@@ -22,6 +22,8 @@ pairs/W-00N-<slug>/      PP-W-rows pairs (roadmap v0.16 §4.1) — see the carve
 active-syntax/pairs/<ID>/  0.30 copies of agent-visible pair inputs for `--syntax 0.30` (#1766)
 active-syntax/arms/<key>/  Arm definitions for keys a pair.json lacks (#1815)
 epochs/<epoch-id>/       Per-epoch pins.json + raw results (created by runs, never edited)
+oracle/                  Language-neutral process-level held-out oracle and its wire protocol (#1830; WIRE.md)
+tasks/neutral-oracle/<ID>/  Tasks graded by that oracle: vectors, mapping, per-arm adapters (#1830; README.md)
 ```
 
 ## Legacy Calor input inventory
