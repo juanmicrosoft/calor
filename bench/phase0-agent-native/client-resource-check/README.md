@@ -167,6 +167,9 @@ authorise that spend; the maintainer authorises it by running the sessions.
 
 ## Prompts sent and metered spend
 
-One session has run: Codex CLI attempt 1 (2026-12-12, ChatGPT-plan login, no
-API key, not metered). Prompts sent: 1 of 10. Metered spend: $0.00 of $5.00.
+Sessions on 2026-12-12: Codex CLI attempts 1 and 2 (ChatGPT-plan login, no API
+key) and Claude Code attempt 1 (subscription OAuth token on an inherited pipe,
+admitted only as `oauth_token`/`firstParty`; stream showed `apiKeySource` none and
+paid overage rejected). Gemini CLI, Copilot in VS Code and Copilot CLI are
+recorded "not checked". Prompts sent: 3 of 10. Metered spend: $0.00 of $5.00.
 Update this line from `summary` after the sessions.

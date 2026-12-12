@@ -1,0 +1,10 @@
+{
+  "attempts": [],
+  "client": "gemini",
+  "clientLabel": "Gemini CLI",
+  "date": "2026-12-12",
+  "issue": 1820,
+  "notCheckedReason": "No unattended subscription login on the checking host (Gemini CLI is not installed; 0.73.0 via npx has no stored credentials), and the user allowed only $0 runs. Gemini CLI 0.73.0 also disables a project stdio MCP server until the folder is trusted.",
+  "outcome": "not checked",
+  "schema": 1
+}

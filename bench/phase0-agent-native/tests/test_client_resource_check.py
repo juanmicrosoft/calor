@@ -35,8 +35,9 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual("server not loaded", _outcome("server-not-loaded.journal.jsonl")[0])
 
     def test_committed_dry_pass_journal_reads(self):
+        # The dry pass starts the wrapper from the script itself, as dry_pass() classifies it.
         outcome, observed = crc.classify(
-            crc.read_journal(CHECK_DIR / "evidence" / "dry-pass.journal.jsonl"))
+            crc.read_journal(CHECK_DIR / "evidence" / "dry-pass.journal.jsonl"), detect_shell=False)
         self.assertEqual("reads", outcome)
         self.assertTrue(observed["calorHelpCompleted"])
 
