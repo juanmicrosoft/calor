@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "task-spec/2",
+  "title": "Agent-native task manifest, version 2 (#1827)",
+  "description": "Successor of task-spec-schema.json. A manifest lists any arm types that have a definition (arm-definitions.py arm-types; the test checks the names) and records parity counts per arm type. Existing pair.json files keep validating against version 1 and are not edited.",
+  "type": "object",
+  "required": ["id", "category", "spec", "tests", "arms", "parity"],
+  "additionalProperties": false,
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "required": ["declCount", "complexity"],
+      "additionalProperties": false,
+      "properties": {"declCount": {"type": "integer", "minimum": 1}, "complexity": {"type": "integer", "minimum": 1}}
+    },
+    "countsByArm": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/counts"}}
+  },
+  "properties": {
+    "id": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]{3}-[a-z0-9-]+$"},
+    "category": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*$"},
+    "spec": {"type": "string", "minLength": 1},
+    "tests": {
+      "type": "object",
+      "required": ["path", "runner"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "runner": {"enum": ["dotnet-test", "process-oracle", "command"],
+                   "description": "dotnet-test: the xunit-heldout grader; process-oracle: the language-neutral oracle (#1830); command: an arm type's own command grader."},
+        "heldOut": {"type": "boolean"}
+      }
+    },
+    "arms": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9._-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["fixture"],
+        "properties": {"fixture": {"type": "string", "minLength": 1}, "toolkit": {"type": "string"},
+                       "config": {"type": "object"}}
+      }
+    },
+    "parity": {
+      "type": "object",
+      "required": ["counts"],
+      "additionalProperties": false,
+      "properties": {
+        "counts": {"$ref": "#/$defs/countsByArm"},
+        "startingFixture": {"$ref": "#/$defs/countsByArm"},
+        "notes": {"type": "string"}
+      }
+    },
+    "wedgeWhitelistCheck": {"type": "string"},
+    "iterationBudget": {"const": 10},
+    "timeoutSeconds": {"type": "integer", "minimum": 1},
+    "gateEligible": {"type": "boolean"},
+    "retiredReason": {"type": "string"}
+  }
+}

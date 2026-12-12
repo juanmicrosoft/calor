@@ -1,0 +1,6 @@
+{
+  "files": ["oracle:dotnet/Adapter.csproj.template", "Adapter.cs"],
+  "build": ["__DOTNET__", "build", "Adapter.csproj", "--nologo", "-v", "q", "-o", "__WORK__/out",
+            "-nodeReuse:false", "-p:UseSharedCompilation=false"],
+  "run": ["__DOTNET__", "__WORK__/out/OracleAdapter.dll"]
+}

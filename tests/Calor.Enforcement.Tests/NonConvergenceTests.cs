@@ -333,10 +333,10 @@ public class NonConvergenceTests
     }
 
     /// <summary>
-    /// Runs the pass directly with injected caps. <c>null</c> injects nothing for
-    /// that cap, so the negative pins exercise the same constructor path the
-    /// compiler driver (<c>Program.cs</c>) uses — including the size-floored
-    /// effective SCC cap, which only applies when nothing is injected.
+    /// Runs the pass directly with injected caps. <c>null</c> configures nothing
+    /// for that cap — assigning it is the identity (#1142) — so the negative pins
+    /// see the same effective caps the compiler driver (<c>Program.cs</c>) uses,
+    /// including the size-floored SCC cap.
     /// </summary>
     private static DiagnosticBag Enforce(
         string source,
@@ -345,16 +345,10 @@ public class NonConvergenceTests
         UnknownCallPolicy policy = UnknownCallPolicy.Strict)
     {
         var (module, diagnostics) = Parse(source);
-        var pass = (sccCap, chargeCap) switch
+        var pass = new EffectEnforcementPass(diagnostics, policy)
         {
-            (null, null) => new EffectEnforcementPass(diagnostics, policy),
-            (not null, null) => new EffectEnforcementPass(diagnostics, policy) { SccFixpointIterationCap = sccCap.Value },
-            (null, not null) => new EffectEnforcementPass(diagnostics, policy) { InstantiatedChargeIterationCap = chargeCap.Value },
-            _ => new EffectEnforcementPass(diagnostics, policy)
-            {
-                SccFixpointIterationCap = sccCap!.Value,
-                InstantiatedChargeIterationCap = chargeCap!.Value,
-            },
+            SccFixpointIterationCap = sccCap,
+            InstantiatedChargeIterationCap = chargeCap,
         };
         pass.Enforce(module);
         return diagnostics;
@@ -551,6 +545,36 @@ public class NonConvergenceTests
     {
         var pass = new EffectEnforcementPass(new DiagnosticBag()) { SccFixpointIterationCap = injected };
         Assert.Equal(injected, pass.EffectiveSccFixpointIterationCap(sccSize));
+    }
+
+    /// <summary>
+    /// #1142 — configured-vs-defaulted lives in the value, not in whether the
+    /// initializer was written. Assigning <c>null</c> must leave the size floor
+    /// on (before #1142 assigning the property at all switched it off), and an
+    /// explicit value — even the default — is honored verbatim.
+    /// </summary>
+    [Fact]
+    public void EffectiveCaps_AssigningNull_IsTheSameAsNotAssigning()
+    {
+        var unassigned = new EffectEnforcementPass(new DiagnosticBag());
+        var assignedNull = new EffectEnforcementPass(new DiagnosticBag())
+        {
+            SccFixpointIterationCap = null,
+            InstantiatedChargeIterationCap = null,
+        };
+        var assignedDefault = new EffectEnforcementPass(new DiagnosticBag())
+        {
+            SccFixpointIterationCap = EffectEnforcementPass.DefaultSccFixpointIterationCap,
+        };
+
+        Assert.Equal(501, unassigned.EffectiveSccFixpointIterationCap(500));
+        Assert.Equal(501, assignedNull.EffectiveSccFixpointIterationCap(500));
+        Assert.Equal(
+            EffectEnforcementPass.DefaultSccFixpointIterationCap,
+            assignedDefault.EffectiveSccFixpointIterationCap(500));
+        Assert.Equal(
+            EffectEnforcementPass.DefaultInstantiatedChargeIterationCap,
+            assignedNull.EffectiveInstantiatedChargeIterationCap);
     }
 
     // ------------------------------------------------------------------
@@ -820,8 +844,10 @@ public class NonConvergenceTests
         Assert.Equal(10_000, EffectEnforcementPass.DefaultInstantiatedChargeIterationCap);
 
         var pass = new EffectEnforcementPass(new DiagnosticBag());
-        Assert.Equal(EffectEnforcementPass.DefaultSccFixpointIterationCap, pass.SccFixpointIterationCap);
-        Assert.Equal(EffectEnforcementPass.DefaultInstantiatedChargeIterationCap, pass.InstantiatedChargeIterationCap);
+        Assert.Null(pass.SccFixpointIterationCap);
+        Assert.Null(pass.InstantiatedChargeIterationCap);
+        Assert.Equal(EffectEnforcementPass.DefaultSccFixpointIterationCap, pass.EffectiveSccFixpointIterationCap(1));
+        Assert.Equal(EffectEnforcementPass.DefaultInstantiatedChargeIterationCap, pass.EffectiveInstantiatedChargeIterationCap);
     }
 
     [Theory]

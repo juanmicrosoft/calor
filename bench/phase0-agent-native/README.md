@@ -11,6 +11,8 @@ This suite measures the strategy's narrow bet: *machine-checked proofs and enfor
 categories.json          Pre-registered category registry (machine-readable; freezes with the suite)
 task-spec-schema.json    Schema every C#-vs-Calor pair manifest must validate against
                          (the six PP-W-rows pairs are the one carve-out — see below)
+task-spec-schema-v2.json Successor for manifests over any defined arm types (#1827)
+arm-type.schema.json     Schema of an arm type definition (#1827)
 templates/calor-arm/     Execution-path template for the Calor arm (Calor.Sdk csproj + test project)
 pairs/<ID>/              One directory per fixture pair:
   pair.json              Pair manifest (schema above)
@@ -21,7 +23,10 @@ pairs/<ID>/              One directory per fixture pair:
 pairs/W-00N-<slug>/      PP-W-rows pairs (roadmap v0.16 §4.1) — see the carve-out below
 active-syntax/pairs/<ID>/  0.30 copies of agent-visible pair inputs for `--syntax 0.30` (#1766)
 active-syntax/arms/<key>/  Arm definitions for keys a pair.json lacks (#1815)
+active-syntax/arms/<type>/arm-type.json  Arm types: calor, csharp (#1827)
 epochs/<epoch-id>/       Per-epoch pins.json + raw results (created by runs, never edited)
+oracle/                  Language-neutral process-level held-out oracle and its wire protocol (#1830; WIRE.md)
+tasks/neutral-oracle/<ID>/  Tasks graded by that oracle: vectors, mapping, per-arm adapters (#1830; README.md)
 ```
 
 ## Legacy Calor input inventory
@@ -739,12 +744,12 @@ active-syntax/arms/<key>/
  "catchChannels": {"build-block": ["RS0030"], "runtime-guard": ["InvalidOperationException"]}}
 ```
 
-- `language` (`csharp` or `calor`) selects the shims and the grader. `label` is
-  the arm label in results; `--arm-label` still overrides it.
+- `language` names an arm type (next section) and selects its shims and grader.
+  `label` is the arm label in results; `--arm-label` still overrides it.
 - `fixtures` is `per-pair` (directories beside the definition) or `pair` (the
-  pair's own `<language>/` starter and `reference/<language>/`, or the 0.30
+  pair's starter and reference directories that the arm type names, or the 0.30
   mirror for a Calor arm under `--syntax 0.30`).
-- `project` and `sideFiles` are for C# arms only. `materialize()` copies them in
+- `project` and `sideFiles` are for arm types whose project kind is `file` (C#). `materialize()` copies them in
   place of the inline project and runs `dotnet restore` before the agent starts.
   The restore runs outside the sandbox; the agent's client home shares
   `NUGET_PACKAGES`, so its own builds restore from the cache.
@@ -772,6 +777,62 @@ bash bench/phase0-agent-native/run-pair.sh --pair bench/phase0-agent-native/pair
   --arm csharp --arm-config csharp-alt --syntax 0.30 --null-agent \
   --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-definitions --out /tmp/csharp-alt-null
 python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_definitions.py -v
+```
+
+### Adding an arm type (`--arm <type>`, #1827)
+
+An *arm type* is the toolchain an arm runs on. `run-pair.sh --arm <type>` accepts
+any type that has a definition and exits 2, naming the directories it searched,
+for any other. `calor` and `csharp` are declared in
+`active-syntax/arms/<type>/arm-type.json`; `--arm-definitions <dir>` is searched
+first. Arm types are read whether or not an arm definition is selected, by the
+loader in `arm-definitions.py` (`arm-type <name>`, `arm-types`). The schema is
+`arm-type.schema.json`; the loader also checks the cross-field rules.
+
+To add a language, write `<type>/arm-type.json` and give each task a starter and
+reference under the names it declares. No runner change is needed:
+
+| Field | Declares | `calor` / `csharp` |
+|---|---|---|
+| `toolchain` | `dotnet`, or `command` for any other tool | `dotnet` |
+| `calorProduct` | the Calor product features: template, canary, envelopes, build state, MCP | `true` / `false` |
+| `starter`, `reference` | directory names inside the pair | `calor`, `reference/calor` / `csharp`, `reference/csharp` |
+| `project` | `calor-template`, `file` (copied into the workspace) or `none` | template / `Src.csproj` |
+| `sourceGlobs`, `excludeDirs` | files in the edit hash and the declared-done archive | `*.cs`, `*.calr` minus `obj/`, `bin/` |
+| `shim` | the tool on `PATH` that journals iterations, its `executable` (for `command`), and which subcommands count as journal `build`, `test`, `run` | `dotnet`: `build`, `test`, `run` |
+| `build` | the build command (also the null-agent build) and the text quoted to the agent | `dotnet build --nologo -v q`, "dotnet build" |
+| `grader` | `xunit-heldout` (the `tests/*.cs` project on `Src.dll`) or `command` with `command` and `count` | `xunit-heldout` |
+| `preflight` | `calor-canary`, `none`, or a `command` that must exit 0 before any run | `calor-canary` / `none` |
+| `writeBlock` | the generated-file write block of the agent hook; `standalone` installs it without another block | `.g.cs` (standalone only for `calor`) |
+| `agentBuildPatterns` | regexes that select and label the agent's own build calls in `agent-builds.jsonl` | `dotnet-test`, `dotnet-build`, `calor` |
+
+Commands may use `{task}` (the pair directory), `{arm}`, `{src}` (the workspace
+sources), `{work}` (a hidden scratch directory), `{out}` (the result file) and
+`{typeDir}`. A `command` grader writes
+`{"total", "passed", "failed", "failedCases": [ids]}`; `failedCases` becomes
+`heldoutFinal.failedTests`. Its `count` prints the held-out case count. The
+process-level oracle of #1830 plugs in here.
+
+Limits of the `command` toolchain: read isolation (#1762) is implemented for the
+`dotnet` toolchain only, so these arms run with an explicit `--no-isolation`
+(exit 3 otherwise; a live run then needs its own isolation work). Smoke suites
+and defect probes are .NET projects and are refused. `sdkVersion` is `null`.
+
+Task manifests for new arm types use `task-spec-schema-v2.json`: `arms` names any
+defined arm type and `parity.counts` records counts per arm type. Existing
+`pair.json` files stay on version 1 and are not edited.
+
+The test arm type `tests/fixtures/arm-types/toy/` is Python: a `toyc` shim, a
+`toyc build` command and a stub grader. `tests/test_arm_types.py` runs it through
+`run-pair.sh --null-agent` with no `dotnet` and no compiler, so CI runs it in the
+`calor-first-guard` job:
+
+```bash
+bash bench/phase0-agent-native/run-pair.sh --arm toy \
+  --pair bench/phase0-agent-native/tests/fixtures/arm-type-pairs/T1-001-toy-clamp \
+  --arm-definitions bench/phase0-agent-native/tests/fixtures/arm-types \
+  --null-agent --no-isolation --out /tmp/toy-null
+python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_arm_types.py -v
 ```
 
 ### Third-arm fixture acceptance (`check-probe-pair.sh --arm`, #1815)
@@ -1184,7 +1245,8 @@ awaiting `ppw-analyze.py`.
 reads one epoch. Standard output is one JSON document; standard error contains a
 Markdown table for each arm/pair, or an error if the archive cannot be read.
 The report does not invoke an agent, test code, or change the archive. It
-compiles code only with `--habit-compiler <calor.dll>`: item 9 counts a var
+compiles code only with `--habit-compiler <calor.dll>` or
+`--unknown-effects-root` (below). With the first, item 9 counts a var
 habit only if the native `var Type:name` repair compiles, so the reporter
 recompiles each repaired file with that dll, in a temporary directory with an
 empty `CALOR_HOME`. The dll's sha256 must equal the `compilerSha256` the
@@ -1203,6 +1265,22 @@ fixes or tool attempts from that final snapshot. An absent observation is **not
 available**, not zero. A missing journal is different from a present empty one.
 July `/2` journals can answer first-build questions but cannot supply `/3` fix
 flags or non-Calor build diagnostics.
+
+### Unknown-effect share (#1802)
+
+`--unknown-effects-root <checkout>` adds `unknownEffects` per Calor arm and pair, and a
+table on standard error. For each valid Calor run, `eval_unknown.py` copies `final-src/`
+into a scratch project rendered from `templates/calor-arm/CalorArm.csproj.template`
+against that checkout, and builds it once with `-p:CalorUnknownEffectReport`. The
+checkout's Release `Calor.Tasks` must be built. The recorder (#1984) forces effect
+checking on with the strict unknown-call policy; the build's exit status is ignored. The
+quantities are those of the corpus report: callables declaring `! unknown` over checked
+callables, call sites charged `unknown` over contract-lookup sites, effects-assumed
+(`Calor0419`) callables and the top unknown callees. A run with no `final-src/`, no
+`.calr`, or a file the compiler stopped before the effect pass is listed as not
+measurable with its reason, never as zero. `final-src/` carries no agent-written
+`.calor-effects.json`, so calls such a file covered are charged `unknown`. The table for
+the #1605 Stage 1 epoch is `epochs/eval-030-stage1-c6/unknown-effects.md`.
 
 ### First-build pass rate
 
