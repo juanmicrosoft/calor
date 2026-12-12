@@ -92,6 +92,11 @@ public sealed class ValidationLoopTests : IDisposable
         Assert.Equal(1, result.GetProperty("testsRun").GetInt32());
         Assert.Equal(1, result.GetProperty("contractsChecked").GetInt32());
         Assert.All(result.GetProperty("stages").EnumerateArray(), s => Assert.Equal("passed", s.GetProperty("status").GetString()));
+        // #1818: compile (which includes verification), build and test carry their own wall time.
+        foreach (var name in new[] { "compile", "build", "test" })
+            Assert.True(Stage(result, name).GetProperty("durationMs").GetInt64() >= 0, name);
+        Assert.False(Stage(result, "verify").TryGetProperty("durationMs", out _));
+        Assert.True(Stage(result, "build").GetProperty("durationMs").GetInt64() > 0);
         Assert.Equal(before, File.ReadAllBytes(SourcePath));
         Assert.Equal(new[] { ".calor", "math.calr", "tests" }, Directory.GetFileSystemEntries(_directory).Select(Path.GetFileName).Order().ToArray());
         Assert.True(File.Exists(Path.Combine(_directory, ".calor", "ids.json")));
@@ -106,6 +111,8 @@ public sealed class ValidationLoopTests : IDisposable
         var result = await RunAsync(mcp);
         Assert.Equal("failed", Stage(result, "build").GetProperty("status").GetString());
         Assert.Equal("skipped", Stage(result, "test").GetProperty("status").GetString());
+        Assert.True(Stage(result, "build").TryGetProperty("durationMs", out _));
+        Assert.False(Stage(result, "test").TryGetProperty("durationMs", out _));
         Assert.Contains("error CS", result.ToString());
     }
 
