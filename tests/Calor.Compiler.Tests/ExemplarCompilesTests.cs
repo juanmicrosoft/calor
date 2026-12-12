@@ -97,6 +97,37 @@ public class ExemplarCompilesTests
     }
 
     [Fact]
+    public void TeachingGeneration_RendersPerAgentEntriesAndRejectsAClaimedHook()
+    {
+        var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
+        source["agentInstructions"] = string.Join('\n', source["agentInstructions"]!.GetValue<string>().Split('\n')
+            .Where(line => !line.Contains("hook", StringComparison.OrdinalIgnoreCase)));
+        JsonObject Agent(string file, bool hook, string closing) => new()
+        {
+            ["instructionFile"] = file, ["defaultPrimer"] = "inline", ["writeHook"] = hook, ["closing"] = closing
+        };
+        source["agents"] = new JsonObject
+        {
+            ["claude"] = Agent("CLAUDE.md", true, "Hooks are best-effort."),
+            ["codex"] = Agent("AGENTS.md", true, "Hooks are best-effort."),
+            ["gemini"] = Agent("GEMINI.md", true, "Hooks are best-effort."),
+            ["github"] = Agent(".github/copilot-instructions.md", false, "Copilot has no write hook.")
+        };
+        var outputs = ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString());
+        const string templates = "src/Calor.Compiler/Resources/Templates/";
+        Assert.Contains("\n\nCopilot has no write hook.\n\n*Generated", outputs[templates + "copilot-instructions.md.template"]);
+        Assert.Contains("\n\nHooks are best-effort.\n\n*Generated", outputs[templates + "GEMINI.md.template"]);
+        var manifest = JsonNode.Parse(outputs["src/Calor.Compiler/Resources/Teaching/Generated/agents.json"])!;
+        Assert.Equal(".github/copilot-instructions.md", manifest["github"]!["instructionFile"]!.GetValue<string>());
+        Assert.False(manifest["github"]!["writeHook"]!.GetValue<bool>());
+
+        source["agents"]!["github"]!["closing"] = "Hooks are best-effort.";
+        Assert.Throws<InvalidDataException>(() => ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString()));
+        source["agents"]!.AsObject().Remove("github");
+        Assert.Throws<InvalidDataException>(() => ExemplarCompileChecker.GenerateTeachingResources(source.ToJsonString()));
+    }
+
+    [Fact]
     public void TeachingGeneration_RejectsEffectCatalogDrift()
     {
         var source = JsonNode.Parse(File.ReadAllText(Path.Combine(TeachingRoot(), ExemplarCompileChecker.TeachingSourcePath)))!;
