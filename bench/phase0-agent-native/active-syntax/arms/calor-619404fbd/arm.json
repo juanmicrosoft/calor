@@ -1,0 +1,10 @@
+{
+  "key": "calor-619404fbd",
+  "label": "calor",
+  "language": "calor",
+  "fixtures": "pair",
+  "syntax": "0.30",
+  "armRepoRoot": "../calor-eval-products/619404fbd",
+  "calorDll": "../calor-eval-products/619404fbd/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+  "catchChannels": {"build-proof": ["Calor0711", "Calor0712"], "build-block": ["Calor0410"], "runtime-guard": ["ContractViolationException"]}
+}

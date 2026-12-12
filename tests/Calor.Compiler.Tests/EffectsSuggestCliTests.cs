@@ -133,4 +133,75 @@ module Sample Sample block
             Assert.Equal(DiagnosticCode.EffectsSuggestUntypedReceiver, d.GetProperty("code").GetString()));
         Assert.Equal(2, root.GetProperty("summary").GetProperty("warnings").GetInt32());
     }
+
+    // #1814: System.Version's constructor has no effect contract, so the pure
+    // function below reports Calor0410 for the unknown effect.
+    private const string UnresolvedCtorSource = @"module Sample
+  func Make () → System.Version
+    !
+    return new System.Version()
+";
+
+    private const string VerifiedManifest = @"{
+  ""version"": ""1.0"",
+  ""description"": ""Reviewed by hand"",
+  ""confidence"": ""verified"",
+  ""mappings"": [
+    { ""type"": ""Acme.Clock"", ""methods"": { ""Now"": [""time""] } }
+  ]
+}";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SuggestMerge_NeverClearsTheUnknownCharge(bool existingVerifiedManifest)
+    {
+        var input = WriteSource("sample.calr", UnresolvedCtorSource);
+        var manifestPath = Path.Combine(_tempDir, ".calor-effects.json");
+        if (existingVerifiedManifest)
+            File.WriteAllText(manifestPath, VerifiedManifest);
+
+        var (exitCode, stdOut, stdErr) = CliTestHarness.RunCli(_tempDir,
+            "effects", "suggest", "-i", input, "--project", _tempDir, "--merge");
+
+        Assert.True(exitCode == 0, stdOut + stdErr);
+        Assert.Contains("System.Version", stdOut, StringComparison.Ordinal);
+        Assert.Contains("[\"unknown\"]", stdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("Use [] for pure", stdOut, StringComparison.Ordinal);
+
+        using (var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath)))
+        {
+            var mappings = manifest.RootElement.GetProperty("mappings").EnumerateArray().ToList();
+            var version = Assert.Single(mappings, m => m.GetProperty("type").GetString() == "System.Version");
+            var ctor = version.GetProperty("constructors").GetProperty("()");
+            Assert.Equal(new[] { "unknown" }, ctor.EnumerateArray().Select(e => e.GetString()).ToArray());
+            if (existingVerifiedManifest)
+            {
+                Assert.Equal("verified", manifest.RootElement.GetProperty("confidence").GetString());
+                Assert.Contains(mappings, m => m.GetProperty("type").GetString() == "Acme.Clock");
+            }
+        }
+
+        var compiled = Program.Compile(UnresolvedCtorSource, input,
+            new CompilationOptions { ProjectDirectory = _tempDir });
+        var forbidden = Assert.Single(compiled.Diagnostics,
+            d => d.Code == DiagnosticCode.ForbiddenEffect);
+        Assert.Contains("unknown", forbidden.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SuggestMerge_UnparseableManifest_LeavesFileByteIdenticalAndFails()
+    {
+        var input = WriteSource("sample.calr", UnresolvedCtorSource);
+        var manifestPath = Path.Combine(_tempDir, ".calor-effects.json");
+        var original = System.Text.Encoding.UTF8.GetBytes("{ \"mappings\": [ { \"type\": \"Acme.Clock\", ");
+        File.WriteAllBytes(manifestPath, original);
+
+        var (exitCode, _, stdErr) = CliTestHarness.RunCli(_tempDir,
+            "effects", "suggest", "-i", input, "--project", _tempDir, "--merge");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("cannot read existing manifest", stdErr, StringComparison.Ordinal);
+        Assert.Equal(original, File.ReadAllBytes(manifestPath));
+    }
 }

@@ -633,7 +633,7 @@ public static class EffectsCommand
                     CallKind.Setter => " [set]",
                     _ => ""
                 };
-                Console.WriteLine($"    {call.MethodName,-30} → []  (fill in effects){kindLabel}");
+                Console.WriteLine($"    {call.MethodName,-30} → [\"{UnfilledEffectCode}\"]{kindLabel}");
             }
             Console.WriteLine();
         }
@@ -645,7 +645,16 @@ public static class EffectsCommand
             outputPath ??= Path.Combine(project?.FullName ?? ".", ".calor-effects.json");
             if (File.Exists(outputPath))
             {
-                manifest = MergeManifest(outputPath, manifest);
+                try
+                {
+                    manifest = MergeManifest(outputPath, manifest);
+                }
+                catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    Console.Error.WriteLine($"Error: cannot read existing manifest {outputPath}: {ex.Message}");
+                    Console.Error.WriteLine("The file was not changed. Fix it, or pass -o to write the suggestions elsewhere.");
+                    return 2;
+                }
                 manifestJson = JsonSerializer.Serialize(manifest, jsonOptions);
             }
         }
@@ -666,9 +675,11 @@ public static class EffectsCommand
         }
 
         Console.WriteLine();
+        Console.WriteLine($"Every entry was written as [\"{UnfilledEffectCode}\"]: callers are still charged the unknown effect,");
+        Console.WriteLine("so a pure caller still reports Calor0410 until you replace the entry with the member's real effects.");
         Console.WriteLine("Hint: Common effects are cw (console), fs:r/fs:w (file), db:r/db:w (database),");
         Console.WriteLine("      net:r/net:w (network), mut (mutation), rand (random), time (system time).");
-        Console.WriteLine("      Use [] for pure methods with no side effects.");
+        Console.WriteLine("      [] claims the member is pure. Write it only after reading the member's code.");
         return 0;
     }
 
@@ -697,7 +708,16 @@ public static class EffectsCommand
         return false;
     }
 
-    private static EffectManifest BuildSuggestedManifest(
+    /// <summary>
+    /// Effect code written for every entry <c>suggest</c> produces. An empty list
+    /// would be an explicit purity claim nobody has made; <c>unknown</c> resolves the
+    /// call while still charging callers the unknown effect (#1814).
+    /// </summary>
+    internal const string UnfilledEffectCode = "unknown";
+
+    private static List<string> UnfilledEffects() => new() { UnfilledEffectCode };
+
+    internal static EffectManifest BuildSuggestedManifest(
         List<CollectedCall> unresolvedCalls,
         FileInfo[] inputFiles)
     {
@@ -726,19 +746,19 @@ public static class EffectsCommand
                 {
                     case CallKind.Constructor:
                         mapping.Constructors ??= new Dictionary<string, List<string>>();
-                        mapping.Constructors["()"] = new List<string>();
+                        mapping.Constructors["()"] = UnfilledEffects();
                         break;
                     case CallKind.Getter:
                         mapping.Getters ??= new Dictionary<string, List<string>>();
-                        mapping.Getters[call.MethodName] = new List<string>();
+                        mapping.Getters[call.MethodName] = UnfilledEffects();
                         break;
                     case CallKind.Setter:
                         mapping.Setters ??= new Dictionary<string, List<string>>();
-                        mapping.Setters[call.MethodName] = new List<string>();
+                        mapping.Setters[call.MethodName] = UnfilledEffects();
                         break;
                     default:
                         mapping.Methods ??= new Dictionary<string, List<string>>();
-                        mapping.Methods[call.MethodName] = new List<string>();
+                        mapping.Methods[call.MethodName] = UnfilledEffects();
                         break;
                 }
             }
@@ -749,58 +769,57 @@ public static class EffectsCommand
         return manifest;
     }
 
+    /// <summary>
+    /// Adds the suggested types and members to the manifest at <paramref name="existingPath"/>
+    /// without overwriting any existing entry. Throws when that file cannot be read or
+    /// parsed, so the caller can leave it untouched.
+    /// </summary>
     internal static EffectManifest MergeManifest(string existingPath, EffectManifest suggested)
     {
-        try
+        var existingJson = File.ReadAllText(existingPath);
+        var jsonOptions = new JsonSerializerOptions
         {
-            var existingJson = File.ReadAllText(existingPath);
-            var jsonOptions = new JsonSerializerOptions
+            PropertyNameCaseInsensitive = true,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true
+        };
+        var existing = JsonSerializer.Deserialize<EffectManifest>(existingJson, jsonOptions)
+            ?? throw new InvalidDataException("the manifest is JSON null, not an object.");
+        existing.Mappings ??= new List<TypeMapping>();
+
+        // Preserve existing metadata
+        suggested.Version = existing.Version;
+        suggested.Description = existing.Description;
+        suggested.Confidence = existing.Confidence;
+        suggested.GeneratedBy = existing.GeneratedBy;
+        suggested.GeneratedAt = existing.GeneratedAt;
+        suggested.Library = existing.Library;
+        suggested.LibraryVersion = existing.LibraryVersion;
+        suggested.NamespaceDefaults = existing.NamespaceDefaults;
+
+        // Merge mappings: add new types/methods, preserve existing
+        var existingTypes = new Dictionary<string, TypeMapping>(StringComparer.Ordinal);
+        foreach (var mapping in existing.Mappings)
+            existingTypes.TryAdd(mapping.Type, mapping);
+
+        foreach (var suggestedMapping in suggested.Mappings)
+        {
+            if (existingTypes.TryGetValue(suggestedMapping.Type, out var existingMapping))
             {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true
-            };
-            var existing = JsonSerializer.Deserialize<EffectManifest>(existingJson, jsonOptions);
-            if (existing == null)
-                return suggested;
-
-            // Preserve existing metadata
-            suggested.Version = existing.Version;
-            suggested.Description = existing.Description;
-            suggested.Confidence = existing.Confidence;
-            suggested.GeneratedBy = existing.GeneratedBy;
-            suggested.GeneratedAt = existing.GeneratedAt;
-            suggested.Library = existing.Library;
-            suggested.LibraryVersion = existing.LibraryVersion;
-            suggested.NamespaceDefaults = existing.NamespaceDefaults;
-
-            // Merge mappings: add new types/methods, preserve existing
-            var existingTypes = existing.Mappings.ToDictionary(m => m.Type, StringComparer.Ordinal);
-
-            foreach (var suggestedMapping in suggested.Mappings)
-            {
-                if (existingTypes.TryGetValue(suggestedMapping.Type, out var existingMapping))
-                {
-                    // Type exists — merge methods
-                    MergeDictionary(existingMapping.Methods, suggestedMapping.Methods);
-                    MergeDictionary(existingMapping.Getters, suggestedMapping.Getters);
-                    MergeDictionary(existingMapping.Setters, suggestedMapping.Setters);
-                    MergeDictionary(existingMapping.Constructors, suggestedMapping.Constructors);
-                }
-                else
-                {
-                    // New type — add it
-                    existing.Mappings.Add(suggestedMapping);
-                }
+                // Type exists — merge methods
+                MergeDictionary(existingMapping.Methods, suggestedMapping.Methods);
+                MergeDictionary(existingMapping.Getters, suggestedMapping.Getters);
+                MergeDictionary(existingMapping.Setters, suggestedMapping.Setters);
+                MergeDictionary(existingMapping.Constructors, suggestedMapping.Constructors);
             }
+            else
+            {
+                // New type — add it
+                existing.Mappings.Add(suggestedMapping);
+            }
+        }
 
-            return existing;
-        }
-        catch
-        {
-            // If existing file can't be parsed, return suggested as-is
-            return suggested;
-        }
+        return existing;
     }
 
     internal static void MergeDictionary(

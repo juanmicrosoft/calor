@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1814: suggest --merge keeps the unknown charge (2 theory cases) and leaves an unparseable manifest unchanged"
+}
