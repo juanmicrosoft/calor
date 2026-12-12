@@ -802,7 +802,8 @@ not supply that dependency or implement its runtime behavior.
 
 Indentation makes lexical nesting visible without structural closing tokens.
 Declaration identity is maintained by tooling in `.calor/ids.json`, not IDs
-on source openers; use identity-aware rename and move tools.
+on source openers; use identity-aware
+[rename and move tools](https://calor.dev/docs/guides/rename-and-move/).
 These design properties do not by themselves establish a measured token
 saving or a correctness improvement.
 

@@ -172,10 +172,20 @@ public sealed class RenameEngineSmokeTests : IDisposable
         Assert.True(occurrence.IsTypeDeclaration);
         Assert.Equal(splitType, occurrence.IsSplitDeclaration);
         var result = RenameEngine.Rename(index, occurrence.SymbolId, "Renamed");
-        Assert.Equal(splitType ? RenameRefusal.SplitDeclaration : RenameRefusal.TypeReferencesNotIndexed, result.Refusal);
-        Assert.Empty(result.Edits);
         Assert.Equal(first, File.ReadAllText(a));
         Assert.Equal(second, File.ReadAllText(b));
+        if (splitType)
+        {
+            Assert.Equal(RenameRefusal.SplitDeclaration, result.Refusal);
+            Assert.Empty(result.Edits);
+            return;
+        }
+        // A different namespace, arity or container is a different type: the
+        // rename succeeds and edits the first file's declaration only.
+        Assert.Equal(RenameRefusal.None, result.Refusal);
+        var edit = Assert.Single(result.Edits);
+        Assert.Equal(a, edit.FilePath);
+        Assert.Equal("Worker", first.Substring(edit.Span.Start, edit.Span.Length));
     }
 
     private static int CountOccurrences(string source, string value)

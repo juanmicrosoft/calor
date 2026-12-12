@@ -70,6 +70,13 @@ public sealed class EffectResolver
     /// </summary>
     public EffectResolution Resolve(EffectResolverKey key)
     {
+        var resolution = ResolveCore(key);
+        UnknownEffectRecorder.Resolved(key, resolution);
+        return resolution;
+    }
+
+    private EffectResolution ResolveCore(EffectResolverKey key)
+    {
         ArgumentNullException.ThrowIfNull(key);
         EnsureInitialized();
         UnknownEffectRecorder.Lookup(key);

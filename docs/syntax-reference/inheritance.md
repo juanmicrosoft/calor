@@ -11,7 +11,8 @@ nav_order: 7
 
 Calor supports abstract classes, virtual methods and interface implementation.
 Use lowercase declaration keywords and indent class members two spaces below
-the class header. Declaration IDs belong in `.calor/ids.json`, not in source.
+the class header. Declaration IDs belong in `.calor/ids.json`, not in source;
+[rename and move through tooling](https://calor.dev/docs/guides/rename-and-move/) to keep them.
 
 ## Class modifiers
 

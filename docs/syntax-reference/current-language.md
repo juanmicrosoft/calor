@@ -19,10 +19,10 @@ Effects (!) and postconditions (=>) occur before the first body statement. resul
 Collection iteration uses each; counted loops use for, with distinct snapshot and reevaluated forms.
 Plain strings interpolate ${expression}; \${0} preserves literal placeholder text.
 Use declaration /// documentation. Tooling owns source identities; do not write declaration IDs.
-Do not handwrite raw C# passthrough; converters own byte-counted raw payloads.
 The optional namespace follows the module label: module FileLabel Contoso.Tools.
 Omitting the namespace means the global namespace; the module label is not a namespace.
 Token-count decisions do not by themselves establish semantics or a measured full-reference budget.
+Preserved C# (a `raw` frame) is converter-owned: never edit the frame. To change it, edit its C# as text (the original `.cs`, the receipt's `Original.Text`, or a whole-file frame's payload), pass that text as `source` to `calor_convert` with `outputPath` set to the `.calr` file, then run `calor_compile`.
 
 ## Calor Language Overview
 
@@ -228,7 +228,7 @@ Complete example: [Countdown](#example-task_12).
 
 ## if statement
 
-Conditional branches have indented bodies. else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.
+Conditional branches have indented bodies. else if and else align with if. An else whose body is only an if is an error (Calor0100); write else if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.
 
 Syntax: `if condition; else if condition; else`
 
@@ -829,7 +829,7 @@ Complete example: [Event declaration; subscription statements are not yet native
 
 ## operator overload
 
-Declares an operator overload or conversion with an indented body. Conversion operators use implicit or explicit after op. Public operators require a standalone ! effect row before contracts and body statements; an empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. A missing row is a parse error, even when optional effect checking is disabled. The converter synthesizes explicit rows from the emitted native body. Operator effects are checked in every preprocessor configuration, up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.
+Declares an operator overload or conversion with an indented body. Conversion operators use implicit or explicit after op. Public operators require a standalone ! effect row before contracts and body statements; an empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. A missing row is a parse error, even when optional effect checking is disabled. The converter synthesizes explicit rows from the emitted native body. Operator effects are checked in the configuration an MSBuild build states (DefineConstants), otherwise in every preprocessor configuration up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.
 
 Syntax: `op + (type:left, type:right) → resultType; op implicit (type:value) → resultType`
 

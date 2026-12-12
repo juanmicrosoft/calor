@@ -1,0 +1,24 @@
+{
+ "schema": "oracle-mapping/1",
+ "source": "bench/phase0-agent-native/pairs/W3-003-kv-journal/tests/KvJournalHeldOutTests.cs",
+ "class": "KvJournalHeldOutTests",
+ "tests": {
+  "KvJournalHeldOutTests.Set_AppendsKeyValueLine": "Set_AppendsKeyValueLine",
+  "KvJournalHeldOutTests.Get_MissingFile_ReturnsEmpty": "Get_MissingFile_ReturnsEmpty",
+  "KvJournalHeldOutTests.Get_MissingKey_ReturnsEmpty": "Get_MissingKey_ReturnsEmpty",
+  "KvJournalHeldOutTests.Get_SingleEntry": "Get_SingleEntry",
+  "KvJournalHeldOutTests.Get_LastWriteWins": "Get_LastWriteWins",
+  "KvJournalHeldOutTests.Get_ValueContainingEquals_SplitsAtFirstSeparator": "Get_ValueContainingEquals_SplitsAtFirstSeparator",
+  "KvJournalHeldOutTests.Get_KeyThatPrefixesAnotherKey_NoCollision": "Get_KeyThatPrefixesAnotherKey_NoCollision",
+  "KvJournalHeldOutTests.Get_EmptyValue": "Get_EmptyValue",
+  "KvJournalHeldOutTests.CountKeys_MissingFile_Zero": "CountKeys_MissingFile_Zero",
+  "KvJournalHeldOutTests.CountKeys_DuplicateKeysCountOnce": "CountKeys_DuplicateKeysCountOnce",
+  "KvJournalHeldOutTests.CountKeys_AllDistinct": "CountKeys_AllDistinct",
+  "KvJournalHeldOutTests.Compact_MissingFile_DoesNotCreateIt": "Compact_MissingFile_DoesNotCreateIt",
+  "KvJournalHeldOutTests.Compact_KeepsLastValue_InFirstAppearanceOrder": "Compact_KeepsLastValue_InFirstAppearanceOrder",
+  "KvJournalHeldOutTests.Compact_IsIdempotent": "Compact_IsIdempotent",
+  "KvJournalHeldOutTests.Compact_ThenGetAndCountStillWork": "Compact_ThenGetAndCountStillWork",
+  "KvJournalHeldOutTests.Compact_PreservesValueContainingEquals": "Compact_PreservesValueContainingEquals",
+  "KvJournalHeldOutTests.Compact_ThenSet_AppendsAgain": "Compact_ThenSet_AppendsAgain"
+ }
+}

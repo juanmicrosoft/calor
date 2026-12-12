@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 38,
+  "note": "#1731: unknown namespace defaults for System.Reflection, System.Threading and System.Threading.Tasks, their exact entries, and the Assembly.LoadFrom control"
+}

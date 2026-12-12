@@ -1,0 +1,1 @@
+{"totalNanoAiu": 41000000000, "totalPremiumRequestCost": 1, "modelMetrics": {"gpt-6.2-sol": {"usage": {"inputTokens": 30000, "outputTokens": 1200, "cacheReadTokens": 22000, "cacheWriteTokens": 0, "reasoningTokens": 300}}}, "agentMetrics": {"main": {"invocationCount": 1}}}

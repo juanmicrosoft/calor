@@ -33,6 +33,74 @@ public class LspE2ETests
         AssertProcessExited(client.ProcessId);
     }
 
+    [Fact]
+    public async Task SidecarRename_FollowsNegotiatedTransactionalWorkspaceEditCapabilityAsync()
+    {
+        var root = Path.Combine(FindRepositoryRoot(), "artifacts", "lsp-e2e-rename", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            const string library = "module Library\n  func Compute () → int\n    !\n    return 42\n";
+            const string caller = "module Caller\n  func Use () → int\n    !\n    return Compute()\n";
+            var libraryPath = Path.Combine(root, "library.calr");
+            var callerPath = Path.Combine(root, "caller.calr");
+            File.WriteAllText(libraryPath, library);
+            File.WriteAllText(callerPath, caller);
+            var store = new Calor.Compiler.Ids.DeclarationIdentityStore(root);
+            store.Sync([libraryPath, callerPath]);
+            var libraryUri = new Uri(libraryPath).AbsoluteUri;
+            var rename = new
+            {
+                textDocument = new { uri = libraryUri },
+                position = new { line = 1, character = 7 },
+                newName = "Calculate",
+            };
+
+            await using (var client = await LspTestClient.StartAsync(_output))
+            {
+                await client.InitializeAsync(root, transactionalWorkspaceEdits: true);
+                await client.OpenAsync(libraryUri, library, version: 1);
+                await client.WaitForDiagnosticsAsync(libraryUri, version: 1);
+                var edit = await client.RequestResultAsync("textDocument/rename", rename);
+                var changed = edit.GetProperty("documentChanges").EnumerateArray()
+                    .Select(change => new Uri(change.GetProperty("textDocument").GetProperty("uri").GetString()!).LocalPath)
+                    .Order(StringComparer.Ordinal)
+                    .ToArray();
+                Assert.Equal(
+                    new[] { callerPath, libraryPath, store.SidecarPath }.Order(StringComparer.Ordinal),
+                    changed);
+                await client.ShutdownAsync();
+            }
+
+            await using (var client = await LspTestClient.StartAsync(_output))
+            {
+                await client.InitializeAsync(root);
+                await client.OpenAsync(libraryUri, library, version: 1);
+                await client.WaitForDiagnosticsAsync(libraryUri, version: 1);
+                var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => client.RequestResultAsync("textDocument/rename", rename));
+                Assert.Contains("\"code\":-32803", refusal.Message);
+                Assert.Contains("transactional", refusal.Message);
+                await client.ShutdownAsync();
+            }
+
+            Assert.Equal(library, File.ReadAllText(libraryPath));
+            Assert.Equal(caller, File.ReadAllText(callerPath));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = Directory.GetCurrentDirectory();
+        while (!File.Exists(Path.Combine(directory, "Calor.sln")))
+            directory = Directory.GetParent(directory)!.FullName;
+        return directory;
+    }
+
     [Theory]
     [InlineData(
         """{"jsonrpc":"2.0","id":1,"method":"workspace/configuration","params":{}}""",

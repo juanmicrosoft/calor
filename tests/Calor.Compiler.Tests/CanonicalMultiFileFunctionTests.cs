@@ -64,6 +64,58 @@ public sealed class CanonicalMultiFileFunctionTests
         Assert.DoesNotContain('§', diagnostic.Message);
     }
 
+    // #1736: an untyped binding initialized from another module's function used to make the
+    // next cross-module call "unresolved" (Calor0411, then Calor0410 on a pure caller).
+    private const string Scoring =
+        "module Scoring Scoring block\n"
+        + "  func ClampScore (int:score, int:max) → int\n    !\n    if (score > max)\n      return max\n    return score\n\n"
+        + "  func ClampLowerBound (int:val) → int\n    !\n    if (val < 0)\n      return 0\n    return val\n\n"
+        + "  func Report (int:value) → int\n    ! cw\n    System.Console.WriteLine(value)\n    return value";
+
+    [Fact]
+    public void UntypedBindingFromCrossModuleCall_ResolvesTheNextCrossModuleCall()
+    {
+        var bounds = "module Bounds Bounds block\n  func BoundsCheck (int:val, int:cap) → int\n    !\n"
+            + "    let lo = ClampLowerBound(val)\n    let hi = ClampScore(lo, cap)\n    return hi";
+        Assert.Equal(2, CompileProject(false, Scoring, bounds).Count);
+    }
+
+    [Fact]
+    public void UntypedBindingFromCrossModuleCall_StillChargesTheCalleeRow()
+    {
+        var caller = "module Bounds Bounds block\n  func Noisy (int:val) → int\n    !\n"
+            + "    let lo = ClampLowerBound(val)\n    return Report(lo)";
+        var diagnostics = CompileDiagnostics(Scoring, caller);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == DiagnosticCode.UnknownExternalCall);
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Severity == Calor.Compiler.Diagnostics.DiagnosticSeverity.Error
+            && diagnostic.Message.Contains("Noisy", StringComparison.Ordinal)
+            && diagnostic.Message.Contains("cw", StringComparison.Ordinal));
+    }
+
+    private static DiagnosticBag CompileDiagnostics(params string[] sources)
+    {
+        var root = Directory.CreateTempSubdirectory("calor-multifile-").FullName;
+        try
+        {
+            var files = sources.Select((source, index) =>
+            {
+                var path = Path.Combine(root, index + ".calr");
+                File.WriteAllText(path, source);
+                return new FileInfo(path);
+            }).ToList();
+            var diagnostics = new DiagnosticBag();
+            CompilationDriver.CompileAll(files,
+                _ => new CompilationOptions { EnforceEffects = true, UnknownCallPolicy = UnknownCallPolicy.Strict },
+                crossModuleEnforcement: true, crossModulePolicy: UnknownCallPolicy.Strict,
+                onCompiled: (_, _) => { }, diagnosticSink: diagnostics);
+            return diagnostics;
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static IReadOnlyList<string> CompileProject(bool expectDuplicate, params string[] sources)
     {
         var root = Path.Combine(Path.GetTempPath(), "calor-multifile-" + Guid.NewGuid().ToString("N"));

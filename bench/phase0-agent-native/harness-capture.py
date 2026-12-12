@@ -130,6 +130,27 @@ import sys
 BUILD_COMMAND_RE = re.compile(
     r"\bdotnet\s+(build|test)\b"
     r"|(?:^|[;&|(]\s*|\s)(?:dotnet\s+\S*calor\.dll|calor)(?=\s|$)")
+_ARM_DEFINITIONS_SPEC = importlib.util.spec_from_file_location(
+    "arm_definitions", os.path.join(os.path.dirname(os.path.abspath(__file__)), "arm-definitions.py"))
+arm_definitions = importlib.util.module_from_spec(_ARM_DEFINITIONS_SPEC)
+_ARM_DEFINITIONS_SPEC.loader.exec_module(arm_definitions)
+
+
+def build_patterns(arm_type=None, definitions=None):
+    """(class, regex) pairs that select and label the agent's own build calls (#1827).
+
+    With an arm type, its declared agentBuildPatterns; without one, the calor and csharp
+    types' patterns in order (identical today, so every historical caller is unchanged)."""
+    names = [arm_type] if arm_type else ["calor", "csharp"]
+    patterns = []
+    for name in names:
+        for item in arm_definitions.load_arm_type(name, definitions)["agentBuildPatterns"]:
+            entry = (item["class"], re.compile(item["regex"]))
+            if all(entry[0] != c or entry[1].pattern != r.pattern for c, r in patterns):
+                patterns.append(entry)
+    return patterns
+
+
 EXIT_CODE_RE = re.compile(r"(?:Exit code|exit code|exited with code|Exit Code):?\s*(-?\d+)")
 DEFAULT_MAX_OUTPUT = 4000
 
@@ -263,19 +284,21 @@ CALOR_INVOCATION_RE = re.compile(
     r"(?:^|[;&|(]\s*|\s)(?:dotnet\s+\S*calor\.dll|calor)(?=\s|$)")
 
 
-def classify_command(command):
-    if re.search(r"\bdotnet\s+test\b", command):
-        return "dotnet-test"
-    if re.search(r"\bdotnet\s+build\b", command):
-        return "dotnet-build"
-    # Same invocation shape as BUILD_COMMAND_RE: a workspace path containing "-calor-"
-    # is not a calor call.
-    if CALOR_INVOCATION_RE.search(command):
-        return "calor"
-    return "other"
+def classify_command(command, arm_type=None, definitions=None):
+    """The first declared agentBuildPatterns class that matches (#1827), else "other".
+    The calor and csharp types declare dotnet-test, dotnet-build and the calor
+    invocation shape of BUILD_COMMAND_RE: a workspace path containing "-calor-" is
+    not a calor call."""
+    return next((name for name, regex in build_patterns(arm_type, definitions)
+                 if regex.search(command)), "other")
 
 
-def extract_builds(path, max_output=DEFAULT_MAX_OUTPUT):
+def extract_builds(path, max_output=DEFAULT_MAX_OUTPUT, arm_type=None, definitions=None):
+    patterns = build_patterns(arm_type, definitions)
+
+    def kind_of(command):
+        return next((name for name, regex in patterns if regex.search(command)), None)
+
     events = read_events(path)
     results = {}
     for event in events:
@@ -314,7 +337,8 @@ def extract_builds(path, max_output=DEFAULT_MAX_OUTPUT):
                 continue
             inp = block.get("input") if isinstance(block.get("input"), dict) else {}
             command = inp.get("command")
-            if not isinstance(command, str) or not BUILD_COMMAND_RE.search(command):
+            kind = kind_of(command) if isinstance(command, str) else None
+            if kind is None:
                 continue
             result = results.get(block.get("id"))
             text = result["text"] if result else ""
@@ -340,7 +364,7 @@ def extract_builds(path, max_output=DEFAULT_MAX_OUTPUT):
                 "messageId": message.get("id"),
                 "parentToolUseId": event.get("parent_tool_use_id"),
                 "command": command,
-                "kind": classify_command(command),
+                "kind": kind,
                 "exitCode": exit_code,
                 "isError": (result["is_error"] if result else None),
                 "hasResult": result is not None,
@@ -694,7 +718,32 @@ def _initialized_command(command, cwd, env, timeout, input_text=None):
     return stdout, stderr
 
 
-def initialize_workspace(workspace, output, repo_root, compiler, template, timeout, exemplar=None):
+INIT_FILES = {"claude": ("CLAUDE.md", ".claude/settings.json"),
+              "codex": ("AGENTS.md", ".codex/config.toml"),
+              "gemini": ("GEMINI.md", ".gemini/settings.json"),
+              "github": (".github/copilot-instructions.md", ".vscode/mcp.json")}
+INIT_INPUTS = ("CLAUDE.md", ".claude", ".calor", ".mcp.json", "AGENTS.md", ".codex",
+               "GEMINI.md", ".gemini", ".github", ".vscode")
+
+
+def generated_registration(ai, ws, home):
+    """The calor MCP server entry `calor init --ai <ai>` wrote (#1651), and its file."""
+    if ai == "claude":
+        path = Path(home) / ".claude.json"
+        return json.loads(path.read_text(encoding="utf-8"))["projects"][str(ws)]["mcpServers"]["calor"], path
+    if ai == "codex":
+        import tomllib
+        path = ws / ".codex/config.toml"
+        return tomllib.loads(path.read_text(encoding="utf-8"))["mcp_servers"]["calor"], path
+    if ai == "gemini":
+        path = ws / ".gemini/settings.json"
+        return json.loads(path.read_text(encoding="utf-8"))["mcpServers"]["calor"], path
+    path = ws / ".vscode/mcp.json"
+    return json.loads(path.read_text(encoding="utf-8"))["servers"]["calor"], path
+
+
+def initialize_workspace(workspace, output, repo_root, compiler, template, timeout, exemplar=None,
+                         ai="claude"):
     """Run real init in a disposable home, then bind the existing harness SDK pin.
 
     The raw initializer output is archived before the local-build adapter. No
@@ -707,14 +756,16 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
     digest = arm_compiler_digest(root, dll)
     if not (ws / ".git").is_dir():
         raise ValueError("initialized workspace requires its own disposable git root")
-    for relative in ("CLAUDE.md", ".claude", ".calor", ".mcp.json"):
+    if ai not in INIT_FILES:
+        raise ValueError("unsupported init target %r" % ai)
+    for relative in INIT_INPUTS:
         if (ws / relative).exists():
             raise ValueError("refusing to overwrite existing initialized input: " + relative)
     for path in ws.rglob("*"):
         relative = path.relative_to(ws)
         if relative.parts[0] == ".git":
             continue
-        if path.is_symlink() or path.name in (".git", "CLAUDE.md", ".claude", ".mcp.json"):
+        if path.is_symlink() or path.name in (".git",) + INIT_INPUTS:
             raise ValueError("conflicting initialized workspace input: " + str(relative))
     archive = out / "initialized-inputs"
     if archive.exists():
@@ -741,13 +792,13 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
         declared_version = ET.parse(root / "Directory.Build.props").findtext(".//Version")
         if not declared_version or version.strip() != declared_version:
             raise ValueError("selected compiler version does not match the arm repo root")
-        command = ["dotnet", str(dll), "init", "--ai", "claude",
+        command = ["dotnet", str(dll), "init", "--ai", ai,
                    "--project", "src/Src.csproj"]
         stdout, stderr = _initialized_command(command, ws, env, timeout)
         (archive / "init.stdout.txt").write_text(stdout, encoding="utf-8")
         (archive / "init.stderr.txt").write_text(stderr, encoding="utf-8")
-        for relative in ("CLAUDE.md", ".claude/settings.json", ".calor/config.json",
-                         ".gitattributes", ".gitignore", "src/Src.csproj"):
+        for relative in INIT_FILES[ai] + (".calor/config.json", ".gitattributes", ".gitignore",
+                                          "src/Src.csproj"):
             source = ws / relative
             if not source.is_file() or source.is_symlink() or not source.stat().st_size:
                 raise ValueError("init did not generate required input: " + relative)
@@ -765,12 +816,15 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
         shutil.copyfile(template, archive / "arm-template.csproj")
         if exemplar:
             shutil.copyfile(exemplar, archive / "exemplar.txt")
-        registration = Path(home) / ".claude.json"
-        config = json.loads(registration.read_text(encoding="utf-8"))
-        server = config["projects"][str(ws)]["mcpServers"]["calor"]
+        try:
+            server, registration = generated_registration(ai, ws, home)
+        except (OSError, ValueError, KeyError) as exc:
+            raise ValueError("init wrote no calor MCP registration for %s: %s" % (ai, exc))
+        server = {k: v for k, v in server.items() if k in ("command", "args", "env", "type")}
         if server.get("command") != "calor" or server.get("args") != ["mcp", "--stdio"]:
             raise ValueError("unsupported generated MCP registration; refusing to guess invocation")
-        shutil.copyfile(registration, archive / "claude-home.json")
+        if ai == "claude":
+            shutil.copyfile(registration, archive / "claude-home.json")
         requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize",
              "params": {"protocolVersion": "2024-11-05", "capabilities": {},
@@ -814,7 +868,7 @@ def initialize_workspace(workspace, output, repo_root, compiler, template, timeo
               for p in sorted(archive.rglob("*")) if p.is_file()}
     commit, _ = _initialized_command(
         ["git", "-C", str(root), "rev-parse", "HEAD"], ws, os.environ, timeout)
-    identity = {"mode": "calor-init", "ai": "claude", "repoRoot": str(root),
+    identity = {"mode": "calor-init", "ai": ai, "repoRoot": str(root),
                 "repoCommit": commit.strip(),
                 "compiler": str(dll), "compilerSha256": digest, "version": version.strip(),
                 "command": command, "inputs": hashes,
@@ -886,6 +940,9 @@ def resolve_reference(pair_json, pair, entry, fixture, redesigned=False):
         return None, source + "-missing:%s" % declared
 
     candidate = os.path.join("reference", fixture)
+    arm = entry.get("_armType")
+    if arm and fixture == arm["starter"]:
+        candidate = arm["reference"]
     if inside(candidate):
         return candidate, "reference"
 
@@ -909,10 +966,32 @@ def resolve_reference(pair_json, pair, entry, fixture, redesigned=False):
     return None, "none"
 
 
-def resolve_pair_config(pair_json, key, arm=None):
+def default_arm_type(key, definitions=None):
+    """The arm type a pair.json key runs on when the caller names none: the key itself
+    when it names an arm type, else its prefix before the first '-' (calor-pre-rows ->
+    calor). Every other key is refused rather than assumed to be Calor."""
+    names = arm_definitions.arm_type_names(definitions)
+    if key in names:
+        return key
+    prefix = key.split("-", 1)[0]
+    return prefix if prefix in names else None
+
+
+def resolve_pair_config(pair_json, key, arm=None, definitions=None):
     """Read arms[key] from pair.json and admit it. Returns the JSON dict the
     runner consumes; `admitted` false carries `reason`."""
-    arm = arm or ("csharp" if key == "csharp" else "calor")
+    arm = arm or default_arm_type(key, definitions)
+    try:
+        arm_type = arm_definitions.load_arm_type(arm, definitions) if arm else None
+    except ValueError as exc:
+        arm_type, reason = None, str(exc)
+    else:
+        reason = "arm key %r names no arm type; pass --arm" % key
+    if arm_type is None:
+        return {"admitted": False, "reason": reason,
+                "armConfigKey": key, "arm": arm, "controlArmKind": None,
+                "permissiveEffects": None, "fixture": None,
+                "reference": None, "referenceSource": "none"}
     try:
         with open(pair_json, "r", encoding="utf-8") as fh:
             pair = json.load(fh)
@@ -931,10 +1010,11 @@ def resolve_pair_config(pair_json, key, arm=None):
                 "reference": None, "referenceSource": "none"}
     fixture = entry.get("fixture")
     if not isinstance(fixture, str) or not fixture:
-        fixture = arm
+        fixture = arm_type["starter"]
     try:
         reference, reference_source = resolve_reference(
-            pair_json, pair, entry, fixture, key in ("calor-permissive", "calor-strict"))
+            pair_json, pair, dict(entry, _armType=arm_type), fixture,
+            key in ("calor-permissive", "calor-strict"))
     except ValueError as exc:
         return {"admitted": False, "reason": str(exc), "armConfigKey": key, "arm": arm,
                 "controlArmKind": None, "permissiveEffects": None, "fixture": fixture,
@@ -942,7 +1022,7 @@ def resolve_pair_config(pair_json, key, arm=None):
     base = {"armConfigKey": key, "arm": arm, "fixture": fixture,
             "reference": reference, "referenceSource": reference_source,
             "pairId": pair.get("id")}
-    if arm != "calor":
+    if not arm_type["calorProduct"]:
         base.update({"admitted": True, "controlArmKind": None,
                      "permissiveEffects": None,
                      "reason": "non-calor arm has no config pin"})
@@ -1178,15 +1258,28 @@ def _self_test():
 
 
 # ---------------------------------------------------------------------------
+def _definitions_option(argv):
+    words = list(sys.argv[1:] if argv is None else argv)
+    for i, word in enumerate(words):
+        if word == "--definitions" and i + 1 < len(words):
+            return words[i + 1]
+        if word.startswith("--definitions="):
+            return word.split("=", 1)[1]
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="cmd")
     p = sub.add_parser("turns"); p.add_argument("transcript")
     p = sub.add_parser("builds"); p.add_argument("transcript")
     p.add_argument("--max-output", type=int, default=DEFAULT_MAX_OUTPUT)
+    p.add_argument("--arm-type", default=None); p.add_argument("--definitions", default=None)
     p = sub.add_parser("build-state"); p.add_argument("path")
     p = sub.add_parser("pair-config"); p.add_argument("pair_json"); p.add_argument("key")
-    p.add_argument("--arm", default=None, choices=(None, "calor", "csharp"))
+    p.add_argument("--arm", default=None,
+                   choices=(None, *arm_definitions.arm_type_names(_definitions_option(argv))))
+    p.add_argument("--definitions", default=None)
     p = sub.add_parser("leg-b-pairs"); p.add_argument("pins_json")
     p = sub.add_parser("heldout-final"); p.add_argument("path")
     p = sub.add_parser("policy-snapshot"); p.add_argument("workspace")
@@ -1199,6 +1292,7 @@ def main(argv=None):
         p.add_argument(name)
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--exemplar")
+    p.add_argument("--ai", default="claude", choices=("claude", "codex", "gemini", "github"))
     p = sub.add_parser("canary-admission")
     p.add_argument("pair_json"); p.add_argument("output")
     p = sub.add_parser("select-canary")
@@ -1239,7 +1333,8 @@ def main(argv=None):
                 initialized_arm_admission(args.pair_json, args.key, args.arm, args.output)
             else:
                 initialize_workspace(args.workspace, args.output, args.repo_root,
-                                     args.compiler, args.template, args.timeout, args.exemplar)
+                                     args.compiler, args.template, args.timeout, args.exemplar,
+                                     args.ai)
             return 0
         except (OSError, ValueError, KeyError, ET.ParseError, subprocess.TimeoutExpired) as exc:
             sys.stderr.write("invalid initialized workspace: %s\n" % exc)
@@ -1249,7 +1344,7 @@ def main(argv=None):
         sys.stdout.write("\n")
         return 0
     if args.cmd == "builds":
-        for record in extract_builds(args.transcript, args.max_output):
+        for record in extract_builds(args.transcript, args.max_output, args.arm_type, args.definitions):
             sys.stdout.write(json.dumps(record, sort_keys=True) + "\n")
         return 0
     if args.cmd == "build-state":
@@ -1272,7 +1367,7 @@ def main(argv=None):
         isolate_workspace(args.workspace)
         return 0
     if args.cmd == "pair-config":
-        result = resolve_pair_config(args.pair_json, args.key, args.arm)
+        result = resolve_pair_config(args.pair_json, args.key, args.arm, args.definitions)
         json.dump(result, sys.stdout, sort_keys=True)
         sys.stdout.write("\n")
         return 0 if result["admitted"] else PAIR_CONFIG_REJECT_EXIT

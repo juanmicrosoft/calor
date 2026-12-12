@@ -3,7 +3,7 @@ module Pipeline Pipeline block
     ! net, db
     var closed = false
     try
-      let string:data = FetchRemote(url)
+      let data = FetchRemote(url)
       let rc = WriteRecord(data)
       return rc
     catch NetworkError:ne
