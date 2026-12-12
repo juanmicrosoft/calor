@@ -12,7 +12,9 @@ public sealed record CrossModuleResolution(
     string ModulePath,
     string ModuleName,
     string FunctionName,
-    EffectSet DeclaredEffects);
+    EffectSet DeclaredEffects,
+    bool Declared = true,
+    IReadOnlyList<string>? ParameterTypes = null);
 
 /// <summary>
 /// Tracks declared effects of public/internal Calor functions across multiple modules,
@@ -31,7 +33,7 @@ public sealed record CrossModuleResolution(
 /// </summary>
 public sealed class CrossModuleEffectRegistry
 {
-    private readonly Dictionary<string, CrossModuleResolution> _qualified =
+    private readonly Dictionary<string, List<CrossModuleResolution>> _qualified =
         new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<CrossModuleResolution>> _bareName =
         new(StringComparer.Ordinal);
@@ -100,12 +102,10 @@ public sealed class CrossModuleEffectRegistry
                 new TextSpan(0, 0, func.DeclarationLine, func.DeclarationColumn),
                 DiagnosticSeverity.Warning,
                 filePath));
-            return;
         }
 
-        var declaredEffects = EffectSummaryBuilder.ToEffectSet(func.DeclaredEffects);
         var resolution = new CrossModuleResolution(
-            filePath, moduleName, func.Name, declaredEffects);
+            filePath, moduleName, func.Name, RowOf(func), func.HasEffectDeclaration, func.ParameterTypes);
 
         AddQualified($"{moduleName}.{func.Name}", resolution);
         AddBareName(func.Name, resolution);
@@ -125,30 +125,31 @@ public sealed class CrossModuleEffectRegistry
                 new TextSpan(0, 0, method.DeclarationLine, method.DeclarationColumn),
                 DiagnosticSeverity.Warning,
                 filePath));
-            return;
         }
 
-        var declaredEffects = EffectSummaryBuilder.ToEffectSet(method.DeclaredEffects);
         var resolution = new CrossModuleResolution(
-            filePath, moduleName, qualifiedName, declaredEffects);
+            filePath, moduleName, qualifiedName, RowOf(method), method.HasEffectDeclaration, method.ParameterTypes);
 
         AddQualified($"{moduleName}.{qualifiedName}", resolution);
         AddQualified(qualifiedName, resolution);
     }
 
-    private void AddQualified(string key, CrossModuleResolution resolution)
-    {
-        // First definition wins; conflicting duplicates at qualified names indicate user
-        // error and are handled elsewhere (duplicate name diagnostics).
-        _qualified.TryAdd(key, resolution);
-    }
+    // A function without a declared row is Unknown to its callers. On its own it stays
+    // unregistered (Calor0417 above); as one of several overloads it makes the name's
+    // charge Unknown, so the declared overloads cannot stand in for it (#2060).
+    private static EffectSet RowOf(EffectFunctionSummary function) =>
+        function.HasEffectDeclaration ? EffectSummaryBuilder.ToEffectSet(function.DeclaredEffects) : EffectSet.Unknown;
 
-    private void AddBareName(string name, CrossModuleResolution resolution)
+    private void AddQualified(string key, CrossModuleResolution resolution) => Add(_qualified, key, resolution);
+
+    private void AddBareName(string name, CrossModuleResolution resolution) => Add(_bareName, name, resolution);
+
+    private static void Add(Dictionary<string, List<CrossModuleResolution>> index, string key, CrossModuleResolution resolution)
     {
-        if (!_bareName.TryGetValue(name, out var list))
+        if (!index.TryGetValue(key, out var list))
         {
             list = new List<CrossModuleResolution>();
-            _bareName[name] = list;
+            index[key] = list;
         }
         list.Add(resolution);
     }
@@ -157,25 +158,53 @@ public sealed class CrossModuleEffectRegistry
     /// Try to resolve a call target to a registered cross-module function.
     /// Resolution priority:
     ///   1. Exact qualified match (e.g., "OrderService.SaveOrder" or "ClassName.MethodName").
-    ///   2. Bare name match — only if unambiguous (exactly one registration).
-    /// Returns null if the target is not registered or the bare name is ambiguous.
+    ///   2. Bare name match — only if every registration comes from one module (one
+    ///      function, or overloads of one function).
+    /// A call target names functions, not an overload, so a name with several overloads
+    /// resolves to the union of their declared rows (#2060): the call is charged at least
+    /// the row of whichever overload it binds to. When the call's bound argument types
+    /// match exactly one overload's parameter types, and every overload has a known
+    /// signature, that overload is the one C# selects (an identity conversion is always
+    /// best), so only its row is charged. Returns null if the target is not registered,
+    /// has no declared overload, or the bare name spans several modules.
     /// </summary>
-    public CrossModuleResolution? TryResolve(string callTarget)
+    public CrossModuleResolution? TryResolve(string callTarget, IReadOnlyList<string>? argumentTypes = null)
     {
         if (string.IsNullOrEmpty(callTarget))
             return null;
 
         if (_qualified.TryGetValue(callTarget, out var qualified))
-            return qualified;
+            return Merge(qualified, argumentTypes);
 
-        // Bare name: only resolve if unambiguous
         if (!callTarget.Contains('.') &&
             _bareName.TryGetValue(callTarget, out var matches) &&
-            matches.Count == 1)
+            matches.Select(match => (match.ModulePath, match.ModuleName)).Distinct().Count() == 1)
         {
-            return matches[0];
+            return Merge(matches, argumentTypes);
         }
 
         return null;
+    }
+
+    private static List<CrossModuleResolution> Select(List<CrossModuleResolution> overloads,
+        IReadOnlyList<string>? argumentTypes)
+    {
+        if (overloads.Count < 2 || argumentTypes == null
+            || overloads.Any(overload => overload.ParameterTypes == null))
+            return overloads;
+        var exact = overloads.Where(overload => overload.ParameterTypes!.SequenceEqual(argumentTypes, StringComparer.Ordinal))
+            .ToList();
+        return exact.Count == 1 ? exact : overloads;
+    }
+
+    private static CrossModuleResolution? Merge(List<CrossModuleResolution> overloads,
+        IReadOnlyList<string>? argumentTypes)
+    {
+        // A lone undeclared function keeps its pre-#2060 treatment: not registered.
+        if (overloads.Count == 1)
+            return overloads[0].Declared ? overloads[0] : null;
+        var selected = Select(overloads, argumentTypes);
+        var row = selected.Aggregate(EffectSet.Empty, (union, overload) => union.Union(overload.DeclaredEffects));
+        return selected[0] with { DeclaredEffects = row };
     }
 }

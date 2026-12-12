@@ -50,7 +50,19 @@ public sealed record CollectedCall(
 /// <c>EffectEnforcementPass.DeclarationFacts</c> use. v0.15 E5 (design-doc §8.5, P26):
 /// this is what the effect summary groups by; the name is display only.</param>
 /// <param name="CallerName">The enclosing declaration's display name. Not a key.</param>
-public sealed record RawCall(string CallerId, string CallerName, string Target, bool IsConstructor);
+public sealed record RawCall(string CallerId, string CallerName, string Target, bool IsConstructor,
+    string? ArgumentSignature = null)
+{
+    /// <summary>Separates canonical argument types in <see cref="ArgumentSignature"/> (value equality).</summary>
+    internal const char Separator = '\u001f';
+
+    public IReadOnlyList<string>? ArgumentTypes => ArgumentSignature switch
+    {
+        null => null,
+        "" => [],
+        var signature => signature.Split(Separator)
+    };
+}
 
 /// <summary>
 /// Walks the Calor AST to collect external method invocations.
@@ -303,7 +315,8 @@ public sealed class ExternalCallCollector
         // The cross-module pass needs to see bare-name calls to resolve them against the registry.
         if (_rawMode && _currentCaller != null && _currentCallerId != null && !string.IsNullOrEmpty(target))
         {
-            _rawCalls.Add(new RawCall(_currentCallerId, _currentCaller, target, defaultKind == CallKind.Constructor));
+            _rawCalls.Add(new RawCall(_currentCallerId, _currentCaller, target, defaultKind == CallKind.Constructor,
+                _boundArgumentTypes.GetValueOrDefault((span.Start, span.End))));
         }
 
         if (defaultKind == CallKind.Constructor)
@@ -372,6 +385,28 @@ public sealed class ExternalCallCollector
     }
 
     private readonly Dictionary<(int Start, int End), BoundCallExpression> _computedMemberCalls = new();
+    // #2060: exact bound argument types per call site, for cross-module overload selection.
+    private readonly Dictionary<(int Start, int End), string> _boundArgumentTypes = new();
+
+    private void IndexArgumentTypes(TextSpan span, IReadOnlyList<BoundExpression> arguments,
+        IReadOnlyList<string?>? names, IReadOnlyList<string?>? modifiers, bool unresolved)
+    {
+        if (unresolved || names?.Any(name => name != null) == true
+            || modifiers?.Any(modifier => !string.IsNullOrEmpty(modifier)) == true
+            || arguments.Any(argument => argument.HasUnknownInferredType
+                || argument.Type is Calor.Compiler.Binding.BoundTypes.UnresolvedBoundType
+                    or Calor.Compiler.Binding.BoundTypes.FunctionBoundType
+                || string.IsNullOrWhiteSpace(argument.Type.DisplayString)))
+            return;
+        try
+        {
+            _boundArgumentTypes[(span.Start, span.End)] = string.Join(RawCall.Separator, arguments
+                .Select(argument => EffectSummaryBuilder.Signature(ParameterModifier.None, argument.Type.DisplayString)));
+        }
+        catch (ArgumentException)
+        {
+        }
+    }
 
     private void IndexBoundCallReceivers(ModuleNode module, CallGraphAnalysis callGraph)
     {
@@ -395,6 +430,17 @@ public sealed class ExternalCallCollector
                 }.Bind(module, contractInheritance);
             foreach (var node in Descendants(bound))
             {
+                switch (node)
+                {
+                    case BoundCallExpression call:
+                        IndexArgumentTypes(call.Span, call.Arguments, call.ArgumentNames, call.ArgumentModifiers,
+                            call.HasUnresolvedArguments);
+                        break;
+                    case BoundCallStatement call:
+                        IndexArgumentTypes(call.Span, call.Arguments, call.ArgumentNames, call.ArgumentModifiers,
+                            call.HasUnresolvedArguments);
+                        break;
+                }
                 switch (node)
                 {
                     case BoundCallExpression { EvaluatedReceiver: not null } expression:

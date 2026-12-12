@@ -72,6 +72,14 @@ public sealed class EffectFunctionSummary
 
     public int DeclarationLine { get; set; }
     public int DeclarationColumn { get; set; }
+
+    /// <summary>
+    /// Canonical parameter types (modifier-prefixed), used to pick one overload for a call
+    /// whose argument types match exactly (#2060). Null for a generic declaration or one with
+    /// a receiver, <c>params</c> or optional parameter: such an overload is never selected
+    /// by signature, and the call is charged every overload's row.
+    /// </summary>
+    public List<string>? ParameterTypes { get; set; }
 }
 
 /// <summary>
@@ -116,6 +124,12 @@ public sealed class EffectCallSummary
 {
     public string Target { get; set; } = "";
     public bool IsConstructor { get; set; }
+
+    /// <summary>
+    /// Canonical bound argument types, or null when any argument's type is unknown or the
+    /// call uses named arguments or ref/out/in modifiers (#2060).
+    /// </summary>
+    public List<string>? ArgumentTypes { get; set; }
 }
 
 /// <summary>

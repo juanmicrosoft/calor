@@ -150,7 +150,7 @@ public sealed class CrossModuleEffectEnforcementPass
             //      name happens to collide with an internal name.
             //   2. If no registry match, the target is either an internal call (handled by
             //      the per-module pass) or an unresolved call (left alone here).
-            var resolution = registry.TryResolve(call.Target);
+            var resolution = registry.TryResolve(call.Target, call.ArgumentTypes);
             if (resolution == null)
                 continue;
 
