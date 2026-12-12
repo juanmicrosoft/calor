@@ -1,0 +1,53 @@
+---
+title: "Editions"
+section: "semantics"
+order: 5
+---
+
+An **edition** is a named set of spellings the compiler accepts and errors it
+reports by default. A module can name its edition with an optional
+**edition marker**: an `edition` line in the module body.
+
+## Current state
+
+No edition is declared yet. The compiler parses the marker but knows no edition
+name, so any marker is an error (`Calor0706`). Leave the line out. A module
+without a marker is read as the first edition, and that never changes.
+
+## Syntax
+
+```calor-fragment
+  edition 2026
+  func Total public () → int
+```
+
+The marker is indented as a module-body line, directly under `module Orders`.
+
+- The marker is one module-body line, before the first function, class or other
+  member. It can come before or after a `semver` or `using` line.
+- A module has at most one marker.
+- The edition name is a year written as a plain integer: no quotes, sign or
+  leading zero.
+- Optional lowercase names after the year are **opt-ins**. Each turns on one
+  extra rejecting check for this module only. No opt-in exists yet.
+- `edition` is not a reserved word. A function, parameter or local named
+  `edition` still compiles.
+
+## What it changes
+
+Under the first edition, nothing: a module with the marker generates the same C#
+as the module without it. The marker does not select evaluation rules; that is
+the job of [`semver`](/docs/semantics/versioning/). The C#-to-Calor converter
+never writes a marker.
+
+## Diagnostics
+
+The parser reports these, so `calor build`, the language server and MCP tools
+give the same answer.
+
+| Code | Severity | Condition |
+|:-----|:---------|:----------|
+| Calor0706 | Error | Unknown edition. No C# is generated |
+| Calor0707 | Error | Malformed marker: missing or non-integer year, an opt-in that is not a lowercase name, or a marker after the first member |
+| Calor0708 | Error | A second marker in the same module |
+| Calor0709 | Error | An unknown or repeated opt-in |

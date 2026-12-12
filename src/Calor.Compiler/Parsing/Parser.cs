@@ -999,6 +999,8 @@ public sealed class Parser
             namespaceName.Length == 0 ? NamespaceScopeKind.Global : NamespaceScopeKind.Named));
         string? declaredSemanticsVersion = null;
         var sawSemVer = false;
+        ModuleEditionDeclaration? declaredEdition = null;
+        var sawEdition = false;
 
         while (!IsAtEnd && !IsBlockEndAtIndent(TokenKind.EndModule, startToken))
         {
@@ -1038,6 +1040,18 @@ public sealed class Parser
                         declaredSemanticsVersion = versionText;
                     }
                 }
+            }
+            else if (Check(TokenKind.Identifier) && Current.Text == Editions.MarkerWord)
+            {
+                // Recognised by position only: `edition` is not a reserved word, so a
+                // parameter, local or member named `edition` still compiles.
+                var marker = ParseEditionMarker(
+                    sawEdition,
+                    moduleItems.All(item => item is UsingDirectiveNode || IsCompilerDirectivePrefix(item))
+                        && assumptions.Count == 0 && invariants.Count == 0,
+                    sawSemVer);
+                sawEdition = true;
+                declaredEdition ??= marker;
             }
             else if (Check(TokenKind.Using)
                 || Current.Text == "global" && Peek(1).Kind == TokenKind.Using
@@ -1188,7 +1202,74 @@ public sealed class Parser
             GetIdentifierSpan(attrs, moduleNameKey, moduleName),
             moduleItems,
             namespaceScopes,
-            declaredSemanticsVersion), startToken);
+            declaredSemanticsVersion,
+            declaredEdition), startToken);
+    }
+
+    /// <summary>
+    /// Parses one <c>edition &lt;year&gt; [opt-in ...]</c> module-body line and
+    /// reports Calor0706-0709. Consumes the whole source line, so a malformed marker
+    /// never swallows the next declaration. Returns the declaration when it is the
+    /// module's first marker and well-formed (even if the edition is unknown).
+    /// </summary>
+    private ModuleEditionDeclaration? ParseEditionMarker(bool duplicate, bool beforeMembers, bool afterSemVer)
+    {
+        var markerToken = Advance();
+        var line = markerToken.Span.Line;
+        var rest = new List<Token>();
+        while (!IsAtEnd && Current.Span.Line == line)
+            rest.Add(Advance());
+
+        if (duplicate)
+        {
+            // Keyed on "seen", as `semver` is: a malformed first marker followed
+            // by a valid one is still a duplicate.
+            _diagnostics.ReportError(markerToken.Span, DiagnosticCode.EditionDuplicateDeclaration,
+                "'edition' may be declared only once per module.");
+            return null;
+        }
+
+        if (!beforeMembers)
+        {
+            _diagnostics.ReportError(markerToken.Span, DiagnosticCode.EditionInvalidDeclaration,
+                "'edition' must precede the module's first member declaration.");
+            return null;
+        }
+
+        if (rest.Count == 0
+            || rest[0].Kind != TokenKind.IntLiteral
+            || !IsPlainEditionYear(rest[0].Text)
+            || !int.TryParse(rest[0].Text, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var edition))
+        {
+            var found = rest.Count == 0 ? "nothing" : $"'{rest[0].Text}'";
+            _diagnostics.ReportError(rest.Count == 0 ? markerToken.Span : rest[0].Span,
+                DiagnosticCode.EditionInvalidDeclaration,
+                $"Invalid edition marker: expected 'edition <year>' with the year as a plain integer, found {found}.");
+            return null;
+        }
+
+        var optIns = new List<(string Name, TextSpan Span)>();
+        foreach (var token in rest.Skip(1))
+        {
+            if (token.Kind != TokenKind.Identifier || !IsPlainOptInName(token.Text))
+            {
+                _diagnostics.ReportError(token.Span, DiagnosticCode.EditionInvalidDeclaration,
+                    $"Invalid edition opt-in '{token.Text}': an opt-in is a lowercase name.");
+                return null;
+            }
+            optIns.Add((token.Text, token.Span));
+        }
+
+        Editions.ReportDeclaredEdition(_diagnostics, markerToken.Span.Union(rest[0].Span), edition, optIns);
+        return new ModuleEditionDeclaration(edition, optIns.Select(optIn => optIn.Name).ToList(), !afterSemVer);
+
+        static bool IsPlainEditionYear(string text) =>
+            text.Length > 0 && text[0] != '0' && text.All(char.IsAsciiDigit);
+
+        static bool IsPlainOptInName(string text) =>
+            text.Length > 0 && char.IsAsciiLetterLower(text[0])
+            && text.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c));
     }
 
     private AttributeCollection ParseCanonicalModuleAttributes(Token start)

@@ -111,7 +111,7 @@ public class VersioningTests
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Contains("1.0.0", diagnostic.Message);
         Assert.Contains("2.0.0", diagnostic.Message);
-        Assert.Contains("issues/1084", diagnostic.Message);
+        Assert.Contains("docs/semantics/versioning.md#8-migration-guidance", diagnostic.Message);
         Assert.Contains(SemanticsVersion.LegacyMajorMigrationHint, diagnostic.Message);
         Assert.Contains("changing the version alone is not a migration", diagnostic.Message);
         Assert.Contains("Legacy Info mode is not supported", diagnostic.Message);
@@ -172,7 +172,7 @@ public class VersioningTests
         var diagnostic = Assert.Single(result.Diagnostics.Errors);
         Assert.Equal(DiagnosticCode.SemanticsVersionIncompatible, diagnostic.Code);
         Assert.Contains("Upgrade the compiler", diagnostic.Message);
-        Assert.DoesNotContain("issues/1084", diagnostic.Message);
+        Assert.DoesNotContain("versioning.md#8-migration-guidance", diagnostic.Message);
     }
 
     /// <summary>

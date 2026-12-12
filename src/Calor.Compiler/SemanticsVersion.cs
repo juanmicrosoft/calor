@@ -41,7 +41,7 @@ public static class SemanticsVersion
     /// major <em>older</em> than <see cref="Major"/> (e.g. <c>semver "1.0.0"</c> on
     /// the 2.x compiler) means the file was written against retired semantics and
     /// must be migrated — it is refused rather than silently reinterpreted
-    /// (roadmap §3.3 decision 1, fail-closed; tracked in #1084 item 1). Same major
+    /// (roadmap §3.3 decision 1, fail-closed). Same major
     /// with a higher declared minor is <see cref="VersionCompatibility.PossiblyIncompatible"/>.
     /// </remarks>
     /// <param name="declared">The version declared by a module.</param>
@@ -67,8 +67,15 @@ public static class SemanticsVersion
         + "changing the version alone is not a migration. Legacy Info mode is not supported. "
         + "Calor0272/0273/0274 are binder/editor diagnostics, not production CLI rejection gates; "
         + "other passes may still reject the program. "
-        + "See https://github.com/juanmicrosoft/calor/issues/1084 (migration) and "
+        + "See " + MigrationGuidanceUrl + " (migration guidance) and "
         + "https://github.com/juanmicrosoft/calor/issues/1082 (planned nullability enforcement).";
+
+    /// <summary>
+    /// Section 8 ("Migration Guidance") of the versioning specification: the
+    /// migration pointer carried by <see cref="LegacyMajorMigrationHint"/>.
+    /// </summary>
+    public const string MigrationGuidanceUrl =
+        "https://github.com/juanmicrosoft/calor/blob/main/docs/semantics/versioning.md#8-migration-guidance";
 
     /// <summary>
     /// Validates a module's <c>semver "..."</c> declaration against this compiler and
@@ -212,4 +219,86 @@ public enum VersionCompatibility
     /// Emits diagnostic Calor0701 (Error).
     /// </summary>
     Incompatible
+}
+
+/// <summary>
+/// The per-module edition marker (<c>edition &lt;year&gt; [opt-in ...]</c>): which
+/// named set of accepted spellings and default-on hard errors a module is written
+/// for. Design: <c>docs/design/0.32-edition-marker.md</c>; user documentation:
+/// <c>docs/semantics/editions.md</c>. The marker is independent of
+/// <see cref="SemanticsVersion"/>, which selects evaluation rules.
+/// </summary>
+/// <remarks>
+/// A module without a marker is read as the first edition. No edition is declared
+/// yet: the first one is named by the declaration record (#1846), and declaring it
+/// adds its year to <see cref="DeclaredEditionYears"/>. Until then every marker is
+/// Calor0706. No opt-in name exists; the first issue that ships an opt-in check adds
+/// the name table, so every opt-in name is Calor0709.
+/// </remarks>
+public static class Editions
+{
+    /// <summary>The word that starts a marker line in a module body. Not a keyword.</summary>
+    public const string MarkerWord = "edition";
+
+    private static readonly IReadOnlyList<int> DeclaredEditionYears = Array.Empty<int>();
+
+    private static readonly AsyncLocal<IReadOnlyList<int>?> TestDeclaredEditions = new();
+
+    /// <summary>The editions this compiler accepts in a marker, by year.</summary>
+    public static IReadOnlyList<int> Declared => TestDeclaredEditions.Value ?? DeclaredEditionYears;
+
+    /// <summary>
+    /// Test hook: treats <paramref name="years"/> as the declared editions for the
+    /// current asynchronous flow until the returned scope is disposed. It exists so
+    /// the mechanism can be tested before an edition is declared; it does not
+    /// declare one.
+    /// </summary>
+    internal static IDisposable DeclareForTesting(params int[] years)
+    {
+        var previous = TestDeclaredEditions.Value;
+        TestDeclaredEditions.Value = years.ToArray();
+        return new Scope(() => TestDeclaredEditions.Value = previous);
+    }
+
+    /// <summary>
+    /// Validates a well-formed marker and reports Calor0706 for an edition this
+    /// compiler does not know, and Calor0709 for each unknown or repeated opt-in.
+    /// Called by the parser so every consumer of the parse reports one verdict.
+    /// </summary>
+    internal static void ReportDeclaredEdition(
+        DiagnosticBag diagnostics,
+        Parsing.TextSpan editionSpan,
+        int edition,
+        IReadOnlyList<(string Name, Parsing.TextSpan Span)> optIns)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        var declared = Declared;
+        if (!declared.Contains(edition))
+        {
+            var known = declared.Count == 0
+                ? "No edition has been declared yet; omit the line, and the module is read as the first edition."
+                : $"Known editions: {string.Join(", ", declared)}.";
+            diagnostics.ReportError(editionSpan, DiagnosticCode.EditionUnknown,
+                $"Unknown edition '{edition}'. {known}");
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (name, span) in optIns)
+        {
+            diagnostics.ReportError(span, DiagnosticCode.EditionOptInInvalid, seen.Add(name)
+                ? $"Unknown edition opt-in '{name}'. This compiler defines no opt-in names."
+                : $"Edition opt-in '{name}' is repeated; name each opt-in at most once.");
+        }
+    }
+
+    private sealed class Scope(Action dispose) : IDisposable
+    {
+        private Action? _dispose = dispose;
+
+        public void Dispose()
+        {
+            _dispose?.Invoke();
+            _dispose = null;
+        }
+    }
 }

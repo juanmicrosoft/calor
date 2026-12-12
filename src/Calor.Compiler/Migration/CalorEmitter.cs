@@ -248,9 +248,17 @@ public sealed class CalorEmitter : IAstVisitor<string>
         AppendLine($"module {EscapeCalorIdentifier(moduleName)}{namespaceHeader}{origin}{overflow}{nullable}");
         Indent();
 
+        if (node.DeclaredEdition is { PrecedesSemanticsVersion: true } leadingEdition)
+        {
+            AppendLine(leadingEdition.ToSource());
+        }
         if (node.DeclaredSemanticsVersion != null)
         {
             AppendLine($"semver \"{node.DeclaredSemanticsVersion}\"");
+        }
+        if (node.DeclaredEdition is { PrecedesSemanticsVersion: false } edition)
+        {
+            AppendLine(edition.ToSource());
         }
         foreach (var assumption in node.Assumptions) Visit(assumption);
         foreach (var invariant in node.Invariants) Visit(invariant);

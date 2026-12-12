@@ -177,8 +177,11 @@ therefore share the same compatibility verdict. Retired syntax remains rejected.
 
 There is no dual-semantics or legacy `Info` compilation mode. Nullability
 severity and production routing are distinct; see the current bounded checks
-and historical correction above, and
-[#1084](https://github.com/juanmicrosoft/calor/issues/1084).
+and historical correction above. A refused older major points to section 8,
+"Migration Guidance", of
+[`docs/semantics/versioning.md`](https://github.com/juanmicrosoft/calor/blob/main/docs/semantics/versioning.md#8-migration-guidance).
+The per-module [`edition` marker](/docs/semantics/editions/) is a separate line:
+it selects accepted spellings, not evaluation rules.
 
 ### Diagnostic Codes
 
@@ -194,7 +197,7 @@ and historical correction above, and
 |:----------------|:-------|
 | 2.0.0, 2.0.5 | Compatible |
 | 2.1.0 | Possibly incompatible; declaration helper reports Calor0700 |
-| 1.0.0, 1.9.9, 0.9.0 | Error (Calor0701) with migration pointer to #1084 |
+| 1.0.0, 1.9.9, 0.9.0 | Error (Calor0701) with a pointer to the migration guidance |
 | 3.0.0 | Error (Calor0701), "upgrade the compiler" |
 | `^1.0.0`, `2`, `2.0` | Declaration helper reports Calor0702 |
 

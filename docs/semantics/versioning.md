@@ -200,9 +200,9 @@ The parser requires matching majors. It refuses an older major rather than
 silently reinterpreting it under newer rules.
 That is roadmap
 §3.3 decision 1 ("fail-closed; no silent reinterpretation, and no
-dual-semantics mode to maintain"), tracked as
-[#1084](https://github.com/juanmicrosoft/calor/issues/1084) item 1. The
-error message calls for manual review and migration. Changing a version value
+dual-semantics mode to maintain"). The
+error message calls for manual review and migration and points to
+[section 8](#8-migration-guidance). Changing a version value
 alone is not a migration. There is no legacy `Info` compilation mode. Historical
 nullability routing and the current bounded receiving checks are distinct, as
 described above.
@@ -240,8 +240,8 @@ that commit is not an ancestor of v0.14.0-v0.14.2, but is an ancestor of
 [v0.15.0 (`3bb2601e`)](https://github.com/juanmicrosoft/calor/tree/3bb2601e3ff83597ddf2f27dcc334b6399ab97ea).
 That parser refused modules declaring `1.x` or `0.x` with `Calor0701`, not an
 `Info` compilation mode. Native source now exposes the equivalent compatibility
-gate through `semver "MAJOR.MINOR.PATCH"`. No automated semantics migration tool is supplied; broader
-migration work remains tracked in #1084.
+gate through `semver "MAJOR.MINOR.PATCH"`. No automated semantics migration tool is supplied;
+see [section 8](#8-migration-guidance).
 
 ### Version 1.0.0
 
@@ -319,7 +319,8 @@ safety. Do not copy the retired declaration into current source.
 ### 8.2 Mixed-Version Projects
 
 There is no dual-semantics mode. Native modules in a compilation use the
-installed compiler. A compatible declaration is not proof that arbitrarily
+installed compiler. The per-module `edition` marker (`docs/semantics/editions.md`)
+selects accepted spellings, not evaluation rules, and does not change this. A compatible declaration is not proof that arbitrarily
 mixed historical sources have been migrated safely.
 
 ---
@@ -397,7 +398,7 @@ The matrix below describes native declarations for semantics 2.0.0:
 | No native declaration | Uses installed semantics; no source-version comparison |
 | 2.0.0, 2.0.5 | Compatible |
 | 2.1.0 | Parser reports Warning (Calor0700) |
-| 1.0.0, 1.9.9, 0.9.0 | Error (Calor0701) with migration pointer to #1084 |
+| 1.0.0, 1.9.9, 0.9.0 | Error (Calor0701) with a pointer to section 8 |
 | 3.0.0, 99.0.0 | Error (Calor0701), "upgrade the compiler" |
 | `^1.0.0`, `2`, `2.0` | Parser reports Error (Calor0702) |
 
@@ -421,4 +422,4 @@ older-major compatibility check.
 - Core Semantics: `docs/semantics/core.md`
 - Implementation: `src/Calor.Compiler/SemanticsVersion.cs`
 - Roadmap: `docs/plans/roadmap-v0.13-v0.15.md` §3.3 decision 1, §4.5 row 2
-- Tracking issue: https://github.com/juanmicrosoft/calor/issues/1084
+- Editions (accepted spellings, a separate question): `docs/semantics/editions.md`
