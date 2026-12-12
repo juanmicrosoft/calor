@@ -66,6 +66,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -110,7 +112,7 @@ ARM_TYPE_FILE = "arm-type.json"
 ARM_TYPE_SCHEMA = "arm-type/1"
 ARM_TYPE_KEYS = {"schema", "name", "toolchain", "calorProduct", "starter", "reference", "project",
                  "sourceGlobs", "excludeDirs", "shim", "build", "grader", "graders", "preflight",
-                 "writeBlock", "agentBuildPatterns", "description"}
+                 "writeBlock", "agentBuildPatterns", "description", "isolation"}
 TOOLCHAINS = ("dotnet", "command")
 JOURNAL_COMMANDS = ("build", "test", "run")
 PLACEHOLDERS = ("{task}", "{arm}", "{src}", "{work}", "{out}", "{typeDir}", "{bench}")
@@ -156,6 +158,45 @@ def _grader(grader, toolchain, base, runner):
         resolved.update(command=_command(grader["command"], "grader.command", base),
                         count=_command(grader["count"], "grader.count", base))
     return resolved
+
+
+def resolve_isolation(name, root=None):
+    """What arm isolation must admit for a command toolchain, resolved on this machine (#1827).
+
+    executables -> resolved files (and their libraries, added by arm-isolation.py);
+    readTrees   -> directories from a command's first output line or an environment
+                   variable (else its default); passEnv -> variables forwarded to the
+                   agent; checks -> commands that must succeed inside the boundary."""
+    arm_type = load_arm_type(name, root)
+    spec = arm_type.get("isolation")
+    if not spec:
+        raise ValueError("arm type %r declares no isolation; it cannot run isolated" % name)
+    executables = []
+    for command in spec.get("executables", []):
+        found = shutil.which(command)
+        if not found:
+            raise ValueError("toolchain executable %r is not installed" % command)
+        executables.append(str(Path(found).resolve()))
+    trees, env = [], {}
+    for tree in spec.get("readTrees", []):
+        if "command" in tree:
+            run = subprocess.run(tree["command"], capture_output=True, text=True, timeout=60)
+            path = run.stdout.strip().splitlines()[0] if run.returncode == 0 and run.stdout.strip() else ""
+        else:
+            path = os.environ.get(tree["env"]) or os.path.expanduser(tree.get("default", ""))
+            if path:
+                env[tree["env"]] = str(Path(path).resolve())
+        if not path or not Path(path).is_dir():
+            raise ValueError("toolchain tree %r did not resolve to a directory" % (tree,))
+        trees.append(str(Path(path).resolve()))
+    for variable in spec.get("passEnv", []):
+        if variable not in env and os.environ.get(variable):
+            env[variable] = os.environ[variable]
+    checks = []
+    for check in spec.get("checks", []):
+        found = shutil.which(check[0])
+        checks.append([str(Path(found).resolve()) if found else check[0], *check[1:]])
+    return {"executables": executables, "trees": sorted(set(trees)), "env": env, "checks": checks}
 
 
 def arm_type_names(root=None):
@@ -278,7 +319,22 @@ def load_arm_type(name, root=None):
                 or not all(isinstance(item[k], str) and item[k] for k in item)):
             raise ValueError("each agentBuildPatterns entry holds class and regex")
         re.compile(item["regex"])
+    spec = doc.get("isolation")
+    if spec is not None:
+        if not isinstance(spec, dict) or set(spec) - {"executables", "readTrees", "passEnv", "checks"}:
+            raise ValueError("isolation holds executables, readTrees, passEnv and checks")
+        _strings(spec.get("executables", []), "isolation.executables", allow_empty=True)
+        _strings(spec.get("passEnv", []), "isolation.passEnv", allow_empty=True)
+        for tree in spec.get("readTrees", []):
+            if not isinstance(tree, dict) or not ({"command"} == set(tree) or set(tree) <= {"env", "default"}
+                                                  and "env" in tree):
+                raise ValueError('isolation.readTrees entries are {"command": [...]} or {"env", "default"}')
+        for check in spec.get("checks", []):
+            _strings(check, "isolation.checks entry")
+    elif toolchain != "dotnet":
+        spec = None
     return {
+        "isolation": spec,
         "name": name, "schema": ARM_TYPE_SCHEMA, "toolchain": toolchain, "calorProduct": calor,
         "definition": str(path.resolve()), "definitionDir": str(base),
         "definitionSha256": sha256_file(path),
@@ -474,6 +530,8 @@ def main(argv=None):
     p.add_argument("name"); p.add_argument("--definitions")
     p = sub.add_parser("arm-types")
     p.add_argument("--definitions")
+    p = sub.add_parser("isolation")
+    p.add_argument("name"); p.add_argument("--definitions")
     p = sub.add_parser("project-hashes")
     p.add_argument("src_dir"); p.add_argument("definition_json")
     args = parser.parse_args(argv)
@@ -486,6 +544,8 @@ def main(argv=None):
             result = load_arm_type(args.name, args.definitions)
         elif args.cmd == "arm-types":
             result = arm_type_names(args.definitions)
+        elif args.cmd == "isolation":
+            result = resolve_isolation(args.name, args.definitions)
         else:
             result = project_hashes(args.src_dir, json.loads(args.definition_json))
     except (OSError, ValueError) as exc:

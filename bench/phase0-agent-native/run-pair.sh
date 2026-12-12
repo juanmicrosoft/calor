@@ -389,7 +389,9 @@ fi
 ARM_TYPE_JSON="$(python3 "$ARM_DEFINITIONS" arm-type "$ARM" \
     ${ARM_DEFINITIONS_DIR:+--definitions "$ARM_DEFINITIONS_DIR"} 2>&1)" \
     || { echo "--arm $ARM: $ARM_TYPE_JSON" >&2; exit 2; }
-arm_type() { jq -r "$1" <<<"$ARM_TYPE_JSON"; }
+arm_type() {
+    if [[ "$1" == "-c" ]]; then jq -c "$2" <<<"$ARM_TYPE_JSON"; else jq -r "$1" <<<"$ARM_TYPE_JSON"; fi
+}
 ARM_TYPE_DIR="$(arm_type .definitionDir)"
 ARM_TOOLCHAIN="$(arm_type .toolchain)"
 ARM_CALOR=0
@@ -410,9 +412,13 @@ ARM_TYPE_FROM_DEFINITIONS=0
 if [[ -n "$ARM_DEFINITIONS_DIR" && "$ARM_TYPE_DIR" == "$(cd "$ARM_DEFINITIONS_DIR" && pwd -P)/"* ]]; then
     ARM_TYPE_FROM_DEFINITIONS=1
 fi
+ARM_SHIM_EXECUTABLE="$(arm_type '.shim.executable // ""')"
+ARM_TOOLCHAIN_ISOLATION_JSON='{}'
 if [[ "$ARM_TOOLCHAIN" != "dotnet" && $ISOLATION -eq 1 ]]; then
-    echo "Arm type $ARM runs on the $ARM_TOOLCHAIN toolchain; read isolation (#1762) is implemented for the dotnet toolchain only. Pass --no-isolation." >&2
-    exit 3
+    # What the Seatbelt profile must admit for this toolchain, resolved on this machine.
+    ARM_TOOLCHAIN_ISOLATION_JSON="$(python3 "$ARM_DEFINITIONS" isolation "$ARM" \
+        ${ARM_DEFINITIONS_DIR:+--definitions "$ARM_DEFINITIONS_DIR"} 2>&1)" \
+        || { echo "Arm type $ARM cannot run isolated: $ARM_TOOLCHAIN_ISOLATION_JSON" >&2; exit 3; }
 fi
 # Placeholders in declared commands: {task} {arm} {src} {work} {out} {typeDir}.
 render_command() {  # <jq path> <src> <work> <out>; prints one word per line
@@ -736,9 +742,18 @@ if [[ $ISOLATION -eq 1 ]]; then
     STAGED_PRODUCT="$(mktemp -d "${TMPDIR:-/tmp}/p0-product-XXXXXX")"
     STAGED_PRODUCT="$(cd "$STAGED_PRODUCT" && pwd -P)"
     trap cleanup_isolation EXIT
-    STAGED_PRODUCT_JSON="$(python3 "$ARM_ISOLATION" stage "$ARM_REPO_ROOT" \
-        "$CALOR_CLI_DLL" "$STAGED_PRODUCT")" || exit 3
-    CALOR_CLI_DLL="$STAGED_PRODUCT/tasks/net10.0/calor.dll"
+    if [[ "$ARM_TOOLCHAIN" == "dotnet" ]]; then
+        STAGED_PRODUCT_JSON="$(python3 "$ARM_ISOLATION" stage "$ARM_REPO_ROOT" \
+            "$CALOR_CLI_DLL" "$STAGED_PRODUCT")" || exit 3
+        CALOR_CLI_DLL="$STAGED_PRODUCT/tasks/net10.0/calor.dll"
+    else
+        # A command toolchain has no product; its arm type (shim executable and
+        # templates) is staged outside the checkout, which the agent cannot read.
+        cp -R "$ARM_TYPE_DIR" "$STAGED_PRODUCT/arm-type"
+        ARM_SHIM_EXECUTABLE="$STAGED_PRODUCT/arm-type/${ARM_SHIM_EXECUTABLE#"$ARM_TYPE_DIR/"}"
+        STAGED_PRODUCT_JSON="$(jq -cn --arg dir "$STAGED_PRODUCT/arm-type" --arg type "$ARM" \
+            --argjson iso "$ARM_TOOLCHAIN_ISOLATION_JSON" '{armType:$type, staged:$dir, toolchain:$iso}')"
+    fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -1497,7 +1512,7 @@ EOF
 write_command_shim() {
     local ws="$1" ws_out="$2" shim_dir="$3" run_idx="$4" cmd sub cases=""
     local real build grader
-    real="$(arm_type .shim.executable)"
+    real="$ARM_SHIM_EXECUTABLE"
     build="$(printf '%q ' "${ARM_BUILD_CMD[@]}")"
     grader="$(render_command "$ws/src" "$ws_out/heldout" "$ws_out/.ho_last.json" .grader.command \
         | while IFS= read -r word; do printf '%q ' "$word"; done)"
@@ -1512,14 +1527,20 @@ write_command_shim() {
 set -uo pipefail
 if [[ "\${CALOR_P0_SHIM_OFF:-0}" == "1" ]]; then exec $(printf '%q' "$real") "\$@"; fi
 now_ms() { python3 -c 'import time,sys;sys.stdout.write(str(int(time.time()*1000)))'; }
-ts_iso="\$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-t0=\$(now_ms)
-$(printf '%q' "$real") "\$@"; rc=\$?
-lat=\$(( \$(now_ms) - t0 )); [[ \$lat -lt 0 ]] && lat=0
 journal_cmd=""
-case "\${1:-}" in
+if [[ "$ISOLATION" == "1" || "\${CALOR_P0_OBSERVED:-0}" == "1" ]]; then
+  # The trusted observer's copy: the agent-side shim already ran the tool and
+  # posted (journal cmd, exit, latency, timestamp).
+  journal_cmd="\$1"; rc="\$2"; lat="\$3"; ts_iso="\$4"
+else
+  ts_iso="\$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  t0=\$(now_ms)
+  $(printf '%q' "$real") "\$@"; rc=\$?
+  lat=\$(( \$(now_ms) - t0 )); [[ \$lat -lt 0 ]] && lat=0
+  case "\${1:-}" in
 $cases  *) ;;
-esac
+  esac
+fi
 [[ -n "\$journal_cmd" ]] || exit \$rc
 lock_tries=0
 while ! mkdir "$ws_out/.telemetry.lock" 2>/dev/null; do
@@ -1563,15 +1584,17 @@ jq -cn \\
     heldout_pass:\$hp, heldout_fail:\$hf, src_tree_hash:\$hash,
     edit_mechanism:\$mech, apply_verdict:null, rejected_edit:null} + \$compiler + \$build' \\
   >> "$ws_out/journal.jsonl" || exit 2
+[[ "$ISOLATION" == "0" && "\${CALOR_P0_OBSERVED:-0}" != "1" ]] || exit 0
 exit \$rc
 EOF
     chmod +x "$shim_dir/$ARM_SHIM_TOOL"
 }
 
 start_observer() {
-    local ws="$1" out="$2" shim="$3" run="$4" i
+    local ws="$1" out="$2" shim="$3" run="$4" i observed="dotnet"
     write_shim "$ws" "$out" "$out/.observer" "$run"
-    python3 "$ARM_ISOLATION" observe "$out/.observer/dotnet" \
+    [[ "$ARM_TOOLCHAIN" == "dotnet" ]] || observed="$ARM_SHIM_TOOL"
+    python3 "$ARM_ISOLATION" observe "$out/.observer/$observed" \
         "$out/.observer/port" "$out/.observer/errors" > "$out/.observer/server.log" 2>&1 &
     OBSERVER_PID=$!
     for (( i=0; i<100; i++ )); do
@@ -1580,12 +1603,19 @@ start_observer() {
         sleep 0.05
     done
     [[ -s "$out/.observer/port" ]] || { echo "Observer startup timed out" >&2; exit 3; }
-    local wrapper_args=()
-    [[ $INITIALIZED_WORKSPACE -eq 0 ]] || wrapper_args=(--calor-wrapper "$SCRIPT_DIR/calor-wrapper.py")
-    python3 "$ARM_ISOLATION" shim "$shim" "$(command -v dotnet)" \
-        "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")" ${wrapper_args[@]+"${wrapper_args[@]}"}
-    [[ "$ARM_CALOR" == "1" ]] || rm -f "$shim/calor"
-    python3 "$ARM_ISOLATION" environment "$ws" "$shim" > "$out/agent-environment.json"
+    if [[ "$ARM_TOOLCHAIN" == "dotnet" ]]; then
+        local wrapper_args=()
+        [[ $INITIALIZED_WORKSPACE -eq 0 ]] || wrapper_args=(--calor-wrapper "$SCRIPT_DIR/calor-wrapper.py")
+        python3 "$ARM_ISOLATION" shim "$shim" "$(command -v dotnet)" \
+            "$CALOR_CLI_DLL" "$(cat "$out/.observer/port")" ${wrapper_args[@]+"${wrapper_args[@]}"}
+        [[ "$ARM_CALOR" == "1" ]] || rm -f "$shim/calor"
+    else
+        python3 "$ARM_ISOLATION" tool-shim "$shim" "$ARM_SHIM_TOOL" "$ARM_SHIM_EXECUTABLE" \
+            "$(arm_type -c .shim.count)" "$(cat "$out/.observer/port")"
+    fi
+    python3 "$ARM_ISOLATION" environment "$ws" "$shim" \
+        | jq -c --argjson add "$(jq -c '.env // {}' <<<"$ARM_TOOLCHAIN_ISOLATION_JSON")" '. + $add' \
+        > "$out/agent-environment.json"
 }
 
 visible_build() {
@@ -2435,7 +2465,13 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         fi
         prepare_args=()
         [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
-        [[ "$ARM_TOOLCHAIN" == "dotnet" ]] || prepare_args+=(--no-sdk)
+        if [[ "$ARM_TOOLCHAIN" != "dotnet" ]]; then
+            prepare_args+=(--no-sdk)
+            while IFS= read -r line; do prepare_args+=(--executable "$line"); done \
+                < <(jq -r '.executables[]?' <<<"$ARM_TOOLCHAIN_ISOLATION_JSON")
+            while IFS= read -r line; do prepare_args+=(--client-tree "$line"); done \
+                < <(jq -r '.trees[]?' <<<"$ARM_TOOLCHAIN_ISOLATION_JSON")
+        fi
         if [[ $NULL_AGENT -eq 0 && "$AGENT" != "claude" ]]; then
             prepare_args+=(--client "$(jq -r '.client // empty' <<<"$AGENT_ISOLATION_JSON")")
             [[ $ISOLATION -eq 0 ]] || prepare_args+=(--client-tree "$(jq -r .installRoot <<<"$AGENT_ISOLATION_JSON")"
@@ -2455,8 +2491,14 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         fi
         ISOLATION_CANARY_JSON='{"ok":null,"status":"off","checks":[]}'
         if [[ $ISOLATION -eq 1 ]]; then
-            ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \
+            ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary --toolchain "$ARM_TOOLCHAIN" \
                 "$WS_OUT" "$STAGED_PRODUCT" "$PAIR_DIR" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+            if [[ "$ARM_TOOLCHAIN" != "dotnet" ]]; then
+                # The declared toolchain runs inside the boundary (e.g. cargo --version).
+                python3 "$ARM_ISOLATION" client-canary "$WS_OUT" "$WS_OUT/agent-environment.json" \
+                    "$(jq -c '.checks // []' <<<"$ARM_TOOLCHAIN_ISOLATION_JSON")" > /dev/null || exit 3
+                mv "$WS_OUT/isolation-client-canary.json" "$WS_OUT/isolation-toolchain-canary.json"
+            fi
         fi
         if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && "$AGENT" != "claude" ]]; then
             # The client starts and reaches its dedicated credentials inside the boundary.

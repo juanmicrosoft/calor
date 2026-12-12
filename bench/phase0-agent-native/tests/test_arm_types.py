@@ -135,11 +135,36 @@ class RunnerTests(unittest.TestCase):
         self.assertIn(str(BENCH / "active-syntax/arms"), run.stderr)
         self.assertNotIn("--arm must be calor|csharp", RUN_PAIR.read_text())
 
-    def test_command_toolchain_requires_explicit_no_isolation(self):
+    def test_command_toolchain_without_isolation_spec_cannot_run_isolated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            types = Path(tmp) / "types"
+            shutil.copytree(TYPES, types)
+            doc = json.loads((types / "toy/arm-type.json").read_text())
+            del doc["isolation"]
+            (types / "toy/arm-type.json").write_text(json.dumps(doc))
+            run = run_pair("--pair", TOY_PAIR, "--arm", "toy", "--arm-definitions", types,
+                           "--null-agent", "--out", self.root / "iso", env=self.env)
+            self.assertEqual(run.returncode, 3, run.stderr)
+            self.assertIn("declares no isolation", run.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").is_file(), "macOS Seatbelt")
+    def test_toy_arm_type_runs_inside_the_seatbelt_boundary(self):
+        out = self.root / "toy-isolated-null"
         run = run_pair("--pair", TOY_PAIR, "--arm", "toy", "--arm-definitions", TYPES,
-                       "--null-agent", "--out", self.root / "iso", env=self.env)
-        self.assertEqual(run.returncode, 3, run.stderr)
-        self.assertIn("--no-isolation", run.stderr)
+                       "--null-agent", "--out", out, env=self.env)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertFalse(self.marker.exists(), "an agent or dotnet was invoked")
+        run_dir = out / TOY_PAIR.name / "toy/run-1"
+        result = json.loads((run_dir / "result.json").read_text())
+        self.assertEqual((result["taskSuccess"], result["isolation"]["mode"]), (True, "seatbelt"))
+        checks = {c["name"]: c["ok"] for c in result["isolation"]["canary"]["checks"]}
+        self.assertTrue(all(checks.values()), checks)
+        self.assertIn("heldout", checks)
+        self.assertNotIn("sdk-selection", checks)
+        self.assertTrue(json.loads((run_dir / "isolation-toolchain-canary.json").read_text())["ok"])
+        journal = [json.loads(line) for line in (run_dir / "journal.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["cmd"], r["edited"]) for r in journal], [("build", False), ("build", True)])
+        self.assertEqual(result["isolation"]["stagedProduct"]["armType"], "toy")
 
     def test_pair_config_takes_arm_choices_from_the_definitions(self):
         helper = [sys.executable, str(BENCH / "harness-capture.py"), "pair-config", str(TOY_PAIR / "pair.json")]

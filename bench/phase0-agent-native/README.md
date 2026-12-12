@@ -816,10 +816,30 @@ end, with `CALOR_P0_SHIM_OFF=1`. A `command` grader writes
 `heldoutFinal.failedTests`. Its `count` prints the held-out case count. The
 process-level oracle of #1830 plugs in here.
 
-Limits of the `command` toolchain: read isolation (#1762) is implemented for the
-`dotnet` toolchain only, so these arms run with an explicit `--no-isolation`
-(exit 3 otherwise; a live run then needs its own isolation work). Smoke suites
-and defect probes are .NET projects and are refused. `sdkVersion` is `null`.
+Isolation for the `command` toolchain: the arm type declares `isolation`
+(`executables` on `PATH`, `readTrees` from a command's first output line or an
+environment variable with a default, `passEnv`, and `checks` that must succeed
+inside the boundary). `arm-definitions.py isolation <type>` resolves it on the
+machine; a command arm type without it exits 3 under isolation. The arm type's
+directory is staged outside the checkout (its shim executable runs from there);
+the profile admits the resolved executables with their libraries and the trees
+read-only; the agent-side shim posts each counted call to the trusted observer,
+which builds and grades exactly as the dotnet observer does. The Seatbelt canary
+runs without the .NET product and SDK checks, probes the pair's hidden `tests/`
+instead of `heldout/*.cs`, keeps the #1985 here-document checks, and
+`isolation-toolchain-canary.json` records the declared checks. A Rust arm type
+would declare, for example:
+
+```json
+"isolation": {"executables": ["cargo", "rustc"],
+              "readTrees": [{"command": ["rustc", "--print", "sysroot"]},
+                            {"env": "CARGO_HOME", "default": "~/.cargo"}],
+              "passEnv": ["CARGO_HOME"],
+              "checks": [["cargo", "--version", "cargo"], ["rustc", "--version", "rustc"]]}
+```
+
+Smoke suites and defect probes are .NET projects and are refused for a
+`command` arm type. `sdkVersion` is `null`.
 
 Task manifests for new arm types use `task-spec-schema-v2.json`: `arms` names any
 defined arm type and `parity.counts` records counts per arm type. Existing
