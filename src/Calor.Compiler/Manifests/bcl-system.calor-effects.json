@@ -90,7 +90,10 @@
       "methods": {
         "Parse": [],
         "TryParse": [],
-        "ToString": []
+        "ToString": [],
+        "Equals(System.Int32)": [],
+        "CompareTo(System.Int32)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -99,7 +102,10 @@
       "methods": {
         "Parse": [],
         "TryParse": [],
-        "ToString": []
+        "ToString": [],
+        "Equals(System.Int64)": [],
+        "CompareTo(System.Int64)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -115,7 +121,10 @@
         "Parse": [],
         "TryParse": [],
         "ToString": [],
-        "IsNaN(System.Double)": []
+        "IsNaN(System.Double)": [],
+        "Equals(System.Double)": [],
+        "CompareTo(System.Double)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -124,7 +133,12 @@
       "methods": {
         "Parse": [],
         "TryParse": [],
-        "ToString": []
+        "ToString": [],
+        "ToString()": [],
+        "ToString(System.IFormatProvider)": [],
+        "Equals(System.Boolean)": [],
+        "CompareTo(System.Boolean)": [],
+        "GetHashCode()": []
       }
     },
     {

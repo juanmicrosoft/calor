@@ -51,6 +51,32 @@ public class ExactBclEntryTests
         { "System.String", "Concat", ["System.Object", "System.Object"], EffectMemberKind.Method, false },
         { "System.String", "Substring", ["System.Int32"], EffectMemberKind.Method, false },
         { "System.String", "Equals", ["System.String", "System.StringComparison"], EffectMemberKind.Method, false },
+        // Numeric and bool: value comparison and hashing; bool formatting returns a literal and
+        // never calls the provider.
+        { "System.Int32", "Equals", ["System.Int32"], EffectMemberKind.Method, true },
+        { "System.Int32", "CompareTo", ["System.Int32"], EffectMemberKind.Method, true },
+        { "System.Int32", "GetHashCode", [], EffectMemberKind.Method, true },
+        { "System.Int64", "Equals", ["System.Int64"], EffectMemberKind.Method, true },
+        { "System.Int64", "CompareTo", ["System.Int64"], EffectMemberKind.Method, true },
+        { "System.Int64", "GetHashCode", [], EffectMemberKind.Method, true },
+        { "System.Double", "Equals", ["System.Double"], EffectMemberKind.Method, true },
+        { "System.Double", "CompareTo", ["System.Double"], EffectMemberKind.Method, true },
+        { "System.Double", "GetHashCode", [], EffectMemberKind.Method, true },
+        { "System.Boolean", "ToString", [], EffectMemberKind.Method, true },
+        { "System.Boolean", "ToString", ["System.IFormatProvider"], EffectMemberKind.Method, true },
+        { "System.Boolean", "Equals", ["System.Boolean"], EffectMemberKind.Method, true },
+        { "System.Boolean", "CompareTo", ["System.Boolean"], EffectMemberKind.Method, true },
+        { "System.Boolean", "GetHashCode", [], EffectMemberKind.Method, true },
+        // Numeric formatting and parsing read the culture or call the provider; bool parsing
+        // reads the UI culture on its exception path.
+        { "System.Int32", "ToString", [], EffectMemberKind.Method, false },
+        { "System.Int32", "ToString", ["System.IFormatProvider"], EffectMemberKind.Method, false },
+        { "System.Int32", "Parse", ["System.String"], EffectMemberKind.Method, false },
+        { "System.Int64", "ToString", [], EffectMemberKind.Method, false },
+        { "System.Double", "ToString", [], EffectMemberKind.Method, false },
+        { "System.Double", "Parse", ["System.String"], EffectMemberKind.Method, false },
+        { "System.Boolean", "Parse", ["System.String"], EffectMemberKind.Method, false },
+        { "System.Boolean", "TryParse", ["System.String"], EffectMemberKind.Method, false },
     };
 
     [Theory]
