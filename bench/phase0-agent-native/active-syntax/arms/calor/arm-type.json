@@ -1,0 +1,69 @@
+{
+  "schema": "arm-type/1",
+  "name": "calor",
+  "description": "Calor on .NET: the arm's product template, Calor.Tasks build, strict-pin canary and Calor tooling (envelopes, build state, MCP).",
+  "toolchain": "dotnet",
+  "calorProduct": true,
+  "starter": "calor",
+  "reference": "reference/calor",
+  "project": {
+    "kind": "calor-template"
+  },
+  "sourceGlobs": [
+    "*.cs",
+    "*.calr"
+  ],
+  "excludeDirs": [
+    "obj",
+    "bin"
+  ],
+  "shim": {
+    "tool": "dotnet",
+    "count": {
+      "build": [
+        "build"
+      ],
+      "test": [
+        "test"
+      ],
+      "run": [
+        "run"
+      ]
+    }
+  },
+  "build": {
+    "command": [
+      "dotnet",
+      "build",
+      "--nologo",
+      "-v",
+      "q"
+    ],
+    "prompt": "dotnet build"
+  },
+  "grader": {
+    "kind": "xunit-heldout"
+  },
+  "preflight": {
+    "kind": "calor-canary"
+  },
+  "writeBlock": {
+    "pattern": "\\.g\\.cs$",
+    "message": "BLOCKED: .g.cs files are generated; edit the .calr source",
+    "standalone": true
+  },
+  "agentBuildPatterns": [
+    {
+      "class": "dotnet-test",
+      "regex": "\\bdotnet\\s+test\\b"
+    },
+    {
+      "class": "dotnet-build",
+      "regex": "\\bdotnet\\s+build\\b"
+    },
+    {
+      "class": "calor",
+      "regex": "(?:^|[;&|(]\\s*|\\s)(?:dotnet\\s+\\S*calor\\.dll|calor)(?=\\s|$)"
+    }
+  ]
+}

@@ -315,7 +315,8 @@ def policy(context):
     return "\n".join(rules) + "\n"
 
 
-def prepare(workspace, output, product, roots, client=None, config=None, isolated=True, deny_roots=()):
+def prepare(workspace, output, product, roots, client=None, config=None, isolated=True, deny_roots=(),
+            sdk=True):
     ws, out = Path(workspace).resolve(), Path(output).resolve()
     roots = [str(Path(p).resolve()) for p in roots]
     if isolated and (checkout_ancestor(ws) or (product and checkout_ancestor(product))
@@ -344,8 +345,9 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
         env["CLAUDE_CONFIG_DIR"] = str(path)
     if isolated:
         env_path.write_text(json.dumps(env), encoding="utf-8")
-    sdk = subprocess.check_output(["dotnet", "--version"], cwd=ws / "src", text=True).strip()
-    if isolated:
+    # A non-.NET arm type (#1827) selects no SDK; only unisolated runs reach here.
+    sdk = subprocess.check_output(["dotnet", "--version"], cwd=ws / "src", text=True).strip() if sdk else None
+    if isolated and sdk:
         # Preserve the SDK actually selected here, including a caller's TMPDIR
         # selector, without making that external selector readable to the agent.
         (ws / "global.json").write_text(json.dumps({
@@ -1550,6 +1552,7 @@ def main():
     p.add_argument("--client")
     p.add_argument("--config")
     p.add_argument("--off", action="store_true")
+    p.add_argument("--no-sdk", action="store_true")
     p = sub.add_parser("canary")
     for key in ("output", "product", "pair", "repo", "arm"):
         p.add_argument(key)
@@ -1587,7 +1590,7 @@ def main():
         billing_check(args.output, args.model, args.pins)
     elif args.command == "prepare":
         prepare(args.workspace, args.output, args.product, args.root,
-                args.client, args.config, not args.off, args.deny_root)
+                args.client, args.config, not args.off, args.deny_root, not args.no_sdk)
     elif args.command == "canary":
         pair, repo = Path(args.pair), Path(args.repo)
         files = {
