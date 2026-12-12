@@ -157,8 +157,11 @@ public sealed class RenameHandler : RenameHandlerBase
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            throw new OmniSharp.Extensions.JsonRpc.Server.RequestFailedException(-32803,
-                $"Declaration identity rename refused: {ex.Message}", string.Empty, ex);
+            // RequestFailedException derives from TaskCanceledException, which the
+            // JSON-RPC router reports as "Request Cancelled" and drops the reason.
+            // RpcErrorException reaches the client with its code and message.
+            throw new OmniSharp.Extensions.JsonRpc.RpcErrorException(-32803, null!,
+                $"Declaration identity rename refused: {ex.Message}");
         }
 
         return new WorkspaceEdit

@@ -3,6 +3,7 @@ using Calor.LanguageServer.Handlers;
 using Calor.LanguageServer.State;
 using Calor.LanguageServer.Tests.Helpers;
 using Calor.LanguageServer.Utilities;
+using TypeReferenceIndex = Calor.Compiler.Refactoring.TypeReferenceIndex;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using OmniSharp.Extensions.LanguageServer.Protocol;
@@ -76,7 +77,7 @@ public class RenameHandlerTests
             var uri = DocumentUri.FromFileSystemPath(file);
             var workspace = new WorkspaceState();
             workspace.GetOrCreate(uri, buffer, version: 2);
-            var error = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.Server.RequestFailedException>(
+            var error = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.RpcErrorException>(
                 () => RenameAtAsync(workspace, uri, buffer, "Compute", "Calculate",
                     supportsTransactionalEdits: transactional));
             Assert.Contains(transactional ? "Save sidecar-backed" : "transactional", error.Message);
@@ -113,7 +114,7 @@ public class RenameHandlerTests
             var workspace = new WorkspaceState();
             var document = workspace.GetOrCreate(uri, source, version: 1);
             var symbol = document.BoundModule!.SymbolsById.Values.Single(s => s.Name == "Compute").Id;
-            var refusal = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.Server.RequestFailedException>(
+            var refusal = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.RpcErrorException>(
                 () => RenameAtAsync(workspace, uri, source, "Compute", "Calculate"));
             Assert.Contains("transactional", refusal.Message);
             var edit = await RenameAtAsync(workspace, uri, source, "Compute", "Calculate",

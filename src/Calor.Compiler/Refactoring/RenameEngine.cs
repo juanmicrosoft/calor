@@ -1,4 +1,8 @@
+using Calor.Compiler.Ast;
 using Calor.Compiler.Binding;
+using Calor.Compiler.CodeGen;
+using Calor.Compiler.Diagnostics;
+using Calor.Compiler.Ids;
 using Calor.Compiler.Parsing;
 
 namespace Calor.Compiler.Refactoring;
@@ -29,13 +33,17 @@ public enum RenameRefusal
     /// <summary>The new name already denotes something where the symbol is used.</summary>
     NameCollision,
     /// <summary>
-    /// A type declaration. Type *references* (§B bindings, §NEW, parameter and
-    /// return types) are not indexed yet, so renaming the declaration alone
-    /// would leave every use pointing at a name that no longer exists. Refusing
-    /// keeps the engine from producing a broken program; indexing them is the
-    /// follow-up.
+    /// A type with a reference the index cannot place on an exact identifier
+    /// (a generic constraint, a type argument, an annotation without a recorded
+    /// span). Renaming the declaration would leave that use pointing at a name
+    /// that no longer exists.
     /// </summary>
     TypeReferencesNotIndexed,
+    /// <summary>
+    /// The renamed type's generated C# no longer compiles where the original
+    /// did: some use of the type is outside the index. Nothing is written.
+    /// </summary>
+    IntroducesCompileErrors,
 }
 
 public sealed record RenameResult(
@@ -71,7 +79,8 @@ public static class RenameEngine
         if (occurrences.Any(occurrence => occurrence.IsSplitDeclaration))
             return Refuse(RenameRefusal.SplitDeclaration);
 
-        if (occurrences.Any(occurrence => occurrence.IsTypeDeclaration))
+        var isType = occurrences.Any(occurrence => occurrence.IsTypeDeclaration);
+        if (isType && index.HasUnindexedTypeReferences(symbolId))
             return Refuse(RenameRefusal.TypeReferencesNotIndexed);
 
         var sources = index.Documents.ToDictionary(
@@ -114,7 +123,113 @@ public static class RenameEngine
             .ThenByDescending(edit => edit.Span.Start)
             .ToArray();
 
+        // A type name also reaches the generated C# through places the index does
+        // not model. Compiling both versions catches a use it missed.
+        if (isType && !PreservesGeneratedCompilation(index, edits))
+            return Refuse(RenameRefusal.IntroducesCompileErrors, oldName);
+
         return new RenameResult(RenameRefusal.None, oldName, edits);
+    }
+
+    /// <summary>A sentence for the user: why the rename was refused and what to do instead.</summary>
+    public static string Explain(RenameRefusal refusal) => refusal switch
+    {
+        RenameRefusal.SymbolNotFound => "the symbol has no indexed occurrences.",
+        RenameRefusal.NotAnIdentifier => "the new name is not a valid identifier.",
+        RenameRefusal.NameUnchanged => "the new name matches the current name.",
+        RenameRefusal.SplitDeclaration =>
+            "the type is declared across several files. Renaming one part would split it "
+                + "silently; use editor rename (calor lsp), which renames every part.",
+        RenameRefusal.InexactOccurrence =>
+            "an occurrence no longer reads as the symbol's name — the sources changed "
+                + "under the index.",
+        RenameRefusal.NameCollision =>
+            "the new name already denotes something in a file this rename would touch.",
+        RenameRefusal.TypeReferencesNotIndexed =>
+            "a use of this type (such as a generic constraint or type argument) has no exact "
+                + "position in the index, so renaming would leave it pointing at the old name. "
+                + "Edit the files and write them with calor_file_write, or use editor rename.",
+        RenameRefusal.IntroducesCompileErrors =>
+            "the renamed project's generated C# would not compile, so some use of the type is "
+                + "outside the index. Nothing was written; edit the files and write them with "
+                + "calor_file_write, or use editor rename.",
+        _ => refusal.ToString(),
+    };
+
+    /// <summary>
+    /// The relocation that keeps the renamed declaration's persisted ID, when the
+    /// symbol is a registered declaration. Members of a renamed type follow it
+    /// through reconciliation.
+    /// </summary>
+    public static IReadOnlyList<DeclarationRelocation> IdentityRelocations(
+        IEnumerable<DeclarationIdentity> persisted,
+        SymbolId symbolId,
+        string newName)
+    {
+        var declaration = persisted.SingleOrDefault(candidate =>
+            SymbolId.Create("declaration", candidate.Id) == symbolId);
+        return declaration == null
+            ? []
+            : [new DeclarationRelocation(declaration.Id, (declaration with { Name = newName }).Key)];
+    }
+
+    private static bool PreservesGeneratedCompilation(
+        ProjectSymbolIndex index,
+        IReadOnlyList<RenameEdit> edits)
+    {
+        var sources = index.Documents.ToDictionary(
+            document => document.FilePath,
+            document => document.Source,
+            StringComparer.Ordinal);
+        var baseline = CompilationErrors(sources);
+        var candidate = CompilationErrors(Apply(sources, edits));
+        if (baseline == null || candidate == null)
+            return false;
+        return candidate.GroupBy(id => id, StringComparer.Ordinal)
+            .All(group => group.Count() <= baseline.Count(id => id == group.Key));
+    }
+
+    private static IReadOnlyList<string>? CompilationErrors(IReadOnlyDictionary<string, string> sources)
+    {
+        var modules = new List<(string Path, ModuleNode Ast)>();
+        foreach (var (path, source) in sources.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            var diagnostics = new DiagnosticBag();
+            try
+            {
+                var ast = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+                if (diagnostics.HasErrors)
+                    return null;
+                modules.Add((path, ast));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        var map = modules.Count > 1
+            ? CompilationDriver.BuildCrossModuleFunctionMap(modules.Select(module => module.Ast).ToList())
+            : null;
+        var generated = new List<GeneratedCSharpSource>();
+        foreach (var (path, ast) in modules)
+        {
+            try
+            {
+                generated.Add(new GeneratedCSharpSource(
+                    new CSharpEmitter { CrossModuleFunctionModules = map }.Emit(ast), path + ".g.cs", path));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+        return GeneratedCSharpCompiler.Validate(
+                generated,
+                new GeneratedCSharpCompilationContext { IncludeImplicitSystemUsing = true })
+            .CompilationErrors
+            .Select(diagnostic => diagnostic.Id)
+            .ToArray();
     }
 
     /// <summary>

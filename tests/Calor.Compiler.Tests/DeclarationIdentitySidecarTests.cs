@@ -326,10 +326,49 @@ public sealed class DeclarationIdentitySidecarTests : IDisposable
     }
 
     [Fact]
-    public async Task McpClassRenameReportsExistingTypeIndexLimitationWithoutEdits()
+    public async Task McpClassRenameKeepsClassAndOverloadIdentityAndEditsUses()
     {
         var source = "module Demo\n  class A\n    func Echo (A:value) → A\n      !\n      return value\n"
             + "    func Echo (int:value) → int\n      !\n      return value\n";
+        const string use = "module Use\n  func Take (A:value) → int\n    !\n    return 1\n"
+            + "  func Make () → int\n    !\n    return Take(new A())\n";
+        var file = Write("active.calr", source);
+        var useFile = Write("use.calr", use);
+        var before = Store.Sync([file, useFile]);
+        var classId = before.Declarations.Single(d => d.Name == "A").Id;
+        var echoes = before.Declarations.Where(d => d.Name == "Echo").ToArray();
+        Assert.Equal(2, echoes.Length);
+
+        var result = await new FileWriteTool(new ProjectSessionManager(), _root).ExecuteAsync(
+            JsonSerializer.SerializeToElement(new
+            {
+                action = "rename", projectDirectory = _root, filePath = file,
+                line = 2, column = 9, newName = "B"
+            }));
+
+        Assert.False(result.IsError, result.Content.Single().Text);
+        var renamed = File.ReadAllText(file);
+        var renamedUse = File.ReadAllText(useFile);
+        Assert.Contains("class B", renamed);
+        Assert.Contains("func Echo (B:value) → B", renamed);
+        Assert.Contains("func Take (B:value)", renamedUse);
+        Assert.Contains("new B()", renamedUse);
+        Assert.False(File.Exists(PathFor(".calor/ids.transaction.json")));
+        var after = Store.Sync();
+        Assert.Equal(classId, after.Declarations.Single(d => d.Name == "B").Id);
+        var renamedEchoes = after.Declarations.Where(d => d.Name == "Echo").ToArray();
+        Assert.Equal(echoes.Select(d => d.Id).Order(), renamedEchoes.Select(d => d.Id).Order());
+        // The int overload keeps its signature; the self-typed one changed with the class.
+        var unchanged = Assert.Single(echoes, d => renamedEchoes.Any(r => r.Signature == d.Signature));
+        Assert.Equal(unchanged.Id, renamedEchoes.Single(d => d.Signature == unchanged.Signature).Id);
+        AssertProjectCompiles(renamed, renamedUse);
+    }
+
+    [Fact]
+    public async Task McpClassRenameRefusesWithSentenceWhenATypeUseIsNotIndexed()
+    {
+        // A generic constraint names the type without a recorded identifier span.
+        const string source = "module Demo\n  class A\n  class Box<T>\n    where T : A\n";
         var file = Write("active.calr", source);
         Store.Sync([file]);
         var sidecar = File.ReadAllText(Store.SidecarPath);
@@ -341,8 +380,75 @@ public sealed class DeclarationIdentitySidecarTests : IDisposable
             }));
         Assert.True(result.IsError);
         Assert.Contains("TypeReferencesNotIndexed", result.Content.Single().Text);
+        Assert.Contains("write them with calor_file_write, or use editor rename", result.Content.Single().Text);
         Assert.Equal(source, File.ReadAllText(file));
         Assert.Equal(sidecar, File.ReadAllText(Store.SidecarPath));
+    }
+
+    [Fact]
+    public void CalorRenameCommandKeepsFunctionIdentityAcrossFilesInRegisteredProject()
+    {
+        const string library = "module Library\n  func Compute () → int\n    !\n    return 42\n";
+        const string caller = "module Caller\n  func Use () → int\n    !\n    return Compute()\n";
+        var file = Write("library.calr", library);
+        var callerFile = Write("caller.calr", caller);
+        var before = Store.Sync([file, callerFile]);
+        var computeId = before.Declarations.Single(d => d.Name == "Compute").Id;
+
+        var (exitCode, stdout, stderr) = CliTestHarness.RunCli(_root,
+            "rename", _root, "--file", file, "--line", "2", "--column", "8", "--to", "Calculate");
+
+        Assert.True(exitCode == 0, stdout + stderr);
+        Assert.Contains("func Calculate ()", File.ReadAllText(file));
+        Assert.Contains("return Calculate()", File.ReadAllText(callerFile));
+        Assert.Equal(computeId, Store.Sync().Declarations.Single(d => d.Name == "Calculate").Id);
+        Assert.False(File.Exists(PathFor(".calor/ids.transaction.json")));
+    }
+
+    [Fact]
+    public void TextMoveBetweenClassesInOneFileKeepsTheIdAfterSync()
+    {
+        const string source = "module Demo\n  class A\n    func Helper () → int\n      !\n      return 1\n  class B\n    field int:Count\n";
+        const string moved = "module Demo\n  class A\n    field int:Unused\n  class B\n    field int:Count\n    func Helper () → int\n      !\n      return 1\n";
+        var file = Write("active.calr", source);
+        var helperId = Store.Sync([file]).Declarations.Single(d => d.Name == "Helper").Id;
+
+        File.WriteAllText(file, moved);
+        var after = Store.Sync().Declarations.Single(d => d.Name == "Helper");
+
+        Assert.Equal(helperId, after.Id);
+        Assert.Equal(".B`0", after.Container);
+    }
+
+    [Fact]
+    public void TextMoveToClassInAnotherFileMintsANewIdWithoutAMessage()
+    {
+        const string source = "module Demo\n  class A\n    func Helper () → int\n      !\n      return 1\n    field int:Unused\n";
+        const string destination = "module Other\n  class B\n    field int:Count\n";
+        var file = Write("active.calr", source);
+        var destinationFile = Write("other.calr", destination);
+        var helperId = Store.Sync([file, destinationFile]).Declarations.Single(d => d.Name == "Helper").Id;
+
+        File.WriteAllText(file, "module Demo\n  class A\n    field int:Unused\n");
+        File.WriteAllText(destinationFile, destination + "    func Helper () → int\n      !\n      return 1\n");
+        var after = Store.Sync();
+
+        var helper = after.Declarations.Single(d => d.Name == "Helper");
+        Assert.Equal("other.calr", helper.File);
+        Assert.NotEqual(helperId, helper.Id);
+        Assert.DoesNotContain(after.Declarations, d => d.Id == helperId);
+    }
+
+    private static void AssertProjectCompiles(params string[] sources)
+    {
+        var modules = sources.Select(source => CalorSourceHelper.Parse(source, "test.calr").Ast!).ToList();
+        var map = Calor.Compiler.CompilationDriver.BuildCrossModuleFunctionMap(modules);
+        var validation = Calor.Compiler.CodeGen.GeneratedCSharpCompiler.Validate(
+            modules.Select((module, index) => new Calor.Compiler.CodeGen.GeneratedCSharpSource(
+                new Calor.Compiler.CodeGen.CSharpEmitter { CrossModuleFunctionModules = map }.Emit(module),
+                $"module-{index}.g.cs")),
+            new Calor.Compiler.CodeGen.GeneratedCSharpCompilationContext { IncludeImplicitSystemUsing = true });
+        Assert.True(validation.CompilationSuccess, string.Join("\n", validation.FormattedCompilationErrors));
     }
 
     [Theory]

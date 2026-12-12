@@ -113,7 +113,7 @@ public static class RenameCommand
         var result = RenameEngine.Rename(index, occurrence.SymbolId, newName);
         if (result.Refusal != RenameRefusal.None)
         {
-            Console.Error.WriteLine($"Rename refused: {Explain(result.Refusal)}");
+            Console.Error.WriteLine($"Rename refused: {RenameEngine.Explain(result.Refusal)}");
             return 1;
         }
 
@@ -136,9 +136,11 @@ public static class RenameCommand
         var identityStore = Ids.DeclarationIdentityStore.Find(targetPath);
         if (identityStore != null && identityStore.IsRegistered(targetPath))
         {
+            var relocations = RenameEngine.IdentityRelocations(
+                identityStore.Preview([]).Declarations, occurrence.SymbolId, newName);
             identityStore.Apply(result.Edits.Select(edit => edit.FilePath).Distinct(StringComparer.Ordinal)
                 .Select(filePath => new Ids.DeclarationIdentityStore.SourceChange(filePath, sources[filePath], updated[filePath]))
-                .ToArray());
+                .ToArray(), relocations);
             return 0;
         }
 
@@ -147,25 +149,6 @@ public static class RenameCommand
 
         return 0;
     }
-
-    private static string Explain(RenameRefusal refusal) => refusal switch
-    {
-        RenameRefusal.SymbolNotFound => "the symbol has no indexed occurrences.",
-        RenameRefusal.NotAnIdentifier => "the new name is not a valid identifier.",
-        RenameRefusal.NameUnchanged => "the new name matches the current name.",
-        RenameRefusal.SplitDeclaration =>
-            "the type is declared across several files. Renaming one part would split it "
-                + "silently; use editor rename (calor lsp), which renames every part.",
-        RenameRefusal.InexactOccurrence =>
-            "an occurrence no longer reads as the symbol's name — the sources changed "
-                + "under the index.",
-        RenameRefusal.NameCollision =>
-            "the new name already denotes something in a file this rename would touch.",
-        RenameRefusal.TypeReferencesNotIndexed =>
-            "type references are not indexed yet, so renaming a type declaration would "
-                + "leave its uses pointing at a name that no longer exists.",
-        _ => refusal.ToString(),
-    };
 
     private static List<string> ResolveSources(string path)
     {

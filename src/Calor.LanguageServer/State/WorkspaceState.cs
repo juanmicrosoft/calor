@@ -6,6 +6,7 @@ using Calor.Compiler.Binding;
 using Calor.Compiler.CodeGen;
 using Calor.Compiler.Parsing;
 using Calor.LanguageServer.Utilities;
+using TypeReferenceIndex = Calor.Compiler.Refactoring.TypeReferenceIndex;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -1309,94 +1310,6 @@ public sealed class WorkspaceState
             _ => call.Span,
         };
 
-    private static TypeSymbol? ResolveReceiverType(
-        BoundNode call,
-        IReadOnlyList<TypeSymbol> visibleTypes)
-    {
-        var (target, receiver, resolvedType) = call switch
-        {
-            BoundCallExpression expression => (
-                expression.Target,
-                expression.ReceiverSymbol,
-                expression.ReceiverTypeSymbol),
-            BoundCallStatement statement => (
-                statement.Target,
-                statement.ReceiverSymbol,
-                statement.ReceiverTypeSymbol),
-            _ => (string.Empty, null, null),
-        };
-        if (receiver != null)
-            return null;
-        if (resolvedType != null)
-            return resolvedType;
-
-        const string globalPrefix = "global::";
-        if (target.StartsWith(globalPrefix, StringComparison.Ordinal))
-            target = target[globalPrefix.Length..];
-
-        var lastDot = target.LastIndexOf('.');
-        if (lastDot <= 0)
-            return null;
-
-        if (!TryGetLookupName(
-                target[..lastDot],
-                explicitArity: null,
-                out var receiverName))
-        {
-            return null;
-        }
-
-        var simpleReceiverName = receiverName[
-            (receiverName.LastIndexOf('.') + 1)..];
-        var matches = visibleTypes
-            .Where(type =>
-                string.Equals(
-                    type.QualifiedName,
-                    receiverName,
-                    StringComparison.Ordinal)
-                || string.Equals(
-                    type.QualifiedName[
-                        (type.QualifiedName.LastIndexOf('.') + 1)..],
-                    simpleReceiverName,
-                    StringComparison.Ordinal));
-        return TypeReferenceIndex.SingleTypeIdentity(matches);
-    }
-
-    private static TextSpan? GetReceiverTypeReferenceSpan(BoundNode call)
-    {
-        var (target, calleeSpan) = call switch
-        {
-            BoundCallExpression expression => (
-                expression.Target,
-                expression.CalleeSpan),
-            BoundCallStatement statement => (
-                statement.Target,
-                statement.CalleeSpan),
-            _ => (string.Empty, TextSpan.Empty),
-        };
-        var lastDot = target.LastIndexOf('.');
-        if (lastDot <= 0)
-            return null;
-
-        var receiver = target[..lastDot];
-        var identifierStart = receiver.LastIndexOf('.') + 1;
-        var genericStart = receiver.IndexOf('<', identifierStart);
-        var identifierEnd = genericStart >= 0
-            ? genericStart
-            : receiver.Length;
-        var identifierLength = identifierEnd - identifierStart;
-        if (identifierLength <= 0)
-            return null;
-
-        var targetStart = calleeSpan.Start - (lastDot + 1);
-        var targetColumn = calleeSpan.Column - (lastDot + 1);
-        return new TextSpan(
-            targetStart + identifierStart,
-            identifierLength,
-            calleeSpan.Line,
-            targetColumn + identifierStart);
-    }
-
     private static bool TryGetCallShape(
         BoundNode call,
         out string target,
@@ -1958,11 +1871,11 @@ public sealed class WorkspaceState
                         SymbolOccurrenceKind.Reference);
                     break;
                 case BoundCallExpression expression
-                    when ResolveReceiverType(expression, visibleTypes) is { Id.IsNone: false } receiver:
+                    when TypeReferenceIndex.ResolveReceiverType(expression, visibleTypes) is { Id.IsNone: false } receiver:
                     AddOccurrence(
                         document,
                         receiver.Id,
-                        GetReceiverTypeReferenceSpan(expression)
+                        TypeReferenceIndex.GetReceiverTypeReferenceSpan(expression)
                         ?? expression.ReceiverSpan
                         ?? expression.Span,
                         SymbolOccurrenceKind.Reference);
@@ -1976,11 +1889,11 @@ public sealed class WorkspaceState
                         SymbolOccurrenceKind.Reference);
                     break;
                 case BoundCallStatement statement
-                    when ResolveReceiverType(statement, visibleTypes) is { Id.IsNone: false } receiver:
+                    when TypeReferenceIndex.ResolveReceiverType(statement, visibleTypes) is { Id.IsNone: false } receiver:
                     AddOccurrence(
                         document,
                         receiver.Id,
-                        GetReceiverTypeReferenceSpan(statement)
+                        TypeReferenceIndex.GetReceiverTypeReferenceSpan(statement)
                         ?? statement.ReceiverSpan
                         ?? statement.Span,
                         SymbolOccurrenceKind.Reference);

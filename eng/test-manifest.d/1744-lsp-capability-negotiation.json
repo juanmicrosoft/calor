@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.LanguageServer.Tests/Calor.LanguageServer.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1744: protocol-level sidecar rename follows negotiated transactional workspace-edit capability"
+}
