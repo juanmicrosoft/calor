@@ -605,7 +605,8 @@ static void VerifyAdvancedMath(string profile, string path)
             }
             catch (TargetInvocationException error) when (error.InnerException is Calor.Runtime.ContractViolationException violation
                 && violation.Kind == Calor.Runtime.ContractKind.Requires
-                && function.Preconditions.Any(contract => contract.Span.Start == violation.StartOffset))
+                && function.Preconditions.Any(contract => contract.Span.Start == violation.StartOffset)
+                || RefinementRejection(function, error.InnerException))
             {
                 entryRejections++;
             }
@@ -960,7 +961,11 @@ static void VerifyAdvancedContracts(string profile, string path)
             catch (TargetInvocationException error) when (error.InnerException is Calor.Runtime.ContractViolationException violation
                 && violation.Kind == Calor.Runtime.ContractKind.Requires
                 && function.Preconditions.Any(contract => contract.Span.Start == violation.StartOffset)
-                && (name != "Divide" || violation.Message == "Divisor must not be zero"))
+                && (name != "Divide" || violation.Message == "Divisor must not be zero")
+                || (name == "Divide" ? error.InnerException is { } guarded and not Calor.Runtime.ContractViolationException
+                    && guarded.Message == "Divisor must not be zero"
+                    && AdvancedDivideGuards(function).Any(guard => guard.Message == guarded.Message)
+                    : RefinementRejection(function, error.InnerException)))
             {
                 rejected++;
             }
@@ -1053,6 +1058,39 @@ static void VerifyAdvancedContracts(string profile, string path)
             : name == "SafeIncrement" ? "all signed Int32 inputs except Int32.MaxValue (x+1 unrepresentable); finite runtime sampling."
             : name == "Divide" ? "b!=0; only Int32.MinValue/-1 excluded (unrepresentable); signed truncation toward zero; finite runtime sampling."
             : "full signed Int32 min<=max domain, no optional guard or valid output excluded; finite runtime sampling."));
+}
+
+// Native preconditions are parameter refinements, which reject entry with this
+// exception instead of a Requires contract violation.
+static bool RefinementRejection(FunctionNode function, Exception? error)
+    => error is ArgumentOutOfRangeException { ParamName: { } name } refinement
+        && function.Parameters.Any(parameter => parameter.Name == name && parameter.InlineRefinement != null)
+        && refinement.Message.StartsWith($"Violation of inline refinement for parameter '{name}'", StringComparison.Ordinal);
+
+// Native `!p || q` spells an implication; there is no implication operator.
+static (ExpressionNode Antecedent, ExpressionNode Consequent)? AdvancedImplication(ExpressionNode expression)
+    => expression switch
+    {
+        ImplicationExpressionNode implication => (implication.Antecedent, implication.Consequent),
+        BinaryOperationNode { Operator: BinaryOperator.Or, Left: UnaryOperationNode { Operator: UnaryOperator.Not } negation } disjunction
+            => (negation.Operand, disjunction.Right),
+        _ => null
+    };
+
+// Refinements have no message clause, so Divide's native custom message is a
+// top-level body guard whose only statement throws (contracts.md).
+static (ExpressionNode Condition, bool RejectWhenTrue, string? Message)[] AdvancedDivideGuards(FunctionNode function)
+{
+    static string? Message(ThrowStatementNode thrown) => thrown.Exception switch
+    {
+        StringLiteralNode literal => literal.Value,
+        NewExpressionNode { Arguments: [StringLiteralNode literal] } => literal.Value,
+        _ => null
+    };
+    return function.Body.OfType<IfStatementNode>().Where(guard => guard.ElseIfClauses.Count == 0).SelectMany(guard =>
+        guard.ThenBody is [ThrowStatementNode then] && guard.ElseBody == null
+            ? new[] { (guard.Condition, true, Message(then)) }
+            : guard.ElseBody is [ThrowStatementNode otherwise] ? [(guard.Condition, false, Message(otherwise))] : []).ToArray();
 }
 
 static int[] AdvancedIntegers() => [int.MinValue, int.MinValue + 1, -1073741824, -100, -2, -1,
@@ -1178,11 +1216,14 @@ static void CheckAdvancedPredicates(FunctionNode function, bool arrays)
         }
     }
     var entrySafety = new List<BoolExpr>();
-    var actualPre = context.MkAnd(TranslateEntryConditions(function, translator, expression =>
+    BoolExpr Entry(ExpressionNode expression)
     {
         entrySafety.Add(Safe(expression));
         return Translate(expression);
-    }));
+    }
+    var guards = function.Name == "Divide" ? AdvancedDivideGuards(function) : [];
+    var guardEntries = guards.Select(guard => guard.RejectWhenTrue ? context.MkNot(Entry(guard.Condition)) : Entry(guard.Condition)).ToArray();
+    var actualPre = context.MkAnd(TranslateEntryConditions(function, translator, Entry).Concat(guardEntries).ToArray());
     Prove(context.MkAnd(domain, limit, context.MkNot(context.MkEq(actualPre, requiredPre))),
         "Advanced missing/wrong entry predicates or narrowed prompt domain");
     Prove(context.MkAnd(domain, limit, requiredPre, context.MkNot(context.MkAnd(entrySafety.ToArray()))),
@@ -1191,8 +1232,8 @@ static void CheckAdvancedPredicates(FunctionNode function, bool arrays)
     BoolExpr mathematicalOutput;
     if (arrays)
     {
-        var witnesses = function.Postconditions.Select(contract => contract.Condition)
-            .OfType<ImplicationExpressionNode>().ToArray();
+        var witnesses = function.Postconditions.Select(contract => AdvancedImplication(contract.Condition))
+            .OfType<(ExpressionNode Antecedent, ExpressionNode Consequent)>().ToArray();
         if (witnesses.Length != 1 || witnesses[0].Antecedent is not ReferenceNode { Name: "result" })
             throw new InvalidOperationException("Advanced required native result implication missing.");
         var quantifier = witnesses[0].Consequent;
@@ -1251,7 +1292,8 @@ static void CheckAdvancedPredicates(FunctionNode function, bool arrays)
         });
         if (function.Name == "SafeIncrement")
         {
-            var implications = function.Postconditions.Select(contract => contract.Condition).OfType<ImplicationExpressionNode>().ToArray();
+            var implications = function.Postconditions.Select(contract => contract.Condition)
+                .Where(condition => AdvancedImplication(condition) != null).ToArray();
             if (implications.Length == 0)
                 throw new InvalidOperationException("Advanced required native conditional postcondition missing.");
             Prove(context.MkAnd(limit, context.MkNot(context.MkEq(context.MkAnd(
@@ -1259,21 +1301,33 @@ static void CheckAdvancedPredicates(FunctionNode function, bool arrays)
         }
         if (function.Name == "Divide")
         {
-            var messages = function.Preconditions.Where(contract => contract.Message == "Divisor must not be zero").ToArray();
+            var messages = function.Preconditions.Where(contract => contract.Message == "Divisor must not be zero")
+                .Select(contract => Translate(contract.Condition)).Concat(guards.Zip(guardEntries)
+                    .Where(pair => pair.First.Message == "Divisor must not be zero").Select(pair => pair.Second)).ToArray();
             if (messages.Length != 1)
                 throw new InvalidOperationException("Advanced exact native custom error message missing.");
-            Prove(context.MkNot(context.MkEq(Translate(messages[0].Condition), requiredPre)),
+            Prove(context.MkNot(context.MkEq(messages[0], requiredPre)),
                 "Advanced message belongs to a foreign/vacuous predicate");
         }
-        if (function.Name == "ClampValue" && (function.Preconditions.Count(contract =>
-                !Translate(contract.Condition).Simplify().IsTrue) < 2 || function.Postconditions.Count < 3))
+        IEnumerable<ExpressionNode> Conjuncts(ExpressionNode expression)
+            => expression is BinaryOperationNode { Operator: BinaryOperator.And } conjunction
+                ? Conjuncts(conjunction.Left).Concat(Conjuncts(conjunction.Right)) : [expression];
+        // One native refinement may carry both prompt preconditions as && conjuncts.
+        var nontrivialEntry = 0;
+        if (function.Name == "ClampValue")
+            TranslateEntryConditions(function, translator, expression =>
+            {
+                nontrivialEntry += Conjuncts(expression).Count(predicate => !Translate(predicate).Simplify().IsTrue);
+                return context.MkTrue();
+            });
+        if (function.Name == "ClampValue" && (nontrivialEntry < 2 || function.Postconditions.Count < 3))
             throw new InvalidOperationException("Advanced multiple native entry/output predicates missing.");
         foreach (var contract in function.Postconditions)
             Prove(context.MkAnd(limit, requiredPre, context.MkNot(Safe(contract.Condition))), "Advanced undefined output predicate");
     }
     var actualPost = context.MkAnd(function.Postconditions.Select(contract =>
     {
-        if (arrays && contract.Condition is not ImplicationExpressionNode)
+        if (arrays && AdvancedImplication(contract.Condition) == null)
             Prove(context.MkAnd(domain, context.MkNot(Safe(contract.Condition))), "Advanced unsafe extra output predicate");
         return Translate(contract.Condition);
     }).ToArray());
@@ -5827,6 +5881,10 @@ static void VerifyEffects(string profile, string path)
     var witnesses = new List<(InvocationExpressionSyntax Call, string Operation)>();
     foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
     {
+        // Native parameter refinements emit a constant nameof(parameter) guard argument.
+        if (semantic.GetConstantValue(invocation) is { HasValue: true, Value: string }
+            && invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" })
+            continue;
         if (semantic.GetSymbolInfo(invocation).Symbol is not IMethodSymbol symbol)
             throw new InvalidOperationException("Unresolved effects call symbol.");
         var owner = symbol.ContainingType.ToDisplayString();
@@ -5868,6 +5926,8 @@ static void VerifyEffects(string profile, string path)
             semantic.GetSymbolInfo(creation).Symbol is not IMethodSymbol constructor
             || !(constructor.ContainingAssembly.Equals(semanticCompilation.Assembly, SymbolEqualityComparer.Default)
                 || constructor.ContainingType.ToDisplayString() is "System.Exception" or "System.Text.StringBuilder" or "System.Collections.Generic.List<byte>"
+                || constructor.ContainingType.ToDisplayString() == "System.ArgumentOutOfRangeException"
+                    && creation.Ancestors().OfType<ThrowStatementSyntax>().Any()
                 || constructor.ContainingType.ToDisplayString().StartsWith("Calor.Runtime.", StringComparison.Ordinal)))
         || root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>().Any())
         throw new InvalidOperationException("Unsupported effects object construction; finite supervision is not a sandbox.");

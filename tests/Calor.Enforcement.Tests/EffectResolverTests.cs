@@ -1020,6 +1020,38 @@ public class EffectResolverTests
         Assert.Contains("bcl-system", resolution.Source);
     }
 
+    // #1736: File.ReadAllText(path, Encoding.UTF8) and its siblings need the encoding singletons.
+    [Theory]
+    [InlineData("UTF8")]
+    [InlineData("ASCII")]
+    [InlineData("Unicode")]
+    [InlineData("BigEndianUnicode")]
+    [InlineData("UTF32")]
+    [InlineData("Latin1")]
+    [InlineData("Default")]
+    public void EncodingSingletonGetters_ArePure(string getter)
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(
+            "System.Text.Encoding", getter, kind: EffectMemberKind.Getter));
+
+        Assert.Equal(EffectResolutionStatus.PureExplicit, resolution.Status);
+        Assert.True(resolution.Effects.IsEmpty);
+        Assert.Contains("bcl-system", resolution.Source);
+    }
+
+    [Fact]
+    public void EncodingGetters_DoNotAuthorizeEncodingMethods()
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(
+            "System.Text.Encoding", "GetEncoding", kind: EffectMemberKind.Method));
+
+        Assert.Equal(EffectResolutionStatus.Unknown, resolution.Status);
+    }
+
     [Theory]
     [InlineData("System.Globalization.CultureInfo", "CurrentCulture", EffectMemberKind.Getter)]
     [InlineData("System.Globalization.CultureInfo", "CurrentUICulture", EffectMemberKind.Getter)]
