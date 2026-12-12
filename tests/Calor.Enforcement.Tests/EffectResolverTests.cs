@@ -316,6 +316,10 @@ public class EffectResolverTests
     [InlineData("\"abc\".IndexOf('b')", "int", 1)]
     [InlineData("\"\".IndexOf('b')", "int", -1)]
     [InlineData("\"abc\".Length", "int", 3)]
+    [InlineData("string.IsNullOrWhiteSpace(\" \\t\")", "bool", true)]
+    [InlineData("\" a \".Trim()", "string", "a")]
+    [InlineData("\"abc\".StartsWith('a')", "bool", true)]
+    [InlineData("\"abc\".EndsWith('b')", "bool", false)]
     public void StringContracts_SafeSelectedMembersHaveExactAuthorityAndExecute(
         string expression, string returnType, object expected)
     {
