@@ -502,5 +502,20 @@ public class AccessorAndStaticInitializationRowTests
             error.Code == DiagnosticCode.ConstructorEffectContractUnavailable
             && error.Message.Contains("'unknown'"));
     }
+    [Fact]
+    public void PartialStaticInitialization_PartInAnotherFilesPreservedCSharp_StaysOpen()
+    {
+        const string first = """
+            module First
+              class Bag partial
+                field int:started static = 0
+            """;
+        const string payload = "public partial class Bag { public static int Extra = 1; }";
+        var second = $"module Second\n  raw unit {System.Text.Encoding.UTF8.GetByteCount(payload)}\n{payload}\n";
+
+        Assert.Contains(BuildErrors(first, second), error =>
+            error.Code == DiagnosticCode.ConstructorEffectContractUnavailable
+            && error.Message.Contains("'unknown'"));
+    }
 }
 

@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 3,
-  "note": "#1511: closed and split partial static initialization in multi-file builds"
+  "totalDelta": 4,
+  "note": "#1511: closed, split and preserved-part partial static initialization in multi-file builds"
 }
