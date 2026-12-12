@@ -100,7 +100,7 @@ After freezing, this document may be superseded only for a **documented empirica
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
 **Annex version: A-1.15 (additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
-additive A-1.14.2, 2026-12-12 — voids the shakedown round of `w5-replication-033` for a Seatbelt profile defect (client read of `/private/etc/auto_master`), allowlists that file and moves the harness commit to *H*₂; changes no count, ceiling, model or reading;
+additive A-1.14.2, 2026-12-12 — voids the shakedown round of `w5-replication-033` for a Seatbelt profile defect (client read of `/private/etc/auto_master`), allowlists that file and moves the harness commit to *H*₂, the head commit of #2079; changes no count, ceiling, model or reading;
 additive A-1.14.1, 2026-12-12 — pins the A-1.14 harness at a commit *H*
 separate from the unchanged #1807 product commit, before any paid run; changes no count, ceiling,
 model or reading; authorises no spend;
@@ -463,9 +463,13 @@ against the ceiling"), not an agent isolation violation:
 - `arm-isolation.py` adds `/private/etc/auto_master` to its system-file read allowlist. No other
   rule changes. A test shows that file is readable under the profile, and that another
   `/private/etc` file still is not.
-- **New harness commit *H*₂**: the merge commit of the pull request that adds this entry. It is
-  appended to the spend record before the new zero-cost pass. *H* rules of A-1.14.1 apply to
-  *H*₂ unchanged, including the fixture check against `619404fbd`. The product commit stays
+- **New harness commit *H*₂**: the final head commit of pull request #2079, which adds this
+  entry and the fix. It stays reachable as `refs/pull/2079/head`, and it exists before any run
+  under this entry. Its SHA is appended to the spend record before the new zero-cost pass. The
+  *H* rules of A-1.14.1 apply to *H*₂ unchanged, including the fixture check against
+  `619404fbd`, except that *H*₂ is not itself a commit of `main`. After the merge, the operator
+  records that `git diff <H₂> <merge commit> -- bench/phase0-agent-native` is empty. A non-empty
+  diff is reported, and the epoch's harness is *H*₂ either way. The product commit stays
   `619404fbd`.
 - At *H*₂: a new zero-cost pass, a new 9-run pilot that counts against the ceiling, then the
   registered epoch under a new epoch id. All are run with `--spend-ceiling` set to the ceiling
