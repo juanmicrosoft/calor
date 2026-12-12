@@ -1,0 +1,27 @@
+{
+ "schema": "oracle-mapping/1",
+ "source": "bench/phase0-agent-native/pairs/N1-003-csv-row/tests/CsvRowHeldOutTests.cs",
+ "class": "CsvRowHeldOutTests",
+ "tests": {
+  "CsvRowHeldOutTests.NeedsQuoting_PlainField_False": "NeedsQuoting_PlainField_False",
+  "CsvRowHeldOutTests.NeedsQuoting_SpecialCharacters_True": "NeedsQuoting_SpecialCharacters_True",
+  "CsvRowHeldOutTests.EscapeField_PlainField_Unchanged": "EscapeField_PlainField_Unchanged",
+  "CsvRowHeldOutTests.EscapeField_EmptyField_StaysEmpty": "EscapeField_EmptyField_StaysEmpty",
+  "CsvRowHeldOutTests.EscapeField_Comma_GetsQuoted": "EscapeField_Comma_GetsQuoted",
+  "CsvRowHeldOutTests.EscapeField_InternalQuotesAreDoubled": "EscapeField_InternalQuotesAreDoubled",
+  "CsvRowHeldOutTests.EscapeField_FieldThatIsOnlyAQuote": "EscapeField_FieldThatIsOnlyAQuote",
+  "CsvRowHeldOutTests.EscapeField_Newline_GetsQuoted": "EscapeField_Newline_GetsQuoted",
+  "CsvRowHeldOutTests.JoinRow_EmptyList_EmptyString": "JoinRow_EmptyList_EmptyString",
+  "CsvRowHeldOutTests.JoinRow_SingleField_NoSeparator": "JoinRow_SingleField_NoSeparator",
+  "CsvRowHeldOutTests.JoinRow_EscapesOnlyWhatNeedsIt": "JoinRow_EscapesOnlyWhatNeedsIt",
+  "CsvRowHeldOutTests.JoinRow_AllEmptyFields_JustCommas": "JoinRow_AllEmptyFields_JustCommas",
+  "CsvRowHeldOutTests.SplitRow_SimpleFields": "SplitRow_SimpleFields",
+  "CsvRowHeldOutTests.SplitRow_EmptyLine_OneEmptyField": "SplitRow_EmptyLine_OneEmptyField",
+  "CsvRowHeldOutTests.SplitRow_TrailingComma_EmptyLastField": "SplitRow_TrailingComma_EmptyLastField",
+  "CsvRowHeldOutTests.SplitRow_ConsecutiveCommas_EmptyMiddleFields": "SplitRow_ConsecutiveCommas_EmptyMiddleFields",
+  "CsvRowHeldOutTests.SplitRow_QuotedFieldWithComma": "SplitRow_QuotedFieldWithComma",
+  "CsvRowHeldOutTests.SplitRow_EscapedQuotesBecomeLiterals": "SplitRow_EscapedQuotesBecomeLiterals",
+  "CsvRowHeldOutTests.SplitRow_LeadingEmptyField": "SplitRow_LeadingEmptyField",
+  "CsvRowHeldOutTests.RoundTrip_HostileFields": "RoundTrip_HostileFields"
+ }
+}

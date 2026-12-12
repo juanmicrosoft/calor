@@ -1,0 +1,423 @@
+{
+ "schema": "oracle-vectors/1",
+ "task": "OR-001-csv-row",
+ "cases": [
+  {
+   "id": "NeedsQuoting_PlainField_False",
+   "steps": [
+    {
+     "op": "NeedsQuoting",
+     "args": [
+      {
+       "s": "plain text"
+      }
+     ],
+     "expect": {
+      "b": false
+     }
+    },
+    {
+     "op": "NeedsQuoting",
+     "args": [
+      {
+       "s": ""
+      }
+     ],
+     "expect": {
+      "b": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "NeedsQuoting_SpecialCharacters_True",
+   "steps": [
+    {
+     "op": "NeedsQuoting",
+     "args": [
+      {
+       "s": "a,b"
+      }
+     ],
+     "expect": {
+      "b": true
+     }
+    },
+    {
+     "op": "NeedsQuoting",
+     "args": [
+      {
+       "s": "say \"hi\""
+      }
+     ],
+     "expect": {
+      "b": true
+     }
+    },
+    {
+     "op": "NeedsQuoting",
+     "args": [
+      {
+       "s": "line\nbreak"
+      }
+     ],
+     "expect": {
+      "b": true
+     }
+    },
+    {
+     "op": "NeedsQuoting",
+     "args": [
+      {
+       "s": "cr\rhere"
+      }
+     ],
+     "expect": {
+      "b": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "EscapeField_PlainField_Unchanged",
+   "steps": [
+    {
+     "op": "EscapeField",
+     "args": [
+      {
+       "s": "hello"
+      }
+     ],
+     "expect": {
+      "s": "hello"
+     }
+    }
+   ]
+  },
+  {
+   "id": "EscapeField_EmptyField_StaysEmpty",
+   "steps": [
+    {
+     "op": "EscapeField",
+     "args": [
+      {
+       "s": ""
+      }
+     ],
+     "expect": {
+      "s": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": "EscapeField_Comma_GetsQuoted",
+   "steps": [
+    {
+     "op": "EscapeField",
+     "args": [
+      {
+       "s": "a,b"
+      }
+     ],
+     "expect": {
+      "s": "\"a,b\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "EscapeField_InternalQuotesAreDoubled",
+   "steps": [
+    {
+     "op": "EscapeField",
+     "args": [
+      {
+       "s": "say \"hi\""
+      }
+     ],
+     "expect": {
+      "s": "\"say \"\"hi\"\"\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "EscapeField_FieldThatIsOnlyAQuote",
+   "steps": [
+    {
+     "op": "EscapeField",
+     "args": [
+      {
+       "s": "\""
+      }
+     ],
+     "expect": {
+      "s": "\"\"\"\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "EscapeField_Newline_GetsQuoted",
+   "steps": [
+    {
+     "op": "EscapeField",
+     "args": [
+      {
+       "s": "a\nb"
+      }
+     ],
+     "expect": {
+      "s": "\"a\nb\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "JoinRow_EmptyList_EmptyString",
+   "steps": [
+    {
+     "op": "JoinRow",
+     "args": [
+      {
+       "l": []
+      }
+     ],
+     "expect": {
+      "s": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": "JoinRow_SingleField_NoSeparator",
+   "steps": [
+    {
+     "op": "JoinRow",
+     "args": [
+      {
+       "l": [
+        "a"
+       ]
+      }
+     ],
+     "expect": {
+      "s": "a"
+     }
+    }
+   ]
+  },
+  {
+   "id": "JoinRow_EscapesOnlyWhatNeedsIt",
+   "steps": [
+    {
+     "op": "JoinRow",
+     "args": [
+      {
+       "l": [
+        "a,b",
+        "c"
+       ]
+      }
+     ],
+     "expect": {
+      "s": "\"a,b\",c"
+     }
+    }
+   ]
+  },
+  {
+   "id": "JoinRow_AllEmptyFields_JustCommas",
+   "steps": [
+    {
+     "op": "JoinRow",
+     "args": [
+      {
+       "l": [
+        "",
+        "",
+        ""
+       ]
+      }
+     ],
+     "expect": {
+      "s": ",,"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_SimpleFields",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": "a,b,c"
+      }
+     ],
+     "expect": {
+      "l": [
+       "a",
+       "b",
+       "c"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_EmptyLine_OneEmptyField",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": ""
+      }
+     ],
+     "expect": {
+      "l": [
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_TrailingComma_EmptyLastField",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": "a,"
+      }
+     ],
+     "expect": {
+      "l": [
+       "a",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_ConsecutiveCommas_EmptyMiddleFields",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": ",,"
+      }
+     ],
+     "expect": {
+      "l": [
+       "",
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_QuotedFieldWithComma",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": "\"a,b\",c"
+      }
+     ],
+     "expect": {
+      "l": [
+       "a,b",
+       "c"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_EscapedQuotesBecomeLiterals",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": "\"say \"\"hi\"\"\""
+      }
+     ],
+     "expect": {
+      "l": [
+       "say \"hi\""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "SplitRow_LeadingEmptyField",
+   "steps": [
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "s": ",x"
+      }
+     ],
+     "expect": {
+      "l": [
+       "",
+       "x"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "RoundTrip_HostileFields",
+   "steps": [
+    {
+     "op": "JoinRow",
+     "args": [
+      {
+       "l": [
+        "plain",
+        "a,b",
+        "say \"hi\"",
+        "",
+        "line\nbreak",
+        "\""
+       ]
+      }
+     ],
+     "capture": "joined"
+    },
+    {
+     "op": "SplitRow",
+     "args": [
+      {
+       "var": "joined"
+      }
+     ],
+     "expect": {
+      "l": [
+       "plain",
+       "a,b",
+       "say \"hi\"",
+       "",
+       "line\nbreak",
+       "\""
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

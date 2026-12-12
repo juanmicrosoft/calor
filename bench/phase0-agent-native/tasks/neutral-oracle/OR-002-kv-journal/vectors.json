@@ -1,0 +1,923 @@
+{
+ "schema": "oracle-vectors/1",
+ "task": "OR-002-kv-journal",
+ "cases": [
+  {
+   "id": "Set_AppendsKeyValueLine",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "v"
+      }
+     ],
+     "expect": {
+      "void": true
+     },
+     "files": [
+      {
+       "path": "journal.log",
+       "content": "k=v\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Get_MissingFile_ReturnsEmpty",
+   "steps": [
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      }
+     ],
+     "expect": {
+      "s": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": "Get_MissingKey_ReturnsEmpty",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "other"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      }
+     ],
+     "expect": {
+      "s": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": "Get_SingleEntry",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "hello"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      }
+     ],
+     "expect": {
+      "s": "hello"
+     }
+    }
+   ]
+  },
+  {
+   "id": "Get_LastWriteWins",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "3"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      }
+     ],
+     "expect": {
+      "s": "3"
+     }
+    }
+   ]
+  },
+  {
+   "id": "Get_ValueContainingEquals_SplitsAtFirstSeparator",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "a=b"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      }
+     ],
+     "expect": {
+      "s": "a=b"
+     }
+    }
+   ]
+  },
+  {
+   "id": "Get_KeyThatPrefixesAnotherKey_NoCollision",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "ab"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "abc"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "ab"
+      }
+     ],
+     "expect": {
+      "s": "1"
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "abc"
+      }
+     ],
+     "expect": {
+      "s": "2"
+     }
+    }
+   ]
+  },
+  {
+   "id": "Get_EmptyValue",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "filled"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": ""
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      }
+     ],
+     "expect": {
+      "s": ""
+     }
+    }
+   ]
+  },
+  {
+   "id": "CountKeys_MissingFile_Zero",
+   "steps": [
+    {
+     "op": "CountKeys",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "i": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "CountKeys_DuplicateKeysCountOnce",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "b"
+      },
+      {
+       "s": "3"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "CountKeys",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "i": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "CountKeys_AllDistinct",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "b"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "c"
+      },
+      {
+       "s": "3"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "CountKeys",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "i": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "Compact_MissingFile_DoesNotCreateIt",
+   "steps": [
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     },
+     "files": [
+      {
+       "path": "journal.log",
+       "exists": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Compact_KeepsLastValue_InFirstAppearanceOrder",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "b"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "3"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     },
+     "files": [
+      {
+       "path": "journal.log",
+       "content": "a=3\nb=2\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Compact_IsIdempotent",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "x"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "y"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "x"
+      },
+      {
+       "s": "9"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     },
+     "files": [
+      {
+       "path": "journal.log",
+       "snapshot": "once"
+      }
+     ]
+    },
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     },
+     "files": [
+      {
+       "path": "journal.log",
+       "equalsSnapshot": "once"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Compact_ThenGetAndCountStillWork",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "b"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "3"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      }
+     ],
+     "expect": {
+      "s": "3"
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "b"
+      }
+     ],
+     "expect": {
+      "s": "2"
+     }
+    },
+    {
+     "op": "CountKeys",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "i": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "Compact_PreservesValueContainingEquals",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "k"
+      },
+      {
+       "s": "a=b"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "j"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     },
+     "files": [
+      {
+       "path": "journal.log",
+       "content": "k=a=b\nj=1\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Compact_ThenSet_AppendsAgain",
+   "steps": [
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "1"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Compact",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Set",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      },
+      {
+       "s": "2"
+      }
+     ],
+     "expect": {
+      "void": true
+     }
+    },
+    {
+     "op": "Get",
+     "args": [
+      {
+       "s": "journal.log"
+      },
+      {
+       "s": "a"
+      }
+     ],
+     "expect": {
+      "s": "2"
+     }
+    },
+    {
+     "op": "CountKeys",
+     "args": [
+      {
+       "s": "journal.log"
+      }
+     ],
+     "expect": {
+      "i": 1
+     }
+    }
+   ]
+  }
+ ]
+}
