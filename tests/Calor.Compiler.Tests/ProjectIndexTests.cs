@@ -468,7 +468,7 @@ public sealed class ProjectIndexTests : IDisposable
             uncapped.EffectiveSccFixpointIterationCap(1));
         Assert.Equal(
             EffectEnforcementPass.DefaultInstantiatedChargeIterationCap,
-            uncapped.InstantiatedChargeIterationCap);
+            uncapped.EffectiveInstantiatedChargeIterationCap);
     }
 
     /// <summary>
