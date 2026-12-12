@@ -1,9 +1,9 @@
 {
-  "calorCommit": "900cd5c089a780c93aa1948ca8448b863d1edefc",
+  "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
   "calorTreeDirty": true,
-  "calorVersion": "0.31.0",
+  "calorVersion": "0.32.0",
   "client": "none (requests piped through the wrapper)",
-  "date": "2026-12-09",
+  "date": "2026-12-12",
   "initCommand": "calor init --ai github --project src/Src.csproj",
   "issue": 1820,
   "journal": "dry-pass.journal.jsonl",
@@ -27,6 +27,7 @@
     "resourcesRead": [
       "calor://primer"
     ],
+    "shellDrivenMcpStarts": 0,
     "toolsList": false,
     "userActionPrimerRead": null,
     "wrapperStarts": 1

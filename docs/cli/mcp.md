@@ -238,15 +238,15 @@ Can each client that `calor init` configures list MCP resources and read
 `calor://primer` when asked to? Each row is one short session per client, run
 with the script in `bench/phase0-agent-native/client-resource-check/` (#1820).
 The Copilot client checked is GitHub Copilot in VS Code agent mode, which reads
-the `.vscode/mcp.json` that `calor init --ai github` writes. "Pending" means no
-session has run yet.
+the `.vscode/mcp.json` that `calor init --ai github` writes. "Pending" means the
+client has no outcome yet; the Limits column says why.
 
 | Client | Version | Date | Calor commit | Outcome | Limits |
 |---|---|---|---|---|---|
-| Codex CLI | | | | pending | |
-| Gemini CLI | | | | pending | |
-| GitHub Copilot in VS Code agent mode | | | | pending | |
-| Claude Code | | | | pending | |
+| Codex CLI | 0.172.0 | 2026-12-12 | `e699f73973a5` | pending | Attempt 1: server not loaded. Codex ignores the `.codex/config.toml` that `calor init` writes until the project is trusted (`codex exec --trust`, or the trust prompt of an interactive session). The model then started `calor mcp` itself from a shell script; the check does not count that as the client. Attempt 2 needs the operator to grant trust. |
+| Gemini CLI | | | | pending | Not installed on the checking host. |
+| GitHub Copilot in VS Code agent mode | | | | pending | VS Code not installed on the checking host; needs an operator in the editor. |
+| Claude Code | | | | pending | Needs an operator to sign in inside the disposable `HOME`. |
 | GitHub Copilot CLI (optional) | | | | pending | |
 
 Outcomes: **reads** (the client read `calor://primer` after the prompt alone),

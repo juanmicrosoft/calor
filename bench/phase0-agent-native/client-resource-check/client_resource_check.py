@@ -132,8 +132,24 @@ def _requests(entries):
             yield message
 
 
-def classify(entries):
+SHELL_PARENTS = ("sh", "bash", "zsh", "dash", "ksh", "fish", "pwsh", "powershell")
+
+
+def _shell_driven(start):
+    """True when a shell or Python started the wrapper: the model emulating a client."""
+    name = ((start.get("parent") or {}).get("command") or "").lower()
+    name = name.lstrip("-")
+    return name in SHELL_PARENTS or name.startswith("python")
+
+
+def classify(entries, shell_driven_pids=(), detect_shell=True):
     """Return the outcome and observations the #1820 table fixes for one journal.
+
+    A `calor mcp` start whose parent is a shell or Python, or whose pid is listed in
+    `shell_driven_pids` (journals written before the wrapper recorded its parent), is
+    the model driving the server through a tool call, not the client loading its
+    registration. Its requests and log lines do not count toward the outcome. The dry
+    pass starts the wrapper from this script and passes `detect_shell=False`.
 
     "void" means no `calor mcp` start line: the client did not reach the wrapper,
     so the attempt is repeated after fixing the launch rather than classified.
@@ -146,7 +162,14 @@ def classify(entries):
     user_reads = [m.get("params", {}).get("uri") for m in _requests(after)
                   if m.get("method") == "resources/read" and isinstance(m.get("params"), dict)]
     starts = [e for e in entries if e.get("kind") == "start"]
-    mcp_starts = [e for e in starts if (e.get("argv") or [])[:1] == ["mcp"]]
+    shell_pids = set(shell_driven_pids) | {
+        e.get("pid") for e in starts
+        if detect_shell and (e.get("argv") or [])[:1] == ["mcp"] and _shell_driven(e)}
+    shell_starts = [e for e in starts if e.get("pid") in shell_pids
+                    and (e.get("argv") or [])[:1] == ["mcp"]]
+    entries = [e for e in entries if e.get("pid") not in shell_pids]
+    mcp_starts = [e for e in starts if (e.get("argv") or [])[:1] == ["mcp"]
+                  and e.get("pid") not in shell_pids]
     requests = list(_requests(entries))
     logs = [e.get("line", "") for e in entries if e.get("kind") == "log"]
     methods = []
@@ -167,6 +190,7 @@ def classify(entries):
     observations = {
         "wrapperStarts": len(starts),
         "mcpStarts": len(mcp_starts),
+        "shellDrivenMcpStarts": len(shell_starts),
         "initialize": initialized,
         "clientName": client_info.get("name"),
         "clientVersion": client_info.get("version"),
@@ -366,7 +390,7 @@ def prepare(args):
             "schema": 1, "issue": 1820, "client": args.client, "clientLabel": spec["label"],
             "model": args.model, "operatingSystem": platform.platform(),
             "calorCommit": session["calorCommit"], "calorVersion": session["calorVersion"],
-            "initCommand": "calor init --ai %s --project src/Src.csproj" % spec["ai"],
+            "initCommand": "calor init --ai %s --project src/Src.csproj --primer pointer" % spec["ai"],
             "registration": spec["registration"], "prompt": PROMPT,
             "attempts": [], "outcome": "pending",
         }
@@ -419,7 +443,8 @@ def record(args):
     attempt = next(a for a in data["attempts"] if a["number"] == session["attempt"])
     if attempt["classification"] != "pending":
         raise SystemExit("attempt %d is already recorded" % attempt["number"])
-    outcome, observations = classify(read_journal(session["journal"]))
+    outcome, observations = classify(read_journal(session["journal"]),
+                                     args.shell_driven_pid or ())
     if outcome == "void" and args.no_start_reason:
         outcome = "server not loaded"
         attempt["noStartReason"] = args.no_start_reason
@@ -537,7 +562,7 @@ def dry_pass(args):
     if (len(primer) != 1 or not any(c.get("uri") == PRIMER and c.get("text")
                                     for c in primer[0].get("result", {}).get("contents", []))):
         raise SystemExit("the server did not return calor://primer")
-    outcome, observations = classify(read_journal(session["journal"]))
+    outcome, observations = classify(read_journal(session["journal"]), detect_shell=False)
     if not observations["calorHelpCompleted"]:
         raise SystemExit("the server did not complete calor_help")
     out = Path(args.evidence_dir)
@@ -598,6 +623,8 @@ def main(argv=None):
                    help="classify a journal without a start line as 'server not loaded'")
     p.add_argument("--final", action="store_true",
                    help="no further attempt (e.g. quota error); classify from this attempt")
+    p.add_argument("--shell-driven-pid", type=int, action="append",
+                   help="wrapper pid of a `calor mcp` the model started through a shell")
     p.add_argument("--notes")
     p.set_defaults(func=record)
 

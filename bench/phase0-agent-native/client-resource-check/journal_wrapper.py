@@ -2,7 +2,7 @@
 
 `client_resource_check.py prepare` copies this file to `<session>/bin/calor`
 next to `calor-wrapper.json`. Every invocation appends a `start` line to the
-journal. For `calor mcp ...` it adds `--verbose`, copies the client's stdin
+journal, with the parent process. For `calor mcp ...` it adds `--verbose`, copies the client's stdin
 (JSON-RPC requests, one per line) and the server's stderr (`[MCP]` log) to the
 journal, and passes stdout through untouched. The real compiler runs with the
 session's disposable HOME, so a session never touches the operator's ~/.calor.
@@ -32,6 +32,17 @@ def _journal(path, lock, kind, **fields):
             os.close(fd)
 
 
+def _parent():
+    """The process that started this wrapper, so a shell-driven `calor mcp` is told apart."""
+    ppid = os.getppid()
+    try:
+        command = subprocess.run(["ps", "-o", "comm=", "-p", str(ppid)], capture_output=True,
+                                 text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        command = ""
+    return {"pid": ppid, "command": os.path.basename(command)}
+
+
 def _text(raw):
     return raw.decode("utf-8", errors="replace").rstrip("\r\n")
 
@@ -44,7 +55,8 @@ def main():
     effective = list(argv)
     if is_mcp and "--verbose" not in effective and "-v" not in effective:
         effective.append("--verbose")
-    _journal(journal, lock, "start", argv=argv, effectiveArgv=effective, cwd=os.getcwd())
+    _journal(journal, lock, "start", argv=argv, effectiveArgv=effective, cwd=os.getcwd(),
+             parent=_parent())
     env = dict(os.environ, HOME=config["home"], USERPROFILE=config["home"],
                DOTNET_CLI_HOME=config["home"], CALOR_TELEMETRY_OPTOUT="1",
                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_SKIP_FIRST_TIME_EXPERIENCE="1")

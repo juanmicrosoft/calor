@@ -49,6 +49,20 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual("cannot read", outcome)
         self.assertTrue(observed["userActionPrimerRead"])
 
+    def test_shell_driven_server_is_not_the_client_loading_it(self):
+        entries = crc.read_journal(CHECK_DIR / "samples" / "reads.journal.jsonl")
+        by_parent = [dict(e, parent={"pid": 1, "command": "-zsh"}) if e.get("kind") == "start"
+                     else e for e in entries]
+        outcome, observed = crc.classify(by_parent)
+        self.assertEqual("void", outcome)
+        self.assertEqual((0, 1), (observed["mcpStarts"], observed["shellDrivenMcpStarts"]))
+        self.assertFalse(observed["primerRead"])
+        self.assertEqual("void", crc.classify(entries, shell_driven_pids=[4242])[0])
+        self.assertEqual("reads", crc.classify(by_parent, detect_shell=False)[0])
+        by_client = [dict(e, parent={"pid": 1, "command": "codex"}) if e.get("kind") == "start"
+                     else e for e in entries]
+        self.assertEqual("reads", crc.classify(by_client)[0])
+
     def test_aggregate_needs_two_attempts_unless_one_reads(self):
         attempt = lambda c: {"classification": c}
         self.assertEqual("pending", crc.aggregate([attempt("cannot read")]))
