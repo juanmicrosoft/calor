@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Tests can be written in Calor (#1825).** `calor test`, `calor check` and the MCP tool
+  `calor_check` (action `loop`) now run `.calr` files in the top-level `tests/` folder as
+  xUnit tests, next to `tests/*.cs` files. A Calor test is a class that imports `Xunit`, puts
+  `[@Fact]` after each test function's name and declares `! unknown`, because xUnit
+  assertions have no effect row. It is compiled with the library in one compilation, so it
+  calls library functions by their Calor names (`MathUtil.Add`), not by generated container
+  names. The command restores xUnit before compiling, which may contact NuGet.
+- **Top-level `tests/*.calr` files are no longer library source** for `calor test`,
+  `calor check` and `calor run`. Before this release they were compiled into the library and
+  never run. `calor run` now leaves them out of the program. `.calr` files in subfolders of
+  `tests/` are unchanged. In a `Calor.Sdk` project, `dotnet build` still compiles every
+  `**/*.calr` file, including `tests/*.calr`, into the project, which does not reference
+  xUnit.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

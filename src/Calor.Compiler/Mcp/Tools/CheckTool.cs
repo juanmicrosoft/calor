@@ -42,7 +42,7 @@ public sealed class CheckTool : McpToolBase
                 },
                 "path": {
                     "type": "string",
-                    "description": "File or directory to snapshot, build, test (tests/*.cs xUnit) and verify (loop only). Executes arbitrary tests; does not edit sources."
+                    "description": "File or directory to snapshot, build, test (xUnit tests/*.cs, tests/*.calr) and verify (loop only). Executes arbitrary tests; does not edit sources."
                 },
                 "timeoutSeconds": {
                     "type": "integer", "minimum": 1, "maximum": 600, "default": 600,

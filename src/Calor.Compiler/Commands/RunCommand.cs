@@ -14,7 +14,7 @@ public static class RunCommand
     {
         var pathArgument = new Argument<string>("path")
         {
-            Description = "A .calr file, or a directory containing .calr files (bin/, obj/ and reference/ subdirectories are excluded)"
+            Description = "A .calr file, or a directory containing .calr files (bin/, obj/ and reference/ subdirectories and top-level tests/*.calr test files are excluded)"
         };
 
         var command = new Command("run", "Compile and execute a Calor program (no project file required)")
