@@ -6,12 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **Explicit interface properties, indexers and events convert member by member (#1647).**
-  Calor has no explicit interface implementation. The converter preserved an explicit
-  interface method as C#, but dropped the `IFace.` qualifier from a property, indexer or
-  event. The member then became public or collided with a same-named member, and the whole
-  file fell back to C#. Each such member is now kept as member-level C# interop, and the rest
-  of the file converts natively.
+- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
+  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
+  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
+  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
+  row does not allow) without anyone reading the member. Now the call resolves, but callers
+  are still charged the `unknown` effect until you replace the entry with real effects. The
+  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
+  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
+  it replaced the file with the template.
 
 ## [0.32.0] - 2026-12-11
 
