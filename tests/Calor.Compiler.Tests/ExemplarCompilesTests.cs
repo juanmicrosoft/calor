@@ -52,7 +52,8 @@ public class ExemplarCompilesTests
         Assert.DoesNotContain("converter only form", reference);
         Assert.DoesNotContain("converter_only_probe", reference);
         Assert.DoesNotContain("ConverterOnlyProbe", reference);
-        Assert.Equal(source["programs"]!.AsArray().Count - 1, Regex.Matches(reference, "^## Example ", RegexOptions.Multiline).Count);
+        Assert.Equal(source["programs"]!.AsArray().Count(p => p!["notRendered"] is null),
+            Regex.Matches(reference, "^## Example ", RegexOptions.Multiline).Count);
         var lookup = JsonNode.Parse(outputs["src/Calor.Compiler/Resources/calor-syntax-documentation.json"])!["constructs"]!.AsArray()
             .Single(c => c!["id"]!.GetValue<string>() == "converter_only_form")!;
         Assert.Equal("Converter-only probe description. Probe details.", lookup["description"]!.GetValue<string>());

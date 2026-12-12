@@ -34,7 +34,7 @@ condition ? yes : no. && and || short circuit; write implication as !p || q. New
 Use C# type names, T[] arrays, T? nullability and literals such as 42, true, "hi", 18.00m and 1.5f.
 Escapes include \", \n and \r. Strings interpolate "Hello ${name}"; "\${0}" keeps placeholder text.
 Use nullability and exceptions, not Option/Result forms.
-Tests are xUnit C# files in `tests/`; `calor check <dir>` runs them.
+Tests are xUnit `.calr` or C# files in `tests/`; `calor check <dir>` runs them.
 
 ## Calls
 

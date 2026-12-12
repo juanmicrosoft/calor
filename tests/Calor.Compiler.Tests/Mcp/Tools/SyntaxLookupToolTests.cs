@@ -18,6 +18,10 @@ public class SyntaxLookupToolTests
         return JsonDocument.Parse(result.Content[0].Text!).RootElement.Clone();
     }
 
+    /// <summary>Test sources that call a library module in another file. #1825's
+    /// ValidationLoopTests compiles and runs each beside that module.</summary>
+    private static readonly HashSet<string> CompiledWithCompanionModule = new(StringComparer.Ordinal) { "complete_unit_test" };
+
     [Fact]
     public async Task EveryTopic_ReturnsAtMostTwoByteIdenticalCanonicalPrograms_ThatActuallyCompile()
     {
@@ -47,7 +51,7 @@ public class SyntaxLookupToolTests
                 Assert.Equal(programs[id], source);
                 Assert.StartsWith("module ", source);
                 Assert.NotEqual(result.GetProperty("calorSyntax").GetString(), source);
-                if (compiledPrograms.Add(id))
+                if (compiledPrograms.Add(id) && !CompiledWithCompanionModule.Contains(id))
                 {
                     var compilation = Program.Compile(source, $"{id}.calr");
                     Assert.False(compilation.HasErrors, $"{topic}/{id}: {string.Join(Environment.NewLine, compilation.Diagnostics)}");
@@ -981,6 +985,8 @@ public class SyntaxLookupToolTests
             var result = await LookupAsync(construct.GetProperty("csharpConstruct").GetString()!);
             Assert.Equal(details.Length == 0 ? description : description + " " + details,
                 result.GetProperty("description").GetString());
+            if (construct.TryGetProperty("notRendered", out var notRendered) && notRendered.GetBoolean())
+                continue;
             Assert.Contains(description, reference);
             if (details.Length == 0)
                 continue;

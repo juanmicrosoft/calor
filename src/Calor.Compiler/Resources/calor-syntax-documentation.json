@@ -2201,6 +2201,31 @@
           "calor": "module Documentation\n  // TODO: add another algorithm.\n  // Complexity: O(1).\n  /// deprecated 1.0.0 ReadCurrent\n  func Read () → int\n    !\n    return 7\n  /// since 1.0.0\n  /// breaking 2.0.0 \"Returns the current value instead of the cached value.\"\n  func ReadCurrent private () → int\n    return 8"
         }
       ]
+    },
+    {
+      "id": "unit_tests",
+      "csharpConstruct": "unit test",
+      "keywords": [
+        "test",
+        "tests",
+        "unit test",
+        "xunit",
+        "fact",
+        "assert"
+      ],
+      "calorSyntax": "func Name [@Fact] public () → void",
+      "description": "A top-level tests/*.calr file is an xUnit test for calor test and calor check, compiled with the library. Import Xunit, put [@Fact] after the test function's name and declare ! unknown: assertions have no effect row. Call library functions by their Calor names (MathUtil.Add).",
+      "programs": [
+        "complete_unit_test"
+      ],
+      "csharpEquivalent": "[Fact]\npublic void Sum() => Assert.Equal(5, MathUtil.MathUtilModule.Add(2, 3));",
+      "notRendered": true,
+      "examples": [
+        {
+          "csharp": "[Fact]\npublic void Sum() => Assert.Equal(5, MathUtil.MathUtilModule.Add(2, 3));",
+          "calor": "module MathTests\n  using Xunit\n  class MathTests\n    func Sum [@Fact] public () → void\n      ! unknown\n      Assert.Equal(5, MathUtil.Add(2, 3))"
+        }
+      ]
     }
   ],
   "tags": {
