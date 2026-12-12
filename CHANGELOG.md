@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Edition marker (#1084).** A module can state its edition with an optional
+  `edition <year>` line in the module body (`docs/semantics/editions.md`). An *edition* is
+  a named set of accepted spellings and default-on errors. No edition is declared yet, so
+  any marker is rejected with `Calor0706`; leave it out, and the module is read as the first
+  edition. Malformed, duplicate and opt-in errors are `Calor0707` to `Calor0709`. `edition`
+  is not a reserved word: existing identifiers named `edition` still compile. No program that
+  compiled before stops compiling. The `Calor0701` hint for an older `semver` major now
+  points to section 8 of `docs/semantics/versioning.md`.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

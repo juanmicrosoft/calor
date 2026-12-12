@@ -2489,6 +2489,8 @@ public sealed class Binder
                 System.Text.Json.JsonSerializer.Serialize(writer, initializers.Select(initializer => initializer.PropertyName)); break;
             case IReadOnlyList<CalorAttributeArgument> arguments:
                 System.Text.Json.JsonSerializer.Serialize(writer, arguments.Select(argument => new { argument.Name, Value = argument.GetCalorFormattedValue() })); break;
+            case ModuleEditionDeclaration edition:
+                System.Text.Json.JsonSerializer.Serialize(writer, new { edition.Edition, edition.OptIns, edition.PrecedesSemanticsVersion }); break;
             case InlineRefinementInfo refinement:
                 System.Text.Json.JsonSerializer.Serialize(writer, refinement.BaseTypeName); break;
             case TextSpan span:
