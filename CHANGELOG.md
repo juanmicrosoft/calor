@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The converter no longer writes an `else` whose body is only an `if` (#1743).** The parser
+  has rejected that form since 0.30 (`Calor0100`: write `else if`). C# such as
+  `else { if (a) { ... } }`, including a nested condition with a pattern variable
+  (`o is string s`), used to convert to the rejected form, so the converted file did not
+  compile. It now converts to an `else if` clause. The parser error is unchanged and its
+  suggested fix is still not applied by `calor fix --apply`.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
