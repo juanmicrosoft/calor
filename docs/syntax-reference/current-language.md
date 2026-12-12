@@ -12,12 +12,10 @@ permalink: /syntax-reference/current-language/
 
 Write .calr files. Bodies use two-space indentation and structural blocks end at dedent.
 Effects (!) and postconditions (=>) occur before the first body statement. result is the body result.
-Plain strings interpolate ${expression}; \${0} preserves literal placeholder text.
 Use declaration /// documentation. Tooling owns source identities; do not write declaration IDs.
-Do not handwrite raw C# passthrough; converters own byte-counted raw payloads.
-The optional namespace follows the module label: module FileLabel Contoso.Tools.
-Omitting the namespace means the global namespace; the module label is not a namespace.
-Each construct section below is a summary; calor_help action=syntax and editor hover give its complete rules and C# equivalents.
+module FileLabel Contoso.Tools: an optional namespace follows the label, which is not itself a namespace.
+Construct sections summarize; calor_help action=syntax and hover add every rule and C# equivalent.
+Preserved C# (a `raw` frame) is converter-owned: never edit the frame. To change it, edit its C# as text (the original `.cs`, the receipt's `Original.Text`, or a whole-file frame's payload), pass that text as `source` to `calor_convert` with `outputPath` set to the `.calr` file, then run `calor_compile`.
 
 ## Calor Language Overview
 

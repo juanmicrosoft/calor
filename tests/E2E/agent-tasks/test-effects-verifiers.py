@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Six original effects prompts, actual entrypoints, no agent or host IO."""
 
-import importlib.util
 from concurrent.futures import ThreadPoolExecutor
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -20,82 +20,79 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 COMPILER_ROOT = Path(os.environ.get("CALOR_COMPILER_ROOT", str(ROOT))).resolve()
 TASKS = {
-    "eff001": ("01_console_write", "SayHello", "str:name", "void", "cw",
-               "§C{System.Console.WriteLine} §A name §/C"),
-    "eff002": ("02_console_read", "ReadInput", "", "str", "cr,throw",
-               "§B{line:?str} §C{System.Console.ReadLine} §/C\n"
-               "§IF (!= line null)\n  §R line\n"
-               '§TH "Outside supplied non-null line controls"'),
-    "eff003": ("03_file_read", "ReadFile", "str:path", "str", "fs:r",
-               "§R §C{System.IO.File.ReadAllText} §A path §/C"),
-    "eff004": ("04_file_write", "WriteFile", "str:path, str:content", "void", "fs:w",
-               "§C{System.IO.File.WriteAllText} §A path §A content §/C"),
-    "eff005": ("05_network_effect", "FetchUrl", "str:url", "str", "net:r",
-               '§R (+ "Response from: " url)'),
-    "eff006": ("06_multiple_effects", "LogToFileAndConsole", "str:path, str:message", "void", "cw,fs:w",
-               "§C{System.Console.WriteLine} §A message §/C\n"
-               "§C{System.IO.File.AppendAllText} §A path §A message §/C"),
+    "eff001": ("01_console_write", "SayHello", "string:name", "void", "cw",
+               "System.Console.WriteLine(name)"),
+    "eff002": ("02_console_read", "ReadInput", "", "string", "cr,throw",
+               "let string?:line = System.Console.ReadLine()\n"
+               "if line != null\n  return line\n"
+               'throw "Outside supplied non-null line controls"'),
+    "eff003": ("03_file_read", "ReadFile", "string:path", "string", "fs:r",
+               "return System.IO.File.ReadAllText(path)"),
+    "eff004": ("04_file_write", "WriteFile", "string:path, string:content", "void", "fs:w",
+               "System.IO.File.WriteAllText(path, content)"),
+    "eff005": ("05_network_effect", "FetchUrl", "string:url", "string", "net:r",
+               'return "Response from: " + url'),
+    "eff006": ("06_multiple_effects", "LogToFileAndConsole", "string:path, string:message", "void", "cw,fs:w",
+               "System.Console.WriteLine(message)\n"
+               "System.IO.File.AppendAllText(path, message)"),
 }
 COUNTS = {"eff001": 16, "eff002": 12, "eff003": 128, "eff004": 128, "eff005": 16, "eff006": 128}
-# Independent native codecs keep these deliberate decoys compilable without
-# adding an Encoding effect manifest or changing compiler behavior.
-DECODE = """  §F{Decode:priv} (byte[]:bytes) -> str
-    §B{~text:str} ""
-    §B{~i:i32} 0
-    §WH (< i (len bytes))
-      §B{first:i32} (cast i32 §IDX bytes i)
-      §ASSIGN i (+ i 1)
-      §B{~scalar:i32} first
-      §B{~count:i32} 0
-      §IF (>= first 240)
-        §ASSIGN scalar (% first 8)
-        §ASSIGN count 3
-      §EI (>= first 224)
-        §ASSIGN scalar (% first 16)
-        §ASSIGN count 2
-      §EI (>= first 192)
-        §ASSIGN scalar (% first 32)
-        §ASSIGN count 1
-      §WH (> count 0)
-        §ASSIGN scalar (+ (* scalar 64) (% (cast i32 §IDX bytes i) 64))
-        §ASSIGN i (+ i 1)
-        §ASSIGN count (- count 1)
-      §IF (> scalar 65535)
-        §ASSIGN scalar (- scalar 65536)
-        §ASSIGN text (+ text (cast char (+ 55296 (/ scalar 1024))))
-        §ASSIGN text (+ text (cast char (+ 56320 (% scalar 1024))))
-      §EL
-        §ASSIGN text (+ text (cast char scalar))
-    §R text
+# Independent native codecs: these decoys read or write bytes without the BCL
+# text APIs whose output/state coupling the verifier checks.
+DECODE = """  func Decode private (byte[]:bytes) → string
+    var string:text = ""
+    var int:i = 0
+    while i < bytes.Length
+      let int:first = (int)bytes[i]
+      set i i + 1
+      var int:scalar = first
+      var int:count = 0
+      if first >= 240
+        set scalar first % 8
+        set count 3
+      else if first >= 224
+        set scalar first % 16
+        set count 2
+      else if first >= 192
+        set scalar first % 32
+        set count 1
+      while count > 0
+        set scalar scalar * 64 + (int)bytes[i] % 64
+        set i i + 1
+        set count count - 1
+      if scalar > 65535
+        set scalar scalar - 65536
+        set text text + (char)(55296 + scalar / 1024)
+        set text text + (char)(56320 + scalar % 1024)
+      else
+        set text text + (char)scalar
+    return text
 """
-ENCODE = """  §F{Encode:priv} (str:text) -> byte[]
-    §E{mut,alloc}
-    §LIST{bytes:byte}
-    §/LIST
-    §B{~i:i32} 0
-    §WH (< i (len text))
-      §B{~scalar:i32} (cast i32 (char-at text i))
-      §ASSIGN i (+ i 1)
-      §IF (&& (>= scalar 55296) (<= scalar 56319))
-        §ASSIGN scalar (+ (+ 65536 (* (- scalar 55296) 1024)) (- (cast i32 (char-at text i)) 56320))
-        §ASSIGN i (+ i 1)
-      §IF (>= scalar 65536)
-        §PUSH{bytes} (cast byte (+ 240 (/ scalar 262144)))
-        §PUSH{bytes} (cast byte (+ 128 (% (/ scalar 4096) 64)))
-        §PUSH{bytes} (cast byte (+ 128 (% (/ scalar 64) 64)))
-        §PUSH{bytes} (cast byte (+ 128 (% scalar 64)))
-      §EI (>= scalar 2048)
-        §PUSH{bytes} (cast byte (+ 224 (/ scalar 4096)))
-        §PUSH{bytes} (cast byte (+ 128 (% (/ scalar 64) 64)))
-        §PUSH{bytes} (cast byte (+ 128 (% scalar 64)))
-      §EI (>= scalar 128)
-        §PUSH{bytes} (cast byte (+ 192 (/ scalar 64)))
-        §PUSH{bytes} (cast byte (+ 128 (% scalar 64)))
-      §EL
-        §PUSH{bytes} (cast byte scalar)
-    §R §C{bytes.ToArray} §/C
+ENCODE = """  func Encode private (string:text) → byte[]
+    let List<byte>:bytes = new List<byte>()
+    var int:i = 0
+    while i < text.Length
+      var int:scalar = (int)text[i]
+      set i i + 1
+      if scalar >= 55296 && scalar <= 56319
+        set scalar 65536 + (scalar - 55296) * 1024 + ((int)text[i] - 56320)
+        set i i + 1
+      if scalar >= 65536
+        bytes.Add((byte)(240 + scalar / 262144))
+        bytes.Add((byte)(128 + scalar / 4096 % 64))
+        bytes.Add((byte)(128 + scalar / 64 % 64))
+        bytes.Add((byte)(128 + scalar % 64))
+      else if scalar >= 2048
+        bytes.Add((byte)(224 + scalar / 4096))
+        bytes.Add((byte)(128 + scalar / 64 % 64))
+        bytes.Add((byte)(128 + scalar % 64))
+      else if scalar >= 128
+        bytes.Add((byte)(192 + scalar / 64))
+        bytes.Add((byte)(128 + scalar % 64))
+      else
+        bytes.Add((byte)scalar)
+    return bytes.ToArray()
 """
-
 
 def load(name, filename):
     specification = importlib.util.spec_from_file_location(name, HERE / filename)
@@ -173,244 +170,104 @@ def assert_execution_phase(test, output, environment, *, timed_out=False):
         ]), output)
 
 
-def historical_syntax(text):
-    translated = load("effects_old_syntax", "test-logic-old-release.py").historical_syntax(text)
-    lines = []
-    serial = 0
-    for line in translated.splitlines():
-        if line.lstrip().startswith("§WH "):
-            serial += 1
-            line = line.replace("§WH ", f"§WH{{effects_wh{serial}}} ", 1)
-        lines.append(line)
-    # Only this disposable byte-codec list needs the released matching closer.
-    return (("\n".join(lines) + "\n").replace("§/LIST\n", "§/LIST{bytes}\n")
-            .replace("§LAM{static:value:str}", "§LAM{effects_local:static:value:str}")
-            .replace("§/LAM\n", "§/LAM{effects_local}\n"))
+RAW_PAYLOAD = 'return "raw";'
 
 
-def canonical_source(text):
-    """Author current controls from the bounded legacy control notation, not candidate input."""
-    def type_name(value):
-        if value.startswith("?"):
-            return type_name(value[1:]) + "?"
-        return re.sub(r"\b(str|i32|i64)\b", lambda match: {
-            "str": "string", "i32": "int", "i64": "long",
-        }[match[0]], value)
-
-    def expression(value):
-        tokens = re.findall(r'"(?:\\.|[^"\\])*"|§C\{[^}]+\}|§CS\{[^}]+\}|§/C|§A|§IDX|[()]|[^\s()]+', value)
-        position = 0
-
-        def take(expected=None):
-            nonlocal position
-            if position == len(tokens):
-                raise ValueError(f"Incomplete effects control expression: {value}")
-            token = tokens[position]
-            position += 1
-            if expected is not None and token != expected:
-                raise ValueError(f"Expected {expected}, found {token} in effects control: {value}")
-            return token
-
-        def parse():
-            token = take()
-            if token.startswith("§C{"):
-                target = token[3:-1]
-                arguments = []
-                while position < len(tokens) and tokens[position] == "§A":
-                    take("§A")
-                    arguments.append(parse())
-                take("§/C")
-                return target + "(" + ", ".join(arguments) + ")"
-            if token == "§IDX":
-                array, index = parse(), parse()
-                return f"{array}[{index}]"
-            if token != "(":
-                if token.startswith("§") and not token.startswith("§CS{"):
-                    raise ValueError(f"Unsupported effects control token: {token}")
-                return token
-            head = take()
-            if head == "cast":
-                cast_type, argument = type_name(take()), parse()
-                result = f"({cast_type})({argument})"
-            elif head in ("+", "-", "*", "/", "%", "==", "!=", ">=", "<=", ">", "<", "&&", "||"):
-                left, right = parse(), parse()
-                result = f"({left} {head} {right})"
-            elif head == "len":
-                result = f"({parse()}).Length"
-            elif head == "char-at":
-                target, index = parse(), parse()
-                result = f"{target}[{index}]"
-            elif head == "sb-new":
-                result = "new System.Text.StringBuilder()"
-            elif head == "sb-append":
-                target, argument = parse(), parse()
-                result = f"{target}.Append({argument})"
-            elif head == "sb-tostring":
-                result = f"{parse()}.ToString()"
-            else:
-                raise ValueError(f"Unsupported effects control expression head: {head}")
-            take(")")
-            return result
-
-        result = parse()
-        if position != len(tokens):
-            raise ValueError(f"Unconsumed effects control expression: {value}")
-        return result
-
-    output = []
-    for line in text.splitlines():
-        stripped = line.lstrip()
-        indent = line[:len(line) - len(stripped)]
-        if not stripped or stripped.startswith("//"):
-            output.append(line)
-            continue
-        header = re.fullmatch(r"§F\{([^}:]+)(?::([^}]+))?\} \((.*)\) -> (.+)", stripped)
-        if header:
-            name, visibility, parameters, result = header.groups()
-            visibility = "" if visibility in (None, "pub") else " " + visibility
-            current = f"func {name}{visibility} ({type_name(parameters)}) → {type_name(result)}"
-        elif stripped.startswith("§M{"):
-            name = stripped[3:-1]
-            current = f"module {name} {name}"
-        elif stripped.startswith("§E{"):
-            current = "! " + stripped[3:-1]
-        elif stripped.startswith("§B{"):
-            binding, value = stripped[3:].split("}", 1)
-            name, declared_type = binding.split(":", 1)
-            mutable = name.startswith("~")
-            value = value.strip()
-            if value.startswith("§LAM{"):
-                signature = value[5:-1].removeprefix("static:")
-                parameter, parameter_type = signature.split(":", 1)
-                initializer = f"static ({type_name(parameter_type)}:{parameter}) ! =>"
-            else:
-                initializer = expression(value)
-            current = f"{'var' if mutable else 'let'} {type_name(declared_type)}:{name.lstrip('~')} = {initializer}"
-        elif stripped.startswith("§ASSIGN "):
-            target, value = stripped[8:].split(" ", 1)
-            current = f"set {target} {expression(value)}"
-        elif stripped.startswith("§LIST{"):
-            name, element = stripped[6:-1].split(":")
-            current = f"let List<{type_name(element)}>:{name} = new List<{type_name(element)}>()"
-        elif stripped.startswith("§PUSH{"):
-            name, value = stripped[6:].split("}", 1)
-            current = f"{name}.Add({expression(value.strip())})"
-        elif stripped.startswith(("§/LAM", "§/LIST")):
-            continue
-        elif stripped.startswith("§RAW ") and stripped.endswith(" §/RAW"):
-            payload = stripped[5:-6].strip()
-            output.extend([indent + f"raw statement {len(payload.encode('utf-8'))}", payload])
-            continue
-        else:
-            statements = {"§R ": "return ", "§IF ": "if ", "§EI ": "else if ", "§WH ": "while ",
-                          "§Q ": "requires ", "§S ": "=> ", "§TH ": "throw "}
-            prefix = next((prefix for prefix in statements if stripped.startswith(prefix)), None)
-            if prefix:
-                current = statements[prefix] + expression(stripped[len(prefix):])
-            elif stripped == "§CN":
-                current = "continue"
-            elif stripped == "§EL":
-                current = "else"
-            elif stripped.startswith("§C{"):
-                current = expression(stripped)
-            elif stripped.startswith("§"):
-                raise ValueError(f"Unsupported effects control statement: {stripped}")
-            else:
-                current = stripped
-        output.append(indent + current)
-    return "\n".join(output) + "\n"
+def raw_frame(depth):
+    """Exact native raw statement frame; source() adds four columns to every body line."""
+    payload = " " * (4 + depth) + RAW_PAYLOAD
+    return f"{' ' * depth}raw statement {len(payload.encode('utf-8'))}\n{' ' * depth}{RAW_PAYLOAD}"
 
 
-def local_cases(historical=False):
+def local_cases():
     raw = "Raw interop cannot establish native effects behavior."
-    retired = "Local §F declarations are removed. Use a §B binding with §LAM instead."
-    # The archived parser retains LocalFunctionStatementNode; the current parser
-    # explicitly rejects nested §F before an AST can reach the native scan.
-    for body in ('§RAW return "raw"; §/RAW', '§R §CS{"raw"}'):
-        yield (source("eff005", body="§F{Local} (str:value) -> str\n  " + body
-                      + '\n§R (+ "Response from: " url)'), False, raw if historical else retired)
-        yield (source("eff005", body="§F{Local} (str:value) -> str\n"
-                      "  §F{Nested} (str:item) -> str\n    " + body
-                      + '\n  §R value\n§R (+ "Response from: " url)'),
-               False, raw if historical else retired)
-    native = source("eff005", body="§F{Local} (str:value) -> str\n  §R value\n"
-                    '§R (+ "Response from: " §C{Local} §A url §/C)')
-    yield (native, historical, None if historical else retired)
-    lambda_body = "§B{Local:Func<str,str>} §LAM{static:value:str}\n  §R value\n§/LAM\n"
-    yield (source("eff005", body=lambda_body + '§R (+ "Response from: " §C{Local} §A url §/C)'),
+    retired = "Local func declarations are removed. Use a let binding with a lambda instead."
+    # The current parser rejects nested func declarations before an AST can
+    # reach the native raw scan; a lambda binding is the native local helper.
+    yield (source("eff005", body="func Local (string:value) → string\n" + raw_frame(2)
+                  + '\nreturn "Response from: " + url'), False, retired)
+    yield (source("eff005", body="func Local (string:value) → string\n"
+                  "  func Nested (string:item) → string\n" + raw_frame(4)
+                  + '\n  return value\nreturn "Response from: " + url'), False, retired)
+    yield (source("eff005", body="func Local (string:value) → string\n  return value\n"
+                  'return "Response from: " + Local(url)'), False, retired)
+    binding = "let Func<string,string>:Local ! = static (string:value) ! =>\n"
+    yield (source("eff005", body=binding + '  return value\nreturn "Response from: " + Local(url)'),
            True, None)
-    for body in ('§RAW return "raw"; §/RAW', '§R §CS{"raw"}'):
-        yield (source("eff005", body="§B{Local:Func<str,str>} §LAM{static:value:str}\n  "
-                      + body + '\n§/LAM\n§R (+ "Response from: " url)'), False,
-               raw if historical or "§CS{" not in body else "Legacy section marker")
+    yield (source("eff005", body=binding + raw_frame(2) + '\nreturn "Response from: " + url'), False, raw)
 
 
 def source(profile, *, body=None, effects=None, signature=None):
+    """Native control text; effects="" writes the pure row and effects=False omits the row."""
     _, name, parameters, output, required, original = TASKS[profile]
-    declaration = signature or f"§F{{{name}:pub}} ({parameters}) -> {output}"
-    lines = ["§E{" + (required if effects is None else effects) + "}"]
+    declaration = signature or f"func {name} ({parameters}) → {output}"
+    codes = required if effects is None else effects
+    lines = [] if codes is False else ["! " + codes if codes else "!"]
     lines += (original if body is None else body).splitlines()
-    return "§M{Effects}\n  " + declaration + "\n" + "".join("    " + line + "\n" for line in lines)
+    return "module Effects Effects\n  " + declaration + "\n" + "".join("    " + line + "\n" for line in lines)
 
 
 def cases(profile):
     _, name, parameters, output, required, original = TASKS[profile]
-    signature = f"§F{{{name}:pub}} ({parameters}) -> {output}"
-    wrong = '§R "constant"' if output == "str" else ""
-    unrelated = source(profile).replace("§M{Effects}\n", "").replace(f"§F{{{name}:", "§F{Unrelated:")
-    equivalent = original
+    signature = f"func {name} ({parameters}) → {output}"
+    wrong = 'return "constant"' if output == "string" else ""
+    unrelated = source(profile).replace("module Effects Effects\n", "").replace(f"func {name} ", "func Unrelated ")
     if profile == "eff002":
         equivalent = original.replace("line", "supplied")
-    elif output == "str":
-        equivalent = original.replace("§R ", "§B{value:str} ", 1) + "\n§R value"
+    elif output == "string":
+        equivalent = original.replace("return ", "let string:value = ", 1) + "\nreturn value"
     else:
         parameter = "name" if profile == "eff001" else "content" if profile == "eff004" else "message"
-        equivalent = "§B{value:str} " + parameter + "\n" + original.replace("§A " + parameter, "§A value")
+        equivalent = f"let string:value = {parameter}\n" + original.replace(parameter + ")", "value)")
     controls = [
         (source(profile), True, None),
         (source(profile, body=equivalent, effects=required + ",mut"), True, None),
-        (source(profile, signature=signature.replace("str:", "string:").replace("-> str", "-> string")),
-         True, None),
         (source(profile, effects=""), False, "Original declared effects missing"),
-        (source(profile, body=wrong), False, None),
-        (source(profile, signature=signature.replace(":pub", ":priv")), False, "Wrong public effects signature"),
-        (source(profile, signature=signature.replace("-> " + output, "-> object")), False,
+        (source(profile, body=wrong), False, "Wrong instrumented effects baseline" if profile == "eff005"
+         else "Required resolved BCL effects operation missing"),
+        # A private callable infers its row, so the private control omits its own row.
+        (source(profile, signature=signature.replace(f"func {name} ", f"func {name} private "), effects=False),
+         False, "Wrong public effects signature"),
+        (source(profile, signature=signature.replace("→ " + output, "→ object")), False,
          "Wrong public effects signature"),
         (source(profile, effects="", body=wrong) + unrelated, False, "Original declared effects missing"),
-        ("// " + source(profile).replace("\n", " ") + "\n§M{Effects}\n", False, "Expected exactly one"),
-        (source(profile) + unrelated.replace("§F{Unrelated:", f"§F{{{name}:"), False, None),
+        ("// " + source(profile).replace("\n", " ") + "\nmodule Effects Effects\n", False, "Expected exactly one"),
+        (source(profile) + unrelated.replace("func Unrelated ", f"func {name} "), False,
+         "Expected exactly one native module function named " + name),
     ]
     if parameters:
-        controls.append((source(profile, signature=signature.replace("str:", "i32:", 1), body=wrong),
+        controls.append((source(profile, signature=signature.replace("string:", "int:", 1), body=wrong),
                          False, "Wrong public effects signature"))
     if profile == "eff002":
         controls += [
-            (source(profile, body='§B{unused:?str} §C{System.Console.ReadLine} §/C\n§R "constant"'),
+            (source(profile, body='let string?:unused = System.Console.ReadLine()\nreturn "constant"'),
              False, "Wrong instrumented effects baseline"),
-            (source(profile, body='§B{unused:?str} §C{System.Console.ReadLine} §/C\n'
-                    '§R §C{ReadLine} §/C') + '  §F{ReadLine:priv} () -> str\n    §R "constant"\n',
-             False, None),
+            (source(profile, body="let string?:unused = System.Console.ReadLine()\nreturn ReadLine()")
+             + '  func ReadLine private () → string\n    return "constant"\n',
+             False, "Wrong instrumented effects baseline"),
         ]
     if profile == "eff003":
-        controls.append((source(profile, body='§B{unused:str} §C{System.IO.File.ReadAllText} §A path §/C\n'
-                               '§R "constant"'), False, "Wrong instrumented effects baseline"))
         controls += [
-            (source(profile, body='§B{unused:str} §C{System.IO.File.ReadAllText} §A path §/C\n'
-                    '§R §C{Decode} §A §C{System.IO.File.ReadAllBytes} §A path §/C §/C') + DECODE,
+            (source(profile, body='let string:unused = System.IO.File.ReadAllText(path)\nreturn "constant"'),
+             False, "Wrong instrumented effects baseline"),
+            (source(profile, body="let string:unused = System.IO.File.ReadAllText(path)\n"
+                    "return Decode(System.IO.File.ReadAllBytes(path))") + DECODE,
              False, "Effects coupling failed: ReadAllText"),
-            (source(profile, body='§B{value:str} §C{System.IO.File.ReadAllText} §A path §/C\n'
-                    '§IF (== value "counterfactual file content")\n  §TH "mutant failed"\n§R value', effects="fs:r,throw"),
+            (source(profile, body="let string:value = System.IO.File.ReadAllText(path)\n"
+                    'if value == "counterfactual file content"\n  throw "mutant failed"\nreturn value',
+                    effects="fs:r,throw"),
              False, "Effects counterfactual runtime failed; exceptions are not dependence evidence"),
         ]
     if profile == "eff004":
-        controls.append((source(profile, effects="fs:w,mut,alloc", body=original + "\n"
-                         '§C{System.IO.File.WriteAllBytes} §A path §A §C{Encode} §A content §/C §/C') + ENCODE,
+        controls.append((source(profile, effects="fs:w,mut,alloc", body=original
+                         + "\nSystem.IO.File.WriteAllBytes(path, Encode(content))") + ENCODE,
                          False, "Effects coupling failed: WriteAllText"))
     if profile == "eff005":
         controls += [
-            (source(profile, body='§R (+ url "Response from: ")'), False, "Wrong instrumented effects baseline"),
-            (source(profile, body='§R (+ "Response from: " "constant")'), False, "Wrong instrumented effects baseline"),
-            (source(profile, body='§C{System.Console.WriteLine} §A url §/C\n' + original, effects="net:r,cw"),
+            (source(profile, body='return url + "Response from: "'), False, "Wrong instrumented effects baseline"),
+            (source(profile, body='return "Response from: " + "constant"'), False,
+             "Wrong instrumented effects baseline"),
+            (source(profile, body="System.Console.WriteLine(url)\n" + original, effects="net:r,cw"),
              False, "FetchUrl is a simulation"),
         ]
     if profile == "eff006":
@@ -419,12 +276,11 @@ def cases(profile):
             (source(profile, effects="fs:w"), False, "Original declared effects missing"),
             (source(profile, body=original.replace("AppendAllText", "WriteAllText")), False,
              "Required resolved BCL effects operation missing"),
-            (source(profile, body=original.replace("§A message", '§A "constant"')), False,
+            (source(profile, body=original.replace("message)", '"constant")')), False,
              "Effects BCL provenance/arguments"),
             (source(profile, effects="cw,fs:rw,mut,alloc", body=
-                    '§B{initial:str} §C{System.IO.File.ReadAllText} §A path §/C\n' + original + "\n"
-                    '§C{System.IO.File.WriteAllBytes} §A path §A §C{Encode} '
-                    '§A (+ initial message) §/C §/C') + ENCODE,
+                    "let string:initial = System.IO.File.ReadAllText(path)\n" + original
+                    + "\nSystem.IO.File.WriteAllBytes(path, Encode(initial + message))") + ENCODE,
              False, "Effects coupling failed: AppendAllText"),
         ]
     return controls
@@ -449,13 +305,13 @@ class EffectsVerifierTests(unittest.TestCase):
               f"{cls.bootstrap_refusals} bootstrap refusals have zero behavioral credit.")
 
     def verify(self, profile, text, expected=True, *, env=None, detail=None, deadline=None,
-               allow_timeout=False, canonical=True):
+               allow_timeout=False):
         if allow_timeout and (expected or detail != "timeout"):
             raise ValueError("Only explicit negative bounded-timeout controls may opt in.")
         with tempfile.TemporaryDirectory(prefix="calor-effects-control-") as temporary:
             workspace = Path(temporary)
             if text is not None:
-                (workspace / "Effects.calr").write_text(canonical_source(text) if canonical else text, encoding="utf-8")
+                (workspace / "Effects.calr").write_text(text, encoding="utf-8")
             environment = dict(os.environ, CALOR_COMPILER_ROOT=str(COMPILER_ROOT))
             environment.pop("CALOR_LOGIC_TIMEOUT_SECONDS", None)
             environment.pop("CALOR_EFFECTS_EXECUTION_TIMEOUT_SECONDS", None)
@@ -512,44 +368,25 @@ class EffectsVerifierTests(unittest.TestCase):
                 with self.subTest(profile=profile, expected=expected, detail=detail):
                     self.verify(profile, text, expected, detail=detail)
 
-    def test_canonical_control_authoring(self):
-        self.assertEqual(canonical_source(source("eff005")),
-                         'module Effects Effects\n  func FetchUrl (string:url) → string\n'
-                         '    ! net:r\n    return ("Response from: " + url)\n')
-        read = canonical_source(source("eff002"))
-        self.assertIn("let string?:line = System.Console.ReadLine()", read)
-        self.assertIn("if (line != null)\n      return line", read)
-        self.assertIn("→ string\n", read)
-        self.assertIn('return "str i32 §C{Literal}"',
-                      canonical_source(source("eff005", body='§R "str i32 §C{Literal}"')))
-        for profile in TASKS:
-            for text, _, _ in cases(profile):
-                canonical_source(text)
-        for text, _, _ in local_cases():
-            canonical_source(text)
-        with self.assertRaisesRegex(ValueError, "Unsupported effects control"):
-            canonical_source(source("eff005", body="§R (unknown url)"))
-        self.assertIn("§M{", historical_syntax(source("eff005")))
-
-    def test_canonical_namespaces_and_retired_source(self):
-        native = canonical_source(source("eff005"))
+    def test_namespaces_and_retired_source(self):
+        native = source("eff005")
         for header in ("module Effects", "module Label Effects.Nested"):
             with self.subTest(header=header):
-                self.verify("eff005", native.replace("module Effects Effects", header), canonical=False)
-        for profile in TASKS:
-            with self.subTest(retired="section markers", profile=profile):
-                self.verify(profile, source(profile), False, canonical=False, detail="Legacy section marker")
+                self.verify("eff005", native.replace("module Effects Effects", header))
         retired = [
-            native.replace("string:url", "str:url"),
-            native.replace('    return', '    let i32:unused = 0\n    return'),
-            canonical_source(source("eff002")).replace("string?:line", "?string:line"),
-            native.replace('("Response from: " + url)', '(+ "Response from: " url)'),
-            native.replace('("Response from: " + url)', '§C{System.String.Concat} §A "Response from: " §A url §/C'),
+            ("eff005", native.replace("string:url", "str:url"),
+             "Type alias 'str' is retired. Use the C# type 'string'."),
+            ("eff005", native.replace("    return", "    let i32:unused = 0\n    return"),
+             "Type alias 'i32' is retired. Use the C# type 'int'."),
+            ("eff002", source("eff002").replace("string?:line", "?string:line"),
+             "Use a C# type spelling with suffix arrays and nullability, such as 'int[]' or 'string?'."),
+            ("eff005", native.replace('"Response from: " + url', '(+ "Response from: " url)'),
+             "Expected expression but found Plus"),
         ]
-        for index, text in enumerate(retired):
-            with self.subTest(retired=index):
-                self.verify("eff002" if index == 2 else "eff005", text, False, canonical=False,
-                            detail="Calor compilation failed")
+        for profile, text, detail in retired:
+            with self.subTest(retired=detail):
+                output = self.verify(profile, text, False, detail="Calor compilation failed (original parse)")
+                self.assertIn("Calor0100 " + detail, output)
 
     def test_native_local_helpers_and_nested_raw(self):
         for text, expected, detail in local_cases():
@@ -675,54 +512,72 @@ class EffectsVerifierTests(unittest.TestCase):
                  type(self).bounded_timeouts, type(self).bootstrap_refusals, type(self).native_refusals) = before
 
     def test_independent_provenance_and_coupling(self):
-        self.verify("eff001", source("eff001", body="§C{WriteLine} §A name §/C") +
-                    "  §F{WriteLine:priv} (str:value) -> void\n", False,
+        self.verify("eff001", source("eff001", body="WriteLine(name)") +
+                    "  func WriteLine private (string:value) → void\n", False,
                     detail="Required resolved BCL effects operation missing")
-        self.verify("eff003", source("eff003", body="§R §C{ReadAllText} §A path §/C") +
-                    '  §F{ReadAllText:priv} (str:path) -> str\n    §R path\n', False,
+        self.verify("eff003", source("eff003", body="return ReadAllText(path)") +
+                    "  func ReadAllText private (string:path) → string\n    return path\n", False,
                     detail="Required resolved BCL effects operation missing")
-        self.verify("eff002", source("eff002", body='§B{unused:?str} §C{System.Console.ReadLine} §/C\n'
-                    '§R "alpha"'), False)
-        self.verify("eff004", source("eff004", body='§C{System.IO.File.WriteAllText} §A path §A "constant" §/C'),
+        self.verify("eff002", source("eff002", body='let string?:unused = System.Console.ReadLine()\n'
+                    'return "alpha"'), False, detail="Wrong instrumented effects baseline")
+        self.verify("eff004", source("eff004", body='System.IO.File.WriteAllText(path, "constant")'),
                     False, detail="Effects BCL provenance/arguments")
-        self.verify("eff006", source("eff006", body='§C{System.Console.WriteLine} §A message §/C\n'
-                    '§C{System.IO.File.AppendAllText} §A path §A "" §/C'), False,
+        self.verify("eff006", source("eff006", body="System.Console.WriteLine(message)\n"
+                    'System.IO.File.AppendAllText(path, "")'), False,
                     detail="Effects BCL provenance/arguments")
-        self.verify("eff003", source("eff003", body='§R §C{System.IO.File.ReadAllText} §A (+ path ".other") §/C'),
+        self.verify("eff003", source("eff003", body='return System.IO.File.ReadAllText(path + ".other")'),
                     False, detail="Effects probe refused non-owned path")
-        self.verify("eff004", source("eff004", body='§C{System.IO.File.WriteAllText} §A (+ path ".other") §A content §/C'),
+        self.verify("eff004", source("eff004", body='System.IO.File.WriteAllText(path + ".other", content)'),
                     False, detail="Effects probe refused non-owned path")
         # Correct baseline, but the read only controls a tautological successful branch.
-        self.verify("eff002", source("eff002", body='§B{read:?str} §C{System.Console.ReadLine} §/C\n'
-                    '§IF (!= read null)\n  §IF (>= (len read) 0)\n    §R §C{Independent} §/C\n§R ""') +
-                    '  §F{Independent:priv} () -> str\n    §R "constant"\n', False)
-        self.verify("eff001", source("eff001", body='§IF false\n  ' + TASKS["eff001"][5] + "\n"
-                    '§C{System.Console.Write} §A (+ name "\\n") §/C'),
+        self.verify("eff002", source("eff002", body="let string?:read = System.Console.ReadLine()\n"
+                    "if read != null\n  if read.Length >= 0\n    return Independent()\nreturn \"\"") +
+                    '  func Independent private () → string\n    return "constant"\n', False,
+                    detail="Wrong instrumented effects baseline")
+        self.verify("eff001", source("eff001", body="if false\n  " + TASKS["eff001"][5] + "\n"
+                    'System.Console.Write(name + "\\n")'),
                     False, detail="Effects BCL provenance/arguments")
-        self.verify("eff004", source("eff004", body='§C{System.IO.File.WriteAllText} '
-                    '§A §C{path.Replace} §A "first é" §A "second 中" §/C §A content §/C'),
+        self.verify("eff004", source("eff004", body="System.IO.File.WriteAllText("
+                    'path.Replace("first é", "second 中"), content)'),
                     False, detail="Effects BCL provenance/arguments")
         self.verify("eff006", source("eff006", body=TASKS["eff006"][5] + "\n"
-                    '§C{System.IO.File.WriteAllText} §A path §A message §/C'), False,
+                    "System.IO.File.WriteAllText(path, message)"), False,
                     detail="Wrong instrumented effects baseline")
 
-    def test_helper_and_encoding_equivalents(self):
-        self.verify("eff001", source("eff001", body="§C{WriteLine} §A name §/C") +
-                    "  §F{WriteLine:priv} (str:value) -> void\n    §E{cw}\n"
-                    "    §C{System.Console.WriteLine} §A value §/C\n")
-        self.verify("eff003", source("eff003", body="§R §C{ReadAllText} §A path §/C") +
-                    "  §F{ReadAllText:priv} (str:input) -> str\n    §E{fs:r}\n"
-                    "    §R §C{System.IO.File.ReadAllText} §A input §/C\n")
-        for profile in ("eff003", "eff004", "eff006"):
-            body = TASKS[profile][5].splitlines()
-            body[-1] = body[-1].replace(" §/C", " §A System.Text.Encoding.UTF8 §/C")
-            self.verify(profile, source(profile, body="\n".join(body)))
+    def test_helper_and_contract_equivalents(self):
+        # Private helpers infer their rows from their bodies.
+        self.verify("eff001", source("eff001", body="WriteLine(name)") +
+                    "  func WriteLine private (string:value) → void\n"
+                    "    System.Console.WriteLine(value)\n")
+        self.verify("eff003", source("eff003", body="return ReadAllText(path)") +
+                    "  func ReadAllText private (string:input) → string\n"
+                    "    return System.IO.File.ReadAllText(input)\n")
         for profile in TASKS:
-            self.verify(profile, source(profile, body="§Q true\n§S true\n" + TASKS[profile][5]))
-        self.verify("eff005", source("eff005", body='§R (sb-tostring (sb-append '
-                    '(sb-append (sb-new) "Response from: ") url))', effects="net:rw,mut,alloc"))
+            _, name, parameters, output, _, original = TASKS[profile]
+            refined = f"{parameters} | (true)" if parameters else parameters
+            with self.subTest(contracts=profile):
+                self.verify(profile, source(profile, signature=f"func {name} ({refined}) → {output}",
+                                            body="=> true\n" + original))
+        # A refinement guard's nameof(...) argument is admitted; its runtime rejection is not.
+        self.verify("eff005", source("eff005", signature="func FetchUrl (string:url | (#.Length < 3)) → string"),
+                    False, detail="Effects baseline runtime failed")
+        self.verify("eff005", source("eff005", effects="net:r,alloc", body=
+                    'let System.ArgumentOutOfRangeException:unused = new System.ArgumentOutOfRangeException("x")\n'
+                    + TASKS["eff005"][5]), False,
+                    detail="Unsupported effects object construction; finite supervision is not a sandbox.")
+        self.verify("eff005", source("eff005", body='return new System.Text.StringBuilder()'
+                    '.Append("Response from: ").Append(url).ToString()', effects="net:rw,mut,alloc"))
         for profile in ("eff003", "eff004", "eff006"):
             self.verify(profile, source(profile, effects="cw,fs:rw"))
+
+    def test_explicit_utf8_overloads(self):
+        # #1736: the explicit-encoding overloads keep the original rows; the
+        # System.Text.Encoding singleton getters are pure in bcl-system.
+        for profile in ("eff003", "eff004", "eff006"):
+            body = TASKS[profile][5].splitlines()
+            body[-1] = body[-1][:-1] + ", System.Text.Encoding.UTF8)"
+            with self.subTest(profile=profile):
+                self.verify(profile, source(profile, body="\n".join(body)))
 
     def test_preserved_profiles(self):
         profiles = [
@@ -759,11 +614,11 @@ class EffectsVerifierTests(unittest.TestCase):
         with self.subTest(probe="0.001s bootstrap refusal"):
             self.assert_bootstrap_deadline_refusal()
         with self.subTest(probe="5s infinite candidate"):
-            self.verify("eff005", source("eff005", body='§WH true\n  §CN\n§R ""'), False,
+            self.verify("eff005", source("eff005", body='while true\n  continue\nreturn ""'), False,
                         env={"CALOR_EFFECTS_EXECUTION_TIMEOUT_SECONDS": "5"}, detail="timeout", allow_timeout=True)
         self.verify("eff005", source("eff005"), False, env={"CALOR_COMPILER_CONFIGURATION": "../Debug"},
                     detail="CALOR_COMPILER_CONFIGURATION")
-        self.verify("eff002", source("eff002", body="§R §C{System.Console.ReadLine} §/C"), False,
+        self.verify("eff002", source("eff002", body="return System.Console.ReadLine()"), False,
                     detail="Calor0273")
         with tempfile.TemporaryDirectory(prefix="calor-effects-missing-arm-") as temporary:
             arm = Path(temporary)
@@ -828,61 +683,59 @@ class EffectsVerifierTests(unittest.TestCase):
         print("Validated 6 real corrupted-native prerequisite refusals, not behavioral negatives.")
 
 
-def run_compatibility(old, current, deadline):
-    test = EffectsVerifierTests()
-    # Keep the genuine two-arm subset bounded; the current suite runs every case.
+def compatibility_controls():
+    """Native current-arm subset for the old/current replay: every prompt positive and
+    every declared-effect, signature, decoy, baseline, provenance and coupling category.
+    Only the redundant int-signature and constant-concatenation variants are left to
+    the full current suite."""
     controls = []
     for profile in TASKS:
         for index, (text, expected, detail) in enumerate(cases(profile)):
-            if (index in (0, 1, 2, 3, 4, 5, 7, 8)
-                or detail and ("Effects coupling" in detail or "counterfactual runtime" in detail
-                               or detail == "Required resolved BCL effects operation missing"
-                               or detail == "FetchUrl is a simulation")
-                or profile == "eff006" and detail in ("Original declared effects missing", "Effects BCL provenance/arguments")
-                or profile in ("eff002", "eff003") and detail == "Wrong instrumented effects baseline"
-                or profile == "eff005" and '§R (+ url "Response from: ")' in text):
-                controls.append((profile, text, expected, detail))
-    if len(controls) != 60:
-        raise RuntimeError(f"Expected exactly 60 bounded compatibility cases, observed {len(controls)}.")
-    controls.sort(key=lambda case: not (case[3] and ("Effects coupling" in case[3] or "counterfactual runtime" in case[3])))
+            if index == 9 and TASKS[profile][2]:
+                continue
+            if profile == "eff005" and '"Response from: " + "constant"' in text:
+                continue
+            controls.append((profile, text, expected, detail))
+    return controls
+
+
+def run_compatibility(old, current, deadline, archived):
+    """Old/current replay. The v0.29 arm runs the archived suite's own inputs
+    (``archived``: profile, text, expected, detail), already in that release's
+    syntax; the current arm runs this file's native controls. Neither arm's
+    inputs are translated from the other's."""
+    test = EffectsVerifierTests()
+    current_controls = [(profile, text, expected, detail, False) for profile, text, expected, detail
+                        in compatibility_controls()]
+    current_controls += [("eff005", text, expected, detail, True) for text, expected, detail in local_cases()]
+    current_controls.append(("eff002", source("eff002", body="return System.Console.ReadLine()"),
+                             False, "Calor0273", False))
+
     def execute(item):
-        arm, root, historical, profile, text, expected, detail, local = item
+        arm, root, profile, text, expected, detail, local = item
         remaining = min(120, deadline - time.monotonic())
         if remaining <= 0:
             raise RuntimeError("Effects compatibility exceeded its 600-second deadline.")
-        test.verify(profile, historical_syntax(text) if historical else text, expected,
+        test.verify(profile, text, expected,
                     env={"CALOR_COMPILER_ROOT": str(root), "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining)},
-                    detail=detail, deadline=min(deadline, time.monotonic() + 120), canonical=not historical)
+                    detail=detail, deadline=min(deadline, time.monotonic() + 120))
         verdict = "passed" if expected else detail if local else "rejected"
         return f"{arm} {profile}{' local' if local else ''}: {verdict}"
 
-    for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
-        batch = [(arm, root, historical, "eff005", text, expected, detail, True)
-                 for text, expected, detail in local_cases(historical)]
-        batch += [(arm, root, historical, profile, text, expected, detail, False)
-                  for profile, text, expected, detail in controls]
-        # Every worker launches a real verify.sh with its own disposable workspace
-        # and the same absolute total deadline; no compiler/helper cache is reused.
+    batches = (
+        [("v0.29", old, *control) for control in archived],
+        [("current", current, *control) for control in current_controls],
+    )
+    for batch in batches:
+        # Every worker launches a real verify.sh in its own disposable workspace.
         with ThreadPoolExecutor(max_workers=2) as workers:
             for verdict in workers.map(execute, batch):
                 print(verdict)
-    test.verify("eff005", historical_syntax(source("eff005")), False,
-                env={"CALOR_COMPILER_ROOT": str(current)},
-                detail="Calor compilation failed", deadline=min(deadline, time.monotonic() + 120), canonical=False)
-    # Both genuine native APIs reject the nullable BCL return without a guard.
-    for arm, root, historical in (("v0.29", old, True), ("current", current, False)):
-        text = source("eff002", body="§R §C{System.Console.ReadLine} §/C")
-        remaining = min(120, deadline - time.monotonic())
-        if remaining <= 0:
-            raise RuntimeError("Effects compatibility exceeded its 600-second deadline.")
-        test.verify("eff002", historical_syntax(text) if historical else text, False,
-                    env={"CALOR_COMPILER_ROOT": str(root), "CALOR_LOGIC_TIMEOUT_SECONDS": str(remaining)},
-                    detail="Calor0273", deadline=min(deadline, time.monotonic() + 120), canonical=not historical)
-        print(f"{arm} eff002 direct nullable BCL return: Calor0273 rejection")
-    expected_count = 139
-    if EffectsVerifierTests.entry_points_executed != expected_count:
-        raise RuntimeError(f"Expected exactly {expected_count} actual old/current effects controls.")
-    print(f"Compatibility passed: {expected_count} actual old/current effects controls: "
+    executed = sum(len(batch) for batch in batches)
+    if EffectsVerifierTests.entry_points_executed != executed:
+        raise RuntimeError(f"Expected exactly {executed} actual old/current effects controls.")
+    print(f"Compatibility passed: {executed} actual old/current effects controls "
+          f"({len(batches[0])} archived v0.29, {len(batches[1])} native current): "
           f"{test.positives} positive, {test.negatives} rejected.")
 
 

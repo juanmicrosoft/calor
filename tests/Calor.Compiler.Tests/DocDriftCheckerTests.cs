@@ -2088,6 +2088,7 @@ public class DocDriftCheckerTests
             overview = "",
             agentInstructions = "Use Calor.\n",
             serverInstructions = "Read the primer.\n",
+            preservedCSharp = "Convert preserved C# again.",
             constructs = new[]
             {
                 new

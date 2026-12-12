@@ -117,7 +117,10 @@ public static class ExemplarCompileChecker
 
         const string banner = "<!-- Generated from src/Calor.Compiler/Resources/Teaching/reference.json by calor self-check docs --fix. Do not edit. -->\n\n";
         var reference = new StringBuilder(banner);
-        reference.Append(Text(root, "introduction")).Append('\n').Append(Text(root, "overview")).Append('\n');
+        // #1822: one procedure sentence, shared by the reference and the calor_help features answer.
+        var preservedCSharp = Text(root, "preservedCSharp");
+        reference.Append(Text(root, "introduction")).Append(preservedCSharp).Append("\n\n")
+            .Append(Text(root, "overview")).Append('\n');
         // #1734: the rendered reference is the summary surface. C# equivalents and `details`
         // stay in calor_help action=syntax and hover; #1823 decision 5c leaves notRendered
         // constructs and programs out of the rendering.
@@ -166,6 +169,7 @@ public static class ExemplarCompileChecker
             }),
             ["src/Calor.Compiler/Resources/Teaching/Generated/server-instructions.md"] = serverInstructions,
             ["src/Calor.Compiler/Resources/Teaching/Generated/overview.md"] = Text(root, "overview"),
+            ["src/Calor.Compiler/Resources/Teaching/Generated/preserved-csharp.md"] = preservedCSharp + "\n",
             ["src/Calor.Compiler/Resources/Teaching/Generated/starter.calr.txt"] = Text(starter, "calor").TrimEnd('\r', '\n') + "\n",
             ["docs/syntax-reference/current-language.md"] =
                 "---\nlayout: default\ntitle: Current language reference\nparent: Syntax Reference\n"

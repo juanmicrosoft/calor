@@ -77,7 +77,7 @@ public static class FixCommand
             {
                 var usage = batch == null ? "--stdin, --exclude-file and --from require --migrate"
                     : parseResult.GetValue(applyOption) ? "--migrate applies only batch rules; do not combine it with --apply"
-                    : batch != BreakingWindowRules.Batch ? $"unknown batch '{batch}'; expected {BreakingWindowRules.Batch}"
+                    : !BreakingWindowRules.Batches.ContainsKey(batch) ? $"unknown batch '{batch}'; expected one of {string.Join(", ", BreakingWindowRules.Batches.Keys)}"
                     : parseResult.GetValue(fromOption) is { } from && from != "0.30" ? $"unknown edition '{from}' for --from; expected 0.30"
                     : null;
                 if (usage != null)
@@ -95,9 +95,9 @@ public static class FixCommand
                     },
                 };
                 if (parseResult.GetValue(stdinOption))
-                    return await MigrateTextAsync(Console.In, Console.Out, Console.Error, BreakingWindowRules.All, batchOptions);
+                    return await MigrateTextAsync(Console.In, Console.Out, Console.Error, BreakingWindowRules.Batches[batch!], batchOptions);
                 return await MigrateAsync(parseResult.GetValue(rootArgument)!, parseResult.GetValue(excludeFileOption),
-                    parseResult.GetValue(dryRunOption), json, BreakingWindowRules.All, batchOptions, Console.Out, Console.Error);
+                    parseResult.GetValue(dryRunOption), json, BreakingWindowRules.Batches[batch!], batchOptions, Console.Out, Console.Error);
             }
             if (!parseResult.GetValue(applyOption))
             {
@@ -216,6 +216,10 @@ public static class FixCommand
         return 0;
     }
 
+    /// <summary>The name of the batch whose table <paramref name="rules"/> is; "custom" for any other list.</summary>
+    internal static string BatchName(IReadOnlyList<BatchRule> rules)
+        => BreakingWindowRules.Batches.FirstOrDefault(pair => ReferenceEquals(pair.Value, rules)).Key ?? "custom";
+
     /// <summary>
     /// Batch mode: applies the batch rules to every <c>.calr</c> file under <paramref name="target"/>,
     /// except paths on the legacy-dialect allowlist and in the exclusion file.
@@ -314,7 +318,7 @@ public static class FixCommand
             output.WriteLine(EnvelopeWriter.Serialize("fix", new
             {
                 operation = "migrate",
-                batch = BreakingWindowRules.Batch,
+                batch = BatchName(rules),
                 dryRun,
                 changedFiles,
                 editsApplied = edits.Values.Sum(),
@@ -348,7 +352,7 @@ public static class FixCommand
                     ? $"rule {rule.Id} (report-only): sites={sites.Count(s => s.Site.RuleId == rule.Id)} files={filesByRule[rule.Id]}"
                     : $"rule {rule.Id}: edits={edits[rule.Id]} files={filesByRule[rule.Id]}");
             }
-            output.WriteLine($"fix --migrate {BreakingWindowRules.Batch}: {(dryRun ? "[dry-run] " : "")}files_changed={changedFiles} "
+            output.WriteLine($"fix --migrate {BatchName(rules)}: {(dryRun ? "[dry-run] " : "")}files_changed={changedFiles} "
                 + $"edits={edits.Values.Sum()} skipped={skipped.Count} reported={sites.Count} failed={failed}");
         }
         return diagnostics.HasErrors ? 1 : 0;

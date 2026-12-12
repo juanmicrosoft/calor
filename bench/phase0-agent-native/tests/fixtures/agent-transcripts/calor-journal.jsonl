@@ -1,0 +1,5 @@
+{"argv": ["mcp", "--stdio"], "kind": "start", "pid": 4242, "time": "2026-12-12T00:00:01.000000Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 0, \"method\": \"initialize\", \"params\": {}}", "pid": 4242, "time": "2026-12-12T00:00:01.100000Z"}
+{"kind": "request", "line": "{\"jsonrpc\": \"2.0\", \"id\": 3, \"method\": \"tools/call\", \"params\": {\"name\": \"calor_help\", \"arguments\": {\"action\": \"syntax\"}}}", "pid": 4242, "time": "2026-12-12T00:00:02.500000Z"}
+{"argv": ["primer"], "kind": "start", "pid": 4250, "time": "2026-12-12T00:00:03.000000Z"}
+{"argv": ["check", "src"], "kind": "start", "pid": 4251, "time": "2026-12-12T00:00:04.000000Z"}

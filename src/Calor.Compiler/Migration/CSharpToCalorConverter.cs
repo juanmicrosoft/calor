@@ -1898,6 +1898,10 @@ public sealed class CSharpToCalorConverter
             return;
 
         cancellationToken.ThrowIfCancellationRequested();
+        // #1647: declared before synthesis so that readers of the type's statics see it.
+        foreach (var partial in context.PartialsInitializedElsewhere)
+            partial.StaticInitializerEffects ??= new EffectsNode(
+                partial.Span, new Dictionary<string, string> { ["unknown"] = "*" });
         var resolver = RentSynthesisResolver(_options.ProjectDirectory, _options.SolutionDirectory, context.UserManifestRoot);
         try
         {

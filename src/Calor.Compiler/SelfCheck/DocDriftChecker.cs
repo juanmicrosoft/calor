@@ -1966,7 +1966,7 @@ public static class EffectClaimChecker
     // Every string field of reference.json is classified; a field matching none is a finding.
     private static readonly Regex[] Prose =
     [
-        new(@"^(introduction|overview|agentInstructions|serverInstructions|primer\.introduction|primer\.mistakes)$"),
+        new(@"^(introduction|overview|agentInstructions|serverInstructions|preservedCSharp|primer\.introduction|primer\.mistakes)$"),
         new(@"^constructs\[[^\]]+\]\.(description|details|calorSyntax)$"),
         new(@"^programs\[[^\]]+\]\.(title|cannotRun)$"),
         new(@"^agents\[[^\]]+\]\.closing$"),

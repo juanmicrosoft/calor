@@ -15,3 +15,8 @@ it using the Language Server Protocol. Do not write other output to its stdio
 stream. Point your editor's LSP client at this command; see the
 [installation page](/docs/getting-started/installation/) for the current
 extension distribution status.
+
+The server supports rename. In a project with a `.calor/ids.json` sidecar, a
+rename keeps the declaration's ID and needs an editor with transactional
+workspace edits and saved files; see
+[Renaming and Moving Declarations](/docs/guides/rename-and-move/).

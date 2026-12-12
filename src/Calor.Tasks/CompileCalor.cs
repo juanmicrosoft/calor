@@ -851,7 +851,10 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                     VerifyContracts = Verify,
                     ElideProvenGuards = ElideProvenGuards,
                     ContractMode = CompileContractMode,
-                    ProjectNullableContext = ParseNullableContextOptions(Nullable)
+                    ProjectNullableContext = ParseNullableContextOptions(Nullable),
+                    PreprocessorSymbols = DefineConstants.Split(
+                        [';', ','],
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 };
                 compileOptions.DeferGeneratedOutputValidation = true;
                 compileOptions.CrossModuleFunctionModules = crossModuleMap;

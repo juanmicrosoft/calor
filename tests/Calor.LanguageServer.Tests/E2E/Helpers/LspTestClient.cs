@@ -17,15 +17,31 @@ internal sealed class LspTestClient : LspProtocolClient
     public static Task<LspTestClient> StartAsync(ITestOutputHelper output) =>
         Task.FromResult(new LspTestClient(StartServer(), output));
 
-    public Task<JsonElement> InitializeAsync(string workspaceRoot) =>
+    /// <param name="transactionalWorkspaceEdits">
+    /// Declare <c>workspace.workspaceEdit</c> with document changes and
+    /// <c>textOnlyTransactional</c> failure handling, as an editor that applies a
+    /// multi-file edit atomically does.
+    /// </param>
+    public Task<JsonElement> InitializeAsync(string workspaceRoot, bool transactionalWorkspaceEdits = false) =>
         InitializeAsync(new Uri(workspaceRoot).AbsoluteUri, "workspace-root",
             new
             {
-                workspace = new
-                {
-                    workspaceFolders = true,
-                    configuration = false,
-                },
+                workspace = transactionalWorkspaceEdits
+                    ? (object)new
+                    {
+                        workspaceFolders = true,
+                        configuration = false,
+                        workspaceEdit = new
+                        {
+                            documentChanges = true,
+                            failureHandling = "textOnlyTransactional",
+                        },
+                    }
+                    : new
+                    {
+                        workspaceFolders = true,
+                        configuration = false,
+                    },
                 textDocument = new
                 {
                     synchronization = new
