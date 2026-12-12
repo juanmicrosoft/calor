@@ -326,6 +326,56 @@ public class RunTestCommandTests : IDisposable
         Assert.True(exitCode == 0, $"expected exit 0, got {exitCode}. stderr: {stdErr}\nstdout: {stdOut}");
     }
 
+    private static void WriteCalorMathTest(string dir)
+    {
+        Directory.CreateDirectory(Path.Combine(dir, "tests"));
+        File.WriteAllText(Path.Combine(dir, "tests", "MathUtilTests.calr"), """
+            module MathUtilTests
+              using Xunit
+              class MathUtilTests
+                func Add_ReturnsSum [@Fact] public () → void
+                  ! unknown
+                  Assert.Equal(5, MathUtil.Add(2, 3))
+            """);
+    }
+
+    [Fact]
+    public void Test_CalorTestOnlyFixture_PassesAndExitsZero()
+    {
+        var fixtureDir = Path.Combine(_tempDir, "math-calr");
+        WriteMathFixture(fixtureDir, withBug: false);
+        File.Delete(Path.Combine(fixtureDir, "tests", "MathUtilTests.cs"));
+        WriteCalorMathTest(fixtureDir);
+
+        var (exitCode, stdOut, stdErr) = RunCli("test", fixtureDir);
+
+        Assert.True(exitCode == 0, $"expected exit 0, got {exitCode}. stderr: {stdErr}\nstdout: {stdOut}");
+        Assert.Contains("Passed!", stdOut);
+    }
+
+    [Fact]
+    public void Run_DirectoryWithCalorTest_LeavesTestOutOfProgram()
+    {
+        // The test file needs xUnit, which the program does not reference: compiling it
+        // into the program would fail, so a clean run shows it was left out.
+        var fixtureDir = Path.Combine(_tempDir, "run-with-tests");
+        WriteMathFixture(fixtureDir, withBug: false);
+        File.Delete(Path.Combine(fixtureDir, "tests", "MathUtilTests.cs"));
+        WriteCalorMathTest(fixtureDir);
+        File.WriteAllText(Path.Combine(fixtureDir, "app.calr"), """
+            module App
+              func Main () → void
+                ! cw
+                let int:sum = MathUtil.Add(20, 22)
+                Console.WriteLine(sum)
+            """);
+
+        var (exitCode, stdOut, stdErr) = RunCli("run", fixtureDir);
+
+        Assert.True(exitCode == 0, $"expected exit 0, got {exitCode}. stderr: {stdErr}\nstdout: {stdOut}");
+        Assert.Contains("42", stdOut);
+    }
+
     [Fact]
     public void Test_FailingTests_ExitNonZero()
     {
@@ -352,6 +402,8 @@ public class RunTestCommandTests : IDisposable
 
         Assert.True(exitCode == 3, $"expected exit 3 (no tests found), got {exitCode}. stderr: {stdErr}\nstdout: {stdOut}");
         Assert.Contains("No tests found", stdErr);
+        Assert.Contains("tests/*.cs", stdErr);
+        Assert.Contains("tests/*.calr", stdErr);
         Assert.Contains("tests/<Name>Tests.cs", stdErr);
         Assert.Contains("GlobalModule", stdErr);
         Assert.Contains("<last segment of N>Module", stdErr);

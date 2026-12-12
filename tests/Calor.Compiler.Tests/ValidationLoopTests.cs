@@ -5,6 +5,7 @@ using Calor.Compiler.Commands;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Mcp;
 using Calor.Compiler.Mcp.Tools;
+using Calor.Compiler.SelfCheck;
 using Calor.Compiler.Verification;
 using Xunit;
 
@@ -137,6 +138,9 @@ public sealed class ValidationLoopTests : IDisposable
         Assert.Equal(3, result.GetProperty("exitCode").GetInt32());
         Assert.Equal("passed", Stage(result, "build").GetProperty("status").GetString());
         Assert.Equal("no_tests", Stage(result, "test").GetProperty("status").GetString());
+        var message = Assert.Single(result.GetProperty("failures").EnumerateArray()).GetProperty("message").GetString();
+        Assert.Contains("tests/*.cs", message);
+        Assert.Contains("tests/*.calr", message);
     }
 
     [Theory]
@@ -624,6 +628,107 @@ public sealed class ValidationLoopTests : IDisposable
         var result = await RunAsync(mcp: true);
         Assert.True(result.GetProperty("success").GetBoolean(), result.ToString());
         Assert.Equal("edited after compilation", File.ReadAllText(SourcePath));
+    }
+
+    private void WriteCalorTest(string name, int expected = 5)
+    {
+        Directory.CreateDirectory(Path.Combine(_directory, "tests"));
+        File.WriteAllText(Path.Combine(_directory, "tests", $"{name}.calr"), $$"""
+            module {{name}}
+              using Xunit
+              class {{name}}
+                func Sum [@Fact] public () → void
+                  ! unknown
+                  Assert.Equal({{expected}}, MathUtil.Add(2, 3))
+            """);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CalorTestOnly_CompilesWithLibraryAndPasses(bool mcp)
+    {
+        WriteFixture();
+        File.Delete(Path.Combine(_directory, "tests", "MathTests.cs"));
+        WriteCalorTest("MathTests");
+        var result = await RunAsync(mcp);
+        Assert.Equal(0, result.GetProperty("exitCode").GetInt32());
+        Assert.True(result.GetProperty("testsRun").GetInt32() >= 1, result.ToString());
+        Assert.Empty(result.GetProperty("failures").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailingCalorTest_IsNamedUnderTestStage(bool mcp)
+    {
+        WriteFixture();
+        File.Delete(Path.Combine(_directory, "tests", "MathTests.cs"));
+        WriteCalorTest("CalorMathTests", expected: 6);
+        var result = await RunAsync(mcp);
+        Assert.NotEqual(0, result.GetProperty("exitCode").GetInt32());
+        Assert.Equal("failed", Stage(result, "test").GetProperty("status").GetString());
+        var failure = Assert.Single(result.GetProperty("failures").EnumerateArray());
+        Assert.Equal("test", failure.GetProperty("stage").GetString());
+        Assert.Contains("CalorMathTests.Sum", failure.GetProperty("message").GetString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedCSharpAndCalorTests_BothRun(bool mcp)
+    {
+        WriteFixture();
+        WriteCalorTest("CalorMathTests");
+        var result = await RunAsync(mcp);
+        Assert.Equal(0, result.GetProperty("exitCode").GetInt32());
+        Assert.Equal(2, result.GetProperty("testsRun").GetInt32());
+    }
+
+    [Fact]
+    public void TopLevelTestsCalr_IsNotLibrarySource_ButNestedTestsCalrIs()
+    {
+        WriteFixture();
+        static string Pure(string name) => $"module {name}\n  func {name}Value () → int\n    !\n    return 2\n";
+        File.WriteAllText(Path.Combine(_directory, "tests", "TopLevel.calr"), Pure("TopLevel"));
+        Directory.CreateDirectory(Path.Combine(_directory, "tests", "helpers"));
+        File.WriteAllText(Path.Combine(_directory, "tests", "helpers", "Nested.calr"), Pure("Nested"));
+
+        var library = ExecutionWorkspace.ResolveSources(_directory, out var tests, out var error);
+        Assert.NotNull(library);
+        Assert.Equal(new[] { "Nested.calr", "math.calr" }, library.Select(f => f.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal("TopLevel.calr", Assert.Single(tests).Name);
+
+        var settings = new ExecutionWorkspace.ExecutionSettings(false, false, false, true, false, false, "debug", 60);
+        var compiled = ExecutionWorkspace.CompileSources(library, settings, tests, []);
+        Assert.NotNull(compiled);
+        Assert.Equal(new[] { "Nested.g.cs", "math.g.cs" }, compiled.Value.Units.Select(u => u.FileName).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal("TopLevel.g.cs", Assert.Single(compiled.Value.TestUnits).FileName);
+    }
+
+    [Fact]
+    public async Task TeachingTestExample_PassesCheckLoopNextToItsModule()
+    {
+        var root = CliTestHarness.FindRepoRoot();
+        var program = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(
+                Path.Combine(root, ExemplarCompileChecker.TeachingSourcePath)))!["programs"]!.AsArray()
+            .Single(p => p!["id"]!.GetValue<string>() == "complete_unit_test")!;
+        WriteFixture();
+        File.Delete(Path.Combine(_directory, "tests", "MathTests.cs"));
+        File.WriteAllText(Path.Combine(_directory, "tests", "MathTests.calr"), program["calor"]!.GetValue<string>());
+        var result = await RunAsync(mcp: false);
+        Assert.Equal(0, result.GetProperty("exitCode").GetInt32());
+        Assert.True(result.GetProperty("testsRun").GetInt32() >= 1, result.ToString());
+    }
+
+    [Fact]
+    public async Task HelpQueryTest_ReturnsCalorTestExample()
+    {
+        var help = await new HelpTool().ExecuteAsync(JsonSerializer.SerializeToElement(new { action = "syntax", query = "test" }));
+        Assert.False(help.IsError);
+        var text = help.Content[0].Text!;
+        Assert.Contains("[@Fact]", text);
+        Assert.Contains("MathUtil.Add(2, 3)", text);
     }
 
     [Fact]

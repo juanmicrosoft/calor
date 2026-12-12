@@ -65,8 +65,11 @@ for the JSON schema, SARIF mapping, and exit-code contract.
 calor check path/to/sources --format json
 ```
 
-`check` snapshots `.calr` files and the existing `tests/*.cs` xUnit layout,
-including `tests/shims/TestShim.calor.cs`. Discovery excludes `bin/`, `obj/`,
+`check` snapshots `.calr` files and the xUnit tests in the top-level `tests/`
+folder: `tests/*.cs` and `tests/*.calr`, plus `tests/shims/TestShim.calor.cs`.
+A `tests/*.calr` file is a test, not library source: it is compiled with the
+library in one compilation and its C# goes into the test project. `.calr` files
+in subfolders of `tests/` stay library source. Discovery excludes `bin/`, `obj/`,
 and `reference/`. It compiles the snapshot once with strict effects and contract
 verification, builds an isolated temporary project, then runs tests with
 `--no-build`. It does not repair source or modify project files. A file target
