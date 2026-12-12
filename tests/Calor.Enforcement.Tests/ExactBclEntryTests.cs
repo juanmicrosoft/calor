@@ -87,6 +87,13 @@ public class ExactBclEntryTests
         { "System.Linq.Enumerable", "Distinct", ["System.Collections.Generic.IEnumerable`1"], EffectMemberKind.Method, false },
         { "System.Linq.Enumerable", "AsEnumerable", ["System.Collections.Generic.IEnumerable`1"], EffectMemberKind.Method, false },
         { "System.Linq.Enumerable", "Range", ["System.Int32", "System.Int32"], EffectMemberKind.Method, false },
+        // Object: GetType and ReferenceEquals are non-virtual and compare or return identity.
+        { "System.Object", "GetType", [], EffectMemberKind.Method, true },
+        { "System.Object", "ReferenceEquals", ["System.Object", "System.Object"], EffectMemberKind.Method, true },
+        // Equals and GetHashCode dispatch to the runtime type's override; no overload is exact.
+        { "System.Object", "Equals", ["System.Object"], EffectMemberKind.Method, false },
+        { "System.Object", "Equals", ["System.Object", "System.Object"], EffectMemberKind.Method, false },
+        { "System.Object", "GetHashCode", [], EffectMemberKind.Method, false },
     };
 
     [Theory]

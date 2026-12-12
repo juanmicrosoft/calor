@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
-  "totalDelta": 111,
-  "note": "#1731 exact BCL entries: +107 ExactBclEntryTests (51 String, numeric/bool and Enumerable members x shipped-manifest and assumption-withdrawn precedence cases, 4 Done-when compile probes, 1 LINQ probe); +4 StringContracts_SafeSelectedMembersHaveExactAuthorityAndExecute rows. No new skipped cases."
+  "totalDelta": 121,
+  "note": "#1731 exact BCL entries: +117 ExactBclEntryTests (56 String, numeric/bool, Enumerable and Object members x shipped-manifest and assumption-withdrawn precedence cases, 4 Done-when compile probes, 1 LINQ probe); +4 StringContracts_SafeSelectedMembersHaveExactAuthorityAndExecute rows. No new skipped cases."
 }

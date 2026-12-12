@@ -582,7 +582,9 @@
         "GetHashCode": [],
         "GetType": [],
         "ReferenceEquals": [],
-        "MemberwiseClone": []
+        "MemberwiseClone": [],
+        "GetType()": [],
+        "ReferenceEquals(System.Object,System.Object)": []
       }
     },
     {
