@@ -131,18 +131,29 @@ internal static class ExecutionWorkspace
             IncludeImplicitSystemUsing: !parseResult.GetValue(noImplicitSystemOption));
     }
 
-    internal sealed record PreparedExecution(string Dotnet, List<CompiledUnit> Units);
+    internal sealed record PreparedExecution(string Dotnet, List<CompiledUnit> Units, List<CompiledUnit> TestUnits);
 
     /// <summary>
     /// Shared run/test prologue: resolve sources, locate the dotnet CLI, and
     /// compile everything. Returns null with <paramref name="exitCode"/> set
-    /// when any step fails.
+    /// when any step fails. Top-level tests/*.calr files are test sources:
+    /// without <paramref name="testReferences"/> (<c>calor run</c>) they are
+    /// left out of the compilation; with it they are compiled in the same
+    /// compilation as the library, against the returned test-framework
+    /// assemblies, and their C# is returned in <see cref="PreparedExecution.TestUnits"/>.
     /// </summary>
-    internal static PreparedExecution? Prepare(string path, ExecutionSettings settings, out int exitCode)
+    internal static PreparedExecution? Prepare(string path, ExecutionSettings settings, out int exitCode,
+        Func<string, IReadOnlyList<string>?>? testReferences = null)
     {
         exitCode = 0;
 
-        var sources = ResolveSources(path, out var error);
+        var sources = ResolveSources(path, out var testSources, out var error);
+        if (sources != null && testReferences == null && sources.Count == 0)
+        {
+            sources = null;
+            error = $"No .calr program sources found in directory: {path} (top-level tests/*.calr files are tests and are not part of the program)";
+        }
+
         if (sources == null)
         {
             Console.Error.WriteLine($"Error: {error}");
@@ -158,27 +169,48 @@ internal static class ExecutionWorkspace
             return null;
         }
 
-        var units = CompileSources(sources, settings);
-        if (units == null)
+        IReadOnlyList<string> references = [];
+        if (testReferences == null)
+        {
+            testSources = [];
+        }
+        else if (testSources.Count > 0)
+        {
+            var resolved = testReferences(dotnet);
+            if (resolved == null)
+            {
+                exitCode = 2;
+                return null;
+            }
+
+            references = resolved;
+        }
+
+        var compiled = CompileSources(sources, settings, testSources, references);
+        if (compiled == null)
         {
             exitCode = 1;
             return null;
         }
 
-        return new PreparedExecution(dotnet, units);
+        return new PreparedExecution(dotnet, compiled.Value.Units, compiled.Value.TestUnits);
     }
 
     /// <summary>
     /// Resolves a path argument (a .calr file or a directory containing .calr files)
-    /// to the list of source files. Files under bin/, obj/, or reference/ directory
+    /// to the list of library source files. Files under bin/, obj/, or reference/ directory
     /// segments are skipped (with a stderr warning listing them) — reference/ holds
     /// benchmark-pair reference solutions that duplicate the primary modules.
+    /// .calr files directly in the directory's top-level tests/ folder are test
+    /// sources: they are returned in <paramref name="testSources"/>, not as library
+    /// sources (.calr files in subdirectories of tests/ stay library sources).
     /// Returns null and sets <paramref name="error"/> when the path is invalid or
     /// contains no Calor sources.
     /// </summary>
-    internal static List<FileInfo>? ResolveSources(string path, out string error)
+    internal static List<FileInfo>? ResolveSources(string path, out List<FileInfo> testSources, out string error)
     {
         error = string.Empty;
+        testSources = [];
 
         if (File.Exists(path))
         {
@@ -202,6 +234,10 @@ internal static class ExecutionWorkspace
                 {
                     skipped.Add(Path.GetRelativePath(path, file));
                 }
+                else if (IsTestSource(path, file))
+                {
+                    testSources.Add(new FileInfo(Path.GetFullPath(file)));
+                }
                 else
                 {
                     sources.Add(new FileInfo(Path.GetFullPath(file)));
@@ -215,7 +251,7 @@ internal static class ExecutionWorkspace
                     string.Join(", ", skipped));
             }
 
-            if (sources.Count == 0)
+            if (sources.Count == 0 && testSources.Count == 0)
             {
                 error = $"No .calr files found in directory: {path}";
                 return null;
@@ -226,6 +262,19 @@ internal static class ExecutionWorkspace
 
         error = $"File or directory not found: {path}";
         return null;
+    }
+
+    /// <summary>
+    /// True for a file directly in the top-level tests/ folder of <paramref name="root"/>.
+    /// The folder name compares case-insensitively except on Linux, matching how
+    /// tests/*.cs discovery resolves the folder on each file system's default.
+    /// </summary>
+    internal static bool IsTestSource(string root, string file)
+    {
+        var segments = Path.GetRelativePath(root, file)
+            .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return segments.Length == 2 && segments[0].Equals("tests",
+            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsInExcludedDirectory(string root, string file)
@@ -245,14 +294,19 @@ internal static class ExecutionWorkspace
     /// (including permissive demotions) are always printed and cross-module
     /// effect enforcement honors the permissive policy. Returns null on errors.
     /// </summary>
-    internal static List<CompiledUnit>? CompileSources(IReadOnlyList<FileInfo> sources, ExecutionSettings settings)
+    internal static (List<CompiledUnit> Units, List<CompiledUnit> TestUnits)? CompileSources(
+        IReadOnlyList<FileInfo> sources, ExecutionSettings settings,
+        IReadOnlyList<FileInfo>? testSources = null, IReadOnlyList<string>? testReferences = null)
     {
         var units = new List<CompiledUnit>();
+        var testUnits = new List<CompiledUnit>();
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usedTestNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tests = new HashSet<string>((testSources ?? []).Select(f => f.FullName), StringComparer.Ordinal);
         var policy = settings.Permissive ? UnknownCallPolicy.Permissive : UnknownCallPolicy.Strict;
 
         var result = CompilationDriver.CompileAll(
-            sources,
+            [.. sources, .. testSources ?? []],
             file => new CompilationOptions
             {
                 Verbose = settings.Verbose,
@@ -262,23 +316,34 @@ internal static class ExecutionWorkspace
                 VerifyContracts = settings.Verify,
                 ElideProvenGuards = !settings.KeepProvenGuards,
                 ContractMode = CompilationDriver.ParseContractMode(settings.ContractMode),
-                ProjectDirectory = Path.GetDirectoryName(file.FullName)
+                ProjectDirectory = Path.GetDirectoryName(file.FullName),
+                // One project pass binds every module in a shared image, so the
+                // test framework is referenced by all sources, not only the tests.
+                ReferencedAssemblyPaths = testReferences
             },
             crossModuleEnforcement: settings.EnforceEffects,
             crossModulePolicy: policy,
             onCompiled: (file, compileResult) =>
             {
-                var baseName = Path.GetFileNameWithoutExtension(file.Name);
-                var fileName = $"{baseName}.g.cs";
-                for (var i = 2; !usedNames.Add(fileName); i++)
-                {
-                    fileName = $"{baseName}_{i}.g.cs";
-                }
-
-                units.Add(new CompiledUnit(fileName, compileResult.GeneratedCode));
+                var isTest = tests.Contains(file.FullName);
+                (isTest ? testUnits : units).Add(new CompiledUnit(
+                    UniqueUnitName(file, isTest ? usedTestNames : usedNames), compileResult.GeneratedCode));
             });
 
-        return result.AnyErrors ? null : units;
+        return result.AnyErrors ? null : (units, testUnits);
+    }
+
+    /// <summary>Generated file name for a source, unique within one generated project.</summary>
+    internal static string UniqueUnitName(FileInfo file, HashSet<string> usedNames)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(file.Name);
+        var fileName = $"{baseName}.g.cs";
+        for (var i = 2; !usedNames.Add(fileName); i++)
+        {
+            fileName = $"{baseName}_{i}.g.cs";
+        }
+
+        return fileName;
     }
 
     /// <summary>
@@ -310,18 +375,6 @@ internal static class ExecutionWorkspace
             File.WriteAllText(Path.Combine(projectDir, unit.FileName), unit.GeneratedCode);
         }
 
-        var runtimePath = Path.Combine(AppContext.BaseDirectory, "Calor.Runtime.dll");
-        var runtimeReference = File.Exists(runtimePath)
-            ? $"""
-                 <ItemGroup>
-                   <Reference Include="Calor.Runtime">
-                     <HintPath>{EscapeForMsBuildValue(runtimePath)}</HintPath>
-                     <Private>true</Private>
-                   </Reference>
-                 </ItemGroup>
-               """
-            : "  <!-- Calor.Runtime.dll not found next to the compiler; runtime types unavailable -->";
-
         var csproj = $"""
             <Project Sdk="Microsoft.NET.Sdk">
 
@@ -335,7 +388,7 @@ internal static class ExecutionWorkspace
               </PropertyGroup>
               {(includeImplicitSystemUsing ? "<ItemGroup><Using Include=\"System\" /></ItemGroup>" : "")}
 
-            {runtimeReference}
+            {RuntimeReference()}
 
             </Project>
             """;
@@ -343,6 +396,25 @@ internal static class ExecutionWorkspace
         var csprojPath = Path.Combine(projectDir, $"{projectName}.csproj");
         File.WriteAllText(csprojPath, csproj);
         return csprojPath;
+    }
+
+    /// <summary>
+    /// MSBuild item group referencing the Calor.Runtime assembly shipped next to
+    /// the running compiler, which generated C# may use.
+    /// </summary>
+    internal static string RuntimeReference()
+    {
+        var runtimePath = Path.Combine(AppContext.BaseDirectory, "Calor.Runtime.dll");
+        return File.Exists(runtimePath)
+            ? $"""
+                 <ItemGroup>
+                   <Reference Include="Calor.Runtime">
+                     <HintPath>{EscapeForMsBuildValue(runtimePath)}</HintPath>
+                     <Private>true</Private>
+                   </Reference>
+                 </ItemGroup>
+               """
+            : "  <!-- Calor.Runtime.dll not found next to the compiler; runtime types unavailable -->";
     }
 
     /// <summary>

@@ -11,8 +11,37 @@ calor test <path> [options]
 ```
 
 `path` can be a `.calr` file or a directory. A directory may contain a
-`tests/` subdirectory of `*.cs` xUnit tests. Source discovery excludes `bin/`,
-`obj/`, and `reference/`.
+top-level `tests/` folder of xUnit tests written in C# (`tests/*.cs`), in Calor
+(`tests/*.calr`), or both. Source discovery excludes `bin/`, `obj/`, and
+`reference/`.
+
+A `tests/*.calr` file is a test source, not part of the library. It is compiled
+in the same compilation as the library, with the same options, so it calls
+library functions by their Calor names. Its generated C# goes into the test
+project, which references xUnit and `Calor.Runtime`. A test class imports
+`Xunit`, puts `[@Fact]` after each test function's name, and declares
+`! unknown`, because xUnit assertions have no effect row. The body of
+`tests/MathTests.calr`, under its `module MathTests` header, looks like this
+(`calor_help` with the query `test` returns the complete file):
+
+```calor-fragment
+using Xunit
+class MathTests
+  func Sum [@Fact] public () → void
+    ! unknown
+    Assert.Equal(5, MathUtil.Add(2, 3))
+```
+
+A C# test reaches the same function through its generated container,
+`MathUtil.MathUtilModule.Add`. `.calr` files in subfolders of `tests/` remain
+library sources, and `.cs` files there are not discovered. `calor run` leaves
+top-level `tests/*.calr` files out of the program it builds.
+
+Before compiling Calor tests, the command restores the generated test project
+so the tests bind against xUnit; this may contact NuGet. In a `Calor.Sdk`
+project, `dotnet build` still compiles every `**/*.calr` file, including
+`tests/*.calr`, into that project, which does not reference xUnit. Only the
+project-less `calor test` and `calor check` commands treat them as tests.
 
 | Option | Description |
 |:-------|:------------|
@@ -32,8 +61,8 @@ execution path for a Calor file or source directory.
 `calor check <path>` compiles, builds, tests, and verifies contracts in one
 call. It snapshots source and test files before compiling, uses one compilation
 for both execution and proof results, and leaves original files unchanged.
-Tests use the same directory layout as `calor test`, including the optional
-`tests/shims/TestShim.calor.cs`. A single-file target does not discover tests;
+Tests use the same directory layout as `calor test` (`tests/*.cs` and
+`tests/*.calr`), including the optional `tests/shims/TestShim.calor.cs`. A single-file target does not discover tests;
 pass a directory to run them.
 
 ```bash
