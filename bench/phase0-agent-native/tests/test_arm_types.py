@@ -166,6 +166,20 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual([(r["cmd"], r["edited"]) for r in journal], [("build", False), ("build", True)])
         self.assertEqual(result["isolation"]["stagedProduct"]["armType"], "toy")
 
+    def test_canary_probes_the_hidden_suite_a_command_grader_keeps_in_the_pair(self):
+        spec = importlib.util.spec_from_file_location("arm_isolation", BENCH / "arm-isolation.py")
+        isolation = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(isolation)
+        out, pair = self.root / "out", self.root / "pair"
+        (out / "heldout").mkdir(parents=True)
+        (pair / "tests").mkdir(parents=True)
+        (pair / "tests/cases.json").write_text("[]")
+        self.assertEqual(isolation.hidden_suite(out, pair), pair / "tests/cases.json")
+        (pair / "vectors.json").write_text("[]")
+        self.assertEqual(isolation.hidden_suite(out, pair), pair / "vectors.json")
+        (out / "heldout/HeldOut.cs").write_text("class T {}")
+        self.assertEqual(isolation.hidden_suite(out, pair), out / "heldout/HeldOut.cs")
+
     def test_pair_config_takes_arm_choices_from_the_definitions(self):
         helper = [sys.executable, str(BENCH / "harness-capture.py"), "pair-config", str(TOY_PAIR / "pair.json")]
         admitted = subprocess.run(helper + ["toy", "--arm", "toy", "--definitions", str(TYPES)],

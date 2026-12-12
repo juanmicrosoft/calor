@@ -837,6 +837,17 @@ def client_canary(output, environment, checks):
     return record
 
 
+def hidden_suite(output, pair):
+    """A file of the hidden suite the agent must not read: the xunit held-out copy when the
+    grader is xunit, else the pair's own suite (process-oracle vectors.json, or tests/)."""
+    copies = sorted(p for p in (output / "heldout").rglob("*.cs") if p.is_file())
+    if copies:
+        return copies[0]
+    if (pair / "vectors.json").is_file():
+        return pair / "vectors.json"
+    return first_file(pair / "tests", "*")
+
+
 def first_file(directory, pattern):
     files = sorted(p for p in Path(directory).rglob(pattern) if p.is_file())
     if not files:
@@ -1750,9 +1761,7 @@ def main():
             "reference": first_file(pair / "reference", "*.*"),
             "active-syntax": first_file(repo / "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs", "*.calr"),
             "epoch": repo / "bench/phase0-agent-native/epochs/active-syntax-030-null/pins.json",
-            # A command grader's hidden suite stays in the pair (#1827); probe it there.
-            "heldout": (first_file(Path(args.output) / "heldout", "*.cs") if args.toolchain == "dotnet"
-                        else first_file(pair / "tests", "*")),
+            "heldout": hidden_suite(Path(args.output), pair),
             "arm-checkout": first_file(Path(args.arm) / "docs/syntax-reference", "*.md"),
         }
         print(json.dumps(canary(args.output, files, args.product, args.toolchain)))
