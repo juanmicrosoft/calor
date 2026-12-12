@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Offline o200k_base counter for the tokenizer-set tooling (#1799). Its only
+       source is Calor; the generated C# lands in obj/calor/ and is gitignored.
+       scripts/count_tokens_o200k.py drives it on a count_tokens.py manifest. The
+       tokenizer data is the pinned embedded package, so counting needs no network. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>calor-o200k-count</AssemblyName>
+    <!-- Calor's generated-C# validation does not apply the SDK's default NoWarn
+         (CS1701/CS1702), so the unification note for Microsoft.ML.Tokenizers,
+         built against System.Runtime 8.0, fails it under TreatWarningsAsErrors.
+         The C# build itself still suppresses both through the SDK defaults. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <CalorTasksAssembly>$(MSBuildThisFileDirectory)..\..\src\Calor.Tasks\bin\$(Configuration)\net10.0\Calor.Tasks.dll</CalorTasksAssembly>
+    <CalorOutputDirectory>$(MSBuildThisFileDirectory)obj\calor\</CalorOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Calor.Runtime\Calor.Runtime.csproj" />
+    <!-- Build-order dependency: Sdk.targets compiles through Calor.Tasks.dll. -->
+    <ProjectReference Include="..\..\src\Calor.Tasks\Calor.Tasks.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same pinned packages ProxyTokenizer uses (Directory.Packages.props). -->
+    <PackageReference Include="Microsoft.ML.Tokenizers" />
+    <PackageReference Include="Microsoft.ML.Tokenizers.Data.O200kBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <CalorCompile Include="**\*.calr" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\Calor.Sdk\Sdk\Sdk.targets" />
+
+</Project>
