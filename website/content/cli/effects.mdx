@@ -23,8 +23,12 @@ calor effects validate --project ./src/MyApp
 calor effects suggest --input src/App.calr --output .calor-effects.suggested.json
 ```
 
-With `--merge`, `suggest` updates `.calor-effects.json`; review that generated
-file before committing it. For package-wide inference and provenance, use
+With `--merge`, `suggest` adds its entries to `.calor-effects.json`, the
+manifest the compiler trusts most. Every entry it writes, merged or in the
+stand-alone template, is `["unknown"]`: the call now resolves, but callers are
+still charged the `unknown` effect, so a pure caller keeps reporting
+`Calor0410`. Replace each entry with the member's real effects after reading
+its code. For package-wide inference and provenance, use
 [`calor import`](/docs/cli/import/). See the [effect-manifest guide](/docs/guides/effect-manifests-dotnet-ecosystem/)
 for resolution order and manifest format.
 
@@ -55,6 +59,12 @@ the command:
 This is deliberate: a missing manifest entry remains visible as an unresolved
 call, while a guessed entry could silently assign the wrong effects.
 
-`--merge` is additive, but generated entries still require review. Confirm the
-fully qualified member, parameter types, effect row, and provenance before
+`--merge` is additive: it never changes an entry that already exists, and it
+keeps the file's `confidence` label. If the existing `.calor-effects.json`
+cannot be parsed, the command prints the parse error, leaves the file
+unchanged, and exits with a non-zero code.
+
+`suggest` never claims a member is pure. An empty list (`[]`) in a manifest
+means "no effects", so write it only after you have read the member. Confirm
+the fully qualified member, parameter types, effect row, and provenance before
 committing `.calor-effects.json`.

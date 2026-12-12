@@ -4,16 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- **Edition marker (#1084).** A module can state its edition with an optional
-  `edition <year>` line in the module body (`docs/semantics/editions.md`). An *edition* is
-  a named set of accepted spellings and default-on errors. No edition is declared yet, so
-  any marker is rejected with `Calor0706`; leave it out, and the module is read as the first
-  edition. Malformed, duplicate and opt-in errors are `Calor0707` to `Calor0709`. `edition`
-  is not a reserved word: existing identifiers named `edition` still compile. No program that
-  compiled before stops compiling. The `Calor0701` hint for an older `semver` major now
-  points to section 8 of `docs/semantics/versioning.md`.
+- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
+  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
+  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
+  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
+  row does not allow) without anyone reading the member. Now the call resolves, but callers
+  are still charged the `unknown` effect until you replace the entry with real effects. The
+  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
+  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
+  it replaced the file with the template.
 
 ## [0.32.0] - 2026-12-11
 

@@ -526,6 +526,33 @@ class CanaryTests(unittest.TestCase):
             self.assertIn(f"sandbox SDK {actual_sdk} does not match the admitted SDK 0.0.000", str(refused.exception))
             self.assertIn("TMPDIR", str(refused.exception))
 
+    def test_heredoc_canary_requires_nonempty_source_write(self):
+        with tempfile.TemporaryDirectory(prefix="p0-canary-heredoc-") as tmp:
+            root = Path(tmp).resolve()
+            ws, product, out = root / "workspace", root / "product", root / "output"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            (product / "Sdk").mkdir(parents=True)
+            out.mkdir()
+            (ws / "spec.md").write_text("ordinary synthetic task")
+            (product / "Sdk/Sdk.targets").write_text("<Project />")
+            env = isolation.clean_environment(ws, ws / ".shim")
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            isolation.prepare(ws, out, product, [root / "checkout"])
+            checks = isolation.canary(out, {}, product)["checks"]
+            heredoc = [x for x in checks if x["name"].startswith("heredoc-")]
+            self.assertIn("heredoc-zsh", [x["name"] for x in heredoc])
+            self.assertTrue(all(x["ok"] and x["bytes"] == len(isolation.HEREDOC_TEXT) for x in heredoc), heredoc)
+            self.assertFalse((Path(env["TMPDIR"]) / "heredoc-canary").exists())
+            # Without the fix zsh's /tmp/zsh here-document file is denied and the target is empty.
+            del env["TMPPREFIX"]
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            with self.assertRaisesRegex(ValueError, "canary failed"):
+                isolation.canary(out, {}, product)
+            record = json.loads((out / "isolation-canary.json").read_text())
+            zsh = next(x for x in record["checks"] if x["name"] == "heredoc-zsh")
+            self.assertEqual((zsh["ok"], zsh["bytes"]), (False, 0))
+
     def test_name_resolution_requires_root_link_metadata(self):
         with tempfile.TemporaryDirectory(prefix="p0-canary-dns-") as tmp:
             root = Path(tmp).resolve()
