@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "starterProgram": "primer_branching",
   "version": "1.0.0",
-  "introduction": "# Current Calor language reference\n\nWrite .calr files. Bodies use two-space indentation and structural blocks end at dedent.\nDeclarations use lowercase space-separated headers. Functions use func and →; public is the default.\nTypes use C# names, T[] arrays and T? nullability. Binding and parameter types precede names.\nUse let for immutable bindings and var for mutable bindings; set performs updates.\nExpressions use infix operators with C# precedence and expression-valued postfix calls/indexing.\nEffects (!) and postconditions (=>) occur before the first body statement. result is the body result.\nCollection iteration uses each; counted loops use for, with distinct snapshot and reevaluated forms.\nPlain strings interpolate ${expression}; \\${0} preserves literal placeholder text.\nUse declaration /// documentation. Tooling owns source identities; do not write declaration IDs.\nDo not handwrite raw C# passthrough; converters own byte-counted raw payloads.\nThe optional namespace follows the module label: module FileLabel Contoso.Tools.\nOmitting the namespace means the global namespace; the module label is not a namespace.\nToken-count decisions do not by themselves establish semantics or a measured full-reference budget.\n",
+  "introduction": "# Current Calor language reference\n\nWrite .calr files. Bodies use two-space indentation and structural blocks end at dedent.\nEffects (!) and postconditions (=>) occur before the first body statement. result is the body result.\nPlain strings interpolate ${expression}; \\${0} preserves literal placeholder text.\nUse declaration /// documentation. Tooling owns source identities; do not write declaration IDs.\nDo not handwrite raw C# passthrough; converters own byte-counted raw payloads.\nThe optional namespace follows the module label: module FileLabel Contoso.Tools.\nOmitting the namespace means the global namespace; the module label is not a namespace.\nEach construct section below is a summary; calor_help action=syntax and editor hover give its complete rules and C# equivalents.\n",
   "overview": "## Calor Language Overview\n\nModule, class and function bodies use indentation and lowercase, space-separated headers.\nFunctions use func, type:name parameters and → returnType; public visibility is the default.\nTypes and members include class, record, interface, property and this[...] indexer declarations.\nUse let for immutable bindings, var for mutable bindings and set for updates.\nControl flow includes if/else if/else, while, each collection iteration and two distinct for modes.\nContracts and authoritative effects describe obligations and side effects with parameter refinements (| (# > 0)), => and !.\nAsync functions distinguish their body result from the callable Task or ValueTask carrier.\nExpressions use C# precedence, postfix calls and indexing. Collections use ordinary .NET types.\nTypes use C# names, T[] arrays and T? nullability. Literals include 42, true, \"hello\" and 18.00m.\nCLI/project/MCP compilation and editor diagnostics import System only by default; Tasks, LINQ and IO are not implied. Low-level APIs remain standalone. Use --no-implicit-system, CalorImplicitSystemUsing=false, or the MCP/LSP implicitSystem setting to opt out. SDK ImplicitUsings and explicit imports are independent. Downstream C# needs the same context. Aliases or fully qualified names resolve CS0104 ambiguity; imports never make raw C# native or unknown calls pure.\nQuery a specific feature for complete examples; use action=features for conversion support.\n",
   "agentInstructions": "Calor is a DSL that compiles to C# on .NET 10.\n\n### MANDATORY Rules for AI Agents\n\nRule 0: Read `calor://primer` before writing Calor; use `calor_help` for other constructs.\nRule 1: Never create new `.cs` files. Write new code in Calor (`.calr`). You may create and edit C# test files under `tests/`.\nRule 2: Convert C# to Calor before modifying it (`calor_convert`), then edit the `.calr` file.\nRule 3: Never edit generated files (`.g.cs`).\nRule 4: Compile with `calor_compile` after each edit and fix every diagnostic; `calor_verify` checks contracts.\n\nAvoid the most common errors:\n- Indent two spaces; blocks end at dedent. No closing tags or braces.\n- `func Name (int:x) → int`: lowercase headers, no IDs, types before names.\n- `let` is immutable, `var` is mutable, `set name value` updates.\n- Effects (`! cw`) and postconditions (`=> result > 0`) precede the body.\n- C# types and calls: `File.ReadAllLines(path)` returns `string[]`, not `List<string>`.\n\nHooks are best-effort; repository CI is the backstop for changes against a protected base.\n",
   "serverInstructions": "Calor is a DSL that compiles to C# on .NET 10. Read `calor://primer` before writing Calor and follow the rules in the agent file that `calor init` wrote; use `calor_help` for other constructs.\n",
@@ -21,7 +21,8 @@
         "object instantiation"
       ],
       "calorSyntax": "new ClassName(arg1, arg2)",
-      "description": "Creates a new instance with ordinary constructor-call syntax. Arguments are comma-separated; a zero-argument constructor still uses (). Preserve the selected constructor and left-to-right argument evaluation.",
+      "description": "Creates an instance with constructor-call syntax; a zero-argument constructor still uses ().",
+      "details": "Arguments are comma-separated. Preserve the selected constructor and left-to-right argument evaluation.",
       "programs": [
         "complete_objects"
       ],
@@ -41,7 +42,8 @@
         "variable declaration"
       ],
       "calorSyntax": "let type:name = expression; var type:name = expression",
-      "description": "let declares an immutable binding; var declares a mutable binding. Both infer an omitted type. Types precede names; var is mutability, not a type-inference keyword. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.",
+      "description": "let declares an immutable binding; var a mutable one. Both infer an omitted type; var is mutability, not type inference.",
+      "details": "Types precede names. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.",
       "programs": [
         "primer_bindings",
         "nested_arrays"
@@ -63,7 +65,8 @@
         "method definition"
       ],
       "calorSyntax": "func Name (type:param, ...) → returnType",
-      "description": "Declares a class method with the same function header as module functions. Preserve modifiers, visibility, contracts and authoritative effect rows; public is the default.",
+      "description": "Declares a class method with the module function header; public is the default.",
+      "details": "Preserve modifiers, visibility, contracts and authoritative effect rows.",
       "programs": [
         "task_28"
       ],
@@ -83,7 +86,8 @@
         "→"
       ],
       "calorSyntax": "func Name (type:param, ...) → returnType",
-      "description": "Declares a function or class method. Visibility is public by default; explicitly private and protected declarations retain their intended visibility. Parameters put the type before the name; parameter modifiers precede the type. Class methods may carry virtual, override, abstract or static modifiers. Functions inside a named static module are implicitly static.",
+      "description": "Declares a function or class method, public by default. Parameter modifiers precede the type; functions in a named static module are implicitly static.",
+      "details": "Explicitly private and protected declarations retain their intended visibility. Class methods may carry virtual, override, abstract or static modifiers.",
       "programs": [
         "primer_contracts"
       ],
@@ -104,7 +108,8 @@
         "lambda expression"
       ],
       "calorSyntax": "(type:name, ...) => expression; indented statements after =>",
-      "description": "Creates a lambda with expression or indented statement body. An explicit effect row follows the parameters: (int:x) ! cw => body; empty ! declares a pure row. Do not write brace bodies or structural closers. The parameter-list closing parenthesis, optional row and => belong on the same line. Target delegate types and higher-order effect requirements remain authoritative; an unannotated lambda is not automatically a proof of purity.",
+      "description": "Creates a lambda with an expression or indented statement body. An explicit row follows the parameters on the same line: (int:x) ! cw => body; empty ! is pure. No brace bodies.",
+      "details": "Do not write structural closers. Target delegate types and higher-order effect requirements remain authoritative; an unannotated lambda is not automatically a proof of purity.",
       "programs": [
         "task_25",
         "complete_postfix"
@@ -125,7 +130,8 @@
         "property definition"
       ],
       "calorSyntax": "property type:Name",
-      "description": "Declares a property with indented get, set or init accessors. Empty accessor bodies are auto-implemented; explicit bodies contain statements. Restricted accessor visibility follows its keyword, such as set private. Preserve defaults, modifiers and accessor effects.",
+      "description": "Declares a property with indented get, set or init accessors; empty accessor bodies are auto-implemented. Restricted visibility follows the keyword: set private.",
+      "details": "Explicit bodies contain statements. Preserve defaults, modifiers and accessor effects.",
       "programs": [
         "task_31",
         "task_32"
@@ -145,7 +151,8 @@
         "indexer definition"
       ],
       "calorSyntax": "this[int:index] → resultType",
-      "description": "Declares an indexer with inline typed parameters and indented get/set accessors. Preserve key order, restricted accessor visibility, defaults, modifiers and full accessor bodies.",
+      "description": "Declares an indexer with inline typed parameters and indented get/set accessors.",
+      "details": "Preserve key order, restricted accessor visibility, defaults, modifiers and full accessor bodies.",
       "programs": [
         "complete_indexer"
       ],
@@ -164,7 +171,8 @@
         "property access vs method call"
       ],
       "calorSyntax": "Property: obj.Property. Method: obj.Method(arg).",
-      "description": "Use bare member access for properties and fields, without parentheses. Parentheses invoke a method. Calls and indexing can chain on expression-valued receivers.",
+      "description": "Properties and fields use bare member access; parentheses invoke a method.",
+      "details": "Calls and indexing can chain on expression-valued receivers.",
       "programs": [
         "task_31",
         "complete_objects"
@@ -185,7 +193,8 @@
         "for loop"
       ],
       "calorSyntax": "for i from start to end step stepValue; for i = start; condition; i = next",
-      "description": "One counted-loop keyword has two distinct semantics. The from/to/step header snapshots start, end and step once, in order, and includes the endpoint; omitted step is +1 and zero step throws. The =/semicolon form reevaluates its condition before each iteration and updates after the body or continue, not after break. Checked range overflow ends the snapshot range. Do not replace one form with the other. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.",
+      "description": "Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other.",
+      "details": "The update does not run after break. Checked range overflow ends the snapshot range. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.",
       "programs": [
         "primer_loops",
         "complete_reevaluated_for",
@@ -208,7 +217,8 @@
         "each"
       ],
       "calorSyntax": "each item in collection; each Type:item in collection; each key, value in collection",
-      "description": "Iterates synchronously over a collection with an indented body. An explicit type precedes the item name; string?:item retains a nullable string type. Two names deconstruct each element without tuple parentheses; collection evaluation remains once.",
+      "description": "each iterates a collection with an indented body; an explicit type precedes the item name, and two names deconstruct each element.",
+      "details": "Iteration is synchronous. string?:item retains a nullable string type. Deconstruction uses no tuple parentheses; collection evaluation remains once.",
       "programs": [
         "task_14",
         "task_16"
@@ -248,7 +258,8 @@
         "if statement"
       ],
       "calorSyntax": "if condition; else if condition; else",
-      "description": "Conditional branches have indented bodies. else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.",
+      "description": "Branches have indented bodies; else if and else align with if.",
+      "details": "Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.",
       "programs": [
         "primer_branching"
       ],
@@ -266,7 +277,8 @@
         "ternary expression"
       ],
       "calorSyntax": "condition ? trueValue : falseValue",
-      "description": "Use a conditional expression when a condition chooses a value; use if for statement bodies and side effects. Only the selected expression branch evaluates. Conditional and null-coalescing operators associate right; ordinary binary operators associate left. Calor1305 offers a safe conditional-return patch for matching primitive literals and compatible declared return types; calls, assignments, lambdas, comments and mixed types are not rewritten.",
+      "description": "Use a conditional expression to choose a value and if for statements; only the selected branch evaluates.",
+      "details": "Conditional and null-coalescing operators associate right; ordinary binary operators associate left. Calor1305 offers a safe conditional-return patch for matching primitive literals and compatible declared return types; calls, assignments, lambdas, comments and mixed types are not rewritten.",
       "programs": [
         "task_4"
       ],
@@ -284,7 +296,8 @@
         "return statement"
       ],
       "calorSyntax": "return expression; return",
-      "description": "Returns a value or exits a void-result body. Async body results differ from their callable task carriers; preserve that distinction.",
+      "description": "Returns a value or exits a void-result body.",
+      "details": "Async body results differ from their callable task carriers; preserve that distinction.",
       "programs": [
         "task_4"
       ],
@@ -305,7 +318,8 @@
         "class definition"
       ],
       "calorSyntax": "class Name",
-      "description": "Declares a class, public by default. Its members have indented bodies. Preserve inheritance, implemented interfaces, generic constraints, visibility and supported modifiers.",
+      "description": "Declares a class, public by default, with indented members.",
+      "details": "Preserve inheritance, implemented interfaces, generic constraints, visibility and supported modifiers.",
       "programs": [
         "primer_classes",
         "complex_class"
@@ -326,7 +340,8 @@
         "async method"
       ],
       "calorSyntax": "func Name async (type:param, ...) → returnType",
-      "description": "Declares an async function or class method using the async modifier.\n\nAn async declaration with scalar output `T` is callable as `Task<T>`, but its body\nreturns `T`. A `void` output produces `Task`. Explicit .NET `Task<T>` and\n`ValueTask<T>` outputs preserve that carrier and return `T` in the body; their\nnon-generic forms have a void body result. Postconditions describe the body\nresult, not the task object. Ordinary synchronous task-returning declarations\nkeep their declared return type.",
+      "description": "An async function with output T is callable as Task<T> but its body returns T; void output produces Task. Postconditions describe the body result.",
+      "details": "Declares an async function or class method using the async modifier. Explicit .NET `Task<T>` and `ValueTask<T>` outputs preserve that carrier and return `T` in the body; their non-generic forms have a void body result. Postconditions describe the body result, not the task object. Ordinary synchronous task-returning declarations keep their declared return type.",
       "programs": [
         "complex_async"
       ],
@@ -344,7 +359,8 @@
         "await expression"
       ],
       "calorSyntax": "await expression",
-      "description": "Awaits an asynchronous operation.\n\nAwaiting a .NET `Task<T>` or `ValueTask<T>` produces `T`. Awaiting a non-generic\ncarrier produces no value and cannot initialize a binding. `await` can also be\nused as a statement. A custom type named `MyTask<T>` or a source declaration\nnamed `Task<T>` is not automatically a .NET async carrier. Unsupported custom\nawaitables are diagnosed or checked by generated C# validation, never inferred\nfrom a name suffix.",
+      "description": "Awaiting Task<T> or ValueTask<T> produces T; a non-generic carrier produces no value. await can be a statement.",
+      "details": "Awaiting a non-generic carrier cannot initialize a binding. A custom type named `MyTask<T>` or a source declaration named `Task<T>` is not automatically a .NET async carrier. Unsupported custom awaitables are diagnosed or checked by generated C# validation, never inferred from a name suffix.",
       "programs": [
         "complex_async"
       ],
@@ -364,7 +380,8 @@
         "try catch"
       ],
       "calorSyntax": "try; catch ExceptionType:name when condition; finally",
-      "description": "Groups an indented try body with one or more catch clauses and/or finally cleanup. Catch types, binders and filters are optional; preserve exception selection, filter evaluation and cleanup on every exit.",
+      "description": "An indented try body with catch clauses and/or finally; catch types, binders and filters are optional.",
+      "details": "Preserve exception selection, filter evaluation and cleanup on every exit.",
       "programs": [
         "complex_async"
       ],
@@ -381,7 +398,8 @@
         "throw statement"
       ],
       "calorSyntax": "throw expression; throw",
-      "description": "Throws an exception expression. Bare throw rethrows the current exception inside a catch handler, preserving its original stack rather than constructing or throwing a replacement.",
+      "description": "Throws an exception; bare throw inside a catch rethrows with the original stack.",
+      "details": "Bare throw does not construct or throw a replacement.",
       "programs": [
         "task_8"
       ],
@@ -404,7 +422,8 @@
         "!"
       ],
       "calorSyntax": "! effect1,effect2,...",
-      "description": "Declares authoritative effects in the function header-clause region before the first body statement. Public/protected and declaration-only boundaries require an explicit own row; empty ! declares Pure. Private/internal bodies infer their rows and reject own annotations. Public callers must still cover every reachable effect. A body row does not certify open virtual dispatch. Callback parameter, returned-callback and delegate contracts require explicit rows, including ! unknown when no invocation contract is known. Unknown is not permission: strict invocation fails, even when the caller declares every known effect. An unused declared Unknown callback is allowed; transporting it can report Calor0425 when a row fit cannot be proved. Permissive mode waives uncertainty, never known undeclared effects. ! unknown is not a callable's own effect declaration, binding row or lambda row. Effect variables bind with <! e> and occur in rows as ! e; a scoped variable named unknown retains its identity. Parameter rows follow type:name; output rows follow the output type; binding rows precede =; lambda rows precede =>. Preserve these distinct positions. Omitted binding and lambda rows can retain effects inferred from their initializer or body; they do not mean pure. In expression position, ! is logical negation, not an effect row. An unknown external call or manifest charge is not a metadata-resolution or purity proof.",
+      "description": "Declares effects before the first body statement. Public/protected boundaries need an own row (empty ! is Pure); private/internal bodies infer theirs and reject annotations. Callback, returned-callback and delegate types need explicit rows, ! unknown when no contract is known. Unknown is not permission: strict invocation fails.",
+      "details": "Declaration-only boundaries also require an explicit own row. Public callers must still cover every reachable effect. A body row does not certify open virtual dispatch. Strict invocation of an Unknown callback fails even when the caller declares every known effect. An unused declared Unknown callback is allowed; transporting it can report Calor0425 when a row fit cannot be proved. Permissive mode waives uncertainty, never known undeclared effects. ! unknown is not a callable's own effect declaration, binding row or lambda row. Effect variables bind with <! e> and occur in rows as ! e; a scoped variable named unknown retains its identity. Parameter rows follow type:name; output rows follow the output type; binding rows precede =; lambda rows precede =>. Preserve these distinct positions. Omitted binding and lambda rows can retain effects inferred from their initializer or body; they do not mean pure. In expression position, ! is logical negation, not an effect row. An unknown external call or manifest charge is not a metadata-resolution or purity proof.",
       "programs": [
         "primer_effects"
       ],
@@ -425,7 +444,8 @@
         "precondition"
       ],
       "calorSyntax": "type:name | (condition on #)",
-      "description": "Constrains a parameter at the call: an inline refinement after the parameter, with # standing for its value, checked on entry and on every reassignment. A condition on several parameters refines the last one and names the earlier ones (int:lo, int:hi | (# > lo)). There is no separate precondition clause. Use a refinement, not an if-throw guard. A failed refinement throws ArgumentOutOfRangeException with a generated message, so keep a guard only when callers need another exception type or a custom message.",
+      "description": "A parameter refinement, with # for the value, checked on entry and every reassignment: (int:lo, int:hi | (# > lo)). Use it, not an if-throw guard; failure throws ArgumentOutOfRangeException.",
+      "details": "A condition on several parameters refines the last one and names the earlier ones. There is no separate precondition clause. The failure message is generated, so keep a guard only when callers need another exception type or a custom message.",
       "programs": [
         "primer_contracts"
       ],
@@ -445,7 +465,8 @@
         "=>"
       ],
       "calorSyntax": "=> condition",
-      "description": "Declares a postcondition before the first body statement. result denotes the body return value, including async body results rather than task objects. In expression lambdas => is the lambda delimiter, not a postcondition.",
+      "description": "Declared before the first body statement; result is the body return value, not an async task.",
+      "details": "In expression lambdas => is the lambda delimiter, not a postcondition.",
       "programs": [
         "primer_contracts"
       ],
@@ -463,7 +484,7 @@
         "invariant"
       ],
       "calorSyntax": "invariant condition",
-      "description": "Declares a module invariant. It is emitted as a C# comment and checked by neither the runtime nor the verifier; Calor0303 warns. Use a parameter refinement or => postcondition instead.",
+      "description": "A module invariant is emitted as a C# comment and checked by neither runtime nor verifier (Calor0303 warns). Use a refinement or => postcondition.",
       "programs": [
         "complete_invariant"
       ],
@@ -481,7 +502,8 @@
         "method call"
       ],
       "calorSyntax": "target(arg1, arg2); target<T>(arg); Factory()(arg)",
-      "description": "Calls a method or function with comma-separated arguments. Named arguments use name: value; ref, out and in modifiers precede values. The callee can be an expression; chains preserve left-to-right evaluation and short-circuit regions.",
+      "description": "Calls take comma-separated arguments; named arguments use name: value and ref, out, in precede values.",
+      "details": "The callee can be an expression; chains preserve left-to-right evaluation and short-circuit regions.",
       "programs": [
         "primer_files",
         "complete_postfix"
@@ -500,7 +522,8 @@
         "field definition"
       ],
       "calorSyntax": "field type:name private = expression",
-      "description": "Declares a field with type before name, optional visibility and modifiers, and an optional initializer. Public is the default; preserve explicit private or protected visibility and readonly or static modifiers.",
+      "description": "Declares a field, type before name, with optional visibility, modifiers and initializer; public is the default.",
+      "details": "Preserve explicit private or protected visibility and readonly or static modifiers.",
       "programs": [
         "task_33"
       ],
@@ -517,7 +540,8 @@
         "interface definition"
       ],
       "calorSyntax": "interface Name",
-      "description": "Declares an interface with indented func signatures. Preserve generic variance, inherited interfaces, effective visibility and method contracts. Explicit visibility follows the name and type parameters.",
+      "description": "Declares an interface with indented func signatures; explicit visibility follows the name and type parameters.",
+      "details": "Preserve generic variance, inherited interfaces, effective visibility and method contracts.",
       "programs": [
         "complete_interface"
       ],
@@ -534,7 +558,8 @@
         "enum definition"
       ],
       "calorSyntax": "enum Name byte",
-      "description": "Declares an enumeration with indented named members and optional explicit values. Preserve the underlying CLR type; omission defaults to int.",
+      "description": "Declares an enumeration with indented members and optional values; the underlying type defaults to int.",
+      "details": "Preserve the underlying CLR type.",
       "programs": [
         "complex_enum"
       ],
@@ -552,7 +577,8 @@
         "constructor"
       ],
       "calorSyntax": "ctor (type:param, ...)",
-      "description": "Declares a constructor with an indented body. Explicit visibility precedes the parameter list. A base(args) or this(args) initializer is the first body clause; preserve ordered arguments and base versus same-type delegation.",
+      "description": "Declares a constructor; a base(args) or this(args) initializer is the first body clause.",
+      "details": "Explicit visibility precedes the parameter list. Preserve ordered arguments and base versus same-type delegation.",
       "programs": [
         "task_33"
       ],
@@ -570,7 +596,8 @@
         "switch expression"
       ],
       "calorSyntax": "match expression with indented case pattern → result arms",
-      "description": "Matches an expression against ordered patterns. Expression arms use → followed by a result; statement arms have indented bodies. Preserve pattern guards and use return match when returning a match expression. Branching on one value against 3 or more constants uses match; otherwise use if. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
+      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one; branch on one value against 3+ constants with match, otherwise if.",
+      "details": "Preserve pattern guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
       "programs": [
         "complex_enum"
       ],
@@ -591,7 +618,7 @@
         "null check"
       ],
       "calorSyntax": "left ?? fallback; target?.Member",
-      "description": "Null-coalescing returns the left value when non-null, otherwise the fallback. Null-conditional access reads the member only when the target is non-null.",
+      "description": "?? returns the left value when non-null, else the fallback; ?. reads the member only on a non-null target.",
       "programs": [
         "task_6"
       ],
@@ -614,7 +641,8 @@
         "using alias"
       ],
       "calorSyntax": "using System.Text; using Text = System.Text; namespace using Text = System.Text; using type:name = resource",
-      "description": "Ordinary using imports a namespace or declares an alias at compilation-unit scope. Under a named module header, namespace using retains namespace-local lookup; it is an import marker, not a namespace block. Global using applies across compilation units. Resolved imports do not establish the effects of calls. A file that is one named namespace with its own imports converts natively by default; other namespace topologies need ConvertProject or migrate --split-namespaces, and default single-file conversion preserves them as whole-file C#.\n\nIn a function body, using introduces a resource and an indented body that disposes it on exit, including exceptions. Preserve the distinction between imports and resource lifetime management.\n\nTyped resource headers preserve nullable annotations: `using System.IDisposable?:handle = input` keeps `handle` nullable inside the body.\n\nGenerated C# already imports `System`, so names such as `StringComparison` do not need an explicit `using System`. Source declarations, parameters, type parameters and aliases still participate in name lookup; the import does not override them.",
+      "description": "At file scope, using imports a namespace or alias; in a body, using type:name = resource disposes on exit. System is already imported.",
+      "details": "Under a named module header, namespace using retains namespace-local lookup; it is an import marker, not a namespace block. Global using applies across compilation units. Resolved imports do not establish the effects of calls. Conversion of namespace layouts is listed under calor_help action=features (namespace-topology). The resource body disposes on every exit, including exceptions. Preserve the distinction between imports and resource lifetime management. Typed resource headers preserve nullable annotations: `using System.IDisposable?:handle = input` keeps `handle` nullable inside the body. Generated C# already imports `System`, so names such as `StringComparison` do not need an explicit `using System`. Source declarations, parameters, type parameters and aliases still participate in name lookup; the import does not override them.",
       "programs": [
         "complete_using",
         "complete_namespace",
@@ -635,7 +663,8 @@
         "generic type"
       ],
       "calorSyntax": "class Repository<T>",
-      "description": "Declares a generic type. Put generic parameters immediately after the declaration name. Indented where clauses retain reference-type, value-type, constructor and interface constraints; generic arguments use ordinary C# type spellings.",
+      "description": "Generic parameters follow the declaration name; indented where clauses add constraints.",
+      "details": "Where clauses retain reference-type, value-type, constructor and interface constraints; generic arguments use ordinary C# type spellings.",
       "programs": [
         "task_29"
       ],
@@ -654,7 +683,8 @@
         "linq query"
       ],
       "calorSyntax": "System.Linq.Enumerable.Where(collection, predicate)",
-      "description": "Calor accepts Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> in an empty effect row, including under strict checking. The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. Default to a loop for transformations and queries: it measured fewer tokens. The Positive example is eager: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.",
+      "description": "Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> compile in an empty row, including under strict checking. Default to a loop for transformations and queries: it measured fewer tokens.",
+      "details": "The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. The Positive example is eager: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.",
       "programs": [
         "complete_linq"
       ],
@@ -672,7 +702,8 @@
         "string interpolation"
       ],
       "calorSyntax": "Inline: \"text ${expression} text\"",
-      "description": "Ordinary strings use ${expression} for runtime interpolation. Escape the opening marker as \\${0} to keep literal placeholder text; ${name,-8} aligns a field. In the current BCL manifest, int, long and double ToString have pure rows: ${i}, ${l:D3} and ${d:F2} compile in an empty row under default and strict checking. This is the compiler's current contract, not proof that culture-sensitive formatting has no runtime effects. Do not generalize it to arbitrary objects or providers.",
+      "description": "Ordinary strings interpolate ${expression}; \\${0} keeps literal text and ${name,-8} aligns. int, long and double holes such as ${i}, ${l:D3}, ${d:F2} compile in an empty row.",
+      "details": "In the current BCL manifest, int, long and double ToString have pure rows, under default and strict checking. This is the compiler's current contract, not proof that culture-sensitive formatting has no runtime effects. Do not generalize it to arbitrary objects or providers.",
       "programs": [
         "complete_interpolation"
       ],
@@ -690,7 +721,7 @@
         "break continue"
       ],
       "calorSyntax": "break; continue",
-      "description": "break exits the nearest loop; continue proceeds to its next iteration. A C#-form counted loop still performs its update after continue.",
+      "description": "break exits the nearest loop; continue goes to its next iteration (a C#-form for still updates).",
       "programs": [
         "complete_break_continue"
       ],
@@ -707,7 +738,8 @@
         "record type"
       ],
       "calorSyntax": "record Point (int:X, int:Y)",
-      "description": "Declares a C# record class. Positional parameters retain their constructor defaults and public init properties. Indent properties and methods beneath the header. C# supplies value equality, hashing, ToString, deconstruction and with/copy behavior. Derived positional records use `record D (int:X, int:Y) : B(X)`. Record structs, partial or nested declarations and unrepresented member variants remain exact converter-owned C# fallback, not native records.",
+      "description": "Declares a record class; positional parameters become init properties, and members indent beneath the header. Derive with record D (int:X, int:Y) : B(X).",
+      "details": "Positional parameters retain their constructor defaults. C# supplies value equality, hashing, ToString, deconstruction and with/copy behavior. Record structs and other converter-only shapes: calor_help action=features (record).",
       "programs": [
         "complete_records"
       ],
@@ -727,7 +759,8 @@
         "array creation"
       ],
       "calorSyntax": "new int[]{1, 2, 3}; new int[length]; new int[rows, columns]",
-      "description": "Creates a fixed-size array with a typed initializer or explicit dimensions. Initializer elements are comma-separated expressions. Multidimensional arrays retain their rank and ordered dimension evaluation; they are not jagged arrays or lists.",
+      "description": "Creates an array from a typed initializer or explicit dimensions; multidimensional arrays keep their rank.",
+      "details": "Initializer elements are comma-separated expressions. Multidimensional arrays retain ordered dimension evaluation; they are not jagged arrays or lists.",
       "programs": [
         "complete_arrays"
       ],
@@ -745,7 +778,8 @@
         "helper"
       ],
       "calorSyntax": "module Counter",
-      "description": "Declares a named static container with a nested module. Its functions are implicitly static, so Counter.Read retains its CLR identity. The outer module labels the compilation unit; it is not the container. class Counter static is intentionally rejected. Non-static classes may still declare static members.",
+      "description": "A nested module declares a named static container with implicitly static functions; class Counter static is rejected.",
+      "details": "Counter.Read retains its CLR identity. The outer module labels the compilation unit; it is not the container. Non-static classes may still declare static members.",
       "programs": [
         "complete_static_class"
       ],
@@ -781,7 +815,8 @@
         "override method"
       ],
       "calorSyntax": "func Name override (type:param, ...) → returnType",
-      "description": "Overrides a virtual or abstract base method using override. Preserve the inherited signature and contracts.",
+      "description": "Overrides a virtual or abstract base method using override.",
+      "details": "Preserve the inherited signature and contracts.",
       "programs": [
         "complete_inheritance"
       ],
@@ -851,7 +886,8 @@
         "lock statement"
       ],
       "calorSyntax": "lock gate",
-      "description": "Executes an indented body while holding the selected monitor. Preserve evaluate-once lock-object selection and monitor release on returns and exceptions.",
+      "description": "Runs an indented body while holding the monitor.",
+      "details": "Preserve evaluate-once lock-object selection and monitor release on returns and exceptions.",
       "programs": [
         "complete_sync"
       ],
@@ -887,7 +923,8 @@
         "deprecated annotation"
       ],
       "calorSyntax": "/// deprecated version [Replacement]",
-      "description": "Attach a declaration documentation line with the deprecation version and optional replacement. For an exact Obsolete attribute message, use the ordinary attribute form.",
+      "description": "A /// deprecated line gives the version and optional replacement.",
+      "details": "For an exact Obsolete attribute message, use the ordinary attribute form.",
       "programs": [
         "complete_documentation"
       ],
@@ -926,7 +963,7 @@
         "visibility modifiers"
       ],
       "calorSyntax": "public (default), private, protected, internal, protected-internal, private-protected",
-      "description": "Public visibility is the default. Write full-word visibility modifiers after the declaration name and generic parameters; compound visibility uses protected-internal or private-protected.",
+      "description": "Public is the default. Visibility words follow the declaration name and generic parameters; compound forms are protected-internal and private-protected.",
       "programs": [
         "complete_documentation"
       ],
@@ -949,7 +986,8 @@
         "event definition"
       ],
       "calorSyntax": "event DelegateType:Name",
-      "description": "Declares an event, optionally with paired indented add and remove accessor bodies. Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. Converter preservation of an unsupported event shape is not an authoring spelling. The complete example demonstrates declaration only. Native event subscription and unsubscription statements are not admitted yet; do not write retired section markers or invent +=/-= statements. Convert original C# when preservation is needed.",
+      "description": "Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=.",
+      "details": "Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. The complete example demonstrates declaration only. Do not write retired section markers. Conversion of subscriptions: calor_help action=features (event-subscription).",
       "programs": [
         "task_23"
       ],
@@ -972,7 +1010,8 @@
         "op"
       ],
       "calorSyntax": "op + (type:left, type:right) → resultType; op implicit (type:value) → resultType",
-      "description": "Declares an operator overload or conversion with an indented body. Conversion operators use implicit or explicit after op. Public operators require a standalone ! effect row before contracts and body statements; an empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. A missing row is a parse error, even when optional effect checking is disabled. The converter synthesizes explicit rows from the emitted native body. Operator effects are checked in every preprocessor configuration, up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.",
+      "description": "Declares an operator or conversion (op implicit/explicit) with an indented body. Public operators require a standalone ! row; a missing row is a parse error.",
+      "details": "An empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. The row is required even when optional effect checking is disabled. Operator effects are checked in every preprocessor configuration, up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.",
       "programs": [
         "complex_class"
       ],
@@ -991,7 +1030,7 @@
         "decimal literal"
       ],
       "calorSyntax": "18.00m (or M suffix)",
-      "description": "Decimal literals use the m/M suffix for precise decimal values; unsuffixed fractional literals are double.",
+      "description": "Decimal literals use the m/M suffix; unsuffixed fractional literals are double.",
       "programs": [
         "complete_decimal"
       ],
@@ -1027,7 +1066,8 @@
         "yield return"
       ],
       "calorSyntax": "yield expression; yield break",
-      "description": "Yields a value from an iterator or ends iteration. Preserve lazy execution, suspension, iterator disposal and cleanup; do not materialize the sequence eagerly.",
+      "description": "Yields a value from an iterator or ends iteration; do not materialize the sequence eagerly.",
+      "details": "Preserve lazy execution, suspension, iterator disposal and cleanup.",
       "programs": [
         "complex_yield"
       ],
@@ -1048,7 +1088,8 @@
         "delegate definition"
       ],
       "calorSyntax": "delegate Name (type:param, ...) → returnType",
-      "description": "Declares a delegate signature at compilation-unit or class scope. Parameters are inline; an optional indented ! row retains the delegate's effect contract. Omission and ! unknown mean Unknown, while empty ! means Pure. Unknown is not a wildcard permission or a purity proof. Callback parameter and return contracts follow the same distinction. Preserve parameter modifiers and the result type.",
+      "description": "Declares a delegate with inline parameters and an optional indented ! row. Omission and ! unknown mean Unknown; empty ! means Pure.",
+      "details": "Delegates may be declared at compilation-unit or class scope. Unknown is not a wildcard permission or a purity proof. Callback parameter and return contracts follow the same distinction. Preserve parameter modifiers and the result type.",
       "programs": [
         "task_26"
       ],
@@ -1070,7 +1111,8 @@
         "pp"
       ],
       "calorSyntax": "pp CONDITION; pp elif CONDITION; pp else",
-      "description": "Conditionally includes indented code. Chained pp clauses align with their opening pp. Conditions retain verbatim C# preprocessor text; preserve nested conditions and inactive branch contents under converter fidelity rules.",
+      "description": "pp CONDITION includes indented code; pp elif and pp else align with the opening pp.",
+      "details": "Conditions retain verbatim C# preprocessor text. Conversion fidelity: calor_help action=features (preprocessor-directive).",
       "programs": [
         "complete_preprocessor"
       ],
@@ -1087,7 +1129,8 @@
         "struct definition"
       ],
       "calorSyntax": "class Name struct",
-      "description": "Declares a value type with the struct modifier. Preserve fields, properties, interfaces and value semantics rather than converting it to a reference class.",
+      "description": "Declares a value type with the struct modifier.",
+      "details": "Preserve fields, properties, interfaces and value semantics rather than converting it to a reference class.",
       "programs": [
         "complete_struct"
       ],
@@ -1107,7 +1150,8 @@
         "generic constraint"
       ],
       "calorSyntax": "where T : class, new()",
-      "description": "Adds generic constraints before a declaration body. Preserve each reference/value-type, constructor, base-type and interface requirement, rather than treating a type parameter as an unconstrained object. Inside a quantified contract, where introduces its guard instead of a generic constraint.",
+      "description": "Adds generic constraints before a declaration body; in a quantified contract, where is a guard instead.",
+      "details": "Preserve each reference/value-type, constructor, base-type and interface requirement, rather than treating a type parameter as an unconstrained object.",
       "programs": [
         "task_30"
       ],
@@ -1126,7 +1170,8 @@
         "do while loop"
       ],
       "calorSyntax": "do indentedBody; while condition at the do indentation",
-      "description": "Executes the body at least once. The trailing while condition is at the same indentation as do; there is no structural closer.",
+      "description": "Runs the body at least once; the trailing while aligns with do.",
+      "details": "There is no structural closer.",
       "programs": [
         "task_13"
       ],
@@ -1161,7 +1206,8 @@
         "unsafe block"
       ],
       "calorSyntax": "unsafe",
-      "description": "Introduces an indented unsafe body. Preserve unsafe effects and compile with unsafe support; the keyword is not permission to bypass diagnostics.",
+      "description": "An indented unsafe body; it is not permission to bypass diagnostics.",
+      "details": "Preserve unsafe effects and compile with unsafe support.",
       "programs": [
         "complete_unsafe"
       ],
@@ -1178,7 +1224,7 @@
         "null coalescing assignment"
       ],
       "calorSyntax": "if x == null\n  set x fallback",
-      "description": "Use a null check and set for a conditional binding update. Assignment expressions, including ??=, are not authored expression forms.",
+      "description": "Use a null check and set; assignment expressions, including ??=, are not authored forms.",
       "programs": [
         "complete_nullable"
       ],
@@ -1219,7 +1265,7 @@
         "is pattern combinators"
       ],
       "calorSyntax": "(x > 0) && (x < 100); (x < 0) || (x > 100)",
-      "description": "Express Boolean combinations with infix &&, || and unary !. These are expressions, not new pattern or block headers.",
+      "description": "Combine conditions with infix &&, || and unary !; these are expressions, not pattern headers.",
       "programs": [
         "complete_patterns"
       ],
@@ -1241,7 +1287,7 @@
         "range expression"
       ],
       "calorSyntax": "array[start..end]; array[^offset]; array[start..]",
-      "description": "Use ordinary half-open C# ranges and index-from-end expressions inside brackets. A slice creates a new array; it is not an alias for the original array.",
+      "description": "Half-open C# ranges and index-from-end go inside brackets; a slice is a new array, not an alias.",
       "programs": [
         "complete_ranges"
       ],
@@ -1261,7 +1307,8 @@
         "positional property pattern"
       ],
       "calorSyntax": "Supported in C# → Calor migration; use if chains for handwritten decomposition.",
-      "description": "During C# → Calor migration, positional and property patterns retain converter fidelity. For handwritten decomposition, use if/else if with explicit comparisons.",
+      "description": "For handwritten decomposition, use if/else if with explicit comparisons.",
+      "details": "Conversion of positional and property patterns: calor_help action=features (complex-is-pattern).",
       "programs": [
         "complete_patterns"
       ],
@@ -1279,7 +1326,8 @@
         "pragma warning"
       ],
       "calorSyntax": "No authored Calor form",
-      "description": "Pragma directives use explicit source-ordered conversion nodes. Query calor_help action=features for current support; do not handwrite passthrough.",
+      "description": "Query calor_help action=features for current support; do not handwrite passthrough.",
+      "details": "Pragma directives use explicit source-ordered conversion nodes.",
       "programs": [],
       "lookupOnly": true,
       "csharpEquivalent": ""
@@ -1299,7 +1347,7 @@
         "tuple type"
       ],
       "calorSyntax": "(Type1, Type2) for types; (expr1, expr2) for literals",
-      "description": "Tuple types use comma-separated types, such as (int, string). Tuple literals use comma-separated expressions, such as (1, \"hello\"). Named type elements are supported: (int X, int Y). A parenthesized single expression is grouping, not a tuple.",
+      "description": "Tuple types and literals are comma-separated: (int, string), (1, \"hello\"), named (int X, int Y). A parenthesized single expression is grouping.",
       "programs": [
         "complete_tuples"
       ],
@@ -1355,7 +1403,8 @@
         "goto case"
       ],
       "calorSyntax": "goto case expression; goto default; goto label",
-      "description": "Transfers control to a constant match case, the default arm, or a label written name:. Preserve the target and surrounding cleanup; goto case does not repeat the match selector's evaluation.",
+      "description": "Jumps to a match case, the default arm, or a label written name:; the selector is not reevaluated.",
+      "details": "Preserve the target and surrounding cleanup.",
       "programs": [
         "complete_goto"
       ],
@@ -1374,7 +1423,8 @@
         "indexof"
       ],
       "calorSyntax": "left + right; text.Length; text[index]; text.Contains(character); text.IndexOf(character); string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal)",
-      "description": "Strings use ordinary C# properties, UTF-16 indexing and method calls. With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking. StringContains demonstrates an ordinal UTF-16 scan, including the empty substring. FirstField demonstrates a scan and buffer copy; its alloc and mut row covers the buffer. Neither hand-written algorithm is required to call the string methods.",
+      "description": "Strings use C# properties, UTF-16 indexing and methods. string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.",
+      "details": "With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking. StringContains demonstrates an ordinal UTF-16 scan, including the empty substring. FirstField demonstrates a scan and buffer copy; its alloc and mut row covers the buffer. Neither hand-written algorithm is required to call the string methods.",
       "programs": [
         "primer_strings",
         "task_37",
@@ -1393,7 +1443,8 @@
         "character literal"
       ],
       "calorSyntax": "text[index]; (int)character; char.IsDigit(character); '0'",
-      "description": "Characters use single-quoted literals, ordinary indexing, scalar casts and char methods. Character classification follows the corresponding .NET method, including its Unicode behavior. Do not confuse a char with a one-character string.",
+      "description": "Characters use single-quoted literals, indexing, casts and char methods; a char is not a one-character string.",
+      "details": "Character classification follows the corresponding .NET method, including its Unicode behavior.",
       "programs": [
         "task_36",
         "task_41",
@@ -1412,7 +1463,8 @@
         "length"
       ],
       "calorSyntax": "items[index]",
-      "description": "Use T[] for arrays and T[][] for jagged arrays. Indexing and calls can chain on expression-valued receivers. File.ReadAllLines returns string[], not List<string>.",
+      "description": "Use T[] and T[][] for jagged arrays. File.ReadAllLines returns string[], not List<string>.",
+      "details": "Indexing and calls can chain on expression-valued receivers.",
       "programs": [
         "nested_arrays",
         "primer_files"
@@ -1431,7 +1483,8 @@
         "set"
       ],
       "calorSyntax": "set target expression; set receiver[index] expression",
-      "description": "Updates mutable bindings, fields or indexed storage. Indexed stores preserve left-to-right evaluate-once receiver, key and value evaluation, and dictionary updates are upserts rather than Add. Increment/decrement and compound assignment aliases are not separate expression forms. Inside a property or indexer, set declares a setter instead.",
+      "description": "set updates bindings, fields or indexed storage; dictionary stores are upserts. Increment/decrement and compound assignment aliases are not separate expression forms.",
+      "details": "Indexed stores preserve left-to-right evaluate-once receiver, key and value evaluation. Inside a property or indexer, set declares a setter instead.",
       "programs": [
         "task_27"
       ],
@@ -1450,7 +1503,8 @@
         "literal"
       ],
       "calorSyntax": "int, long, short, sbyte, byte, ushort, uint, ulong, float, double, decimal, string, bool, char, object, void, T?, T[]",
-      "description": "Use C# type names and ordinary .NET generic types. Nullable types use a suffix (int?, string?); arrays use T[]. Integer widths and signedness use L, U or UL suffixes, decimal uses m/M and float uses f/F. Negative bounds such as -2147483648 retain their literal meaning. Absence and failure use nullability and exceptions, not dedicated Option/Result forms.",
+      "description": "Use C# type names, T? and T[]. Literal suffixes: L, U, UL, m/M, f/F. Absence and failure use nullability and exceptions.",
+      "details": "Ordinary .NET generic types are used directly. Negative bounds such as -2147483648 retain their literal meaning. There are no dedicated Option/Result forms.",
       "programs": [
         "primer_bindings",
         "task_6"
@@ -1484,7 +1538,8 @@
         "computed call"
       ],
       "calorSyntax": "a + b; p && q; !p; condition ? yes : no; f(x); receiver[index]",
-      "description": "Expressions use infix operators with C# precedence and postfix calls/indexing. Binary operators associate left; ?? and ?: associate right. Lazy Boolean, coalescing and conditional operands retain their evaluation regions. No legacy prefix operator or section-call delimiters are authored. Express implication as !p || q.",
+      "description": "Infix operators with C# precedence and postfix calls/indexing; ?? and ?: associate right. Express implication as !p || q.",
+      "details": "Binary operators associate left. Lazy Boolean, coalescing and conditional operands retain their evaluation regions. No legacy prefix operator or section-call delimiters are authored.",
       "programs": [
         "task_4",
         "task_10",
@@ -1504,7 +1559,8 @@
         "implication"
       ],
       "calorSyntax": "forall int:i in start..end : body; exists int:i in start..end : body; forall int:i where guard : body",
-      "description": "Quantified contracts retain lexical binders and native proof semantics. Ranges are half-open: start <= i && i < end, and an empty range is vacuous for forall and false for exists. Use where for other guards; runtime checking still requires supported finite bounds. Express implication as !condition || consequence, not a special operator. Do not replace quantified proofs with unmodeled CLR calls.",
+      "description": "forall/exists ranges are half-open; an empty range is vacuous for forall and false for exists. Use where for other guards.",
+      "details": "Quantified contracts retain lexical binders and native proof semantics: start <= i && i < end. Runtime checking still requires supported finite bounds. Express implication as !condition || consequence, not a special operator. Do not replace quantified proofs with unmodeled CLR calls.",
       "programs": [
         "task_39",
         "task_40"
@@ -1525,7 +1581,8 @@
         "contains"
       ],
       "calorSyntax": "items.Add(value); set counts[key] value; items.Count; items.Contains(value)",
-      "description": "Ordinary List<T>, Dictionary<K,V> and HashSet<T> are distinct from arrays. Mutating heap collections requires mut; significant allocation requires alloc. Count reads size and Contains tests membership. Dictionary indexed updates are upserts, not Add. Preserve source-generic receiver metadata and method overloads without casts or fake types.",
+      "description": "List<T>, Dictionary<K,V> and HashSet<T> are distinct from arrays. Mutating them requires mut; significant allocation requires alloc. Dictionary indexed updates are upserts.",
+      "details": "Count reads size and Contains tests membership. Preserve source-generic receiver metadata and method overloads without casts or fake types.",
       "programs": [
         "task_14",
         "task_15",
@@ -1559,7 +1616,8 @@
         "block namespace"
       ],
       "calorSyntax": "module FileLabel Contoso.Tools",
-      "description": "At file scope, labels the compilation unit. The optional qualified namespace follows the label; omission means the global namespace. That label is neither a namespace nor a static class declaration. A trailing block records block-namespace origin rather than file-scoped origin. Inside the compilation unit, a nested module declares a named static container with implicitly static functions.",
+      "description": "At file scope, labels the compilation unit; an optional namespace follows (omitted means global). A nested module declares a named static container.",
+      "details": "The label is neither a namespace nor a static class declaration. A trailing block records block-namespace origin rather than file-scoped origin. Functions in a nested module are implicitly static.",
       "programs": [
         "complete_namespace",
         "complete_block_namespace",
@@ -1576,7 +1634,8 @@
         "extension method"
       ],
       "calorSyntax": "module ModeExtensions; func IsActive (this Mode:value) → bool",
-      "description": "Enum extensions use an ordinary named static module, not a separate enum-extension container head. The receiver is the first parameter, with this before its type. Preserve the EnumNameExtensions CLR container and the extension method's static identity.\n\nOther source receiver types use the same `this` parameter syntax. Native member calls bind to the exact source declaration and constructed argument map selected by the emitted native C# image. These calls retain receiver syntax: rewriting them as provider-qualified static calls could select a different non-extension overload. The source callee's effects and receiver/argument evaluation effects are charged normally; a same-named metadata contract cannot supply the source method's row. This requires a complete, configuration-consistent image. Unresolved, ambiguous, or preserved source selections remain opaque. A nullable or oblivious extension receiver is a static argument, not an ordinary instance receiver: its declared nullability is checked without adding an instance null guard. The existing bounded enum-extension lookup is unchanged.",
+      "description": "Enum extensions are an ordinary named static module whose first parameter has this before its type.",
+      "details": "Preserve the EnumNameExtensions CLR container and the extension method's static identity. Other source receiver types use the same `this` parameter syntax. Native member calls bind to the exact source declaration and constructed argument map selected by the emitted native C# image. These calls retain receiver syntax: rewriting them as provider-qualified static calls could select a different non-extension overload. The source callee's effects and receiver/argument evaluation effects are charged normally; a same-named metadata contract cannot supply the source method's row. This requires a complete, configuration-consistent image. Unresolved, ambiguous, or preserved source selections remain opaque. A nullable or oblivious extension receiver is a static argument, not an ordinary instance receiver: its declared nullability is checked without adding an instance null guard. The existing bounded enum-extension lookup is unchanged.",
       "programs": [
         "complete_enum_extensions"
       ],
@@ -1591,7 +1650,8 @@
         "version metadata"
       ],
       "calorSyntax": "/// since 1.0.0",
-      "description": "Records a declaration's introduction version in a documentation comment immediately before the declaration. Supply one valid version. This is structured API metadata, not a runtime version check.",
+      "description": "A /// since line before a declaration records its introduction version.",
+      "details": "Supply one valid version. This is structured API metadata, not a runtime version check.",
       "programs": [
         "complete_documentation"
       ],
@@ -1606,7 +1666,8 @@
         "compatibility change"
       ],
       "calorSyntax": "/// breaking 2.0.0 \"Description of the change\"",
-      "description": "Records a breaking change before a declaration. Supply a valid version and one C# string literal description; repeated lines retain multiple changes. Preserve the version and complete description rather than replacing them with an unstructured compatibility claim.",
+      "description": "A /// breaking line records a version and one string description; repeat it for several changes.",
+      "details": "Preserve the version and complete description rather than replacing them with an unstructured compatibility claim.",
       "programs": [
         "complete_documentation"
       ],

@@ -166,7 +166,7 @@
         },
         {
           "name": "operator-overload",
-          "description": "Operator overload declarations generate op_ CIL-convention methods"
+          "description": "Operator overload declarations generate op_ CIL-convention methods. The converter writes each operator\u0027s required explicit effect row, synthesized from the emitted native body"
         },
         {
           "name": "implicit-conversion",
@@ -506,7 +506,7 @@
         {
           "name": "namespace-topology",
           "description": "Several or nested namespaces, types both inside and outside a namespace, or a namespace with its own using directives. For one namespace with its own using directives the converter tries a native projection of those imports and keeps it only when the generated C# compiles and declares the same types; otherwise, and for every other layout, the whole file is preserved as C# (whole-file interop)",
-          "workaround": "No action needed: the file is still written, and the recorded namespace-topology loss shows which files kept their original C#"
+          "workaround": "No action needed: the file is still written, and the recorded namespace-topology loss shows which files kept their original C#. For separate native files per split-safe top-level namespace, use ConvertProject or calor migrate --split-namespaces"
         },
         {
           "name": "local-function",

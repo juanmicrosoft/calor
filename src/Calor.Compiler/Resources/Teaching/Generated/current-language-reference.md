@@ -3,18 +3,13 @@
 # Current Calor language reference
 
 Write .calr files. Bodies use two-space indentation and structural blocks end at dedent.
-Declarations use lowercase space-separated headers. Functions use func and →; public is the default.
-Types use C# names, T[] arrays and T? nullability. Binding and parameter types precede names.
-Use let for immutable bindings and var for mutable bindings; set performs updates.
-Expressions use infix operators with C# precedence and expression-valued postfix calls/indexing.
 Effects (!) and postconditions (=>) occur before the first body statement. result is the body result.
-Collection iteration uses each; counted loops use for, with distinct snapshot and reevaluated forms.
 Plain strings interpolate ${expression}; \${0} preserves literal placeholder text.
 Use declaration /// documentation. Tooling owns source identities; do not write declaration IDs.
 Do not handwrite raw C# passthrough; converters own byte-counted raw payloads.
 The optional namespace follows the module label: module FileLabel Contoso.Tools.
 Omitting the namespace means the global namespace; the module label is not a namespace.
-Token-count decisions do not by themselves establish semantics or a measured full-reference budget.
+Each construct section below is a summary; calor_help action=syntax and editor hover give its complete rules and C# equivalents.
 
 ## Calor Language Overview
 
@@ -32,1253 +27,472 @@ Query a specific feature for complete examples; use action=features for conversi
 
 ## object instantiation
 
-Creates a new instance with ordinary constructor-call syntax. Arguments are comma-separated; a zero-argument constructor still uses (). Preserve the selected constructor and left-to-right argument evaluation.
+Creates an instance with constructor-call syntax; a zero-argument constructor still uses ().
 
-Syntax: `new ClassName(arg1, arg2)`
-
-C# equivalents (fragments):
-
-```csharp
-var user = new User("John", 25);
-var list = new List<int>();
-return new Widget(value);
-```
-
-Complete example: [objects](#example-complete_objects).
+Syntax: `new ClassName(arg1, arg2)` Examples: complete_objects.
 
 ## variable declaration
 
-let declares an immutable binding; var declares a mutable binding. Both infer an omitted type. Types precede names; var is mutability, not a type-inference keyword. Give null an accurate explicit nullable type. In a match case, var name binds the matched value instead of declaring a mutable binding.
+let declares an immutable binding; var a mutable one. Both infer an omitted type; var is mutability, not type inference.
 
-Syntax: `let type:name = expression; var type:name = expression`
-
-C# equivalents (fragments):
-
-```csharp
-var count = 0;
-int mutableCount = 0; // needs to be modified later
-string name = "John";
-string? name = null;
-```
-
-Complete example: [Bindings](#example-primer_bindings).
-
-Complete example: [Nested array expressions](#example-nested_arrays).
+Syntax: `let type:name = expression; var type:name = expression` Examples: primer_bindings, nested_arrays.
 
 ## method definition
 
-Declares a class method with the same function header as module functions. Preserve modifiers, visibility, contracts and authoritative effect rows; public is the default.
+Declares a class method with the module function header; public is the default.
 
-Syntax: `func Name (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public void Process(int value) { ... }
-public virtual string GetName() { return _name; }
-public override int Calculate(int x) { ... }
-```
-
-Complete example: [Calculator](#example-task_28).
+Syntax: `func Name (type:param, ...) → returnType` Examples: task_28.
 
 ## function definition
 
-Declares a function or class method. Visibility is public by default; explicitly private and protected declarations retain their intended visibility. Parameters put the type before the name; parameter modifiers precede the type. Class methods may carry virtual, override, abstract or static modifiers. Functions inside a named static module are implicitly static.
+Declares a function or class method, public by default. Parameter modifiers precede the type; functions in a named static module are implicitly static.
 
-Syntax: `func Name (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public static int Add(int a, int b) { return a + b; }
-private void Log(string message) { Console.WriteLine(message); }
-```
-
-Complete example: [Contracts](#example-primer_contracts).
+Syntax: `func Name (type:param, ...) → returnType` Examples: primer_contracts.
 
 ## lambda expression
 
-Creates a lambda with expression or indented statement body. An explicit effect row follows the parameters: (int:x) ! cw => body; empty ! declares a pure row. Do not write brace bodies or structural closers. The parameter-list closing parenthesis, optional row and => belong on the same line. Target delegate types and higher-order effect requirements remain authoritative; an unannotated lambda is not automatically a proof of purity.
+Creates a lambda with an expression or indented statement body. An explicit row follows the parameters on the same line: (int:x) ! cw => body; empty ! is pure. No brace bodies.
 
-Syntax: `(type:name, ...) => expression; indented statements after =>`
-
-C# equivalents (fragments):
-
-```csharp
-x => x * 2
-(a, b) => a + b
-items.Where(x => x > 5)
-```
-
-Complete example: [ApplyComplex](#example-task_25).
-
-Complete example: [Expression-valued call target with an explicit pure delegate row](#example-complete_postfix).
+Syntax: `(type:name, ...) => expression; indented statements after =>` Examples: task_25, complete_postfix.
 
 ## property definition
 
-Declares a property with indented get, set or init accessors. Empty accessor bodies are auto-implemented; explicit bodies contain statements. Restricted accessor visibility follows its keyword, such as set private. Preserve defaults, modifiers and accessor effects.
+Declares a property with indented get, set or init accessors; empty accessor bodies are auto-implemented. Restricted visibility follows the keyword: set private.
 
-Syntax: `property type:Name`
-
-C# equivalents (fragments):
-
-```csharp
-public string Name { get; set; }
-public int Count { get; private set; }
-public int Value { get { return _value; } set { _value = value; } }
-```
-
-Complete example: [Product](#example-task_31).
-
-Complete example: [Person](#example-task_32).
+Syntax: `property type:Name` Examples: task_31, task_32.
 
 ## indexer definition
 
-Declares an indexer with inline typed parameters and indented get/set accessors. Preserve key order, restricted accessor visibility, defaults, modifiers and full accessor bodies.
+Declares an indexer with inline typed parameters and indented get/set accessors.
 
-Syntax: `this[int:index] → resultType`
-
-C# equivalents (fragments):
-
-```csharp
-public int this[int index] { get; set; }
-public string this[string key] { get; set; }
-public int this[int row, int col] { get; set; }
-public int this[int i] { get { return _data[i]; } set { _data[i] = value; } }
-```
-
-Complete example: [indexer](#example-complete_indexer).
+Syntax: `this[int:index] → resultType` Examples: complete_indexer.
 
 ## property access vs method call
 
-Use bare member access for properties and fields, without parentheses. Parentheses invoke a method. Calls and indexing can chain on expression-valued receivers.
+Properties and fields use bare member access; parentheses invoke a method.
 
-Syntax: `Property: obj.Property. Method: obj.Method(arg).`
-
-C# equivalents (fragments):
-
-```csharp
-var items = Data.Products;
-var items = Data.GetProducts();
-```
-
-Complete example: [Product](#example-task_31).
-
-Complete example: [objects](#example-complete_objects).
+Syntax: `Property: obj.Property. Method: obj.Method(arg).` Examples: task_31, complete_objects.
 
 ## for loop
 
-One counted-loop keyword has two distinct semantics. The from/to/step header snapshots start, end and step once, in order, and includes the endpoint; omitted step is +1 and zero step throws. The =/semicolon form reevaluates its condition before each iteration and updates after the body or continue, not after break. Checked range overflow ends the snapshot range. Do not replace one form with the other. Count with from/to when the bound cannot change in the body; use while otherwise. while also leaves its counter in scope after the loop.
+Two distinct counted loops. from/to/step snapshots start, end and step once and includes the endpoint (step defaults to +1; zero throws). The =/semicolon form reevaluates its condition each iteration and updates after the body or continue. Do not swap one for the other.
 
-Syntax: `for i from start to end step stepValue; for i = start; condition; i = next`
-
-C# equivalents (fragments):
-
-```csharp
-for (int i = 0; i < 10; i++) { ... }
-for (int i = 0; i <= 10; i++) { ... }
-for (int i = 0; i < 100; i += 2) { ... }
-```
-
-Complete example: [Loops](#example-primer_loops).
-
-Complete example: [Reevaluated counted-loop condition with a changing local bound](#example-complete_reevaluated_for).
-
-Complete example: [Collection allocation, loop mutation and count](#example-copilot_smoke).
+Syntax: `for i from start to end step stepValue; for i = start; condition; i = next` Examples: primer_loops, complete_reevaluated_for, copilot_smoke.
 
 ## foreach loop
 
-Iterates synchronously over a collection with an indented body. An explicit type precedes the item name; string?:item retains a nullable string type. Two names deconstruct each element without tuple parentheses; collection evaluation remains once.
+each iterates a collection with an indented body; an explicit type precedes the item name, and two names deconstruct each element.
 
-Syntax: `each item in collection; each Type:item in collection; each key, value in collection`
-
-C# equivalents (fragments):
-
-```csharp
-foreach (var item in items) { ... }
-foreach (var (key, value) in dictionary) { ... }
-```
-
-Complete example: [SumList](#example-task_14).
-
-Complete example: [PrintDictionary](#example-task_16).
+Syntax: `each item in collection; each Type:item in collection; each key, value in collection` Examples: task_14, task_16.
 
 ## while loop
 
 Evaluates the condition before each iteration and executes an indented body while true.
 
-Syntax: `while condition`
-
-C# equivalents (fragments):
-
-```csharp
-while (count > 0) { count--; }
-while (true) { if (done) break; }
-```
-
-Complete example: [Countdown](#example-task_12).
+Syntax: `while condition` Examples: task_12.
 
 ## if statement
 
-Conditional branches have indented bodies. else if and else align with if. Only the selected branch runs. Resolved System.String.IsNullOrEmpty and IsNullOrWhiteSpace calls prove a string non-null when false, including continuation after a returning true branch. Same-named user methods provide no such proof.
+Branches have indented bodies; else if and else align with if.
 
-Syntax: `if condition; else if condition; else`
-
-C# equivalents (fragments):
-
-```csharp
-if (x > 0) { return true; }
-if (x > 0) { a(); } else { b(); }
-if (x > 0) { } else if (x < 0) { } else { }
-```
-
-Complete example: [Branching](#example-primer_branching).
+Syntax: `if condition; else if condition; else` Examples: primer_branching.
 
 ## ternary / conditional expression
 
-Use a conditional expression when a condition chooses a value; use if for statement bodies and side effects. Only the selected expression branch evaluates. Conditional and null-coalescing operators associate right; ordinary binary operators associate left. Calor1305 offers a safe conditional-return patch for matching primitive literals and compatible declared return types; calls, assignments, lambdas, comments and mixed types are not rewritten.
+Use a conditional expression to choose a value and if for statements; only the selected branch evaluates.
 
-Syntax: `condition ? trueValue : falseValue`
-
-C# equivalents (fragments):
-
-```csharp
-var x = condition ? a : b;
-return count > 0 ? "items" : "none";
-var label = isActive ? GetLabel() : "default";
-```
-
-Complete example: [Abs](#example-task_4).
+Syntax: `condition ? trueValue : falseValue` Examples: task_4.
 
 ## return statement
 
-Returns a value or exits a void-result body. Async body results differ from their callable task carriers; preserve that distinction.
+Returns a value or exits a void-result body.
 
-Syntax: `return expression; return`
-
-C# equivalents (fragments):
-
-```csharp
-return 42;
-return user.Name;
-return;
-```
-
-Complete example: [Abs](#example-task_4).
+Syntax: `return expression; return` Examples: task_4.
 
 ## class definition
 
-Declares a class, public by default. Its members have indented bodies. Preserve inheritance, implemented interfaces, generic constraints, visibility and supported modifiers.
+Declares a class, public by default, with indented members.
 
-Syntax: `class Name`
-
-C# equivalents (fragments):
-
-```csharp
-public class User { }
-public class Admin : User, IAdmin { }
-public abstract class BaseEntity { }
-```
-
-Complete example: [Classes](#example-primer_classes).
-
-Complete example: [Class with Fields, Constructor + Operators](#example-complex_class).
+Syntax: `class Name` Examples: primer_classes, complex_class.
 
 ## async method
 
-Declares an async function or class method using the async modifier.
+An async function with output T is callable as Task<T> but its body returns T; void output produces Task. Postconditions describe the body result.
 
-An async declaration with scalar output `T` is callable as `Task<T>`, but its body
-returns `T`. A `void` output produces `Task`. Explicit .NET `Task<T>` and
-`ValueTask<T>` outputs preserve that carrier and return `T` in the body; their
-non-generic forms have a void body result. Postconditions describe the body
-result, not the task object. Ordinary synchronous task-returning declarations
-keep their declared return type.
-
-Syntax: `func Name async (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public async Task<string> FetchDataAsync() { ... }
-public async Task ProcessAsync() { await DoWork(); }
-```
-
-Complete example: [Async Method with Try/Catch](#example-complex_async).
+Syntax: `func Name async (type:param, ...) → returnType` Examples: complex_async.
 
 ## await expression
 
-Awaits an asynchronous operation.
+Awaiting Task<T> or ValueTask<T> produces T; a non-generic carrier produces no value. await can be a statement.
 
-Awaiting a .NET `Task<T>` or `ValueTask<T>` produces `T`. Awaiting a non-generic
-carrier produces no value and cannot initialize a binding. `await` can also be
-used as a statement. A custom type named `MyTask<T>` or a source declaration
-named `Task<T>` is not automatically a .NET async carrier. Unsupported custom
-awaitables are diagnosed or checked by generated C# validation, never inferred
-from a name suffix.
-
-Syntax: `await expression`
-
-C# equivalents (fragments):
-
-```csharp
-var result = await FetchAsync();
-await Task.Delay(1000);
-```
-
-Complete example: [Async Method with Try/Catch](#example-complex_async).
+Syntax: `await expression` Examples: complex_async.
 
 ## try catch
 
-Groups an indented try body with one or more catch clauses and/or finally cleanup. Catch types, binders and filters are optional; preserve exception selection, filter evaluation and cleanup on every exit.
+An indented try body with catch clauses and/or finally; catch types, binders and filters are optional.
 
-Syntax: `try; catch ExceptionType:name when condition; finally`
-
-C# equivalents (fragments):
-
-```csharp
-try { x(); } catch { y(); }
-try { } catch (Exception ex) { Log(ex); }
-try { } finally { Cleanup(); }
-```
-
-Complete example: [Async Method with Try/Catch](#example-complex_async).
+Syntax: `try; catch ExceptionType:name when condition; finally` Examples: complex_async.
 
 ## throw statement
 
-Throws an exception expression. Bare throw rethrows the current exception inside a catch handler, preserving its original stack rather than constructing or throwing a replacement.
+Throws an exception; bare throw inside a catch rethrows with the original stack.
 
-Syntax: `throw expression; throw`
-
-C# equivalents (fragments):
-
-```csharp
-throw new ArgumentException("Invalid");
-throw;
-```
-
-Complete example: [SafeDivide](#example-task_8).
+Syntax: `throw expression; throw` Examples: task_8.
 
 ## side effects
 
-Declares authoritative effects in the function header-clause region before the first body statement. Public/protected and declaration-only boundaries require an explicit own row; empty ! declares Pure. Private/internal bodies infer their rows and reject own annotations. Public callers must still cover every reachable effect. A body row does not certify open virtual dispatch. Callback parameter, returned-callback and delegate contracts require explicit rows, including ! unknown when no invocation contract is known. Unknown is not permission: strict invocation fails, even when the caller declares every known effect. An unused declared Unknown callback is allowed; transporting it can report Calor0425 when a row fit cannot be proved. Permissive mode waives uncertainty, never known undeclared effects. ! unknown is not a callable's own effect declaration, binding row or lambda row. Effect variables bind with <! e> and occur in rows as ! e; a scoped variable named unknown retains its identity. Parameter rows follow type:name; output rows follow the output type; binding rows precede =; lambda rows precede =>. Preserve these distinct positions. Omitted binding and lambda rows can retain effects inferred from their initializer or body; they do not mean pure. In expression position, ! is logical negation, not an effect row. An unknown external call or manifest charge is not a metadata-resolution or purity proof.
+Declares effects before the first body statement. Public/protected boundaries need an own row (empty ! is Pure); private/internal bodies infer theirs and reject annotations. Callback, returned-callback and delegate types need explicit rows, ! unknown when no contract is known. Unknown is not permission: strict invocation fails.
 
-Syntax: `! effect1,effect2,...`
-
-C# equivalents (fragments):
-
-```csharp
-// Method that writes to console
-// Method that reads file and writes console
-// Pure function (no effects)
-```
-
-Complete example: [Effects](#example-primer_effects).
+Syntax: `! effect1,effect2,...` Examples: primer_effects.
 
 ## precondition
 
-Constrains a parameter at the call: an inline refinement after the parameter, with # standing for its value, checked on entry and on every reassignment. A condition on several parameters refines the last one and names the earlier ones (int:lo, int:hi | (# > lo)). There is no separate precondition clause. Use a refinement, not an if-throw guard. A failed refinement throws ArgumentOutOfRangeException with a generated message, so keep a guard only when callers need another exception type or a custom message.
+A parameter refinement, with # for the value, checked on entry and every reassignment: (int:lo, int:hi | (# > lo)). Use it, not an if-throw guard; failure throws ArgumentOutOfRangeException.
 
-Syntax: `type:name | (condition on #)`
-
-C# equivalents (fragments):
-
-```csharp
-// Contract.Requires(value >= 0)
-// Guard.Against.Null(input)
-```
-
-Complete example: [Contracts](#example-primer_contracts).
+Syntax: `type:name | (condition on #)` Examples: primer_contracts.
 
 ## postcondition
 
-Declares a postcondition before the first body statement. result denotes the body return value, including async body results rather than task objects. In expression lambdas => is the lambda delimiter, not a postcondition.
+Declared before the first body statement; result is the body return value, not an async task.
 
-Syntax: `=> condition`
-
-C# equivalents (fragments):
-
-```csharp
-// Contract.Ensures(result >= 0)
-// Ensures non-empty result
-```
-
-Complete example: [Contracts](#example-primer_contracts).
+Syntax: `=> condition` Examples: primer_contracts.
 
 ## module invariant
 
-Declares a module invariant. It is emitted as a C# comment and checked by neither the runtime nor the verifier; Calor0303 warns. Use a parameter refinement or => postcondition instead.
+A module invariant is emitted as a C# comment and checked by neither runtime nor verifier (Calor0303 warns). Use a refinement or => postcondition.
 
-Syntax: `invariant condition`
-
-C# equivalents (fragments):
-
-```csharp
-// [ContractInvariantMethod] void Invariants() { Contract.Invariant(_count >= 0); }
-```
-
-Complete example: [invariant](#example-complete_invariant).
+Syntax: `invariant condition` Examples: complete_invariant.
 
 ## method call
 
-Calls a method or function with comma-separated arguments. Named arguments use name: value; ref, out and in modifiers precede values. The callee can be an expression; chains preserve left-to-right evaluation and short-circuit regions.
+Calls take comma-separated arguments; named arguments use name: value and ref, out, in precede values.
 
-Syntax: `target(arg1, arg2); target<T>(arg); Factory()(arg)`
-
-C# equivalents (fragments):
-
-```csharp
-Console.WriteLine("Hello");
-user.Save();
-Calculate(x, y) // internal pure call
-```
-
-Complete example: [Files](#example-primer_files).
-
-Complete example: [Expression-valued call target with an explicit pure delegate row](#example-complete_postfix).
+Syntax: `target(arg1, arg2); target<T>(arg); Factory()(arg)` Examples: primer_files, complete_postfix.
 
 ## field definition
 
-Declares a field with type before name, optional visibility and modifiers, and an optional initializer. Public is the default; preserve explicit private or protected visibility and readonly or static modifiers.
+Declares a field, type before name, with optional visibility, modifiers and initializer; public is the default.
 
-Syntax: `field type:name private = expression`
-
-C# equivalents (fragments):
-
-```csharp
-private string _name;
-private readonly int _id;
-```
-
-Complete example: [Person](#example-task_33).
+Syntax: `field type:name private = expression` Examples: task_33.
 
 ## interface definition
 
-Declares an interface with indented func signatures. Preserve generic variance, inherited interfaces, effective visibility and method contracts. Explicit visibility follows the name and type parameters.
+Declares an interface with indented func signatures; explicit visibility follows the name and type parameters.
 
-Syntax: `interface Name`
-
-C# equivalents (fragments):
-
-```csharp
-public interface IRepository { void Save(Entity e); }
-```
-
-Complete example: [interface](#example-complete_interface).
+Syntax: `interface Name` Examples: complete_interface.
 
 ## enum definition
 
-Declares an enumeration with indented named members and optional explicit values. Preserve the underlying CLR type; omission defaults to int.
+Declares an enumeration with indented members and optional values; the underlying type defaults to int.
 
-Syntax: `enum Name byte`
-
-C# equivalents (fragments):
-
-```csharp
-public enum Status { Active, Inactive, Pending }
-public enum Priority : byte { Low = 0, High = 1 }
-```
-
-Complete example: [Enum with Switch/Match](#example-complex_enum).
+Syntax: `enum Name byte` Examples: complex_enum.
 
 ## constructor
 
-Declares a constructor with an indented body. Explicit visibility precedes the parameter list. A base(args) or this(args) initializer is the first body clause; preserve ordered arguments and base versus same-type delegation.
+Declares a constructor; a base(args) or this(args) initializer is the first body clause.
 
-Syntax: `ctor (type:param, ...)`
-
-C# equivalents (fragments):
-
-```csharp
-public User(string name) { _name = name; }
-public Admin(string name) : base(name) { }
-```
-
-Complete example: [Person](#example-task_33).
+Syntax: `ctor (type:param, ...)` Examples: task_33.
 
 ## switch expression
 
-Matches an expression against ordered patterns. Expression arms use → followed by a result; statement arms have indented bodies. Preserve pattern guards and use return match when returning a match expression. Branching on one value against 3 or more constants uses match; otherwise use if. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.
+match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one; branch on one value against 3+ constants with match, otherwise if.
 
-Syntax: `match expression with indented case pattern → result arms`
-
-C# equivalents (fragments):
-
-```csharp
-x switch { 1 => "one", 2 => "two", _ => "other" }
-shape switch { Circle c => c.Area(), Rectangle r => r.Width * r.Height }
-```
-
-Complete example: [Enum with Switch/Match](#example-complex_enum).
+Syntax: `match expression with indented case pattern → result arms` Examples: complex_enum.
 
 ## null check
 
-Null-coalescing returns the left value when non-null, otherwise the fallback. Null-conditional access reads the member only when the target is non-null.
+?? returns the left value when non-null, else the fallback; ?. reads the member only on a non-null target.
 
-Syntax: `left ?? fallback; target?.Member`
-
-C# equivalents (fragments):
-
-```csharp
-name ?? "default"
-user?.Name
-GetValue() ?? fallback
-```
-
-Complete example: [TryDouble](#example-task_6).
+Syntax: `left ?? fallback; target?.Member` Examples: task_6.
 
 ## using statement
 
-Ordinary using imports a namespace or declares an alias at compilation-unit scope. Under a named module header, namespace using retains namespace-local lookup; it is an import marker, not a namespace block. Global using applies across compilation units. Resolved imports do not establish the effects of calls. A file that is one named namespace with its own imports converts natively by default; other namespace topologies need ConvertProject or migrate --split-namespaces, and default single-file conversion preserves them as whole-file C#.
+At file scope, using imports a namespace or alias; in a body, using type:name = resource disposes on exit. System is already imported.
 
-In a function body, using introduces a resource and an indented body that disposes it on exit, including exceptions. Preserve the distinction between imports and resource lifetime management.
-
-Typed resource headers preserve nullable annotations: `using System.IDisposable?:handle = input` keeps `handle` nullable inside the body.
-
-Generated C# already imports `System`, so names such as `StringComparison` do not need an explicit `using System`. Source declarations, parameters, type parameters and aliases still participate in name lookup; the import does not override them.
-
-Syntax: `using System.Text; using Text = System.Text; namespace using Text = System.Text; using type:name = resource`
-
-C# equivalents (fragments):
-
-```csharp
-using (var stream = File.OpenRead(path)) { ... }
-using var connection = new SqlConnection(connStr);
-```
-
-Complete example: [using](#example-complete_using).
-
-Complete example: [Explicit file-scoped namespace, independent of the file label](#example-complete_namespace).
-
-Complete example: [Explicit block namespace with the same CLR type identity](#example-complete_block_namespace).
+Syntax: `using System.Text; using Text = System.Text; namespace using Text = System.Text; using type:name = resource` Examples: complete_using, complete_namespace, complete_block_namespace.
 
 ## generic type
 
-Declares a generic type. Put generic parameters immediately after the declaration name. Indented where clauses retain reference-type, value-type, constructor and interface constraints; generic arguments use ordinary C# type spellings.
+Generic parameters follow the declaration name; indented where clauses add constraints.
 
-Syntax: `class Repository<T>`
-
-C# equivalents (fragments):
-
-```csharp
-public class Repository<T> where T : class { }
-public T Get<T>(int id) where T : new() { }
-```
-
-Complete example: [Container](#example-task_29).
+Syntax: `class Repository<T>` Examples: task_29.
 
 ## LINQ query
 
-Calor accepts Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> in an empty effect row, including under strict checking. The BCL manifest admits these calls; this is not a proof about arbitrary predicates or enumerators. Where filters lazily; ToArray materializes its input. Default to a loop for transformations and queries: it measured fewer tokens. The Positive example is eager: it scans once into a private buffer, then copies the matched prefix. Its alloc and mut row covers constructing and filling the arrays. It preserves order and duplicates but is not a substitute for deferred execution or LINQ's null-source behavior.
+Enumerable.Where on an array with a pure typed predicate and Enumerable.ToArray on an IEnumerable<int> compile in an empty row, including under strict checking. Default to a loop for transformations and queries: it measured fewer tokens.
 
-Syntax: `System.Linq.Enumerable.Where(collection, predicate)`
-
-C# equivalents (fragments):
-
-```csharp
-items.Where(x => x > 5).Select(x => x * 2)
-from item in items where item.Active select item.Name
-```
-
-Complete example: [Stable positive-array filtering (native loop alternative, not LINQ)](#example-complete_linq).
+Syntax: `System.Linq.Enumerable.Where(collection, predicate)` Examples: complete_linq.
 
 ## string interpolation
 
-Ordinary strings use ${expression} for runtime interpolation. Escape the opening marker as \${0} to keep literal placeholder text; ${name,-8} aligns a field. In the current BCL manifest, int, long and double ToString have pure rows: ${i}, ${l:D3} and ${d:F2} compile in an empty row under default and strict checking. This is the compiler's current contract, not proof that culture-sensitive formatting has no runtime effects. Do not generalize it to arbitrary objects or providers.
+Ordinary strings interpolate ${expression}; \${0} keeps literal text and ${name,-8} aligns. int, long and double holes such as ${i}, ${l:D3}, ${d:F2} compile in an empty row.
 
-Syntax: `Inline: "text ${expression} text"`
-
-C# equivalents (fragments):
-
-```csharp
-$"Hello, {name}!"
-$"Total: {price:C2}"
-$"{firstName} {lastName}"
-$"Result: {Calculate(x, y)} units"
-```
-
-Complete example: [interpolation](#example-complete_interpolation).
+Syntax: `Inline: "text ${expression} text"` Examples: complete_interpolation.
 
 ## break and continue
 
-break exits the nearest loop; continue proceeds to its next iteration. A C#-form counted loop still performs its update after continue.
+break exits the nearest loop; continue goes to its next iteration (a C#-form for still updates).
 
-Syntax: `break; continue`
-
-C# equivalents (fragments):
-
-```csharp
-if (done) break;
-if (skip) continue;
-```
-
-Complete example: [break continue](#example-complete_break_continue).
+Syntax: `break; continue` Examples: complete_break_continue.
 
 ## record type
 
-Declares a C# record class. Positional parameters retain their constructor defaults and public init properties. Indent properties and methods beneath the header. C# supplies value equality, hashing, ToString, deconstruction and with/copy behavior. Derived positional records use `record D (int:X, int:Y) : B(X)`. Record structs, partial or nested declarations and unrepresented member variants remain exact converter-owned C# fallback, not native records.
+Declares a record class; positional parameters become init properties, and members indent beneath the header. Derive with record D (int:X, int:Y) : B(X).
 
-Syntax: `record Point (int:X, int:Y)`
-
-C# equivalents (fragments):
-
-```csharp
-public record Point(int X, int Y);
-```
-
-Complete example: [Native record construction and copying](#example-complete_records).
+Syntax: `record Point (int:X, int:Y)` Examples: complete_records.
 
 ## Array Creation/Initialization
 
-Creates a fixed-size array with a typed initializer or explicit dimensions. Initializer elements are comma-separated expressions. Multidimensional arrays retain their rank and ordered dimension evaluation; they are not jagged arrays or lists.
+Creates an array from a typed initializer or explicit dimensions; multidimensional arrays keep their rank.
 
-Syntax: `new int[]{1, 2, 3}; new int[length]; new int[rows, columns]`
-
-C# equivalents (fragments):
-
-```csharp
-int[] numbers = { 5, 4, 1, 3 };
-var items = new int[] { 1, 2, 3 };
-string[] names = new[] { "Alice", "Bob" };
-```
-
-Complete example: [Array values and indexed access](#example-complete_arrays).
+Syntax: `new int[]{1, 2, 3}; new int[length]; new int[rows, columns]` Examples: complete_arrays.
 
 ## static class
 
-Declares a named static container with a nested module. Its functions are implicitly static, so Counter.Read retains its CLR identity. The outer module labels the compilation unit; it is not the container. class Counter static is intentionally rejected. Non-static classes may still declare static members.
+A nested module declares a named static container with implicitly static functions; class Counter static is rejected.
 
-Syntax: `module Counter`
-
-C# equivalents (fragments):
-
-```csharp
-public static class StringHelper { }
-```
-
-Complete example: [Named static module with implicit static function](#example-complete_static_class).
+Syntax: `module Counter` Examples: complete_static_class.
 
 ## virtual method
 
 Declares a virtual class method using virtual. Derived classes may override it.
 
-Syntax: `func Name virtual (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public virtual string GetName() { return _name; }
-protected virtual void OnChanged() { }
-```
-
-Complete example: [inheritance](#example-complete_inheritance).
+Syntax: `func Name virtual (type:param, ...) → returnType` Examples: complete_inheritance.
 
 ## override method
 
-Overrides a virtual or abstract base method using override. Preserve the inherited signature and contracts.
+Overrides a virtual or abstract base method using override.
 
-Syntax: `func Name override (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public override string ToString() { return _name; }
-public override int GetHashCode() { return _id; }
-```
-
-Complete example: [inheritance](#example-complete_inheritance).
+Syntax: `func Name override (type:param, ...) → returnType` Examples: complete_inheritance.
 
 ## abstract class
 
 Declares an abstract class using abstract. It cannot be instantiated directly.
 
-Syntax: `class Name abstract`
-
-C# equivalents (fragments):
-
-```csharp
-public abstract class Shape { }
-```
-
-Complete example: [inheritance](#example-complete_inheritance).
+Syntax: `class Name abstract` Examples: complete_inheritance.
 
 ## abstract method
 
 Declares an abstract class method using abstract, without a body. Concrete derived classes must implement it.
 
-Syntax: `func Name abstract (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public abstract double GetArea();
-```
-
-Complete example: [inheritance](#example-complete_inheritance).
+Syntax: `func Name abstract (type:param, ...) → returnType` Examples: complete_inheritance.
 
 ## sealed class
 
 Declares a sealed class using sealed. It cannot be inherited from.
 
-Syntax: `class Name sealed`
-
-C# equivalents (fragments):
-
-```csharp
-public sealed class FinalClass { }
-```
-
-Complete example: [inheritance](#example-complete_inheritance).
+Syntax: `class Name sealed` Examples: complete_inheritance.
 
 ## lock statement
 
-Executes an indented body while holding the selected monitor. Preserve evaluate-once lock-object selection and monitor release on returns and exceptions.
+Runs an indented body while holding the monitor.
 
-Syntax: `lock gate`
-
-C# equivalents (fragments):
-
-```csharp
-lock (_sync) { _count++; }
-```
-
-Complete example: [sync](#example-complete_sync).
+Syntax: `lock gate` Examples: complete_sync.
 
 ## todo comment
 
 Use ordinary comments for todo items, fixmes and hacks.
 
-Syntax: `// TODO: description`
-
-C# equivalents (fragments):
-
-```csharp
-// TODO: Implement caching
-// FIXME: This breaks with null input
-// HACK: Temporary workaround for API bug
-```
-
-Complete example: [documentation](#example-complete_documentation).
+Syntax: `// TODO: description` Examples: complete_documentation.
 
 ## obsolete attribute
 
-Attach a declaration documentation line with the deprecation version and optional replacement. For an exact Obsolete attribute message, use the ordinary attribute form.
+A /// deprecated line gives the version and optional replacement.
 
-Syntax: `/// deprecated version [Replacement]`
-
-C# equivalents (fragments):
-
-```csharp
-[Obsolete("Use NewMethod instead")]
-```
-
-Complete example: [documentation](#example-complete_documentation).
+Syntax: `/// deprecated version [Replacement]` Examples: complete_documentation.
 
 ## complexity documentation
 
 Document algorithmic complexity in an ordinary comment.
 
-Syntax: `// Complexity: O(n)`
-
-C# equivalents (fragments):
-
-```csharp
-// Complexity: O(n log n)
-// Complexity: O(1) - constant time
-```
-
-Complete example: [documentation](#example-complete_documentation).
+Syntax: `// Complexity: O(n)` Examples: complete_documentation.
 
 ## access modifiers
 
-Public visibility is the default. Write full-word visibility modifiers after the declaration name and generic parameters; compound visibility uses protected-internal or private-protected.
+Public is the default. Visibility words follow the declaration name and generic parameters; compound forms are protected-internal and private-protected.
 
-Syntax: `public (default), private, protected, internal, protected-internal, private-protected`
-
-C# equivalents (fragments):
-
-```csharp
-public void Method() { }
-private int _field;
-protected virtual void OnChange() { }
-```
-
-Complete example: [documentation](#example-complete_documentation).
+Syntax: `public (default), private, protected, internal, protected-internal, private-protected` Examples: complete_documentation.
 
 ## event definition
 
-Declares an event, optionally with paired indented add and remove accessor bodies. Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. Converter preservation of an unsupported event shape is not an authoring spelling. The complete example demonstrates declaration only. Native event subscription and unsubscription statements are not admitted yet; do not write retired section markers or invent +=/-= statements. Convert original C# when preservation is needed.
+Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=.
 
-Syntax: `event DelegateType:Name`
-
-C# equivalents (fragments):
-
-```csharp
-public event EventHandler OnDataReceived;
-```
-
-Complete example: [Event declaration; subscription statements are not yet native](#example-task_23).
+Syntax: `event DelegateType:Name` Examples: task_23.
 
 ## operator overload
 
-Declares an operator overload or conversion with an indented body. Conversion operators use implicit or explicit after op. Public operators require a standalone ! effect row before contracts and body statements; an empty ! declares Pure. The row is enforced and does not hide effects from callers. Direct source calls, including native enum-extension calls, preserve C# overload selection and argument mapping for implicit conversions at function, method and constructor inputs. A missing row is a parse error, even when optional effect checking is disabled. The converter synthesizes explicit rows from the emitted native body. Operator effects are checked in every preprocessor configuration, up to eight condition symbols; larger conditional images fail effect checking rather than assuming purity. Preserve parameter order, result type and C# signature requirements.
+Declares an operator or conversion (op implicit/explicit) with an indented body. Public operators require a standalone ! row; a missing row is a parse error.
 
-Syntax: `op + (type:left, type:right) → resultType; op implicit (type:value) → resultType`
-
-C# equivalents (fragments):
-
-```csharp
-public static MyType operator+(MyType left, MyType right) { return new MyType(left.Value + right.Value); }
-public static MyType operator-(MyType value) { return new MyType(-value.Value); }
-public static implicit operator int(MyType value) { return value.Value; }
-public static explicit operator MyType(int value) { return new MyType(value); }
-```
-
-Complete example: [Class with Fields, Constructor + Operators](#example-complex_class).
+Syntax: `op + (type:left, type:right) → resultType; op implicit (type:value) → resultType` Examples: complex_class.
 
 ## decimal literal
 
-Decimal literals use the m/M suffix for precise decimal values; unsuffixed fractional literals are double.
+Decimal literals use the m/M suffix; unsuffixed fractional literals are double.
 
-Syntax: `18.00m (or M suffix)`
-
-C# equivalents (fragments):
-
-```csharp
-decimal price = 18.0000m;
-decimal total = 100m;
-```
-
-Complete example: [decimal](#example-complete_decimal).
+Syntax: `18.00m (or M suffix)` Examples: complete_decimal.
 
 ## char type
 
 Single Unicode character. Uses 'char' type name directly (no abbreviation).
 
-Syntax: `char`
-
-C# equivalents (fragments):
-
-```csharp
-char c = 'A';
-```
-
-Complete example: [DigitValue](#example-task_41).
+Syntax: `char` Examples: task_41.
 
 ## yield return
 
-Yields a value from an iterator or ends iteration. Preserve lazy execution, suspension, iterator disposal and cleanup; do not materialize the sequence eagerly.
+Yields a value from an iterator or ends iteration; do not materialize the sequence eagerly.
 
-Syntax: `yield expression; yield break`
-
-C# equivalents (fragments):
-
-```csharp
-yield return item;
-yield break;
-public IEnumerable<int> GetNumbers() { for (int i = 0; i < 10; i++) yield return i; }
-```
-
-Complete example: [Yield Iterator](#example-complex_yield).
+Syntax: `yield expression; yield break` Examples: complex_yield.
 
 ## delegate definition
 
-Declares a delegate signature at compilation-unit or class scope. Parameters are inline; an optional indented ! row retains the delegate's effect contract. Omission and ! unknown mean Unknown, while empty ! means Pure. Unknown is not a wildcard permission or a purity proof. Callback parameter and return contracts follow the same distinction. Preserve parameter modifiers and the result type.
+Declares a delegate with inline parameters and an optional indented ! row. Omission and ! unknown mean Unknown; empty ! means Pure.
 
-Syntax: `delegate Name (type:param, ...) → returnType`
-
-C# equivalents (fragments):
-
-```csharp
-public delegate void EventCallback(string message);
-public delegate int Transformer(int value);
-public class MyClass { public delegate void Handler(int x); }
-```
-
-Complete example: [MathOperation](#example-task_26).
+Syntax: `delegate Name (type:param, ...) → returnType` Examples: task_26.
 
 ## preprocessor directive
 
-Conditionally includes indented code. Chained pp clauses align with their opening pp. Conditions retain verbatim C# preprocessor text; preserve nested conditions and inactive branch contents under converter fidelity rules.
+pp CONDITION includes indented code; pp elif and pp else align with the opening pp.
 
-Syntax: `pp CONDITION; pp elif CONDITION; pp else`
-
-C# equivalents (fragments):
-
-```csharp
-#if DEBUG
-    Console.WriteLine("Debug mode");
-#endif
-#if NET8_0_OR_GREATER
-    UseNewApi();
-#else
-    UseLegacyApi();
-#endif
-```
-
-Complete example: [preprocessor](#example-complete_preprocessor).
+Syntax: `pp CONDITION; pp elif CONDITION; pp else` Examples: complete_preprocessor.
 
 ## struct definition
 
-Declares a value type with the struct modifier. Preserve fields, properties, interfaces and value semantics rather than converting it to a reference class.
+Declares a value type with the struct modifier.
 
-Syntax: `class Name struct`
-
-C# equivalents (fragments):
-
-```csharp
-public struct Point { public int X; public int Y; }
-public readonly struct Vector2D { public readonly double X; public readonly double Y; }
-```
-
-Complete example: [struct](#example-complete_struct).
+Syntax: `class Name struct` Examples: complete_struct.
 
 ## generic type constraint
 
-Adds generic constraints before a declaration body. Preserve each reference/value-type, constructor, base-type and interface requirement, rather than treating a type parameter as an unconstrained object. Inside a quantified contract, where introduces its guard instead of a generic constraint.
+Adds generic constraints before a declaration body; in a quantified contract, where is a guard instead.
 
-Syntax: `where T : class, new()`
-
-C# equivalents (fragments):
-
-```csharp
-public class Repository<T> where T : class, IEntity { }
-public T Create<T>() where T : new() { return new T(); }
-public void Process<T>(T item) where T : struct { }
-```
-
-Complete example: [Repository](#example-task_30).
+Syntax: `where T : class, new()` Examples: task_30.
 
 ## do-while loop
 
-Executes the body at least once. The trailing while condition is at the same indentation as do; there is no structural closer.
+Runs the body at least once; the trailing while aligns with do.
 
-Syntax: `do indentedBody; while condition at the do indentation`
-
-C# equivalents (fragments):
-
-```csharp
-do { Process(); } while (HasMore());
-```
-
-Complete example: [DoWhileDemo](#example-task_13).
+Syntax: `do indentedBody; while condition at the do indentation` Examples: task_13.
 
 ## partial class
 
 Defines part of a class that can be split across multiple files. Uses the 'partial' modifier.
 
-Syntax: `class Name partial`
-
-C# equivalents (fragments):
-
-```csharp
-public partial class UserService { public void Save() { } }
-```
-
-Complete example: [partial](#example-complete_partial).
+Syntax: `class Name partial` Examples: complete_partial.
 
 ## unsafe block
 
-Introduces an indented unsafe body. Preserve unsafe effects and compile with unsafe support; the keyword is not permission to bypass diagnostics.
+An indented unsafe body; it is not permission to bypass diagnostics.
 
-Syntax: `unsafe`
-
-C# equivalents (fragments):
-
-```csharp
-unsafe { int* ptr = &value; *ptr = 42; }
-```
-
-Complete example: [unsafe](#example-complete_unsafe).
+Syntax: `unsafe` Examples: complete_unsafe.
 
 ## null-coalescing assignment
 
-Use a null check and set for a conditional binding update. Assignment expressions, including ??=, are not authored expression forms.
+Use a null check and set; assignment expressions, including ??=, are not authored forms.
 
 Syntax: `if x == null
-  set x fallback`
-
-C# equivalents (fragments):
-
-```csharp
-x ??= GetDefault();
-_cache ??= new Dictionary<string, int>();
-```
-
-Complete example: [nullable](#example-complete_nullable).
+  set x fallback` Examples: complete_nullable.
 
 ## attribute
 
 Attaches metadata after the declaration header it annotates.
 
-Syntax: `Attach [@AttributeName] or [@Attr(arg1, arg2)] after a declaration header`
-
-C# equivalents (fragments):
-
-```csharp
-[Serializable]
-public class Data { }
-[Obsolete("Use NewMethod")]
-public void OldMethod() { }
-```
-
-Complete example: [struct](#example-complete_struct).
+Syntax: `Attach [@AttributeName] or [@Attr(arg1, arg2)] after a declaration header` Examples: complete_struct.
 
 ## is pattern with combinators
 
-Express Boolean combinations with infix &&, || and unary !. These are expressions, not new pattern or block headers.
+Combine conditions with infix &&, || and unary !; these are expressions, not pattern headers.
 
-Syntax: `(x > 0) && (x < 100); (x < 0) || (x > 100)`
-
-C# equivalents (fragments):
-
-```csharp
-if (x is > 0 and < 100)
-return x is < 0 or > 100;
-if (x is not < 0)
-```
-
-Complete example: [patterns](#example-complete_patterns).
+Syntax: `(x > 0) && (x < 100); (x < 0) || (x > 100)` Examples: complete_patterns.
 
 ## range expression
 
-Use ordinary half-open C# ranges and index-from-end expressions inside brackets. A slice creates a new array; it is not an alias for the original array.
+Half-open C# ranges and index-from-end go inside brackets; a slice is a new array, not an alias.
 
-Syntax: `array[start..end]; array[^offset]; array[start..]`
-
-C# equivalents (fragments):
-
-```csharp
-var slice = array[0..5];
-var last = items[^1];
-var tail = data[2..];
-```
-
-Complete example: [array ranges](#example-complete_ranges).
+Syntax: `array[start..end]; array[^offset]; array[start..]` Examples: complete_ranges.
 
 ## positional and property patterns
 
-During C# → Calor migration, positional and property patterns retain converter fidelity. For handwritten decomposition, use if/else if with explicit comparisons.
+For handwritten decomposition, use if/else if with explicit comparisons.
 
-Syntax: `Supported in C# → Calor migration; use if chains for handwritten decomposition.`
-
-C# equivalents (fragments):
-
-```csharp
-(hour, minute) switch { (0, 0) => "midnight" }
-obj switch { { Length: > 0 } => true }
-```
-
-Complete example: [patterns](#example-complete_patterns).
+Syntax: `Supported in C# → Calor migration; use if chains for handwritten decomposition.` Examples: complete_patterns.
 
 ## #pragma warning directive
 
-Pragma directives use explicit source-ordered conversion nodes. Query calor_help action=features for current support; do not handwrite passthrough.
+Query calor_help action=features for current support; do not handwrite passthrough.
 
 Syntax: `No authored Calor form`
 
 ## tuple type and tuple literal
 
-Tuple types use comma-separated types, such as (int, string). Tuple literals use comma-separated expressions, such as (1, "hello"). Named type elements are supported: (int X, int Y). A parenthesized single expression is grouping, not a tuple.
+Tuple types and literals are comma-separated: (int, string), (1, "hello"), named (int X, int Y). A parenthesized single expression is grouping.
 
-Syntax: `(Type1, Type2) for types; (expr1, expr2) for literals`
-
-C# equivalents (fragments):
-
-```csharp
-(int, string) pair = (1, "hello");
-(int X, int Y) point = (10, 20);
-return (a + b, a - b);
-```
-
-Complete example: [tuples](#example-complete_tuples).
+Syntax: `(Type1, Type2) for types; (expr1, expr2) for literals` Examples: complete_tuples.
 
 ## null coalescing operator
 
 Returns left when non-null; otherwise evaluates and returns fallback. Coalescing associates right.
 
-Syntax: `left ?? fallback`
-
-C# equivalents (fragments):
-
-```csharp
-var result = value ?? "default";
-return name ?? "Anonymous";
-```
-
-Complete example: [nullable](#example-complete_nullable).
+Syntax: `left ?? fallback` Examples: complete_nullable.
 
 ## null conditional operator
 
 Accesses Member only when target is non-null; otherwise returns null.
 
-Syntax: `target?.Member`
-
-C# equivalents (fragments):
-
-```csharp
-var name = user?.Name;
-var len = text?.Length;
-```
-
-Complete example: [objects](#example-complete_objects).
+Syntax: `target?.Member` Examples: complete_objects.
 
 ## goto case / goto default
 
-Transfers control to a constant match case, the default arm, or a label written name:. Preserve the target and surrounding cleanup; goto case does not repeat the match selector's evaluation.
+Jumps to a match case, the default arm, or a label written name:; the selector is not reevaluated.
 
-Syntax: `goto case expression; goto default; goto label`
-
-C# equivalents (fragments):
-
-```csharp
-goto case 1;
-goto case "hello";
-goto default;
-goto myLabel;
-```
-
-Complete example: [goto](#example-complete_goto).
+Syntax: `goto case expression; goto default; goto label` Examples: complete_goto.
 
 ## string operations
 
-Strings use ordinary C# properties, UTF-16 indexing and method calls. With string operands, string.Concat(a, b), text.Contains(value), text.Substring(n), text.Trim(), text.TrimStart(), text.TrimEnd() and text.IndexOf(value, StringComparison.Ordinal) compile in an empty effect row under default and strict checking. StringContains demonstrates an ordinal UTF-16 scan, including the empty substring. FirstField demonstrates a scan and buffer copy; its alloc and mut row covers the buffer. Neither hand-written algorithm is required to call the string methods.
+Strings use C# properties, UTF-16 indexing and methods. string.Concat(a, b), Contains, Substring, Trim, TrimStart, TrimEnd and IndexOf(value, StringComparison.Ordinal) compile in an empty row.
 
-Syntax: `left + right; text.Length; text[index]; text.Contains(character); text.IndexOf(character); string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal)`
-
-C# equivalents (fragments):
-
-```csharp
-string.Concat(a, b); text.Substring(start, count); text.IndexOf(value, StringComparison.Ordinal);
-```
-
-Complete example: [Strings](#example-primer_strings).
-
-Complete example: [StringContains](#example-task_37).
-
-Complete example: [BuildGreeting](#example-task_38).
+Syntax: `left + right; text.Length; text[index]; text.Contains(character); text.IndexOf(character); string.Concat(a, b); text.IndexOf(value, StringComparison.Ordinal)` Examples: primer_strings, task_37, task_38.
 
 ## character operations
 
-Characters use single-quoted literals, ordinary indexing, scalar casts and char methods. Character classification follows the corresponding .NET method, including its Unicode behavior. Do not confuse a char with a one-character string.
+Characters use single-quoted literals, indexing, casts and char methods; a char is not a one-character string.
 
-Syntax: `text[index]; (int)character; char.IsDigit(character); '0'`
-
-C# equivalents (fragments):
-
-```csharp
-text[index]; (int)value; char.IsDigit(value);
-```
-
-Complete example: [GetFirstChar](#example-task_36).
-
-Complete example: [DigitValue](#example-task_41).
-
-Complete example: [Offset](#example-task_42).
+Syntax: `text[index]; (int)character; char.IsDigit(character); '0'` Examples: task_36, task_41, task_42.
 
 ## array element access
 
-Use T[] for arrays and T[][] for jagged arrays. Indexing and calls can chain on expression-valued receivers. File.ReadAllLines returns string[], not List<string>.
+Use T[] and T[][] for jagged arrays. File.ReadAllLines returns string[], not List<string>.
 
-Syntax: `items[index]`
-
-C# equivalents (fragments):
-
-```csharp
-array[index]
-```
-
-Complete example: [Nested array expressions](#example-nested_arrays).
-
-Complete example: [Files](#example-primer_files).
+Syntax: `items[index]` Examples: nested_arrays, primer_files.
 
 ## variable assignment
 
-Updates mutable bindings, fields or indexed storage. Indexed stores preserve left-to-right evaluate-once receiver, key and value evaluation, and dictionary updates are upserts rather than Add. Increment/decrement and compound assignment aliases are not separate expression forms. Inside a property or indexer, set declares a setter instead.
+set updates bindings, fields or indexed storage; dictionary stores are upserts. Increment/decrement and compound assignment aliases are not separate expression forms.
 
-Syntax: `set target expression; set receiver[index] expression`
-
-C# equivalents (fragments):
-
-```csharp
-name = expression;
-```
-
-Complete example: [Accumulate](#example-task_27).
+Syntax: `set target expression; set receiver[index] expression` Examples: task_27.
 
 ## primitive types
 
-Use C# type names and ordinary .NET generic types. Nullable types use a suffix (int?, string?); arrays use T[]. Integer widths and signedness use L, U or UL suffixes, decimal uses m/M and float uses f/F. Negative bounds such as -2147483648 retain their literal meaning. Absence and failure use nullability and exceptions, not dedicated Option/Result forms.
+Use C# type names, T? and T[]. Literal suffixes: L, U, UL, m/M, f/F. Absence and failure use nullability and exceptions.
 
-Syntax: `int, long, short, sbyte, byte, ushort, uint, ulong, float, double, decimal, string, bool, char, object, void, T?, T[]`
-
-C# equivalents (fragments):
-
-```csharp
-int, long, short, byte, ushort, uint, ulong, float, double, decimal, string, bool, char, object, void, T?, T[]
-```
-
-Complete example: [Bindings](#example-primer_bindings).
-
-Complete example: [TryDouble](#example-task_6).
+Syntax: `int, long, short, sbyte, byte, ushort, uint, ulong, float, double, decimal, string, bool, char, object, void, T?, T[]` Examples: primer_bindings, task_6.
 
 ## Infix expressions and precedence
 
-Expressions use infix operators with C# precedence and postfix calls/indexing. Binary operators associate left; ?? and ?: associate right. Lazy Boolean, coalescing and conditional operands retain their evaluation regions. No legacy prefix operator or section-call delimiters are authored. Express implication as !p || q.
+Infix operators with C# precedence and postfix calls/indexing; ?? and ?: associate right. Express implication as !p || q.
 
-Syntax: `a + b; p && q; !p; condition ? yes : no; f(x); receiver[index]`
-
-C# equivalents (fragments):
-
-```csharp
-a + b; a == b; p && q; !p; condition ? thenValue : elseValue
-```
-
-Complete example: [Abs](#example-task_4).
-
-Complete example: [Max](#example-task_10).
-
-Complete example: [Nested array expressions](#example-nested_arrays).
-
-Complete example: [Expression-valued call target with an explicit pure delegate row](#example-complete_postfix).
+Syntax: `a + b; p && q; !p; condition ? yes : no; f(x); receiver[index]` Examples: task_4, task_10, nested_arrays, complete_postfix.
 
 ## quantified contracts
 
-Quantified contracts retain lexical binders and native proof semantics. Ranges are half-open: start <= i && i < end, and an empty range is vacuous for forall and false for exists. Use where for other guards; runtime checking still requires supported finite bounds. Express implication as !condition || consequence, not a special operator. Do not replace quantified proofs with unmodeled CLR calls.
+forall/exists ranges are half-open; an empty range is vacuous for forall and false for exists. Use where for other guards.
 
-Syntax: `forall int:i in start..end : body; exists int:i in start..end : body; forall int:i where guard : body`
-
-C# equivalents (fragments):
-
-```csharp
-// Universal/existential contracts with bounded ranges.
-```
-
-Complete example: [AllPositive](#example-task_39).
-
-Complete example: [HasNegative](#example-task_40).
+Syntax: `forall int:i in start..end : body; exists int:i in start..end : body; forall int:i where guard : body` Examples: task_39, task_40.
 
 ## collection operations
 
-Ordinary List<T>, Dictionary<K,V> and HashSet<T> are distinct from arrays. Mutating heap collections requires mut; significant allocation requires alloc. Count reads size and Contains tests membership. Dictionary indexed updates are upserts, not Add. Preserve source-generic receiver metadata and method overloads without casts or fake types.
+List<T>, Dictionary<K,V> and HashSet<T> are distinct from arrays. Mutating them requires mut; significant allocation requires alloc. Dictionary indexed updates are upserts.
 
-Syntax: `items.Add(value); set counts[key] value; items.Count; items.Contains(value)`
-
-C# equivalents (fragments):
-
-```csharp
-list.Add(value); dictionary[key] = value;
-```
-
-Complete example: [SumList](#example-task_14).
-
-Complete example: [GetListLength](#example-task_15).
-
-Complete example: [PrintDictionary](#example-task_16).
-
-Complete example: [Collections](#example-primer_collections).
-
-Complete example: [Collection allocation, loop mutation and count](#example-copilot_smoke).
+Syntax: `items.Add(value); set counts[key] value; items.Count; items.Contains(value)` Examples: task_14, task_15, task_16, primer_collections, copilot_smoke.
 
 ## Staged section call
 
@@ -1286,73 +500,29 @@ Legacy section-call delimiters are retired. This migration lookup points to ordi
 
 Syntax: `target<T>(arg)`
 
-C# equivalents (fragments):
-
-```csharp
-System.Linq.Enumerable.ToArray<int>(filtered)
-```
-
 ## module definition
 
-At file scope, labels the compilation unit. The optional qualified namespace follows the label; omission means the global namespace. That label is neither a namespace nor a static class declaration. A trailing block records block-namespace origin rather than file-scoped origin. Inside the compilation unit, a nested module declares a named static container with implicitly static functions.
+At file scope, labels the compilation unit; an optional namespace follows (omitted means global). A nested module declares a named static container.
 
-Syntax: `module FileLabel Contoso.Tools`
-
-C# equivalents (fragments):
-
-```csharp
-namespace Contoso.Tools;
-```
-
-Complete example: [Explicit file-scoped namespace, independent of the file label](#example-complete_namespace).
-
-Complete example: [Explicit block namespace with the same CLR type identity](#example-complete_block_namespace).
-
-Complete example: [Named static module with implicit static function](#example-complete_static_class).
+Syntax: `module FileLabel Contoso.Tools` Examples: complete_namespace, complete_block_namespace, complete_static_class.
 
 ## enum extension methods
 
-Enum extensions use an ordinary named static module, not a separate enum-extension container head. The receiver is the first parameter, with this before its type. Preserve the EnumNameExtensions CLR container and the extension method's static identity.
+Enum extensions are an ordinary named static module whose first parameter has this before its type.
 
-Other source receiver types use the same `this` parameter syntax. Native member calls bind to the exact source declaration and constructed argument map selected by the emitted native C# image. These calls retain receiver syntax: rewriting them as provider-qualified static calls could select a different non-extension overload. The source callee's effects and receiver/argument evaluation effects are charged normally; a same-named metadata contract cannot supply the source method's row. This requires a complete, configuration-consistent image. Unresolved, ambiguous, or preserved source selections remain opaque. A nullable or oblivious extension receiver is a static argument, not an ordinary instance receiver: its declared nullability is checked without adding an instance null guard. The existing bounded enum-extension lookup is unchanged.
-
-Syntax: `module ModeExtensions; func IsActive (this Mode:value) → bool`
-
-C# equivalents (fragments):
-
-```csharp
-public static class ModeExtensions { public static bool IsActive(this Mode value) => value == Mode.Active; }
-```
-
-Complete example: [Enum extension functions in their named static container](#example-complete_enum_extensions).
+Syntax: `module ModeExtensions; func IsActive (this Mode:value) → bool` Examples: complete_enum_extensions.
 
 ## introduction version metadata
 
-Records a declaration's introduction version in a documentation comment immediately before the declaration. Supply one valid version. This is structured API metadata, not a runtime version check.
+A /// since line before a declaration records its introduction version.
 
-Syntax: `/// since 1.0.0`
-
-C# equivalents (fragments):
-
-```csharp
-// Available since version 1.0.0
-```
-
-Complete example: [documentation](#example-complete_documentation).
+Syntax: `/// since 1.0.0` Examples: complete_documentation.
 
 ## breaking change metadata
 
-Records a breaking change before a declaration. Supply a valid version and one C# string literal description; repeated lines retain multiple changes. Preserve the version and complete description rather than replacing them with an unstructured compatibility claim.
+A /// breaking line records a version and one string description; repeat it for several changes.
 
-Syntax: `/// breaking 2.0.0 "Description of the change"`
-
-C# equivalents (fragments):
-
-```csharp
-// Breaking change in version 2.0.0: Description of the change
-```
-
-Complete example: [documentation](#example-complete_documentation).
+Syntax: `/// breaking 2.0.0 "Description of the change"` Examples: complete_documentation.
 
 ## Example complete_records
 
