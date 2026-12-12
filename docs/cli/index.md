@@ -80,6 +80,9 @@ runner failures include process errors; failed tests include their TRX details,
 not passing-test output. Generated C# validation errors belong to `compile`;
 SDK and test-project build errors belong to `build`. Each stage reports
 `passed`, `failed`, `incomplete`, `skipped`, `no_tests`, or `timeout`.
+The `compile`, `build` and `test` stages that ran also carry `durationMs`, their
+wall time in milliseconds. `compile` includes contract verification, so `verify`
+has no time of its own; skipped stages have none.
 
 Exit 0 requires a successful build, at least one test, all tests passed, and
 every contract proven without vacuity. `assumed`, `unknown`, `timeout`,

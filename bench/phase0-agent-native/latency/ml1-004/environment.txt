@@ -1,0 +1,25 @@
+runner: Linux X64 (ubuntu26 20261129.15.1)
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15983        2194       11296         175        3003       13788
+Swap:           3071           0        3071
+.NET SDK:
+ Version:           10.0.405
+ Commit:            13555f31c6
+ Workload version:  10.0.400-manifests.66f4e42f
+ MSBuild version:   18.9.25+13555f31c
+
+Runtime Environment:
+ OS Name:     ubuntu
+ OS Version:  26.04
+ OS Platform: Linux
+ RID:         linux-x64
+ Base Path:   /usr/share/dotnet/sdk/10.0.405/
+
+.NET workloads installed:
+There are no installed workloads to display.
+Configured to use workload sets when installing new manifests.
+No workload sets are installed. Run "dotnet workload restore" to install a workload set.
+
+Host:
+  Version:      11.0.0
