@@ -88,6 +88,17 @@ These are the changes of the 0.32 breaking window (#1803). The window record,
   no diagnostics or generated C#. The nightly corpus report now has an
   `unknown_effect_share` column for MediatR, Serilog and FluentValidation.
 
+### Fixed
+
+- **A counterexample prints a negative integer as a negative number** (#1971). When
+  `calor --verify` refutes a contract (`Calor0712`: some input violates a postcondition), it
+  prints that input. A negative `int` was printed as its unsigned 32-bit pattern: `-1073676270` appeared
+  as `3221291026`, which is not an `int`. Values of signed types (`sbyte`, `short`, `int`,
+  `long`) now print signed, so the printed inputs can be pasted into a test. Unsigned types
+  print as before. The same applies to the loop variable in a loop-invariant
+  counterexample. Only the printed text was wrong: which contracts are reported did not
+  change. Cached verification results are recomputed once (cache format 1.25).
+
 ### Documentation
 
 - **Built-in effect contracts that are assumptions (#1731).** The effects reference has a

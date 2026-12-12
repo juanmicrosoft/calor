@@ -689,8 +689,9 @@ public sealed class KInductionProver : IDisposable
     {
         try
         {
+            // The loop variable is modeled as a signed 32-bit integer.
             var value = model.Evaluate(var, true);
-            return $"{varName}={value}";
+            return $"{varName}={Counterexample.FormatValue(value, "i32")}";
         }
         catch
         {
