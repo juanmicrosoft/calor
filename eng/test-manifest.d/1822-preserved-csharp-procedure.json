@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1822: preserved C# procedure end to end, Calor0013 on a hand-shortened frame, and the instruction texts"
+}

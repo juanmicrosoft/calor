@@ -163,6 +163,10 @@ A file is not written in only six cases:
 | The file is outside the project folder (a NuGet `contentFiles` item, a linked file) | The file is skipped; nothing is written outside the project |
 | `--dry-run` or Ctrl+C | Nothing is written |
 
+To change C# that migration preserved in a `raw` frame, follow
+[Changing preserved C#](/docs/guides/csharp-interoperability/#changing-preserved-c). It uses the MCP tool `calor_convert`;
+`calor migrate` then refuses to overwrite the file it wrote.
+
 Native fraction excludes preserved C#. It is reported apart from writing,
 compiling, and running tests. The `--lossy` and branch-selection options were
 removed in 0.30.

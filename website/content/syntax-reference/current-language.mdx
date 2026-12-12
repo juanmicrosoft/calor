@@ -16,10 +16,10 @@ Effects (!) and postconditions (=&gt;) occur before the first body statement. re
 Collection iteration uses each; counted loops use for, with distinct snapshot and reevaluated forms.
 Plain strings interpolate $&#123;expression&#125;; \$&#123;0&#125; preserves literal placeholder text.
 Use declaration /// documentation. Tooling owns source identities; do not write declaration IDs.
-Do not handwrite raw C# passthrough; converters own byte-counted raw payloads.
 The optional namespace follows the module label: module FileLabel Contoso.Tools.
 Omitting the namespace means the global namespace; the module label is not a namespace.
 Token-count decisions do not by themselves establish semantics or a measured full-reference budget.
+Preserved C# (a `raw` frame) is converter-owned: never edit the frame. To change it, edit its C# as text (the original `.cs`, the receipt's `Original.Text`, or a whole-file frame's payload), pass that text as `source` to `calor_convert` with `outputPath` set to the `.calr` file, then run `calor_compile`.
 
 ## Calor Language Overview
 
