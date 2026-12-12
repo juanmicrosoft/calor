@@ -2,7 +2,7 @@
 <!-- calor-template-version: 1 -->
 ## Calor-First Project
 
-Calor is a DSL that compiles to C# on .NET 10.
+Calor is a DSL that compiles to C#.
 
 ### MANDATORY Rules for AI Agents
 

@@ -2,7 +2,7 @@
 
 # Calor syntax exemplar
 
-Calor compiles to C# on .NET 10. Indent bodies two spaces; structural blocks end at dedent.
+Calor compiles to C#. Indent bodies two spaces; structural blocks end at dedent.
 Headers are lowercase and space-separated, without source IDs; tooling maintains identity.
 Calls use parentheses; lambdas use => with an expression or an indented statement body.
 
