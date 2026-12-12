@@ -1682,7 +1682,9 @@ public sealed class Parser
             code => _diagnostics.Report(
                 startToken.Span,
                 DiagnosticCode.UnknownEffectCode,
-                $"Unknown effect code '{code}'. Use a code from the authoritative effect taxonomy."),
+                EffectCodes.RemovedCodeReplacement(code) is { } replacement
+                    ? $"Unknown effect code '{code}'; write '{replacement}'."
+                    : $"Unknown effect code '{code}'. Use a code from the authoritative effect taxonomy."),
             IsEffectVariableInScope,
             variables,
             codesAreComplete: canonical);

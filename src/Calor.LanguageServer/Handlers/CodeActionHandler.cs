@@ -48,36 +48,8 @@ public sealed class CodeActionHandler : CodeActionHandlerBase
             if (!RangesOverlap(diagRange, request.Range))
                 continue;
 
-            // Create a code action for each fix
-            var edits = diagnostic.Fix.Edits.Select(e => new LspTextEdit
-            {
-                Range = new LspRange(
-                    new Position(e.StartLine - 1, e.StartColumn - 1),
-                    new Position(e.EndLine - 1, e.EndColumn - 1)
-                ),
-                NewText = e.NewText
-            }).ToList();
-
-            var workspaceEdit = new WorkspaceEdit
-            {
-                Changes = new Dictionary<LspDocumentUri, IEnumerable<LspTextEdit>>
-                {
-                    [request.TextDocument.Uri] = edits
-                }
-            };
-
-            var codeAction = new CodeAction
-            {
-                Title = diagnostic.Fix.Description,
-                Kind = CodeActionKind.QuickFix,
-                Diagnostics = new Container<LspDiagnostic>(
-                    DiagnosticConverter.ToLspDiagnostic(
-                        diagnostic, snapshot.Source)),
-                Edit = workspaceEdit,
-                IsPreferred = true
-            };
-
-            codeActions.Add(new CommandOrCodeAction(codeAction));
+            codeActions.Add(new CommandOrCodeAction(
+                CreateQuickFix(diagnostic, snapshot.Source, request.TextDocument.Uri)));
         }
 
         // Add source actions even without diagnostics
@@ -85,6 +57,39 @@ public sealed class CodeActionHandler : CodeActionHandlerBase
 
         return Task.FromResult<CommandOrCodeActionContainer?>(
             codeActions.Count > 0 ? new CommandOrCodeActionContainer(codeActions) : null);
+    }
+
+    /// <summary>
+    /// Maps a diagnostic fix to a quick fix. Only a fix marked safe to apply is preferred,
+    /// because an editor's auto-fix command applies the preferred action without review (#1801).
+    /// </summary>
+    internal static CodeAction CreateQuickFix(
+        Calor.Compiler.Diagnostics.DiagnosticWithFix diagnostic, string source, LspDocumentUri uri)
+    {
+        var edits = diagnostic.Fix.Edits.Select(e => new LspTextEdit
+        {
+            Range = new LspRange(
+                new Position(e.StartLine - 1, e.StartColumn - 1),
+                new Position(e.EndLine - 1, e.EndColumn - 1)
+            ),
+            NewText = e.NewText
+        }).ToList();
+
+        return new CodeAction
+        {
+            Title = diagnostic.Fix.Description,
+            Kind = CodeActionKind.QuickFix,
+            Diagnostics = new Container<LspDiagnostic>(
+                DiagnosticConverter.ToLspDiagnostic(diagnostic, source)),
+            Edit = new WorkspaceEdit
+            {
+                Changes = new Dictionary<LspDocumentUri, IEnumerable<LspTextEdit>>
+                {
+                    [uri] = edits
+                }
+            },
+            IsPreferred = diagnostic.Fix.IsSafeToApply
+        };
     }
 
     private static IEnumerable<CommandOrCodeAction> GetSourceActions(

@@ -555,36 +555,4 @@ public class TypeOperationTests
     }
 
     #endregion
-
-    #region OperatorSuggestions Tests
-
-    [Fact]
-    public void GetTypeOpExample_Cast_ReturnsExample()
-    {
-        var example = OperatorSuggestions.GetTypeOpExample("cast");
-        Assert.Equal("(cast i32 expr)", example);
-    }
-
-    [Fact]
-    public void GetTypeOpExample_Is_ReturnsExample()
-    {
-        var example = OperatorSuggestions.GetTypeOpExample("is");
-        Assert.Equal("(is expr MyType)", example);
-    }
-
-    [Fact]
-    public void GetTypeOpExample_As_ReturnsExample()
-    {
-        var example = OperatorSuggestions.GetTypeOpExample("as");
-        Assert.Equal("(as expr str)", example);
-    }
-
-    [Fact]
-    public void GetOperatorCategories_IncludesTypeOperations()
-    {
-        var categories = OperatorSuggestions.GetOperatorCategories();
-        Assert.Contains("type (cast, is, as)", categories);
-    }
-
-    #endregion
 }

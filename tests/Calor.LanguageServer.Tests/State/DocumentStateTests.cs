@@ -196,7 +196,7 @@ public class DocumentStateTests
             item => item.Code
                     == Compiler.Diagnostics.DiagnosticCode.UnknownSectionMarker);
         Assert.Equal(
-            "Legacy section marker '§NEW' is removed. Use canonical lowercase words and ordinary C# expression punctuation.",
+            "Legacy section marker '§NEW' is removed. Use 'new Type(args)'.",
             diagnostic.Message);
     }
 

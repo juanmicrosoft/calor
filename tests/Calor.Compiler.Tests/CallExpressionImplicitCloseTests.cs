@@ -436,7 +436,7 @@ module Test Test block
         // calls now elide §/C by default — mirroring the stmt-context behavior
         // shipped in v0.6.2 (PR #652). Trailing-postfix safety (RFC §3.2 case A)
         // is handled by FieldAccessNode hoisting on section-marker detection;
-        // sibling-absorption safety is handled by _inInlineSiblingContext.
+        // sibling-absorption safety was handled by an emitter counter removed in #1741.
         var args = new List<ExpressionNode>
         {
             new IntLiteralNode(default, 42),
@@ -468,7 +468,7 @@ module Test Test block
         // BLOCKER mirror for one-arg: a one-arg call as one of several §A
         // arguments to an outer call MUST keep its explicit §/C. Otherwise
         // `§C{M} §A §C{A} x §A 2 §/C` would re-parse as `M(A(x, 2))` instead
-        // of `M(A(x), 2)`. _inInlineSiblingContext suppresses the elision.
+        // of `M(A(x), 2)`. (The emitter counter for this was removed in #1741.)
         var args = new List<ExpressionNode>
         {
             new CallExpressionNode(default, "A", new List<ExpressionNode>
@@ -707,129 +707,6 @@ module Test Test block
     }
 
     [Fact]
-    public void CalorEmitter_HasNoRawAcceptInSpaceSeparatedSiblingPosition()
-    {
-        // ARCHITECTURE INVARIANT GUARD: any future contributor adding a new
-        // emit site that joins two expressions with a literal space MUST use
-        // AcceptInInlineSibling (or HoistToTempVar), not raw `.Accept(this)`.
-        //
-        // This test scans CalorEmitter.cs for the risky pattern:
-        //     `{X.Accept(this)} {Y...}` inside a string interpolation
-        // and the related Lisp/sibling pattern:
-        //     `string.Join(" ", ... .Accept(this) ... )` over an expression sequence.
-        //
-        // When this test fails, either:
-        //   (a) wrap the offending call with AcceptInInlineSibling, OR
-        //   (b) add the file:line to the whitelist below with a comment
-        //       justifying why it cannot corrupt the AST under
-        //       UseImplicitCallCloser = true (e.g. the next sibling token
-        //       is not in IsExpressionStart()).
-        var emitterPath = LocateEmitterSourceFile();
-        var lines = System.IO.File.ReadAllLines(emitterPath);
-
-        // Pattern 1: `{...Accept(this)} {...}` inside an interpolation literal
-        // means two interpolated children separated by a literal space.
-        var twoInterpRegex = new System.Text.RegularExpressions.Regex(
-            @"\{[^{}\n]*\.Accept\(this\)[^{}\n]*\}\s+\{");
-        // Pattern 2: `string.Join(" ", <enumerable>.Accept(this))` projecting
-        // an expression sequence with raw .Accept (no AcceptInInlineSibling).
-        var joinRegex = new System.Text.RegularExpressions.Regex(
-            @"string\.Join\("" ""[^)]*=>\s*\w+\.Accept\(this\)");
-        // Pattern 3: `var X = node.Y.Accept(this);` followed within ~50 lines
-        // by an interpolation `{X} {<other>}` / `{X} STR:` / `{X} "..."` /
-        // `{X} §...` (the post-loop-4 catch from devil's-advocate finding #2).
-        var localAccRegex = new System.Text.RegularExpressions.Regex(
-            @"^\s*var (\w+) = (?:node|entry|field|arg)[\w.]*\.Accept\(this\);");
-
-        // Whitelisted lines (file-relative 1-based). Each entry must carry a
-        // justification comment in the surrounding source.
-        var whitelistedLines = new HashSet<int>
-        {
-            // BoundVariables in forall/exists/implication emit as binding
-            // patterns (e.g. `x:i32`), not as expressions; they cannot
-            // contain a zero-arg §C call.
-            // (See CalorEmitter.Visit(ForallExpressionNode) / ExistsExpressionNode)
-
-            // Lambda expression-body emits `§LAM{header} {body} §/LAM`.
-            // The token after `{body}` is `§/LAM` (LambdaEnd) which is NOT
-            // in Parser.IsExpressionStart(), so an elided zero-arg §C body
-            // cannot absorb it as an inline arg. Loop-5 verified.
-            2674,
-
-            // With-expression emits `§WITH {target} {assignments} §/WITH`.
-            // The token after `{target}` is `{assignments}` which begins
-            // with `§SET` (not in IsExpressionStart), and the closer is
-            // `§/WITH`. An elided zero-arg §C target cannot absorb §SET
-            // as an inline arg. Loop-5 verified.
-            3221,
-        };
-
-        var violations = new List<string>();
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (whitelistedLines.Contains(i + 1)) continue;
-            var line = lines[i];
-            var trimmed = line.TrimStart();
-            if (trimmed.StartsWith("//")) continue;
-            if (twoInterpRegex.IsMatch(line))
-                violations.Add($"Pattern1 line {i + 1}: {trimmed}");
-            var joinMatch = joinRegex.Match(line);
-            if (joinMatch.Success)
-            {
-                // Allow if the variable being projected is known to be a
-                // binding/pattern (BoundVariables in forall/exists).
-                if (!line.Contains("BoundVariables"))
-                    violations.Add($"Pattern2 line {i + 1}: {trimmed}");
-            }
-
-            // Pattern 3: scan forward up to 50 lines for an interpolation
-            // `{X} {other}` / `{X} STR:` / `{X} "..."` / `{X} §...`. Bail
-            // out at any line that starts a new Visit method.
-            var localMatch = localAccRegex.Match(line);
-            if (localMatch.Success)
-            {
-                var localName = localMatch.Groups[1].Value;
-                var marker = "{" + localName + "}";
-                for (int j = i + 1; j < Math.Min(i + 50, lines.Length); j++)
-                {
-                    var u = lines[j];
-                    if (System.Text.RegularExpressions.Regex.IsMatch(u,
-                            @"^\s*(public|private|internal)\s+\S.*\bVisit\b"))
-                        break;
-                    var idx = u.IndexOf(marker, StringComparison.Ordinal);
-                    if (idx < 0) continue;
-                    var after = u.Substring(idx + marker.Length);
-                    if (after.Length == 0) continue;
-                    if (after[0] != ' ' && after[0] != '\t') continue;
-                    var afterTrim = after.TrimStart();
-                    // Risky next character: another interpolation `{`,
-                    // typed-literal prefix (STR:/INT:/...), string literal `"`
-                    // (incl. escaped `\"`), or a section marker `§` / `\u00A7`.
-                    bool risky =
-                        afterTrim.StartsWith("{", StringComparison.Ordinal) ||
-                        System.Text.RegularExpressions.Regex.IsMatch(
-                            afterTrim, @"^(STR|INT|FLOAT|BOOL|CHAR|BYTE):") ||
-                        afterTrim.StartsWith("\"", StringComparison.Ordinal) ||
-                        afterTrim.StartsWith("\\\"", StringComparison.Ordinal) ||
-                        afterTrim.StartsWith("\u00A7", StringComparison.Ordinal);
-                    if (risky && !whitelistedLines.Contains(j + 1))
-                    {
-                        violations.Add(
-                            $"Pattern3 (local-then-interpolate-sibling) line {i + 1} → used at {j + 1}: " +
-                            $"var {localName} = ...Accept(this); ... {u.TrimStart()}");
-                    }
-                    break;
-                }
-            }
-        }
-
-        Assert.True(violations.Count == 0,
-            "CalorEmitter.cs has risky raw .Accept(this) calls in same-line " +
-            "sibling positions. Wrap with AcceptInInlineSibling or whitelist:\n" +
-            string.Join("\n", violations));
-    }
-
-    [Fact]
     public void RoundTrip_IsPatternOperand_ZeroArgCall_KeepsExplicitCloser()
     {
         // BLOCKER from loop-4 devil's-advocate finding #2.
@@ -872,7 +749,7 @@ module Test Test block
         // §RANGE start end emits two space-separated operands. The parser
         // restricts range operands to lightweight primaries (IsRangeOperandStart
         // excludes §C), so the emitter relies on HoistToTempVar to lift any
-        // call operands. The AcceptInInlineSibling wrap is defense-in-depth
+        // call operands. The former inline-sibling wrap (#1741) was defense-in-depth
         // so that — even if hoisting were ever disabled or bypassed — a
         // zero-arg call left in start position would not absorb end.
         var range = new RangeExpressionNode(
@@ -971,24 +848,5 @@ module Test Test block
         Assert.Equal("Get", targetCall.Target);
         Assert.Empty(targetCall.Arguments);
         Assert.Equal("Length", nc.MemberName);
-    }
-
-    private static string LocateEmitterSourceFile()
-    {
-        // Walk up from the test assembly dir until we find the repo root,
-        // then return src/Calor.Compiler/Migration/CalorEmitter.cs.
-        var dir = System.IO.Path.GetDirectoryName(
-            typeof(CallExpressionImplicitCloseTests).Assembly.Location)!;
-        for (int i = 0; i < 10; i++)
-        {
-            var candidate = System.IO.Path.Combine(
-                dir, "src", "Calor.Compiler", "Migration", "CalorEmitter.cs");
-            if (System.IO.File.Exists(candidate)) return candidate;
-            var parent = System.IO.Directory.GetParent(dir);
-            if (parent == null) break;
-            dir = parent.FullName;
-        }
-        throw new System.IO.FileNotFoundException(
-            "Could not locate src/Calor.Compiler/Migration/CalorEmitter.cs above test assembly");
     }
 }
