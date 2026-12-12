@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arm definitions outside pair.json (#1815 part 1).
+"""Arm definitions outside pair.json (#1815 part 1) and arm types (#1827).
 
 An arm definition describes one condition under test without editing the
 frozen pairs. `run-pair.sh --arm-config <key>` falls back to it when the
@@ -18,13 +18,25 @@ Layout (root: active-syntax/arms/, or --definitions DIR):
          "diagnostic": "<code>"       (build-blocked only),
          "exception": "<type name>"   (smoke-fails only)}
 
+    <type>/arm-type.json              an arm type (schema: arm-type.schema.json)
+
+An arm type is the toolchain an arm runs on: its starter and reference
+directory names, workspace project, source globs, iteration shim, build
+command, grader, preflight, generated-file write block and the patterns that
+classify the agent's own build calls. `calor` and `csharp` are declared here;
+run-pair.sh --arm <type> accepts any type with a definition. Types are read
+from --definitions DIR first (when given), then from active-syntax/arms/,
+whether or not a definition is selected, through the same loader.
+
 arm.json:
     key            equals the directory name; never "calor" or "csharp"
     label          written to results (run-pair.sh's arm label)
-    language       "csharp" | "calor": selects the shims and the grader
+    language       the name of an arm type: selects the shims and the grader
     fixtures       "per-pair" (pairs/<PAIR-DIR>/ beside arm.json) or
-                   "pair" (the pair's own <language>/ and reference/<language>/)
-    project        optional; relative path of the project file (csharp only)
+                   "pair" (the pair's starter and reference directories that
+                   the arm type names, e.g. csharp/ and reference/csharp/)
+    project        optional; relative path of the project file (arm types
+                   whose project kind is "file", e.g. csharp)
     sideFiles      optional; relative paths copied beside Src.csproj
     catchChannels  {"build-proof": [codes], "build-block": [codes],
                     "runtime-guard": [exception type names]}, each optional
@@ -43,6 +55,8 @@ exit 3):
     resolve <pair-dir> <key> [--definitions DIR] [--syntax 0.30] [--arm LANG]
     describe <key> [--definitions DIR]
     project-hashes <src-dir> <definition-json>
+    arm-type <name> [--definitions DIR]   one resolved arm type
+    arm-types [--definitions DIR]         every arm type name (a JSON list)
 
 Python 3.9 compatible; standard library only.
 """
@@ -58,7 +72,6 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_ROOT = SCRIPT_DIR / "active-syntax" / "arms"
 SYNTAX = "0.30"
-LANGUAGES = ("csharp", "calor")
 RESERVED_KEYS = ("calor", "csharp")
 KEY_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
@@ -93,6 +106,170 @@ def definitions_root(root=None):
     return Path(root).resolve() if root else DEFAULT_ROOT
 
 
+ARM_TYPE_FILE = "arm-type.json"
+ARM_TYPE_SCHEMA = "arm-type/1"
+ARM_TYPE_KEYS = {"schema", "name", "toolchain", "calorProduct", "starter", "reference", "project",
+                 "sourceGlobs", "excludeDirs", "shim", "build", "grader", "preflight",
+                 "writeBlock", "agentBuildPatterns", "description"}
+TOOLCHAINS = ("dotnet", "command")
+JOURNAL_COMMANDS = ("build", "test", "run")
+PLACEHOLDERS = ("{task}", "{arm}", "{src}", "{work}", "{out}", "{typeDir}")
+
+
+def _search_roots(root=None):
+    roots = [definitions_root(root)] if root else []
+    if DEFAULT_ROOT not in roots:
+        roots.append(DEFAULT_ROOT)
+    return roots
+
+
+def _strings(value, what, allow_empty=False):
+    if (not isinstance(value, list) or (not value and not allow_empty)
+            or not all(isinstance(v, str) and v for v in value)):
+        raise ValueError("%s must be a %slist of non-empty strings" % (what, "" if allow_empty else "non-empty "))
+    return list(value)
+
+
+def _command(value, what, base):
+    words = _strings(value, what)
+    for word in words:
+        for match in re.findall(r"\{[A-Za-z]+\}", word):
+            if match not in PLACEHOLDERS:
+                raise ValueError("%s uses unknown placeholder %s" % (what, match))
+    return words
+
+
+def arm_type_names(root=None):
+    names = set()
+    for base in _search_roots(root):
+        if base.is_dir():
+            names.update(p.parent.name for p in base.glob("*/" + ARM_TYPE_FILE) if p.is_file())
+    return sorted(names)
+
+
+def load_arm_type(name, root=None):
+    """Read and validate <root>/<name>/arm-type.json; --definitions DIR first, then the default root."""
+    if not isinstance(name, str) or not KEY_RE.match(name):
+        raise ValueError("arm type %r must match %s" % (name, KEY_RE.pattern))
+    roots = _search_roots(root)
+    path = next((r / name / ARM_TYPE_FILE for r in roots if (r / name / ARM_TYPE_FILE).is_file()), None)
+    if path is None:
+        raise ValueError("no arm type definition for %r (looked for <dir>/%s/%s in %s)"
+                         % (name, name, ARM_TYPE_FILE, ", ".join(str(r) for r in roots)))
+    _regular_file(path, "arm type")
+    base = path.parent.resolve()
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError("arm type %s is not valid JSON: %s" % (path, exc))
+    if not isinstance(doc, dict):
+        raise ValueError("arm type %s must be a JSON object" % path)
+    unknown = sorted(set(doc) - ARM_TYPE_KEYS)
+    if unknown:
+        raise ValueError("arm type %s has unknown keys: %s" % (path, ", ".join(unknown)))
+    if doc.get("schema") != ARM_TYPE_SCHEMA or doc.get("name") != name:
+        raise ValueError("arm type %s must declare schema %s and name %r" % (path, ARM_TYPE_SCHEMA, name))
+    toolchain = doc.get("toolchain")
+    if toolchain not in TOOLCHAINS:
+        raise ValueError("toolchain must be one of %s" % ", ".join(TOOLCHAINS))
+    calor = doc.get("calorProduct")
+    if not isinstance(calor, bool) or (calor and toolchain != "dotnet"):
+        raise ValueError("calorProduct must be a boolean, true only on the dotnet toolchain")
+    for field in ("starter", "reference"):
+        if not isinstance(doc.get(field), str) or not doc[field] or os.path.isabs(doc[field]) \
+                or ".." in Path(doc[field]).parts:
+            raise ValueError("%s must be a relative directory name inside the pair" % field)
+    project = doc.get("project")
+    if not isinstance(project, dict) or project.get("kind") not in ("calor-template", "file", "none"):
+        raise ValueError('project must be {"kind": "calor-template" | "file" | "none"}')
+    if (project["kind"] == "calor-template") != calor:
+        raise ValueError("project kind calor-template belongs to calorProduct arm types")
+    resolved_project = {"kind": project["kind"]}
+    if project["kind"] == "file":
+        file = _regular_file(_inside(base, project.get("file"), "project.file"), "project file")
+        resolved_project.update(file=str(file), sha256=sha256_file(file))
+    elif set(project) != {"kind"}:
+        raise ValueError("project kind %s takes no other fields" % project["kind"])
+    globs = _strings(doc.get("sourceGlobs"), "sourceGlobs")
+    excludes = _strings(doc.get("excludeDirs", []), "excludeDirs", allow_empty=True)
+    shim = doc.get("shim")
+    if not isinstance(shim, dict) or set(shim) - {"tool", "executable", "count"}:
+        raise ValueError("shim must hold tool, count and an optional executable")
+    if not isinstance(shim.get("tool"), str) or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", shim["tool"]):
+        raise ValueError("shim.tool must be a command name")
+    count = shim.get("count")
+    if not isinstance(count, dict) or not count or set(count) - set(JOURNAL_COMMANDS):
+        raise ValueError("shim.count maps journal commands (%s) to subcommands" % ", ".join(JOURNAL_COMMANDS))
+    for cmd, subs in count.items():
+        _strings(subs, "shim.count.%s" % cmd)
+    resolved_shim = {"tool": shim["tool"], "count": {k: list(v) for k, v in count.items()}, "executable": None}
+    if "executable" in shim:
+        exe = _regular_file(_inside(base, shim["executable"], "shim.executable"), "shim executable")
+        if not os.access(exe, os.X_OK):
+            raise ValueError("shim.executable must be executable: %s" % exe)
+        resolved_shim["executable"] = str(exe)
+    elif toolchain != "dotnet":
+        raise ValueError("a command toolchain names its shim.executable")
+    build = doc.get("build")
+    if not isinstance(build, dict) or set(build) != {"command", "prompt"} \
+            or not isinstance(build["prompt"], str) or not build["prompt"]:
+        raise ValueError("build must hold command and prompt")
+    build_command = _strings(build["command"], "build.command")
+    if build_command[0] != shim["tool"]:
+        raise ValueError("build.command must start with the shim tool %r" % shim["tool"])
+    grader = doc.get("grader")
+    if not isinstance(grader, dict) or grader.get("kind") not in ("xunit-heldout", "command"):
+        raise ValueError('grader must be {"kind": "xunit-heldout" | "command"}')
+    resolved_grader = {"kind": grader["kind"]}
+    if grader["kind"] == "xunit-heldout":
+        if toolchain != "dotnet" or set(grader) != {"kind"}:
+            raise ValueError("the xunit-heldout grader belongs to the dotnet toolchain and takes no fields")
+    else:
+        if set(grader) != {"kind", "command", "count"}:
+            raise ValueError("a command grader holds command and count")
+        resolved_grader.update(command=_command(grader["command"], "grader.command", base),
+                               count=_command(grader["count"], "grader.count", base))
+    preflight = doc.get("preflight")
+    if not isinstance(preflight, dict) or preflight.get("kind") not in ("calor-canary", "none", "command"):
+        raise ValueError('preflight must be {"kind": "calor-canary" | "none" | "command"}')
+    if (preflight["kind"] == "calor-canary") != calor:
+        raise ValueError("the calor-canary preflight belongs to calorProduct arm types")
+    resolved_preflight = {"kind": preflight["kind"]}
+    if preflight["kind"] == "command":
+        if set(preflight) != {"kind", "command"}:
+            raise ValueError("a command preflight holds command")
+        resolved_preflight["command"] = _command(preflight["command"], "preflight.command", base)
+    elif set(preflight) != {"kind"}:
+        raise ValueError("preflight kind %s takes no other fields" % preflight["kind"])
+    block = doc.get("writeBlock")
+    if block is not None:
+        if (not isinstance(block, dict) or set(block) != {"pattern", "message", "standalone"}
+                or not all(isinstance(block[k], str) and block[k] for k in ("pattern", "message"))
+                or not isinstance(block["standalone"], bool)):
+            raise ValueError("writeBlock must be null or {pattern, message, standalone}")
+        re.compile(block["pattern"])
+        if re.search(r"[\x27\"\\\\]", block["message"]):
+            raise ValueError("writeBlock.message must not contain quotes or backslashes")
+    patterns = doc.get("agentBuildPatterns")
+    if not isinstance(patterns, list):
+        raise ValueError("agentBuildPatterns must be a list")
+    for item in patterns:
+        if (not isinstance(item, dict) or set(item) != {"class", "regex"}
+                or not all(isinstance(item[k], str) and item[k] for k in item)):
+            raise ValueError("each agentBuildPatterns entry holds class and regex")
+        re.compile(item["regex"])
+    return {
+        "name": name, "schema": ARM_TYPE_SCHEMA, "toolchain": toolchain, "calorProduct": calor,
+        "definition": str(path.resolve()), "definitionDir": str(base),
+        "definitionSha256": sha256_file(path),
+        "starter": doc["starter"], "reference": doc["reference"], "project": resolved_project,
+        "sourceGlobs": globs, "excludeDirs": excludes, "shim": resolved_shim,
+        "build": {"command": build_command, "prompt": build["prompt"]},
+        "grader": resolved_grader, "preflight": resolved_preflight, "writeBlock": block,
+        "agentBuildPatterns": [dict(item) for item in patterns],
+    }
+
+
 def load_definition(key, root=None):
     """Read and validate <root>/<key>/arm.json. Returns a normalized dict."""
     if not isinstance(key, str) or not KEY_RE.match(key):
@@ -119,17 +296,19 @@ def load_definition(key, root=None):
     if not isinstance(label, str) or not LABEL_RE.match(label):
         raise ValueError("label must match %s" % LABEL_RE.pattern)
     language = doc.get("language")
-    if language not in LANGUAGES:
-        raise ValueError("language must be csharp or calor")
+    try:
+        arm_type = load_arm_type(language, root)
+    except ValueError as exc:
+        raise ValueError("language must name an arm type: %s" % exc)
     fixtures = doc.get("fixtures")
     if fixtures not in ("per-pair", "pair"):
         raise ValueError('fixtures must be "per-pair" or "pair"')
     base = base.resolve()
     project = None
     if "project" in doc:
-        if language != "csharp":
-            raise ValueError("project is supported for csharp definitions only "
-                             "(a Calor arm renders the product template)")
+        if arm_type["project"]["kind"] != "file":
+            raise ValueError("project is supported for csharp definitions only, or another arm "
+                             "type whose project kind is file (a Calor arm renders the product template)")
         project = _regular_file(_inside(base, doc["project"], "project"), "project")
     side_files = []
     raw_sides = doc.get("sideFiles", [])
@@ -162,8 +341,8 @@ def load_definition(key, root=None):
         if doc["syntax"] != SYNTAX:
             raise ValueError("syntax accepts only %s" % SYNTAX)
         binding["syntax"] = SYNTAX
-    if language == "csharp" and ({"armRepoRoot", "calorDll"} & set(binding)):
-        raise ValueError("armRepoRoot and calorDll bind a Calor product; a csharp arm has none")
+    if not arm_type["calorProduct"] and ({"armRepoRoot", "calorDll"} & set(binding)):
+        raise ValueError("armRepoRoot and calorDll bind a Calor product; a %s arm has none" % language)
     outside = fixtures == "per-pair" or project is not None
     return {
         "key": key,
@@ -232,8 +411,9 @@ def resolve(pair_dir, key, root=None, syntax=None, arm=None):
         base = Path(definition["definitionDir"]) / "pairs" / pair_path.name
         starter, reference = base / "starter", base / "reference"
     else:
-        starter = pair_path / language
-        reference = pair_path / "reference" / language
+        arm_type = load_arm_type(language, root)
+        starter = pair_path / arm_type["starter"]
+        reference = pair_path / arm_type["reference"]
     if starter.is_symlink() or not starter.is_dir():
         raise ValueError("starter directory missing for arm %r: %s" % (key, starter))
     if reference.is_symlink() or not reference.is_dir():
@@ -267,9 +447,13 @@ def main(argv=None):
     p = sub.add_parser("resolve")
     p.add_argument("pair_dir"); p.add_argument("key")
     p.add_argument("--definitions"); p.add_argument("--syntax")
-    p.add_argument("--arm", choices=LANGUAGES)
+    p.add_argument("--arm")
     p = sub.add_parser("describe")
     p.add_argument("key"); p.add_argument("--definitions")
+    p = sub.add_parser("arm-type")
+    p.add_argument("name"); p.add_argument("--definitions")
+    p = sub.add_parser("arm-types")
+    p.add_argument("--definitions")
     p = sub.add_parser("project-hashes")
     p.add_argument("src_dir"); p.add_argument("definition_json")
     args = parser.parse_args(argv)
@@ -278,6 +462,10 @@ def main(argv=None):
             result = resolve(args.pair_dir, args.key, args.definitions, args.syntax, args.arm)
         elif args.cmd == "describe":
             result = load_definition(args.key, args.definitions)
+        elif args.cmd == "arm-type":
+            result = load_arm_type(args.name, args.definitions)
+        elif args.cmd == "arm-types":
+            result = arm_type_names(args.definitions)
         else:
             result = project_hashes(args.src_dir, json.loads(args.definition_json))
     except (OSError, ValueError) as exc:

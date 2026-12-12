@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "arm-type/1",
+  "title": "Arm type definition (arm-type.json, #1827)",
+  "description": "The toolchain an arm runs on. arm-definitions.py load_arm_type applies these rules and the cross-field ones (calorProduct only with calor-template project and calor-canary preflight; xunit-heldout only on dotnet; build.command starts with shim.tool; a command toolchain names shim.executable).",
+  "type": "object",
+  "required": ["schema", "name", "toolchain", "calorProduct", "starter", "reference", "project",
+               "sourceGlobs", "shim", "build", "grader", "preflight", "writeBlock", "agentBuildPatterns"],
+  "additionalProperties": false,
+  "$defs": {
+    "words": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "relativeDir": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"}
+  },
+  "properties": {
+    "schema": {"const": "arm-type/1"},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+    "description": {"type": "string"},
+    "toolchain": {"enum": ["dotnet", "command"]},
+    "calorProduct": {"type": "boolean"},
+    "starter": {"$ref": "#/$defs/relativeDir"},
+    "reference": {"$ref": "#/$defs/relativeDir"},
+    "project": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {"kind": {"enum": ["calor-template", "file", "none"]}, "file": {"type": "string", "minLength": 1}}
+    },
+    "sourceGlobs": {"$ref": "#/$defs/words"},
+    "excludeDirs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "shim": {
+      "type": "object",
+      "required": ["tool", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "executable": {"type": "string", "minLength": 1},
+        "count": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {"build": {"$ref": "#/$defs/words"}, "test": {"$ref": "#/$defs/words"},
+                         "run": {"$ref": "#/$defs/words"}}
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "required": ["command", "prompt"],
+      "additionalProperties": false,
+      "properties": {"command": {"$ref": "#/$defs/words"}, "prompt": {"type": "string", "minLength": 1}}
+    },
+    "grader": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {"kind": {"enum": ["xunit-heldout", "command"]},
+                     "command": {"$ref": "#/$defs/words"}, "count": {"$ref": "#/$defs/words"}}
+    },
+    "preflight": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {"kind": {"enum": ["calor-canary", "none", "command"]}, "command": {"$ref": "#/$defs/words"}}
+    },
+    "writeBlock": {
+      "type": ["object", "null"],
+      "required": ["pattern", "message", "standalone"],
+      "additionalProperties": false,
+      "properties": {"pattern": {"type": "string", "minLength": 1},
+                     "message": {"type": "string", "pattern": "^[^'\"\\\\]+$"},
+                     "standalone": {"type": "boolean"}}
+    },
+    "agentBuildPatterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["class", "regex"],
+        "additionalProperties": false,
+        "properties": {"class": {"type": "string", "minLength": 1}, "regex": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

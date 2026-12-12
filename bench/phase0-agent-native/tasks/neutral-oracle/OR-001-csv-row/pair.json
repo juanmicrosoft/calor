@@ -1,0 +1,44 @@
+{
+  "id": "OR-001-csv-row",
+  "category": "N1",
+  "spec": "spec.md",
+  "tests": {
+    "path": "vectors.json",
+    "runner": "process-oracle",
+    "heldOut": true,
+    "mapping": "mapping.json"
+  },
+  "arms": {
+    "csharp": {
+      "fixture": "csharp",
+      "reference": "reference/csharp",
+      "adapter": "adapters/csharp",
+      "toolkit": "full"
+    },
+    "calor": {
+      "fixture": "calor",
+      "reference": "reference/calor",
+      "adapter": "adapters/calor",
+      "config": {
+        "enforceEffects": true,
+        "permissiveEffects": false,
+        "contractMode": "debug",
+        "z3Required": true
+      }
+    }
+  },
+  "parity": {
+    "csharpDeclCount": 5,
+    "calorDeclCount": 5,
+    "csharpComplexity": 13,
+    "calorComplexity": 13,
+    "notes": "Copied from pairs/N1-003-csv-row/pair.json: the starters and references are the same programs (C# from pairs/N1-003-csv-row, Calor from the 0.30 mirror tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row). Only the grading changes: the held-out suite is vectors.json, run through the process oracle (#1830)."
+  },
+  "derivedFrom": "bench/phase0-agent-native/pairs/N1-003-csv-row",
+  "headroom": {
+    "measured": true,
+    "evidence": "bench/phase0-agent-native/epochs/e1a-attribution/VERDICT.md:15-16 (iterations-to-green, Calor over C#, 30 runs per arm, July 2026, pre-0.30 syntax)"
+  },
+  "iterationBudget": 10,
+  "timeoutSeconds": 600
+}

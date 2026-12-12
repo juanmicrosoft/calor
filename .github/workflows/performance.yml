@@ -51,6 +51,74 @@ jobs:
           path: artifacts/performance/
           retention-days: 90
 
+  # #1818: edit-to-diagnostic latency on the 0.30 fixture mirror for the three
+  # feedback paths (MCP write, dotnet build, calor check), read against
+  # eng/latency-budgets.json. Nightly and on dispatch only: shared runners are
+  # noisy, so rows are medians of five and nothing gates a pull request.
+  latency:
+    if: ${{ inputs.profile_compiler_memory != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Bootstrap verified Z3 assets
+        uses: ./.github/actions/bootstrap-z3
+
+      - name: Test latency budget gate fails closed
+        run: python3 scripts/check_latency_budgets.py --self-test
+
+      - name: Build compiler and pack Calor.Sdk
+        run: |
+          set -euo pipefail
+          dotnet build src/Calor.Compiler/Calor.Compiler.csproj -c Release
+          version="$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' Directory.Build.props | head -1)"
+          dotnet pack src/Calor.Sdk/Calor.Sdk.csproj -c Release -o "$RUNNER_TEMP/calor-feed" -p:Version="$version"
+
+      - name: Record environment
+        run: |
+          mkdir -p artifacts/latency
+          { echo "runner: $RUNNER_OS $RUNNER_ARCH ($ImageOS $ImageVersion)"; nproc; free -m; dotnet --info | head -20; } \
+            | tee artifacts/latency/environment.txt
+
+      - name: MCP write and watch (measure-ml1.py, 0.30 mirror)
+        run: |
+          set -euo pipefail
+          python3 bench/phase0-agent-native/latency/measure-ml1.py \
+            --calor src/Calor.Compiler/bin/Release/net10.0/calor.dll \
+            --out artifacts/latency/ml1 --surface both --fixture active \
+            --record-verdict-mismatch --allow-unmeasured-watch
+          cp artifacts/latency/ml1/result.json artifacts/latency/mcp.json
+
+      - name: dotnet build (measure-build.py)
+        run: |
+          python3 bench/phase0-agent-native/latency/measure-build.py \
+            --feed "$RUNNER_TEMP/calor-feed" --out artifacts/latency/build.json
+
+      - name: calor check (measure-check.py)
+        run: |
+          python3 bench/phase0-agent-native/latency/measure-check.py \
+            --calor src/Calor.Compiler/bin/Release/net10.0/calor.dll --out artifacts/latency/check.json
+
+      - name: Check latency budgets
+        run: |
+          python3 scripts/check_latency_budgets.py --results artifacts/latency \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload latency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: latency-report
+          path: artifacts/latency/
+          retention-days: 90
+
   compiler-memory-profile:
     if: github.event_name == 'workflow_dispatch' && inputs.profile_compiler_memory
     runs-on: ubuntu-latest

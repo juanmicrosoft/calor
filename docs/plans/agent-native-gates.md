@@ -99,7 +99,8 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.14 (additive A-1.14.1, 2026-12-12 — pins the A-1.14 harness at a commit *H*
+**Annex version: A-1.15 (additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
+additive A-1.14.1, 2026-12-12 — pins the A-1.14 harness at a commit *H*
 separate from the unchanged #1807 product commit, before any paid run; changes no count, ceiling,
 model or reading; authorises no spend;
 additive A-1.14, 2026-12-10 — registers the 0.32 paid-run designs of
@@ -381,6 +382,50 @@ disclosures in the A-1.5 entry below.
 ### A.3 Annex revision log
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
+
+**A-1.15 — registers the 0.33 paid runs of #1832: Part A per-agent runs (#1811), Part B the Rust cost reading (#1831), Part C the smoke runs and the example bank (2026-12-12).**
+Additive registration, not a result and not a spend authorisation. Every prior frozen row,
+table header and entry stays byte-identical. No A.2 row is added, because no part registers a
+threshold. Every reading is reported, not adjudicated, and Rust is never a gating comparator.
+
+**Spend is NOT authorised by this registration.** The record is
+[`0.33-paid-run-registration.md`](0.33-paid-run-registration.md). Only its dated decision lines
+authorise a paid run. Every authorised part runs on a subscription route with $0 actual charge.
+A route that may add a charge, or whose $0 cannot be checked unattended, is declined. A later
+change is a new sub-entry (`A-1.15.1`, …), and a ceiling is raised only by a new decision line.
+
+**Signed parts and their fixed fields.**
+- **Part A, Codex: authorised, option A1.**
+  - Client and model: `codex-cli 0.172.0`; model `gpt-6.2-sol`, reasoning effort `medium`, both
+    passed explicitly; ChatGPT subscription login in a dedicated `CODEX_HOME`; Seatbelt isolation.
+  - Pairs: `N1-003-csv-row`, `W3-003-kv-journal`, `W2-003-window-stats`.
+  - Arms: `csharp`, and `calor` in the `calor init --ai codex` workspace at the #1823 default.
+  - Runs: 5 per arm per pair, interleaved (30).
+  - Limits: ceiling $120 API-equivalent. The binding limit is 33 run slots (30, a 2-run pilot and
+    the #709 smoke), at most 99 attempts, because the route reports no cost.
+  - Readings: the #1832 Part A bands, as the record states them.
+- **Part A, Gemini: declined.** There is no unattended $0 subscription route.
+- **Part A, Copilot: declined.** A $0 premium-request overage cannot be verified unattended.
+- **Part B: authorised, option B1.**
+  - Client and model: Claude Code `2.1.326`, `claude-opus-5-5`, on the A-1.13 subscription route.
+  - Tasks: the #1830 tasks `OR-001-csv-row` and `OR-002-kv-journal`.
+  - Arms: `csharp`, `calor` (initialized workspace) and `rust` (#1828).
+  - Runs: 10 per arm per task (60), plus a 3-run pilot.
+  - Limits: ceiling $250 API-equivalent, per-run limit $0.55.
+  - Readings: the #1832 Part B readings, fixed with the statement "cost distance only".
+  - External anchor: `external-anchor-agent-results-by-language.md` (#1829).
+- **Part C.**
+  - #709 Codex smoke: authorised, inside the Codex run ceiling.
+  - #711 Gemini smoke: declined.
+  - #1835: option (b), observation only, no added spend.
+
+**Rules.**
+- The zero-cost pass comes first, on the pinned commit.
+- Before any paid Calor arm in a `calor init` workspace, a no-provider run must journal
+  `cmd: "check"` with `edited: true`.
+- Ceilings are cumulative. They include the pilot, retries and voided attempts.
+- The abort triggers are those of the record.
+- No figure is compared across epochs or across agents.
 
 **A-1.14.1 — separates the harness pin from the product pin for both A-1.14 parts, before any paid run (2026-12-12).**
 Additive amendment, not a result and not a spend authorisation. Recorded before any pilot,

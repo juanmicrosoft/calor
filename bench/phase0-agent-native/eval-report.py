@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Describe one archived evaluation epoch; never run an agent, build or hidden test.
+"""Describe one archived evaluation epoch; never run an agent or hidden test.
+
+Nothing is built unless --unknown-effects-root is given. That option builds each valid Calor
+run's archived final-src/ once with the compiler's unknown-effect recorder (eval_unknown.py,
+#1802) and adds the share of callables declaring `! unknown` and of call sites charged
+`unknown`, per arm and pair.
 
 An iteration is an edited journal record. A failed iteration (heldout_fail > 0)
 gets every distinct class of error from its compiler and silent-build arrays.
@@ -46,11 +51,13 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 from eval_habit import PinnedCompiler, classify_run, contract_supported, gate
 from eval_reference import inventory
 from eval_trace import trace_metrics
+import eval_unknown
 
 HERE = Path(__file__).resolve().parent
 NA = "not available"
@@ -389,7 +396,7 @@ def readings(runs, label, groups, reference, items):
     return outcomes, habits
 
 
-def report(epoch, thresholds=None, habit_compiler=None):
+def report(epoch, thresholds=None, habit_compiler=None, unknown_root=None):
     mapping = class_map(HERE / "diagnostic-classes.json")
     if any(not re.fullmatch(r"[A-Z][A-Za-z]*\d{3,5}", code) for code in mapping):
         raise ValueError("invalid code in diagnostic class table")
@@ -404,6 +411,7 @@ def report(epoch, thresholds=None, habit_compiler=None):
         raise ValueError(f"{epoch}: no raw run results (a rollup alone is not an archive)")
     arms, by_arm = {}, defaultdict(list)
     invalid, seen = [], set()
+    unknown = defaultdict(lambda: defaultdict(list))
     for path in paths:
         result = read_json(path)
         pair, label, language = arm_identity(epoch, path, result, pins)
@@ -427,6 +435,10 @@ def report(epoch, thresholds=None, habit_compiler=None):
         escape_map = class_map(map_path) if map_path.is_file() else None
         metrics = run_metrics(path, result, language, mapping, escape_map, pins.get("telemetrySchema"), rubric,
                               attribution, habit_compiler)
+        if unknown_root is not None and language == "calor":
+            measured = eval_unknown.measure_run(path.parent / "final-src", unknown_root)
+            unknown[label][pair].append((result["run"], measured))
+            metrics["unknownEffects"] = eval_unknown.summarize([(result["run"], measured)])
         group["runs"].append(metrics)
         by_arm[label].append(metrics)
     for label, arm in arms.items():
@@ -438,8 +450,15 @@ def report(epoch, thresholds=None, habit_compiler=None):
             group["summary"] = summarize(group["runs"])
             matched = group["referenceMatched"]
             group["opportunities"] = refs[pair][arm["language"]]["opportunities"] if matched else NA
-    return {"epoch": epoch.name, "mode": pins.get("mode", NA), "arms": arms, "invalidRuns": invalid,
-            "referenceInventory": {p: {lang: info["opportunities"] for lang, info in data.items()} for p, data in refs.items()}}
+    described = {"epoch": epoch.name, "mode": pins.get("mode", NA), "arms": arms, "invalidRuns": invalid,
+                 "referenceInventory": {p: {lang: info["opportunities"] for lang, info in data.items()}
+                                        for p, data in refs.items()}}
+    if unknown_root is not None:
+        described["unknownEffects"] = {
+            label: {"summary": eval_unknown.summarize([run for runs in pairs.values() for run in runs]),
+                    "pairs": {pair: eval_unknown.summarize(runs) for pair, runs in sorted(pairs.items())}}
+            for label, pairs in sorted(unknown.items())}
+    return described
 
 
 def markdown(report_data):
@@ -468,6 +487,8 @@ def markdown(report_data):
             for key, value in fields.items():
                 yield f"| {key} | {json.dumps(value, ensure_ascii=False).replace('|', '&#124;')} |"
             yield ""
+    if "unknownEffects" in report_data:
+        yield from eval_unknown.markdown(report_data["unknownEffects"])
 
 
 def main():
@@ -477,11 +498,14 @@ def main():
     parser.add_argument("--habit-compiler", type=Path,
                         help="the pinned calor.dll that verifies item-9 var repairs; checks archived under a "
                              "different hash, or without this option, never count var")
+    parser.add_argument("--unknown-effects-root", type=Path,
+                        help="repository root whose Release Calor.Tasks measures each Calor run's final-src/ "
+                             "with the unknown-effect recorder (#1802); builds, never runs tests")
     args = parser.parse_args()
     try:
         compiler = PinnedCompiler(args.habit_compiler) if args.habit_compiler else None
-        data = report(args.epoch, args.thresholds, compiler)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+        data = report(args.epoch, args.thresholds, compiler, args.unknown_effects_root)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"invalid evaluation archive: {error}\n")
     print(json.dumps(data, indent=2, allow_nan=False))
     print("\n".join(markdown(data)), file=sys.stderr)
