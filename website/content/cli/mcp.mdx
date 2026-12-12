@@ -88,11 +88,59 @@ Ordinary `feature` responses now use `examples`, not prose `sections`.
 `query: "reference"` returns the full reference, also available at
 `calor://reference`. `CALOR_REFERENCE_FILE` overrides only this explicit full
 reference request; it cannot inject unchecked examples into topic results.
-The `features`, `error`, and `example` actions are unchanged.
+The `features` and `error` actions are unchanged.
 Use `{"action":"primer"}` without a query to read the same plain text as the
 `calor://primer` resource. Without MCP, run `calor primer` in any directory.
 
 The two-example limit is not a measured model-token budget.
+
+## Example Bank
+
+```json
+{"name":"calor_help","arguments":{"action":"example","list":true}}
+```
+
+`list: true` returns every program in the example bank with its `id`, `title`,
+`shape` and `constructs`, plus `starter`, the id of the program that
+`calor init --starter` writes. `name` with an id, for example `"bank_todo_file"`,
+returns one program: its exact `calor` source and either its `expectations` (a
+call with its arguments and the expected return value, exception type or console
+output) or a one-line `cannotRun` reason. Any other `name` is matched word by word
+against ids, titles, lookup queries and shapes. One match returns that program;
+several return a list.
+
+The bank holds 103 programs. 87 are the teaching programs of the full reference.
+16 are whole-task programs of 20 to 60 lines, two for each task shape:
+
+| Shape | The program |
+|:------|:------------|
+| `file-journal` | reads, appends to and rewrites a text file under `fs:r` and `fs:w` effect rows |
+| `delimited-text` | splits, escapes and joins fields into lists |
+| `integer-rules` | integer arithmetic with refined parameters and postconditions |
+| `array-window` | array and window computations with contracts bounded by a length |
+| `keyed-state` | a dictionary or list updated in place under `mut` |
+| `class-state` | a class with fields, a constructor and methods |
+| `async-io` | an async function that calls an effectful API |
+| `match-enum` | a match over an enum or a pattern |
+
+A program that shows one construct rather than a task has the shape
+`construct-only`. Whole-task programs are served only on request; none is rendered
+into `calor://reference`.
+
+Every program has a lookup query, a task phrased in words. The `syntax` action
+returns a bank program first, with its `shape`, when the query is that lookup
+query. It does the same when a query of three or more significant words shares at
+least three of them, and at least half, with the program's lookup query and title.
+Ties prefer programs that demonstrate the best-matching construct. A query that
+names a construct or keyword, such as `dictionary`, keeps the construct lookup
+above, and a response still holds at most two programs.
+
+CI holds every bank program to four checks: it compiles to valid C#; it runs
+against each recorded expectation or carries a `cannotRun` reason; it passes
+`calor format --check` and `calor lint --check` unchanged; and it shares fewer
+than two function names with any benchmark pair's reference solution, so no
+example is the answer to an evaluation task. The ten code-generation scenarios
+that `example` returned before 0.33 remain `calor self-test` fixtures.
 
 ## Action selectors
 
