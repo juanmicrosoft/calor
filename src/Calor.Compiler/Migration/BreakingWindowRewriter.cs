@@ -372,6 +372,7 @@ internal static class BreakingWindowRules
     public static IReadOnlyList<BatchRule> Batch033 { get; } =
     [
         new NamespaceDefaultUnknownReportRule(),
+        new CrossModuleOverloadRowReportRule(),
     ];
 
     public static IReadOnlyDictionary<string, IReadOnlyList<BatchRule>> Batches { get; } =
@@ -544,5 +545,77 @@ internal sealed class NamespaceDefaultUnknownReportRule : BatchRule
             return false;
         return !(ExplicitAt032.TryGetValue(key.DeclaringType, out var members)
             && members.Contains($"{key.Kind}:{key.MemberName}"));
+    }
+}
+
+/// <summary>
+/// Cross-module overloads charged nothing (#2060; point 6 of #1805). A call into an overloaded
+/// function of another file used to be charged nothing (bare name) or its first overload's row
+/// (qualified name). It is now charged the overload whose parameter types equal the argument
+/// types exactly, or every overload's row. The rule reads the other <c>.calr</c> files under
+/// the project directory (the file's directory when none is set), builds the cross-module
+/// registry the compiler builds, and lists every call whose charge grew. Effect summaries
+/// carry no call positions, so each site is the calling declaration. It edits nothing;
+/// <c>Calor0410</c> from the project build is authoritative.
+/// </summary>
+internal sealed class CrossModuleOverloadRowReportRule : BatchRule
+{
+    public override string Id => "cross-module-overload-row";
+    public override string Row => "Cross-module overloads charged nothing: calls into another file's overloaded function";
+    public override string Owner => "#2060; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+    {
+        var path = Path.GetFullPath(document.FilePath);
+        var directory = document.CompilationOptions.ProjectDirectory ?? Path.GetDirectoryName(path);
+        if (directory is null || !Directory.Exists(directory) || Parse(document.Source) is not { } module)
+            return [];
+        var comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var modules = new List<(Ast.ModuleNode Ast, string FilePath)> { (module, path) };
+        foreach (var sibling in Directory.EnumerateFiles(directory, "*.calr", SearchOption.AllDirectories))
+        {
+            var full = Path.GetFullPath(sibling);
+            if (comparer.Equals(full, path) || full.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+                continue;
+            if (Parse(File.ReadAllText(full)) is { } other)
+                modules.Add((other, full));
+        }
+        if (modules.Count < 2)
+            return [];
+
+        var summaries = Effects.EffectSummaryBuilder.BuildAll(modules);
+        var registry = Effects.CrossModuleEffectRegistry.Build(summaries);
+        var own = summaries[0].Summary;
+        var internalNames = own.InternalFunctionNames.Concat(own.InternalMethodNames).ToHashSet(StringComparer.Ordinal);
+        var sites = new List<BatchSite>();
+        foreach (var caller in own.Callers)
+        {
+            foreach (var call in caller.Calls.Where(call => !call.IsConstructor))
+            {
+                if (!call.Target.Contains('.') && internalNames.Contains(call.Target))
+                    continue;
+                var now = registry.TryResolve(call.Target, call.ArgumentTypes);
+                if (now is null || comparer.Equals(now.ModulePath, path) || now.DeclaredEffects.IsEmpty)
+                    continue;
+                var before = registry.TryResolveAt032(call.Target)?.DeclaredEffects;
+                if (before is not null && now.DeclaredEffects.IsSubsetOf(before))
+                    continue;
+                sites.Add(new BatchSite(Id, caller.DiagnosticLine, caller.DiagnosticColumn,
+                    $"'{caller.DisplayName}' calls '{call.Target}', an overloaded function in module '{now.ModuleName}', "
+                    + $"which is now charged '{now.DeclaredEffects}' (0.32: '{before?.ToString() ?? "nothing"}') (#2060). "
+                    + "Declare that effect on the caller, or call an overload with exactly matching argument types. "
+                    + "Other modules are the .calr files under the file's directory; Calor0410 from the project build is authoritative"));
+            }
+        }
+        return sites;
+    }
+
+    private static Ast.ModuleNode? Parse(string source)
+    {
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        return diagnostics.HasErrors ? null : module;
     }
 }

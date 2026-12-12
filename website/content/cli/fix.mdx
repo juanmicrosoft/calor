@@ -54,8 +54,9 @@ The 0.32 batch has two rules. `reserve-decreases` escapes an identifier named
 postcondition that binds to no declaration, and edits nothing.
 
 `calor fix --migrate 0.33` lists the sites changed by 0.33's soundness fixes to
-built-in effect contracts, which point 6 of the compatibility promise admits. It
-has one report-only rule, `namespace-default-unknown`. Before 0.33, a member of
+built-in effect contracts and cross-module effect checks, which point 6 of the
+compatibility promise admits. It has two report-only rules. With
+`namespace-default-unknown`: before 0.33, a member of
 `System.Reflection`, `System.Threading` or `System.Threading.Tasks` with no
 manifest entry read as pure. The rule compiles each file and lists every call
 whose contract is no longer pure, with the effect it now charges. Fix a site by
@@ -63,6 +64,15 @@ declaring that effect on the enclosing function or by adding a
 `.calor-effects.json` entry. A single file is compiled without project
 references or other modules, so `Calor0410` from the project build is the
 authoritative list.
+
+With `cross-module-overload-row`: before 0.33, a call to an overloaded function
+in another file was charged nothing (a bare name) or the first overload's row (a
+module-qualified name). Now it is charged the overload whose parameter types
+equal the argument types exactly, or every overload's row when none matches
+exactly. The rule reads the other `.calr` files under the file's directory and
+lists each calling declaration whose charge grew. Fix a site by declaring the
+effect on the caller, or by passing arguments of an overload's exact parameter
+types.
 
 A file that fails to lex or parse is never written. Files on the repository's
 legacy-dialect allowlist or in the exclusion file are skipped, and each skipped
