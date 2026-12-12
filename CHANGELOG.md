@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Proof obligations now use the bounds of a .NET `Length` (#1943).** A `proof a.Length >= 0`
+  on an `int[]` failed with a fake counterexample (a negative length), and the same proof on a
+  `string` timed out. The obligation solver now applies `Length <= int.MaxValue` like the
+  contract checker already did. Both proofs now report `Assumed` and keep their runtime check.
+- **`Length` contracts work on arrays of every integer type (#1944).** For `sbyte[]`,
+  `short[]`, `ushort[]`, `uint[]` and `ulong[]`, a contract reading `a.Length` was reported as
+  not modeled (`Calor0718`) and skipped. These arrays now reach the same length model as
+  `int[]`, `long[]` and `byte[]`.
+- **Soundness sweep expectations updated for these fixes.** Seven sweep cases return to their
+  results from before the 0.30 syntax port. Changing expected results restarts the count of
+  consecutive green sweep days.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
