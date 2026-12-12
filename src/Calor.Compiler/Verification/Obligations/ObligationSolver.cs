@@ -200,6 +200,16 @@ public sealed class ObligationSolver : IDisposable
         }
 
         IsolatedSolver? solver = null;
+        // #1943: the translator's binding constraints (fresh constants equal their literals, a BCL
+        // Length/Count is at most int.MaxValue) are definitions, not assumptions. They hold for every
+        // value the query reads and are asserted before each check, including constraints created
+        // while translating preconditions, facts and arithmetic safety, and again after a reset.
+        var assertedBindings = 0;
+        void AssertBindings()
+        {
+            for (; assertedBindings < translator.BindingConstraints.Count; assertedBindings++)
+                solver!.Assert(translator.BindingConstraints[assertedBindings]);
+        }
         try
         {
             solver = new IsolatedSolver(_ctx, _timeoutMs);
@@ -261,6 +271,7 @@ public sealed class ObligationSolver : IDisposable
             // #1516: each resolved local equals its definition at the proof.
             foreach (var equation in localEquations)
                 solver.Assert(equation);
+            AssertBindings();
 
             // CONSISTENCY PRE-CHECK: an UNSAT assumption set would vacuously
             // discharge every obligation ("assume False, prove anything"). If the
@@ -271,6 +282,8 @@ public sealed class ObligationSolver : IDisposable
                 inexact.Add("the path facts at this obligation are inconsistent (it may be unreachable)");
                 solver.Dispose();
                 solver = new IsolatedSolver(_ctx, _timeoutMs);
+                assertedBindings = 0;
+                AssertBindings();
                 foreach (var preExpr in preconditionExprs)
                 {
                     solver.Assert(preExpr);
@@ -299,6 +312,7 @@ public sealed class ObligationSolver : IDisposable
                     "Obligation checked-arithmetic safety could not be modeled. Runtime check kept.")));
                 return;
             }
+            AssertBindings();
             var arithmeticAssumed = !Z3Verifier.ArithmeticSafetyEntailed(_ctx, solver, [arithmeticSafety]);
             solver.Assert(arithmeticSafety);
             if (solver.Check() == Status.UNSATISFIABLE)
