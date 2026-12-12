@@ -113,7 +113,7 @@ public class EmptyClauseRoundTripTests
         Assert.Equal(expected, Run(result.EmittedCSharp!, $"roundtrip_{name}"));
     }
 
-    private static string Run(string csharp, string assemblyName)
+    internal static string Run(string csharp, string assemblyName)
     {
         var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
         var compilation = CSharpCompilation.Create(

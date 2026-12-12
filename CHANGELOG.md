@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Explicit interface properties, indexers and events convert member by member (#1647).**
+  Calor has no explicit interface implementation. The converter preserved an explicit
+  interface method as C#, but dropped the `IFace.` qualifier from a property, indexer or
+  event. The member then became public or collided with a same-named member, and the whole
+  file fell back to C#. Each such member is now kept as member-level C# interop, and the rest
+  of the file converts natively.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
