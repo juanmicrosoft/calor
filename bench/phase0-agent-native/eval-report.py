@@ -26,6 +26,10 @@ workspaces only, refusals by the product hook. A generated-code dead end is a
 normalized errors, a repeated generated error and no intervening .calr edit.
 A runtime exception additionally requires the next action to reference its frame.
 
+Example uses (#1835) count calor_help calls whose result carries an example-bank
+program (a bank id beside its source) plus Read calls of the calor init starter
+file; a transcript with no tool calls is 'not available', not zero.
+
 Static opportunities are reviewed nullable values, non-bool matches/switches
 and disposable locals/using sites in the pair's references, separate by language.
 Among valid runs on eligible pairs, a class event is a failed iteration or
@@ -57,6 +61,9 @@ NA = "not available"
 # Journals carrying severity, fix flags and build diagnostics (/4 adds locations).
 ENRICHED = ("loop-telemetry/3", "loop-telemetry/4")
 NO_THRESHOLD = "threshold not registered"
+EXAMPLE_BANK = HERE.parents[1] / "src/Calor.Compiler/Resources/Teaching/Generated/example-bank.json"
+STARTER_FILE = "Branching.calr"  # the file `calor init --starter` writes (InitCommand.WriteStarterAsync)
+LABELS = {"exampleUsesPerRun": "example uses per run"}
 CLASSES = ("unknown or removed syntax", "type error", "null", "missing case",
            "resource leak", "effect", "contract", "logic", "unclassified")
 
@@ -201,6 +208,39 @@ def iteration_metrics(journal, language, mapping, schema, directory):
     return data
 
 
+def example_uses(events, bank_ids):
+    """calor_help results carrying a bank program, plus reads of the starter file."""
+    calls, results = [], {}
+    for event in events or []:
+        for block in (event.get("message") or {}).get("content") or []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                calls.append((block.get("id"), block.get("name", ""), block.get("input") or {}))
+            elif block.get("type") == "tool_result":
+                content = block.get("content")
+                if isinstance(content, list):
+                    content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+                results[block.get("tool_use_id")] = content if isinstance(content, str) else ""
+    if not calls:
+        return NA
+    uses = 0
+    for use_id, name, args in calls:
+        if name.rsplit("__", 1)[-1] == "calor_help":
+            text = results.get(use_id, "")
+            ids = set(re.findall(r'"(?:programId|id)"\s*:\s*"([A-Za-z0-9_]+)"', text))
+            uses += bool(ids & bank_ids) and '"calor"' in text
+        elif name == "Read":
+            uses += args.get("file_path", "").replace("\\", "/").rsplit("/", 1)[-1] == STARTER_FILE
+    return uses
+
+
+def bank_program_ids():
+    if not EXAMPLE_BANK.is_file():
+        return set()
+    return {entry["id"] for entry in read_json(EXAMPLE_BANK)["entries"]}
+
+
 def run_metrics(path, result, language, mapping, escape_map, schema, rubric, attribution=False, compiler=None):
     run = path.parent
     journal = records(run / "journal.jsonl")
@@ -213,6 +253,7 @@ def run_metrics(path, result, language, mapping, escape_map, schema, rubric, att
     events = records(run / "transcript.jsonl")
     data.update(trace_metrics(events, records(run / "agent-builds.jsonl"),
                               journal, language, initialized, {} if attribution else rubric))
+    data["exampleUses"] = example_uses(events, bank_program_ids())
     if attribution:
         data["habitEvents"], data["habitAttribution"] = classify_run(events, journal, run, list(rubric), language,
                                                                      compiler)
@@ -256,6 +297,8 @@ def summarize(runs):
             "firstTryGreenRate": run_rate("firstTryGreen"), "repeatRate": repeats,
             "fixCoverage": coverage, "generatedDeadEndRate": run_rate("generatedDeadEnd"),
             "wastedGeneratedRate": run_rate("wastedGenerated"),
+            "exampleUsesPerRun": (NA if not runs or any(r["exampleUses"] == NA for r in runs)
+                                  else sum(r["exampleUses"] for r in runs) / len(runs)),
             "generatedWriteAttemptRate": (NA if any(r["generatedWriteAttempts"] == NA for r in runs)
                                           else ratio(sum(r["generatedWriteAttempts"] > 0 for r in runs), len(runs))),
             "unclassifiedCodes": unmapped if unmapped or complete else NA, "diagnosticCodesComplete": complete}
@@ -455,7 +498,7 @@ def markdown(report_data):
         yield "| Arm metric | Value |"
         yield "|---|---|"
         for key, value in {**arm["summary"], "classOutcomes": arm["classOutcomes"], "habitOutcomes": arm["habitOutcomes"]}.items():
-            yield f"| {key} | {json.dumps(value, ensure_ascii=False).replace('|', '&#124;')} |"
+            yield f"| {LABELS.get(key, key)} | {json.dumps(value, ensure_ascii=False).replace('|', '&#124;')} |"
         for pair, group in arm["pairs"].items():
             yield f"### {label} / {pair}"
             yield "| Metric | Value |"
@@ -463,10 +506,10 @@ def markdown(report_data):
             fields = {**group["summary"], "opportunities": group["opportunities"]}
             for run in group["runs"]:
                 for key in ("failedIterations", "escapedDefects", "turnsBeforeFirstBuild", "removedFormAttempts",
-                            "generatedWriteAttempts", "wastedGenerated", "calor0006Hits", "attemptedTestWrites", "blockedTestWrites"):
+                            "generatedWriteAttempts", "wastedGenerated", "exampleUses", "calor0006Hits", "attemptedTestWrites", "blockedTestWrites"):
                     fields[f"run {run['run']} {key}"] = run[key]
             for key, value in fields.items():
-                yield f"| {key} | {json.dumps(value, ensure_ascii=False).replace('|', '&#124;')} |"
+                yield f"| {LABELS.get(key, key)} | {json.dumps(value, ensure_ascii=False).replace('|', '&#124;')} |"
             yield ""
 
 

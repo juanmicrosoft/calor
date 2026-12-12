@@ -12,3 +12,7 @@
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"w2","content":"Updated."}]}}
 {"type":"assistant","message":{"id":"e","content":[{"type":"tool_use","id":"b2","name":"Bash","input":{"command":"dotnet test"}}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b2","is_error":true,"content":"src/Probe.g.cs(7,4): error CS0029: Cannot convert string to int."}]}}
+{"type":"assistant","message":{"id":"f","content":[{"type":"tool_use","id":"h1","name":"mcp__calor__calor_help","input":{"action":"syntax","query":"split escaped fields"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"h1","content":[{"type":"text","text":"{\"found\": true, \"examples\": [{\"programId\": \"bank_tsv_cells\", \"shape\": \"delimited-text\", \"calor\": \"module TsvCells\"}]}"}]}]}}
+{"type":"assistant","message":{"id":"f","content":[{"type":"tool_use","id":"h2","name":"mcp__calor__calor_help","input":{"action":"example","list":true}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"h2","content":[{"type":"text","text":"{\"examples\": [{\"id\": \"bank_tsv_cells\", \"title\": \"t\", \"shape\": \"delimited-text\", \"constructs\": [\"string_operations\"]}]}"}]}]}}

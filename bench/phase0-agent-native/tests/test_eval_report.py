@@ -58,6 +58,26 @@ class ArchiveReportTests(unittest.TestCase):
         self.assertEqual("not admissible", arm["habitOutcomes"]["each"]["outcome"])
         self.assertEqual(2, arm["classOutcomes"]["null"]["eventRuns"])
 
+    def test_example_uses_count_bank_programs_and_starter_reads_not_lists(self):
+        report, md = self.report(FIXTURE / "epoch")
+        arm = report["arms"]["B"]
+        alpha, beta = [arm["pairs"][p]["runs"][0] for p in ("Alpha", "Beta")]
+        # Alpha: one calor_help lookup returning a bank program; its list=true call carries no program.
+        # Beta: one Read of the starter file calor init writes.
+        self.assertEqual((1, 1), (alpha["exampleUses"], beta["exampleUses"]))
+        self.assertEqual(1.0, arm["summary"]["exampleUsesPerRun"])
+        self.assertIn("| example uses per run | 1.0 |", md)
+        with tempfile.TemporaryDirectory() as temp:
+            epoch = Path(temp) / "epoch"
+            shutil.copytree(FIXTURE / "epoch", epoch)
+            (epoch / "Beta/B/run-1/transcript.jsonl").write_text(
+                json.dumps({"type": "assistant", "message": {"id": "a", "content": [{"type": "text", "text": "No tools."}]}}) + "\n")
+            report, md = self.report(epoch)
+            arm = report["arms"]["B"]
+            self.assertEqual(NA, arm["pairs"]["Beta"]["runs"][0]["exampleUses"])
+            self.assertEqual(NA, arm["summary"]["exampleUsesPerRun"])
+            self.assertIn("| example uses per run | \"not available\" |", md)
+
     def test_class_table_uniquely_covers_observed_codes_except_deliberate_miss(self):
         def reject_duplicates(pairs):
             self.assertEqual(len(pairs), len(dict(pairs)))

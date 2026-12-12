@@ -1,5 +1,7 @@
 {"type":"assistant","message":{"id":"a","content":[{"type":"tool_use","id":"w1","name":"Write","input":{"file_path":"src/Probe.calr","content":"return 1"}}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"w1","content":"Created."}]}}
+{"type":"assistant","message":{"id":"a","content":[{"type":"tool_use","id":"r1","name":"Read","input":{"file_path":"/work/Demo/Branching.calr"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"r1","content":"module Branching"}]}}
 {"type":"assistant","message":{"id":"b","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"dotnet build"}}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b1","content":"Build succeeded."}]}}
 {"type":"assistant","message":{"id":"c","content":[{"type":"tool_use","id":"w2","name":"Edit","input":{"file_path":"src/Probe.calr","old_string":"1","new_string":"null"}}]}}
