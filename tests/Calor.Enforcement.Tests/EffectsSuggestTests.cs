@@ -905,18 +905,14 @@ module Test Test block
         {
             File.WriteAllText(tempPath, existingJson);
 
-            // Build a suggested manifest that adds a new method to OrderService + a new type
-            var suggested = new EffectManifest
-            {
-                Version = "1.0",
-                Description = "Suggested",
-                Confidence = "inferred",
-                Mappings = new List<TypeMapping>
+            // The command's own template: a new method on OrderService + a new type
+            var suggested = EffectsCommand.BuildSuggestedManifest(
+                new List<CollectedCall>
                 {
-                    new TypeMapping { Type = "OrderService", Methods = new Dictionary<string, List<string>> { ["Cancel"] = new() } },
-                    new TypeMapping { Type = "CacheClient", Methods = new Dictionary<string, List<string>> { ["Get"] = new() } }
-                }
-            };
+                    new("OrderService", "Cancel", CallKind.Method),
+                    new("CacheClient", "Get", CallKind.Method),
+                },
+                new[] { new FileInfo("orders.calr") });
 
             var result = EffectsCommand.MergeManifest(tempPath, suggested);
 
@@ -926,8 +922,8 @@ module Test Test block
             Assert.Equal(new List<string> { "db:w" }, orderMapping.Methods!["Delete"]);
 
             // New method added
-            Assert.True(orderMapping.Methods!.ContainsKey("Cancel"));
-            Assert.Empty(orderMapping.Methods!["Cancel"]);
+            // New method added as ["unknown"], never as an unreviewed [] (#1814)
+            Assert.Equal(new List<string> { "unknown" }, orderMapping.Methods!["Cancel"]);
 
             // New type added
             Assert.Contains(result.Mappings, m => m.Type == "CacheClient");
@@ -939,6 +935,46 @@ module Test Test block
             // NamespaceDefaults preserved
             Assert.NotNull(result.NamespaceDefaults);
             Assert.True(result.NamespaceDefaults.ContainsKey("MyApp.Data"));
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
+    public void BuildSuggestedManifest_WritesUnknownNeverAnEmptyList()
+    {
+        var manifest = EffectsCommand.BuildSuggestedManifest(
+            new List<CollectedCall>
+            {
+                new("Acme.Widget", "Widget", CallKind.Constructor),
+                new("Acme.Widget", "Name", CallKind.Getter),
+                new("Acme.Widget", "Size", CallKind.Setter),
+                new("Acme.Widget", "Run", CallKind.Method),
+            },
+            new[] { new FileInfo("widget.calr") });
+
+        var mapping = Assert.Single(manifest.Mappings);
+        var entries = new[] { mapping.Constructors, mapping.Getters, mapping.Setters, mapping.Methods }
+            .Select(d => Assert.Single(d!).Value)
+            .ToList();
+        Assert.Equal(4, entries.Count);
+        Assert.All(entries, effects => Assert.Equal(new List<string> { "unknown" }, effects));
+    }
+
+    [Fact]
+    public void Merge_UnparseableManifest_Throws()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"calor-merge-test-{Guid.NewGuid()}.json");
+        try
+        {
+            File.WriteAllText(tempPath, "{ \"mappings\": [ ");
+            var suggested = EffectsCommand.BuildSuggestedManifest(
+                new List<CollectedCall> { new("Acme.Widget", "Run", CallKind.Method) },
+                new[] { new FileInfo("widget.calr") });
+
+            Assert.ThrowsAny<System.Text.Json.JsonException>(() => EffectsCommand.MergeManifest(tempPath, suggested));
         }
         finally
         {
