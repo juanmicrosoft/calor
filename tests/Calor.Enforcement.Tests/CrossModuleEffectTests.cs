@@ -111,6 +111,104 @@ public class CrossModuleEffectTests
         Assert.Contains("db:w", err.Message);
     }
 
+    // #2060: a call names a function, not an overload. Before the fix the bare name was
+    // "ambiguous" in the registry and the qualified name took the first overload, so a pure
+    // caller of the console-writing overload compiled.
+    private const string OverloadedOrders = @"module Orders Orders block
+  func Format public (string:x) → int
+    !
+    return 1
+  func Format public (int:x) → int
+    ! cw
+    System.Console.WriteLine(x)
+    return x
+";
+
+    [Theory]
+    [InlineData("Format(v)")]
+    [InlineData("Orders.Format(v)")]
+    public void CrossModule_OverloadedCallee_ChargesEveryOverloadRow(string call)
+    {
+        var caller = $@"module Handler Handler block
+  func Handle public (int:v) → int
+    !
+    return {call}
+";
+        var diags = RunFull(("orders.calr", OverloadedOrders), ("handler.calr", caller));
+
+        var err = Assert.Single(diags, d => d.Code == DiagnosticCode.ForbiddenEffect);
+        Assert.Contains("Handle", err.Message);
+        Assert.Contains("cw", err.Message);
+    }
+
+    [Theory]
+    [InlineData("Format(s)")]
+    [InlineData("Orders.Format(s)")]
+    public void CrossModule_OverloadedCallee_ExactArgumentTypesSelectOneOverload(string call)
+    {
+        var caller = $@"module Handler Handler block
+  func Handle public (string:s) → int
+    !
+    return {call}
+";
+        var diags = RunFull(("orders.calr", OverloadedOrders), ("handler.calr", caller));
+
+        Assert.DoesNotContain(diags, d => d.Code == DiagnosticCode.ForbiddenEffect);
+    }
+
+    [Fact]
+    public void CrossModule_OverloadedCallee_InexactArgumentChargesEveryOverload()
+    {
+        // long matches neither overload exactly; the row of every overload is charged.
+        var caller = @"module Handler Handler block
+  func Handle public (long:v) → int
+    !
+    return Format((int)v)
+";
+        var registry = CrossModuleEffectRegistry.Build(CompileAll(("orders.calr", OverloadedOrders), ("handler.calr", caller)).Modules);
+
+        string Canonical(string type) => Calor.Compiler.Binding.TypeIdentity.Canonicalize(type);
+        Assert.False(registry.TryResolve("Format", [Canonical("long")])!.DeclaredEffects.IsEmpty);
+        Assert.False(registry.TryResolve("Format")!.DeclaredEffects.IsEmpty);
+        Assert.True(registry.TryResolve("Format", [Canonical("string")])!.DeclaredEffects.IsEmpty);
+        Assert.False(registry.TryResolve("Format", [Canonical("int")])!.DeclaredEffects.IsEmpty);
+    }
+
+    [Fact]
+    public void CrossModule_OverloadedCallee_DeclaringTheUnionPasses()
+    {
+        var caller = @"module Handler Handler block
+  func Handle public (int:v) → int
+    ! cw
+    return Format(v)
+";
+        var diags = RunFull(("orders.calr", OverloadedOrders), ("handler.calr", caller));
+
+        Assert.DoesNotContain(diags, d => d.Code == DiagnosticCode.ForbiddenEffect);
+    }
+
+    [Fact]
+    public void CrossModule_OverloadWithoutRow_MakesTheNameUnknown()
+    {
+        var orders = @"module Orders Orders block
+  func Format public (string:x) → int
+    !
+    return 1
+  func Format internal (int:x) → int
+    System.Console.WriteLine(x)
+    return x
+";
+        var caller = @"module Handler Handler block
+  func Handle public (int:v) → int
+    !
+    return Format(v)
+";
+        var registry = CrossModuleEffectRegistry.Build(CompileAll(("orders.calr", orders), ("handler.calr", caller)).Modules);
+
+        Assert.True(registry.TryResolve("Format")!.DeclaredEffects.IsUnknown);
+        Assert.True(registry.TryResolve("Orders.Format")!.DeclaredEffects.IsUnknown);
+    }
+
     [Fact]
     public void CrossModule_DeclaredEffect_Passes()
     {

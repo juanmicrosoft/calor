@@ -598,6 +598,8 @@ public class IncrementalCliEndToEndTests : IDisposable
     /// shape changed — <c>EffectCallerSummary</c> is keyed by structural id
     /// (<c>CallerId</c> + <c>DisplayName</c> replaced <c>CallerName</c>, P26).
     /// One cold rebuild on the first 0.15 build is the mechanism's design.
+    /// It moved to <c>"4.1"</c> at #2060: the effect summary gained parameter and
+    /// argument types for cross-module overload selection.
     /// <c>CurrentOptionsSerializerVersion</c> moved to <c>"compile-inputs-v4"</c>
     /// because #1396 added the effective type-checking and guard-elision policy
     /// inputs to the CLI/watch cache token.</para>
@@ -608,7 +610,7 @@ public class IncrementalCliEndToEndTests : IDisposable
     [Fact]
     public void BuildStateCacheConstants_FormatBumpedByE5_SemanticsAndOptionsFrozen()
     {
-        Assert.Equal("4.0", Calor.Compiler.Incremental.BuildStateCache.CurrentFormatVersion);
+        Assert.Equal("4.1", Calor.Compiler.Incremental.BuildStateCache.CurrentFormatVersion);
         Assert.Equal(
             "calor-compile-semantics-v1",
             Calor.Compiler.Incremental.BuildStateCache.CurrentCompilerSemanticsVersion);

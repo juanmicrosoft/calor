@@ -1,0 +1,9 @@
+module Handler Handler block
+  func Exact public (int:v) → int
+    ! cw
+    return Format(v)
+
+  // An unrelated error: a pure function that writes to the console.
+  func Log public (string:message) → void
+    !
+    System.Console.WriteLine(message)

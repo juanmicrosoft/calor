@@ -1,0 +1,9 @@
+module Orders Orders block
+  func Format public (string:x) → int
+    !
+    return 1
+
+  func Format public (int:x) → int
+    ! cw
+    System.Console.WriteLine(x)
+    return x
