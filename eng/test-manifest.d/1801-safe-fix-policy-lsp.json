@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.LanguageServer.Tests/Calor.LanguageServer.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1801: quick fixes are preferred only when the fix is safe to apply"
+}
