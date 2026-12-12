@@ -361,10 +361,7 @@ def drive(args):
             finish(out, "stopped-canary", None, "canary failed for arm %s (exit %d)"
                    % (arm["key"], canary.returncode), [])
             return 3
-        try:
-            arm["canary"] = json.loads(canary.stdout.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            arm["canary"] = {"raw": canary.stdout[-2000:]}
+        arm["canary"] = canary_record(canary.stdout)
     write_json(out / "pins.json", pins)
 
     ledger = Ledger(out / "spend.jsonl")
@@ -379,6 +376,20 @@ def drive(args):
                     return EXIT_STOPPED
     finish(out, "complete", ledger, None, arms)
     return 0
+
+
+def canary_record(stdout):
+    """The last JSON object run-pair.sh --canary-only printed (it may span several lines)."""
+    lines = stdout.splitlines(keepends=True)
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].startswith("{"):
+            try:
+                record = json.loads("".join(lines[i:]))
+            except ValueError:
+                continue
+            if isinstance(record, dict):
+                return record
+    return {"raw": stdout[-2000:]}
 
 
 def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):

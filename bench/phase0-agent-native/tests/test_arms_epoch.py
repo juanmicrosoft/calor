@@ -25,7 +25,8 @@ with open(config["log"], "a") as log:
                                                      os.environ.get("CALOR_P0_VERIFY_GATE")]}) + "\n")
 label = opt("--arm-label")
 if "--canary-only" in args:
-    print(json.dumps({"armConfigKey": opt("--arm-config"), "arm": label, "armCanary": "strict-ok"}))
+    print("canary build log line")
+    print(json.dumps({"armConfigKey": opt("--arm-config"), "arm": label, "armCanary": "strict-ok"}, indent=2))
     sys.exit(0)
 pair = json.loads((Path(opt("--pair")) / "pair.json").read_text())["id"]
 run = int(opt("--run-offset")) + 1
