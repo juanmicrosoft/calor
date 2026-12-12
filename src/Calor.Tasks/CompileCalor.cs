@@ -698,7 +698,29 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         }
 
         // 4. Process each source file
+        // Files only the declaration-surface tier could reuse wait until every other
+        // file has compiled: the tier needs every edited file to compile cleanly (#1836).
+        var deferred = new List<ITaskItem>();
+        var editedFilesFailed = false;
         foreach (var sourceFile in SourceFiles)
+            Process(sourceFile, surfaceTier: null);
+        if (deferred.Count > 0)
+        {
+            var reuseDeferred = crossModuleReuse.ConfirmSurfaceTier(!editedFilesFailed);
+            if (Verbose && reuseDeferred)
+            {
+                Log.LogMessage(
+                    MessageImportance.High,
+                    "Calor: edited declarations unchanged [declaration-surface-unchanged] — "
+                    + "reusing {0} output(s) whose companions changed only in bodies.", deferred.Count);
+            }
+            foreach (var sourceFile in deferred)
+                Process(sourceFile, surfaceTier: reuseDeferred);
+        }
+
+        // surfaceTier: null = first pass (defer surface-tier candidates); true = reuse a
+        // deferred candidate; false = compile it. Same rule as CompilationDriver.
+        void Process(ITaskItem sourceFile, bool? surfaceTier)
         {
             var inputPath = sourceFile.GetMetadata("FullPath");
             if (string.IsNullOrEmpty(inputPath))
@@ -718,13 +740,13 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
 
             // Detect output path collisions (from out-of-project file sanitization)
             var normalizedOutput = BuildStateCache.NormalizeRelativePath(outputRelative);
-            if (outputPaths.TryGetValue(normalizedOutput, out var existingInput))
+            if (surfaceTier == null && outputPaths.TryGetValue(normalizedOutput, out var existingInput))
             {
                 Log.LogError(
                     "Calor output path collision: '{0}' and '{1}' both map to '{2}'",
                     existingInput, inputPath, outputPath);
                 success = false;
-                continue;
+                return;
             }
             outputPaths[normalizedOutput] = inputPath;
 
@@ -747,7 +769,15 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                         var outputBytes = File.ReadAllBytes(outputPath);
                         if (BuildStateCache.ComputeContentHash(outputBytes) != cachedEntry!.OutputContentHash)
                             missReason = Calor.Compiler.Incremental.FileCacheMissReason.OutputContentChanged;
-                        else if (crossModuleReuse.CanReuse(inputPath, DecodeSource(outputBytes), CompileContractMode))
+                        else if (surfaceTier == null && crossModuleReuse.IsSurfaceTierCandidate(inputPath))
+                        {
+                            // Decided after the edited files compile; if the tier then
+                            // fails, the independence proof still decides it.
+                            deferred.Add(sourceFile);
+                            return;
+                        }
+                        else if (surfaceTier == true
+                            || crossModuleReuse.CanReuse(inputPath, DecodeSource(outputBytes), CompileContractMode))
                             missReason = null;
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -788,7 +818,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                         Log.LogMessage(MessageImportance.Normal,
                             "Calor: skipping (up-to-date): {0}", inputPath);
                     }
-                    continue;
+                    return;
                 }
 
                 if (Verbose)
@@ -806,7 +836,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             {
                 Log.LogError("Calor source file not found: {0}", inputPath);
                 success = false;
-                continue;
+                return;
             }
 
             // Ensure output subdirectory exists
@@ -887,10 +917,12 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                     }
 
                     success = false;
+                    if (crossModuleReuse.IsEdited(inputPath))
+                        editedFilesFailed = true;
                     // Scopes generated-output validation below, exactly as in
                     // CompilationDriver: null when the file did not parse.
                     failedModules.Add(result.Ast);
-                    continue;
+                    return;
                 }
 
                 var generatedBytes = new UTF8Encoding(false).GetBytes(result.GeneratedCode);
@@ -907,6 +939,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                 var fileEntry = BuildStateCache.CreateFileEntry(statBeforeRead, sourceBytes);
                 fileEntry.OutputContentHash = BuildStateCache.ComputeContentHash(generatedBytes);
                 fileEntry.EffectSummary = summary;
+                fileEntry.DeclarationSurfaceHash = crossModuleReuse.SurfaceOf(inputPath);
                 fileEntry.Diagnostics = result.Diagnostics.Select(diagnostic => new CachedDiagnostic
                 {
                     Code = diagnostic.Code,
@@ -923,6 +956,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             catch (Exception ex)
             {
                 Log.LogError("Failed to compile {0}: {1}", inputPath, ex.Message);
+                if (crossModuleReuse.IsEdited(inputPath))
+                    editedFilesFailed = true;
                 if (RecordsUnknownEffects)
                     WriteUnknownEffectRecord(relativePath,
                         UnknownEffectRecord.NotMeasured(relativePath, $"exception: {ex.GetType().Name}"));
