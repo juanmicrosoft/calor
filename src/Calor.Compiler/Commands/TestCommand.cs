@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Effects;
 using Calor.Compiler.Ids;
+using Calor.Compiler.Incremental;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification;
 using Calor.Compiler.Verification.Z3.Cache;
@@ -95,6 +96,8 @@ public static class TestCommand
         return command;
     }
 
+    private static bool SameBytes(byte[] left, byte[]? right) => right != null && left.AsSpan().SequenceEqual(right);
+
     internal static readonly JsonSerializerOptions LoopJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -129,6 +132,143 @@ public static class TestCommand
                 : $"{f.Stage}: {DiagnosticText.OneLine(f.Message)}"));
     }
 
+    /// <summary>
+    /// Per-target state that lets one <c>calor check</c> reuse the previous run's per-file
+    /// compile results (#1836, step 3). It lives under the system temp directory, keyed by
+    /// the target's full path, never in the project: <c>check</c> still repairs and writes
+    /// nothing there. It holds a stable snapshot directory (rewritten only where bytes
+    /// changed, so <c>#line</c> paths and cache keys are stable), the generated outputs,
+    /// the shared build-state cache (<see cref="CompilationDriver.DriverCacheSettings"/>)
+    /// and, per cached file, its contract count.
+    /// <para>Why reuse returns the cold result. Files are skipped only by the shared skip
+    /// decision (independence proof or declaration-surface tier) that <c>dotnet build</c>
+    /// and <c>calor --cache</c> use, with an options token covering every setting this
+    /// path varies (implicit System, verification timeout, Z3 availability) and the
+    /// compiler hash. The driver caches a file only when it compiled with no diagnostic at
+    /// all, so every one of its contracts was proven; a proof is a certificate for the same
+    /// obligations, which the skip decision guarantees are unchanged (same source, same
+    /// companion declarations). So the reused file contributes no diagnostic, its recorded
+    /// contract count, and its recorded output, exactly as a fresh compile would. Unproven,
+    /// timed-out or vacuous outcomes are diagnostics, so their files are never reused.
+    /// Cross-module enforcement and generated-output validation still run over every file.
+    /// A concurrent run on the same target finds the state locked and reuses nothing.</para>
+    /// </summary>
+    internal sealed class CheckReuseState : IDisposable
+    {
+        private readonly FileStream _lock;
+        private readonly string _directory;
+        private Dictionary<string, ContractRecord> _contracts;
+
+        internal sealed record ContractRecord(string Hash, int Total);
+
+        private CheckReuseState(string directory, FileStream @lock)
+        {
+            _directory = directory;
+            _lock = @lock;
+            SnapshotDirectory = Path.Combine(directory, "snapshot");
+            Directory.CreateDirectory(SnapshotDirectory);
+            try
+            {
+                _contracts = JsonSerializer.Deserialize<Dictionary<string, ContractRecord>>(
+                    File.ReadAllText(ContractsPath)) ?? [];
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                _contracts = [];
+            }
+        }
+
+        internal string SnapshotDirectory { get; }
+        private string OutputDirectory => Path.Combine(_directory, "out");
+        private string ContractsPath => Path.Combine(_directory, "contracts.json");
+
+        /// <summary>The state directory of a target, or null when reuse is disabled.</summary>
+        internal static string? DirectoryFor(string path) =>
+            Environment.GetEnvironmentVariable("CALOR_CHECK_REUSE") == "0" ? null
+                : Path.Combine(Path.GetTempPath(), "calor-check-state",
+                    BuildStateCache.ComputePathHash(Path.GetFullPath(path))[..16]);
+
+        /// <summary>Source paths the last run of this target reused (for tests and diagnosis).</summary>
+        internal static string[]? LastReused(string path) =>
+            DirectoryFor(path) is { } directory && File.Exists(Path.Combine(directory, "last-reused.json"))
+                ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(directory, "last-reused.json")))
+                : null;
+
+        internal static CheckReuseState? TryOpen(string path)
+        {
+            if (DirectoryFor(path) is not { } directory)
+                return null;
+            try
+            {
+                Directory.CreateDirectory(directory);
+                var @lock = new FileStream(Path.Combine(directory, ".lock"), FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite, FileShare.None);
+                return new CheckReuseState(directory, @lock);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        internal CompilationDriver.DriverCacheSettings CacheSettings(string token)
+        {
+            // A cached entry without its contract count would make the run incomplete,
+            // not cold-equal: start cold instead.
+            var state = BuildStateCache.Load(SnapshotDirectory);
+            if (state?.Files.Any(pair => !_contracts.TryGetValue(pair.Key, out var record)
+                    || record.Hash != pair.Value.ContentHash) == true)
+                BuildStateCache.Delete(SnapshotDirectory);
+            return new(SnapshotDirectory, token, false, OutputPath);
+        }
+
+        private string Key(FileInfo file) =>
+            BuildStateCache.ComputeRelativePathFromFullProjectDir(file.FullName, Path.GetFullPath(SnapshotDirectory)).Item1;
+
+        private string OutputPath(FileInfo file) =>
+            Path.Combine(OutputDirectory, Path.GetRelativePath(SnapshotDirectory, file.FullName) + ".g.cs");
+
+        internal void WriteOutput(FileInfo file, string code)
+        {
+            var output = OutputPath(file);
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            File.WriteAllText(output, code);
+        }
+
+        internal string ReadOutput(FileInfo file) => File.ReadAllText(OutputPath(file));
+
+        internal void RemoveStaleSnapshots(IReadOnlyCollection<FileInfo> current)
+        {
+            var keep = current.Select(file => Path.GetFullPath(file.FullName)).ToHashSet(BuildStateCache.GetPathComparer());
+            foreach (var stale in Directory.EnumerateFiles(SnapshotDirectory, "*.calr", SearchOption.AllDirectories)
+                         .Where(file => !keep.Contains(Path.GetFullPath(file))))
+                File.Delete(stale);
+        }
+
+        internal int? RecordedContracts(FileInfo file) =>
+            _contracts.TryGetValue(Key(file), out var record)
+            && record.Hash == BuildStateCache.ComputeContentHash(File.ReadAllBytes(file.FullName))
+                ? record.Total : null;
+
+        /// <summary>Records the contract count of every file compiled in this run, and which files were reused.</summary>
+        internal void RecordContracts(IReadOnlyList<FileInfo> snapshots, IReadOnlyList<CompilationOptions> options,
+            IReadOnlyCollection<string> reusedOriginals)
+        {
+            for (var index = 0; index < snapshots.Count && index < options.Count; index++)
+            {
+                if (options[index].VerificationResults is { } results)
+                    _contracts[Key(snapshots[index])] = new(
+                        BuildStateCache.ComputeContentHash(File.ReadAllBytes(snapshots[index].FullName)),
+                        results.GetSummary().Total);
+            }
+            File.WriteAllText(ContractsPath, JsonSerializer.Serialize(_contracts));
+            File.WriteAllText(Path.Combine(_directory, "last-reused.json"),
+                JsonSerializer.Serialize(reusedOriginals.Order(StringComparer.Ordinal).ToArray()));
+        }
+
+        public void Dispose() => _lock.Dispose();
+    }
+
     // Both surfaces use the same frozen inputs, compilation and proof outcomes.
     // No original source, project file or test is written or repaired.
     internal static async Task<LoopResult> RunLoopAsync(
@@ -140,6 +280,7 @@ public static class TestCommand
         var output = new LoopResult();
         var activeStage = "compile";
         string? workspace = null;
+        CheckReuseState? reuse = null;
         try
         {
             if (timeoutSeconds <= 0 || timeoutSeconds > 600 || verificationTimeoutMs <= 0)
@@ -156,16 +297,27 @@ public static class TestCommand
             workspace = ExecutionWorkspace.CreateWorkspace("calor-check");
             var root = Directory.Exists(path) ? Path.GetFullPath(path) : Path.GetDirectoryName(Path.GetFullPath(path))!;
             DeclarationIdentityStore.SyncActiveInputs(sources.Select(source => source.FullName), root);
+            // #1836 step 3: a run reuses the previous run's per-file compile results through
+            // the shared skip decision. The state lives outside the project; when it is busy
+            // or disabled, the run snapshots into its own workspace and reuses nothing.
+            var reuseToken = $"calor-check|implicit-system={includeImplicitSystemUsing}"
+                + $"|verify-timeout-ms={verificationTimeoutMs}|z3={Verification.Z3.Z3ContextFactory.IsAvailable}";
+            reuse = CheckReuseState.TryOpen(path);
+            var snapshotRoot = reuse?.SnapshotDirectory ?? Path.Combine(workspace, "snapshot");
             var originals = new Dictionary<string, string>(StringComparer.Ordinal);
             var snapshots = new List<FileInfo>();
             foreach (var source in sources)
             {
-                var snapshot = Path.Combine(workspace, "snapshot", Path.GetRelativePath(root, source.FullName));
+                var snapshot = Path.Combine(snapshotRoot, Path.GetRelativePath(root, source.FullName));
                 Directory.CreateDirectory(Path.GetDirectoryName(snapshot)!);
-                await File.WriteAllBytesAsync(snapshot, await File.ReadAllBytesAsync(source.FullName, cancellationToken), cancellationToken);
+                var bytes = await File.ReadAllBytesAsync(source.FullName, cancellationToken);
+                var existing = File.Exists(snapshot) ? await File.ReadAllBytesAsync(snapshot, cancellationToken) : null;
+                if (!SameBytes(bytes, existing))
+                    await File.WriteAllBytesAsync(snapshot, bytes, cancellationToken);
                 originals.Add(snapshot, source.FullName);
                 snapshots.Add(new FileInfo(snapshot));
             }
+            reuse?.RemoveStaleSnapshots(snapshots);
             DeclarationIdentityStore.CopyToSnapshot(originals.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal));
             // Capture tests before compilation: an edit during build cannot change this run.
             var testFiles = FindTestFiles(path);
@@ -176,7 +328,7 @@ public static class TestCommand
             var resolver = new DeclarationIdResolver();
             var options = new List<CompilationOptions>();
             var compileClock = System.Diagnostics.Stopwatch.StartNew();
-            var units = new List<ExecutionWorkspace.CompiledUnit>();
+            var generated = new Dictionary<string, string>(StringComparer.Ordinal);
             var compiled = CompilationDriver.CompileAll(snapshots, file =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -196,8 +348,40 @@ public static class TestCommand
             }, crossModuleEnforcement: true, crossModulePolicy: UnknownCallPolicy.Strict,
                 diagnosticSink: diagnostics,
                 onAst: (file, source, ast) => resolver.AddFile(file.FullName, source, ast),
-                onCompiled: (_, result) => units.Add(new($"source{units.Count}.g.cs", result.GeneratedCode)));
+                onCompiled: (file, result) =>
+                {
+                    generated[file.FullName] = result.GeneratedCode;
+                    reuse?.WriteOutput(file, result.GeneratedCode);
+                },
+                cache: reuse?.CacheSettings(reuseToken));
             cancellationToken.ThrowIfCancellationRequested();
+            // A reused file was cached only after it compiled with no diagnostic at all, so
+            // every contract in it was proven against the same declarations; its proof count
+            // is the one recorded then. Its output comes from the state, and its declarations
+            // are parsed again for diagnostic identities.
+            var reusedContracts = 0;
+            var reusedComplete = true;
+            var reusedModules = new List<(string Path, string Text, Ast.ModuleNode Module)>();
+            foreach (var file in compiled.Skipped)
+            {
+                generated[file.FullName] = reuse!.ReadOutput(file);
+                var text = File.ReadAllText(file.FullName);
+                if (new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
+                    is { } module)
+                    reusedModules.Add((file.FullName, text, module));
+                if (reuse.RecordedContracts(file) is { } count)
+                    reusedContracts += count;
+                else
+                    reusedComplete = false;
+            }
+            // One identity reconciliation for all reused files, not one per file.
+            DeclarationIdentityStore.AttachAllIfRegistered(reusedModules);
+            foreach (var (reusedPath, text, module) in reusedModules)
+                resolver.AddFile(reusedPath, text, module, identitiesAttached: true);
+            reuse?.RecordContracts(snapshots, options, compiled.Skipped.Select(file => originals[file.FullName]).ToArray());
+            var units = snapshots.Where(file => generated.ContainsKey(file.FullName))
+                .Select((file, index) => new ExecutionWorkspace.CompiledUnit($"source{index}.g.cs", generated[file.FullName]))
+                .ToList();
             var compileMs = compileClock.ElapsedMilliseconds;
             var entries = DiagnosticEnvelope.Build(diagnostics, resolver);
             foreach (var entry in entries.Where(d => d.Severity == "error"))
@@ -206,8 +390,9 @@ public static class TestCommand
             var verificationFailures = entries.Where(d => IsProofFailure(d.Verification)).ToList();
             foreach (var entry in verificationFailures.Where(d => d.Severity != "error"))
                 output.Failures.Add(new("verify", entry.Message, Remap(entry)));
-            output.ContractsChecked = options.Sum(o => o.VerificationResults?.GetSummary().Total ?? 0);
-            var verificationComplete = options.Count == snapshots.Count && options.All(o => o.VerificationResults != null);
+            output.ContractsChecked = options.Sum(o => o.VerificationResults?.GetSummary().Total ?? 0) + reusedContracts;
+            var verificationComplete = options.Count == snapshots.Count && reusedComplete
+                && options.Count(o => o.VerificationResults == null) == compiled.Skipped.Count;
             if (!verificationComplete)
                 output.Failures.Add(new("verify", "Contract verification did not complete for all source files."));
             // Unavailable Z3 is a module-level diagnostic, including modules without contracts.
@@ -342,6 +527,7 @@ public static class TestCommand
         finally
         {
             if (workspace != null) ExecutionWorkspace.FinishWorkspace(workspace, keepTemp: false);
+            reuse?.Dispose();
         }
 
         LoopResult Finish()
