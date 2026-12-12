@@ -131,7 +131,7 @@ they do not acquire a public cross-module contract.
 
 On warm builds, the cross-module pass runs using a mix of **fresh summaries** (from files that just recompiled) and **cached summaries** (from files that the incremental cache skipped). This means:
 
-- In a multi-file build, an edit recompiles the edited file and every file whose generated C# names something another module declares, such as a caller. A file is skipped only when its cached output is proven independent of every other module. So if you edit a callee's `!` row, the callee and its callers recompile, and the pass flags any new violation. The proof only understands functions and static modules: while one module declares a class, an interface or raw C#, no other module's output can be proven independent, so any edit recompiles all of them.
+- In a multi-file build, a body-only edit recompiles only the edited file. The skip decision compares each edited file's *declaration surface*: its text with the bodies of callables that declare their `!` row, or are private, removed (nothing is removed from a partial class or from a namespace wrapper that two modules share). If every edited surface is unchanged and the edited files compile without errors, every other file is reused, callers and derived classes included. Any other edit (a signature, a declared `!` row, a contract, a base list, a constant, the body of an `internal` function whose row is inferred) falls back to a narrower rule: a file is skipped only when its cached output names nothing another module declares. So if you edit a callee's `!` row, the callee and its callers recompile, and the pass flags any new violation. That fallback only understands functions and static modules: while one module declares a class, an interface or raw C#, it spares nothing, and no tier spares anything while a module holds raw C#.
 - If no file changed, both summaries come from the cache; the pass runs quickly and produces the same result as a cold build.
 - The cache stores each module's: public function effect declarations, internal function/method names, and per-caller call-target listings with diagnostic spans.
 
@@ -157,7 +157,7 @@ When compiling multiple files, the CLI writes `{input}.g.cs` next to each input.
 
 ## MSBuild integration
 
-MSBuild projects using `Calor.Sdk` get cross-module enforcement automatically — no new configuration. The `CompileCalor` task collects every `.calr` file in the project, compiles each one, and runs the cross-module pass over the set. Incremental builds make the same skip decision as the CLI cache (`calor --cache` and `calor watch`): an edit recompiles the edited file and the files that refer to other modules, and skips the files proven independent. Cross-module correctness is preserved through the cached summaries.
+MSBuild projects using `Calor.Sdk` get cross-module enforcement automatically — no new configuration. The `CompileCalor` task collects every `.calr` file in the project, compiles each one, and runs the cross-module pass over the set. Incremental builds make the same skip decision as the CLI cache (`calor --cache` and `calor watch`): a body-only edit recompiles only the edited file, and other edits recompile the edited file and the files that refer to other modules. Cross-module correctness is preserved through the cached summaries.
 
 ---
 
