@@ -44,11 +44,9 @@ public sealed class EffectInfo : IEquatable<EffectInfo>
 
 /// <summary>
 /// One entry in the effect-code registry: an internal category/value pair and its
-/// compact surface code. <paramref name="Legacy"/> entries are accepted for backward
-/// compatibility but are not part of the documented surface (and are excluded from
-/// the docs-drift check's "must be documented" set).
+/// compact surface code.
 /// </summary>
-public sealed record EffectCodeEntry(string Category, string Value, string Compact, bool Legacy = false);
+public sealed record EffectCodeEntry(string Category, string Value, string Compact);
 
 /// <summary>
 /// Shared registry for converting internal effect category/value pairs to compact surface codes.
@@ -81,9 +79,6 @@ public static class EffectCodes
         new("io", "database_read", "db:r"),
         new("io", "database_write", "db:w"),
         new("io", "database_readwrite", "db:rw"),
-        // Legacy database codes (keep for backward compat)
-        new("io", "dbr", "db:r", Legacy: true),
-        new("io", "dbw", "db:w", Legacy: true),
         // Environment / process
         new("io", "environment", "env"),
         new("io", "environment_read", "env:r"),
@@ -109,26 +104,31 @@ public static class EffectCodes
             e => e.Compact);
 
     private static readonly Dictionary<string, EffectCodeEntry> EntryByCompact =
-        Registry
-            // 0.30 (#1596): effect codes are case-sensitive, like every other word.
-            .GroupBy(e => e.Compact, StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.OrderBy(e => e.Legacy).First(),
-                StringComparer.Ordinal);
+        // 0.30 (#1596): effect codes are case-sensitive, like every other word.
+        Registry.ToDictionary(e => e.Compact, StringComparer.Ordinal);
 
     /// <summary>
-    /// All compact surface codes the compiler knows, including legacy forms.
+    /// All compact surface codes the compiler knows.
     /// </summary>
     public static readonly IReadOnlyCollection<string> KnownCompactCodes =
         Registry.Select(e => e.Compact).Distinct(StringComparer.Ordinal).ToArray();
 
     /// <summary>
     /// The compact surface codes that must appear in the effect-code documentation
-    /// (all non-legacy codes).
+    /// (every registered code).
     /// </summary>
-    public static readonly IReadOnlyCollection<string> DocumentedCompactCodes =
-        Registry.Where(e => !e.Legacy).Select(e => e.Compact).Distinct(StringComparer.Ordinal).ToArray();
+    public static readonly IReadOnlyCollection<string> DocumentedCompactCodes = KnownCompactCodes;
+
+    /// <summary>
+    /// #1741: spellings removed from the registry, with the compact code to write instead,
+    /// so a row that still uses one is rejected with a message naming its replacement.
+    /// </summary>
+    public static string? RemovedCodeReplacement(string? code) => code?.Trim() switch
+    {
+        "dbr" => "db:r",
+        "dbw" => "db:w",
+        _ => null,
+    };
 
     /// <summary>
     /// Compact-code prefixes whose colon is split by the general attribute parser.
@@ -144,8 +144,7 @@ public static class EffectCodes
             .ToArray();
 
     /// <summary>
-    /// Returns whether a compact effect code is recognized, including intentional
-    /// legacy aliases.
+    /// Returns whether a compact effect code is recognized.
     /// </summary>
     public static bool IsKnownCompactCode(string? code)
         => code != null && EntryByCompact.ContainsKey(code.Trim());

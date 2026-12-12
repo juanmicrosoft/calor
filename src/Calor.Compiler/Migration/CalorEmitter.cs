@@ -33,27 +33,6 @@ public sealed class CalorEmitter : IAstVisitor<string>
     // rewrap it, and round-trip C# validation then fails the whole conversion).
     private int _lambdaBodyDepth;
 
-    // Counter for "inline sibling expression contexts" — places where multiple
-    // expressions are joined on the same emitted line (e.g. §A arg chains,
-    // §ARR / §ROW / §SALLOC initializers). In these contexts a zero-arg
-    // §C{...} MUST keep an explicit §/C closer; otherwise the parser will
-    // greedily absorb the following sibling as the call's inline argument.
-    // See RFC v0.6-call-closer-elision §3.2 and v0.6.1 BLOCKER #1/#2/#3.
-    private int _inInlineSiblingContext;
-
-    /// <summary>
-    /// Visits <paramref name="node"/> inside an inline-sibling context.
-    /// Suppresses zero-arg §/C elision for the duration of the visit so that
-    /// a call result emitted as one of several same-line siblings (e.g.
-    /// inside an §A chain or array initializer) keeps its explicit closer.
-    /// </summary>
-    private string AcceptInInlineSibling(AstNode node)
-    {
-        _inInlineSiblingContext++;
-        try { return node.Accept(this); }
-        finally { _inInlineSiblingContext--; }
-    }
-
     public CalorEmitter(ConversionContext? context = null)
     {
         _context = context ?? new ConversionContext();
@@ -73,7 +52,6 @@ public sealed class CalorEmitter : IAstVisitor<string>
         _memberBodyDepth = 0;
         _lambdaBodyDepth = 0;
         _inInterpolation = false;
-        _inInlineSiblingContext = 0;
         _inlineObjectInitializers = 0;
         _inlineCollections = 0;
         _canonicalLiteralReturns = IfStatementNode.GetCanonicalLiteralReturns(module);
@@ -201,9 +179,8 @@ public sealed class CalorEmitter : IAstVisitor<string>
     /// keeps its own relative indentation). Shared by the inline attempt and the
     /// block form so a lambda is visited exactly once regardless of which form wins.
     /// </summary>
-    private List<string> CaptureLambdaStatements(LambdaExpressionNode node, bool inlineSibling)
+    private List<string> CaptureLambdaStatements(LambdaExpressionNode node)
     {
-        if (inlineSibling) _inInlineSiblingContext++;
         _lambdaBodyDepth++;
         try
         {
@@ -215,7 +192,6 @@ public sealed class CalorEmitter : IAstVisitor<string>
         finally
         {
             _lambdaBodyDepth--;
-            if (inlineSibling) _inInlineSiblingContext--;
         }
     }
 
@@ -1015,14 +991,10 @@ public sealed class CalorEmitter : IAstVisitor<string>
         if (node.Initializer != null)
         {
             // Pre-evaluate args to collect any hoisted bindings BEFORE the §THIS/§BASE block.
-            // Use AcceptInInlineSibling so nested zero-arg calls keep their explicit §/C
-            // (the §A tokens of base/this are on separate lines and the v0.6.1 parser
-            // line-based guard already separates them, but explicit closers eliminate
-            // any ambiguity for older parsers / mixed-form sources).
             var evalArgs = new List<string>();
             foreach (var arg in node.Initializer.Arguments)
             {
-                var argExpr = AcceptInInlineSibling(arg);
+                var argExpr = arg.Accept(this);
                 // Flush any hoisted lines before the block
                 FlushHoistedLines();
                 evalArgs.Add(argExpr);
@@ -1538,7 +1510,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
     /// runs ahead of an earlier sibling; the bindings stay queued for the caller.
     /// </summary>
     private List<string> RenderArrayElements(
-        IEnumerable<ExpressionNode> elements, bool hoistSectionMarkers, bool inlineSibling = true,
+        IEnumerable<ExpressionNode> elements, bool hoistSectionMarkers,
         Func<string, bool>? mustLeaveLine = null)
     {
         var queued = _pendingHoistedLines.ToList();
@@ -1549,7 +1521,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         {
             foreach (var element in elements)
             {
-                var value = inlineSibling ? AcceptInInlineSibling(element) : element.Accept(this);
+                var value = element.Accept(this);
                 rendered.Add((element, value, _pendingHoistedLines.ToList()));
                 _pendingHoistedLines.Clear();
             }
@@ -1608,13 +1580,13 @@ public sealed class CalorEmitter : IAstVisitor<string>
     internal static bool HoistsInExpression(ExpressionNode expression)
     {
         var probe = new CalorEmitter { _memberBodyDepth = 1 };
-        probe.AcceptInInlineSibling(expression);
+        expression.Accept(probe);
         return probe._builder.Length != 0 || probe._pendingHoistedLines.Count != 0;
     }
 
     public string Visit(AssignmentStatementNode node)
     {
-        var target = AcceptInInlineSibling(node.Target);
+        var target = node.Target.Accept(this);
 
         if (node.Value is LambdaExpressionNode { IsExpressionLambda: false, StatementBody.Count: > 0 } lambda)
         {
@@ -2194,7 +2166,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         _conditionalExpressionDepth++;
         try
         {
-            return AcceptInInlineSibling(expression);
+            return expression.Accept(this);
         }
         finally
         {
@@ -2616,11 +2588,8 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     public string Visit(ArrayAccessNode node)
     {
-        // AcceptInInlineSibling: nested zero-arg calls in array or index expressions
-        // must keep §/C or the parser would absorb the following token (the index,
-        // or for the index, the next outer §A) as the call's inline argument.
-        var array = AcceptInInlineSibling(node.Array);
-        var index = AcceptInInlineSibling(node.Index);
+        var array = node.Array.Accept(this);
+        var index = node.Index.Accept(this);
         return $"{EmitPostfixOperand(node.Array)}[{index}]";
     }
 
@@ -2639,7 +2608,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
             + $"({parameters}){FormatEffectRow(node.Effects)} =>";
         if (node.ExpressionBody is not null)
             return head + " " + AcceptInConditionalRegion(node.ExpressionBody);
-        var statements = CaptureLambdaStatements(node, inlineSibling: false);
+        var statements = CaptureLambdaStatements(node);
         return head + "\n" + string.Join("\n", statements.Select(statement =>
             RawCSharpFrame.RewriteOutsideFrames(statement,
                 text => "  " + text.Replace("\n", "\n  ", StringComparison.Ordinal))));
@@ -3634,7 +3603,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     public string Visit(TypeOperationNode node)
     {
-        var operand = AcceptInInlineSibling(node.Operand);
+        var operand = node.Operand.Accept(this);
         if (node.Operation == TypeOp.Cast && node.Operand is LambdaExpressionNode)
             operand = $"({operand})";
         return node.Operation switch
@@ -3648,11 +3617,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     public string Visit(IsPatternNode node)
     {
-        // AcceptInInlineSibling: operand is space-separated from the type in
-        // Lisp `(is OPERAND Type)` form. A naked zero-arg §C{Foo} operand would
-        // absorb the type as its inline arg on re-parse.
-        // Defect: v0.6.1 loop-4 devil's-advocate finding #2.
-        var operand = AcceptInInlineSibling(node.Operand);
+        var operand = node.Operand.Accept(this);
         return node.VariableName != null
             ? $"({operand} is {TypeMapper.ToSurfaceType(node.TargetType)} {EscapeCalorIdentifier(node.VariableName)})"
             : $"({operand} is {TypeMapper.ToSurfaceType(node.TargetType)})";

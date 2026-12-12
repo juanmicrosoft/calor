@@ -2800,7 +2800,10 @@ public class DocDriftCheckerTests
         Assert.Equal("cw", EffectCodes.ToCompact("io", "console_write"));
         Assert.Equal("fs:r", EffectCodes.ToCompact("IO", "Filesystem_Read"));
         Assert.Equal("mut:col", EffectCodes.ToCompact("mutation", "collection"));
-        Assert.Equal("db:r", EffectCodes.ToCompact("io", "dbr"));
+        // #1741: the legacy internal values dbr/dbw are gone; db:r and db:w have one entry each.
+        Assert.Equal("db:r", EffectCodes.ToCompact("io", "database_read"));
+        Assert.Equal("dbr", EffectCodes.ToCompact("io", "dbr"));
+        Assert.DoesNotContain(EffectCodes.Registry, entry => entry.Value is "dbr" or "dbw");
         Assert.Equal("something_else", EffectCodes.ToCompact("io", "something_else"));
 
         Assert.Contains("mut", EffectCodes.DocumentedCompactCodes);

@@ -35,6 +35,19 @@ public sealed class NativeEffectHeaderTests
         Assert.IsType<ReturnStatementNode>(Assert.Single(function.Body));
     }
 
+    [Theory]
+    [InlineData("dbr", "db:r")]
+    [InlineData("dbw", "db:w")]
+    public void RemovedDatabaseCodes_AreErrorsNamingTheirReplacement(string removed, string replacement)
+    {
+        // #1741: the legacy internal values left the registry; a row that spells one is
+        // rejected, never read more permissively, and the message names the code to write.
+        var result = Program.Compile($"module Effects\n  func F public () → int\n    ! {removed}\n    return 1");
+        var error = Assert.Single(result.Diagnostics.Errors, d => d.Code == DiagnosticCode.UnknownEffectCode);
+        Assert.Contains($"'{removed}'", error.Message, StringComparison.Ordinal);
+        Assert.Contains($"'{replacement}'", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void UnknownKeywordCodeIsDiagnosedRatherThanExecuted()
     {

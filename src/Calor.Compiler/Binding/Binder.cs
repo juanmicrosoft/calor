@@ -4048,7 +4048,7 @@ public sealed class Binder
         }
 
         // v0.14 §S6 (task #7 Phase-C) — array-shape targets. Surface forms
-        // accepted here mirror what ExpandType and IsLikelyType emit:
+        // accepted here mirror what ExpandType emits:
         //   :[str] / :[string]                 -> "ARRAY[element=STRING]"    (non-null elements)
         //   :[?str] / :[?string]               -> "ARRAY[element=NULLABLE[inner=STRING]]" (nullable elements)
         //   :str[] / :string[]                 -> "STRING[]"                 (postfix; non-null elements)
