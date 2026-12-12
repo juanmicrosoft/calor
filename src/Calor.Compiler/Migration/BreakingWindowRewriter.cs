@@ -78,6 +78,12 @@ internal sealed class BatchDocument
 
     public string Source { get; }
 
+    /// <summary>The file the source was read from; set by the rewriter for rules that compile it.</summary>
+    public string FilePath { get; internal set; } = "module.calr";
+
+    /// <summary>The batch's compilation options; set by the rewriter for rules that compile the source.</summary>
+    public CompilationOptions CompilationOptions { get; internal set; } = new();
+
     /// <summary>Parser tokens in source order, including tokens inside <c>${...}</c> holes.</summary>
     public IReadOnlyList<Token> Tokens { get; }
 
@@ -212,6 +218,8 @@ internal static class BreakingWindowRewriter
         var original = options.Reader.Read(source, out var lexError);
         if (original is null)
             return Skip($"fails to lex before the rewrite ({lexError})");
+        original.FilePath = filePath;
+        original.CompilationOptions = options.CompilationOptions;
         // The 0.30 reading: every reserved word of the batch is an identifier. Escaping a
         // word changes only its token kind, so the escaped text parses exactly when the
         // file parses under that reading.
@@ -350,16 +358,31 @@ internal static class BreakingWindowRewriter
     }
 }
 
-/// <summary>The rule table of the 0.32 batch.</summary>
+/// <summary>The rule tables of the breaking-change batches, one per release.</summary>
 internal static class BreakingWindowRules
 {
-    public const string Batch = "0.32";
-
-    public static IReadOnlyList<BatchRule> All { get; } =
+    /// <summary>The 0.32 breaking window (docs/design/0.32-breaking-window.md).</summary>
+    public static IReadOnlyList<BatchRule> Batch032 { get; } =
     [
         new ReserveDecreasesRule(),
         new OldInPostconditionReportRule(),
     ];
+
+    /// <summary>0.33: soundness fixes admitted under point 6 of the compatibility promise (#1805).</summary>
+    public static IReadOnlyList<BatchRule> Batch033 { get; } =
+    [
+        new NamespaceDefaultUnknownReportRule(),
+    ];
+
+    public static IReadOnlyDictionary<string, IReadOnlyList<BatchRule>> Batches { get; } =
+        new Dictionary<string, IReadOnlyList<BatchRule>>(StringComparer.Ordinal)
+        {
+            ["0.32"] = Batch032,
+            ["0.33"] = Batch033,
+        };
+
+    /// <summary>Every rule of every batch.</summary>
+    public static IReadOnlyList<BatchRule> All { get; } = [.. Batch032, .. Batch033];
 }
 
 /// <summary>
@@ -433,5 +456,93 @@ internal sealed class OldInPostconditionReportRule : BatchRule
                 return true;
         }
         return false;
+    }
+}
+
+/// <summary>
+/// Row "Namespace defaults that read pure" (#1731, group 6; point 6 of #1805): members of
+/// <c>System.Reflection</c>, <c>System.Threading</c> and <c>System.Threading.Tasks</c> with
+/// no manifest entry used to read pure through their namespace default, which is now
+/// <c>unknown</c>, and the members code reached got exact rows. Which call sites change
+/// depends on effect resolution, so the rule compiles the file and lists every site whose
+/// contract the change made non-pure. It edits nothing: the fix is a row entry on the
+/// enclosing callable or a project manifest entry. A single-file compile has no project
+/// references or other modules, so <c>Calor0410</c> from the project build is authoritative.
+/// </summary>
+internal sealed class NamespaceDefaultUnknownReportRule : BatchRule
+{
+    public override string Id => "namespace-default-unknown";
+    public override string Row => "Namespace defaults that read pure: `System.Reflection`, `System.Threading`, `System.Threading.Tasks`";
+    public override string Owner => "#1731; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    private static readonly HashSet<string> Namespaces = new(StringComparer.Ordinal)
+    {
+        "System.Reflection", "System.Threading", "System.Threading.Tasks",
+    };
+
+    // The 0.32 entries of types in those namespaces (bcl-runtime.calor-effects.json at
+    // 0.32.0). A member they named kept its row; every other member read the pure
+    // namespace default. CancellationTokenSource had a pure type default.
+    private static readonly Dictionary<string, HashSet<string>> ExplicitAt032 = new(StringComparer.Ordinal)
+    {
+        ["System.Threading.Thread"] =
+        [
+            "Method:Sleep", "Method:Start", "Method:Join", "Method:Abort", "Method:Interrupt", "Method:Yield",
+            "Getter:CurrentThread", "Getter:ManagedThreadId", "Getter:IsAlive", "Getter:IsBackground",
+            "Getter:Priority", "Getter:Name", "Setter:IsBackground", "Setter:Priority", "Setter:Name",
+        ],
+        ["System.Threading.Tasks.Task"] =
+        [
+            "Method:Delay", "Method:Run", "Method:Wait", "Method:WaitAll", "Method:WaitAny", "Method:WhenAll",
+            "Method:WhenAny", "Method:FromResult", "Method:FromException", "Method:FromCanceled",
+            "Method:ContinueWith", "Method:ConfigureAwait", "Getter:Result", "Getter:IsCompleted",
+            "Getter:IsCompletedSuccessfully", "Getter:IsFaulted", "Getter:IsCanceled", "Getter:Exception",
+            "Getter:Status", "Getter:CompletedTask",
+        ],
+        ["System.Threading.Tasks.Task`1"] = ["Method:ContinueWith", "Method:ConfigureAwait", "Getter:Result"],
+    };
+
+    private const string TypeDefaultAt032 = "System.Threading.CancellationTokenSource";
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+    {
+        var recorder = new Effects.UnknownEffectRecorder();
+        var options = document.CompilationOptions;
+        Program.Compile(document.Source, document.FilePath, new CompilationOptions
+        {
+            EnforceEffects = true,
+            UnknownEffects = recorder,
+            IncludeImplicitSystemUsing = options.IncludeImplicitSystemUsing,
+            ReferencedAssemblyPaths = options.ReferencedAssemblyPaths,
+            ProjectDirectory = options.ProjectDirectory,
+        });
+        var sites = new List<BatchSite>();
+        var seen = new HashSet<(int, int, string)>();
+        foreach (var (span, key, resolution) in recorder.Resolutions)
+        {
+            if (!ChangedByTheNewDefaults(key) || resolution.Effects.IsEmpty)
+                continue;
+            var callee = $"{key.DeclaringType}.{key.MemberName}";
+            if (!seen.Add((span.Line, span.Column, callee)))
+                continue;
+            sites.Add(new BatchSite(Id, span.Line, span.Column,
+                $"'{callee}' read pure through its 0.32 namespace default and is now charged '{resolution.Effects}' (#1731). "
+                + "Declare that effect on the enclosing callable, or add a .calor-effects.json entry. Calor0410 from the project build is authoritative"));
+        }
+        return sites;
+    }
+
+    internal static bool ChangedByTheNewDefaults(Effects.EffectResolverKey key)
+    {
+        if (key.Kind == Effects.EffectMemberKind.Extension)
+            return false;
+        var lastDot = key.DeclaringType.LastIndexOf('.');
+        if (lastDot <= 0 || !Namespaces.Contains(key.DeclaringType[..lastDot]))
+            return false;
+        if (key.DeclaringType == TypeDefaultAt032)
+            return false;
+        return !(ExplicitAt032.TryGetValue(key.DeclaringType, out var members)
+            && members.Contains($"{key.Kind}:{key.MemberName}"));
     }
 }

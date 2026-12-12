@@ -159,8 +159,11 @@ public sealed class BreakingWindowRewriterTests : IDisposable
             Assert.DoesNotContain(rewritten.Diagnostics.Errors, d => CutOverCodes.Contains(d.Code));
             return;
         }
-        // A report-only rule edits nothing; its site is itself an error since the cut-over.
-        Assert.Contains(old.Diagnostics.Errors, d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
+        // A report-only rule edits nothing and still lists its sites. The unbound-old site is
+        // itself an error since the cut-over; the namespace-default site is not.
+        Assert.NotEmpty(result.Sites);
+        Assert.Contains(old.Diagnostics.Errors, d => d.Code == (id == "old-in-postcondition"
+            ? DiagnosticCode.UnboundOldInPostcondition : DiagnosticCode.ForbiddenEffect));
         Assert.Equal(ErrorSignature(old), ErrorSignature(rewritten));
     }
 
@@ -205,9 +208,36 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         if (rule.Kind == BatchRuleKind.ReportOnly)
         {
             Assert.NotEmpty(result.Sites);
-            Assert.Contains(Program.Compile(before, "fixture.calr", new CompilationOptions()).Diagnostics.Errors,
-                d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
+            // The namespace-default rule lists sites whose contract changed; its fixture
+            // already declares the new rows, so the compiler rejects nothing there.
+            if (id == "old-in-postcondition")
+                Assert.Contains(Program.Compile(before, "fixture.calr", new CompilationOptions()).Diagnostics.Errors,
+                    d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
         }
+    }
+
+    [Fact]
+    public void NamespaceDefaultUnknown_ListsTheSitesTheNewContractsCharge()
+    {
+        var before = Fixture("namespace-default-unknown", "before.calr.txt");
+        var result = Run(before, BreakingWindowRules.Batches["0.33"]);
+        Assert.Equal(before, result.Text);
+        Assert.Equal(0, result.Edits);
+        var expected = Fixture("namespace-default-unknown", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(expected, result.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        Assert.Contains("Assembly.LoadFrom", result.Sites[0].Message, StringComparison.Ordinal);
+        Assert.Contains("ThrowIfCancellationRequested", result.Sites[1].Message, StringComparison.Ordinal);
+        // Thread.Sleep kept its 0.32 row and a pure CancellationToken read stays pure: not listed.
+        Assert.DoesNotContain(result.Sites, s => s.Message.Contains("Thread.Sleep", StringComparison.Ordinal)
+            || s.Message.Contains("IsCancellationRequested", StringComparison.Ordinal));
+        Assert.Equal(2, CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.34").ExitCode);
+        File.WriteAllText(Path.Combine(_directory, "a.calr"), before);
+        var (exit, json, error) = CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.33",
+            "--dry-run", "--format", "json");
+        Assert.True(exit == 0, error);
+        Assert.Contains("namespace-default-unknown", json, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(_directory, "a.calr")));
     }
 
     [Fact]

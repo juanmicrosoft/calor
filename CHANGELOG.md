@@ -26,7 +26,9 @@ All notable changes to this project will be documented in this file.
   - This can reject a program that compiled with 0.32. The compatibility promise allows that
     for a soundness correction to a built-in contract (point 6, #1805). To fix an affected
     function, declare `! unknown` on it, or add the member to your project's effect manifest
-    if you know its effects.
+    if you know its effects. `calor fix <path> --migrate 0.33` lists the affected calls in
+    each file without editing anything. It compiles each file on its own, so `Calor0410` from
+    the project build is the complete list.
   - Measured impact: no tracked `.calr` file in this repository changes result (0 of 1,823);
     the conversion scorecard stays at 100 of 100; the migrated MediatR, Serilog and
     FluentValidation sources are byte-identical, and the corpus report shows one more
