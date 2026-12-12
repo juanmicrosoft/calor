@@ -409,6 +409,13 @@ at the #1807 commit and only the harness moves.
   and its SHA-256 is recorded in `pins.json`. The arm label stays `calor`. In Part A, `--verify`
   names that definition's key. The canary-first step proves this product. Arm `A` stays as
   A-1.14 registers it.
+- **Primer per arm (a clarification; A-1.14 does not state it for `calor`).** Part B re-measures
+  the #1605 arm B, which was the 0.30 compiler with the shipped primer passed as `--exemplar`.
+  The Part B `calor` definition therefore sets `exemplar` to
+  `src/Calor.Compiler/Resources/agent-syntax-exemplar.md` in the product worktree. Arm `A` keeps
+  its A-1.13 primer, `registrations/eval-0.30-primers/arm-a.md`. The Part A `calor` definition
+  sets no `exemplar`: the July epoch `ws5-probe-001` records none for its Calor arm. Each primer's
+  SHA-256 is recorded in `pins.json`.
 - **Harness commit *H*.** One commit of `main` that contains the three prerequisites above. The
   operator runs the driver, `run-pair.sh`, the isolation and the analyzers from a clean checkout
   at *H*. In that checkout, `pins.json` `productCommit` is *H* and `suiteDirtyFiles` is 0. The
