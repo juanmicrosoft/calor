@@ -109,8 +109,9 @@ public class HigherOrderDemandLedgerTests
         + "All seven #901 benchmark subjects now reach the effect pass.";
 
     private const string CurrentNotReachingEffectPassNote =
-        "Current compiler over 934 logical subjects (the original 952, the six D-S1.5 "
-        + "checked/unchecked/record fixtures and the three ES-04 bystander steps, less 27 "
+        "Current compiler over 935 logical subjects (the original 952, the six D-S1.5 "
+        + "checked/unchecked/record fixtures, the three ES-04 bystander steps and the #1799 "
+        + "o200k counter tool, less 27 "
         + "retired-syntax inputs the 0.30 legacy cleanup deleted or moved out of .calr), "
         + "resolving explicitly registered active copies. 36 files fail before the effect "
         + "pass; the w5-parity-002 treatment run-3 CSV subject now reaches it with "
