@@ -99,7 +99,10 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.14 (additive A-1.14, 2026-12-10 — registers the 0.32 paid-run designs of
+**Annex version: A-1.14 (additive A-1.14.1, 2026-12-12 — pins the A-1.14 harness at a commit *H*
+separate from the unchanged #1807 product commit, before any paid run; changes no count, ceiling,
+model or reading; authorises no spend;
+additive A-1.14, 2026-12-10 — registers the 0.32 paid-run designs of
 issue #1816: Part A, the three-condition seeded-defect replication (PP-W7), and Part B, the #1645
 re-run; authorises no spend;
 additive A-1.13.7, 2026-12-06 — continues the activation a sixth
@@ -378,6 +381,57 @@ disclosures in the A-1.5 entry below.
 ### A.3 Annex revision log
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
+
+**A-1.14.1 — separates the harness pin from the product pin for both A-1.14 parts, before any paid run (2026-12-12).**
+Additive amendment, not a result and not a spend authorisation. Recorded before any pilot,
+zero-cost pass or paid run of either part, and without sight of any result. Every prior frozen
+row, table header and entry, including A-1.14 and PP-W7, stays byte-identical. Nothing below
+changes a pair, an arm, a run count, the model, a ceiling, the per-run limit, an abort trigger,
+a measure or a reading.
+
+**Why.** A-1.14 has the operator run the harness from a clean checkout at the #1807 commit
+`619404fbd337212ede58a6249bc879e682c0eb8f`, with the driver and analyzer copies at that
+commit. Three prerequisites that A-1.14 itself lists cannot be met at that commit, because they
+land after it:
+- the #1985 fix and its here-document canary;
+- the billing route: `run-arms-epoch.py` passing the OAuth token file and running the per-run
+  billing check;
+- the Part B analyzer, the #1605 procedure adapted to the driver's layout
+  (`bench/phase0-agent-native/rerun-1645-analyze.py`).
+
+Running the harness at a later commit would change the product as well. Here the product stays
+at the #1807 commit and only the harness moves.
+
+**Registered change.**
+- **Product.** Unchanged: `619404fbd337212ede58a6249bc879e682c0eb8f`. Every Calor product arm of
+  both parts binds it through an arm definition: `armRepoRoot` is a clean worktree of that
+  commit, and `calorDll` is its Release build. The definition is passed with `--arm-definitions`,
+  and its SHA-256 is recorded in `pins.json`. The arm label stays `calor`. In Part A, `--verify`
+  names that definition's key. The canary-first step proves this product. Arm `A` stays as
+  A-1.14 registers it.
+- **Harness commit *H*.** One commit of `main` that contains the three prerequisites above. The
+  operator runs the driver, `run-pair.sh`, the isolation and the analyzers from a clean checkout
+  at *H*. In that checkout, `pins.json` `productCommit` is *H* and `suiteDirtyFiles` is 0. The
+  spend record states both commits.
+- **Fixtures unchanged.** At *H*, every registered pair file and the `csharp-equipped` arm
+  definition are byte-identical to the #1807 commit. This covers
+  `bench/phase0-agent-native/pairs/` and `bench/phase0-agent-native/active-syntax/` for the
+  nine `W5*` pairs and the three regressed pairs. Only these may be added: the Part B arm
+  definitions, the #1789 pairs and the product-binding definition. The operator checks this with
+  `git diff --exit-code 619404fbd <H> -- <those paths>` before the zero-cost pass. A non-empty
+  diff stops the part until a further sub-entry.
+- **Order.** *H* and the product commit are appended to the spend record before the zero-cost
+  pass of each part. *H* does not change after the first paid run of that part. The zero-cost
+  pass, the pilot and the epoch run at *H*.
+- **Fixes after the product commit.** Any product change merged after `619404fbd` is not in
+  either epoch. That includes #2027, a teaching change merged before 0.32.0. #1645 lists each
+  such change as "fixed, not re-measured".
+- **Part B run counts.** Part B's 150 runs keep A-1.14's interleaving: by round, then pair,
+  then arm. Rounds 1 to 10 cover all five pairs. Rounds 11 to 15 cover the two #1789 pairs only.
+  The driver at *H* must carry that per-pair count. Otherwise Part B does not start.
+
+Spend is still authorised only by the dated decision lines in
+[`0.32-paid-run-registration.md`](0.32-paid-run-registration.md).
 
 **A-1.14 — registers the 0.32 paid-run designs of #1816: Part A, the three-condition seeded-defect replication (PP-W7, for #1810), and Part B, the #1645 re-run (2026-12-10).**
 Additive registration, not a result and not a spend authorisation. Every prior frozen row,
