@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""toyc: the build tool of the toy arm type (#1827 test fixture).
+
+build|check  byte-compile every *.py in the current directory into build/
+test|run     build, then import every module (a smoke check, not the grader)
+"""
+import importlib.util
+import py_compile
+import sys
+from pathlib import Path
+
+
+def build():
+    sources = sorted(Path(".").glob("*.py"))
+    if not sources:
+        print("toyc: no *.py sources", file=sys.stderr)
+        return 1
+    Path("build").mkdir(exist_ok=True)
+    for source in sources:
+        try:
+            py_compile.compile(str(source), cfile=str(Path("build") / (source.stem + ".pyc")), doraise=True)
+        except py_compile.PyCompileError as exc:
+            print("error TOY001: %s" % exc.msg, file=sys.stderr)
+            return 1
+    print("toyc: built %d file(s)" % len(sources))
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] not in ("build", "check", "test", "run"):
+        print("usage: toyc build|check|test|run", file=sys.stderr)
+        return 2
+    rc = build()
+    if rc or argv[0] in ("build", "check"):
+        return rc
+    for source in sorted(Path(".").glob("*.py")):
+        spec = importlib.util.spec_from_file_location(source.stem, source)
+        spec.loader.exec_module(importlib.util.module_from_spec(spec))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

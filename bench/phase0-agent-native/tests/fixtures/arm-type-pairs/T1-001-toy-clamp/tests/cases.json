@@ -1,0 +1,6 @@
+[
+  {"id": "add-small", "function": "add", "args": [2, 3], "expect": 5},
+  {"id": "clamp-below", "function": "clamp", "args": [-4, 0, 10], "expect": 0},
+  {"id": "clamp-above", "function": "clamp", "args": [14, 0, 10], "expect": 10},
+  {"id": "clamp-inside", "function": "clamp", "args": [7, 0, 10], "expect": 7}
+]
