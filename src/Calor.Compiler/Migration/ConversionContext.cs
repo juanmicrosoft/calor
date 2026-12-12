@@ -684,6 +684,14 @@ public sealed class ConversionContext
     internal HashSet<Ast.AstNode> SemanticCallbackPositions { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
+    /// #1647: native parts of a partial class that has parts in other files of the semantic
+    /// context and a static constructor. A multi-file build keeps such a type open, so its
+    /// static initialization is unknown there; effect-row synthesis declares the type's
+    /// static-initialization row <c>! unknown</c>.
+    /// </summary>
+    internal HashSet<Ast.ClassDefinitionNode> PartialsInitializedElsewhere { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     /// Structured semantic-loss accounting (#770): every interop preservation,
     /// fallback, dropped construct, and stripped preprocessor branch, each with a
     /// file:line location. Empty means the output is fully native with no known loss.

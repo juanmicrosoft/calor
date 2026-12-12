@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1647: native part of a partial class initialized across files declares ! unknown"
+}
