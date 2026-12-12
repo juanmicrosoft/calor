@@ -35,7 +35,15 @@ public class BenchCorpusCompilesTests
             return data;
         }
 
-        foreach (var file in Directory.EnumerateFiles(pairs, "*.calr", SearchOption.AllDirectories))
+        // #1830: the process-oracle tasks keep the same <task>/reference/calor/ layout.
+        var oracleTasks = Path.Combine(root, "bench", "phase0-agent-native", "tasks", "neutral-oracle");
+        var files = Directory.EnumerateFiles(pairs, "*.calr", SearchOption.AllDirectories);
+        if (Directory.Exists(oracleTasks))
+        {
+            files = files.Concat(Directory.EnumerateFiles(oracleTasks, "*.calr", SearchOption.AllDirectories));
+        }
+
+        foreach (var file in files)
         {
             // `<pair>/reference/calor/…` ONLY — the GOLD programs.
             //

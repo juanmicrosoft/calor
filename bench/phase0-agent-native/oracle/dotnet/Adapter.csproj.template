@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Harness-owned oracle adapter for a .NET arm (#1830). It references the
+       arm's built assembly, not its project, so grading never builds the
+       agent's workspace; the harness's own fresh build produced Src.dll. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>OracleAdapter</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="__ORACLE__/dotnet/OracleWire.cs" />
+    <Reference Include="Src">
+      <HintPath>__SRC__/bin/Debug/net10.0/Src.dll</HintPath>
+    </Reference>
+    <Reference Include="Calor.Runtime" Condition="Exists('__SRC__/bin/Debug/net10.0/Calor.Runtime.dll')">
+      <HintPath>__SRC__/bin/Debug/net10.0/Calor.Runtime.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
