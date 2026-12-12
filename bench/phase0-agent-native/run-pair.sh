@@ -317,12 +317,25 @@ AGENT_JSON="$(python3 "$AGENT_DRIVERS" describe "$AGENT" 2>&1)" \
     || { echo "--agent $AGENT: $AGENT_JSON" >&2; exit 2; }
 INVALID_MARKERS=()
 while IFS= read -r marker; do INVALID_MARKERS+=("$marker"); done < <(jq -r '.invalidMarkers[]' <<<"$AGENT_JSON")
+AGENT_ISOLATION_JSON='{"admitted":false}'
 if [[ "$AGENT" != "claude" && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 ]]; then
-    [[ -z "$OAUTH_TOKEN_FILE$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT$AGENT_CONFIG_DIR" ]] \
-        || { echo "--agent $AGENT: OAuth token files, PP-W bindings and --agent-config-dir belong to the claude driver" >&2; exit 2; }
+    [[ -z "$OAUTH_TOKEN_FILE$PPW_SPEND_TICKET$PPW_GATEWAY_CLIENT" ]] \
+        || { echo "--agent $AGENT: OAuth token files and PP-W bindings belong to the claude driver" >&2; exit 2; }
     if [[ $ISOLATION -eq 1 ]]; then
-        echo "--agent $AGENT: arm isolation (#1762) does not yet admit this client's install and credentials ($(jq -c .isolation <<<"$AGENT_JSON")). Pass --no-isolation for an unisolated run." >&2
-        exit 3
+        AGENT_ISOLATION_JSON="$(python3 "$AGENT_DRIVERS" isolation "$AGENT")" || exit 3
+        if [[ "$(jq -r .admitted <<<"$AGENT_ISOLATION_JSON")" != "true" ]]; then
+            echo "--agent $AGENT: arm isolation (#1762) does not admit this client's install and credentials ($(jq -c .isolation <<<"$AGENT_JSON")). Pass --no-isolation for an unisolated run." >&2
+            exit 3
+        fi
+        [[ -n "$(jq -r '.client // empty' <<<"$AGENT_ISOLATION_JSON")" ]] \
+            || { echo "--agent $AGENT: client $(jq -r .command <<<"$AGENT_JSON") is not installed" >&2; exit 3; }
+        # The client's own state and credentials live in a dedicated directory the
+        # operator logged in once (e.g. CODEX_HOME=<dir> codex login), never ~/.codex.
+        [[ -n "$AGENT_CONFIG_DIR" && -d "$AGENT_CONFIG_DIR" ]] \
+            || { echo "--agent $AGENT: an isolated run requires --agent-config-dir <dedicated $(jq -r .configEnv <<<"$AGENT_ISOLATION_JSON")>" >&2; exit 2; }
+    elif [[ -n "$AGENT_CONFIG_DIR" ]]; then
+        echo "--agent $AGENT: --agent-config-dir applies to isolated runs" >&2
+        exit 2
     fi
 fi
 REDESIGNED_POLICY=0
@@ -1716,28 +1729,43 @@ terminate_gateway_group() {
 run_driver_agent() {
     local ws="$1" ws_out="$2" shim_dir="$3" rc=0 model_env model line
     local home="$ws_out/.client-home" argv=() env_args=() driver_args=()
-    python3 "$AGENT_DRIVERS" admit "$AGENT" > "$ws_out/client-admission.json" \
+    local admit_env=()
+    [[ $ISOLATION -eq 0 ]] || admit_env=("$(jq -r .configEnv <<<"$AGENT_ISOLATION_JSON")=$AGENT_CONFIG_DIR")
+    env ${admit_env[@]+"${admit_env[@]}"} python3 "$AGENT_DRIVERS" admit "$AGENT" > "$ws_out/client-admission.json" \
         || { echo "INVALID: $AGENT subscription admission refused; no agent was started" >&2; exit 3; }
     model_env="$(jq -r .modelEnv <<<"$AGENT_JSON")"
     model="${!model_env:-}"
     [[ -z "$model" ]] || driver_args+=(--model "$model")
     [[ ! -f "$ws_out/mcp-config.json" ]] || driver_args+=(--mcp-config "$ws_out/mcp-config.json")
     [[ "$AGENT" != "copilot" ]] || driver_args+=(--usage-file "$ws_out/client-usage.json")
+    [[ $ISOLATION -eq 0 ]] || driver_args+=(--isolated)
     while IFS= read -r -d '' line; do argv+=("$line"); done < <(
         python3 "$AGENT_DRIVERS" argv "$AGENT" --prompt-file "$ws_out/prompt.txt" \
             ${driver_args[@]+"${driver_args[@]}"} | jq -j '.[] | . + "\u0000"')
     [[ ${#argv[@]} -gt 0 ]] || { echo "INVALID: $AGENT driver built no invocation" >&2; exit 3; }
     printf '%s\n' "${argv[@]:0:${#argv[@]}-1}" > "$ws_out/client-argv.txt"
-    while IFS= read -r -d '' line; do env_args+=("$line"); done < <(
-        python3 "$AGENT_DRIVERS" environment "$AGENT" "$home" --workspace "$ws" \
-            | jq -j 'to_entries[] | "\(.key)=\(.value)" + "\u0000"')
+    if [[ $ISOLATION -eq 0 ]]; then
+        while IFS= read -r -d '' line; do env_args+=("$line"); done < <(
+            python3 "$AGENT_DRIVERS" environment "$AGENT" "$home" --workspace "$ws" \
+                | jq -j 'to_entries[] | "\(.key)=\(.value)" + "\u0000"')
+    else
+        # Inside Seatbelt: the prepared agent environment (disposable HOME, shim PATH,
+        # the dedicated client config) and the resolved client.
+        argv[0]="$(jq -r .client <<<"$AGENT_ISOLATION_JSON")"
+    fi
     local timeout_args=()
     if command -v timeout >/dev/null 2>&1; then timeout_args=(timeout -k 10 "$TIMEOUT_SECS")
     elif command -v gtimeout >/dev/null 2>&1; then timeout_args=(gtimeout -k 10 "$TIMEOUT_SECS")
     else echo "WARNING: no timeout(1); $AGENT runs without a wall-clock limit" >&2; fi
-    ( cd "$ws/src" && env PATH="$shim_dir:$PATH" ${env_args[@]+"${env_args[@]}"} \
-        ${timeout_args[@]+"${timeout_args[@]}"} "${argv[@]}" ) \
-        > "$ws_out/agent-raw.jsonl" 2> "$ws_out/agent.err" < /dev/null || rc=$?
+    if [[ $ISOLATION -eq 1 ]]; then
+        ( cd "$ws/src" && ${timeout_args[@]+"${timeout_args[@]}"} \
+            python3 "$ARM_ISOLATION" launch "$ws_out/agent-environment.json" "$ws_out" -- "${argv[@]}" ) \
+            > "$ws_out/agent-raw.jsonl" 2> "$ws_out/agent.err" < /dev/null || rc=$?
+    else
+        ( cd "$ws/src" && env PATH="$shim_dir:$PATH" ${env_args[@]+"${env_args[@]}"} \
+            ${timeout_args[@]+"${timeout_args[@]}"} "${argv[@]}" ) \
+            > "$ws_out/agent-raw.jsonl" 2> "$ws_out/agent.err" < /dev/null || rc=$?
+    fi
     rm -rf "$home"
     AGENT_RC=$rc
     [[ $rc -eq 0 ]] || echo "agent exit: $rc" >> "$ws_out/agent.err"
@@ -2411,7 +2439,13 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         prepare_args=()
         [[ $ISOLATION -eq 1 ]] || prepare_args+=(--off)
         [[ "$ARM_TOOLCHAIN" == "dotnet" ]] || prepare_args+=(--no-sdk)
-        [[ $NULL_AGENT -eq 1 ]] || prepare_args+=(--client "$(command -v claude)")
+        if [[ $NULL_AGENT -eq 0 && "$AGENT" != "claude" ]]; then
+            prepare_args+=(--client "$(jq -r '.client // empty' <<<"$AGENT_ISOLATION_JSON")")
+            [[ $ISOLATION -eq 0 ]] || prepare_args+=(--client-tree "$(jq -r .installRoot <<<"$AGENT_ISOLATION_JSON")"
+                --config-env "$(jq -r .configEnv <<<"$AGENT_ISOLATION_JSON")" --config-writable)
+        elif [[ $NULL_AGENT -eq 0 ]]; then
+            prepare_args+=(--client "$(command -v claude)")
+        fi
         [[ -z "$AGENT_CONFIG_DIR" ]] || prepare_args+=(--config "$AGENT_CONFIG_DIR")
         [[ -z "$OAUTH_TOKEN_FILE" ]] || prepare_args+=(--deny-root "$OUT_DIR")
         python3 "$ARM_ISOLATION" prepare "$WS" "$WS_OUT" "$STAGED_PRODUCT" \
@@ -2426,6 +2460,11 @@ for (( run=RUN_OFFSET+1; run<=RUN_OFFSET+RUNS; run++ )); do
         if [[ $ISOLATION -eq 1 ]]; then
             ISOLATION_CANARY_JSON="$(python3 "$ARM_ISOLATION" canary \
                 "$WS_OUT" "$STAGED_PRODUCT" "$PAIR_DIR" "$REPO_ROOT" "$ARM_REPO_ROOT")" || exit 3
+        fi
+        if [[ $ISOLATION -eq 1 && $NULL_AGENT -eq 0 && "$AGENT" != "claude" ]]; then
+            # The client starts and reaches its dedicated credentials inside the boundary.
+            python3 "$ARM_ISOLATION" client-canary "$WS_OUT" "$WS_OUT/agent-environment.json" \
+                "$(jq -c .canary <<<"$AGENT_ISOLATION_JSON")" > /dev/null || exit 3
         fi
         if [[ -n "$OAUTH_TOKEN_FILE" ]]; then
             admission_client="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$(command -v claude)")"
