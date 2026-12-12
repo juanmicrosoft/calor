@@ -334,11 +334,143 @@
         "GetTotalAllocatedBytes": [],
         "GetGeneration": []
       }
+    },
+    {
+      "type": "System.Threading.Tasks.ValueTask",
+      "methods": {
+        "ConfigureAwait": [],
+        "FromResult": []
+      },
+      "getters": {
+        "CompletedTask": []
+      }
+    },
+    {
+      "type": "System.Threading.Tasks.ValueTask`1",
+      "defaultEffects": [],
+      "methods": {
+        "ConfigureAwait": [],
+        "AsTask": ["unknown"],
+        "Preserve": ["unknown"],
+        "GetAwaiter": ["unknown"],
+        "Equals": ["unknown"],
+        "GetHashCode": ["unknown"],
+        "ToString": ["unknown"],
+        "op_Equality": ["unknown"],
+        "op_Inequality": ["unknown"]
+      },
+      "getters": {
+        "IsCompleted": ["unknown"],
+        "IsCompletedSuccessfully": ["unknown"],
+        "IsFaulted": ["unknown"],
+        "IsCanceled": ["unknown"],
+        "Result": ["unknown"]
+      }
+    },
+    {
+      "type": "System.Threading.CancellationToken",
+      "methods": {
+        "ThrowIfCancellationRequested": ["throw"],
+        "Register": ["unknown"],
+        "UnsafeRegister": ["unknown"]
+      },
+      "getters": {
+        "None": [],
+        "IsCancellationRequested": [],
+        "CanBeCanceled": []
+      },
+      "constructors": {
+        "(Boolean)": []
+      }
+    },
+    {
+      "type": "System.Threading.Interlocked",
+      "methods": {
+        "Increment": ["mut"],
+        "Decrement": ["mut"],
+        "Add": ["mut"],
+        "Exchange": ["mut"],
+        "CompareExchange": ["mut"],
+        "And": ["mut"],
+        "Or": ["mut"],
+        "Read": [],
+        "MemoryBarrier": []
+      }
+    },
+    {
+      "type": "System.Threading.Volatile",
+      "methods": {
+        "Read": [],
+        "Write": ["mut"]
+      }
+    },
+    {
+      "type": "System.Threading.Monitor",
+      "methods": {
+        "Enter": ["mut"],
+        "TryEnter": ["mut"],
+        "Exit": ["mut"],
+        "Wait": ["mut"],
+        "Pulse": ["mut"],
+        "PulseAll": ["mut"],
+        "IsEntered": []
+      }
+    },
+    {
+      "type": "System.Reflection.AssemblyName",
+      "getters": {
+        "Name": [],
+        "Version": [],
+        "FullName": []
+      }
+    },
+    {
+      "type": "System.Reflection.TargetInvocationException",
+      "getters": {
+        "InnerException": []
+      }
+    },
+    {
+      "type": "System.Reflection.Assembly",
+      "methods": {
+        "Load": ["unknown"],
+        "LoadFrom": ["unknown"],
+        "LoadFile": ["unknown"],
+        "GetName": ["unknown"],
+        "GetTypes": ["unknown"],
+        "GetExportedTypes": ["unknown"],
+        "GetType": ["unknown"],
+        "CreateInstance": ["unknown"],
+        "GetCustomAttributes": ["unknown"]
+      },
+      "getters": {
+        "ExportedTypes": ["unknown"],
+        "DefinedTypes": ["unknown"]
+      }
+    },
+    {
+      "type": "System.Reflection.MethodInfo",
+      "methods": {
+        "GetParameters": ["unknown"],
+        "IsDefined": ["unknown"],
+        "Invoke": ["unknown"]
+      },
+      "getters": {
+        "Name": ["unknown"]
+      }
+    },
+    {
+      "type": "System.Reflection.ParameterInfo",
+      "getters": {
+        "Name": ["unknown"],
+        "ParameterType": ["unknown"],
+        "HasDefaultValue": ["unknown"]
+      }
     }
   ],
   "namespaceDefaults": {
-    "System.Reflection": [],
-    "System.Threading": [],
-    "System.Threading.Tasks": []
+    "System.Reflection": ["unknown"],
+    "System.Threading": ["unknown"],
+    "System.Threading.Tasks": ["unknown"]
   }
 }

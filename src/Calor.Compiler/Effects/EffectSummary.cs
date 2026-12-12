@@ -157,6 +157,7 @@ public sealed class UnknownEffectRecorder
     {
         _open.Clear();
         _sites.Clear();
+        Resolutions.Clear();
         Record = null;
         var prior = t_active;
         t_active = this;
@@ -188,6 +189,19 @@ public sealed class UnknownEffectRecorder
             return default;
         recorder._open.Add(new OpenSite(functionId, kind, span));
         return new SiteScope(recorder, recorder._open.Count);
+    }
+
+    /// <summary>
+    /// Every contract the resolver answered at a call site while this recorder was active,
+    /// with the site's span. Not part of the JSON record; read by the breaking-window rule
+    /// that lists the sites a contract change affects (#1731).
+    /// </summary>
+    internal List<(TextSpan Span, EffectResolverKey Key, EffectResolution Resolution)> Resolutions { get; } = new();
+
+    internal static void Resolved(EffectResolverKey key, EffectResolution resolution)
+    {
+        if (t_active is { _open.Count: > 0 } recorder)
+            recorder.Resolutions.Add((recorder._open[^1].Span, key, resolution));
     }
 
     internal static void Lookup(EffectResolverKey key)

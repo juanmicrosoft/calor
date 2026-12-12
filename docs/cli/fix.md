@@ -59,6 +59,7 @@ syntax in the current compiler.
 | `--dry-run`, `-n` | Report changes without rewriting source files. |
 | `--format`, `-f` | `text` (default) or `json` (envelope schema 2.0). |
 | `--migrate 0.32` | Apply only the rules of the 0.32 breaking-window batch. |
+| `--migrate 0.33` | List the sites of the 0.33 soundness fixes (report-only). |
 | `--exclude-file <file>` | With `--migrate`: paths to skip. |
 | `--from 0.30` | With `--migrate`: state that the input is 0.30 source. |
 | `--stdin` | With `--migrate`: text mode, standard input to standard output. |
@@ -86,6 +87,16 @@ Each rule implements one row of the record that changes `.calr` source:
 |:-----|:----|:-----|
 | `reserve-decreases` | Reserve the word `decreases` | Rewrite: an identifier named `decreases` becomes `@decreases` |
 | `old-in-postcondition` | A call to `old` in a `=>` postcondition that binds to no declaration | Report-only: lists each site |
+
+`--migrate 0.33` is a separate batch for soundness fixes admitted under point 6 of
+the compatibility promise (#1805):
+
+| Rule | Row | Kind |
+|:-----|:----|:-----|
+| `namespace-default-unknown` | Namespace defaults that read pure: `System.Reflection`, `System.Threading`, `System.Threading.Tasks` (#1731) | Report-only: compiles the file and lists each call whose contract changed from the 0.32 pure reading to a non-pure one, with the effect now charged |
+
+The rule compiles one file at a time, without project references or other
+modules, so `Calor0410` from the project build is authoritative.
 
 The escape keeps the identifier's name, so generated C# names do not change. A
 dotted name such as `decreases.Length` is one token, which the reservation

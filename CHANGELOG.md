@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **Members of `System.Reflection`, `System.Threading` and `System.Threading.Tasks` are no
+  longer pure by default (#1731).** These three namespaces had a *namespace default* (the
+  effect list a built-in manifest gives every member of a namespace that has no entry of its
+  own) of "pure". So a function declared `!` (pure) could return
+  `System.Reflection.Assembly.LoadFrom(path)`, which reads a file and can run the loaded
+  code. The default is now `unknown`, and that function reports `Calor0410` (it uses an
+  effect its row does not declare).
+  - New exact entries keep common members usable: `CancellationToken.IsCancellationRequested`,
+    `None` and `CanBeCanceled`, `AssemblyName.Name` and `TargetInvocationException.InnerException`
+    are pure; `CancellationToken.ThrowIfCancellationRequested` is `throw`; the writing members of
+    `Interlocked`, `Volatile` and `Monitor` are `mut`; `ValueTask` and `ValueTask<T>` construction
+    and `ConfigureAwait` are pure. The existing `Task`, `Thread` and
+    `CancellationTokenSource` entries are unchanged.
+  - Reflection members that can load an assembly, raise `AssemblyResolve` or dispatch to a
+    subclass override are `unknown`, for example `Assembly.GetTypes`, `MethodInfo.GetParameters`
+    and `ParameterInfo.ParameterType`. So are `CancellationToken.Register` and every member with
+    no entry, such as `SemaphoreSlim.Wait`.
+  - This can reject a program that compiled with 0.32. The compatibility promise allows that
+    for a soundness correction to a built-in contract (point 6, #1805). To fix an affected
+    function, declare `! unknown` on it, or add the member to your project's effect manifest
+    if you know its effects. `calor fix <path> --migrate 0.33` lists the affected calls in
+    each file without editing anything. It compiles each file on its own, so `Calor0410` from
+    the project build is the complete list.
+  - Measured impact: no tracked `.calr` file in this repository changes result (0 of 1,823);
+    the conversion scorecard stays at 100 of 100; the migrated MediatR, Serilog and
+    FluentValidation sources are byte-identical, and the corpus report shows one more
+    `unknown` call site (MediatR, 253 to 254 of 325) inside a callable that already declared
+    `! unknown`.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
