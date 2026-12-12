@@ -259,6 +259,77 @@ public class LexerTests
         Assert.Equal(DiagnosticCode.UnknownSectionMarker, Assert.Single(diagnostics.Errors).Code);
     }
 
+    // #1788: every § marker the pre-0.30 lexer accepted -- its keyword table plus the
+    // scanner specials (§RAW, §CSHARP, §CS, §PP, §/PP, §PPE) at d82f3ae95. The 89
+    // spellings found in the tree's .calr files are all in this list.
+    private static readonly string[] PreCutoverMarkers =
+    [
+        "M", "F", "C", "B", "R", "I", "O", "A", "E", "L", "W", "K", "Q", "S", "T", "D", "V", "U",
+        "NS", "/M", "/F", "/C", "/I", "/L", "/W", "/K", "/T", "/D", "/NS", "IF", "EI", "EL", "WH",
+        "/WH", "DO", "/DO", "SW", "/SW", "BK", "CN", "GOTO", "LABEL", "SEMVER", "BODY", "END_BODY",
+        "SM", "NN", "OK", "ERR", "FL", "IV", "USE", "/USE", "ARR", "/ARR", "IDX", "LEN", "EACH",
+        "/EACH", "LIST", "/LIST", "DICT", "/DICT", "HSET", "/HSET", "KV", "PUSH", "ADD", "PUT",
+        "REM", "SETIDX", "CLR", "INS", "HAS", "KEY", "VAL", "EACHKV", "/EACHKV", "CNT", "TP", "G",
+        "WR", "WHERE", "CL", "/CL", "IFACE", "/IFACE", "IMPL", "EXT", "MT", "/MT", "VR", "OV",
+        "AB", "SD", "THIS", "/THIS", "BASE", "/BASE", "NEW", "/NEW", "FLD", "PROP", "/PROP",
+        "IXER", "/IXER", "GET", "/GET", "SET", "/SET", "INIT", "/INIT", "CTOR", "/CTOR", "OP",
+        "/OP", "ASSIGN", "DEFAULT", "TR", "/TR", "CA", "FI", "TH", "RT", "WHEN", "when", "LAM",
+        "/LAM", "DEL", "/DEL", "EVT", "/EVT", "EADD", "/EADD", "EREM", "/EREM", "SUB", "UNSUB",
+        "ASYNC", "AWAIT", "AF", "/AF", "AMT", "/AMT", "INTERP", "/INTERP", "??", "?.", "RANGE",
+        "^", "EXP", "WITH", "/WITH", "PPOS", "PPROP", "PMATCH", "PREL", "PLIST", "PTYPE", "VAR",
+        "REST", "EN", "ENUM", "/EN", "/ENUM", "EEXT", "/EEXT", "EX", "TD", "FX", "HK", "US", "/US",
+        "UB", "/UB", "AS", "CX", "SN", "DP", "BR", "XP", "SB", "DC", "/DC", "CHOSEN", "REJECTED",
+        "REASON", "CT", "/CT", "VS", "/VS", "HD", "/HD", "FC", "FILE", "PT", "LK", "AU", "TASK",
+        "DATE", "YIELD", "YBRK", "ANON", "/ANON", "SALLOC", "/SALLOC", "UNSAFE", "/UNSAFE",
+        "FIXED", "/FIXED", "ADDR", "DEREF", "SIZEOF", "SYNC", "/SYNC", "ARR2D", "/ARR2D", "IDX2D",
+        "ROW", "CDIR", "RTYPE", "/RTYPE", "PROOF", "ITYPE", "/ITYPE", "P", "Pf", "RAW", "/RAW",
+        "CSHARP", "/CSHARP", "CS", "PP", "/PP", "PPE",
+    ];
+
+    public static IEnumerable<object[]> PreCutoverMarkerData => PreCutoverMarkers.Select(marker => new object[] { marker });
+
+    [Theory]
+    [MemberData(nameof(PreCutoverMarkerData))]
+    public void RetiredMarker_NamesItsReplacement(string marker)
+    {
+        var diagnostics = new DiagnosticBag();
+        var tokens = new Lexer("§" + marker, diagnostics).TokenizeAll();
+        Assert.Equal(TokenKind.Error, tokens[0].Kind);
+        var error = Assert.Single(diagnostics.Errors, d => d.Code == DiagnosticCode.UnknownSectionMarker);
+        Assert.StartsWith($"Legacy section marker '{tokens[0].Text}' is removed. ", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Lexer.GenericRetiredMarkerGuidance, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', error.Message);
+    }
+
+    [Fact]
+    public void RetiredMarkerTable_CoversExactlyThePreCutoverInventory()
+    {
+        // '§?.' lexes as '§?' followed by '.', so the table carries both spellings.
+        var expected = PreCutoverMarkers.Select(marker => "§" + marker).Append("§?").ToHashSet();
+        Assert.Equal(expected.OrderBy(m => m, StringComparer.Ordinal),
+            Lexer.RetiredMarkers.Keys.OrderBy(m => m, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("SM")]
+    [InlineData("NN")]
+    [InlineData("OK")]
+    [InlineData("ERR")]
+    [InlineData("Q")]
+    public void RetiredMarker_GuidanceForRemovedFormsSuggestsNoRemovedForm(string marker)
+    {
+        var guidance = Lexer.RetiredMarkerGuidance("§" + marker);
+        foreach (var removed in new[] { "§", "Some", "None", "Ok(", "Err(", "Option<", "Result<", "requires" })
+            Assert.DoesNotContain(removed, guidance, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RetiredMarker_OutsideTheInventoryKeepsTheGenericSentence()
+    {
+        Assert.Equal(Lexer.GenericRetiredMarkerGuidance, Lexer.RetiredMarkerGuidance("§ZZZ"));
+        Assert.Equal(Lexer.RetiredCloserGuidance, Lexer.RetiredMarkerGuidance("§/ZZZ"));
+    }
+
     [Theory]
     [InlineData("INT:42")]
     [InlineData("LONG:42")]

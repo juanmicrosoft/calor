@@ -265,7 +265,9 @@ This release publishes no new benchmark results.
   reads only the native syntax: lowercase keywords (`module`, `func`, `let`, `if`),
   indentation for blocks, and ordinary C# expressions and calls (`x * x`,
   `items.Count`, `Console.WriteLine(s)`). Every `§` marker is the lexer error
-  `Calor0006`, which names the native form to use. Closer tags, typed-literal
+  `Calor0006`. In 0.30 its message named the native form for 15 markers (such as
+  `§M`, `§F` and `§B`) and for closers; every other marker got one generic
+  sentence. Closer tags, typed-literal
   prefixes such as `INT:42`, prefix (Lisp-style) operators, Option/Result, statement
   and declaration IDs in source (they live in `.calor/ids.json`), and the
   synonym spellings are gone too. This was a deliberate no-compatibility change
