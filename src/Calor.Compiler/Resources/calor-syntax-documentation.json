@@ -1245,8 +1245,8 @@
         "modifier",
         "visibility modifiers"
       ],
-      "calorSyntax": "public (default), private, protected, internal, protected-internal, private-protected",
-      "description": "Public visibility is the default. Write full-word visibility modifiers after the declaration name and generic parameters; compound visibility uses protected-internal or private-protected.",
+      "calorSyntax": "public (default), private, protected, internal, protected internal, private protected",
+      "description": "Public visibility is the default. Write full-word visibility modifiers after the declaration name and generic parameters; compound visibility is two words: protected internal or private protected.",
       "programs": [
         "complete_documentation"
       ],

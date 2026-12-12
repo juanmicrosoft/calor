@@ -818,4 +818,113 @@ public sealed class AgentDiagnosticTests : IDisposable
             out _, out var applied));
         Assert.Equal(0, applied);
     }
+
+    // #1790: every wrong-form word an agent can write in a declaration header, by header
+    // kind, with the error it produces and its fix. Safe fixes are applied by Repair and
+    // compile; the others are offered but never applied. Each replacement parses in its slot.
+    [Theory]
+    // Class header: Calor0107 'Unknown class modifier'.
+    [InlineData("Calor0107", "  class Box pub\n    field int:x\n", "  class Box public\n    field int:x\n", true)]
+    [InlineData("Calor0107", "  class Box abs\n    field int:x\n", "  class Box abstract\n    field int:x\n", true)]
+    [InlineData("Calor0107", "  class Box Sealed\n    field int:x\n", "  class Box sealed\n    field int:x\n", true)]
+    [InlineData("Calor0107", "  class Box part\n    field int:x\n", "  class Box partial\n    field int:x\n", true)]
+    [InlineData("Calor0107", "  class Box int\n    field int:x\n", "  class Box internal\n    field int:x\n", false)]
+    [InlineData("Calor0107", "  class Box Static\n    field int:x\n", "  class Box static\n    field int:x\n", false)]
+    [InlineData("Calor0107", "  class Box st\n    field int:x\n", "  class Box static\n    field int:x\n", false)]
+    // Class member headers: Calor0107 'Unknown member modifier'.
+    [InlineData("Calor0107", "  class Box\n    func F pub () → int\n      !\n      return 1\n",
+        "  class Box\n    func F public () → int\n      !\n      return 1\n", true)]
+    [InlineData("Calor0107", "  class Box\n    func F virt () → int\n      !\n      return 1\n",
+        "  class Box\n    func F virtual () → int\n      !\n      return 1\n", true)]
+    [InlineData("Calor0107", "  class Box\n    func F Static () → int\n      !\n      return 1\n",
+        "  class Box\n    func F static () → int\n      !\n      return 1\n", true)]
+    [InlineData("Calor0107", "  class Box\n    func F pri () → int\n      return 1\n",
+        "  class Box\n    func F private () → int\n      return 1\n", true)]
+    [InlineData("Calor0107", "  class Box\n    field int:x priv\n", "  class Box\n    field int:x private\n", true)]
+    [InlineData("Calor0107", "  class Box\n    func F int () → int\n      return 1\n",
+        "  class Box\n    func F internal () → int\n      return 1\n", false)]
+    // Module-level function header: Calor0107 'Unsupported module-level function modifier'.
+    [InlineData("Calor0107", "  func F pub () → int\n    !\n    return 1\n", "  func F public () → int\n    !\n    return 1\n", true)]
+    [InlineData("Calor0107", "  func F stat () → int\n    !\n    return 1\n", "  func F static () → int\n    !\n    return 1\n", true)]
+    [InlineData("Calor0107", "  func F int () → int\n    return 1\n", "  func F internal () → int\n    return 1\n", false)]
+    // Agent-hit Calor0100 sites (#1605 Stage 1): a keyword as a name, and C# modifier order.
+    [InlineData("Calor0100", "  func F public () → int\n    !\n    var int:out = 1\n    return 1\n",
+        "  func F public () → int\n    !\n    var int:@out = 1\n    return 1\n", true)]
+    [InlineData("Calor0100", "  func F public () → int\n    !\n    var int:@out = 1\n    return out\n",
+        "  func F public () → int\n    !\n    var int:@out = 1\n    return @out\n", false)]
+    [InlineData("Calor0100", "  private func F () → int\n    return 1\n", "  func F private () → int\n    return 1\n", true)]
+    [InlineData("Calor0100", "  public static func Main () → void\n    !\n    return\n",
+        "  func Main public static () → void\n    !\n    return\n", true)]
+    [InlineData("Calor0100", "  private func Id<T> (T:x) → T\n    return x\n", "  func Id private<T> (T:x) → T\n    return x\n", false)]
+    public void WrongFormFix_IsAppliedOnlyWhenSafe(string code, string before, string after, bool safe)
+    {
+        var source = "module M\n" + before;
+        var expected = "module M\n" + after;
+        var compiled = Program.Compile(source, "wrong.calr");
+        var fixable = Assert.Single(compiled.Diagnostics.DiagnosticsWithFixes,
+            d => d.Code is DiagnosticCode.InvalidModifier or DiagnosticCode.UnexpectedToken);
+        Assert.Equal(code, fixable.Code);
+        Assert.Equal(safe, fixable.Fix.IsSafeToApply);
+
+        var authorized = new DiagnosticWithFix(fixable.Code, fixable.Message, fixable.Span,
+            new SuggestedFix(fixable.Fix.Description, fixable.Fix.Edits, isSafeToApply: true));
+        Assert.Equal(expected, DiagnosticFixes.Apply(source, source, "wrong.calr", [authorized], out _));
+
+        var repaired = DiagnosticFixes.Repair(source, "wrong.calr", new CompilationOptions(), out var result, out var edits);
+        if (safe)
+        {
+            Assert.Equal(expected, repaired);
+            Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        }
+        else
+        {
+            Assert.Equal(source, repaired);
+            Assert.Equal(0, edits);
+        }
+    }
+
+    [Theory]
+    // Every replacement a wrong-form hint names, in the slot it is suggested for.
+    [InlineData("  class Box {0}\n    field int:x\n", "public")]
+    [InlineData("  class Box {0}\n    field int:x\n", "internal")]
+    [InlineData("  class Box {0}\n    field int:x\n", "abstract")]
+    [InlineData("  class Box {0}\n    field int:x\n", "sealed")]
+    [InlineData("  class Box {0}\n    field int:x\n", "partial")]
+    [InlineData("  class Box\n    func F {0} () → int\n      !\n      return 1\n", "public")]
+    [InlineData("  class Box\n    func F {0} () → int\n      !\n      return 1\n", "protected")]
+    [InlineData("  class Box\n    func F {0} () → int\n      !\n      return 1\n", "protected internal")]
+    [InlineData("  class Box\n    func F {0} () → int\n      return 1\n", "private protected")]
+    [InlineData("  class Box\n    func F {0} () → int\n      return 1\n", "private")]
+    [InlineData("  class Box\n    func F {0} () → int\n      return 1\n", "internal")]
+    [InlineData("  class Box\n    func F {0} () → int\n      !\n      return 1\n", "virtual")]
+    [InlineData("  class Box\n    func F {0} () → int\n      !\n      return 1\n", "static")]
+    [InlineData("  class Box abstract\n    func F {0} () → int\n      !\n", "abstract")]
+    [InlineData("  class Box\n    field int:x {0}\n", "volatile")]
+    [InlineData("  class Box\n    property int:X {0}\n      get\n      init\n", "required")]
+    [InlineData("  func F {0} () → int\n    !\n    return 1\n", "public")]
+    [InlineData("  func F {0} () → int\n    !\n    return 1\n", "static")]
+    public void WrongFormReplacement_ParsesInItsSlot(string template, string replacement)
+    {
+        var result = Program.Compile("module M\n" + string.Format(template, replacement), "slot.calr");
+        Assert.DoesNotContain(result.Diagnostics.Errors, d => d.Code is DiagnosticCode.UnexpectedToken
+            or DiagnosticCode.UnknownVisibility or DiagnosticCode.InvalidModifier);
+    }
+
+    [Fact]
+    public void WrongForm_UnreachedSites_ArePinned()
+    {
+        // Calor0122 (unknown visibility) is not reached from a native header: a header word
+        // that is not a visibility is read as a modifier and reported as Calor0107 above.
+        var visibility = Program.Compile("module M\n  class Box\n    func F prot () → int\n      !\n      return 1\n");
+        Assert.DoesNotContain(visibility.Diagnostics, d => d.Code == DiagnosticCode.UnknownVisibility);
+        Assert.Contains(visibility.Diagnostics.Errors, d => d.Code == DiagnosticCode.InvalidModifier);
+        // The parameter-modifier case error is not reached either: the inline signature takes
+        // only exact-case 'this', 'ref', 'out', 'in' and 'params', so 'Ref' is read as a type.
+        var parameter = Program.Compile("module M\n  func F public (Ref int:x) → int\n    !\n    return x\n");
+        Assert.DoesNotContain(parameter.Diagnostics, d => d.Code == DiagnosticCode.InvalidModifier);
+        Assert.Contains(parameter.Diagnostics.Errors, d => d.Code == DiagnosticCode.UnexpectedToken);
+        // The hyphenated compound visibility is not a header spelling.
+        var hyphen = Program.Compile("module M\n  class Box\n    func F protected-internal () → int\n      !\n      return 1\n");
+        Assert.Contains(hyphen.Diagnostics.Errors, d => d.Code == DiagnosticCode.UnexpectedToken);
+    }
 }

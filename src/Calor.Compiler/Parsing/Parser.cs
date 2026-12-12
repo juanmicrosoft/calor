@@ -419,8 +419,12 @@ public sealed class Parser
             // A keyword where a name belongs: report once, then consume it as the
             // name so its uses do not cascade into statement errors.
             var keyword = Advance();
-            _diagnostics.ReportUnexpectedToken(keyword.Span, kind, keyword.Kind,
-                KeywordAsNameHint(keyword.Text));
+            // #1790: the '@' escape is safe only where the next token closes a name
+            // (a binding's '=', or a parameter's ',' or ')'); elsewhere the keyword may
+            // start a construct the author left incomplete, so the escape is a suggestion.
+            var nameOnly = Current.Span.Line == keyword.Span.Line
+                && Current.Kind is TokenKind.Equals or TokenKind.Comma or TokenKind.CloseParen;
+            ReportKeywordAsName(keyword, $"Expected {kind} but found {keyword.Kind}", nameOnly);
             return new Token(TokenKind.Identifier, keyword.Text, keyword.Span);
         }
 
@@ -433,6 +437,46 @@ public sealed class Parser
 
     private static string KeywordAsNameHint(string keyword)
         => $"'{keyword}' is a keyword; write '@{keyword}' to use it as a name";
+
+    private void ReportKeywordAsName(Token keyword, string expected, bool safe)
+        => _diagnostics.ReportErrorWithFix(keyword.Span, DiagnosticCode.UnexpectedToken,
+            $"{expected}; {KeywordAsNameHint(keyword.Text)}",
+            new SuggestedFix($"Escape '{keyword.Text}' as '@{keyword.Text}'",
+                TextEdit.Insert(_diagnostics.CurrentFilePath ?? string.Empty,
+                    keyword.Span.Line, keyword.Span.Column, "@"),
+                isSafeToApply: safe));
+
+    /// <summary>
+    /// #1790: replaces one wrong word in a declaration header. The diagnostic is reported
+    /// at the header, so the fix locates the word itself after the declaration's name.
+    /// </summary>
+    private void ReportWrongHeaderWord(
+        TextSpan reportSpan, TextSpan header, string message, string word, string? replacement, bool safe)
+    {
+        if (replacement != null && HeaderWordSpan(header, word) is { } wordSpan)
+        {
+            _diagnostics.ReportErrorWithFix(reportSpan, DiagnosticCode.InvalidModifier, message,
+                new SuggestedFix($"Replace '{word}' with '{replacement}'",
+                    TextEdit.Replace(_diagnostics.CurrentFilePath ?? string.Empty,
+                        wordSpan.Line, wordSpan.Column, wordSpan.Line, wordSpan.Column + wordSpan.Length,
+                        replacement),
+                    isSafeToApply: safe));
+            return;
+        }
+        _diagnostics.ReportError(reportSpan, DiagnosticCode.InvalidModifier, message);
+    }
+
+    private TextSpan? HeaderWordSpan(TextSpan header, string word)
+    {
+        var start = _tokens.FindIndex(token => token.Span.Start == header.Start);
+        if (start < 0)
+            return null;
+        // Skip the declaration keyword and its name.
+        for (var i = start + 2; i < _tokens.Count && _tokens[i].Span.Line == header.Line; i++)
+            if (_tokens[i].Kind == TokenKind.Identifier && _tokens[i].Text == word)
+                return _tokens[i].Span;
+        return null;
+    }
 
     private static readonly HashSet<string> CSharpLeadingModifiers = new(StringComparer.Ordinal)
     {
@@ -467,8 +511,27 @@ public sealed class Parser
             && name.Kind == TokenKind.Identifier
             ? $"write '{declaration.Text} {name.Text} {modifiers} …'"
             : "write them after the declaration's name";
-        _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
-            $"Modifiers follow the declaration name in Calor: {corrected}, not '{modifiers} {declaration.Text} …'");
+        var message = $"Modifiers follow the declaration name in Calor: {corrected}, not '{modifiers} {declaration.Text} …'";
+        if (name.Kind == TokenKind.Identifier && name.Span.Line == declaration.Span.Line)
+        {
+            // #1790: moving the words is safe for headers that read a visibility and modifiers
+            // after a plain name; a generic name or an enum, interface or delegate header
+            // places them differently, so there the move is a suggestion.
+            var safe = declaration.Kind is TokenKind.Func or TokenKind.Class or TokenKind.Record
+                    or TokenKind.Module
+                && Peek(count + 2).Kind != TokenKind.Less;
+            var path = _diagnostics.CurrentFilePath ?? string.Empty;
+            var first = Current.Span;
+            _diagnostics.ReportErrorWithFix(first, DiagnosticCode.UnexpectedToken, message,
+                new SuggestedFix($"Move '{modifiers}' after '{name.Text}'",
+                    [
+                        TextEdit.Replace(path, first.Line, first.Column, first.Line, declaration.Span.Column, string.Empty),
+                        TextEdit.Insert(path, name.Span.Line, name.Span.Column + name.Span.Length, " " + modifiers),
+                    ],
+                    isSafeToApply: safe));
+        }
+        else
+            _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken, message);
         for (var i = 0; i < count; i++)
             Advance();
         return true;
@@ -1374,8 +1437,16 @@ public sealed class Parser
         {
             foreach (var modifier in functionModifiers.Split(','))
                 if (modifier is not ("async" or "static"))
-                    _diagnostics.ReportError(attrs.GetSpan("_pos2") ?? startToken.Span, DiagnosticCode.InvalidModifier,
-                        $"Unsupported module-level function modifier '{modifier}'.");
+                {
+                    var lower = modifier.ToLowerInvariant();
+                    var replacement = RemovedVisibilityReplacement(modifier)
+                        ?? (RetiredModifierReplacement(lower) is "static" ? "static" : null)
+                        ?? (lower is "async" or "static" ? lower : null);
+                    ReportWrongHeaderWord(attrs.GetSpan("_pos2") ?? startToken.Span, startToken.Span,
+                        $"Unsupported module-level function modifier '{modifier}'."
+                            + (replacement != null ? $" Use '{replacement}' instead." : ""),
+                        modifier, replacement, safe: modifier != "int");
+                }
         }
         var visibility = ParseVisibility(attrs["_pos1"], startToken.Span);
         // §7.3 position 1: this declaration binds its own effect variables, and they
@@ -2093,7 +2164,7 @@ public sealed class Parser
         }
         if (IsWordKeyword(Current) && Current.Kind is not (TokenKind.Catch or TokenKind.Finally
                 or TokenKind.Case or TokenKind.When or TokenKind.Get or TokenKind.Init))
-            _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind, KeywordAsNameHint(Current.Text));
+            ReportKeywordAsName(Current, $"Expected statement but found {Current.Kind}", safe: false);
         else
         _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind);
         Advance();
@@ -2603,7 +2674,7 @@ public sealed class Parser
     {
         var token = Current;
         if (IsWordKeyword(token))
-            _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind, KeywordAsNameHint(token.Text));
+            ReportKeywordAsName(token, $"Expected expression but found {token.Kind}", safe: false);
         else
         _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind);
         Advance(); // skip the unexpected token
@@ -6566,15 +6637,19 @@ public sealed class Parser
             if (!ClassModifierKeywords.Contains(token))
             {
                 var lower = token.ToLowerInvariant();
-                var hint = (RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)) is { } replacement
+                var replacement = RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)
+                    ?? RemovedVisibilityReplacement(token)
+                    ?? (ClassModifierKeywords.Contains(lower) ? lower : null);
+                var hint = replacement != null
                     ? $"Use '{replacement}' instead."
-                    : RemovedVisibilityReplacement(token) is { } visibilityWord
-                    ? $"Use '{visibilityWord}' instead."
-                    : ClassModifierKeywords.Contains(lower)
-                    ? $"Use '{lower}' instead."
                     : "Use a supported class modifier such as 'abstract' or 'struct'; static containers use a named module.";
-                _diagnostics.ReportError(startToken.Span, DiagnosticCode.InvalidModifier,
-                    $"Unknown class modifier '{token}'. Modifiers are case-sensitive. {hint}");
+                // #1790: safe only when the replacement is itself a class modifier with one
+                // reading: 'int' may be a type, 'st' may mean struct, and static classes are removed.
+                var safe = replacement != null && ClassModifierKeywords.Contains(replacement)
+                    && replacement != "static" && token is not ("int" or "st" or "ext");
+                ReportWrongHeaderWord(startToken.Span, startToken.Span,
+                    $"Unknown class modifier '{token}'. Modifiers are case-sensitive. {hint}",
+                    token, replacement, safe);
             }
         }
         var isAbstract = modifierTokens.Any(t => t.Equals("abstract", StringComparison.Ordinal));
@@ -7175,13 +7250,16 @@ public sealed class Parser
             else if (span is { } location)
             {
                 var lower = token.ToLowerInvariant();
-                var hint = (RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)) is { } replacement
+                var replacement = RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)
+                    ?? RemovedVisibilityReplacement(token)
+                    ?? (token != lower && ParseMethodModifiers(lower) != MethodModifiers.None ? lower : null);
+                var hint = replacement != null
                     ? $"Use '{replacement}' instead."
-                    : token != lower && ParseMethodModifiers(lower) != MethodModifiers.None
-                    ? $"Use '{lower}' instead."
                     : "Use a C# member modifier such as 'static', 'virtual' or 'override'.";
-                _diagnostics.ReportError(location, DiagnosticCode.InvalidModifier,
-                    $"Unknown member modifier '{token}'. Modifiers are case-sensitive. {hint}");
+                // #1790: 'int' may be a type and 'ext' may mean an extension, so those stay suggestions.
+                ReportWrongHeaderWord(location, location,
+                    $"Unknown member modifier '{token}'. Modifiers are case-sensitive. {hint}",
+                    token, replacement, safe: token is not ("int" or "ext"));
             }
         }
         return mods;
