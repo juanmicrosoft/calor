@@ -1,0 +1,68 @@
+{
+  "client": "Claude Code",
+  "clientVersion": "2.1.326",
+  "source": "archived",
+  "sourceDetail": "Recorded 2026-12-12 by the #1820 journal wrapper (wrapper parent process: claude) while `claude mcp list` health-checked the server that `calor init --ai claude` registered in a disposable HOME. No model call. The client sends server/discover first and falls back to initialize when the server answers with an error.",
+  "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+  "requests": [
+    {
+      "jsonrpc": "2.0",
+      "id": "server-discover-probe-1",
+      "method": "server/discover",
+      "params": {
+        "_meta": {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": {
+            "name": "claude-code",
+            "title": "Claude Code",
+            "version": "2.1.326",
+            "description": "Anthropic's agentic coding tool",
+            "websiteUrl": "https://claude.com/claude-code"
+          },
+          "io.modelcontextprotocol/clientCapabilities": {
+            "roots": {
+              "listChanged": true
+            },
+            "elicitation": {
+              "form": {},
+              "url": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {
+          "roots": {
+            "listChanged": true
+          },
+          "elicitation": {
+            "form": {},
+            "url": {}
+          }
+        },
+        "clientInfo": {
+          "name": "claude-code",
+          "title": "Claude Code",
+          "version": "2.1.326",
+          "description": "Anthropic's agentic coding tool",
+          "websiteUrl": "https://claude.com/claude-code"
+        }
+      },
+      "jsonrpc": "2.0",
+      "id": 0
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    },
+    {
+      "method": "tools/list",
+      "jsonrpc": "2.0",
+      "id": 1
+    }
+  ]
+}
