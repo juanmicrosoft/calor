@@ -43,7 +43,20 @@
       "type": "System.String",
       "defaultEffects": [],
       "methods": {
-        "*": []
+        "*": [],
+        "IsNullOrEmpty(System.String)": [],
+        "IsNullOrWhiteSpace(System.String)": [],
+        "ToUpperInvariant()": [],
+        "ToLowerInvariant()": [],
+        "ToString()": [],
+        "Trim()": [],
+        "Equals(System.String)": [],
+        "Equals(System.String,System.String)": [],
+        "CompareOrdinal(System.String,System.String)": [],
+        "Contains(System.Char)": [],
+        "IndexOf(System.Char)": [],
+        "StartsWith(System.Char)": [],
+        "EndsWith(System.Char)": []
       },
       "getters": {
         "Length": []

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 55,
+  "note": "#1731 exact BCL entries: +51 ExactBclEntryTests (23 String members x shipped-manifest and assumption-withdrawn precedence cases, 4 Done-when compile probes, 1 LINQ probe); +4 StringContracts_SafeSelectedMembersHaveExactAuthorityAndExecute rows. No new skipped cases."
+}
