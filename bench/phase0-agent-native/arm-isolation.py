@@ -224,6 +224,9 @@ def clean_environment(workspace, shim):
     env = {
         "HOME": str(home), "USERPROFILE": str(home), "DOTNET_CLI_HOME": str(home),
         "TMPDIR": str(temp), "CLAUDE_CODE_TMPDIR": str(temp),
+        # zsh ignores TMPDIR for here-documents and defaults to /tmp/zsh, which the
+        # profile denies; the write then truncates the target to an empty file (#1985).
+        "TMPPREFIX": str(temp / "zsh"),
         "PATH": os.pathsep.join((str(shim), str(tools), "/usr/bin", "/bin")),
         "NUGET_PACKAGES": str(Path(os.environ.get(
             "NUGET_PACKAGES", str(Path.home() / ".nuget/packages"))).resolve()),
@@ -699,6 +702,7 @@ def canary(output, forbidden_files, product):
     selected = sdk.stdout.strip() if sdk.returncode == 0 else None
     sdk_ok = selected == context["sdkVersion"]
     checks.append({"name": "sdk-selection", "ok": sdk_ok})
+    checks += heredoc_checks(out, env)
     record = {"ok": all(x["ok"] for x in checks), "status": "executed", "checks": checks}
     (out / "isolation-canary.json").write_text(json.dumps(record), encoding="utf-8")
     if not sdk_ok:
@@ -707,6 +711,35 @@ def canary(output, forbidden_files, product):
     if not record["ok"]:
         raise ValueError("sandbox canary failed; no agent may start")
     return record
+
+
+HEREDOC_SHELLS = ("/bin/zsh", "/bin/bash", "/bin/sh")
+HEREDOC_TEXT = "module HeredocCanary\n"
+
+
+def heredoc_checks(out, env):
+    """Empty-source canary (#1985): `cat > F <<'EOF'` inside the boundary must write F.
+
+    A denied here-document temp file truncates the target and fails; an empty .cs
+    still compiles but an empty .calr does not, so only the Calor arm is charged.
+    """
+    scratch = Path(env["TMPDIR"]) / "heredoc-canary"
+    checks = []
+    for shell in HEREDOC_SHELLS:
+        if not Path(shell).is_file():
+            continue
+        shutil.rmtree(scratch, ignore_errors=True)
+        scratch.mkdir(parents=True)
+        target = scratch / "Canary.calr"
+        script = "cat > %s <<'EOF'\n%sEOF\n" % (shlex.quote(str(target)), HEREDOC_TEXT)
+        result = subprocess.run([*sandbox_command(out), shell, "-c", script], cwd=scratch,
+                                env=env, capture_output=True, text=True, timeout=30)
+        written = target.read_bytes() if target.is_file() else b""
+        checks.append({"name": "heredoc-" + Path(shell).name, "exit": result.returncode,
+                       "bytes": len(written),
+                       "ok": result.returncode == 0 and written == HEREDOC_TEXT.encode()})
+    shutil.rmtree(scratch, ignore_errors=True)
+    return checks
 
 
 def first_file(directory, pattern):
