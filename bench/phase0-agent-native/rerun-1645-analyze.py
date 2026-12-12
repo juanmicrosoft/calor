@@ -20,7 +20,12 @@ to the Part B design. Nothing else changes:
   bound below 1.0 an improvement, otherwise no difference resolved.
 - Per regressed pair: "too few valid runs to decide" when any of its arms has
   fewer than 8 valid runs; otherwise "not recovered" when item 7 reads a
-  regression on either measure, else "recovered".
+  regression on either measure, else "recovered". Registered text: A-1.13
+  "Item 7 compares `B / A`, ... per pair and pooled, for iterations and cost:
+  lower bound above 1.0 is regression"; A-1.14 "Not recovered: the item-7
+  regression rule fires" and "Recovered: the item-7 regression rule no longer
+  fires against this epoch's arm `A`". The rule covers both measures, so a
+  regression on either one fires it.
 - #1789 pairs: ratios to `csharp` with no threshold. The item 8 base-rate
   reading needs the failure classes of `eval-report.py` and the #1789
   opportunity counts and is not computed here.
