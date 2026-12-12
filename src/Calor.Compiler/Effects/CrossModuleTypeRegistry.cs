@@ -30,6 +30,17 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
     internal string Fingerprint { get; }
     internal bool HasTypes => _types.Count != 0;
 
+    // Per companion: whether its current projection and previous output are provable
+    // containers, and the names they declare. A function of the companion alone, so it
+    // is collected once per build instead of once per file checked against it (#1836:
+    // the per-file collection parsed every companion again, quadratic in project size).
+    private readonly Dictionary<(string Path, ContractMode Mode, bool Shared), (bool Ok, HashSet<string> Names)>
+        _companionNames = [];
+    private IReadOnlyDictionary<string, string>? _companionNamesOutputs;
+
+    // Source path -> DeclarationSurfaceHash, for sources whose text was supplied (#1836).
+    private readonly Dictionary<string, string> _surfaces = new(BuildStateCache.GetPathComparer());
+
     private CrossModuleTypeRegistry(
         IReadOnlyList<ModuleNode> modules,
         IReadOnlyDictionary<string, string>? sourceHashes,
@@ -84,9 +95,150 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
 
     internal static CrossModuleTypeRegistry Build(
         IReadOnlyList<(ModuleNode Module, string Path)> sources,
-        IReadOnlyDictionary<string, string> sourceHashes) => new(
+        IReadOnlyDictionary<string, string> sourceHashes,
+        IReadOnlyList<string>? texts = null)
+    {
+        var registry = new CrossModuleTypeRegistry(
             sources.Select(source => source.Module).ToArray(), sourceHashes,
             sources.ToDictionary(source => source.Module, source => Path.GetFullPath(source.Path)));
+        if (texts is not null)
+        {
+            // A function wrapper (`GlobalModule`, or `N.NModule`) that two modules emit
+            // into is one partial class: a private function in it is visible to both.
+            var wrappers = sources.Select(source => FunctionWrappers(source.Module)).ToArray();
+            for (var index = 0; index < sources.Count; index++)
+            {
+                var own = wrappers[index];
+                var shared = own is null || own.Count > 0 && wrappers.Where((_, other) => other != index)
+                    .Any(others => others is null || others.Overlaps(own));
+                registry._surfaces[Path.GetFullPath(sources[index].Path)] =
+                    DeclarationSurfaceHash(sources[index].Module, texts[index], shared);
+            }
+        }
+        return registry;
+    }
+
+    /// <summary>The <see cref="DeclarationSurfaceHash"/> of a source, or null when not computed.</summary>
+    internal string? DeclarationSurface(string path) =>
+        _surfaces.GetValueOrDefault(Path.GetFullPath(path));
+
+    /// <summary>
+    /// Every source parsed, every module native: the precondition shared by both reuse proofs.
+    /// </summary>
+    internal bool AllSourcesNative => _sourceHashes is not null
+        && _sourceHashes.Count == _sourcePaths.Count
+        && _sourcePaths.Keys.All(HasOnlyNativeNodes);
+
+    // The emitted classes a module's top-level functions land in; null when one cannot be named.
+    private static HashSet<string>? FunctionWrappers(ModuleNode module)
+    {
+        var wrappers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var function in module.Functions)
+        {
+            if (CrossModuleFunctionTarget.Create(module, function) is not { } target)
+                return null;
+            wrappers.Add(target.QualifiedClassName);
+        }
+        return wrappers;
+    }
+
+    /// <summary>
+    /// The declaration-surface tier (#1836, step 2). Hash of the source text with the
+    /// statement bodies of some callables cut out. Everything else stays in: module and
+    /// namespace headers, usings, type headers and base lists, attributes, signatures with
+    /// default values, parameter refinements, pre- and postconditions, declared effect
+    /// rows, fields, constants and initializers, and the bodies of every callable not
+    /// listed below. A body is cut only when no other file's compile can observe it:
+    /// <list type="bullet">
+    /// <item>The callable declares its own effect row. Callers in other files read that
+    /// row, never one inferred from the body.</item>
+    /// <item>It is private, so no other file can call it. A private body's inferred row
+    /// is read only by the same file, which is recompiled because it was edited.</item>
+    /// </list>
+    /// Nothing is cut from a partial class, or from top-level functions whose wrapper class
+    /// another module also emits into (<paramref name="sharesFunctionWrapper"/>): other files
+    /// declare members of the same type, and per-type analyses (field initialization, private
+    /// access) may read every part.
+    /// A body holding preserved C# or a preprocessor node is never cut, so a change of
+    /// provenance in either direction changes the surface.
+    /// Internal or other callables without a declared row keep their bodies: their row is
+    /// inferred from the body and is visible to other files. Static constructors keep
+    /// theirs: reading a static member from another file runs them. Contract headers
+    /// precede the first body statement, so a cut never removes one; a cut is the range
+    /// from the first body statement to the end of the last, so a body that gains or loses
+    /// statements or swallows a following declaration changes the remaining text.
+    /// </summary>
+    internal static string DeclarationSurfaceHash(ModuleNode module, string text, bool sharesFunctionWrapper)
+    {
+        var cuts = new List<(int Start, int End)>();
+        foreach (var function in module.Functions)
+            Cut(function.Body, !sharesFunctionWrapper
+                && (function.Effects != null || function.Visibility == Visibility.Private));
+        foreach (var child in RecursiveAstWalker.GetAllChildren(module))
+            if (child is not FunctionNode)
+                Walk(child, ownerPartial: false);
+        cuts.Sort((left, right) => left.Start.CompareTo(right.Start));
+        var surface = new StringBuilder(text.Length);
+        var position = 0;
+        foreach (var (start, end) in cuts)
+        {
+            if (start < position)
+                continue;
+            surface.Append(text, position, start - position).Append('\u0001');
+            position = end;
+        }
+        surface.Append(text, position, text.Length - position);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(surface.ToString())));
+
+        void Walk(AstNode node, bool ownerPartial)
+        {
+            switch (node)
+            {
+                case ClassDefinitionNode cls:
+                    ownerPartial = cls.IsPartial;
+                    break;
+                case FunctionNode function:
+                    Cut(function.Body, !ownerPartial
+                        && (function.Effects != null || function.Visibility == Visibility.Private));
+                    return;
+                case MethodNode method:
+                    Cut(method.Body, !ownerPartial
+                        && (method.Effects != null || method.Visibility == Visibility.Private));
+                    return;
+                case ConstructorNode constructor:
+                    Cut(constructor.Body, !ownerPartial && !constructor.IsStatic
+                        && (constructor.Effects != null || constructor.Visibility == Visibility.Private));
+                    return;
+                case OperatorOverloadNode op:
+                    Cut(op.Body, !ownerPartial && op.Effects != null);
+                    return;
+                case PropertyNode property:
+                    foreach (var accessor in new[] { property.Getter, property.Setter, property.Initer })
+                        if (accessor is not null)
+                            Cut(accessor.Body, !ownerPartial && (accessor.Effects != null || property.Row != null
+                                || property.Visibility == Visibility.Private
+                                    && accessor.Visibility is null or Visibility.Private));
+                    return;
+                case StatementNode:
+                    return;
+            }
+            foreach (var child in RecursiveAstWalker.GetAllChildren(node))
+                Walk(child, ownerPartial);
+        }
+
+        void Cut(IReadOnlyList<StatementNode> body, bool unobservable)
+        {
+            // Preserved C# and preprocessor branches stay in the surface: the tier needs
+            // every module native in the prior snapshot too, and the surface is the
+            // only record of that snapshot.
+            if (!unobservable || body.Count == 0 || !body.All(HasOnlyNativeNodes))
+                return;
+            int start = body[0].Span.Start, end = body[^1].Span.End;
+            if (start <= 0 || end > text.Length || end <= start)
+                return;
+            cuts.Add((start, end));
+        }
+    }
 
     public IReadOnlyList<SourceProjection> CompanionSources(string? sourcePath, ContractMode mode)
     {
@@ -219,9 +371,25 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
         {
             var shared = previousNativeGlobalModules?.Contains(source.Path) == true
                 && IsNativeGlobalModule(source.Module);
-            if (!CollectContainerNames(source.Source, names, shared)
-                || !CollectContainerNames(previousOutputs[source.Path], names, shared))
+            (bool Ok, HashSet<string> Names) companion;
+            lock (_companionNames)
+            {
+                if (!ReferenceEquals(_companionNamesOutputs, previousOutputs))
+                {
+                    _companionNames.Clear();
+                    _companionNamesOutputs = previousOutputs;
+                }
+                if (!_companionNames.TryGetValue((source.Path, mode, shared), out companion))
+                {
+                    var collected = new HashSet<string>(StringComparer.Ordinal);
+                    companion = (CollectContainerNames(source.Source, collected, shared)
+                        && CollectContainerNames(previousOutputs[source.Path], collected, shared), collected);
+                    _companionNames[(source.Path, mode, shared)] = companion;
+                }
+            }
+            if (!companion.Ok)
                 return false;
+            names.UnionWith(companion.Names);
         }
         var ownSharedModule = previousNativeGlobalModules?.Contains(sourcePath) == true
             && IsNativeGlobalModule(_sourcePaths.Single(source =>

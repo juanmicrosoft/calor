@@ -958,10 +958,15 @@ public sealed class NativeProjectCacheTests : IDisposable
         };
         Write("library", changed);
         var warm = Run();
-        Assert.Empty(warm.Result.Skipped);
         Assert.Equal(edit != "body", warm.Result.AnyErrors);
         if (edit == "body")
-            Assert.Equal(2, warm.Result.Compiled.Count);
+        {
+            // #1836: a body-only edit keeps the declaration surface, so the caller is reused.
+            Assert.Equal("library.calr", Assert.Single(warm.Result.Compiled).File.Name);
+            Assert.Equal("caller.calr", Assert.Single(warm.Result.Skipped).Name);
+        }
+        else
+            Assert.Empty(warm.Result.Skipped);
         var fresh = Run(clear: true);
         Assert.Equal(Snapshot(fresh.Diagnostics), Snapshot(warm.Diagnostics));
         Assert.Equal(fresh.Result.AnyErrors, warm.Result.AnyErrors);
@@ -996,13 +1001,53 @@ public sealed class NativeProjectCacheTests : IDisposable
         var cold = Run();
         Assert.False(cold.Result.AnyErrors, string.Join("\n", cold.Diagnostics));
         Assert.Equal(2, Run().Result.Skipped.Count);
+        // An edit outside every body (a constant, or a trailing comment) changes the
+        // declaration surface, so only the independence proof can spare the peer,
+        // and it cannot in these contexts. Body-only edits: see the next test.
         Write("library", kind == "constant"
             ? source.Replace("Seed public const = 1", "Seed public const = 2", StringComparison.Ordinal)
-            : source.Replace("(value + 1)", "(value + 2)", StringComparison.Ordinal));
+            : source + "// revised\n");
         var changed = Run();
         Assert.False(changed.Result.AnyErrors, string.Join("\n", changed.Diagnostics));
         Assert.Equal(2, changed.Result.Compiled.Count);
         Assert.Empty(changed.Result.Skipped);
+    }
+
+    [Theory]
+    [InlineData("instance")]
+    [InlineData("field")]
+    [InlineData("extension")]
+    [InlineData("generic")]
+    [InlineData("global-alias")]
+    public void BodyOnlyEditsInUnprovenContextsSpareThePeer_AndMatchColdBuilds(string kind)
+    {
+        // #1836: the declaration-surface tier does not need the independence proof.
+        // A body edit to a row-declared member leaves the surface unchanged, so the
+        // peer is reused even where the proof rejects the library's shape. A partial
+        // owner keeps its bodies in the surface, so "partial" is not a row here.
+        var source = kind switch
+        {
+            "instance" => Library.Replace("module Arithmetic public", "class Arithmetic public", StringComparison.Ordinal),
+            "field" => Library.Replace("module Arithmetic public",
+                "module Arithmetic public\n    field int:Seed public static = 1", StringComparison.Ordinal),
+            "extension" => Library.Replace("int:value", "this int:value", StringComparison.Ordinal),
+            "generic" => Library.Replace("module Arithmetic public", "class Arithmetic<T> public", StringComparison.Ordinal),
+            _ => Library.Replace("module Library Contracts block",
+                "module Library Contracts block\n  global using Text = System.String", StringComparison.Ordinal),
+        };
+        Write("library", source);
+        Write("peer", Independent("Peer", 7));
+        Assert.False(Run().Result.AnyErrors);
+        Assert.Equal(2, Run().Result.Skipped.Count);
+        var peerOutput = File.ReadAllText(Path.Combine(_root, "peer.g.cs"));
+        Write("library", source.Replace("(value + 1)", "(value + 2)", StringComparison.Ordinal));
+        var changed = Run();
+        Assert.False(changed.Result.AnyErrors, string.Join("\n", changed.Diagnostics));
+        Assert.Equal("library.calr", Assert.Single(changed.Result.Compiled).File.Name);
+        Assert.Equal("peer.calr", Assert.Single(changed.Result.Skipped).Name);
+        var cold = Run(clear: true);
+        Assert.Equal(Snapshot(cold.Diagnostics), Snapshot(changed.Diagnostics));
+        Assert.Equal(peerOutput, File.ReadAllText(Path.Combine(_root, "peer.g.cs")));
     }
 
     [Theory]
@@ -1280,19 +1325,35 @@ public sealed class NativeProjectCacheTests : IDisposable
         // (Alpha.AlphaModule): an edit to one can change member lookup in the
         // other, so the other is recompiled. A nested namespace ending in the same
         // segment emits a different type (Outer.Alpha.AlphaModule) but the proof
-        // compares simple names, so it is not spared either.
+        // compares simple names, so it does not spare it either. The edit is to a
+        // private function's body (#1836): in the shared wrapper (same-namespace)
+        // alpha could call it, so the body stays in the declaration surface and
+        // alpha is recompiled. In nested-namespace the wrappers are different types,
+        // nothing else can call it, the body is cut and the surface tier spares alpha.
+        const string hidden = "\n  func Hidden private () → int\n    return {0}\n";
         Write("alpha", Namespaced("Alpha", "Alpha", "Greet", 1));
-        Write("gamma", Namespaced("Gamma", shape == "same-namespace" ? "Alpha" : "Outer.Alpha", "Other", 3));
+        Write("gamma", Namespaced("Gamma", shape == "same-namespace" ? "Alpha" : "Outer.Alpha", "Other", 3)
+            + string.Format(hidden, 5));
         Write("beta", Namespaced("Beta", "Beta", "Wave", 2));
         Assert.Equal(3, Run().Result.Compiled.Count);
         Assert.Equal(3, Run().Result.Skipped.Count);
 
-        Write("gamma", Namespaced("Gamma", shape == "same-namespace" ? "Alpha" : "Outer.Alpha", "Other", 4));
+        Write("gamma", Namespaced("Gamma", shape == "same-namespace" ? "Alpha" : "Outer.Alpha", "Other", 3)
+            + string.Format(hidden, 6));
         var changed = Run();
         Assert.False(changed.Result.AnyErrors, string.Join("\n", changed.Diagnostics));
-        Assert.Equal(new[] { "alpha.calr", "gamma.calr" },
-            changed.Result.Compiled.Select(item => item.File.Name).Order(StringComparer.Ordinal));
-        Assert.Equal("beta.calr", Assert.Single(changed.Result.Skipped).Name);
+        if (shape == "same-namespace")
+        {
+            Assert.Equal(new[] { "alpha.calr", "gamma.calr" },
+                changed.Result.Compiled.Select(item => item.File.Name).Order(StringComparer.Ordinal));
+            Assert.Equal("beta.calr", Assert.Single(changed.Result.Skipped).Name);
+        }
+        else
+        {
+            Assert.Equal("gamma.calr", Assert.Single(changed.Result.Compiled).File.Name);
+            Assert.Equal(new[] { "alpha.calr", "beta.calr" },
+                changed.Result.Skipped.Select(file => file.Name).Order(StringComparer.Ordinal));
+        }
         var cold = Run(clear: true);
         Assert.Equal(Snapshot(cold.Diagnostics), Snapshot(changed.Diagnostics));
     }

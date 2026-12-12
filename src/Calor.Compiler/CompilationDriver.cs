@@ -293,6 +293,10 @@ internal sealed class CrossModuleCacheReuse
     private readonly CrossModuleTypeRegistry? _types;
     private readonly Dictionary<string, string>? _previousOutputs;
     private readonly HashSet<string> _previousNativeGlobalModules;
+    // Declaration-surface tier (#1836): sources edited since the prior state, and
+    // whether every one of them kept its declaration surface.
+    private HashSet<string>? _edited;
+    private bool _surfacesUnchanged;
 
     private CrossModuleCacheReuse(
         string? mapHash,
@@ -376,9 +380,73 @@ internal sealed class CrossModuleCacheReuse
             if (evidence?.IsNativeGlobalModule == true)
                 nativeGlobal.Add(source.FullName);
         }
-        return new(mapHash, functionMapHash, CrossModuleReuseMode.RequiresIndependenceProof,
-            types, previousOutputs, nativeGlobal);
+        var decision = new CrossModuleCacheReuse(mapHash, functionMapHash,
+            CrossModuleReuseMode.RequiresIndependenceProof, types, previousOutputs, nativeGlobal);
+        // Edited = the content hash differs from the prior entry (or there is none).
+        // The tier needs a recorded, equal surface for each of them.
+        decision._edited = new HashSet<string>(BuildStateCache.GetPathComparer());
+        decision._surfacesUnchanged = types.AllSourcesNative;
+        foreach (var source in sources)
+        {
+            var prior = priorFiles.GetValueOrDefault(locate(source.FullName).Key);
+            if (prior is not null && types.MatchesSourceHash(source.FullName, prior.ContentHash))
+                continue;
+            decision._edited.Add(source.FullName);
+            if (prior?.DeclarationSurfaceHash is not { } recorded
+                || types.DeclarationSurface(source.FullName) != recorded)
+                decision._surfacesUnchanged = false;
+        }
+        if (decision._edited.Count == 0)
+            decision._surfacesUnchanged = false;
+        return decision;
     }
+
+    /// <summary>
+    /// True when a file the independence proof did not clear may still be reused by the
+    /// declaration-surface tier (#1836, step 2), subject to <see cref="ConfirmSurfaceTier"/>:
+    /// the file is unedited, and every edited file kept its declaration surface
+    /// (<see cref="CrossModuleTypeRegistry.DeclarationSurfaceHash"/>). Callers compile every
+    /// other file first and decide these afterwards.
+    /// </summary>
+    /// <remarks>
+    /// Soundness. The function map is unchanged (this mode), so no emitted call target
+    /// moved. Every module is native, so no preserved C# or preprocessor branch reads
+    /// across files. A reused file's compile reads, from its companions, only:
+    /// (1) their C# projections, bound by Roslyn together with its own. C# binds a body
+    /// against declaration symbols only, so a companion's body cannot change how this
+    /// file binds (see CallGraphAnalysis.CompilationErrorState). Constants, default
+    /// argument values, initializers and partial-type membership are declarations and
+    /// stay in the surface; a partial class or a function wrapper that another module
+    /// shares keeps every body in it too. (2) Declarations of companion types and callables through the
+    /// registry (base lists, signatures, declared rows, refinements, pre- and
+    /// postconditions; FindCallable binds declarations only), all in the surface.
+    /// (3) Effect rows of companion callables: a cut body has a declared row or is
+    /// private and unreachable from other files, so no row inferred from an edited body
+    /// reaches this file. Cross-module enforcement (Calor0410) and generated-output
+    /// validation rerun every build over fresh and cached summaries and outputs, so their
+    /// findings follow the edit. Usings and namespace scopes are in the surface.
+    /// One premise is not proven per build: whether the projection image has a C# error
+    /// voids some proofs in every file (HasCompilationErrors). The tier therefore applies
+    /// only when every edited file compiled without errors (<see cref="ConfirmSurfaceTier"/>);
+    /// a C# error that only generated-output validation finds fails the build, as with the
+    /// independence proof, and the failing build's own caller diagnostics may then differ
+    /// from a cold build's until the error is fixed.
+    /// </remarks>
+    internal bool IsSurfaceTierCandidate(string sourcePath) =>
+        Mode == CrossModuleReuseMode.RequiresIndependenceProof && _surfacesUnchanged
+        && _edited is not null && !_edited.Contains(sourcePath);
+
+    /// <summary>
+    /// Whether deferred candidates are reused. <paramref name="editedFilesCompiledCleanly"/>
+    /// is true when every edited file compiled in this build without an error.
+    /// </summary>
+    internal bool ConfirmSurfaceTier(bool editedFilesCompiledCleanly) =>
+        _surfacesUnchanged && editedFilesCompiledCleanly;
+
+    internal bool IsEdited(string sourcePath) => _edited?.Contains(sourcePath) == true;
+
+    /// <summary>The surface hash to record for a compiled source, or null.</summary>
+    internal string? SurfaceOf(string sourcePath) => _types?.DeclarationSurface(sourcePath);
 
     /// <summary>
     /// Whether a cached output that already passed every per-file check (source,
@@ -605,7 +673,22 @@ internal static class CompilationDriver
         if (nullableProfiles.Count > 1)
             throw new ArgumentException("Files in one compilation must use the same nullable context.");
 
+        // Files only the declaration-surface tier could reuse wait until every other
+        // file has compiled: the tier needs every edited file to compile cleanly (#1836).
+        var deferred = new List<FileInfo>();
+        var editedFilesFailed = false;
         foreach (var file in sources)
+            Process(file, surfaceTier: null);
+        if (deferred.Count > 0)
+        {
+            var reuseDeferred = crossModuleReuse.ConfirmSurfaceTier(!editedFilesFailed);
+            foreach (var file in deferred)
+                Process(file, surfaceTier: reuseDeferred);
+        }
+
+        // surfaceTier: null = first pass (defer surface-tier candidates); true = reuse a
+        // deferred candidate; false = compile it.
+        void Process(FileInfo file, bool? surfaceTier)
         {
             // --- Warm path: skip unchanged files, reusing the cached effect summary ---
             string? relativeKey = null;
@@ -632,9 +715,16 @@ internal static class CompilationDriver
                     {
                         var outputBytes = File.ReadAllBytes(outputPath);
                         var generated = DecodeSource(outputBytes);
-                        if (BuildStateCache.ComputeContentHash(outputBytes) == cachedEntry.OutputContentHash
-                            && crossModuleReuse.CanReuse(file.FullName, generated,
-                                compilationOptions[file.FullName].ContractMode))
+                        var sound = BuildStateCache.ComputeContentHash(outputBytes) == cachedEntry.OutputContentHash;
+                        // A candidate is decided after the edited files compile; if the tier
+                        // then fails, the independence proof still decides it (second pass).
+                        if (sound && surfaceTier == null && crossModuleReuse.IsSurfaceTierCandidate(file.FullName))
+                        {
+                            deferred.Add(file);
+                            return;
+                        }
+                        if (sound && (surfaceTier == true || crossModuleReuse.CanReuse(file.FullName, generated,
+                                compilationOptions[file.FullName].ContractMode)))
                         {
                             newState.Files[relativeKey] = cachedEntry;
                             if (priorState?.ValidatedOutputs?.TryGetValue(relativeKey, out var evidence) == true)
@@ -643,7 +733,7 @@ internal static class CompilationDriver
                             skippedGeneratedSources.Add(new GeneratedCSharpSource(
                                 generated, outputPath, file.FullName));
                             moduleSummaries.Add((cachedEntry.EffectSummary, file.FullName));
-                            continue;
+                            return;
                         }
                     }
                 }
@@ -697,10 +787,12 @@ internal static class CompilationDriver
                     validated: false);
                 onFailed?.Invoke(file);
                 anyErrors = true;
+                if (crossModuleReuse.IsEdited(file.FullName))
+                    editedFilesFailed = true;
                 // Its module (null when the file did not parse) scopes which
                 // other outputs may be validated — see GeneratedValidationScope.
                 failedModules.Add(result.Ast);
-                continue;
+                return;
             }
 
             EffectSummary? summary = null;
@@ -950,6 +1042,7 @@ internal static class CompilationDriver
                     entry.EffectSummary = item.EffectSummary;
                     entry.OutputContentHash = BuildStateCache.ComputeContentHash(
                         System.Text.Encoding.UTF8.GetBytes(item.Result.GeneratedCode));
+                    entry.DeclarationSurfaceHash = crossModuleReuse.SurfaceOf(item.File.FullName);
                     newState.Files[item.RelativeKey] = entry;
                 }
             }
@@ -1014,7 +1107,7 @@ internal static class CompilationDriver
         Ids.DeclarationIdentityStore.AttachAllIfRegistered(
             parsedSources.Select((parsed, index) => (parsed.Path, texts[index], parsed.Module)));
 
-        types = CrossModuleTypeRegistry.Build(parsedSources, sourceHashes);
+        types = CrossModuleTypeRegistry.Build(parsedSources, sourceHashes, texts);
         return BuildCrossModuleFunctionMap(modules);
     }
 

@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **A body-only edit no longer recompiles the files that use the edited module.**
+  `dotnet build`, `calor --cache` and `calor watch` share one skip decision. It now
+  has a second tier: if every edited file keeps its *declaration surface* (its text
+  with the bodies of row-declared or private callables removed) and compiles without
+  errors, every other file is reused. Before, a caller was recompiled after any edit
+  to any file, and a derived class after any edit to its base. Now, editing the body
+  of a function that declares its effect row recompiles only that file, callers and
+  derived classes included. These edits still recompile dependents: signatures,
+  declared effect rows, contracts, base lists, constants, usings, the body of an
+  `internal` function (its row is inferred from the body), any body in a partial class
+  or in a namespace wrapper that another module shares, and any file holding preserved C#.
+  Sparing a caller when only a callee's declared row changes is not built. (#1836)
+- **`calor check` reuses the previous run's compile results.** `calor check` and
+  `calor_check` compiled and verified every file on every run. A run now reuses the
+  per-file results of files that the build's skip decision allows (above), including
+  their proven contracts; files with any diagnostic are always recompiled. The state
+  lives under the system temp directory, not in the project, and a warm result equals a
+  run without it. `CALOR_CHECK_REUSE=0` turns reuse off. (#1836)
+
 ### Test and CI health
 
 - **Warm edit-to-diagnostic latency is measured nightly and budgeted.** The new `latency`
