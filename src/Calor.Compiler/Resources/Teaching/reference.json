@@ -969,8 +969,8 @@
         "modifier",
         "visibility modifiers"
       ],
-      "calorSyntax": "public (default), private, protected, internal, protected-internal, private-protected",
-      "description": "Public is the default. Visibility words follow the declaration name and generic parameters; compound forms are protected-internal and private-protected.",
+      "calorSyntax": "public (default), private, protected, internal, protected internal, private protected",
+      "description": "Public is the default. Visibility words follow the declaration name and generic parameters; compound forms are two words: protected internal and private protected.",
       "programs": [
         "complete_documentation"
       ],
