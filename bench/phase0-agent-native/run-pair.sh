@@ -329,14 +329,12 @@ if [[ "$AGENT" != "claude" && $NULL_AGENT -eq 0 && $CANARY_ONLY -eq 0 ]]; then
         fi
         [[ -n "$(jq -r '.client // empty' <<<"$AGENT_ISOLATION_JSON")" ]] \
             || { echo "--agent $AGENT: client $(jq -r .command <<<"$AGENT_JSON") is not installed" >&2; exit 3; }
-        # The client's own state and credentials live in a dedicated directory the
-        # operator logged in once (e.g. CODEX_HOME=<dir> codex login), never ~/.codex.
-        [[ -n "$AGENT_CONFIG_DIR" && -d "$AGENT_CONFIG_DIR" ]] \
-            || { echo "--agent $AGENT: an isolated run requires --agent-config-dir <dedicated $(jq -r .configEnv <<<"$AGENT_ISOLATION_JSON")>" >&2; exit 2; }
-    elif [[ -n "$AGENT_CONFIG_DIR" ]]; then
-        echo "--agent $AGENT: --agent-config-dir applies to isolated runs" >&2
-        exit 2
     fi
+    # The client's own state and credentials live in a dedicated directory the operator
+    # logged in once (e.g. CODEX_HOME=$HOME/.calor-eval/codex-home codex login); nothing
+    # is copied from ~/.codex and the operator's own login is never read.
+    [[ -n "$AGENT_CONFIG_DIR" && -d "$AGENT_CONFIG_DIR" ]] \
+        || { echo "--agent $AGENT: a live run requires --agent-config-dir <dedicated, logged-in client directory>" >&2; exit 2; }
 fi
 REDESIGNED_POLICY=0
 if [[ "$ARM_CONFIG_KEY" == "calor-permissive" || "$ARM_CONFIG_KEY" == "calor-strict" ]]; then
@@ -1728,9 +1726,11 @@ terminate_gateway_group() {
 # and agent.json the rest of the harness reads. Subscription admission fails closed.
 run_driver_agent() {
     local ws="$1" ws_out="$2" shim_dir="$3" rc=0 model_env model line
-    local home="$ws_out/.client-home" argv=() env_args=() driver_args=()
+    local argv=() env_args=() driver_args=()
     local admit_env=()
-    [[ $ISOLATION -eq 0 ]] || admit_env=("$(jq -r .configEnv <<<"$AGENT_ISOLATION_JSON")=$AGENT_CONFIG_DIR")
+    while IFS= read -r -d '' line; do admit_env+=("$line"); done < <(
+        python3 "$AGENT_DRIVERS" environment "$AGENT" "$AGENT_CONFIG_DIR" --workspace "$ws" \
+            | jq -j 'to_entries[] | "\(.key)=\(.value)" + "\u0000"')
     env ${admit_env[@]+"${admit_env[@]}"} python3 "$AGENT_DRIVERS" admit "$AGENT" > "$ws_out/client-admission.json" \
         || { echo "INVALID: $AGENT subscription admission refused; no agent was started" >&2; exit 3; }
     model_env="$(jq -r .modelEnv <<<"$AGENT_JSON")"
@@ -1745,9 +1745,7 @@ run_driver_agent() {
     [[ ${#argv[@]} -gt 0 ]] || { echo "INVALID: $AGENT driver built no invocation" >&2; exit 3; }
     printf '%s\n' "${argv[@]:0:${#argv[@]}-1}" > "$ws_out/client-argv.txt"
     if [[ $ISOLATION -eq 0 ]]; then
-        while IFS= read -r -d '' line; do env_args+=("$line"); done < <(
-            python3 "$AGENT_DRIVERS" environment "$AGENT" "$home" --workspace "$ws" \
-                | jq -j 'to_entries[] | "\(.key)=\(.value)" + "\u0000"')
+        env_args=(${admit_env[@]+"${admit_env[@]}"})
     else
         # Inside Seatbelt: the prepared agent environment (disposable HOME, shim PATH,
         # the dedicated client config) and the resolved client.
@@ -1766,7 +1764,6 @@ run_driver_agent() {
             ${timeout_args[@]+"${timeout_args[@]}"} "${argv[@]}" ) \
             > "$ws_out/agent-raw.jsonl" 2> "$ws_out/agent.err" < /dev/null || rc=$?
     fi
-    rm -rf "$home"
     AGENT_RC=$rc
     [[ $rc -eq 0 ]] || echo "agent exit: $rc" >> "$ws_out/agent.err"
     local journal="$ws_out/calor-journal.jsonl"

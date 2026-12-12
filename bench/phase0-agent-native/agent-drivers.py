@@ -31,7 +31,7 @@ Subcommands (JSON on stdout; a refusal is one line on stderr, exit 3):
 
     describe <agent>
     argv <agent> --prompt-file F [--model M] [--mcp-config F] [--usage-file F] [--budget N]
-    environment <agent> <client-home> [--workspace DIR]   disposable client home (JSON env)
+    environment <agent> <config-dir> [--workspace DIR]    the dedicated client directory (JSON env)
     admit <agent> [--env-json F]                           subscription admission
     normalize <agent> <raw.jsonl> <out-dir>                transcript.jsonl + agent.json
     sanitize <file> [--path P ...]                         strip session ids and local paths
@@ -83,8 +83,8 @@ DRIVERS = {
         "initFiles": ["AGENTS.md", ".codex/config.toml"],
         "mcp": "-c mcp_servers.calor.command=... -c mcp_servers.calor.args=[...], read from "
                "the .codex/config.toml init wrote; needs no project trust",
-        "userConfig": "disposable CODEX_HOME holding only auth.json, plus --ignore-user-config "
-                      "and --ephemeral",
+        "userConfig": "a dedicated CODEX_HOME (--agent-config-dir) the operator logged in once, "
+                      "plus --ignore-user-config and --ephemeral; ~/.codex is never read",
         "writeBlocks": "post-run",
         "transcript": "codex-exec-json",
         "reportsCost": False,
@@ -93,7 +93,7 @@ DRIVERS = {
                            "unexpected status 5", "api error"],
         "billing": {"apiKeyEnv": ["OPENAI_API_KEY", "CODEX_API_KEY", "AZURE_OPENAI_API_KEY"],
                     "status": ["login", "status"], "statusMustContain": "ChatGPT",
-                    "route": "ChatGPT subscription login copied into the disposable CODEX_HOME"},
+                    "route": "ChatGPT subscription login in the dedicated CODEX_HOME"},
         "isolation": {"admitted": True,
                       "install": ["the resolved codex executable's install root (the cask's version "
                                   "directory: bin/ and codex-resources/), readable"],
@@ -121,8 +121,8 @@ DRIVERS = {
         "initFiles": ["GEMINI.md", ".gemini/settings.json"],
         "mcp": "the .gemini/settings.json init wrote; the disposable home trusts the workspace "
                "folder, without which Gemini disables a project stdio server",
-        "userConfig": "disposable HOME whose ~/.gemini holds only the OAuth credentials, the auth "
-                      "type and the folder trust",
+        "userConfig": "a dedicated HOME (--agent-config-dir) whose .gemini holds the operator's "
+                      "oauth-personal login and the folder trust",
         "writeBlocks": "post-run",
         "transcript": "gemini-stream-json",
         "reportsCost": False,
@@ -130,9 +130,9 @@ DRIVERS = {
         "invalidMarkers": ["quota", "rate limit", "resource_exhausted", "429", "api error"],
         "billing": {"apiKeyEnv": ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI",
                                   "GOOGLE_APPLICATION_CREDENTIALS"],
-                    "route": "oauth-personal login copied into the disposable home"},
+                    "route": "oauth-personal login in the dedicated HOME"},
         "isolation": {"admitted": False, "install": ["the resolved gemini executable and its node package"],
-                      "credentials": ["~/.gemini/oauth_creds.json (copied)"]},
+                      "credentials": ["the dedicated HOME's .gemini"]},
         "verifiedAgainst": {
             "version": "0.73.0 (folder-trust behaviour only; the CLI is not installed on the "
                        "machine that wrote this driver)",
@@ -149,8 +149,7 @@ DRIVERS = {
         "mcp": "--additional-mcp-config @<file> built from the .vscode/mcp.json init wrote (the "
                "CLI reads .mcp.json or .github/mcp.json, not .vscode/mcp.json), with "
                "--allow-all-mcp-server-instructions and --disable-builtin-mcps",
-        "userConfig": "disposable COPILOT_HOME; the GitHub token reaches the CLI through "
-                      "COPILOT_GITHUB_TOKEN from an operator token file",
+        "userConfig": "a dedicated COPILOT_HOME (--agent-config-dir) the operator logged in once",
         "writeBlocks": "post-run",
         "transcript": "copilot-json",
         "reportsCost": False,
@@ -160,7 +159,7 @@ DRIVERS = {
                     "route": "the Copilot subscription of the token's account; additional paid "
                              "usage must be off (maintainer-attested), --max-ai-credits caps a run"},
         "isolation": {"admitted": False, "install": ["the resolved copilot executable and its package cache"],
-                      "credentials": ["the token file, read by the launcher only"]},
+                      "credentials": ["the dedicated COPILOT_HOME"]},
         "verifiedAgainst": {
             "version": "1.0.124",
             "unverified": ["the --output-format json event stream (hand-built sample following "
@@ -247,41 +246,36 @@ def isolation(name):
                        for check in spec.get("canary", [])]}
 
 
-def client_environment(name, home, workspace=None, source_home=None):
-    """Environment additions for a disposable client home (created here)."""
-    d = driver(name)
-    home = Path(home)
-    home.mkdir(parents=True, exist_ok=True)
-    source = Path(source_home or os.path.expanduser("~"))
+def client_environment(name, config_dir, workspace=None):
+    """Environment additions pointing the client at its dedicated, operator-logged-in
+    directory. Nothing is copied: credentials never move out of the operator's login
+    (a copied refresh token could rotate and break it), and ~/.codex, ~/.gemini and
+    ~/.copilot are never read. The operator logs in once, for example
+    `CODEX_HOME=$HOME/.calor-eval/codex-home codex login`."""
+    driver(name)
     if name == "claude":
         return {}
+    if not config_dir:
+        raise Refusal("%s needs --agent-config-dir: a dedicated directory the operator logged in "
+                      "once (see README, Agent drivers)" % driver(name)["label"])
+    config = Path(config_dir).resolve()
+    if not config.is_dir() or config == Path.home().resolve():
+        raise Refusal("--agent-config-dir must be an existing dedicated directory, not $HOME")
     if name == "codex":
-        codex_home = home / "codex"
-        codex_home.mkdir(exist_ok=True)
-        auth = Path(os.environ.get("CODEX_HOME", source / ".codex")) / "auth.json"
-        if auth.is_file():
-            shutil.copyfile(auth, codex_home / "auth.json")
-            os.chmod(codex_home / "auth.json", 0o600)
-        return {"CODEX_HOME": str(codex_home)}
+        return {"CODEX_HOME": str(config)}
     if name == "gemini":
-        gemini = home / ".gemini"
+        # A dedicated HOME whose .gemini holds the operator's oauth-personal login;
+        # the workspace folder is trusted there, without which Gemini disables a
+        # project stdio MCP server.
+        gemini = config / ".gemini"
         gemini.mkdir(exist_ok=True)
-        creds = source / ".gemini" / "oauth_creds.json"
-        if creds.is_file():
-            shutil.copyfile(creds, gemini / "oauth_creds.json")
-            os.chmod(gemini / "oauth_creds.json", 0o600)
-        (gemini / "settings.json").write_text(json.dumps({
-            "security": {"auth": {"selectedType": "oauth-personal"},
-                         "folderTrust": {"enabled": True}},
-            "general": {"disableAutoUpdate": True}, "privacy": {"usageStatisticsEnabled": False}},
-            indent=2) + "\n", encoding="utf-8")
-        trusted = {str(Path(workspace).resolve()): "TRUST_FOLDER"} if workspace else {}
-        (gemini / "trustedFolders.json").write_text(json.dumps(trusted, indent=2) + "\n",
-                                                    encoding="utf-8")
-        return {"HOME": str(home), "GEMINI_CLI_NO_RELAUNCH": "true"}
-    copilot_home = home / "copilot"
-    copilot_home.mkdir(exist_ok=True)
-    return {"COPILOT_HOME": str(copilot_home), "COPILOT_AUTO_UPDATE": "false",
+        trusted_file = gemini / "trustedFolders.json"
+        trusted = json.loads(trusted_file.read_text()) if trusted_file.is_file() else {}
+        if workspace:
+            trusted[str(Path(workspace).resolve())] = "TRUST_FOLDER"
+        trusted_file.write_text(json.dumps(trusted, indent=2) + "\n", encoding="utf-8")
+        return {"HOME": str(config), "GEMINI_CLI_NO_RELAUNCH": "true"}
+    return {"COPILOT_HOME": str(config), "COPILOT_AUTO_UPDATE": "false",
             "COPILOT_DISABLE_LOGIN_SHELL_ENV": "1"}
 
 
@@ -579,7 +573,7 @@ def main(argv=None):
     p.add_argument("--model"); p.add_argument("--mcp-config"); p.add_argument("--usage-file")
     p.add_argument("--budget"); p.add_argument("--isolated", action="store_true")
     p = sub.add_parser("isolation"); p.add_argument("agent")
-    p = sub.add_parser("environment"); p.add_argument("agent"); p.add_argument("home")
+    p = sub.add_parser("environment"); p.add_argument("agent"); p.add_argument("config_dir")
     p.add_argument("--workspace")
     p = sub.add_parser("admit"); p.add_argument("agent"); p.add_argument("--env-json")
     p = sub.add_parser("normalize"); p.add_argument("agent"); p.add_argument("raw"); p.add_argument("out")
@@ -599,7 +593,7 @@ def main(argv=None):
         elif args.cmd == "isolation":
             result = isolation(args.agent)
         elif args.cmd == "environment":
-            result = client_environment(args.agent, args.home, args.workspace)
+            result = client_environment(args.agent, args.config_dir, args.workspace)
         elif args.cmd == "admit":
             env = json.loads(Path(args.env_json).read_text()) if args.env_json else None
             result = admit(args.agent, env)
