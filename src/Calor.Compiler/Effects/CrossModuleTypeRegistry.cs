@@ -26,6 +26,10 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
     private IReadOnlyDictionary<string, CrossModuleFunctionTarget>? _crossModuleFunctions;
     private bool _crossModuleFunctionsBuilt;
     private readonly Dictionary<ModuleNode, (Binder Binder, DiagnosticBag Diagnostics)> _declarationBinders = [];
+    // #1511: the source files that declare a part of each partial class, before merging,
+    // and every preserved C# payload, which may declare a part the AST cannot show.
+    private readonly Dictionary<string, HashSet<string>> _partialDeclarers = new(StringComparer.Ordinal);
+    private readonly List<(string File, string Code)> _interopPayloads = [];
 
     internal string Fingerprint { get; }
     internal bool HasTypes => _types.Count != 0;
@@ -39,6 +43,9 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
         _sourcePaths = sourcePaths ?? new Dictionary<ModuleNode, string>();
         _globalUsings = modules.SelectMany(module => module.Usings)
             .Where(directive => directive.IsGlobal).ToList();
+        foreach (var module in modules)
+            CollectPartialDeclarers(module, module, _sourcePaths.TryGetValue(module, out var path)
+                ? path : $"<module {System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(module)}>");
         foreach (var module in new PartialClassMerger().Merge(modules))
             Collect(module, module);
 
@@ -402,6 +409,46 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
                 or TypePreprocessorBlockNode or MemberPreprocessorBlockNode)
                 Collect(child, module);
         }
+    }
+
+    private void CollectPartialDeclarers(AstNode node, ModuleNode module, string file)
+    {
+        if (node is ClassDefinitionNode { IsPartial: true } part)
+        {
+            var identity = Identity(part, module);
+            if (!_partialDeclarers.TryGetValue(identity, out var files))
+                _partialDeclarers[identity] = files = new HashSet<string>(BuildStateCache.GetPathComparer());
+            files.Add(file);
+        }
+        if (node is CSharpInteropBlockNode interop)
+            _interopPayloads.Add((file, interop.CSharpCode));
+        foreach (var child in RecursiveAstWalker.GetAllChildren(node))
+        {
+            if (child is ModuleNode or ClassDefinitionNode or InterfaceDefinitionNode
+                or TypePreprocessorBlockNode or MemberPreprocessorBlockNode or CSharpInteropBlockNode)
+                CollectPartialDeclarers(child, module, file);
+        }
+    }
+
+    /// <summary>
+    /// #1511: a partial class is closed when its only declaring file in this pass is
+    /// <paramref name="sourcePath"/> and no other file's preserved C# may declare a part of
+    /// it. A part in hand-written C# outside the pass is not visible here, which matches
+    /// what a single-module compile already assumes.
+    /// </summary>
+    public bool PartialTypeIsClosed(ClassDefinitionNode type, ModuleNode module, string? sourcePath)
+    {
+        if (!Contains(sourcePath)
+            || !_partialDeclarers.TryGetValue(Identity(type, module), out var files)
+            || !files.SetEquals([Path.GetFullPath(sourcePath!)]))
+            return false;
+        var comparer = BuildStateCache.GetPathComparer();
+        var file = Path.GetFullPath(sourcePath!);
+        var declaresPart = new System.Text.RegularExpressions.Regex(
+            @"\bpartial\b[^;{}]*\b(class|struct|record|interface)\s+@?"
+            + System.Text.RegularExpressions.Regex.Escape(type.Name) + @"\b");
+        return !_interopPayloads.Any(payload =>
+            !comparer.Equals(payload.File, file) && declaresPart.IsMatch(payload.Code));
     }
 
     internal static IReadOnlyList<TypeParameterNode> Parameters(TypeDefinitionNode type) => type switch
