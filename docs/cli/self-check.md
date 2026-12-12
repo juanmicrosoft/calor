@@ -58,7 +58,7 @@ This execution gate is separate from `self-check docs`, which does not run examp
 
 Exit codes: `0` no drift, `1` drift findings, `2` no repository root found or
 requested regeneration could not complete.
-Findings use the `Calor1320`–`Calor1334` band (see
+Findings use the `Calor1320`–`Calor1335` band (see
 [Structured Output](/calor/cli/structured-output/)).
 
 ## Covered files
@@ -104,6 +104,7 @@ Findings use the `Calor1320`–`Calor1334` band (see
 | Every complete website example compiles with the CLI defaults, or reports exactly the codes its `expect=` annotation declares | `Calor1332` |
 | Every website `output` fence matches the diagnostics its example actually produces; output-shaped fences are labelled `output` or `illustrative` | `Calor1333` |
 | Website fence annotations are well-formed, and a negative example's codes and claimed line/column appear in its adjacent prose | `Calor1334` |
+| Effect claims hold: every teaching-text sentence about a .NET member being pure, `unknown` or needing effect codes compiles as claimed (see below) | `Calor1335` |
 
 ## Parse-checked examples
 
@@ -259,9 +260,31 @@ Prefer the foreign-fence escape for whole blocks and the marker for single
 lines; both should be rare. If the checker flags something real, fix the
 doc (or the registry it is checked against) instead of suppressing.
 
+## Effect claims
+
+`src/Calor.Compiler/Resources/Teaching/effect-claims.json` backs each statement the
+teaching text makes about the effect of a .NET member. No generated output renders it.
+A claim names the sentence it backs (a field of `reference.json`, or a sentence quoted from
+`website/content/syntax-reference/effects.mdx`), the member, the compile setting (`strict`
+for `StrictEffects`), the expected outcome and a probe: a complete module whose one function
+declares the empty row `!` and uses the member. The outcomes are:
+
+- `pure`: the probe compiles with no error and no `Calor0411`, `Calor0419` or `Calor0425`;
+- `unknown`: the probe reports `Calor0410` for `unknown`, and has no error once its row is `! unknown`;
+- `needs <codes>`: the probe reports `Calor0410` naming exactly those codes, and has no error
+  once its row declares them.
+
+Every prose sentence of `reference.json` that contains `pure`, `unknown` or `effect contract`
+(any case), and every `[needs ...]` annotation in the primer, needs a claim. A sentence about
+syntax, or one whose probe needs an assembly outside the default reference set, is listed
+verbatim under `exemptions` with a reason. Every string field of `reference.json` must be
+classified as prose, program or data, so a new prose field is checked too. A claim or
+exemption for a sentence that is no longer there is a finding, which forces a re-read after
+an edit. All findings are `Calor1335`.
+
 ## What it cannot catch
 
-Semantic and prose drift: wrong descriptions of behavior, stale line
+Semantic and prose drift: wrong descriptions of behavior (other than the effect claims above), stale line
 counts or file paths, outdated flag defaults, incorrect *output* examples
 (except website `output` fences),
 rotted `calor` fragments (blocks not starting with `module` after leading comments), undocumented

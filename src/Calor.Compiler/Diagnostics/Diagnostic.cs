@@ -1389,6 +1389,14 @@ public static class DiagnosticCode
     /// </summary>
     public const string DocDriftWebsiteAnnotation = "Calor1334";
 
+    /// <summary>
+    /// Error (docs drift, effect claims, #1798): a statement in the teaching text or the effects
+    /// reference about whether a .NET member is pure, unknown or needs an effect code does not
+    /// match the compiler, or such a statement or <c>[needs ...]</c> annotation has no claim in
+    /// <c>src/Calor.Compiler/Resources/Teaching/effect-claims.json</c> and no exemption.
+    /// </summary>
+    public const string DocDriftEffectClaim = "Calor1335";
+
     // `calor format` / `calor convert` command diagnostics (Calor1340-1349) —
     // envelope adoption for the two remaining data-carrying E-class commands
     // (loop plan D1.3). These flow through `--format json` so agents never
