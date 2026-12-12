@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A converted part of a partial class declares unknown static initialization when other
+  files also declare the class (#1647).** In a multi-file build, effect enforcement cannot
+  see every part of such a class, so its static initialization is unknown. The converter
+  checked the file alone and wrote no row, so the build reported `Calor0422` (Serilog
+  `Capturing/DepthLimiter.calr`). When the C# project shows another part in another file and
+  the class has a static constructor or static initializer, the converted part now declares
+  `! unknown` as its static-initialization row (the type's header row).
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of
