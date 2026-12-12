@@ -629,7 +629,7 @@
       "examples": [
         {
           "csharp": "// [ContractInvariantMethod] void Invariants() { Contract.Invariant(_count >= 0); }",
-          "calor": "module Invariants\n  invariant (1 > 0)\n  func Read () → int\n    !\n    return 1"
+          "calor": "module Invariants\n  func Read () → int\n    !\n    => result > 0\n    return 1"
         }
       ]
     },

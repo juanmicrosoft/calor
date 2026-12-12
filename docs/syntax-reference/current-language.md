@@ -1463,13 +1463,13 @@ module Indexers
 
 ## Example complete_invariant
 
-invariant
+Postcondition in place of a module invariant
 
 ```calor
 module Invariants
-  invariant (1 > 0)
   func Read () → int
     !
+    => result > 0
     return 1
 ```
 

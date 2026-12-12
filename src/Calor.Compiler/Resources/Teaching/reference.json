@@ -2623,11 +2623,11 @@
     },
     {
       "id": "complete_invariant",
-      "title": "invariant",
+      "title": "Postcondition in place of a module invariant",
       "expectations": [
         { "call": "GlobalModule.Read()", "returns": 1 }
       ],
-      "calor": "module Invariants\n  invariant (1 > 0)\n  func Read () → int\n    !\n    return 1"
+      "calor": "module Invariants\n  func Read () → int\n    !\n    => result > 0\n    return 1"
     },
     {
       "id": "complete_interface",
