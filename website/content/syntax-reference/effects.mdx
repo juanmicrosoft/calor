@@ -616,6 +616,13 @@ cannot look up is never quietly treated as harmless.
 Collection mutators such as `Add`, `Remove`, `Clear`, `Insert`, `Sort`, and
 `CopyTo` are not on the known-pure list.
 
+A call to a function in another file is charged that function's `!` row. When
+the name has several overloads, the call is charged the row of the one overload
+whose parameter types are exactly the argument types. If no single overload
+matches exactly, for example because an argument needs a conversion, the call is
+charged every overload's row, and an overload without a row makes the charge
+`unknown`. Before 0.33 such a call could be charged nothing (#2060).
+
 Reading a property runs its getter, so every read is charged the getter's
 effects. That includes each step of a chain rooted at a type: in
 `DateTime.Now.Year`, the `Now` read is charged `time` and the `Year` read is

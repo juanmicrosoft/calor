@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 7,
+  "note": "#2060: cross-module overloads charge the exactly selected overload or every overload's row"
+}
