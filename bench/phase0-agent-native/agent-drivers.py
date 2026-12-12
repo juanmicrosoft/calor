@@ -70,7 +70,7 @@ DRIVERS = {
         "invalidMarkers": CLAUDE_MARKERS,
         "billing": {"apiKeyEnv": ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
                     "route": "--oauth-token-file, then arm-isolation.py admit and billing-check"},
-        "isolation": {"install": ["the resolved claude executable"],
+        "isolation": {"admitted": True, "install": ["the resolved claude executable"],
                       "credentials": ["the OAuth token file, passed on an inherited descriptor"]},
         "verifiedAgainst": {"version": "2.1.326", "unverified": []},
     },
@@ -94,8 +94,16 @@ DRIVERS = {
         "billing": {"apiKeyEnv": ["OPENAI_API_KEY", "CODEX_API_KEY", "AZURE_OPENAI_API_KEY"],
                     "status": ["login", "status"], "statusMustContain": "ChatGPT",
                     "route": "ChatGPT subscription login copied into the disposable CODEX_HOME"},
-        "isolation": {"install": ["the resolved codex executable and its package directory"],
-                      "credentials": ["$CODEX_HOME/auth.json (copied from the operator's)"]},
+        "isolation": {"admitted": True,
+                      "install": ["the resolved codex executable's install root (the cask's version "
+                                  "directory: bin/ and codex-resources/), readable"],
+                      "credentials": ["a dedicated CODEX_HOME (--agent-config-dir), readable and "
+                                      "writable: it holds auth.json and the CLI's state; never ~/.codex"],
+                      "configEnv": "CODEX_HOME",
+                      "canary": [["--version", "codex-cli"], ["login", "status", "ChatGPT"]],
+                      "notes": "Codex's own sandbox cannot nest inside Seatbelt, so an isolated run "
+                               "passes --dangerously-bypass-approvals-and-sandbox; the arm boundary "
+                               "is the harness's Seatbelt profile."},
         "verifiedAgainst": {
             "version": "0.172.0",
             "unverified": ["the exec --json event stream in a harness run (the sample is "
@@ -123,7 +131,7 @@ DRIVERS = {
         "billing": {"apiKeyEnv": ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI",
                                   "GOOGLE_APPLICATION_CREDENTIALS"],
                     "route": "oauth-personal login copied into the disposable home"},
-        "isolation": {"install": ["the resolved gemini executable and its node package"],
+        "isolation": {"admitted": False, "install": ["the resolved gemini executable and its node package"],
                       "credentials": ["~/.gemini/oauth_creds.json (copied)"]},
         "verifiedAgainst": {
             "version": "0.73.0 (folder-trust behaviour only; the CLI is not installed on the "
@@ -151,7 +159,7 @@ DRIVERS = {
         "billing": {"apiKeyEnv": ["COPILOT_PROVIDER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"],
                     "route": "the Copilot subscription of the token's account; additional paid "
                              "usage must be off (maintainer-attested), --max-ai-credits caps a run"},
-        "isolation": {"install": ["the resolved copilot executable and its package cache"],
+        "isolation": {"admitted": False, "install": ["the resolved copilot executable and its package cache"],
                       "credentials": ["the token file, read by the launcher only"]},
         "verifiedAgainst": {
             "version": "1.0.124",
@@ -175,7 +183,7 @@ def driver(name):
 # ---------------------------------------------------------------------------
 # Invocation
 # ---------------------------------------------------------------------------
-def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budget=None):
+def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budget=None, isolated=False):
     """The full argument list, executable first. The prompt is the last argument."""
     d = driver(name)
     model = model if model and model != "default" else None
@@ -192,7 +200,9 @@ def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budge
         return argv + [prompt]
     if name == "codex":
         argv = ["codex", "exec", "--json", "--ephemeral", "--ignore-user-config",
-                "--skip-git-repo-check", "--sandbox", "workspace-write", "--color", "never"]
+                "--skip-git-repo-check", "--color", "never", "-c", 'cli_auth_credentials_store="file"']
+        # Codex's own Seatbelt sandbox cannot nest inside the harness's.
+        argv += ["--dangerously-bypass-approvals-and-sandbox"] if isolated else ["--sandbox", "workspace-write"]
         if model:
             argv += ["-m", model]
         for key, server in sorted(servers.items()):
@@ -215,6 +225,26 @@ def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budge
     if mcp_config:
         argv += ["--additional-mcp-config", "@" + str(mcp_config), "--allow-all-mcp-server-instructions"]
     return argv + ["-p", prompt]
+
+
+def install_root(name):
+    """The directory arm isolation admits for the client's install (#1651)."""
+    found = shutil.which(driver(name)["command"])
+    if not found:
+        return None
+    executable = Path(found).resolve()
+    return executable.parent.parent if executable.parent.name == "bin" else executable.parent
+
+
+def isolation(name):
+    d = driver(name)
+    spec = d["isolation"]
+    executable = shutil.which(d["command"])
+    return {"admitted": spec["admitted"], "client": str(Path(executable).resolve()) if executable else None,
+            "installRoot": str(install_root(name)) if executable else None,
+            "configEnv": spec.get("configEnv"),
+            "canary": [[str(Path(executable).resolve()) if executable else d["command"], *check[:-1], check[-1]]
+                       for check in spec.get("canary", [])]}
 
 
 def client_environment(name, home, workspace=None, source_home=None):
@@ -547,7 +577,8 @@ def main(argv=None):
     p = sub.add_parser("describe"); p.add_argument("agent")
     p = sub.add_parser("argv"); p.add_argument("agent"); p.add_argument("--prompt-file", required=True)
     p.add_argument("--model"); p.add_argument("--mcp-config"); p.add_argument("--usage-file")
-    p.add_argument("--budget")
+    p.add_argument("--budget"); p.add_argument("--isolated", action="store_true")
+    p = sub.add_parser("isolation"); p.add_argument("agent")
     p = sub.add_parser("environment"); p.add_argument("agent"); p.add_argument("home")
     p.add_argument("--workspace")
     p = sub.add_parser("admit"); p.add_argument("agent"); p.add_argument("--env-json")
@@ -564,7 +595,9 @@ def main(argv=None):
             result = driver(args.agent)
         elif args.cmd == "argv":
             result = build_argv(args.agent, Path(args.prompt_file).read_text(encoding="utf-8").rstrip("\n"),
-                                args.model, args.mcp_config, args.usage_file, args.budget)
+                                args.model, args.mcp_config, args.usage_file, args.budget, args.isolated)
+        elif args.cmd == "isolation":
+            result = isolation(args.agent)
         elif args.cmd == "environment":
             result = client_environment(args.agent, args.home, args.workspace)
         elif args.cmd == "admit":

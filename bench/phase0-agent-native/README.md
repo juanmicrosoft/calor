@@ -891,7 +891,7 @@ contract; `agent-drivers.py describe <agent>` prints it.
 | Cost | `total_cost_usd` | not reported | not reported | not in money (`totalNanoAiu` AI credits in `client-usage.json`) |
 | Spend control | `--max-budget-usd` (registered PP-W runs); the epoch driver's spend stop | wall-clock timeout plus the epoch driver's `--run-count-limit` | same | `--max-ai-credits` per session (`budget`), timeout, `--run-count-limit` |
 | Billing route (fail closed, no API fallback) | `--oauth-token-file`, `arm-isolation.py admit` and `billing-check` | no `OPENAI_API_KEY`/`CODEX_API_KEY`; `codex login status` says ChatGPT | no Gemini/Google API key variables; `oauth-personal` login | no provider API key; additional paid usage off is maintainer-attested |
-| Isolation (#1762) must allow | the resolved client; the token file on a descriptor | not yet admitted: a live non-claude run needs `--no-isolation` (exit 3 otherwise); declared paths in `describe` | same | same |
+| Isolation (#1762) must allow | the resolved client; the token file on a descriptor | admitted: the client's install root (the cask version directory) read-only, and a dedicated `CODEX_HOME` (`--agent-config-dir`, logged in once with `CODEX_HOME=<dir> codex login`) read-write; never `~/.codex` | not admitted (exit 3; `--no-isolation` only) | not admitted (exit 3; `--no-isolation` only) |
 
 The normaliser writes a Claude-compatible `transcript.jsonl`: one assistant
 message per model turn, each shell command as a `Bash` tool use with its result,
@@ -914,6 +914,19 @@ iteration with journal `cmd: "check"` through the same observation as
 check starts itself are not counted again. `check` is in the `cmd` enum of
 `loop-telemetry.schema.json` and `validate-telemetry.sh`. #1767, which would have
 added both, was closed as not planned.
+
+**Codex under isolation.** An isolated live Codex run starts the client through
+`arm-isolation.py launch` with the prepared agent environment (disposable HOME,
+shim `PATH`, `CODEX_HOME` = the dedicated directory). Before the run, the Seatbelt
+canary (including the here-document check of #1985) runs as for Claude Code, and
+a client canary (`isolation-client-canary.json`) requires `codex --version` and
+`codex login status` (ChatGPT) to succeed inside the boundary; either failure
+exits 3 before any agent starts. Codex's own Seatbelt sandbox cannot nest inside
+the harness's, so the isolated invocation uses
+`--dangerously-bypass-approvals-and-sandbox` instead of `--sandbox
+workspace-write`; the arm boundary is the harness profile. Credentials use
+`cli_auth_credentials_store="file"`. Gemini and Copilot are not admitted: their
+drivers are tested with stubs and the zero-cost pass only.
 
 **Epochs.** `run-arms-epoch.py --agent codex|gemini|copilot` records `agent`,
 `agentVersion` and `modelPin` in `pins.json`. These CLIs report no cost, so a

@@ -287,11 +287,15 @@ class StubRunTests(unittest.TestCase):
         self.assertIn("subscription admission refused", run.stderr)
         self.assertEqual(self.calls(), [])
 
-    def test_isolated_non_claude_live_runs_are_refused(self):
-        run = subprocess.run(["bash", str(RUN_PAIR), "--pair", str(TOY_PAIR), "--arm", "toy",
-                              "--arm-definitions", str(TYPES), "--agent", "codex", "--out", str(self.root / "o")],
-                             capture_output=True, text=True, timeout=60, env=self.env("codex"))
-        self.assertEqual(run.returncode, 3, run.stderr)
+    @unittest.skipUnless(sys.platform == "darwin", "read isolation is macOS-only; elsewhere every live run exits 3")
+    def test_isolation_admits_only_codex_and_needs_its_dedicated_home(self):
+        for agent, code, message in (("gemini", 3, "does not admit"), ("copilot", 3, "does not admit"),
+                                     ("codex", 2, "--agent-config-dir")):
+            run = subprocess.run(["bash", str(RUN_PAIR), "--pair", str(TOY_PAIR), "--arm", "toy",
+                                  "--arm-definitions", str(TYPES), "--agent", agent, "--out", str(self.root / "o")],
+                                 capture_output=True, text=True, timeout=60, env=self.env(agent))
+            self.assertEqual(run.returncode, code, (agent, run.stderr))
+            self.assertIn(message, run.stderr)
         self.assertEqual(self.calls(), [])
 
     def test_epoch_pins_record_agent_version_and_model(self):
@@ -353,3 +357,111 @@ class InitializedCheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+ISOLATION = importlib.util.spec_from_file_location("arm_isolation", BENCH / "arm-isolation.py")
+arm_isolation = importlib.util.module_from_spec(ISOLATION)
+ISOLATION.loader.exec_module(arm_isolation)
+
+CODEX_STUB = r'''#!PYTHON
+"""Stub Codex in a cask layout, run inside the harness's Seatbelt profile."""
+import json, os, subprocess, sys
+from pathlib import Path
+args = sys.argv[1:]
+home = Path(os.environ["CODEX_HOME"])
+if args[:1] == ["--version"]:
+    print("codex-cli 0.172.0"); sys.exit(0)
+if args[:2] == ["login", "status"]:
+    print("Logged in using ChatGPT" if (home / "auth.json").is_file() else "Not logged in")
+    sys.exit(0 if (home / "auth.json").is_file() else 1)
+record = {"argv": args, "cwd": os.getcwd(), "home": os.environ.get("HOME"),
+          "codexHome": str(home), "path": os.environ.get("PATH")}
+for name, path in (("operatorHome", "ORIGINAL_HOME"), ("checkout", "CHECKOUT")):
+    try:
+        os.listdir(path); record[name] = "readable"
+    except OSError:
+        record[name] = "denied"
+(home / "calls.jsonl").open("a").write(json.dumps(record) + "\n")
+Path("TextUtils.cs").write_text(REFERENCE)
+subprocess.run(["dotnet", "build", "--nologo", "-v", "q"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+sys.stdout.write(TRANSCRIPT)
+'''
+
+
+@unittest.skipUnless(HAVE_PRODUCT and arm_isolation.supported(), "macOS Seatbelt and a Release product")
+class IsolatedCodexTests(unittest.TestCase):
+    """A live-mode Codex run inside the #1762 boundary, with a stub CLI and no model call."""
+
+    def test_isolated_codex_run_admits_the_client_and_nothing_else(self):
+        pair = BENCH / "pairs/N1-001-string-utils"
+        reference = (pair / "reference/csharp/TextUtils.cs").read_text()
+        with tempfile.TemporaryDirectory(prefix="p0-codex-iso-") as tmp:
+            root = Path(tmp).resolve()
+            shutil.copyfile(REPO / "global.json", root / "global.json")
+            cask = root / "cask/codex/0.172.0/bin"
+            cask.mkdir(parents=True)
+            (cask / "codex").write_text(CODEX_STUB.replace("PYTHON", str(Path(sys.executable).resolve()), 1)
+                                        .replace("REFERENCE", repr(reference))
+                                        .replace("TRANSCRIPT", repr((SAMPLES / "codex.jsonl").read_text()))
+                                        .replace("ORIGINAL_HOME", str(Path.home()))
+                                        .replace("CHECKOUT", str(REPO)))
+            (cask / "codex").chmod(0o755)
+            config = root / "codex-home"
+            config.mkdir()
+            (config / "auth.json").write_text('{"auth_mode": "chatgpt"}')
+            env = {k: v for k, v in os.environ.items() if k not in API_KEYS}
+            env.update(TMPDIR=str(root), PATH=str(cask) + os.pathsep + os.environ["PATH"],
+                       MSBUILDDISABLENODEREUSE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0",
+                       UseSharedCompilation="false", CODEX_MODEL="gpt-pinned")
+            out = root / "out"
+            run = subprocess.run(["bash", str(RUN_PAIR), "--pair", str(pair), "--arm", "csharp", "--agent", "codex",
+                                  "--agent-config-dir", str(config), "--out", str(out),
+                                  "--arm-repo-root", str(REPO), "--calor-dll", str(DLL)],
+                                 capture_output=True, text=True, timeout=900, env=env, cwd=root)
+            self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
+            run_dir = out / pair.name / "csharp/run-1"
+            (call,) = [json.loads(line) for line in (config / "calls.jsonl").read_text().splitlines()]
+            self.assertIn("--dangerously-bypass-approvals-and-sandbox", call["argv"])
+            self.assertNotIn("--sandbox", call["argv"])
+            self.assertEqual(call["codexHome"], str(config))
+            self.assertIn("/.agent-home", call["home"])
+            self.assertEqual((call["checkout"], call["operatorHome"]), ("denied", "denied"))
+            client_canary = json.loads((run_dir / "isolation-client-canary.json").read_text())
+            self.assertTrue(client_canary["ok"], client_canary)
+            result = json.loads((run_dir / "result.json").read_text())
+            self.assertEqual((result["agent"], result["taskSuccess"], result["invalid"]), ("codex", True, False))
+            self.assertEqual(result["isolation"]["mode"], "seatbelt")
+            self.assertTrue(result["isolation"]["canary"]["ok"])
+            self.assertIn("heredoc-zsh", [c["name"] for c in result["isolation"]["canary"]["checks"]])
+            self.assertIsNone(result["isolation"]["invalidReason"])
+            print("ISOLATED codex: client canary ok, checkout denied, taskSuccess=%s" % result["taskSuccess"],
+                  flush=True)
+
+    def test_client_canary_fails_without_credentials(self):
+        with tempfile.TemporaryDirectory(prefix="p0-codex-canary-") as tmp:
+            root = Path(tmp).resolve()
+            ws, product, out = root / "workspace", root / "product", root / "output"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            (product / "Sdk").mkdir(parents=True)
+            out.mkdir()
+            cask = root / "cask/codex/1/bin"
+            cask.mkdir(parents=True)
+            (cask / "codex").write_text(CODEX_STUB.replace("PYTHON", str(Path(sys.executable).resolve()), 1)
+                                        .replace("REFERENCE", "''").replace("TRANSCRIPT", "''")
+                                        .replace("ORIGINAL_HOME", "/nonexistent").replace("CHECKOUT", str(REPO)))
+            (cask / "codex").chmod(0o755)
+            config = root / "codex-home"
+            config.mkdir()
+            env = arm_isolation.clean_environment(ws, ws / ".shim")
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            arm_isolation.prepare(ws, out, product, [root / "checkout"], client=cask / "codex",
+                                  config=config, client_trees=[cask.parent], config_env="CODEX_HOME",
+                                  config_writable=True)
+            checks = [[str(cask / "codex"), "--version", "codex-cli"], [str(cask / "codex"), "login", "status", "ChatGPT"]]
+            with self.assertRaisesRegex(ValueError, "client canary failed"):
+                arm_isolation.client_canary(out, out / "agent-environment.json", checks)
+            (config / "auth.json").write_text("{}")
+            self.assertTrue(arm_isolation.client_canary(out, out / "agent-environment.json", checks)["ok"])
+            policy = (out / "sandbox.sb").read_text()
+            self.assertIn('(allow file-write* (subpath "%s"))' % config, policy)
