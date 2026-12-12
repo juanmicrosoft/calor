@@ -6,6 +6,25 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+- **A call to an overloaded function in another file is charged its effects (#2060).** Before,
+  `Format(v)` where another module declares `Format(string)` as pure (`!`) and `Format(int)` as
+  `! cw` was charged nothing. A module-qualified `Orders.Format(v)` was charged the first
+  overload's row. So a pure caller could write to the console. Now the call is charged the one
+  overload whose parameter types equal the argument types exactly. When no single overload
+  matches exactly, for example because an argument needs a conversion, it is charged every
+  overload's row. An overload without its own row makes that charge `unknown`.
+  - This can reject a program that compiled with 0.32 (`Calor0410`). The compatibility
+    promise allows that for a soundness correction (point 6, #1805). To fix a caller, declare
+    the effect, or pass arguments of the intended overload's exact parameter types.
+    `calor fix <path> --migrate 0.33` lists each affected caller without editing anything. It
+    finds the other modules by directory, so `Calor0410` from the project build is the
+    complete list.
+  - Incremental builds rebuild once: the build-state format moves from 4.0 to 4.1, because
+    effect summaries now record parameter and argument types.
+  - Measured impact: the corpus report for MediatR, Serilog and FluentValidation is unchanged
+    (same file counts, build status and unknown-effect shares; the effects-default build errors
+    differ only by one minted declaration ID).
+
 - **Members of `System.Reflection`, `System.Threading` and `System.Threading.Tasks` are no
   longer pure by default (#1731).** These three namespaces had a *namespace default* (the
   effect list a built-in manifest gives every member of a namespace that has no entry of its

@@ -186,6 +186,23 @@ public sealed class CrossModuleEffectRegistry
         return null;
     }
 
+    /// <summary>
+    /// The 0.32 answer, for the report-only migration rule (#2060): a qualified name took its
+    /// first declared registration, and a bare name resolved only when exactly one declared
+    /// function had it.
+    /// </summary>
+    internal CrossModuleResolution? TryResolveAt032(string callTarget)
+    {
+        if (string.IsNullOrEmpty(callTarget))
+            return null;
+        if (_qualified.TryGetValue(callTarget, out var qualified))
+            return qualified.FirstOrDefault(resolution => resolution.Declared);
+        if (!callTarget.Contains('.') && _bareName.TryGetValue(callTarget, out var matches)
+            && matches.Where(match => match.Declared).Take(2).ToList() is [var single])
+            return single;
+        return null;
+    }
+
     private static List<CrossModuleResolution> Select(List<CrossModuleResolution> overloads,
         IReadOnlyList<string>? argumentTypes)
     {

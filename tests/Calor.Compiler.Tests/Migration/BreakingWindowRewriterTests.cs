@@ -37,8 +37,26 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         return data;
     }
 
+    /// <summary>
+    /// A project directory holding every rule's <c>siblings/*.calr.txt</c> as <c>.calr</c>, so a
+    /// rule that reads the other modules of the project (cross-module-overload-row) sees them.
+    /// </summary>
+    private static readonly Lazy<string> ProjectDirectory = new(() =>
+    {
+        var directory = Directory.CreateTempSubdirectory("calor-batch-project-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { Directory.Delete(directory, recursive: true); } catch (IOException) { }
+        };
+        foreach (var sibling in Directory.EnumerateFiles(FixtureRoot, "*.calr.txt", SearchOption.AllDirectories)
+                     .Where(path => Path.GetFileName(Path.GetDirectoryName(path)) == "siblings"))
+            File.Copy(sibling, Path.Combine(directory, Path.GetFileNameWithoutExtension(sibling)));
+        return directory;
+    });
+
     private static BatchFileResult Run(string source, IReadOnlyList<BatchRule> rules, BatchOptions? options = null)
-        => BreakingWindowRewriter.Rewrite(source, "fixture.calr", rules, options ?? new BatchOptions());
+        => BreakingWindowRewriter.Rewrite(source, Path.Combine(ProjectDirectory.Value, "fixture.calr"), rules,
+            options ?? new BatchOptions());
 
     /// <summary>The compiler's diagnostics for the old forms the cut-over (#1803) rejects.</summary>
     private static readonly HashSet<string> CutOverCodes = new(StringComparer.Ordinal)
@@ -214,6 +232,29 @@ public sealed class BreakingWindowRewriterTests : IDisposable
                 Assert.Contains(Program.Compile(before, "fixture.calr", new CompilationOptions()).Diagnostics.Errors,
                     d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
         }
+    }
+
+    [Fact]
+    public void CrossModuleOverloadRow_ListsCallsWhoseChargeGrew()
+    {
+        var before = Fixture("cross-module-overload-row", "before.calr.txt");
+        var result = Run(before, [Rule("cross-module-overload-row")]);
+        Assert.Equal(before, result.Text);
+        Assert.Equal(0, result.Edits);
+        var expected = Fixture("cross-module-overload-row", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(expected, result.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        // Exact(int) selects the console-writing overload; 0.32 charged the bare name nothing.
+        Assert.Contains("'Format'", result.Sites[0].Message, StringComparison.Ordinal);
+        Assert.Contains("0.32: 'nothing'", result.Sites[0].Message, StringComparison.Ordinal);
+        // Widened(short) matches no overload exactly, so every row is charged; 0.32 took the first.
+        Assert.Contains("'Orders.Format'", result.Sites[1].Message, StringComparison.Ordinal);
+        // Pure(string) selects the pure overload: nothing to report.
+        Assert.DoesNotContain(result.Sites, s => s.Message.Contains("'Pure'", StringComparison.Ordinal));
+
+        // Without the other module there is nothing to compare against.
+        Assert.Empty(BreakingWindowRewriter.Rewrite(before, Path.Combine(_directory, "alone.calr"),
+            [Rule("cross-module-overload-row")], new BatchOptions()).Sites);
     }
 
     [Fact]

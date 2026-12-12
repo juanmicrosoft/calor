@@ -1,0 +1,12 @@
+module Handler Handler block
+  func Exact public (int:v) → int
+    ! cw
+    return Format(v)
+
+  func Pure public (string:s) → int
+    !
+    return Format(s)
+
+  func Widened public (short:v) → int
+    ! cw
+    return Orders.Format(v)
