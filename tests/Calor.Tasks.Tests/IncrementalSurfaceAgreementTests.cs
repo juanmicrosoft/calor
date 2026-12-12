@@ -17,7 +17,8 @@ namespace Calor.Tasks.Tests;
 /// state) and check, file by file, that they skip the same files (criterion 4),
 /// and that each skip is one the independence proof can justify (criterion 3):
 /// <list type="bullet">
-///   <item>a body-only edit recompiles only the edited module and its callers;</item>
+///   <item>a body-only edit recompiles only the edited module when its declaration
+///     surface is unchanged (#1836); otherwise the edited module and its callers;</item>
 ///   <item>renaming a public function, changing a signature or changing an effect
 ///     row invalidates the callers;</item>
 ///   <item>a corrupted or missing output is a miss;</item>
@@ -79,13 +80,13 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
     public static TheoryData<string, string[], string[]> Edits() => new()
     {
         // edit, files expected to compile, files expected to skip.
-        // The proof checks a reused output against the names of EVERY other
-        // module, edited or not, so an output that calls any companion is
-        // recompiled whenever any source changes: the caller here, even for an
-        // edit to the bystander it never calls. Conservative, not a soundness gap.
-        { "bystander-body", ["bystander", "caller"], ["library"] },
+        // Body-only edits (#1836, declaration-surface tier): the edited file's
+        // surface is unchanged, so every other file is reused, callers included.
+        // Signature, row and rename edits change the surface and fall back to the
+        // independence proof, which spares only outputs naming no companion.
+        { "bystander-body", ["bystander"], ["caller", "library"] },
         { "caller-body", ["caller"], ["bystander", "library"] },
-        { "library-body", ["caller", "library"], ["bystander"] },
+        { "library-body", ["library"], ["bystander", "caller"] },
         { "library-signature", ["caller", "library"], ["bystander"] },
         { "library-row-unused", ["caller", "library"], ["bystander"] },
         { "library-rename", ["bystander", "caller", "library"], [] },
@@ -94,6 +95,8 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
         { "corrupt-output-and-edit", ["bystander", "caller", "library"], [] },
         // The sibling shares Library's partial wrapper, so library is not spared;
         // the caller names that wrapper (global::Library.LibraryModule.Save).
+        // Kept under #1836: nothing is cut from a shared wrapper's functions, so
+        // the sibling's surface changes and the independence proof decides.
         { "sibling-body", ["caller", "library", "sibling"], ["bystander"] },
     };
 
@@ -252,6 +255,57 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
     }
 
     [Fact]
+    public void BodyEditThatChangesAnInferredRow_RecompilesTheDependent_OnBothSurfaces()
+    {
+        // #1836: an internal function's row is inferred from its body and visible to
+        // other files, so its body stays in the declaration surface. Editing it
+        // recompiles the caller; the warm result equals a cold build.
+        var files = new Dictionary<string, string>(Baseline)
+        {
+            ["library"] = Library + "\n\n  func Helper internal () → int\n    return 1\n",
+            ["caller"] = Caller + "\n\n  func Use public () → int\n    ! cw\n    return Library.Helper()\n",
+        };
+        foreach (var surface in new[] { Surface.Cli, Surface.Task })
+        {
+            var root = NewWorkspace(files);
+            var cold = Build(root, surface);
+            Assert.True(cold.Success, cold.Describe());
+            Write(root, "library", files["library"].Replace("    return 1\n",
+                "    System.Console.WriteLine(\"inferred\")\n    return 1\n", StringComparison.Ordinal));
+            var warm = Build(root, surface);
+            _output.WriteLine($"{surface}: " + warm.Describe());
+            Assert.Equal(new[] { "caller", "library" }, warm.Compiled);
+            Assert.Equal(new[] { "bystander" }, warm.Skipped);
+            var outputs = Outputs(root, surface);
+            var fresh = Build(root, surface, clear: true);
+            Assert.Equal(fresh.ErrorCodes, warm.ErrorCodes);
+            Assert.Equal(outputs, Outputs(root, surface));
+        }
+    }
+
+    [Fact]
+    public void SharedWrapperPrivateBody_StaysInTheSurface_OnBothSurfaces()
+    {
+        // #1836: nothing is cut from the functions of a wrapper that another module
+        // emits into, private ones included (they are visible to that module).
+        var files = new Dictionary<string, string>(Baseline)
+        {
+            ["sibling"] = Sibling + "\n\n  func Hidden private () → int\n    return 3\n",
+        };
+        foreach (var surface in new[] { Surface.Cli, Surface.Task })
+        {
+            var root = NewWorkspace(files);
+            var cold = Build(root, surface);
+            Assert.True(cold.Success, cold.Describe());
+            Write(root, "sibling", files["sibling"].Replace("return 3", "return 4", StringComparison.Ordinal));
+            var warm = Build(root, surface);
+            _output.WriteLine($"{surface}: " + warm.Describe());
+            Assert.Equal(new[] { "caller", "library", "sibling" }, warm.Compiled);
+            Assert.Equal(new[] { "bystander" }, warm.Skipped);
+        }
+    }
+
+    [Fact]
     public void HandWrittenPartialOfASkippedWrapper_StillFailsTheBuild()
     {
         // The soundness argument for namespaced partial wrappers (#1732) does not
@@ -274,7 +328,8 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
         Write(root, "library", Library.Replace("return 1", "return 2", StringComparison.Ordinal));
         var run = BuildTask(root, clear: false, projectSources: [handWritten]);
         _output.WriteLine(run.Describe());
-        Assert.Equal(new[] { "bystander" }, run.Skipped);
+        // #1836: the body-only library edit spares the caller too.
+        Assert.Equal(new[] { "bystander", "caller" }, run.Skipped);
         Assert.False(run.Success);
         Assert.NotEmpty(run.ErrorCodes);
 
