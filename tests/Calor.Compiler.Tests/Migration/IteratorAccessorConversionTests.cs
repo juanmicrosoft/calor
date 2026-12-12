@@ -362,19 +362,32 @@ public class IteratorAccessorConversionTests
                 var calor = File.ReadAllText(file.OutputPath!);
                 Assert.DoesNotMatch(@"§Y(IELD|BRK)", calor);
                 // Each file alone references the other's partial members, so the
-                // generated C# is validated once, together, by Run below. The lossy merge
-                // moves Bag into its own file, and a single-file compile cannot resolve
-                // the effects of a type declared elsewhere (Calor0410 on Probe.Run, which
-                // is not iterator-specific), so effects are enforced on the lossless rows only.
+                // generated C# is validated once, together, by Run below. Effects are
+                // enforced on every row (#1511: the lossy merge row used to need them off).
                 var compilation = Program.Compile(calor, Path.GetFileName(file.OutputPath!),
                     new CompilationOptions
                     {
                         StatusWriter = TextWriter.Null,
                         DeferGeneratedOutputValidation = true,
-                        EnforceEffects = fidelity == ConversionFidelity.Lossless
+                        EnforceEffects = true
                     });
                 Assert.False(compilation.HasErrors, string.Join("\n", compilation.Diagnostics.Errors) + "\n" + calor);
                 generated.Add(compilation.GeneratedCode);
+            }
+            if (fidelity == ConversionFidelity.Lossy)
+            {
+                // #1511: the merged output also builds as a project, with cross-module
+                // effect enforcement, because the merged Bag has no part in another file.
+                var sink = new Calor.Compiler.Diagnostics.DiagnosticBag();
+                var build = CompilationDriver.CompileAll(
+                    report.FileResults.Where(file => file.OutputPath != null)
+                        .Select(file => new FileInfo(file.OutputPath!)).ToList(),
+                    _ => new CompilationOptions { StatusWriter = TextWriter.Null },
+                    crossModuleEnforcement: true,
+                    crossModulePolicy: Calor.Compiler.Effects.UnknownCallPolicy.Strict,
+                    diagnosticSink: sink);
+                Assert.False(build.AnyErrors, string.Join("\n", build.Compiled
+                    .SelectMany(file => file.Result.Diagnostics.Errors).Concat(sink.Errors)));
             }
             var losses = report.FileResults.SelectMany(file => file.Losses).Select(loss => loss.Feature).ToList();
             Assert.Equal(4, losses.Count(feature => feature is "iterator-accessor" or "partial-property"));

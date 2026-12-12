@@ -121,6 +121,8 @@ public sealed class CallGraphAnalysis
         internal Dictionary<AstNode, IReadOnlyList<InterpolationFormatting>> AdditionFormats { get; } = new(ReferenceEqualityComparer.Instance);
         internal Dictionary<ReferenceNode, ClassDefinitionNode?> StaticFieldInitializations { get; } = new(ReferenceEqualityComparer.Instance);
         internal HashSet<ConstructorNode> RecordCopyConstructors { get; } = new(ReferenceEqualityComparer.Instance);
+        /// <summary>#1511: partial classes whose only part is in this module, so their initializers are complete.</summary>
+        internal HashSet<ClassDefinitionNode> ClosedPartials { get; } = new(ReferenceEqualityComparer.Instance);
         internal List<Diagnostics.Diagnostic> SourceConstructionErrors { get; } = [];
         internal List<Diagnostics.Diagnostic> RuntimeQuantifierRejections { get; } = [];
     }
@@ -141,6 +143,12 @@ public sealed class CallGraphAnalysis
         _operatorBindings.MetadataMethodGroupCalls.GetValueOrDefault(call);
     internal SourceInitialization? Initialization(ClassDefinitionNode owner) =>
         _operatorBindings.Initializations.GetValueOrDefault(owner);
+    /// <summary>
+    /// #1511: a partial class another module may extend. A single-module compile, or a pass
+    /// whose type registry shows no other part, closes it; anything else stays open.
+    /// </summary>
+    internal bool IsOpenPartial(ClassDefinitionNode owner) =>
+        owner.IsPartial && !_operatorBindings.ClosedPartials.Contains(owner);
     internal ClassDefinitionNode? InitializationClass(INamedTypeSymbol type) =>
         _operatorBindings.InitializationClasses.GetValueOrDefault(type.OriginalDefinition);
     internal string? InitializationFunction(IMethodSymbol method) =>
@@ -2324,8 +2332,12 @@ public sealed class CallGraphAnalysis
                     }
                 foreach (var (type, parts) in declarations)
                 {
+                    if (parts is [{ Origin.IsPartial: true } only]
+                        && (singleModuleContext
+                            || crossModuleTypes?.PartialTypeIsClosed(only.Origin, module, sourcePath) == true))
+                        bindings.ClosedPartials.Add(only.Origin);
                     if (parts is not [var part] || !bindings.InitializationClasses.ContainsKey(type)
-                        || part.Origin.IsPartial && !singleModuleContext
+                        || part.Origin.IsPartial && !bindings.ClosedPartials.Contains(part.Origin)
                         || DiagnosticsIn(model, Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(
                             part.Syntax.SpanStart, part.Syntax.OpenBraceToken.SpanStart)).Any(diagnostic =>
                             diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error))
