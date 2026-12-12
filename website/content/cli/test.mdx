@@ -59,7 +59,9 @@ Stages report `passed`, `failed`, `incomplete`, `skipped`, `no_tests`, or
 `timeout`. Generated C# validation errors belong to `compile`; SDK and
 test-project build failures belong to `build`. Compilation failure skips build
 and test; build failure skips test. Already-computed proof failures remain
-visible.
+visible. The `compile`, `build` and `test` stages that ran carry `durationMs`, their
+wall time in milliseconds. `compile` includes contract verification, so
+`verify` has no time of its own.
 
 `--timeout <seconds>` bounds each build/test process (1–600, default 600).
 `--verification-timeout <milliseconds>` bounds each contract check (positive,
