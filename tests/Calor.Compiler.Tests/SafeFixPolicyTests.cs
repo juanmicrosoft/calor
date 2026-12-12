@@ -41,6 +41,12 @@ public sealed class SafeFixPolicyTests
             "Calor1300: deletes trailing whitespace",
         ["Formatting/CalorFormatter.cs:DiagnoseCanonicalUsage:true"] =
             "Calor1305: merges two literal return branches",
+        ["Parsing/Parser.cs:ReportKeywordAsName:safe"] =
+            "Calor0100 (#1790): inserts '@' before a keyword used as a name, safe only before '=', ',' or ')'",
+        ["Parsing/Parser.cs:ReportWrongHeaderWord:safe"] =
+            "Calor0107 (#1790): replaces one short or mis-cased visibility or modifier word in a header",
+        ["Parsing/Parser.cs:TryReportLeadingModifiers:safe"] =
+            "Calor0100 (#1790): moves C# leading modifiers after a func, class, record or module name",
     };
 
     internal static IEnumerable<string> CollectSafeFlaggedSites(string relativePath, string text)
