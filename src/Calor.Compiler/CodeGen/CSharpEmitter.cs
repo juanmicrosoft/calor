@@ -6012,6 +6012,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         if (TypeOrigin is { } origin)
             AppendLine(origin(node));
+        // A positional record's primary constructor has no declaration of its own in C#;
+        // its origin marks the record, so a module that binds against this one as a
+        // companion can map the synthesized constructor back to its Calor node.
+        if (CallableOrigin is { } callableOrigin
+            && node.RecordPrimaryConstructor is { Parameters.Count: > 0 } primaryConstructor)
+            AppendLine(callableOrigin(primaryConstructor));
         EmitDocComment(node);
         EmitCSharpAttributes(node.CSharpAttributes);
         EnsureDefaultConstraintsLegal(

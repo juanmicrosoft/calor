@@ -377,7 +377,16 @@ is `Calor0405`. A type declared in several parts carries the row on each part.
 A direct, zero-argument CLR `System.Object()` initializer can use
 the existing constructor effect contract after successful C# projection and
 selection of that exact CLR constructor. This bounded proof requires an
-error-free projection with no preprocessor condition symbols.
+error-free projection bound in one configuration: either the image has no
+preprocessor condition symbols, or the build states its configuration.
+
+Source calls are bound in the C# projection of the module. An MSBuild build
+passes its `DefineConstants` (one target framework at a time), and the effect
+pass binds that configuration only, because the generated C# of that build is
+compiled with exactly those symbols. Other surfaces (the CLI, the language
+server, the project index) bind every configuration of the image's condition
+symbols, up to eight. Beyond eight they report `Calor0410` instead of assuming
+purity.
 Allocation still requires `alloc`;
 the constructor's Pure contract does not make allocation pure.
 
