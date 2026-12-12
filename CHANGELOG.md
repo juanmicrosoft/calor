@@ -18,6 +18,12 @@ All notable changes to this project will be documented in this file.
   `internal` function (its row is inferred from the body), any body in a partial class
   or in a namespace wrapper that another module shares, and any file holding preserved C#.
   Sparing a caller when only a callee's declared row changes is not built. (#1836)
+- **`calor check` reuses the previous run's compile results.** `calor check` and
+  `calor_check` compiled and verified every file on every run. A run now reuses the
+  per-file results of files that the build's skip decision allows (above), including
+  their proven contracts; files with any diagnostic are always recompiled. The state
+  lives under the system temp directory, not in the project, and a warm result equals a
+  run without it. `CALOR_CHECK_REUSE=0` turns reuse off. (#1836)
 
 ### Test and CI health
 

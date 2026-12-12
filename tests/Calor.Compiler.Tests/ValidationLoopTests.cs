@@ -295,6 +295,64 @@ public sealed class ValidationLoopTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WarmRuns_ReuseUneditedFiles_AndEqualARunWithTheStateDeleted(bool mcp)
+    {
+        // #1836 step 3: a run reuses the previous run's per-file compile results for files
+        // the shared skip decision allows. Every warm result equals a run whose reuse state
+        // was deleted, field for field apart from durationMs.
+        WriteFixture();
+        File.AppendAllText(SourcePath, """
+
+              func Identity (int:x) → int
+                !
+                => (result == x)
+                return x
+            """);
+        var otherPath = Path.Combine(_directory, "other.calr");
+        File.WriteAllText(otherPath, """
+            module Other Other block
+              func Echo public (int:x) → int
+                !
+                => (result == x)
+                return x
+            """);
+        var stateDirectory = Calor.Compiler.Commands.TestCommand.CheckReuseState.DirectoryFor(_directory)!;
+        if (Directory.Exists(stateDirectory))
+            Directory.Delete(stateDirectory, recursive: true);
+
+        var first = await RunAsync(mcp);
+        Assert.True(first.GetProperty("success").GetBoolean(), first.ToString());
+        Assert.Empty(Calor.Compiler.Commands.TestCommand.CheckReuseState.LastReused(_directory)!);
+
+        var unchanged = await RunAsync(mcp);
+        Assert.Equal(Comparable(first), Comparable(unchanged));
+        Assert.Equal(new[] { Path.GetFullPath(SourcePath), Path.GetFullPath(otherPath) }.Order(StringComparer.Ordinal),
+            Calor.Compiler.Commands.TestCommand.CheckReuseState.LastReused(_directory)!.Select(Path.GetFullPath));
+
+        File.WriteAllText(otherPath, File.ReadAllText(otherPath).Replace("    return x", "    let int:y = x\n    return y"));
+        var edited = await RunAsync(mcp);
+        var reused = Calor.Compiler.Commands.TestCommand.CheckReuseState.LastReused(_directory)!.Select(Path.GetFullPath).ToArray();
+        Assert.Contains(Path.GetFullPath(SourcePath), reused);
+        Assert.DoesNotContain(Path.GetFullPath(otherPath), reused);
+        Directory.Delete(stateDirectory, recursive: true);
+        var fresh = await RunAsync(mcp);
+        Assert.Empty(Calor.Compiler.Commands.TestCommand.CheckReuseState.LastReused(_directory)!);
+        Assert.Equal(Comparable(fresh), Comparable(edited));
+        Assert.Equal(Comparable(first), Comparable(edited));
+        Assert.Equal(2, edited.GetProperty("contractsChecked").GetInt32());
+
+        static string Comparable(JsonElement result)
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(result.GetRawText())!;
+            foreach (var stage in node["stages"]!.AsArray())
+                stage!.AsObject().Remove("durationMs");
+            return node.ToJsonString();
+        }
+    }
+
+    [Theory]
     [InlineData("proven", false, false)]
     [InlineData("proven", true, true)]
     [InlineData("refuted", false, true)]
