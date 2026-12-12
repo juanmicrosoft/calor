@@ -1,0 +1,64 @@
+---
+title: "rename"
+section: "cli"
+order: 10
+description: "Rename a declaration and every reference to it across a project, keeping its persistent ID"
+---
+
+Rename a declaration and every reference to it across a project.
+
+```bash
+calor rename <path> --file <file> --line <line> --column <column> --to <new-name> [--dry-run]
+```
+
+The command finds the declaration from one position, not from its name, so two
+declarations that share a name are never confused. Every edit it makes is
+derived from that declaration's identity. It refuses rather than guess.
+
+## Arguments
+
+| Argument | Required | Meaning |
+|:---------|:---------|:--------|
+| `<path>` | Yes | Project directory, or a single `.calr` file, to rename within |
+| `--file` | Yes | File that contains an occurrence of the name |
+| `--line` | Yes | 1-based line of that occurrence |
+| `--column` | Yes | 1-based column of that occurrence |
+| `--to` | Yes | The new identifier |
+| `--dry-run` | No | List the edits per file without writing anything |
+
+```bash
+calor rename . --file src/Billing.calr --line 12 --column 8 --to ComputeTotal
+```
+
+The position may be the declaration or any use of it. The command can rename
+functions, methods, fields, classes and other types, and file labels (the name
+on a file's root `module` line).
+
+## Identity
+
+In a registered project (one with a `.calor/ids.json` sidecar), the source files
+and the sidecar are written in one transaction, and the renamed declaration and
+its members keep their IDs. In a project without a sidecar the command writes the
+source files only. See [Renaming and Moving Declarations](/docs/guides/rename-and-move/)
+for how this compares with MCP and editor rename.
+
+## Refusals
+
+A position that is not on a name prints `Error: no renameable symbol at
+<file>:<line>:<column>.` A refusal prints `Rename refused:` with a reason. Both
+exit with code 1 and write nothing.
+
+| Reason printed | Cause |
+|:---------------|:------|
+| the symbol has no indexed occurrences. | The position is not on a renameable name |
+| the new name is not a valid identifier. | `--to` is not an identifier |
+| the new name matches the current name. | Nothing to do |
+| the type is declared across several files. … use editor rename (calor lsp), which renames every part. | A `partial` type has parts in more than one file |
+| an occurrence no longer reads as the symbol's name … | The files changed while the command ran |
+| the new name already denotes something in a file this rename would touch. | The new name would collide |
+| a use of this type … has no exact position in the index … | A use such as a generic constraint cannot be edited safely |
+| the renamed project's generated C# would not compile … | Some use of the type is outside the index |
+
+A file that does not parse or bind is reported as
+`Warning: skipped (does not parse or bind): <file>`; references in it are not
+renamed. Fix the file first if it may use the name.

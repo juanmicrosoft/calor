@@ -1,0 +1,147 @@
+---
+title: "Renaming and Moving Declarations"
+section: "guides"
+order: 2.6
+description: "Rename or move a declaration without losing its ID: which tool to use, what each tool refuses, and what a plain text edit does"
+---
+
+Every Calor declaration has a persistent ID. Diagnostics, `calor verify
+--weakening-check` and the declaration index all address a declaration by that
+ID, so a rename that silently creates a new ID detaches whatever pointed at the
+old one. This guide shows which tool keeps the ID for each kind of rename or
+move.
+
+Four terms come up throughout:
+
+- The **sidecar** is the file `.calor/ids.json`, where tools keep one ID per
+  declaration. IDs never appear in source. Commit the sidecar with your code.
+- A **registered project** is one that has a sidecar. A build or
+  `calor ids sync` writes it; see [`calor ids`](/docs/cli/ids/).
+- A **file label** is the name on a file's root `module` line. It labels that
+  file only; the optional second name on the line is the CLR namespace.
+- A **transactional workspace edit** is an editor edit that changes several
+  files at once and applies all of them or none of them.
+
+## Support table
+
+What happens to the ID, by task and by tool, in a registered project.
+
+| Task | `calor rename` | `calor_file_write` (MCP) | Editor rename (`calor lsp`) | Text edit, then `calor ids sync` |
+|:-----|:---------------|:-------------------------|:----------------------------|:---------------------------------|
+| Rename a function or member | Keeps the ID | Keeps the ID | Keeps the ID | Keeps the ID when the match is unique; refuses with an "Ambiguous …" message otherwise |
+| Rename a class | Keeps the ID of the class and its members | Keeps the ID of the class and its members | Keeps the ID of the class and its members | Keeps the ID when the match is unique; refuses otherwise |
+| Rename a file label | Keeps the ID | Keeps the ID | Keeps the ID | Keeps the ID |
+| Move a member to another class or file | Not offered | Keeps the ID (`action: "move"`) | Not offered | Same file: keeps the ID. Another file: **new ID**, with no message |
+| Rename a type declared across files (`partial`) | Refuses: "the type is declared across several files … use editor rename" | Refuses with the same sentence | Keeps the ID of every part | Refuses: "Ambiguous declaration identity … use an explicit tooling relocation" |
+
+A refusal writes nothing: no source file and no sidecar changes.
+
+`calor rename` and `calor_file_write` also refuse a type rename in two rare
+cases: a use of the type has no exact position in the index, such as a generic
+constraint (`TypeReferencesNotIndexed` in the MCP error), or the renamed
+project's generated C# would gain a compile error (`IntroducesCompileErrors`).
+Both messages say to edit the files directly or to use editor rename.
+
+## Rename a function, member or class
+
+**Command line.** Point at any occurrence of the name, by 1-based line and
+column:
+
+```bash
+calor rename . --file src/Billing.calr --line 12 --column 8 --to ComputeTotal
+```
+
+Add `--dry-run` to list the edits without writing them. See
+[`calor rename`](/docs/cli/rename/) for every argument and refusal.
+
+**MCP.** Call `calor_file_write` with `action: "rename"`:
+
+```json
+{
+  "action": "rename",
+  "projectDirectory": "/work/billing",
+  "filePath": "src/Billing.calr",
+  "line": 12,
+  "column": 8,
+  "newName": "ComputeTotal"
+}
+```
+
+`projectDirectory`, `filePath`, `line`, `column` and `newName` are required.
+Add `"preview": true` to check the rename without writing it. The project must
+already have a sidecar; otherwise the tool answers "Build the active project or
+run ids sync before refactoring."
+
+**Editor.** Use your editor's rename command on a `.calr` file served by
+`calor lsp`. In a registered project the server returns the source edits and the
+sidecar edit together, and it has two requirements:
+
+1. The editor must support transactional workspace edits. It declares this when
+   it connects (`workspace.workspaceEdit.documentChanges` with a
+   `failureHandling` of `transactional` or `textOnlyTransactional`).
+2. Every file the rename touches must be saved.
+
+If either is missing, the server refuses with error -32803 and a message that
+names the missing requirement, and no file changes.
+
+A class rename edits every use the index records: parameter and return types,
+field types, `new` expressions and static calls such as `Shape.Unit()`, in every
+file. The class and its members keep their IDs.
+
+## Rename a file label
+
+Rename the label with any of the three tools, exactly as for a function: put the
+position on the label in the `module` line. The rename edits that one file, even
+when another file has the same label. It never changes the namespace, so files
+that import the namespace with `using` are unaffected.
+
+## Move a member to another class or file
+
+Only `calor_file_write` moves a declaration and keeps its ID. Prepare the edit
+without saving it, then send the current text (`originalSource`) and the edited
+text (`modifiedSource`) of every changed file, and point at the member in both
+places. The tool writes the files and the sidecar together, and refuses if a
+file on disk no longer matches its `originalSource`:
+
+```json
+{
+  "action": "move",
+  "projectDirectory": "/work/billing",
+  "filePath": "src/Billing.calr",
+  "line": 20,
+  "column": 10,
+  "destinationFile": "src/Invoices.calr",
+  "destinationLine": 7,
+  "destinationColumn": 10,
+  "changes": [
+    { "path": "src/Billing.calr", "originalSource": "…", "modifiedSource": "…" },
+    { "path": "src/Invoices.calr", "originalSource": "…", "modifiedSource": "…" }
+  ]
+}
+```
+
+`line` and `column` locate the member in its original file, and the
+`destination*` fields locate it after the move. The tool checks that the files
+parse and that the member was moved, not copied. It does not check that the
+program behaves the same.
+
+## A plain text edit, then `calor ids sync`
+
+You can also edit the files by hand and run `calor ids sync .` (a build does
+the same). Synchronization keeps an ID only when exactly one old declaration and
+one new declaration could match. When several could, it refuses and changes
+nothing; use one of the tools above instead.
+
+One case loses an ID without a message: a member moved by text into a class in
+**another file**. Nothing in the new file matches the old declaration, so sync
+drops the old ID and creates a new one. `calor ids sync` prints only a count. Use
+`calor_file_write` with `action: "move"` for that move.
+
+## Projects without a sidecar
+
+In a project that has not been registered, `calor rename` and editor rename
+still edit the source, but there is no ID to keep. The MCP `rename` and `move`
+actions refuse until the project has a sidecar.
+
+See [Stable Identifiers](/docs/philosophy/stable-identifiers/) for why Calor
+keeps IDs outside the source.

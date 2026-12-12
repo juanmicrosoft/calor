@@ -563,6 +563,14 @@ public class ArchitectureTests
                     "identifier-bearing node would go unindexed. Rename correctness is " +
                     "established by the apply-recompile-and-run oracle, not by this switch.",
                     "No occurrence for this node kind"),
+            ["Refactoring/ProjectSymbolIndex.cs:ResolveReceiverType"] =
+                ("Static-call receiver classifier, not traversal; only the two call node kinds " +
+                    "carry a receiver, and every other node explicitly has none.",
+                    "_ => (string.Empty, null, null)"),
+            ["Refactoring/ProjectSymbolIndex.cs:GetReceiverTypeReferenceSpan"] =
+                ("Static-call receiver span classifier, not traversal; every other node explicitly " +
+                    "has no receiver span.",
+                    "_ => (string.Empty, TextSpan.Empty)"),
             ["Effects/EffectEnforcementPass.cs:InferElementAccessor"] =
                 ("0.30 element-access receiver classifier, not traversal: arrays and string slices are " +
                     "built in, a selected metadata indexer or a source class's own indexer is charged its " +

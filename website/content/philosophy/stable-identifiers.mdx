@@ -44,6 +44,10 @@ the same declaration without adding bookkeeping to every source header.
 | Make plain-text edits | Synchronize and preserve only unambiguous matches |
 | Make several indistinguishable changes | Refuse reconciliation until the ambiguity is resolved |
 
+[Renaming and Moving Declarations](/docs/guides/rename-and-move/) spells out the
+supported renames and moves: which tool to use for each task and what each tool
+refuses.
+
 For example, two renamed overloads can look equally plausible to a matcher.
 Choosing whichever appears first would silently redirect old references.
 Calor rejects that ambiguity instead. Transactional refactoring can supply an

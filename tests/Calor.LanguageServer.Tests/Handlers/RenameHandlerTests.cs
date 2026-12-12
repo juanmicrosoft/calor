@@ -3,6 +3,7 @@ using Calor.LanguageServer.Handlers;
 using Calor.LanguageServer.State;
 using Calor.LanguageServer.Tests.Helpers;
 using Calor.LanguageServer.Utilities;
+using TypeReferenceIndex = Calor.Compiler.Refactoring.TypeReferenceIndex;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using OmniSharp.Extensions.LanguageServer.Protocol;
@@ -76,7 +77,7 @@ public class RenameHandlerTests
             var uri = DocumentUri.FromFileSystemPath(file);
             var workspace = new WorkspaceState();
             workspace.GetOrCreate(uri, buffer, version: 2);
-            var error = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.Server.RequestFailedException>(
+            var error = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.RpcErrorException>(
                 () => RenameAtAsync(workspace, uri, buffer, "Compute", "Calculate",
                     supportsTransactionalEdits: transactional));
             Assert.Contains(transactional ? "Save sidecar-backed" : "transactional", error.Message);
@@ -113,7 +114,7 @@ public class RenameHandlerTests
             var workspace = new WorkspaceState();
             var document = workspace.GetOrCreate(uri, source, version: 1);
             var symbol = document.BoundModule!.SymbolsById.Values.Single(s => s.Name == "Compute").Id;
-            var refusal = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.Server.RequestFailedException>(
+            var refusal = await Assert.ThrowsAsync<OmniSharp.Extensions.JsonRpc.RpcErrorException>(
                 () => RenameAtAsync(workspace, uri, source, "Compute", "Calculate"));
             Assert.Contains("transactional", refusal.Message);
             var edit = await RenameAtAsync(workspace, uri, source, "Compute", "Calculate",
@@ -1734,12 +1735,29 @@ public class RenameHandlerTests
             var edit = await RenameAtAsync(workspace, uri, first, "Worker", "Renamed");
             Assert.Equal(first, File.ReadAllText(firstPath));
             Assert.Equal(second, File.ReadAllText(secondPath));
+            Assert.NotNull(edit);
             if (splitType)
             {
-                Assert.Null(edit);
+                // One identity across files: both parts are edited, and only the old name.
+                var documentEdits = edit!.DocumentChanges!.Select(change => change.TextDocumentEdit!).ToArray();
+                Assert.Equal(
+                    new[] { firstPath, secondPath }.Order(StringComparer.Ordinal),
+                    documentEdits.Select(change => change.TextDocument.Uri.GetFileSystemPath()).Order(StringComparer.Ordinal));
+                Assert.All(documentEdits, change => Assert.All(change.Edits, textEdit =>
+                {
+                    var path = change.TextDocument.Uri.GetFileSystemPath();
+                    Assert.Equal("Worker", TextAt(sources[path], textEdit.Range));
+                    Assert.Equal("Renamed", textEdit.NewText);
+                }));
+                ApplyDocumentEdits(sources, documentEdits);
+                var metadataPrefix = first.StartsWith("module First Shared", StringComparison.Ordinal) ? "Shared." : "";
+                AssertWorkspaceRoslynCleanWithProductionMap(sources, compilation =>
+                {
+                    Assert.NotNull(compilation.GetTypeByMetadataName(metadataPrefix + "Renamed"));
+                    Assert.Null(compilation.GetTypeByMetadataName(metadataPrefix + "Worker"));
+                });
                 return;
             }
-            Assert.NotNull(edit);
             var documentEdit = Assert.Single(edit!.DocumentChanges!).TextDocumentEdit!;
             Assert.Equal(uri, documentEdit.TextDocument.Uri);
             var textEdit = Assert.Single(documentEdit.Edits);
@@ -1747,6 +1765,115 @@ public class RenameHandlerTests
             Assert.Equal("Renamed", textEdit.NewText);
             sources[firstPath] = ApplySingleDocumentEdit(first, edit);
             AssertWorkspaceRoslynCleanWithProductionMap(sources);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitTypeRenameEditsEveryPartAndThirdFileTypeUsesAsync()
+    {
+        var root = CreateWorkspaceDirectory();
+        try
+        {
+            var sources = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [Path.Combine(root, "first.calr")] = "module First\n  class Worker partial\n    field int:Left\n",
+                [Path.Combine(root, "second.calr")] = "module Second\n  class Worker partial\n    field int:Right\n",
+                [Path.Combine(root, "use.calr")] = """
+                    module Use
+                      func Take (Worker:value) → int
+                        !
+                        return 1
+                      func Make () → int
+                        !
+                        return Take(new Worker())
+                    """,
+            };
+            foreach (var (path, source) in sources)
+                File.WriteAllText(path, source);
+            AssertWorkspaceRoslynCleanWithProductionMap(sources);
+            var usePath = Path.Combine(root, "use.calr");
+            var workspace = new WorkspaceState(root);
+            var useUri = DocumentUri.FromFileSystemPath(usePath);
+            workspace.GetOrCreate(useUri, sources[usePath], version: 1);
+            workspace.RefreshClosedDocuments();
+
+            // Renaming from a use site in the third file reaches the whole group.
+            var edit = await RenameAtAsync(workspace, useUri, sources[usePath], "Worker:value", "Employee");
+
+            Assert.NotNull(edit);
+            var documentEdits = edit!.DocumentChanges!.Select(change => change.TextDocumentEdit!).ToArray();
+            Assert.Equal(3, documentEdits.Length);
+            var useEdit = Assert.Single(documentEdits, change => change.TextDocument.Uri == useUri);
+            Assert.Equal(2, useEdit.Edits.Count());
+            Assert.All(documentEdits, change => Assert.All(change.Edits, textEdit =>
+                Assert.Equal("Worker", TextAt(sources[change.TextDocument.Uri.GetFileSystemPath()], textEdit.Range))));
+            ApplyDocumentEdits(sources, documentEdits);
+            Assert.Contains("func Take (Employee:value)", sources[usePath]);
+            Assert.Contains("new Employee()", sources[usePath]);
+            Assert.DoesNotContain("Worker", string.Concat(sources.Values));
+            AssertWorkspaceRoslynCleanWithProductionMap(sources, compilation =>
+            {
+                Assert.NotNull(compilation.GetTypeByMetadataName("Employee"));
+                Assert.Null(compilation.GetTypeByMetadataName("Worker"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitTypeRenameKeepsEveryPartSidecarIdentityAsync()
+    {
+        var root = CreateWorkspaceDirectory();
+        try
+        {
+            var sources = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [Path.Combine(root, "first.calr")] =
+                    "module First\n  class Worker partial\n    func Echo (Worker:value) → Worker\n      !\n      return value\n",
+                [Path.Combine(root, "second.calr")] =
+                    "module Second\n  class Worker partial\n    func Count () → int\n      !\n      return 2\n",
+            };
+            foreach (var (path, source) in sources)
+                File.WriteAllText(path, source);
+            var store = new Calor.Compiler.Ids.DeclarationIdentityStore(root);
+            var before = store.Sync(sources.Keys);
+            var originalSidecar = File.ReadAllText(store.SidecarPath);
+            var firstPath = Path.Combine(root, "first.calr");
+            var uri = DocumentUri.FromFileSystemPath(firstPath);
+            var workspace = new WorkspaceState(root);
+            workspace.GetOrCreate(uri, sources[firstPath], version: 1);
+            workspace.RefreshClosedDocuments();
+
+            var edit = await RenameAtAsync(workspace, uri, sources[firstPath], "Worker partial", "Employee",
+                supportsTransactionalEdits: true);
+
+            Assert.NotNull(edit);
+            var documentEdits = edit!.DocumentChanges!.Select(change => change.TextDocumentEdit!).ToArray();
+            var sidecarEdit = Assert.Single(documentEdits, change =>
+                change.TextDocument.Uri.GetFileSystemPath() == store.SidecarPath);
+            Assert.Equal(originalSidecar, File.ReadAllText(store.SidecarPath));
+            ApplyDocumentEdits(sources, documentEdits.Where(change => change != sidecarEdit));
+            foreach (var (path, source) in sources)
+                File.WriteAllText(path, source);
+            File.WriteAllText(store.SidecarPath, Assert.Single(sidecarEdit.Edits).NewText);
+
+            var after = store.Sync();
+            string IdOf(Calor.Compiler.Ids.DeclarationIdentityStore.State state, string file, string name) =>
+                state.Declarations.Single(d => d.File == file && d.Name == name).Id;
+            Assert.Equal(IdOf(before, "first.calr", "Worker"), IdOf(after, "first.calr", "Employee"));
+            Assert.Equal(IdOf(before, "second.calr", "Worker"), IdOf(after, "second.calr", "Employee"));
+            Assert.Equal(IdOf(before, "first.calr", "Echo"), IdOf(after, "first.calr", "Echo"));
+            Assert.Equal(IdOf(before, "second.calr", "Count"), IdOf(after, "second.calr", "Count"));
+            Assert.DoesNotContain(after.Declarations, d => d.Name == "Worker");
+            AssertWorkspaceRoslynCleanWithProductionMap(sources, compilation =>
+                Assert.NotNull(compilation.GetTypeByMetadataName("Employee")));
         }
         finally
         {
@@ -2461,7 +2588,31 @@ public sealed class ExactSpanRefactoringGateTests
                 cursorText,
                 newName);
             if (splitType)
-                Assert.Null(edit);
+            {
+                Assert.NotNull(edit);
+                var documentEdits = edit!.DocumentChanges!.Select(change => change.TextDocumentEdit!).ToArray();
+                Assert.Equal(2, documentEdits.Length);
+                var updated = sources.ToDictionary(
+                    pair => Path.Combine(root, pair.Key),
+                    pair => pair.Value,
+                    StringComparer.Ordinal);
+                foreach (var documentEdit in documentEdits)
+                {
+                    var path = documentEdit.TextDocument.Uri.GetFileSystemPath();
+                    var source = updated[path];
+                    var textEdit = Assert.Single(documentEdit.Edits);
+                    Assert.Equal(cursorText, TextAt(source, textEdit.Range));
+                    Assert.Equal(newName, textEdit.NewText);
+                    var start = PositionConverter.ToOffset(textEdit.Range.Start, source);
+                    var end = PositionConverter.ToOffset(textEdit.Range.End, source);
+                    updated[path] = source[..start] + newName + source[end..];
+                }
+                RenameHandlerTests.AssertWorkspaceRoslynCleanWithProductionMap(updated, compilation =>
+                {
+                    Assert.NotNull(compilation.GetTypeByMetadataName(newName));
+                    Assert.Null(compilation.GetTypeByMetadataName(cursorText));
+                });
+            }
             else
             {
                 Assert.NotNull(edit);
@@ -2485,8 +2636,7 @@ public sealed class ExactSpanRefactoringGateTests
             Assert.All(sources, pair => Assert.Equal(
                 pair.Value, File.ReadAllText(Path.Combine(root, pair.Key))));
 
-            // The refusal must be specific to split declarations: a method declared
-            // in one file still renames across the workspace.
+            // A method declared in one part still renames across the workspace.
             Assert.NotNull(await RenameAtAsync(
                 workspace,
                 openUri,

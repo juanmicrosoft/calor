@@ -104,6 +104,15 @@ class rename preserves a self-typed member such as `Echo(A) -> A`. Multiple
 changed overloads remain ambiguous unless tooling supplies an explicit mapping.
 Failed parsing or ambiguous reconciliation must not write a partial sidecar.
 
+A member moved by a plain text edit, then `calor ids sync`, keeps its ID only
+when it stays in the same file: moving `Helper` from class `A` to class `B` in
+one file keeps the ID (`TextMoveBetweenClassesInOneFileKeepsTheIdAfterSync`).
+Moved into a class in another file, nothing matches it, so sync drops the old
+ID and mints a new one without any message; `ids sync` prints only a count
+(`TextMoveToClassInAnotherFileMintsANewIdWithoutAMessage`). To keep the ID across
+files, use MCP `calor_file_write` with `action: "move"`, which passes an explicit
+relocation.
+
 The enum-extension syntax migration keeps the allocated IDs when an enum extension
 becomes a named module and its functions become methods. Migrated entries record
 their original `AllocationKind`; their ordinary `Kind` describes the new declaration.
@@ -138,10 +147,47 @@ validate parsing and identity, not behavioral equivalence. There is no separate
 top-level MCP identity tool. Refactor actions reject stale source or sidecar
 snapshots and parameters belonging to a different action.
 
-MCP type rename retains the explicit `TypeReferencesNotIndexed` refusal; LSP type
-rename uses its type-aware index. LSP rename returns source and sidecar changes
+MCP `action: "rename"` and `calor rename` rename types through `RenameEngine`.
+`ProjectSymbolIndex` records type references (annotations, `new`, static call
+receivers) with the same `TypeReferenceIndex` the language server uses. A type
+rename edits every recorded use in every file and keeps the IDs of the type and
+its members (`McpClassRenameKeepsClassAndOverloadIdentityAndEditsUses`). It
+refuses with `TypeReferencesNotIndexed` when a use has no exact position, such
+as a generic constraint, and with `IntroducesCompileErrors` when the renamed
+project's generated C# gains a compile error; both write nothing and say to edit
+the files with a plain `calor_file_write` or use editor rename
+(`McpClassRenameRefusesWithSentenceWhenATypeUseIsNotIndexed`). `calor rename`
+in a registered project passes the same relocation as MCP
+(`CalorRenameCommandKeepsFunctionIdentityAcrossFilesInRegisteredProject`).
+LSP type rename uses the same type-aware index. LSP rename also covers a `partial` type declared
+across several files: the parts form one identity group, every part and every
+reference to any part is edited, and the sidecar edit carries an explicit
+relocation per part so each part keeps its ID
+(`SplitTypeRenameKeepsEveryPartSidecarIdentityAsync`). `RenameEngine` (MCP and
+`calor rename`) still refuses such a type with `SplitDeclaration`. LSP rename returns source and sidecar changes
 together in one client-applied `WorkspaceEdit`; server-side preparation writes
 neither. Sidecar-backed LSP rename requires transactional text-edit support from
 the client and refuses unsaved source buffers that differ from disk.
+The server reads these requirements from the client's `initialize` capabilities
+(`workspace.workspaceEdit.documentChanges` with `failureHandling` of
+`transactional` or `textOnlyTransactional`), and a refusal reaches the client as
+JSON-RPC error -32803 with its reason
+(`SidecarRename_FollowsNegotiatedTransactionalWorkspaceEditCapabilityAsync`).
 Transactional clients apply saved source and sidecar edits together; this does
 not add a filesystem compare-and-swap guarantee against noncooperating writers.
+
+### Support by tool
+
+Each cell names the test that pins it. S is `DeclarationIdentitySidecarTests`,
+R is `RenameEngineSmokeTests` (both in `tests/Calor.Compiler.Tests`), L is
+`RenameHandlerTests` and E is `LspE2ETests` (in `tests/Calor.LanguageServer.Tests`).
+The public version is `website/content/guides/rename-and-move.mdx`; keep both in
+step when behaviour changes.
+
+| Task | `calor rename` | MCP `calor_file_write` | Editor (LSP) rename | Text edit, then `ids sync` |
+|---|---|---|---|---|
+| Function or member | Keeps ID: S `CalorRenameCommandKeepsFunctionIdentityAcrossFilesInRegisteredProject` | Keeps ID: S `McpRenameUsesPositionsAndKeepsNavigationIdentity` | Keeps ID: L `SidecarIdentitySurvivesLspRenameAndSaveWithoutSourceIdsAsync`, E `SidecarRename_FollowsNegotiatedTransactionalWorkspaceEditCapabilityAsync` | Keeps ID when unique: S `TextRenameAndFileMovePreserveIdentityAfterSync`; refuses when ambiguous: S `AmbiguousTextRenamesWriteNothing` |
+| Class | Keeps ID: S `CalorRenameCommandKeepsTypeAndFileLabelIdentityInRegisteredProject` | Keeps ID: S `McpClassRenameKeepsClassAndOverloadIdentityAndEditsUses`; refuses an unplaceable use: S `McpClassRenameRefusesWithSentenceWhenATypeUseIsNotIndexed` | Keeps ID: L `ClassRenameKeepsSelfTypedMemberIdentityAsync` | Keeps ID when unique: S `TextClassRenamePreservesSelfTypedMemberIdentity`; refuses when ambiguous: S `AmbiguousSelfTypedOverloadEditsAfterClassRenameWriteNothing` |
+| File label | Keeps ID: S `CalorRenameCommandKeepsTypeAndFileLabelIdentityInRegisteredProject` | Keeps ID: S `McpFileLabelRenamePreservesNamespaceAndEveryPersistedIdentity` | Keeps ID: L `FileLabelRenamePreservesSidecarIdentityNamespaceAndClrOwnersAsync` | Keeps ID: S `TextFileLabelRenameKeepsTheIdAfterSync` |
+| Move a member to another class or file | Not offered | Keeps ID: S `McpMoveAcrossClassesAndFilesRetainsExactIdentity` | Not offered | Same file keeps ID: S `TextMoveBetweenClassesInOneFileKeepsTheIdAfterSync`; other file mints a new ID silently: S `TextMoveToClassInAnotherFileMintsANewIdWithoutAMessage` |
+| Type declared across files | Refuses `SplitDeclaration`: R `TypeSplitGuardUsesActualQualifiedIdentity`, corpus `RN-06` | Refuses `SplitDeclaration` (same engine) | Keeps every part's ID: L `SplitTypeRenameKeepsEveryPartSidecarIdentityAsync`, `SplitTypeRenameEditsEveryPartAndThirdFileTypeUsesAsync` | Refuses as ambiguous: S `TextRenameOfSplitTypePartsRefusesAsAmbiguous` |

@@ -41,7 +41,7 @@ dotnet tool update -g calor
 | [`calor init`](/calor/cli/init/) | Initialize Calor with AI agent support and .csproj integration |
 | [`calor convert`](/calor/cli/convert/) | Convert single files between C# and Calor |
 | [`calor migrate`](/calor/cli/migrate/) | Migrate entire projects between C# and Calor |
-| [`calor ids`](/calor/cli/ids/) | Manage unique identifiers (check, assign, index) |
+| [`calor ids`](/calor/cli/ids/) | Synchronize, check, and index declaration IDs (sync, check, index) |
 | `calor index` | Build (`build`) or check (`status`) the persistent project index under `obj/calor` |
 | `calor query` | Ask the index: `symbol`, `callers`, `callees`, `impact` (`--effects [--row …]` for effect-row blast radius), `contracts`, `assumptions`, `effects` (declared / inferred row and verdict). `--json` on `callers`, `callees`, `impact` and `effects`; the MCP tool `calor_query` answers the same four from the same index |
 | [`calor benchmark`](/calor/cli/benchmark/) | Compare Calor vs C# across evaluation metrics |
