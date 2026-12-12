@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Explicit interface properties, indexers and events convert member by member (#1647).**
+  Calor has no explicit interface implementation. The converter preserved an explicit
+  interface method as C#, but dropped the `IFace.` qualifier from a property, indexer or
+  event. The member then became public or collided with a same-named member, and the whole
+  file fell back to C#. Each such member is now kept as member-level C# interop, and the rest
+  of the file converts natively.
 - **A partial class with its only part in one file no longer fails a multi-file build
   (#1511).** When a build compiles several files together, effect enforcement used to treat
   every `partial` class as open, so the effects of its static initializers were unknown and

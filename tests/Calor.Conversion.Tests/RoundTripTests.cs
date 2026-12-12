@@ -300,4 +300,55 @@ public class RoundTripTests
 
         Assert.Equal(expected, EmptyClauseRoundTripTests.Run(result.EmittedCSharp!, $"roundtrip_{name}"));
     }
+    private const string ExplicitInterfaceMembers = """
+        using System;
+
+        public interface IHas
+        {
+            int X { get; }
+            int this[int i] { get; }
+            event EventHandler E;
+        }
+
+        public class Holder : IHas
+        {
+            public int Subscriptions;
+            public int X => 1;
+            int IHas.X => 5;
+            int IHas.this[int i] => i * 2;
+            event EventHandler IHas.E { add { Subscriptions = Subscriptions + 1; } remove { } }
+        }
+
+        public static class Probe
+        {
+            public static string Run()
+            {
+                var holder = new Holder();
+                IHas has = holder;
+                has.E += (sender, args) => { };
+                return holder.X + "," + has.X + "," + has[3] + "," + holder.Subscriptions;
+            }
+        }
+        """;
+
+    /// <summary>
+    /// #1647: an explicit interface property, indexer or event has no Calor form. The
+    /// converter used to drop its qualifier, which collides with a same-named member (the
+    /// whole file then fell back to C#) or silently makes the member public. Each is now
+    /// preserved as member C# interop, like an explicit interface method.
+    /// </summary>
+    [Fact]
+    public void ExplicitInterfaceMembers_ArePreservedPerMember()
+    {
+        Assert.Equal("1,5,6,1", EmptyClauseRoundTripTests.Run(ExplicitInterfaceMembers, "original_explicit"));
+
+        var conversion = TestHelpers.ConvertCSharp(ExplicitInterfaceMembers, "Explicit");
+        Assert.True(conversion.Success, string.Join("; ", conversion.Issues.Select(issue => issue.Message)));
+        Assert.Equal(3, conversion.Losses.Count(loss => loss.Feature == "explicit-interface"));
+        Assert.DoesNotContain(conversion.Losses, loss => loss.Feature == "whole-file-preservation");
+
+        var result = TestHelpers.FullRoundTrip(ExplicitInterfaceMembers, "Explicit");
+        Assert.True(result.RoslynSuccess, string.Join("\n", result.RoslynErrors) + "\n" + result.CalorSource);
+        Assert.Equal("1,5,6,1", EmptyClauseRoundTripTests.Run(result.EmittedCSharp!, "roundtrip_explicit"));
+    }
 }
