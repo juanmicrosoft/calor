@@ -1280,8 +1280,25 @@ public static class TypeReferenceIndex
                         (symbol.QualifiedName.LastIndexOf('.') + 1)..],
                     simpleLookupName,
                     StringComparison.Ordinal));
-        var resolved = matches.Take(2).ToArray();
-        return resolved.Length == 1 ? resolved[0] : null;
+        return SingleTypeIdentity(matches);
+    }
+
+    /// <summary>
+    /// Returns the one type identity among <paramref name="candidates"/>, or null when
+    /// none or several match. The parts of a type declared across files share a
+    /// qualified name and count as one candidate; the first part represents them.
+    /// </summary>
+    public static TypeSymbol? SingleTypeIdentity(IEnumerable<TypeSymbol> candidates)
+    {
+        TypeSymbol? first = null;
+        foreach (var candidate in candidates)
+        {
+            if (first == null)
+                first = candidate;
+            else if (!string.Equals(first.QualifiedName, candidate.QualifiedName, StringComparison.Ordinal))
+                return null;
+        }
+        return first;
     }
 
     private static bool TryGetLookupName(
@@ -1342,15 +1359,12 @@ public static class TypeReferenceIndex
                             StringComparison.Ordinal)
                         || symbol.QualifiedName.EndsWith(
                             "." + qualifiedName,
-                            StringComparison.Ordinal)))
-                .ToArray();
-            return qualifiedMatches.Length == 1 ? qualifiedMatches[0] : null;
+                            StringComparison.Ordinal)));
+            return SingleTypeIdentity(qualifiedMatches);
         }
 
-        var simpleMatches = typeSymbols
-            .Where(symbol => string.Equals(symbol.Name, identifier.Text, StringComparison.Ordinal))
-            .ToArray();
-        return simpleMatches.Length == 1 ? simpleMatches[0] : null;
+        return SingleTypeIdentity(typeSymbols
+            .Where(symbol => string.Equals(symbol.Name, identifier.Text, StringComparison.Ordinal)));
     }
 
     private static bool IsQualifiedSeparator(

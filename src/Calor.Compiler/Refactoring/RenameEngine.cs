@@ -19,8 +19,9 @@ public enum RenameRefusal
     NameUnchanged,
     /// <summary>
     /// The type declaration spans several files under one qualified name
-    /// but carries one identity per file, so the edit set
-    /// would cover only one part and split the declaration. See #922.
+    /// but this index carries one identity per file, so the edit set
+    /// would cover only one part and split the declaration. Editor (LSP)
+    /// rename groups the parts and renames every one of them.
     /// </summary>
     SplitDeclaration,
     /// <summary>An occurrence's span does not hold the symbol's current name.</summary>

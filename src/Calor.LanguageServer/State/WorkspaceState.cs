@@ -165,7 +165,15 @@ public sealed class WorkspaceState
         ImmutableDictionary<DocumentUri, DocumentSnapshot> DocumentSnapshots,
         ImmutableDictionary<
             DocumentUri,
-            ImmutableArray<Calor.Compiler.Diagnostics.Diagnostic>> InheritanceDiagnostics);
+            ImmutableArray<Calor.Compiler.Diagnostics.Diagnostic>> InheritanceDiagnostics,
+        ImmutableDictionary<SymbolId, ImmutableArray<SymbolId>> TypeIdentityGroups)
+    {
+        /// <summary>
+        /// The part identities of one type declared across files, or the symbol alone.
+        /// </summary>
+        public ImmutableArray<SymbolId> IdentityGroup(SymbolId symbolId) =>
+            TypeIdentityGroups.TryGetValue(symbolId, out var group) ? group : [symbolId];
+    }
 
     private readonly ConcurrentDictionary<DocumentUri, DocumentState> _documents = new();
     private readonly ConcurrentDictionary<DocumentUri, DocumentState> _closedDocuments = new();
@@ -628,12 +636,13 @@ public sealed class WorkspaceState
             return false;
 
         var index = GetIndex(snapshot);
-        return !index.AmbiguousSymbols.Contains(symbolId)
-            && !index.IncompleteTypeSymbols.Contains(symbolId)
-            && index.BySymbol.TryGetValue(symbolId, out var occurrences)
+        return index.IdentityGroup(symbolId).All(part =>
+            !index.AmbiguousSymbols.Contains(part)
+            && !index.IncompleteTypeSymbols.Contains(part)
+            && index.BySymbol.TryGetValue(part, out var occurrences)
             && occurrences.Any(occurrence =>
                 occurrence.Kind == SymbolOccurrenceKind.Definition
-                && !occurrence.IsAmbiguous);
+                && !occurrence.IsAmbiguous));
     }
 
     public IReadOnlyList<ProjectSymbolOccurrence> FindSymbolOccurrences(
@@ -646,13 +655,16 @@ public sealed class WorkspaceState
         SymbolId symbolId,
         bool includeDeclaration)
     {
-        if (symbolId.IsNone
-            || !GetIndex(snapshot).BySymbol.TryGetValue(symbolId, out var occurrences))
-        {
+        if (symbolId.IsNone)
             return Array.Empty<ProjectSymbolOccurrence>();
-        }
 
-        return occurrences
+        // A type declared across files is one identity: every part's declaration
+        // and every reference resolved to any part belong to the same set.
+        var index = GetIndex(snapshot);
+        return index.IdentityGroup(symbolId)
+            .SelectMany(part => index.BySymbol.TryGetValue(part, out var occurrences)
+                ? occurrences
+                : ImmutableArray<ProjectSymbolOccurrence>.Empty)
             .Where(occurrence =>
                 includeDeclaration || occurrence.Kind != SymbolOccurrenceKind.Definition)
             .OrderBy(occurrence => occurrence.Doc.Uri.ToString(), StringComparer.Ordinal)
@@ -1346,10 +1358,8 @@ public sealed class WorkspaceState
                     type.QualifiedName[
                         (type.QualifiedName.LastIndexOf('.') + 1)..],
                     simpleReceiverName,
-                    StringComparison.Ordinal))
-            .Take(2)
-            .ToArray();
-        return matches.Length == 1 ? matches[0] : null;
+                    StringComparison.Ordinal));
+        return TypeReferenceIndex.SingleTypeIdentity(matches);
     }
 
     private static TextSpan? GetReceiverTypeReferenceSpan(BoundNode call)
@@ -1757,8 +1767,8 @@ public sealed class WorkspaceState
                 ?? Enumerable.Empty<(WorkspaceDocumentSnapshot Owner, TypeSymbol Symbol)>())
             .ToArray();
 
-        // Type parts share CLR identity across file labels. Per-file occurrence
-        // sets cannot safely rename one part of that declaration.
+        // Type parts share CLR identity across file labels. The index keeps one
+        // symbol per part and groups the parts so rename edits every part.
         var declaringDocumentCounts = typeSymbols
             .Where(candidate => !candidate.Symbol.Id.IsNone
                 && candidate.Owner.Analysis.Ast != null)
@@ -1770,6 +1780,19 @@ public sealed class WorkspaceState
                     .Distinct(StringComparer.Ordinal)
                     .Count(),
                 StringComparer.Ordinal);
+        var typeIdentityGroups = typeSymbols
+            .Where(candidate => !candidate.Symbol.Id.IsNone
+                && candidate.Owner.Analysis.Ast != null
+                && declaringDocumentCounts[candidate.Symbol.QualifiedName] > 1)
+            .GroupBy(candidate => candidate.Symbol.QualifiedName, StringComparer.Ordinal)
+            .SelectMany(group =>
+            {
+                var parts = group.Select(candidate => candidate.Symbol.Id)
+                    .Distinct()
+                    .ToImmutableArray();
+                return parts.Select(part => KeyValuePair.Create(part, parts));
+            })
+            .ToImmutableDictionary();
 
         foreach (var document in documents)
         {
@@ -1916,7 +1939,8 @@ public sealed class WorkspaceState
             documents.ToImmutableDictionary(
                 document => DocumentUri.From(document.Document.Uri),
                 document => document.Analysis),
-            BuildInheritanceDiagnostics(documents));
+            BuildInheritanceDiagnostics(documents),
+            typeIdentityGroups);
 
         void AddCallOccurrences(
             WorkspaceDocumentSnapshot document,

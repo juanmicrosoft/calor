@@ -154,9 +154,8 @@ public static class RenameCommand
         RenameRefusal.NotAnIdentifier => "the new name is not a valid identifier.",
         RenameRefusal.NameUnchanged => "the new name matches the current name.",
         RenameRefusal.SplitDeclaration =>
-            "the declaration spans several files under one name (a module, or a type "
-                + "declared across files). Renaming one part would split it silently; "
-                + "see issue #922.",
+            "the type is declared across several files. Renaming one part would split it "
+                + "silently; use editor rename (calor lsp), which renames every part.",
         RenameRefusal.InexactOccurrence =>
             "an occurrence no longer reads as the symbol's name — the sources changed "
                 + "under the index.",

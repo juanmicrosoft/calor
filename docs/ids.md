@@ -139,7 +139,12 @@ top-level MCP identity tool. Refactor actions reject stale source or sidecar
 snapshots and parameters belonging to a different action.
 
 MCP type rename retains the explicit `TypeReferencesNotIndexed` refusal; LSP type
-rename uses its type-aware index. LSP rename returns source and sidecar changes
+rename uses its type-aware index. LSP rename also covers a `partial` type declared
+across several files: the parts form one identity group, every part and every
+reference to any part is edited, and the sidecar edit carries an explicit
+relocation per part so each part keeps its ID
+(`SplitTypeRenameKeepsEveryPartSidecarIdentityAsync`). `RenameEngine` (MCP and
+`calor rename`) still refuses such a type with `SplitDeclaration`. LSP rename returns source and sidecar changes
 together in one client-applied `WorkspaceEdit`; server-side preparation writes
 neither. Sidecar-backed LSP rename requires transactional text-edit support from
 the client and refuses unsaved source buffers that differ from disk.
