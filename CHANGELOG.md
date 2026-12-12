@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `calor init --ai claude` and `calor init --ai codex` now write the short *pointer* form of
+  the agent file by default. The pointer form tells the agent to read the syntax primer
+  (`calor://primer`) instead of carrying its text. A check on 2026-12-12 recorded both
+  Claude Code 2.1.326 and Codex CLI 0.172.0 reading the primer through the MCP server
+  (#1820). The pointer form is about 1,590 tokens shorter per session.
+  `--primer inline` restores the old file. Gemini CLI and GitHub Copilot still get the primer
+  inline, because neither client has been checked. An existing project changes only when
+  you run `calor init` again.
+- The four agent files that `calor init` writes no longer name a .NET version, and the
+  Copilot file says Copilot has no write hook instead of calling hooks best-effort (#1650).
+- `docs/cli/init.md` now lists exactly the files each `--ai` option writes. It used to
+  list skill files and a `.mcp.json` that `calor init` stopped writing. A test now
+  compares these tables, and the getting-started pages, with what the initializer
+  reports (#1650).
+
+### Known limits
+
+- Codex CLI 0.172.0 and Gemini CLI 0.73.0 ignore the MCP server and hooks that `calor init`
+  registers until you trust the project folder (#1820, #1652).
+- `calor_check` and `calor_file_write` put `anyOf`/`allOf` at the top of their input
+  schema. The Anthropic Messages API is reported to reject that. Claude Code 2.1.326 lists
+  both tools, and a session through its MCP server succeeded, but whether it rewrites these
+  schemas is not verified. See "Tool schema limits by client" in `docs/cli/mcp.md` (#1652).
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

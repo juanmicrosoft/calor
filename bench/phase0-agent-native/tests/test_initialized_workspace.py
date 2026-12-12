@@ -240,7 +240,13 @@ class CompilerBackedTests(unittest.TestCase):
             self.assertEqual(digest, hashlib.sha256((archive / relative).read_bytes()).hexdigest())
         for relative in ("CLAUDE.md", ".claude/settings.json", ".calor/config.json"):
             self.assertEqual((self.ws / relative).read_bytes(), (archive / relative).read_bytes())
-        self.assertIn("calor://primer", (archive / "CLAUDE.md").read_text())
+        # #1650: the form follows claude's defaultPrimer in the generated agents.json.
+        agents = json.loads((REPO / "src/Calor.Compiler/Resources/Teaching/Generated/agents.json").read_text())
+        agent_file = (archive / "CLAUDE.md").read_text()
+        if agents["claude"]["defaultPrimer"] == "pointer":
+            self.assertIn("Rule 0: Read `calor://primer` before writing Calor", agent_file)
+        else:
+            self.assertIn("Rule 0: Read the primer below before writing Calor", agent_file)
         self.assertIn("calor://primer", (archive / "primer.jsonl").read_text())
         self.assertEqual(exemplar.read_bytes(), (archive / "exemplar.txt").read_bytes())
         mcp = json.loads((self.out / "mcp-config.json").read_text())["mcpServers"]["calor"]
