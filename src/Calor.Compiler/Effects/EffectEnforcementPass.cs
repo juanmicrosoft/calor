@@ -68,54 +68,82 @@ public sealed class EffectEnforcementPass
     /// <summary>
     /// v0.16 W5 (gate 11) — the <see cref="ProcessScc"/> fixpoint cap, injectable
     /// so a pin can drive a three-hop fixture into the cap at 2 rather than
-    /// building a hundred-function SCC. Must be at least 1.
+    /// building a hundred-function SCC. Must be at least 1 when set.
     ///
-    /// <para>An injected value is used <b>verbatim</b>, so the pins see exactly the
-    /// cap they set. When nothing is injected the cap applied to an SCC is
-    /// <c>max(DefaultSccFixpointIterationCap, scc.Count + 1)</c>: monotone growth
-    /// over an SCC of n members needs at most n − 1 rounds of back-edge travel
-    /// plus one confirming round, so with that floor Calor0406 at this site can
-    /// only fire for an inference that is not monotone — a bug — never for a
-    /// large but well-behaved recursive group.</para>
+    /// <para><c>null</c> (the default) means "not configured", and assigning
+    /// <c>null</c> is the identity: the pass then applies
+    /// <c>max(DefaultSccFixpointIterationCap, scc.Count + 1)</c>. A non-null value is
+    /// used <b>verbatim</b>, so the pins see exactly the cap they set. Before #1142
+    /// this was an <c>int</c> whose <c>init</c> also set an "injected" flag, so
+    /// assigning it at all — even to the default — silently switched off the size
+    /// floor (#1141). Keep configured-vs-defaulted in the value, never in a side
+    /// flag.</para>
+    ///
+    /// <para><b>Why <c>scc.Count + 1</c> suffices (the floor is exactly tight, by
+    /// design).</b> Invariant relied on (audited at every <c>ComputedEffects</c>
+    /// read in #1142, not mechanically enforced): every read of an SCC member's current set
+    /// inside <see cref="InferEffects"/> is joined unconditionally into the result
+    /// (<c>effects.Union(_computedEffects[member])</c>; see the
+    /// <c>SccMembers.Contains</c> sites), and nothing else in a member's inference
+    /// depends on another member's current set. So each round computes
+    /// <c>S(f) := L(f) ⊔ ⨆ S(c)</c> over f's SCC callees c, where L(f) is fixed for
+    /// the whole loop. The least fixpoint is <c>S*(f) = ⨆ L(s)</c> over every s
+    /// that reaches f. Members are visited in one fixed order each round, and an
+    /// update is visible to members visited later in the same round. Call an edge
+    /// of a path a <i>descent</i> when its target is visited before its source.
+    /// By induction on k, after round k every f holds L(s) for every s reaching f
+    /// along a simple path with at most k − 1 descents (round 1 carries L(s)
+    /// across every non-descending edge; each later round carries it across one
+    /// more descent and then every following non-descending edge). A simple path
+    /// in an n-member SCC has at most n − 1 edges, so after round n every member
+    /// holds S*; round n + 1 changes nothing and confirms it. Since ⊔ is
+    /// associative, commutative and idempotent this holds for any join, including
+    /// Unknown absorption. The doubly linked chain attains the bound (its order
+    /// makes every hop of one direction a descent), so the floor has no slack
+    /// <b>and needs none</b>. If a change ever makes a member's inference depend
+    /// on another member's set other than by joining it (a filter, a map, a
+    /// branch on its contents), this argument no longer applies: re-derive the
+    /// bound or add a margin here.</para>
+    ///
+    /// <para><see cref="CheckRowCompatibility"/> reuses this floor over the whole
+    /// module's function count as a generous round budget; the argument above is
+    /// about <see cref="ProcessScc"/> only.</para>
     /// </summary>
-    internal int SccFixpointIterationCap
+    internal int? SccFixpointIterationCap
     {
         get => _sccFixpointIterationCap;
-        init
-        {
-            _sccFixpointIterationCap = value >= 1
-                ? value
-                : throw new ArgumentOutOfRangeException(nameof(SccFixpointIterationCap), value, "The cap must be at least 1.");
-            _sccCapInjected = true;
-        }
+        init => _sccFixpointIterationCap = value is null or >= 1
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(SccFixpointIterationCap), value, "The cap must be at least 1.");
     }
 
     /// <summary>
     /// v0.16 W5 (gate 11) — the <see cref="PropagateInstantiatedCharges"/> worklist
-    /// cap, injectable for the same reason. Defaults to
-    /// <see cref="DefaultInstantiatedChargeIterationCap"/>; must be at least 1.
+    /// cap, injectable for the same reason. <c>null</c> (the default) means
+    /// <see cref="DefaultInstantiatedChargeIterationCap"/>; must be at least 1 when set.
     /// </summary>
-    internal int InstantiatedChargeIterationCap
+    internal int? InstantiatedChargeIterationCap
     {
         get => _instantiatedChargeIterationCap;
-        init => _instantiatedChargeIterationCap = value >= 1
+        init => _instantiatedChargeIterationCap = value is null or >= 1
             ? value
             : throw new ArgumentOutOfRangeException(nameof(InstantiatedChargeIterationCap), value, "The cap must be at least 1.");
     }
 
-    private readonly int _sccFixpointIterationCap = DefaultSccFixpointIterationCap;
-    private readonly bool _sccCapInjected;
-    private readonly int _instantiatedChargeIterationCap = DefaultInstantiatedChargeIterationCap;
+    private readonly int? _sccFixpointIterationCap;
+    private readonly int? _instantiatedChargeIterationCap;
 
     /// <summary>
     /// The cap <see cref="ProcessScc"/> applies to an SCC of <paramref name="sccSize"/>
-    /// members: the injected value verbatim, else the default floored at
+    /// members: the configured value verbatim, else the default floored at
     /// <c>sccSize + 1</c> (see <see cref="SccFixpointIterationCap"/>).
     /// </summary>
     internal int EffectiveSccFixpointIterationCap(int sccSize) =>
-        _sccCapInjected
-            ? _sccFixpointIterationCap
-            : Math.Max(DefaultSccFixpointIterationCap, sccSize + 1);
+        _sccFixpointIterationCap ?? Math.Max(DefaultSccFixpointIterationCap, sccSize + 1);
+
+    /// <summary>The worklist cap <see cref="PropagateInstantiatedCharges"/> applies.</summary>
+    internal int EffectiveInstantiatedChargeIterationCap =>
+        _instantiatedChargeIterationCap ?? DefaultInstantiatedChargeIterationCap;
 
     // Delegated call graph analysis (populated by Enforce)
     private CallGraphAnalysis _callGraphAnalysis = null!;
@@ -2232,7 +2260,7 @@ public sealed class EffectEnforcementPass
 
         var queue = new Queue<string>(_rank1Charged);
         var iterations = 0;
-        var maxIterations = _instantiatedChargeIterationCap;
+        var maxIterations = EffectiveInstantiatedChargeIterationCap;
 
         while (queue.Count > 0 && iterations < maxIterations)
         {
