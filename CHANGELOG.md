@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changes
+
+- **Exact effect entries for BCL members proven pure (#1731).** The built-in effect manifest
+  already called these members pure through a broad entry: the `System.String` wildcard
+  (`"*"`), a member name such as `ToString`, or a type default. That broad entry is a
+  documented assumption, because other members it covers can run culture, provider or
+  override code. Each overload below now also has an *exact entry*, keyed on its whole
+  parameter list. An exact entry wins over the broad one, so these overloads stay pure even
+  if an assumption is later withdrawn. Every other member keeps its assumed contract, so no
+  program is rejected and no diagnostic changes. The effects reference lists both sets.
+  - `System.String`: 13 overloads, for example `Trim()`, `IsNullOrWhiteSpace(string)`,
+    `Equals(string)`, `CompareOrdinal` and the `char` overloads of `Contains`, `IndexOf`,
+    `StartsWith` and `EndsWith`. Culture-sensitive members (`ToUpper`, `Compare`, the
+    `string` overloads of `StartsWith` and `IndexOf`) and members that can throw
+    (`Substring`, `Replace`) stay assumed.
+  - Numbers and `bool`: `Equals(T)`, `CompareTo(T)` and `GetHashCode()` on `int`, `long`,
+    `double` and `bool`, plus both `bool.ToString` overloads. `Parse`, `TryParse` and
+    numeric `ToString` stay assumed.
+  - `System.Linq.Enumerable`: `Empty<T>()` only. The other 60 operators stay assumed.
+  - `Object.Equals` and `GetHashCode`: no exact entry is possible, because every overload
+    calls the runtime type's override; both stay assumed. `GetType()` and
+    `ReferenceEquals(object, object)` get exact entries.
+  - `Nullable<T>`: the `HasValue` getter, `GetValueOrDefault()`, and `GetValueOrDefault(T)`
+    and the constructor for `int`, `long`, `double` and `bool`. `Value`, `ToString`,
+    `Equals` and `GetHashCode` stay assumed.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

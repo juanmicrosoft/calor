@@ -43,7 +43,20 @@
       "type": "System.String",
       "defaultEffects": [],
       "methods": {
-        "*": []
+        "*": [],
+        "IsNullOrEmpty(System.String)": [],
+        "IsNullOrWhiteSpace(System.String)": [],
+        "ToUpperInvariant()": [],
+        "ToLowerInvariant()": [],
+        "ToString()": [],
+        "Trim()": [],
+        "Equals(System.String)": [],
+        "Equals(System.String,System.String)": [],
+        "CompareOrdinal(System.String,System.String)": [],
+        "Contains(System.Char)": [],
+        "IndexOf(System.Char)": [],
+        "StartsWith(System.Char)": [],
+        "EndsWith(System.Char)": []
       },
       "getters": {
         "Length": []
@@ -77,7 +90,10 @@
       "methods": {
         "Parse": [],
         "TryParse": [],
-        "ToString": []
+        "ToString": [],
+        "Equals(System.Int32)": [],
+        "CompareTo(System.Int32)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -86,7 +102,10 @@
       "methods": {
         "Parse": [],
         "TryParse": [],
-        "ToString": []
+        "ToString": [],
+        "Equals(System.Int64)": [],
+        "CompareTo(System.Int64)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -102,7 +121,10 @@
         "Parse": [],
         "TryParse": [],
         "ToString": [],
-        "IsNaN(System.Double)": []
+        "IsNaN(System.Double)": [],
+        "Equals(System.Double)": [],
+        "CompareTo(System.Double)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -111,7 +133,12 @@
       "methods": {
         "Parse": [],
         "TryParse": [],
-        "ToString": []
+        "ToString": [],
+        "ToString()": [],
+        "ToString(System.IFormatProvider)": [],
+        "Equals(System.Boolean)": [],
+        "CompareTo(System.Boolean)": [],
+        "GetHashCode()": []
       }
     },
     {
@@ -526,6 +553,7 @@
         "Range": [],
         "Repeat": [],
         "Empty": [],
+        "Empty()": [],
         "ElementAt": [],
         "ElementAtOrDefault": [],
         "Chunk": [],
@@ -554,12 +582,30 @@
         "GetHashCode": [],
         "GetType": [],
         "ReferenceEquals": [],
-        "MemberwiseClone": []
+        "MemberwiseClone": [],
+        "GetType()": [],
+        "ReferenceEquals(System.Object,System.Object)": []
       }
     },
     {
       "type": "System.Nullable`1",
-      "defaultEffects": []
+      "defaultEffects": [],
+      "methods": {
+        "GetValueOrDefault()": [],
+        "GetValueOrDefault(System.Int32)": [],
+        "GetValueOrDefault(System.Int64)": [],
+        "GetValueOrDefault(System.Double)": [],
+        "GetValueOrDefault(System.Boolean)": []
+      },
+      "getters": {
+        "HasValue": []
+      },
+      "constructors": {
+        "(System.Int32)": [],
+        "(System.Int64)": [],
+        "(System.Double)": [],
+        "(System.Boolean)": []
+      }
     },
     {
       "type": "System.Type",

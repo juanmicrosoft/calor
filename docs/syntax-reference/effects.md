@@ -781,6 +781,14 @@ Lambdas and callback values you pass to these members are not part of the
 assumption. They are charged their own rows at the call site, so a `Where`
 whose lambda prints still needs `! cw`.
 
+Since 0.33, each overload shown to run no culture, provider, override or
+callback code has its own *exact entry*: a manifest entry keyed on the whole
+parameter list, such as `Trim()` or `Equals(System.Int32)`. An exact entry wins
+over an entry for the member's name, which wins over the type's `"*"` wildcard.
+So an exact entry stays pure if the assumption behind the name or wildcard is
+ever withdrawn. Each group below lists its exact entries; every other member of
+the group still rests on the assumption. No program is rejected by this change.
+
 ### `System.String`
 
 Every `System.String` method is pure through one wildcard entry (`"*": []`).
@@ -800,11 +808,16 @@ These members read the current culture or run code from their arguments:
   `IEnumerable<T>`, call `ToString` on each value. The `IEnumerable` overloads
   of `Concat` and `Join` also run the sequence's enumerator.
 
-For members that use ordinal or invariant rules the pure contract is correct:
-`Length`, `Equals(string)`, `Contains`, `Replace`, `Split`, `Trim`,
-`Substring`, `ToUpperInvariant`, `ToLowerInvariant`, the `char` overloads of
-`IndexOf`, and overloads given `StringComparison.Ordinal`,
-`OrdinalIgnoreCase`, `InvariantCulture` or `InvariantCultureIgnoreCase`.
+Exact entries (ordinal or invariant, and no throw path): the `Length` getter,
+`IsNullOrEmpty(string)`, `IsNullOrWhiteSpace(string)`, `ToUpperInvariant()`,
+`ToLowerInvariant()`, `ToString()`, `Trim()`, `Equals(string)`,
+`Equals(string, string)`, `CompareOrdinal(string, string)`, and the `char`
+overloads of `Contains`, `IndexOf`, `StartsWith` and `EndsWith`.
+
+Other ordinal members, such as `Substring`, `Replace`, `Split` and the overloads
+given `StringComparison.Ordinal`, stay on the wildcard. They throw on a bad
+argument, and building the exception message reads `CultureInfo.CurrentUICulture`,
+which a `CultureInfo` subclass can also replace.
 
 The static properties `StringComparer.Ordinal`, `OrdinalIgnoreCase`,
 `InvariantCulture` and `InvariantCultureIgnoreCase` are pure since 0.32. Each
@@ -821,9 +834,16 @@ With a provider argument they call its `GetFormat` method, which is your code.
 Interpolating or concatenating an `int`, `long` or `double` (`"${n}"`,
 `"n=" + n`) formats the value the same way and is pure for the same reason.
 
-The `bool` members read no culture: `bool.ToString()` returns `True` or
-`False`, and `bool.Parse` accepts only those words, ignoring case and
-surrounding white space.
+Exact entries: `Equals(T)`, `CompareTo(T)` and `GetHashCode()` on `int`,
+`long` and `double` compare or hash the value. On `bool`, the same three and
+both `ToString` overloads are exact: `ToString()` returns `True` or `False`,
+and `ToString(IFormatProvider)` never calls the provider.
+
+`bool.Parse` and `bool.TryParse` read no culture on success and accept only
+those two words, ignoring case and surrounding white space. They stay on the
+name entry: `Parse` throws on any other input, and its exception message reads
+the UI culture as above; `TryParse` writes an `out` argument, which an exact
+entry cannot spell.
 
 Other formatting is already charged `unknown`, not assumed: interpolating or
 concatenating a `decimal`, `float`, `uint`, `object` or type-parameter value.
@@ -841,13 +861,18 @@ All 61 `Enumerable` operators in the manifest are pure, including `Where`,
   the default comparer used by operators such as `Distinct`, `Contains`,
   `GroupBy`, `OrderBy`, `Min` and `Max`.
 
+Every operator with a source argument also throws when it is `null`, and the
+exception message reads the UI culture. The one exact entry is `Empty<T>()`,
+which takes no argument and returns a cached empty sequence.
+
 ### `Object.Equals` and `GetHashCode`
 
 `Equals` and `GetHashCode` on `System.Object` are pure. A call through an
 `object` receiver dispatches to the override of the value's runtime type,
 which can do anything. The static `object.Equals(a, b)` calls the same
-override. `ReferenceEquals` and `GetType` run no user code, so their pure
-contract is correct.
+override. No overload of `Equals` or `GetHashCode` on `System.Object` can have
+an exact entry. Exact entries: `GetType()` and `ReferenceEquals(object, object)`,
+which are not virtual and run no user code.
 
 ### `Nullable<T>`
 
@@ -859,7 +884,11 @@ type's default entry. Two parts of that are assumed:
 - `Equals`, `GetHashCode` and `ToString` forward to the wrapped value, so they
   run that type's overrides.
 
-For `HasValue` and `GetValueOrDefault()` the pure contract is correct.
+Exact entries, which only read or copy the flag and the stored value: the
+`HasValue` getter, `GetValueOrDefault()`, and `GetValueOrDefault(T)` and the
+`Nullable<T>(T)` constructor for `int`, `long`, `double` and `bool`. Other
+instantiations of those two members stay on the type default: an exact entry
+names concrete parameter types, not `T`.
 
 ### Namespace defaults: `System.Reflection`, `System.Threading`, `System.Threading.Tasks`
 
