@@ -659,6 +659,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         {
             crossModuleMap = Calor.Compiler.CompilationDriver.BuildCrossModuleFunctionMap(
                 sourceFileInfos, out crossModuleTypes);
+            // Intermediate output is the natural home for the cross-build projection cache (#1836).
+            crossModuleTypes.ProjectionCacheDirectory = Path.Combine(OutputDirectory, ".calor-warm");
         }
         var crossModuleReuse = Calor.Compiler.CrossModuleCacheReuse.Evaluate(
             sourceFileInfos, crossModuleMap, crossModuleTypes, priorCache,
@@ -1020,6 +1022,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                 .Select(path => new Calor.Compiler.CodeGen.GeneratedCSharpSource(
                     File.ReadAllText(path), path))
                 .ToList();
+            Calor.Compiler.CodeGen.GeneratedValidationBaseline? validationEvidence = null;
             var validation = generatedSources.Count == 0
                 ? null
                 : Calor.Compiler.CodeGen.GeneratedCSharpCompiler.Validate(
@@ -1049,7 +1052,9 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                     PreprocessorSymbols = DefineConstants.Split(
                         [';', ','],
                         StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                });
+                }, Calor.Compiler.CodeGen.GeneratedValidationBaseline.Load(crossModuleTypes?.ProjectionCacheDirectory),
+                out validationEvidence);
+            Calor.Compiler.CodeGen.GeneratedValidationBaseline.Store(crossModuleTypes?.ProjectionCacheDirectory, validationEvidence);
             if (validation != null && !validation.CompilationSuccess)
             {
                 generatedValidationFailed = true;

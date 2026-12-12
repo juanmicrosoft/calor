@@ -10821,6 +10821,127 @@ public static class PreservedSourceNullableContext
 /// whose failures are unassertable (missing-reference noise drowns real emitter
 /// defects).</para>
 /// </summary>
+/// <summary>Evidence of an error-free generated-output validation (#1836).</summary>
+public sealed class GeneratedValidationBaseline
+{
+    public string Context { get; set; } = "";
+    /// <summary>Tree path -> [text hash, declaration-skeleton hash].</summary>
+    public Dictionary<string, string[]> Trees { get; set; } = [];
+
+    /// <summary>
+    /// The baseline stored in a warm-cache directory, or null. It is environment-specific
+    /// (framework references), so it is kept beside the build state, not in it.
+    /// </summary>
+    internal static GeneratedValidationBaseline? Load(string? directory)
+    {
+        if (directory is null)
+            return null;
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<GeneratedValidationBaseline>(
+                File.ReadAllText(Path.Combine(directory, "validation.json")));
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Stores <paramref name="baseline"/>, or deletes the stored one when null.</summary>
+    internal static void Store(string? directory, GeneratedValidationBaseline? baseline)
+    {
+        if (directory is null)
+            return;
+        try
+        {
+            var path = Path.Combine(directory, "validation.json");
+            if (baseline is null)
+            {
+                File.Delete(path);
+                return;
+            }
+            Directory.CreateDirectory(directory);
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temp, System.Text.Json.JsonSerializer.Serialize(baseline));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    internal static string Hash(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+
+    /// <summary>Null when the context is one whose validation is never reused.</summary>
+    internal static string? ContextHash(GeneratedCSharpCompilationContext context)
+    {
+        if (context.SourceCodeKind != Microsoft.CodeAnalysis.SourceCodeKind.Regular
+            || context.TreatWarningsAsErrors
+            || context.Features?.Any() == true
+            || context.References?.Any() == true
+            || context.MetadataReferenceResolver != null || context.SourceReferenceResolver != null
+            || context.AnalyzerPaths?.Any(File.Exists) == true)
+            return null;
+        var builder = new System.Text.StringBuilder()
+            .Append(typeof(GeneratedValidationBaseline).Assembly.ManifestModule.ModuleVersionId).Append('\n')
+            .Append(Environment.Version).Append('\n')
+            .Append(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()).Append('\n')
+            .Append(context.AllowUnsafe).Append(context.OutputKind).Append(context.LanguageVersion)
+            .Append(context.DocumentationMode).Append(context.NullableContextOptions)
+            .Append(context.IncludeImplicitSystemUsing).Append(context.IncludeImplicitGlobalUsings).Append('\n')
+            .AppendJoin(';', context.PreprocessorSymbols ?? []).Append('\n');
+        foreach (var reference in context.ReferencePaths ?? [])
+        {
+            var file = new FileInfo(reference);
+            builder.Append(Path.GetFullPath(reference)).Append('|')
+                .Append(file.Exists ? file.Length : -1).Append('|')
+                .Append(file.Exists ? file.LastWriteTimeUtc.Ticks : 0).Append('\n');
+        }
+        return Hash(builder.ToString());
+    }
+
+    /// <summary>Hash of a tree's tokens with every member body replaced by a marker.</summary>
+    internal static string SkeletonHash(string text, GeneratedCSharpCompilationContext context)
+    {
+        var options = new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(context.LanguageVersion,
+            context.DocumentationMode, context.SourceCodeKind, context.PreprocessorSymbols ?? []);
+        var root = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(text, options).GetRoot();
+        var builder = new System.Text.StringBuilder();
+        var pending = new Stack<Microsoft.CodeAnalysis.SyntaxNodeOrToken>();
+        pending.Push(root);
+        while (pending.TryPop(out var item))
+        {
+            if (item.IsToken)
+            {
+                builder.Append(item.AsToken().Text).Append('\u0001');
+                continue;
+            }
+            var node = item.AsNode()!;
+            if (IsMemberBody(node))
+            {
+                builder.Append("\u0002body\u0001");
+                continue;
+            }
+            var children = node.ChildNodesAndTokens();
+            for (var index = children.Count - 1; index >= 0; index--)
+                pending.Push(children[index]);
+        }
+        return Hash(builder.ToString());
+
+        static bool IsMemberBody(Microsoft.CodeAnalysis.SyntaxNode node) => node.Parent switch
+        {
+            Microsoft.CodeAnalysis.CSharp.Syntax.BaseMethodDeclarationSyntax member =>
+                node == member.Body || node == member.ExpressionBody,
+            Microsoft.CodeAnalysis.CSharp.Syntax.AccessorDeclarationSyntax accessor =>
+                node == accessor.Body || node == accessor.ExpressionBody,
+            Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax property => node == property.ExpressionBody,
+            Microsoft.CodeAnalysis.CSharp.Syntax.IndexerDeclarationSyntax indexer => node == indexer.ExpressionBody,
+            _ => false
+        };
+    }
+}
+
 public static class GeneratedCSharpCompiler
 {
     public const string SystemUsingPreamble = "global using System;\n";
@@ -10959,6 +11080,99 @@ public static class GeneratedCSharpCompiler
     public static GeneratedCSharpValidation Validate(
         IEnumerable<GeneratedCSharpSource> csharpSources,
         GeneratedCSharpCompilationContext context)
+        => ValidateCore(csharpSources, context, onlyTrees: null);
+
+    /// <summary>
+    /// <see cref="Validate(IEnumerable{GeneratedCSharpSource}, GeneratedCSharpCompilationContext)"/>
+    /// that reuses the previous error-free validation (#1836). Returns exactly the errors a
+    /// full validation returns; <paramref name="next"/> is the evidence to record (null when
+    /// errors were found or the context cannot be reused).
+    /// </summary>
+    /// <remarks>
+    /// Soundness. C# binds a tree against its own text and the declarations of the others:
+    /// a member body never changes how another tree binds or which errors it has. The
+    /// skeleton hash covers each tree's tokens with member bodies (method, accessor,
+    /// constructor, operator and property expression bodies) replaced by a marker, so it
+    /// keeps every declaration, initializer, constant, attribute and default value. When
+    /// the context is unchanged, the set of trees is the same, the previous validation found
+    /// no error, and every tree whose text changed has the same skeleton, then every error
+    /// of a full validation lies in a changed tree; those are the changed trees' semantic
+    /// model diagnostics. Not reused, so always validated in full: scripts, source
+    /// generators or analyzers, parse features (interceptors), explicit metadata references
+    /// or resolvers, and warnings treated as errors (unused-member warnings depend on other
+    /// trees' bodies).
+    /// </remarks>
+    internal static GeneratedCSharpValidation Validate(
+        IEnumerable<GeneratedCSharpSource> csharpSources,
+        GeneratedCSharpCompilationContext context,
+        GeneratedValidationBaseline? baseline,
+        out GeneratedValidationBaseline? next)
+    {
+        var sources = csharpSources.ToList();
+        var all = sources.Concat(context.AdditionalSources ?? []).ToList();
+        var contextHash = GeneratedValidationBaseline.ContextHash(context);
+        if (contextHash is null || all.Select(source => source.Path).Distinct(StringComparer.Ordinal).Count() != all.Count)
+        {
+            next = null;
+            return ValidateCore(sources, context, onlyTrees: null);
+        }
+        var texts = all.ToDictionary(source => source.Path, source => GeneratedValidationBaseline.Hash(source.Text),
+            StringComparer.Ordinal);
+        HashSet<string>? only = null;
+        var skeletons = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (baseline is not null && baseline.Context == contextHash && baseline.Trees.Count == all.Count
+            && all.All(source => baseline.Trees.ContainsKey(source.Path)))
+        {
+            only = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var source in all)
+            {
+                if (baseline.Trees[source.Path][0] == texts[source.Path])
+                {
+                    skeletons[source.Path] = baseline.Trees[source.Path][1];
+                    continue;
+                }
+                var skeleton = GeneratedValidationBaseline.SkeletonHash(source.Text, context);
+                skeletons[source.Path] = skeleton;
+                only.Add(source.Path);
+                if (skeleton != baseline.Trees[source.Path][1])
+                {
+                    only = null;
+                    break;
+                }
+            }
+        }
+        LastLimitedTreeCount = only?.Count;
+        var result = ValidateCore(sources, context, only);
+        if (!result.CompilationSuccess)
+        {
+            next = null;
+            return result;
+        }
+        next = new GeneratedValidationBaseline
+        {
+            Context = contextHash,
+            // A recorded skeleton is reused only for the same text under the same context.
+            Trees = all.ToDictionary(source => source.Path, source => new[]
+            {
+                texts[source.Path],
+                skeletons.TryGetValue(source.Path, out var known)
+                    ? known
+                    : baseline is not null && baseline.Context == contextHash
+                        && baseline.Trees.TryGetValue(source.Path, out var recorded) && recorded[0] == texts[source.Path]
+                        ? recorded[1]
+                        : GeneratedValidationBaseline.SkeletonHash(source.Text, context)
+            }, StringComparer.Ordinal)
+        };
+        return result;
+    }
+
+    /// <summary>Trees the last incremental validation on this thread was limited to; null when full (tests).</summary>
+    [ThreadStatic] internal static int? LastLimitedTreeCount;
+
+    private static GeneratedCSharpValidation ValidateCore(
+        IEnumerable<GeneratedCSharpSource> csharpSources,
+        GeneratedCSharpCompilationContext context,
+        IReadOnlySet<string>? onlyTrees)
     {
         var requestedSources = csharpSources.ToList();
         var sourceList = requestedSources
@@ -10991,7 +11205,9 @@ public static class GeneratedCSharpCompiler
                 source.Text, parseOptions, source.Path))
             .ToList();
 
+        // Restricted validation (onlyTrees) reports the errors of the named trees only.
         var syntaxErrors = sourceTrees
+            .Where(t => onlyTrees is null || onlyTrees.Contains(t.FilePath))
             .SelectMany(t => t.GetDiagnostics())
             .Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
             .ToList();
@@ -11053,8 +11269,12 @@ public static class GeneratedCSharpCompiler
             context.AnalyzerPaths,
             context.AdditionalFilePaths,
             context.AnalyzerConfigPath);
+        var diagnostics = onlyTrees is null
+            ? compilation.GetDiagnostics()
+            : [.. compilation.SyntaxTrees.Where(tree => onlyTrees.Contains(tree.FilePath))
+                .SelectMany(tree => compilation.GetSemanticModel(tree).GetDiagnostics())];
         var compilationErrors = generatorDiagnostics
-            .Concat(compilation.GetDiagnostics())
+            .Concat(diagnostics)
             .Where(d =>
                 d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error ||
                 context.TreatWarningsAsErrors &&
