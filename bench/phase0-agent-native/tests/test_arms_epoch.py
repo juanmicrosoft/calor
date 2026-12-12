@@ -11,6 +11,7 @@ from pathlib import Path
 BENCH = Path(__file__).resolve().parents[1]
 DRIVER = BENCH / "run-arms-epoch.py"
 FIXTURE = BENCH / "tests/fixtures/arm-definitions"
+MODEL = "claude-opus-5-5"
 
 STUB = r'''#!PYTHON
 import json, os, sys
@@ -24,12 +25,28 @@ with open(config["log"], "a") as log:
                                                      os.environ.get("CALOR_P0_VERIFY_GATE")]}) + "\n")
 label = opt("--arm-label")
 if "--canary-only" in args:
-    print(json.dumps({"armConfigKey": opt("--arm-config"), "arm": label, "armCanary": "strict-ok"}))
+    print("canary build log line")
+    print(json.dumps({"armConfigKey": opt("--arm-config"), "arm": label, "armCanary": "strict-ok"}, indent=2))
     sys.exit(0)
 pair = json.loads((Path(opt("--pair")) / "pair.json").read_text())["id"]
 run = int(opt("--run-offset")) + 1
 slot = Path(opt("--out")) / pair / label / ("run-%d" % run)
 slot.mkdir(parents=True, exist_ok=True)
+billing = config.get("billing", {}).get(label, "subscription")
+if "--oauth-token-file" in args:
+    if billing == "admission-refused":
+        sys.exit(3)
+    version = "2.1.326 (stub client)"
+    (slot / "client-admission.json").write_text(json.dumps({
+        "admitted": True, "authStatus": {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"},
+        "billingAdmission": {"method": "oauth_token_fd", "subscription": "maintainer-attested Max",
+                             "creditsOff": "maintainer-attested", "cliVersion": version}}))
+    events = [{"type": "system", "subtype": "init", "parent_tool_use_id": None,
+               "apiKeySource": "ANTHROPIC_API_KEY" if billing == "api-key" else "none",
+               "model": os.environ.get("CLAUDE_MODEL")}]
+    if billing == "overage":
+        events.append({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True}})
+    (slot / "transcript.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
 state = Path(config["log"] + ".invalid")
 seen = json.loads(state.read_text()) if state.exists() else {}
 key = "%s/%s/%d" % (pair, label, run)
@@ -67,13 +84,15 @@ class DriverTests(unittest.TestCase):
             "armRepoRoot": str(self.root), "calorDll": str(dll), "exemplar": str(exemplar)}))
         self.dll, self.exemplar = dll, exemplar
 
-    def drive(self, *args, costs=None, invalid=None):
+    def drive(self, *args, costs=None, invalid=None, billing=None, model=None):
         config = self.root / "stub.json"
         config.write_text(json.dumps({"log": str(self.log), "costs": costs or {},
-                                      "invalidAttempts": invalid or {}}))
+                                      "invalidAttempts": invalid or {}, "billing": billing or {}}))
         env = dict(os.environ, CALOR_P0_RUN_PAIR=str(self.stub), CALOR_P0_EPOCHS_DIR=str(self.epochs),
                    STUB_CONFIG=str(config), CALOR_P0_VERIFY_EXPECTED="1", CALOR_P0_VERIFY_GATE="1")
         env.pop("CLAUDE_MODEL", None)
+        if model:
+            env["CLAUDE_MODEL"] = model
         return subprocess.run([sys.executable, str(DRIVER), "--arm-definitions", str(self.definitions),
                                *map(str, args)], capture_output=True, text=True, env=env, timeout=120)
 
@@ -90,9 +109,17 @@ class DriverTests(unittest.TestCase):
         argv = call["argv"]
         return argv[argv.index(name) + 1] if name in argv else None
 
+    def token(self):
+        path = self.root / "private" / "token"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("stub-token-not-a-credential\n")
+        return path
+
     def live(self, *extra, **kw):
+        kw.setdefault("model", MODEL)
         return self.drive("--epoch", "e", "--arms", "csharp calor csharp-alt", "--pairs", "W5A-001 W5B-001",
-                          "--runs", "2", "--syntax", "0.30", "--confirm-live", *extra, **kw)
+                          "--runs", "2", "--syntax", "0.30", "--confirm-live",
+                          "--oauth-token-file", self.token(), *extra, **kw)
 
     def test_null_epoch_interleaves_and_writes_pins(self):
         run = self.drive("--epoch", "n", "--arms", "csharp calor csharp-alt", "--pairs", "W5A-001 W5B-001",
@@ -163,18 +190,79 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(collection["status"], "stopped-run-cost-limit")
         self.assertEqual(json.loads((self.epochs / "e/pins.json").read_text())["mode"], "live")
 
-    def test_live_run_is_refused_without_confirmation_or_limits(self):
+    def test_live_run_is_refused_without_confirmation_limits_or_subscription_route(self):
         base = ("--epoch", "r", "--arms", "csharp", "--pairs", "W5A-001")
-        for extra in ((), ("--spend-ceiling", "1", "--run-cost-limit", "1"), ("--confirm-live",),
-                      ("--confirm-live", "--spend-ceiling", "1")):
-            run = self.drive(*base, *extra, costs={"csharp": 0.1})
+        limits = ("--spend-ceiling", "1", "--run-cost-limit", "1")
+        token = ("--oauth-token-file", self.token())
+        for extra, model in (((), MODEL), (limits, MODEL), (("--confirm-live",), MODEL),
+                             (("--confirm-live", "--spend-ceiling", "1"), MODEL),
+                             (("--confirm-live", *limits), MODEL),
+                             (("--confirm-live", *limits, "--oauth-token-file", self.root / "absent"), MODEL),
+                             (("--confirm-live", *limits, *token), None),
+                             (("--confirm-live", *limits, *token), "claude-other")):
+            run = self.drive(*base, *extra, costs={"csharp": 0.1}, model=model)
             self.assertEqual(run.returncode, 3, (extra, run.stderr))
+        run = self.drive(*base, "--null-agent", *token)
+        self.assertEqual(run.returncode, 2, run.stderr)
         self.assertEqual(self.calls(), [])
         self.assertFalse((self.epochs / "r").exists())
+
+    def test_subscription_route_passes_the_token_and_checks_billing_after_every_run(self):
+        run = self.live("--spend-ceiling", "400", "--run-cost-limit", "4",
+                        costs={"csharp": 0.25, "calor": 0.25, "csharp-alt": 0.25})
+        self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
+        token = str(self.root / "private" / "token")
+        for call in self.calls():
+            canary = "--canary-only" in call["argv"]
+            self.assertEqual(self.opt(call, "--oauth-token-file"), None if canary else token)
+        checks = sorted((self.epochs / "e").rglob("billing-check.json"))
+        self.assertEqual(len(checks), 12)
+        self.assertTrue(all(json.loads(c.read_text())["ok"] for c in checks))
+        pins = json.loads((self.epochs / "e/pins.json").read_text())
+        self.assertEqual(pins["billingRoute"], "subscription-oauth")
+        self.assertEqual(pins["billingAdmission"]["method"], "oauth_token_fd")
+        self.assertEqual(pins["agentVersion"], "2.1.326 (stub client)")
+
+    def test_billing_failures_stop_the_collection_before_the_next_run(self):
+        for billing, reason in (("overage", "paid-overage-enabled-or-in-use"),
+                                ("api-key", "init-api-key-source-not-none"),
+                                ("admission-refused", "exited 3")):
+            shutil.rmtree(self.epochs, ignore_errors=True)
+            self.log.unlink(missing_ok=True)
+            run = self.live("--spend-ceiling", "400", "--run-cost-limit", "4",
+                            costs={"csharp": 0.25, "calor": 0.25, "csharp-alt": 0.25},
+                            billing={"calor": billing})
+            self.assertEqual(run.returncode, 4, (billing, run.stderr))
+            self.assertEqual([self.opt(c, "--arm-label") for c in self.runs()], ["csharp", "calor"], billing)
+            collection = json.loads((self.epochs / "e/collection.json").read_text())
+            self.assertEqual(collection["status"], "stopped-billing", billing)
+            self.assertIn(reason, collection["reason"], billing)
+
+    def test_pair_runs_extend_some_pairs_in_interleaved_rounds(self):
+        run = self.drive("--epoch", "p", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001",
+                         "--runs", "2", "--pair-runs", "W5B-001=4", "--null-agent")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        order = [(self.opt(c, "--pair").rsplit("/", 1)[1][:7], self.opt(c, "--arm-label"),
+                  self.opt(c, "--run-offset")) for c in self.runs()]
+        expected = [(p, a, str(k)) for k in range(4) for p in ("W5A-001", "W5B-001")
+                    for a in ("csharp", "calor") if k < 2 or p == "W5B-001"]
+        self.assertEqual(order, expected)
+        pins = json.loads((self.epochs / "p/pins.json").read_text())
+        self.assertEqual(pins["pairRuns"], {"W5A-001-report-audit": 2, "W5B-001-shipping-quote": 4})
+        self.assertIsNone(pins["billingRoute"])
+        for bad in ("W5B-001=0", "W5B-001", "W5C-001=3", "=3"):
+            run = self.drive("--epoch", "q", "--arms", "csharp", "--pairs", "W5A-001 W5B-001",
+                             "--pair-runs", bad, "--null-agent")
+            self.assertEqual(run.returncode, 2, (bad, run.stderr))
+        run = self.drive("--epoch", "q", "--arms", "csharp", "--pairs", "W5A-001 W5B-001",
+                         "--pair-runs", "W5A-001=2", "--pair-runs", "W5A-001=3", "--null-agent")
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertFalse((self.epochs / "q").exists())
 
     def test_voided_attempts_count_against_the_ceiling(self):
         run = self.drive("--epoch", "v", "--arms", "csharp", "--pairs", "W5A-001", "--confirm-live",
                          "--spend-ceiling", "10", "--run-cost-limit", "4",
+                         "--oauth-token-file", self.token(), model=MODEL,
                          costs={"csharp": 1.0}, invalid={"csharp": 2})
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(len(self.runs()), 3)
