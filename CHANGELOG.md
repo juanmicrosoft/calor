@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **A converted part of a partial class declares unknown static initialization when other
+  files also declare the class (#1647).** In a multi-file build, effect enforcement cannot
+  see every part of such a class, so its static initialization is unknown. The converter
+  checked the file alone and wrote no row, so the build reported `Calor0422` (Serilog
+  `Capturing/DepthLimiter.calr`). When the C# project shows another part in another file and
+  the class has a static constructor or static initializer, the converted part now declares
+  `! unknown` as its static-initialization row (the type's header row).
 - **Explicit interface properties, indexers and events convert member by member (#1647).**
   Calor has no explicit interface implementation. The converter preserved an explicit
   interface method as C#, but dropped the `IFace.` qualifier from a property, indexer or

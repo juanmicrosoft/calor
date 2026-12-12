@@ -698,4 +698,77 @@ public class Issue1173ConverterEffectRowTests
             string.Join(Environment.NewLine, diagnostics.Select(d => d.ToString())));
         return module;
     }
+    /// <summary>
+    /// #1647 (Serilog DepthLimiter): a native part of a partial class whose type is also
+    /// declared in another file and has a static initializer. The converter checks the file
+    /// alone, where the type looks closed, but a multi-file build keeps it open, so the
+    /// native part must declare its static-initialization row unknown.
+    /// </summary>
+    [Fact]
+    public void PartialClassInitializedAcrossFiles_DeclaresUnknownStaticInitialization()
+    {
+        var sources = new Dictionary<string, string>
+        {
+            ["Reader.cs"] = """
+                public partial class Holder
+                {
+                    public static int Read()
+                    {
+                        return Count;
+                    }
+                }
+                """,
+            ["Holder.cs"] = """
+                public partial class Holder
+                {
+                    public static int Count = System.Environment.ProcessorCount;
+                }
+                """
+        };
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator).Select(path => new ConversionReference(path, [])).ToArray();
+        var directory = Path.Combine(Path.GetTempPath(), "calor-1647-partial-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var outputs = new List<FileInfo>();
+            foreach (var (name, source) in sources)
+            {
+                var options = new ConversionOptions
+                {
+                    ModuleName = Path.GetFileNameWithoutExtension(name),
+                    References = references,
+                    ReferencesAreComplete = true,
+                    // Project migration validates the generated C# of all files together.
+                    ValidateRoundTripCSharp = false,
+                    AdditionalSemanticSyntaxTrees = sources.Where(other => other.Key != name)
+                        .Select(other => Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(other.Value,
+                            new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(
+                                Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview), other.Key))
+                        .ToArray()
+                };
+                var result = new CSharpToCalorConverter(options).Convert(source, name);
+                Assert.True(result.Success, string.Join("\n", result.Issues));
+                var calor = result.CalorSource!.Replace("\r\n", "\n");
+                Assert.True(calor.Contains("class Holder partial\n    ! unknown", StringComparison.Ordinal),
+                    calor + "\n" + string.Join("\n", result.Issues.Select(issue => issue.Message)));
+                var path = Path.Combine(directory, Path.ChangeExtension(name, ".calr"));
+                File.WriteAllText(path, calor);
+                outputs.Add(new FileInfo(path));
+            }
+
+            var sink = new DiagnosticBag();
+            var build = CompilationDriver.CompileAll(outputs,
+                _ => new CompilationOptions { StatusWriter = TextWriter.Null },
+                crossModuleEnforcement: true,
+                crossModulePolicy: UnknownCallPolicy.Strict,
+                diagnosticSink: sink);
+            Assert.False(build.AnyErrors, string.Join("\n", build.Compiled
+                .SelectMany(file => file.Result.Diagnostics.Errors).Concat(sink.Errors)));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

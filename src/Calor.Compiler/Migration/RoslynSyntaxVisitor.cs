@@ -3233,8 +3233,21 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     nestedDelegates)
                 : null,
             isModule: isStatic);
+        if (isPartial && IsPartialInitializedAcrossFiles(node))
+            _context.PartialsInitializedElsewhere.Add(convertedClass);
         return PreserveTypeCompilerDirectives(node, convertedClass);
     }
+
+    /// <summary>
+    /// #1647: this partial type has a part in another file of the semantic context and a
+    /// static constructor (explicit, or implicit from a static initializer in any part). A
+    /// multi-file build cannot close such a type, so its static initialization is unknown.
+    /// </summary>
+    private bool IsPartialInitializedAcrossFiles(TypeDeclarationSyntax node) =>
+        _semanticModel != null && node.SyntaxTree == _semanticModel.SyntaxTree
+        && _semanticModel.GetDeclaredSymbol(node, _cancellationToken) is INamedTypeSymbol type
+        && type.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree != node.SyntaxTree)
+        && !type.StaticConstructors.IsEmpty;
 
     private static HashSet<string> CollectExplicitMemberNames(SyntaxList<MemberDeclarationSyntax> members)
     {
