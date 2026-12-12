@@ -817,6 +817,8 @@ public class Program
         // into its metadata view, next to the manifest's System.* set.
         using var metadataReferences = Binding.Metadata.MetadataContext.UseReferences(
             options.ReferencedAssemblyPaths);
+        using var buildConfiguration = Analysis.CallGraphAnalysis.UseBuildConfiguration(
+            options.PreprocessorSymbols);
         var diagnostics = new DiagnosticBag();
         diagnostics.SetFilePath(filePath);
         var telemetry = CalorTelemetry.IsInitialized ? CalorTelemetry.Instance : null;
@@ -1507,6 +1509,15 @@ public sealed class CompilationOptions
     /// Populated from MSBuild @(ReferencePath) items.
     /// </summary>
     public IReadOnlyList<string>? ReferencedAssemblyPaths { get; init; }
+
+    /// <summary>
+    /// The preprocessor symbols the generated C# is built with (MSBuild
+    /// <c>DefineConstants</c> for one target framework). When set, the effect pass binds
+    /// source calls in that one configuration. Null (the default) binds every
+    /// configuration of the condition symbols, up to eight, and fails effect checking
+    /// beyond that.
+    /// </summary>
+    public IReadOnlyList<string>? PreprocessorSymbols { get; init; }
 
     /// <summary>
     /// Whether generated C# validation accepts unsafe code. Standalone compilation

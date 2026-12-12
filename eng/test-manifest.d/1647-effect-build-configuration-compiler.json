@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 4,
+  "note": "#1647: +1 OperatorRows_StatedConfiguration_BindsThatConfigurationBeyondTheExhaustiveBound; +3 RecordPrimaryConstructor_InAnotherModule_BindsItsCallbackArgument cases"
+}
