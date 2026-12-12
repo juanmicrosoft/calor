@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "path-traversal/SafeConstantPath",
+  "class": "path-traversal",
+  "role": "control",
+  "origin": "subject",
+  "description": "Path is a constant",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
+      "function": "SafeConstantPath"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/SafeConstantPath/twin.cs",
+      "function": "SafeConstantPath"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": []}
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/VulnerableDivisionAfterDecrement",
+  "class": "division-by-zero",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Division after value can become zero",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "VulnerableDivisionAfterDecrement"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/VulnerableDivisionAfterDecrement/twin.cs",
+      "function": "VulnerableDivisionAfterDecrement"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [5, 1]}
+    ]
+  }
+}

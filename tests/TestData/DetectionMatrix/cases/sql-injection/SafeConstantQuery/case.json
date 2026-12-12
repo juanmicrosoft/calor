@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/SafeConstantQuery",
+  "class": "sql-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Query uses only constants",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "SafeConstantQuery"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/SafeConstantQuery/twin.cs",
+      "function": "SafeConstantQuery"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [{"recorder": true}]}
+    ]
+  }
+}

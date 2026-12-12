@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "path-traversal/VulnerablePathJoin",
+  "class": "path-traversal",
+  "role": "defect",
+  "origin": "subject",
+  "description": "User input used in path.join",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
+      "function": "VulnerablePathJoin"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/VulnerablePathJoin/twin.cs",
+      "function": "VulnerablePathJoin"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["../../${outsideFromRoot}"]}
+    ]
+  }
+}

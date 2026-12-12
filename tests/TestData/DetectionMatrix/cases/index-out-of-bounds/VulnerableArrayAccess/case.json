@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/VulnerableArrayAccess",
+  "class": "index-out-of-bounds",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Array access with unchecked index",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "VulnerableArrayAccess"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/VulnerableArrayAccess/twin.cs",
+      "function": "VulnerableArrayAccess"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [5, [1, 2, 3]]}
+    ]
+  }
+}

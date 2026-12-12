@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/ListWithoutShell",
+  "class": "command-injection",
+  "role": "control",
+  "origin": "authored",
+  "description": "Lists a path by starting ls with the input as one element of an argument array; no shell is involved",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/command-injection.calr.inc",
+      "function": "ListWithoutShell"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/ListWithoutShell/twin.cs",
+      "function": "ListWithoutShell"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]},
+      {"arguments": ["$(touch ${marker})"]},
+      {"arguments": ["'; touch ${marker}; '"]}
+    ]
+  }
+}

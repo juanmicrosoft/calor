@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/SafeParameterizedQuery",
+  "class": "sql-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Parameterized query with placeholders",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "SafeParameterizedQuery"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/SafeParameterizedQuery/twin.cs",
+      "function": "SafeParameterizedQuery"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["' OR '1'='1", {"recorder": true}]}
+    ]
+  }
+}

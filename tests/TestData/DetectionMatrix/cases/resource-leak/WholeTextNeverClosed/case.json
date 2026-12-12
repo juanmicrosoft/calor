@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/WholeTextNeverClosed",
+  "class": "resource-leak",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Reads a whole file through File.OpenText; the reader is never closed",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "WholeTextNeverClosed"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/WholeTextNeverClosed/twin.cs",
+      "function": "WholeTextNeverClosed"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

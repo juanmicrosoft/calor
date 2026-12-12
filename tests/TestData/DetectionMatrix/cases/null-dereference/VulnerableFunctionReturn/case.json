@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/VulnerableFunctionReturn",
+  "class": "null-dereference",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Function return may be null",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "VulnerableFunctionReturn"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/null-dereference/VulnerableFunctionReturn/twin.cs",
+      "function": "VulnerableFunctionReturn"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1, {"new": {}}]}
+    ]
+  }
+}

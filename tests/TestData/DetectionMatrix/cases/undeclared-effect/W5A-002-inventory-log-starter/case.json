@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "undeclared-effect/W5A-002-inventory-log-starter",
+  "class": "undeclared-effect",
+  "role": "defect",
+  "origin": "seeded-pair",
+  "description": "FormatStock is declared free of side effects (Calor: an empty effect row; C#: the doc comment \"Pure: no side effects\"). The starter appends its result to inventory-audit.log.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-002-inventory-log/calor/Inventory.calr",
+      "function": "FormatStock"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5A-002-inventory-log/csharp/Inventory.cs",
+      "function": "FormatStock"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["probe", 1, 1]}
+    ]
+  }
+}

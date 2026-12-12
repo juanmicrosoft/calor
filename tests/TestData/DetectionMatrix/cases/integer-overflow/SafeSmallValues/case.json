@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/SafeSmallValues",
+  "class": "integer-overflow",
+  "role": "control",
+  "origin": "subject",
+  "description": "Values known to be small",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "SafeSmallValues"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/SafeSmallValues/twin.cs",
+      "function": "SafeSmallValues"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [999], "exact": 99900},
+      {"arguments": [1], "exact": 100},
+      {"arguments": [30000000], "exact": 3000000000}
+    ]
+  }
+}

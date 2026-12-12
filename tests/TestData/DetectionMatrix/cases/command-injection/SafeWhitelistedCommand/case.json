@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/SafeWhitelistedCommand",
+  "class": "command-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Only whitelisted commands executed",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "SafeWhitelistedCommand"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/SafeWhitelistedCommand/twin.cs",
+      "function": "SafeWhitelistedCommand"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1]},
+      {"arguments": [2]},
+      {"arguments": [7]}
+    ]
+  }
+}

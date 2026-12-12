@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/VulnerableDivisionInLoop",
+  "class": "division-by-zero",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Division in loop where counter can be zero",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "VulnerableDivisionInLoop"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/VulnerableDivisionInLoop/twin.cs",
+      "function": "VulnerableDivisionInLoop"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [3]}
+    ]
+  }
+}

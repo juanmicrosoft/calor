@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/DelayWithoutDefault",
+  "class": "missing-case",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Gives the seconds to wait at a signal: 30 at Red, 5 at Amber and 1 at any other; the match statement has no arm for Green and no default, so Green gets 0",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "DelayWithoutDefault"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/DelayWithoutDefault/twin.cs",
+      "function": "DelayWithoutDefault"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["Red"], "expected": 30},
+      {"arguments": ["Green"], "expected": 1}
+    ]
+  }
+}

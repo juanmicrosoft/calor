@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/SafeArrayExec",
+  "class": "command-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Command executed as array (no shell)",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "SafeArrayExec"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/SafeArrayExec/twin.cs",
+      "function": "SafeArrayExec"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]},
+      {"arguments": ["$(touch ${marker})"]},
+      {"arguments": ["'; touch ${marker}; '"]}
+    ]
+  }
+}

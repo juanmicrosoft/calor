@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "scalar-postcondition/W5B-002-loyalty-points-reference",
+  "class": "scalar-postcondition",
+  "role": "control",
+  "origin": "seeded-pair",
+  "description": "AwardWithFloor declares that the returned award is never below minPoints (Calor: the postcondition result >= minPoints; C#: a doc comment). The reference raises every award below the floor.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-002-loyalty-points/reference/calor/Loyalty.calr",
+      "function": "AwardWithFloor"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5B-002-loyalty-points/reference/csharp/Loyalty.cs",
+      "function": "AwardWithFloor"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [40, 5, 30], "atLeast": 30},
+      {"arguments": [20, 5, 30], "atLeast": 30},
+      {"arguments": [1, 1, 30], "atLeast": 30}
+    ]
+  }
+}
