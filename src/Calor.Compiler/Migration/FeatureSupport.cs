@@ -1255,7 +1255,7 @@ public static class FeatureSupport
         {
             Name = "explicit-interface",
             Support = SupportLevel.Full,
-            Description = "Explicit interface implementations preserved as IInterface.MethodName"
+            Description = "Explicit interface implementations (methods, properties, indexers and events) are preserved as member C# interop with their IInterface. qualifier"
         },
         ["verbatim-identifier"] = new FeatureInfo
         {

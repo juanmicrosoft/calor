@@ -366,7 +366,7 @@
         },
         {
           "name": "explicit-interface",
-          "description": "Explicit interface implementations preserved as IInterface.MethodName"
+          "description": "Explicit interface implementations (methods, properties, indexers and events) are preserved as member C# interop with their IInterface. qualifier"
         },
         {
           "name": "verbatim-identifier",
