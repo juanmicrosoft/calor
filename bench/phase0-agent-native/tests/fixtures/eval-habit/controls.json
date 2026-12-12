@@ -507,7 +507,7 @@
         {
           "code": "Calor0100",
           "severity": "error",
-          "message": "Expected statement but found In",
+          "message": "Expected statement but found In; 'in' is a keyword; write '@in' to use it as a name",
           "line": 5,
           "column": 23,
           "length": 2
@@ -2235,7 +2235,7 @@
         {
           "code": "Calor0100",
           "severity": "error",
-          "message": "Expected statement but found In",
+          "message": "Expected statement but found In; 'in' is a keyword; write '@in' to use it as a name",
           "line": 5,
           "column": 20,
           "length": 2
@@ -3165,7 +3165,7 @@
         {
           "code": "Calor0100",
           "severity": "error",
-          "message": "Expected expression but found Return",
+          "message": "Expected expression but found Return; 'return' is a keyword; write '@return' to use it as a name",
           "line": 6,
           "column": 5,
           "length": 6
@@ -3924,7 +3924,7 @@
         {
           "code": "Calor0100",
           "severity": "error",
-          "message": "Expected expression but found Return",
+          "message": "Expected expression but found Return; 'return' is a keyword; write '@return' to use it as a name",
           "line": 5,
           "column": 31,
           "length": 6
@@ -3999,7 +3999,7 @@
         {
           "code": "Calor0100",
           "severity": "error",
-          "message": "Expected expression but found Var",
+          "message": "Expected expression but found Var; 'var' is a keyword; write '@var' to use it as a name",
           "line": 4,
           "column": 11,
           "length": 3
