@@ -139,6 +139,9 @@ public class EffectResolverKeyLedgerTests
     /// 18 input names an unknown effect code), adding bench +19 bound / +17 string. The
     /// natively rewritten Issue1104 and refactor-signature-calor/Signature.calr now parse
     /// (tests +2 files measured) and add no keys.</para>
+    /// <para><b>#1799: bound 2536 -> 2555, string 702 -> 709.</b> Inputs only, no compiler
+    /// change: the tools subject gains tools/calor-o200k-count/o200k-count.calr (+1 file measured,
+    /// +19 bound, +7 string).</para>
     /// </summary>
     [SkippableFact]
     public void CurrentCompiler_KeyOrigins_OverCommittedCalorCorpus_MatchExpectationsExactly()
