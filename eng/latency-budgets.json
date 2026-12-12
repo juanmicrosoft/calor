@@ -1,0 +1,57 @@
+{
+  "schema": "latency-budgets/1",
+  "issue": "#1818",
+  "decision": "1 s budgets adopted by the agent on the recommended default under the user's delegation (https://github.com/juanmicrosoft/calor/issues/1818#issuecomment-7645406207), before any CI figure. No maintainer comment sets them. MCP rows read PP-L1 (Annex A.2) and do not edit it.",
+  "check": "python3 scripts/check_latency_budgets.py --results <dir>",
+  "rule": "A quantity registered within fails the nightly job when it measures over or is not measurable. A quantity registered over is reported and does not fail the job until its owner changes the entry.",
+  "quantities": [
+    {
+      "id": "mcp-write-p50",
+      "what": "calor_file_write latencyMs P50 over the 0.30 edit script (230 writes)",
+      "budgetMs": 300,
+      "registered": "within",
+      "owner": null,
+      "source": { "file": "mcp.json", "row": ["mcp"], "field": "p50_ms" }
+    },
+    {
+      "id": "mcp-write-p99",
+      "what": "calor_file_write latencyMs P99 over the 0.30 edit script (230 writes)",
+      "budgetMs": 1000,
+      "registered": "within",
+      "owner": null,
+      "source": { "file": "mcp.json", "row": ["mcp"], "field": "p99_ms" }
+    },
+    {
+      "id": "build-a",
+      "what": "CompileCalor task time, P1, body-only edit to a module no other file names (median of 5)",
+      "budgetMs": 1000,
+      "registered": "over",
+      "owner": "#1836",
+      "source": { "file": "build.json", "row": ["P1", "a"], "field": "taskMs" }
+    },
+    {
+      "id": "build-b",
+      "what": "CompileCalor task time, P1, body-only edit to a function another file calls (median of 5)",
+      "budgetMs": 1000,
+      "registered": "over",
+      "owner": "#1836",
+      "source": { "file": "build.json", "row": ["P1", "b"], "field": "taskMs" }
+    },
+    {
+      "id": "build-c",
+      "what": "CompileCalor task time, P2, body-only edit to a base-class method another file extends (median of 5)",
+      "budgetMs": 1000,
+      "registered": "over",
+      "owner": "#1836",
+      "source": { "file": "build.json", "row": ["P2", "c"], "field": "taskMs" }
+    },
+    {
+      "id": "check-fixture-compile",
+      "what": "calor check in-process compile and verification segment, 106-file project with one test, after a one-file body edit (median of 5)",
+      "budgetMs": 1000,
+      "registered": "over",
+      "owner": "#1836",
+      "source": { "file": "check.json", "row": ["fixture"], "field": "compileMs" }
+    }
+  ]
+}

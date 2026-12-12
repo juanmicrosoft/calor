@@ -19,6 +19,12 @@ surface (plan §5).
 
 Usage:
   measure-ml1.py --calor <path/to/calor.dll> --out ml1-001 [--surface mcp|watch|both]
+                 [--fixture legacy|active]
+
+--fixture active (#1818) reads the 0.30 mirror of the same 106 files
+(tests/TestData/ActiveSyntax/.../fixture-10k/src) and edits/edit-script-030.jsonl:
+the 200 safe edits unchanged, and the 30 breaking renames re-spelled for the
+0.30 header (`func NAME public (` -> `func NAMEx public (`), same intent.
 """
 import argparse
 import json
@@ -33,8 +39,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FIXTURE = HERE / "fixture-10k" / "src"
-EDITS = HERE / "edits" / "edit-script.jsonl"
+REPO = HERE.parents[2]
+FIXTURES = {
+    "legacy": (HERE / "fixture-10k" / "src", HERE / "edits" / "edit-script.jsonl"),
+    "active": (REPO / "tests" / "TestData" / "ActiveSyntax" / "bench" / "phase0-agent-native"
+               / "latency" / "fixture-10k" / "src", HERE / "edits" / "edit-script-030.jsonl"),
+}
+FIXTURE, EDITS = FIXTURES["legacy"]
 
 
 def pctl(vals, p):
@@ -136,7 +147,7 @@ def apply_replace_all(workdir, edit):
     return p, text.replace(edit["find"], edit["replace"])
 
 
-def measure_mcp(calor_dll, out_dir):
+def measure_mcp(calor_dll, out_dir, record_verdict_mismatch=False):
     work = Path(tempfile.mkdtemp(prefix="ml1-mcp-"))
     shutil.copytree(FIXTURE, work / "src")
     write_log = out_dir / "mcp-writes.jsonl"
@@ -150,13 +161,20 @@ def measure_mcp(calor_dll, out_dir):
         session_id = session["sessionId"]
 
         rows = []
+        mismatches = []
         for edit in load_edits():
             path, content = apply_replace_all(work, edit)
             t0 = time.monotonic()
             result = client.call_tool("calor_file_write", {
                 "path": str(path), "content": content, "sessionId": session_id})
             rtt_ms = round((time.monotonic() - t0) * 1000)
-            if result["applied"] != edit["expectApplied"]:
+            if result["applied"] != edit["expectApplied"] and record_verdict_mismatch:
+                # Reported, never silently accepted: the record lists every
+                # write whose verdict differs from the script's intent.
+                mismatches.append({"seq": edit["seq"], "kind": edit["kind"], "path": edit["path"],
+                                   "expectApplied": edit["expectApplied"],
+                                   "applied": result["applied"], "verdict": result["verdict"]})
+            elif result["applied"] != edit["expectApplied"]:
                 raise RuntimeError(
                     f"seq {edit['seq']}: applied={result['applied']}, "
                     f"expected {edit['expectApplied']} (verdict {result['verdict']})")
@@ -188,6 +206,7 @@ def measure_mcp(calor_dll, out_dir):
         "sessionOpenMs": open_ms,
         "p50_ms": round(pctl(lat, 50), 2), "p90_ms": round(pctl(lat, 90), 2),
         "p99_ms": round(pctl(lat, 99), 2), "max_ms": max(lat),
+        "verdictMismatches": mismatches,
         "meanRttOverheadMs": round(
             statistics.mean(r["rtt_ms"] - r["latency_ms"] for r in rows), 1),
         "rows": rows,
@@ -229,7 +248,12 @@ def measure_watch(calor_dll, out_dir, debounce_ms=200):
             path, content = apply_replace_all(work, edit)
             path.write_text(content, encoding="utf-8")
             expected += 1
-            wait_for(expected)
+            latest = wait_for(expected)[-1]
+            # Same integrity rule as below, applied as each record arrives so a
+            # failing surface stops at its first bad rebuild instead of after 200.
+            if latest["initial"] or latest["compiled"] != 1:
+                raise RuntimeError(f"watch: rebuild record {expected - 1} (seq {edit['seq']}) is not "
+                                   f"a 1-file incremental: {latest}")
     finally:
         proc.terminate()
         try:
@@ -270,7 +294,14 @@ def main():
     ap.add_argument("--calor", type=Path, required=True, help="path to calor.dll")
     ap.add_argument("--out", type=Path, required=True, help="result directory (e.g. ml1-001)")
     ap.add_argument("--surface", choices=["mcp", "watch", "both"], default="both")
+    ap.add_argument("--fixture", choices=sorted(FIXTURES), default="legacy")
+    ap.add_argument("--record-verdict-mismatch", action="store_true",
+                    help="list writes whose applied flag differs from the script instead of stopping")
+    ap.add_argument("--allow-unmeasured-watch", action="store_true",
+                    help="record a failed watch integrity check as not measured, with its cause")
     args = ap.parse_args()
+    global FIXTURE, EDITS
+    FIXTURE, EDITS = FIXTURES[args.fixture]
     args.out.mkdir(parents=True, exist_ok=True)
 
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
@@ -304,11 +335,12 @@ def main():
                             text=True).stdout.strip()
     result = {"commit": commit, "treeHash": tree, "dotnetSdk": dotnet,
               "calorDll": str(args.calor),
+              "fixture": str(FIXTURE.relative_to(REPO)),
               "editScript": str(EDITS.relative_to(HERE))}
 
     if args.surface in ("mcp", "both"):
         print("measuring: mcp surface (adjudicating)...")
-        result["mcp"] = measure_mcp(args.calor, args.out)
+        result["mcp"] = measure_mcp(args.calor, args.out, args.record_verdict_mismatch)
         m = result["mcp"]
         print(f"  {m['edits']} edits: P50 {m['p50_ms']:.0f} ms, "
               f"P90 {m['p90_ms']:.0f} ms, P99 {m['p99_ms']:.0f} ms, max {m['max_ms']} ms "
@@ -316,7 +348,16 @@ def main():
 
     if args.surface in ("watch", "both"):
         print("measuring: watch surface (reported)...")
-        result["watch"] = measure_watch(args.calor, args.out)
+        try:
+            result["watch"] = measure_watch(args.calor, args.out)
+        except RuntimeError as error:
+            if not args.allow_unmeasured_watch:
+                raise
+            # The integrity check is not weakened: the surface is recorded as
+            # not measured, with the check's own message as the cause.
+            result["watch"] = {"surface": "watch", "measured": False, "cause": str(error)}
+            print(f"  watch not measured: {error}")
+    if "watch" in result and result["watch"].get("measured", True):
         w = result["watch"]
         print(f"  {w['edits']} rebuilds: P50 {w['p50_ms']:.0f} ms, "
               f"P90 {w['p90_ms']:.0f} ms, P99 {w['p99_ms']:.0f} ms "
