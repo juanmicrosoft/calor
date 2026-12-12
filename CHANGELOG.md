@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A partial class with its only part in one file no longer fails a multi-file build
+  (#1511).** When a build compiles several files together, effect enforcement used to treat
+  every `partial` class as open, so the effects of its static initializers were unknown and
+  `Calor0422` (static initialization uses effects beyond `mut` and `alloc`) was reported. This
+  broke every project built from `calor migrate --lossy` output with merged partial classes.
+  A partial class is now closed when no other file of the build declares a part of it, either
+  natively or inside preserved C#. A class whose parts are in two files stays open. A part in
+  hand-written C# outside the build is not visible, as in a single-file compile.
+
 ## [0.32.0] - 2026-12-11
 
 Calor 0.32 is the last breaking window before the edition. An *edition* is a named set of

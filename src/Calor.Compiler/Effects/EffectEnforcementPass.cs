@@ -6566,7 +6566,7 @@ public sealed class EffectEnforcementPass
             // Selected construction facts do not close a partial, conditional or
             // opaque owner for an ordinary static-field read.
             // A preserved accessor body is not itself a static initializer.
-            if (owner.IsPartial || owner.PreprocessorBlocks.Count != 0
+            if (_context.CallGraph.IsOpenPartial(owner) || owner.PreprocessorBlocks.Count != 0
                 || owner.InteropBlocks.Any(CallGraphAnalysis.PreservedMemberMayInitializeType)
                     && (selection?.Static == null || selection.Static.Any(initializer => initializer.Preserved)))
                 return UnknownResolvedOperation($"{owner.Name}..cctor", span);
