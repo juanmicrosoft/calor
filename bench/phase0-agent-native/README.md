@@ -1160,7 +1160,8 @@ awaiting `ppw-analyze.py`.
 reads one epoch. Standard output is one JSON document; standard error contains a
 Markdown table for each arm/pair, or an error if the archive cannot be read.
 The report does not invoke an agent, test code, or change the archive. It
-compiles code only with `--habit-compiler <calor.dll>`: item 9 counts a var
+compiles code only with `--habit-compiler <calor.dll>` or
+`--unknown-effects-root` (below). With the first, item 9 counts a var
 habit only if the native `var Type:name` repair compiles, so the reporter
 recompiles each repaired file with that dll, in a temporary directory with an
 empty `CALOR_HOME`. The dll's sha256 must equal the `compilerSha256` the
@@ -1179,6 +1180,22 @@ fixes or tool attempts from that final snapshot. An absent observation is **not
 available**, not zero. A missing journal is different from a present empty one.
 July `/2` journals can answer first-build questions but cannot supply `/3` fix
 flags or non-Calor build diagnostics.
+
+### Unknown-effect share (#1802)
+
+`--unknown-effects-root <checkout>` adds `unknownEffects` per Calor arm and pair, and a
+table on standard error. For each valid Calor run, `eval_unknown.py` copies `final-src/`
+into a scratch project rendered from `templates/calor-arm/CalorArm.csproj.template`
+against that checkout, and builds it once with `-p:CalorUnknownEffectReport`. The
+checkout's Release `Calor.Tasks` must be built. The recorder (#1984) forces effect
+checking on with the strict unknown-call policy; the build's exit status is ignored. The
+quantities are those of the corpus report: callables declaring `! unknown` over checked
+callables, call sites charged `unknown` over contract-lookup sites, effects-assumed
+(`Calor0419`) callables and the top unknown callees. A run with no `final-src/`, no
+`.calr`, or a file the compiler stopped before the effect pass is listed as not
+measurable with its reason, never as zero. `final-src/` carries no agent-written
+`.calor-effects.json`, so calls such a file covered are charged `unknown`. The table for
+the #1605 Stage 1 epoch is `epochs/eval-030-stage1-c6/unknown-effects.md`.
 
 ### First-build pass rate
 
