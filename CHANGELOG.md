@@ -6,13 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **A converted part of a partial class declares unknown static initialization when other
-  files also declare the class (#1647).** In a multi-file build, effect enforcement cannot
-  see every part of such a class, so its static initialization is unknown. The converter
-  checked the file alone and wrote no row, so the build reported `Calor0422` (Serilog
-  `Capturing/DepthLimiter.calr`). When the C# project shows another part in another file and
-  the class has a static constructor or static initializer, the converted part now declares
-  `! unknown` as its static-initialization row (the type's header row).
+- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
+  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
+  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
+  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
+  row does not allow) without anyone reading the member. Now the call resolves, but callers
+  are still charged the `unknown` effect until you replace the entry with real effects. The
+  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
+  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
+  it replaced the file with the template.
 
 ## [0.32.0] - 2026-12-11
 
