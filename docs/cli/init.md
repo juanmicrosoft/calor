@@ -141,56 +141,40 @@ When you specify `--ai`, the command also sets up AI-specific configuration file
 
 ### Claude (`--ai claude`)
 
-Creates the following files:
+Creates or updates the following files:
 
 | File | Purpose |
 |:-----|:--------|
-| `.claude/skills/calor/SKILL.md` | Calor code writing skill with YAML frontmatter |
-| `.claude/skills/calor-convert/SKILL.md` | C# to Calor conversion skill |
-| `.claude/skills/calor-semantics/SKILL.md` | Calor semantics and verification skill |
-| `.claude/skills/calor-analyze/SKILL.md` | C# analysis for Calor migration skill |
-| `.claude/settings.json` | **Hooks** - enforces Calor-first development with pre-tool-use hooks |
-| `.mcp.json` | **MCP servers** - provides Calor compiler tools to Claude |
-| `CLAUDE.md` | Project documentation (creates new or updates Calor section) |
+| `CLAUDE.md` | Agent instructions (creates new or updates the Calor section) |
+| `.claude/settings.json` | **Hooks** that enforce Calor-first development |
+| `~/.claude.json` | Registers the `calor` MCP server for this project directory |
 
 #### MCP Server Integration
 
-The `.mcp.json` file configures **two MCP servers**:
+`calor init` registers the server under this project's entry in `~/.claude.json`:
 
 ```json
 {
-  "mcpServers": {
-    "calor-lsp": {
-      "type": "stdio",
-      "command": "calor",
-      "args": ["lsp"]
-    },
-    "calor": {
-      "type": "stdio",
-      "command": "calor",
-      "args": ["mcp", "--stdio"]
+  "projects": {
+    "/absolute/project/path": {
+      "mcpServers": {
+        "calor": { "type": "stdio", "command": "calor", "args": ["mcp", "--stdio"] }
+      }
     }
   }
 }
 ```
 
-| Server | Purpose |
-|:-------|:--------|
-| `calor-lsp` | Language server for real-time diagnostics, hover info, go-to-definition |
-| `calor` | MCP tools for compile, verify, analyze, convert, and syntax help |
-
-The MCP tools allow Claude to:
-- **Compile** Calor code and see generated C#
-- **Verify** contracts with Z3 SMT solver
-- **Analyze** code for security vulnerabilities
-- **Convert** C# to Calor programmatically
-- **Get syntax help** for specific Calor features
-
+The server gives Claude the `calor_*` tools (for example `calor_compile`, `calor_verify`,
+`calor_convert` and `calor_help`) and the `calor://primer` resource.
 See [`calor mcp`](/calor/cli/mcp/) for full tool documentation.
 
 #### Calor-First Enforcement
 
-The `.claude/settings.json` file configures a `PreToolUse` hook that **blocks Claude from creating or editing `.cs` files outside `tests/`** (MCP servers are in the separate `.mcp.json` file). When Claude tries to write a C# file, it will see:
+The `.claude/settings.json` file configures `PreToolUse` hooks (`calor hook validate-write`,
+`validate-calr-content`, `validate-ids` and `validate-edit`) and a `PostToolUse` hook
+(`calor hook post-write-lint`). The write hook **blocks Claude from creating `.cs` files outside
+`tests/`**. When Claude tries to write a C# file, it will see:
 
 ```
 BLOCKED: Cannot create C# file 'MyClass.cs'
@@ -203,34 +187,29 @@ C# test files are allowed under tests/ (for example tests/MathTests.cs).
 For syntax, use the calor_help tool of the calor MCP server, or the Calor section of your agent file (CLAUDE.md, AGENTS.md or GEMINI.md).
 ```
 
-Claude will then automatically retry with an `.calr` file. This enforcement ensures all new code is written in Calor.
-
 **Allowed file types:**
 - `.calr` files (always allowed)
 - `.g.cs` generated files (build output)
 - Files in `obj/` directory (build artifacts)
 - C# test files: `.cs` paths with a directory segment spelled exactly `tests` (for example `tests/MathTests.cs`)
 
-After initialization, use these Claude Code commands:
-
-| Command | Description |
-|:--------|:------------|
-| `/calor` | Write new Calor code with Claude's assistance |
-| `/calor-convert` | Convert existing C# code to Calor syntax |
+`validate-ids` blocks a `.calr` write when the project's declaration identity sidecar
+(`.calor/ids.json`) cannot be read or the edit cannot be matched to it.
 
 ### Codex (`--ai codex`)
 
-Creates the following files:
+Creates or updates the following files:
 
 | File | Purpose |
 |:-----|:--------|
+| `AGENTS.md` | Agent instructions with the Calor rules |
 | `.codex/config.toml` | MCP server configuration for Calor tools |
 | `.codex/hooks.json` | Codex-native pre-write validation and post-write lint hooks |
-| `AGENTS.md` | Project documentation with Calor-first guidelines |
 
 #### MCP Server Integration
 
-The `.codex/config.toml` file configures an MCP server that gives Codex direct access to Calor compiler tools (`calor_typecheck`, `calor_verify_contracts`, `calor_analyze`, `calor_convert`, and more):
+The `.codex/config.toml` file configures an MCP server that gives Codex the `calor_*` tools
+(for example `calor_compile`, `calor_verify`, `calor_analyze` and `calor_convert`):
 
 ```toml
 # BEGIN CalorC MCP SECTION - DO NOT EDIT
@@ -239,6 +218,11 @@ command = "calor"
 args = ["mcp", "--stdio"]
 # END CalorC MCP SECTION
 ```
+
+Codex CLI loads a project's `.codex/config.toml`, and with it this server and the hooks, only
+after you trust the project (the trust prompt of an interactive session, or `codex exec --trust`).
+Until then it reports "Untrusted project-local configuration is disabled" and the `calor` tools
+are missing (observed with Codex CLI 0.172.0, #1820).
 
 See [`calor mcp`](/calor/cli/mcp/) for the complete list of available tools.
 
@@ -270,18 +254,16 @@ project/
 
 ### Gemini (`--ai gemini`)
 
-Creates the following files:
+Creates or updates the following files:
 
 | File | Purpose |
 |:-----|:--------|
-| `.gemini/skills/calor/SKILL.md` | Calor code writing skill with YAML frontmatter |
-| `.gemini/skills/calor-convert/SKILL.md` | C# to Calor conversion skill |
-| `.gemini/settings.json` | **Hook configuration** - enforces Calor-first development |
-| `GEMINI.md` | Project documentation (creates new or updates Calor section) |
+| `GEMINI.md` | Agent instructions (creates new or updates the Calor section) |
+| `.gemini/settings.json` | MCP server registration and **hook configuration** |
 
 #### Calor-First Enforcement
 
-Like Claude Code, **Gemini CLI supports hooks** (since its v0.26 release). The `.gemini/settings.json` file configures a `BeforeTool` hook that **blocks Gemini from creating or editing `.cs` files outside `tests/`**. C# test files under `tests/` are allowed.
+Like Claude Code, **Gemini CLI supports hooks** (since its v0.26 release). The `.gemini/settings.json` file registers the `calor` MCP server and configures `BeforeTool` hooks (`calor hook validate-write --format gemini` and `calor hook validate-ids --format gemini`). The write hook **blocks Gemini from creating `.cs` files outside `tests/`**. C# test files under `tests/` are allowed.
 
 When Gemini tries to write a C# file, the hook returns a JSON response that blocks the operation and provides guidance:
 
@@ -293,48 +275,36 @@ When Gemini tries to write a C# file, the hook returns a JSON response that bloc
 }
 ```
 
-Gemini will then automatically retry with an `.calr` file. This enforcement ensures all new code is written in Calor.
-
 **Allowed file types:**
 - `.calr` files (always allowed)
 - `.g.cs` generated files (build output)
 - Files in `obj/` directory (build artifacts)
-
-After initialization, use these Gemini CLI commands:
-
-| Command | Description |
-|:--------|:------------|
-| `@calor` | Write new Calor code with Gemini's assistance |
-| `@calor-convert` | Convert existing C# code to Calor syntax |
+- C# test files under `tests/`
 
 #### Output Structure
 
 ```
 project/
 ├── .gemini/
-│   ├── skills/
-│   │   ├── calor/
-│   │   │   └── SKILL.md
-│   │   └── calor-convert/
-│   │       └── SKILL.md
-│   └── settings.json        # Hook configuration
+│   └── settings.json        # MCP server and hook configuration
 ├── GEMINI.md
 └── MyProject.csproj
 ```
 
 ### GitHub Copilot (`--ai github`)
 
-Creates the following files:
+Creates or updates the following files:
 
 | File | Purpose |
 |:-----|:--------|
-| `.github/copilot/skills/calor/SKILL.md` | Calor code writing skill with YAML frontmatter |
-| `.github/copilot/skills/calor-convert/SKILL.md` | C# to Calor conversion skill |
-| `.github/copilot-instructions.md` | Project documentation with Calor-first guidelines |
+| `.github/copilot-instructions.md` | Agent instructions with the Calor rules |
+| `.vscode/mcp.json` | Registers the `calor` MCP server for VS Code agent mode |
 
 #### Guidance-Based Enforcement
 
-**Important:** GitHub Copilot does not support hooks like Claude Code. Calor-first development is **guidance-based only**, relying on instructions in `copilot-instructions.md` and the skill files.
+`calor init` installs **no write hook** for GitHub Copilot. Calor-first development is
+**guidance-based only**, relying on the rules in `copilot-instructions.md`, and the generated
+instructions say so.
 
 This means:
 - Copilot *should* create `.calr` files based on the instructions
@@ -342,20 +312,14 @@ This means:
 - Review file extensions after code generation
 - Use `calor assess` to find any unconverted `.cs` files
 
-After initialization, reference the Calor skills when asking Copilot about Calor syntax or converting C# code.
-
 #### Output Structure
 
 ```
 project/
 ├── .github/
-│   ├── copilot-instructions.md     # Calor guidelines
-│   └── copilot/
-│       └── skills/
-│           ├── calor/
-│           │   └── SKILL.md
-│           └── calor-convert/
-│               └── SKILL.md
+│   └── copilot-instructions.md     # Calor guidelines
+├── .vscode/
+│   └── mcp.json                    # calor MCP server
 └── MyProject.csproj
 ```
 

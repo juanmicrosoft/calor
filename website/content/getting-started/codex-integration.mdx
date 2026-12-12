@@ -25,6 +25,11 @@ This creates:
 | `.codex/hooks.json` | Codex-native write validation and post-write lint hooks |
 | `AGENTS.md` | Project documentation with Calor-first guidelines |
 
+Codex CLI ignores a project's `.codex/config.toml` (the `calor` server and the hooks) until you
+trust the project, through the trust prompt of an interactive session or `codex exec --trust`.
+Until then it reports "Untrusted project-local configuration is disabled" and the `calor` tools
+are missing. This was observed with Codex CLI 0.172.0.
+
 ---
 
 ## MCP Server Integration
