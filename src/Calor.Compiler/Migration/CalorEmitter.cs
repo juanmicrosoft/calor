@@ -1696,6 +1696,19 @@ public sealed class CalorEmitter : IAstVisitor<string>
             stmt.Accept(this);
         Dedent();
 
+        EmitElseClauses(elseIfs, firstElseIf, elseBody);
+    }
+
+    /// <summary>
+    /// Emits the else-if clauses from <paramref name="firstElseIf"/> on and the else body.
+    /// #1743: an else body that is exactly one <c>if</c> is written as <c>else if</c> clauses,
+    /// because the parser rejects an <c>else</c> whose only statement is an <c>if</c> (Calor0100).
+    /// </summary>
+    private void EmitElseClauses(
+        IReadOnlyList<ElseIfClauseNode> elseIfs,
+        int firstElseIf,
+        IReadOnlyList<StatementNode>? elseBody)
+    {
         for (var i = firstElseIf; i < elseIfs.Count; i++)
         {
             var elseIf = elseIfs[i];
@@ -1720,6 +1733,32 @@ public sealed class CalorEmitter : IAstVisitor<string>
             foreach (var stmt in elseIf.Body)
                 stmt.Accept(this);
             Dedent();
+        }
+
+        if (elseBody is [IfStatementNode nestedIf] && !_canonicalLiteralReturns.ContainsKey(nestedIf))
+        {
+            var pendingBefore = _pendingHoistedLines.Count;
+            var nestedCondition = nestedIf.Condition.Accept(this);
+            if (_pendingHoistedLines.Count > pendingBefore)
+            {
+                // The hoisted lines precede the nested if, so the else body is not only an if.
+                var conditionHoists = _pendingHoistedLines.Skip(pendingBefore).ToList();
+                _pendingHoistedLines.RemoveRange(pendingBefore, conditionHoists.Count);
+                AppendLine("else");
+                Indent();
+                _pendingHoistedLines.AddRange(conditionHoists);
+                EmitIfChain(nestedCondition, nestedIf.ThenBody, nestedIf.ElseIfClauses, 0, nestedIf.ElseBody);
+                Dedent();
+                return;
+            }
+
+            AppendLine($"else if {nestedCondition}");
+            Indent();
+            foreach (var stmt in nestedIf.ThenBody)
+                stmt.Accept(this);
+            Dedent();
+            EmitElseClauses(nestedIf.ElseIfClauses, 0, nestedIf.ElseBody);
+            return;
         }
 
         if (elseBody != null)

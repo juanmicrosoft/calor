@@ -189,4 +189,115 @@ public class RoundTripTests
             validation.FormattedCompilationErrors,
             error => error.Contains("CS0246", StringComparison.Ordinal));
     }
+    private const string ElseOnlyIf = """
+        public static class Probe
+        {
+            private static string Classify(int x)
+            {
+                if (x > 10)
+                {
+                    return "big";
+                }
+                else
+                {
+                    if (x > 5)
+                    {
+                        return "mid";
+                    }
+                }
+                return "small";
+            }
+
+            public static string Run()
+            {
+                return Classify(20) + "," + Classify(7) + "," + Classify(1);
+            }
+        }
+        """;
+
+    private const string ElseOnlyIfElse = """
+        public static class Probe
+        {
+            private static string Classify(int x)
+            {
+                var result = "";
+                if (x > 10)
+                {
+                    result = "big";
+                }
+                else
+                {
+                    if (x > 5)
+                    {
+                        result = "mid";
+                    }
+                    else
+                    {
+                        result = "sm";
+                        result = result + "all";
+                    }
+                }
+                return result;
+            }
+
+            public static string Run()
+            {
+                return Classify(20) + "," + Classify(7) + "," + Classify(1);
+            }
+        }
+        """;
+
+    private const string ElseOnlyPatternIf = """
+        public static class Probe
+        {
+            private static string Describe(object o)
+            {
+                if (o is int i)
+                {
+                    return "int" + i;
+                }
+                else
+                {
+                    if (o is string s)
+                    {
+                        return "str" + s;
+                    }
+                    else
+                    {
+                        return "other";
+                    }
+                }
+            }
+
+            public static string Run()
+            {
+                return Describe(4) + "," + Describe("x") + "," + Describe(2.5);
+            }
+        }
+        """;
+
+    /// <summary>
+    /// #1743: an else body that is only an if is written as an else-if clause, because the
+    /// parser rejects the nested form (Calor0100). The round-tripped program must still reach
+    /// every branch the C# reaches.
+    /// </summary>
+    [Theory]
+    [InlineData("else-only-if", ElseOnlyIf, "big,mid,small")]
+    [InlineData("else-only-if-else", ElseOnlyIfElse, "big,mid,small")]
+    [InlineData("else-only-pattern-if", ElseOnlyPatternIf, "int4,strx,other")]
+    public void ElseBodyOnlyIf_EmitsElseIfClause(string name, string csharp, string expected)
+    {
+        Assert.Equal(expected, EmptyClauseRoundTripTests.Run(csharp, $"original_{name}"));
+
+        var result = TestHelpers.FullRoundTrip(csharp, "ElseOnlyIf");
+        _output.WriteLine(result.CalorSource ?? "");
+        Assert.True(result.ConversionSuccess, string.Join("; ", result.ConversionIssues));
+        Assert.True(result.CalorParseSuccess,
+            string.Join("\n", result.CalorDiagnostics) + "\n" + result.CalorSource);
+        Assert.DoesNotContain(result.CalorDiagnostics, d => d.Contains("Calor0100", StringComparison.Ordinal));
+        Assert.Contains("else if ", result.CalorSource!, StringComparison.Ordinal);
+        Assert.True(result.RoslynSuccess, string.Join("\n", result.RoslynErrors));
+
+        Assert.Equal(expected, EmptyClauseRoundTripTests.Run(result.EmittedCSharp!, $"roundtrip_{name}"));
+    }
 }
