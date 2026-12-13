@@ -217,7 +217,8 @@ console output) or a one-line `cannotRun` reason. A `name` that is not an id
 is matched word by word against ids, titles, lookup queries and shapes. One
 match returns that program; several return a list.
 
-The bank holds 103 programs. 87 are the teaching programs of the full reference.
+The bank holds 104 programs. 88 are the teaching programs, including the test example that
+the full reference does not render.
 16 are whole-task programs of 20 to 60 lines, two for each task shape:
 `file-journal`, `delimited-text`, `integer-rules`, `array-window`, `keyed-state`,
 `class-state`, `async-io` and `match-enum`. A program that shows one construct

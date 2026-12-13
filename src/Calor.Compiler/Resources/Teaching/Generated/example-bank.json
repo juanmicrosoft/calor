@@ -1334,7 +1334,7 @@
     },
     {
       "id": "complete_invariant",
-      "title": "invariant",
+      "title": "Postcondition in place of a module invariant",
       "shape": "construct-only",
       "constructs": [
         "invariant"
@@ -1347,7 +1347,7 @@
           "returns": 1
         }
       ],
-      "calor": "module Invariants\n  invariant (1 > 0)\n  func Read () → int\n    !\n    return 1"
+      "calor": "module Invariants\n  func Read () → int\n    !\n    => result > 0\n    return 1"
     },
     {
       "id": "complete_interface",
@@ -1825,6 +1825,18 @@
         }
       ],
       "calor": "module EnumExtensionExample\n  enum Mode byte\n    Inactive = 0\n    Active = 1\n  module ModeExtensions\n    func IsActive (this Mode:value) → bool\n      !\n      return value == Mode.Active"
+    },
+    {
+      "id": "complete_unit_test",
+      "title": "xUnit test in tests/MathTests.calr for a library function MathUtil.Add",
+      "shape": "construct-only",
+      "constructs": [
+        "unit_tests"
+      ],
+      "query": "write an xUnit test for a library function in a .calr test file",
+      "source": "reference",
+      "cannotRun": "Test source: calor check runs it as tests/MathTests.calr next to the module MathUtil that declares Add; ValidationLoopTests runs it in CI.",
+      "calor": "module MathTests\n  using Xunit\n  class MathTests\n    func Sum [@Fact] public () → void\n      ! unknown\n      Assert.Equal(5, MathUtil.Add(2, 3))"
     },
     {
       "id": "bank_todo_file",

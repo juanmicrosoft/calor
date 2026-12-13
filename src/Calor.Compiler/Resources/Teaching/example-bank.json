@@ -753,6 +753,14 @@
       "query": "add extension functions to an enum"
     },
     {
+      "id": "complete_unit_test",
+      "constructs": [
+        "unit_tests"
+      ],
+      "shape": "construct-only",
+      "query": "write an xUnit test for a library function in a .calr test file"
+    },
+    {
       "id": "bank_todo_file",
       "title": "A to-do list kept in a text file",
       "constructs": [

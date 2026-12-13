@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 250,
+  "totalDelta": 252,
   "note": "#1835: example bank index, checks, serving and token ceilings"
 }
