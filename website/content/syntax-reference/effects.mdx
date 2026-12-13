@@ -878,6 +878,28 @@ override. No overload of `Equals` or `GetHashCode` on `System.Object` can have
 an exact entry. Exact entries: `GetType()` and `ReferenceEquals(object, object)`,
 which are not virtual and run no user code.
 
+### Exception members
+
+`System.Exception` and nine BCL exception types (`ArgumentException`,
+`ArgumentNullException`, `ArgumentOutOfRangeException`,
+`InvalidOperationException`, `NotSupportedException`,
+`NotImplementedException`, `IndexOutOfRangeException`, `FormatException`,
+`ObjectDisposedException`) read pure for every member. `Message`, `ToString`,
+`Data`, `StackTrace`, `Source`, `HelpLink`, `GetBaseException` and
+`ArgumentException.ParamName` are virtual, so a caught exception of a derived
+type runs that type's override. This is the same override dispatch as
+`Object.Equals`, and it stays an assumption for the same reason: reading
+`error.Message` in a `catch` is common, and an `unknown` contract would force
+`! unknown` on every handler and its callers.
+
+The static `ThrowIf*` helpers are not an assumption. Since 0.33
+`ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrEmpty` and
+`ThrowIfNullOrWhiteSpace`, the `ArgumentOutOfRangeException.ThrowIf*` family
+and `ObjectDisposedException.ThrowIf` are charged `throw`, as a `throw`
+statement is. The generic `ArgumentOutOfRangeException` helpers compare through
+the argument type's operators; for a user-defined numeric type that comparison
+is the remaining assumption.
+
 ### `Nullable<T>`
 
 Every member of `Nullable<T>` (`int?`, `double?` and so on) is pure through the

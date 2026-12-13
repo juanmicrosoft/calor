@@ -55,13 +55,16 @@ postcondition that binds to no declaration, and edits nothing.
 
 `calor fix --migrate 0.33` lists the sites changed by 0.33's soundness fixes to
 built-in effect contracts, which point 6 of the compatibility promise admits. It
-has two report-only rules:
+has three report-only rules:
 
 - `namespace-default-unknown`: before 0.33, a member of `System.Reflection`,
   `System.Threading` or `System.Threading.Tasks` with no manifest entry read as
   pure.
 - `cancellation-source-cancel-unknown`: `CancellationTokenSource.Cancel` read as
   pure, although it runs the token's registered callbacks.
+- `exception-throw-helpers`: the static `ThrowIf*` helpers of the BCL argument
+  exceptions and `ObjectDisposedException.ThrowIf` read as pure, although they
+  throw.
 
 Each rule compiles the file and lists every call whose contract is no longer
 pure, with the effect it now charges. Fix a site by
