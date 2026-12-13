@@ -509,13 +509,13 @@ Run `dotnet build` to compile.
     {
         var template = EmbeddedResourceHelper.ReadTemplate(name);
 
-        Assert.Contains("You may create and edit C# test files under `tests/`.", template);
+        Assert.Contains("You may create and edit `.calr` or C# test files under `tests/`.", template);
     }
 
     [Fact]
     public void Primer_SaysWhereTestsGoAndWhatRunsThem()
     {
-        Assert.Contains("Tests are xUnit C# files in `tests/`; `calor check <dir>` runs them.",
+        Assert.Contains("Tests are xUnit `.calr` or C# files in `tests/`; `calor check <dir>` runs them.",
             McpMessageHandler.GetPrimerContentPublic());
     }
 

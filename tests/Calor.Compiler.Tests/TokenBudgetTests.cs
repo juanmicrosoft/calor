@@ -67,11 +67,16 @@ public sealed class TokenBudgetTests
     /// <summary>
     /// #1603: no-growth ratchet on the full generated reference
     /// (<c>calor://reference</c>). 2026-11-20: 16,750, so the ratchet is 17,000.
-    /// #1597 estimated a 6–7K target; it is <b>not met</b>. Reaching it needs the
-    /// conversion-limit material moved out of the reference into <c>calor_help</c>
-    /// <c>action=features</c> (follow-up). Lower this ratchet as the reference shrinks.
+    /// #1734, measured 2026-12-12 on 0.32.0 (e699f7397): 16,851 before (introduction 267,
+    /// overview 300, construct sections 10,377, the 87 example programs 5,910) and 10,389 after
+    /// (183, 300, 3,999, 5,910), so the ratchet is 10,500. The rendered construct sections now
+    /// carry summaries and syntax; <c>details</c> and C# equivalents answer through
+    /// <c>calor_help action=syntax</c> and hover, and conversion limits through
+    /// <c>action=features</c>. #1597's 6–7K estimate is not reachable without cutting examples:
+    /// the examples alone are 5,910. o200k only; no Claude calibration count was taken.
+    /// Lower this ratchet as the reference shrinks.
     /// </summary>
-    private const int FullReferenceRatchet = 17000;
+    private const int FullReferenceRatchet = 10500;
 
     /// <summary>
     /// #1614: always-on MCP surface = the serialized <c>tools/list</c> result (names,

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 6,
+  "note": "#1798: effect claims hold on the repository; inverted outcome, uncovered sentence or unclassified field, [needs] annotation without a claim, edited effects-page sentence, and self-check docs exit code"
+}

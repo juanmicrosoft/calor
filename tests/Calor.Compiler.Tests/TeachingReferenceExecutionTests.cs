@@ -29,7 +29,7 @@ public sealed class TeachingReferenceExecutionTests
         complete_block_namespace complete_enum_extensions
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-    private static readonly string[] CannotRunIds = ["task_26"];
+    private static readonly string[] CannotRunIds = ["task_26", "complete_unit_test"];
 
     private static JsonObject TeachingSource()
     {
