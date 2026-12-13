@@ -73,6 +73,15 @@ internal sealed class BuildFileEntry
     public string? OutputContentHash { get; set; }
 
     /// <summary>
+    /// Hash of this source's declaration surface as compiled (#1836): the text with
+    /// the bodies of row-declared or private callables removed
+    /// (<see cref="Calor.Compiler.Effects.CrossModuleTypeRegistry.DeclarationSurfaceHash"/>).
+    /// When an edited file's surface is unchanged, other files' outputs may be
+    /// reused. Null (older caches, single-file builds) never permits that.
+    /// </summary>
+    public string? DeclarationSurfaceHash { get; set; }
+
+    /// <summary>
     /// File-local diagnostics replayed by the MSBuild task on a warm hit. Paths
     /// are intentionally not persisted; the current source path is supplied at
     /// replay time to keep cache state portable and privacy-aware.
