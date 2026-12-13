@@ -4,7 +4,8 @@
     run-arms-epoch.py --epoch <id> --arms "csharp csharp-alt calor" --runs N
         [--pairs "W5A-001 W5B-001 ..."] [--null-agent] [--syntax 0.30]
         [--arm-definitions DIR] [--verify <calor arm key> ...]
-        [--pair-runs ID=N ...] [--spend-ceiling USD] [--run-cost-limit USD]
+        [--pair-runs ID=N ...] [--pair-arms ID=KEY,KEY ...]
+        [--spend-ceiling USD] [--run-cost-limit USD]
         [--confirm-live --oauth-token-file FILE]
         [--agent claude|codex|gemini|copilot] [--run-count-limit N]
 
@@ -18,6 +19,11 @@ Calor arm with `run-pair.sh --canary-only`.
 arm instead of --runs. Rounds stay interleaved: round k runs every pair that
 has at least k runs, so with `--runs 10 --pair-runs X=15` rounds 11-15 run X
 only.
+
+`--pair-arms ID=KEY,KEY` (repeatable) runs only those arm keys on that pair,
+in --arms order; every other pair runs every arm. A design whose arms differ by
+pair (#1645 re-run: arm A only on the regressed pairs) stays one interleaved
+epoch.
 
 `--verify <key>` turns build-time verification on for that Calor arm: its
 canary and runs get CALOR_P0_VERIFY_EXPECTED=1 and CALOR_P0_VERIFY_GATE=1;
@@ -177,6 +183,28 @@ def pair_runs(specs, pairs, default):
     return counts
 
 
+def pair_arms(specs, pairs, keys):
+    """Per-pair arm keys from repeated ID=KEY,KEY options; every other pair runs every arm."""
+    chosen = {p.name: list(keys) for p in pairs}
+    named = set()
+    for spec in specs:
+        token, _, value = spec.partition("=")
+        wanted = value.split(",") if value else []
+        if not token or not wanted or len(set(wanted)) != len(wanted):
+            raise Refusal("--pair-arms takes ID=KEY,KEY with distinct keys: %r" % spec)
+        unknown = [k for k in wanted if k not in keys]
+        if unknown:
+            raise Refusal("--pair-arms %r names keys not in --arms: %s" % (spec, ", ".join(unknown)))
+        hits = [p.name for p in pairs if p.name == token or p.name.startswith(token + "-")]
+        if len(hits) != 1:
+            raise Refusal("--pair-arms entry %r matches %d selected pairs" % (token, len(hits)))
+        if hits[0] in named:
+            raise Refusal("--pair-arms names %s twice" % hits[0])
+        named.add(hits[0])
+        chosen[hits[0]] = [k for k in keys if k in wanted]
+    return chosen
+
+
 def command_output(argv, cwd=None):
     try:
         return subprocess.run(argv, cwd=cwd, capture_output=True, text=True,
@@ -313,6 +341,7 @@ def parse(argv):
     parser.add_argument("--run-cost-limit")
     parser.add_argument("--confirm-live", action="store_true")
     parser.add_argument("--pair-runs", action="append", default=[], metavar="ID=N")
+    parser.add_argument("--pair-arms", action="append", default=[], metavar="ID=KEY,KEY")
     parser.add_argument("--oauth-token-file")
     parser.add_argument("--agent", default="claude")
     parser.add_argument("--run-count-limit", type=int)
@@ -373,6 +402,7 @@ def drive(args):
         raise Refusal("epoch directory exists: %s (a re-run is a new epoch id)" % out)
     pairs = select_pairs(args.pairs)
     runs_by_pair = pair_runs(args.pair_runs, pairs, args.runs)
+    arms_by_pair = pair_arms(args.pair_arms, pairs, args.arms.split())
     definitions_root = args.arm_definitions
     arms, seeded = describe_arms(args.arms.split(), definitions_root, set(args.verify),
                                  args.syntax, pairs)
@@ -389,7 +419,7 @@ def drive(args):
         "modelPin": os.environ.get(agent["modelEnv"]) or "default",
         "agentVersion": agent_version(args.agent) or "unavailable",
         "runCountLimit": args.run_count_limit,
-        "runsPerArm": args.runs, "pairRuns": runs_by_pair,
+        "runsPerArm": args.runs, "pairRuns": runs_by_pair, "pairArms": arms_by_pair,
         "billingRoute": ("subscription-oauth" if args.oauth_token_file else
                          "subscription-admission" if not args.null_agent else None),
         "productCommit": commit, "compilerCommit": commit,
@@ -428,6 +458,8 @@ def drive(args):
             if k > runs_by_pair[pair.name]:
                 continue
             for arm in arms:
+                if arm["key"] not in arms_by_pair[pair.name]:
+                    continue
                 stop = run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit)
                 if stop:
                     finish(out, stop[0], ledger, stop[1], arms)

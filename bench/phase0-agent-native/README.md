@@ -1012,7 +1012,7 @@ python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_agent_dr
 python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
   --arms "csharp csharp-equipped calor" --runs 5 --syntax 0.30 \
   --pairs "W5A-001 W5A-002 W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003" \
-  [--verify calor] [--arm-definitions DIR] [--pair-runs ID=N ...] \
+  [--verify calor] [--arm-definitions DIR] [--pair-runs ID=N ...] [--pair-arms ID=KEY,KEY ...] \
   (--null-agent | --confirm-live --spend-ceiling USD --run-cost-limit USD \
                   --oauth-token-file FILE)
 ```
@@ -1026,6 +1026,9 @@ python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
   gives that pair N runs per arm instead of `--runs`. Round *k* runs every pair with
   at least *k* runs, so `--runs 10 --pair-runs X=15` runs all pairs in rounds 1–10
   and only X in rounds 11–15. `pins.json` records `pairRuns`.
+- **Per-pair arm sets.** `--pair-arms ID=KEY,KEY` (repeatable) runs only those arm keys
+  on that pair, in `--arms` order; other pairs run every arm. The #1645 re-run (A-1.14
+  Part B) uses it to run arm `A` on the regressed pairs only. `pins.json` records `pairArms`.
 - **Binding.** A definition's `armRepoRoot`, `calorDll`, `exemplar` and `syntax`
   become `--arm-repo-root`, `--calor-dll`, `--exemplar` and `--syntax 0.30`. Every
   run gets `--arm-label <label>`.
