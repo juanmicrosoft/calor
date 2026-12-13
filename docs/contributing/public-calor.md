@@ -94,3 +94,10 @@ The bank's programs were written out of the packaged bank, one `<id>.calr` file 
 | Example bank | 103 | 0 | 1 | `complete_invariant`: a module-level `invariant` is emitted only as a C# comment, which the lint reports. |
 
 Follow-up for the failing file: #2044 (filed 2026-12-12).
+
+Rerun on commit `cc0d9be16` (main after #2047 fixed `complete_invariant`, #2044), same method:
+`samples/` 11 files, exits 0 and 0. Example bank 104 files: `calor format --check` exits 1 and
+`calor lint --check` exits 0. The one failing file is `complete_unit_test`, the xUnit test example
+#1825 added: it calls `MathUtil.Add` from another file, and the formatter cannot validate files
+that use `Xunit`. The #1825 owner is making test files pass `calor format --check` and the example
+self-contained.
