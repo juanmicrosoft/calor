@@ -31,6 +31,16 @@ def digest(contents):
     return hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def pair_uses_mirror(pair):
+    """A pair whose Calor arm keeps its 0.30 sources in the pair (activeSyntaxSource "pair",
+    the #1789 converted-module pairs) has no active-syntax mirror."""
+    config = HERE / "pairs" / pair / "pair.json"
+    if not config.is_file():
+        return True
+    calor = json.loads(config.read_text(encoding="utf-8")).get("arms", {}).get("calor", {})
+    return calor.get("activeSyntaxSource") != "pair"
+
+
 def inventory(epoch, rubric, read_json, structural=False):
     """Local reference sets are hash-checked. Archived references take precedence.
 
@@ -50,7 +60,7 @@ def inventory(epoch, rubric, read_json, structural=False):
                 directory = epoch / "references" / pair / language
                 content = sources(directory, suffix, archived=True)
             else:
-                root = mirror if language == "calor" else HERE / "pairs"
+                root = mirror if language == "calor" and pair_uses_mirror(pair) else HERE / "pairs"
                 content = sources(root / pair / "reference" / language, suffix)
             sig = digest(content)
             if sig != entry["digest"][language]:
