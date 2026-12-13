@@ -100,6 +100,7 @@ After freezing, this document may be superseded only for a **documented empirica
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
 **Annex version: A-1.15 (additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
+additive A-1.14.3, 2026-12-13 — records the PP-W7 outcome of #1810: S, specifications were present (d = 0; the July hit did not replicate on the post-rewrite language and this model);
 additive A-1.14.2, 2026-12-12 — voids the shakedown round of `w5-replication-033` for a Seatbelt profile defect (client read of `/private/etc/auto_master`), allowlists that file and moves the harness commit to *H*₂, the head commit of #2079; changes no count, ceiling, model or reading;
 additive A-1.14.1, 2026-12-12 — pins the A-1.14 harness at a commit *H*
 separate from the unchanged #1807 product commit, before any paid run; changes no count, ceiling,
@@ -427,6 +428,28 @@ change is a new sub-entry (`A-1.15.1`, …), and a ceiling is raised only by a n
 - Ceilings are cumulative. They include the pilot, retries and voided attempts.
 - The abort triggers are those of the record.
 - No figure is compared across epochs or across agents.
+
+**A-1.14.3 — records the outcome of the A-1.14 Part A replication (PP-W7, #1810): S, specifications were present (2026-12-13).**
+Additive outcome record. It edits no registered row, entry or reading, including PP-W7, A-1.14,
+A-1.14.1 and A-1.14.2. The verdict is [`epochs/w5-replication-033b/VERDICT.md`](../../bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md).
+
+- **Collection.** Epoch `w5-replication-033b`, run at harness commit *H*₂
+  `f7e25061e5bdad9bb566a9819c3944e0962b7186` with product `619404fbd`, `claude-opus-5-5`,
+  build-time verification on, on the subscription route. It ran 135 valid slots over 136
+  attempts and completed with no abort trigger. One invalid attempt was a transcript-heuristic
+  `outside-read` with zero Seatbelt denials. It was flagged for review and retried once.
+- **Result.** `calor` 9 of 9, `csharp-equipped` 9 of 9, `csharp` 9 of 9. Every defect was caught
+  in 5 of 5 runs in every arm, so the result is adjudicated. Split by class (W5-A, W5-B, W5-C),
+  every arm caught 3 of 3. All nine pairs are partly matched, so every delta is 0 in every
+  cell.
+- **Reading.** *d* = 0, so the outcome is **S, specifications were present**. `calor` −
+  `csharp` = 0, so the registered sentence applies: "the July hit did not replicate on the
+  post-rewrite language and this model". `calor` caught 9, so no regression issue is filed.
+- **Spend.** Part A realised $24.526853 API-price-equivalent of the $400 ceiling, including the
+  two pilots and the voided epoch. The actual charge was $0.
+- **Consequence.** As registered for outcome S. It is posted on #1662, #1861, #1872 and #1698,
+  and the verdict is linked on #1709, #1711 and #1805. No figure is compared with any other
+  epoch.
 
 **A-1.14.2 — voids the shakedown round of the first #1810 Part A epoch for a Seatbelt profile defect, and moves the harness commit (2026-12-12).**
 Additive amendment, recorded without sight of any catch. Every prior frozen row, table header and
