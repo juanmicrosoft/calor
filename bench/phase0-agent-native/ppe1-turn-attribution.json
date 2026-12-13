@@ -72,6 +72,11 @@
       "shapeEligibleRuns": 0
     },
     {
+      "epoch": "check-journal-033-null",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
       "epoch": "e1a-attribution",
       "reason": "pins.json kind=None is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
       "shapeEligibleRuns": 180
