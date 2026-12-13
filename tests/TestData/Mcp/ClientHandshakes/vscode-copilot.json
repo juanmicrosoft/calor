@@ -1,0 +1,37 @@
+{
+  "client": "GitHub Copilot in VS Code agent mode",
+  "clientVersion": "not recorded",
+  "source": "documentation",
+  "sourceDetail": "Built 2026-12-12 from documentation, not from a session: VS Code documents MCP roots, sampling and elicitation support (https://code.visualstudio.com/docs/copilot/customization/mcp-servers), and the request follows the MCP 2025-11-25 lifecycle (https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). VS Code was not installed on the recording host.",
+  "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+  "requests": [
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {
+          "roots": {
+            "listChanged": true
+          },
+          "sampling": {},
+          "elicitation": {}
+        },
+        "clientInfo": {
+          "name": "Visual Studio Code",
+          "version": "not recorded"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "tools/list"
+    }
+  ]
+}

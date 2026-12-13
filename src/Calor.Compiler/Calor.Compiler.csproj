@@ -6,6 +6,7 @@
     <InternalsVisibleTo Include="Calor.Enforcement.Tests" />
     <InternalsVisibleTo Include="Calor.ILAnalysis.Tests" />
     <InternalsVisibleTo Include="Calor.LanguageServer.Tests" />
+    <InternalsVisibleTo Include="Calor.Semantics.Tests" />
     <InternalsVisibleTo Include="calor-lsp" />
     <InternalsVisibleTo Include="McpBenchHarness" />
     <InternalsVisibleTo Include="Calor.Tasks" />

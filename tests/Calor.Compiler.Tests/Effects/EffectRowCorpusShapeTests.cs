@@ -140,9 +140,11 @@ public sealed class EffectRowCorpusShapeTests
         // h2_deep_fixture.calr to scripts/historical/*.calr.txt, bringing it to 934.
         // #1830 (0.33) adds the starters and references of the two neutral-oracle tasks
         // (copies of the N1-003 and W3-003 mirror programs), bringing it to 938.
-        // The sweep below still covers every file. A drift from 938 means the sweep is no
+        // #1789 (0.33) adds the 22 starter and reference files of two converted-module
+        // pairs (N1-006, N1-007), bringing it to 960.
+        // The sweep below still covers every file. A drift from 960 means the sweep is no
         // longer measuring the corpus it claims to.
-        Assert.Equal(938, files.Count);
+        Assert.Equal(960, files.Count);
 
         // The allowlist must not go stale: an entry earns its place by actually
         // writing a same-line row, and it must still be a committed file.

@@ -2492,6 +2492,8 @@ public sealed class Binder
                 System.Text.Json.JsonSerializer.Serialize(writer, initializers.Select(initializer => initializer.PropertyName)); break;
             case IReadOnlyList<CalorAttributeArgument> arguments:
                 System.Text.Json.JsonSerializer.Serialize(writer, arguments.Select(argument => new { argument.Name, Value = argument.GetCalorFormattedValue() })); break;
+            case ModuleEditionDeclaration edition:
+                System.Text.Json.JsonSerializer.Serialize(writer, new { edition.Edition, edition.OptIns, edition.PrecedesSemanticsVersion }); break;
             case InlineRefinementInfo refinement:
                 System.Text.Json.JsonSerializer.Serialize(writer, refinement.BaseTypeName); break;
             case TextSpan span:
@@ -4051,7 +4053,7 @@ public sealed class Binder
         }
 
         // v0.14 §S6 (task #7 Phase-C) — array-shape targets. Surface forms
-        // accepted here mirror what ExpandType and IsLikelyType emit:
+        // accepted here mirror what ExpandType emits:
         //   :[str] / :[string]                 -> "ARRAY[element=STRING]"    (non-null elements)
         //   :[?str] / :[?string]               -> "ARRAY[element=NULLABLE[inner=STRING]]" (nullable elements)
         //   :str[] / :string[]                 -> "STRING[]"                 (postfix; non-null elements)

@@ -84,7 +84,7 @@ class DriverTests(unittest.TestCase):
             "armRepoRoot": str(self.root), "calorDll": str(dll), "exemplar": str(exemplar)}))
         self.dll, self.exemplar = dll, exemplar
 
-    def drive(self, *args, costs=None, invalid=None, billing=None, model=None):
+    def drive(self, *args, costs=None, invalid=None, billing=None, model=None, path=None):
         config = self.root / "stub.json"
         config.write_text(json.dumps({"log": str(self.log), "costs": costs or {},
                                       "invalidAttempts": invalid or {}, "billing": billing or {}}))
@@ -93,6 +93,10 @@ class DriverTests(unittest.TestCase):
         env.pop("CLAUDE_MODEL", None)
         if model:
             env["CLAUDE_MODEL"] = model
+        if path:
+            env["PATH"] = path
+        for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "AZURE_OPENAI_API_KEY"):
+            env.pop(key, None)
         return subprocess.run([sys.executable, str(DRIVER), "--arm-definitions", str(self.definitions),
                                *map(str, args)], capture_output=True, text=True, env=env, timeout=120)
 
@@ -238,6 +242,31 @@ class DriverTests(unittest.TestCase):
             self.assertEqual(collection["status"], "stopped-billing", billing)
             self.assertIn(reason, collection["reason"], billing)
 
+    def test_a_cli_that_reports_no_cost_stops_on_a_run_count(self):
+        stubs = self.root / "agent-bin"
+        stubs.mkdir()
+        (stubs / "codex").write_text("#!/bin/sh\n[ \"$1\" = --version ] && echo 'codex-cli 0.172.0' && exit 0\n"
+                                     "echo 'Logged in using ChatGPT'\n")
+        (stubs / "codex").chmod(0o755)
+        path = str(stubs) + os.pathsep + os.environ["PATH"]
+        base = ("--epoch", "c", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--runs", "2",
+                "--syntax", "0.30", "--agent", "codex")
+        refused = self.drive(*base, "--confirm-live", path=path)
+        self.assertEqual(refused.returncode, 3, refused.stderr)
+        self.assertIn("--run-count-limit", refused.stderr)
+        config = self.root / "codex-home"
+        config.mkdir()
+        run = self.drive(*base, "--confirm-live", "--run-count-limit", "3", "--agent-config-dir", config, path=path)
+        self.assertEqual(run.returncode, 4, run.stderr + run.stdout)
+        self.assertEqual(len(self.runs()), 3)
+        self.assertTrue(all(self.opt(c, "--agent") == "codex" and "--oauth-token-file" not in c["argv"]
+                            and self.opt(c, "--agent-config-dir") == str(config) for c in self.runs()))
+        collection = json.loads((self.epochs / "c/collection.json").read_text())
+        self.assertEqual((collection["status"], collection["unpricedAttempts"]), ("stopped-run-count", 3))
+        pins = json.loads((self.epochs / "c/pins.json").read_text())
+        self.assertEqual((pins["agent"], pins["agentVersion"], pins["runCountLimit"]),
+                         ("codex", "codex-cli 0.172.0", 3))
+
     def test_pair_runs_extend_some_pairs_in_interleaved_rounds(self):
         run = self.drive("--epoch", "p", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001",
                          "--runs", "2", "--pair-runs", "W5B-001=4", "--null-agent")
@@ -258,6 +287,29 @@ class DriverTests(unittest.TestCase):
                          "--pair-runs", "W5A-001=2", "--pair-runs", "W5A-001=3", "--null-agent")
         self.assertEqual(run.returncode, 2, run.stderr)
         self.assertFalse((self.epochs / "q").exists())
+
+    def test_pair_arms_run_a_subset_of_arms_on_named_pairs(self):
+        run = self.drive("--epoch", "pa", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001",
+                         "--runs", "2", "--pair-runs", "W5B-001=3", "--pair-arms", "W5B-001=calor",
+                         "--null-agent")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        order = [(self.opt(c, "--pair").rsplit("/", 1)[1][:7], self.opt(c, "--arm-label"),
+                  self.opt(c, "--run-offset")) for c in self.runs()]
+        expected = [(p, a, str(k)) for k in range(3) for p in ("W5A-001", "W5B-001")
+                    for a in ("csharp", "calor")
+                    if (k < 2 or p == "W5B-001") and (p == "W5A-001" or a == "calor")]
+        self.assertEqual(order, expected)
+        pins = json.loads((self.epochs / "pa/pins.json").read_text())
+        self.assertEqual(pins["pairArms"], {"W5A-001-report-audit": ["csharp", "calor"],
+                                            "W5B-001-shipping-quote": ["calor"]})
+        for bad in (["W5B-001=rust"], ["W5B-001="], ["W5C-001=calor"], ["W5B-001=calor,calor"],
+                    ["W5B-001=calor", "W5B-001=csharp"]):
+            argv = ["--epoch", "pb", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--null-agent"]
+            for spec in bad:
+                argv += ["--pair-arms", spec]
+            run = self.drive(*argv)
+            self.assertEqual(run.returncode, 2, (bad, run.stderr))
+        self.assertFalse((self.epochs / "pb").exists())
 
     def test_voided_attempts_count_against_the_ceiling(self):
         run = self.drive("--epoch", "v", "--arms", "csharp", "--pairs", "W5A-001", "--confirm-live",

@@ -172,6 +172,59 @@ public class CodeActionHandlerTests
         var diagnostics = LspTestHarness.GetDiagnostics(fixedSource);
         Assert.DoesNotContain(diagnostics, d => d.Code == "Calor0200");
     }
+    [Fact]
+    public async Task SimilarNameFix_IsOfferedButNotPreferredAsync()
+    {
+        // #1801: an editor's auto-fix command applies the preferred action without review,
+        // so only a fix marked safe to apply is preferred.
+        var source = """
+            module TestModule TestModule block
+              func Test () → int
+                !
+                let counter = 0
+                return couner
+            """;
+        var uri = OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri.From(
+            new Uri(Path.Combine(Path.GetTempPath(), "preferred-action-" + Guid.NewGuid().ToString("N") + ".calr")));
+        var workspace = new Calor.LanguageServer.State.WorkspaceState();
+        var document = workspace.GetOrCreate(uri, source);
+        await document.ReanalyzeAsync();
+        var handler = new Calor.LanguageServer.Handlers.CodeActionHandler(workspace);
+        var actions = await handler.Handle(new OmniSharp.Extensions.LanguageServer.Protocol.Models.CodeActionParams
+        {
+            TextDocument = new OmniSharp.Extensions.LanguageServer.Protocol.Models.TextDocumentIdentifier(uri),
+            Range = new OmniSharp.Extensions.LanguageServer.Protocol.Models.Range(0, 0, 20, 0),
+            Context = new OmniSharp.Extensions.LanguageServer.Protocol.Models.CodeActionContext
+            {
+                Diagnostics = new OmniSharp.Extensions.LanguageServer.Protocol.Models.Container<
+                    OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic>()
+            }
+        }, CancellationToken.None);
+
+        Assert.NotNull(actions);
+        var action = Assert.Single(actions!.Select(a => a.CodeAction).Where(a =>
+            a?.Diagnostics?.Any(d => d.Code == "Calor0200") == true));
+        Assert.Contains("counter", action!.Title);
+        Assert.False(action.IsPreferred);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void QuickFix_IsPreferredExactlyWhenTheFixIsSafe(bool safe)
+    {
+        const string source = "module M\n";
+        var diagnostic = new Calor.Compiler.Diagnostics.DiagnosticWithFix(
+            "Calor0009", "Indentation step is not 2 spaces on 1 line(s).",
+            new Calor.Compiler.Parsing.TextSpan(0, 1, 1, 1),
+            new Calor.Compiler.Diagnostics.SuggestedFix("Normalise indentation",
+                Calor.Compiler.Diagnostics.TextEdit.Replace("", 1, 1, 1, 1, ""), isSafeToApply: safe));
+        var action = Calor.LanguageServer.Handlers.CodeActionHandler.CreateQuickFix(
+            diagnostic, source,
+            OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri.From(new Uri(Path.Combine(Path.GetTempPath(), "m.calr"))));
+        Assert.Equal(safe, action.IsPreferred);
+    }
+
     #region Operator Typo Suggestion Tests
 
     [Fact]

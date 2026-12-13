@@ -272,6 +272,16 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         // Thread.Sleep kept its 0.32 row and a pure CancellationToken read stays pure: not listed.
         Assert.DoesNotContain(result.Sites, s => s.Message.Contains("Thread.Sleep", StringComparison.Ordinal)
             || s.Message.Contains("IsCancellationRequested", StringComparison.Ordinal));
+        var cancel = Run(Fixture("cancellation-source-cancel-unknown", "before.calr.txt"), BreakingWindowRules.Batches["0.33"]);
+        Assert.Equal(Fixture("cancellation-source-cancel-unknown", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            cancel.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        Assert.All(cancel.Sites, s => Assert.Equal("cancellation-source-cancel-unknown", s.RuleId));
+        var helpers = Run(Fixture("exception-throw-helpers", "before.calr.txt"), BreakingWindowRules.Batches["0.33"]);
+        Assert.Equal(Fixture("exception-throw-helpers", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            helpers.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        Assert.All(helpers.Sites, s => Assert.Equal("exception-throw-helpers", s.RuleId));
         Assert.Equal(2, CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.34").ExitCode);
         File.WriteAllText(Path.Combine(_directory, "a.calr"), before);
         var (exit, json, error) = CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.33",

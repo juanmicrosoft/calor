@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#909: Calor0920 count under ?? equals plain division; Calor0926 skips deferred divisions"
+}

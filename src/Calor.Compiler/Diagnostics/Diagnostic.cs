@@ -663,6 +663,28 @@ public static class DiagnosticCode
     /// </summary>
     public const string SemanticsVersionInvalidDeclaration = "Calor0702";
 
+    // Edition marker (Calor0706-0709). Calor0703-0705 stay unused: they meant
+    // verification results before #702 renumbered those to Calor0713-0715.
+
+    /// <summary>
+    /// Error: The module's <c>edition</c> marker names a well-formed edition that
+    /// this compiler does not know. No C# is generated.
+    /// </summary>
+    public const string EditionUnknown = "Calor0706";
+
+    /// <summary>
+    /// Error: The <c>edition</c> marker is malformed: no edition name, a name that is
+    /// not a plain integer literal, an opt-in that is not a lowercase identifier, or
+    /// a marker after the module's first member declaration.
+    /// </summary>
+    public const string EditionInvalidDeclaration = "Calor0707";
+
+    /// <summary>Error: The <c>edition</c> marker is declared more than once in a module.</summary>
+    public const string EditionDuplicateDeclaration = "Calor0708";
+
+    /// <summary>Error: An opt-in name on the <c>edition</c> marker is unknown or repeated.</summary>
+    public const string EditionOptInInvalid = "Calor0709";
+
     // Contract verification results (Calor0710-0719 reserved; 0710-0719 assigned)
     // — emitted by Verification/ContractVerificationPass. This sub-band is disjoint
     // from the semantics-version codes above: prior to #702, the verification pass
@@ -1388,6 +1410,14 @@ public static class DiagnosticCode
     /// line/column is not what the adjacent prose states.
     /// </summary>
     public const string DocDriftWebsiteAnnotation = "Calor1334";
+
+    /// <summary>
+    /// Error (docs drift, effect claims, #1798): a statement in the teaching text or the effects
+    /// reference about whether a .NET member is pure, unknown or needs an effect code does not
+    /// match the compiler, or such a statement or <c>[needs ...]</c> annotation has no claim in
+    /// <c>src/Calor.Compiler/Resources/Teaching/effect-claims.json</c> and no exemption.
+    /// </summary>
+    public const string DocDriftEffectClaim = "Calor1335";
 
     // `calor format` / `calor convert` command diagnostics (Calor1340-1349) —
     // envelope adoption for the two remaining data-carrying E-class commands

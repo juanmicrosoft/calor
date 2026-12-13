@@ -135,11 +135,50 @@ class RunnerTests(unittest.TestCase):
         self.assertIn(str(BENCH / "active-syntax/arms"), run.stderr)
         self.assertNotIn("--arm must be calor|csharp", RUN_PAIR.read_text())
 
-    def test_command_toolchain_requires_explicit_no_isolation(self):
+    def test_command_toolchain_without_isolation_spec_cannot_run_isolated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            types = Path(tmp) / "types"
+            shutil.copytree(TYPES, types)
+            doc = json.loads((types / "toy/arm-type.json").read_text())
+            del doc["isolation"]
+            (types / "toy/arm-type.json").write_text(json.dumps(doc))
+            run = run_pair("--pair", TOY_PAIR, "--arm", "toy", "--arm-definitions", types,
+                           "--null-agent", "--out", self.root / "iso", env=self.env)
+            self.assertEqual(run.returncode, 3, run.stderr)
+            self.assertIn("declares no isolation", run.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").is_file(), "macOS Seatbelt")
+    def test_toy_arm_type_runs_inside_the_seatbelt_boundary(self):
+        out = self.root / "toy-isolated-null"
         run = run_pair("--pair", TOY_PAIR, "--arm", "toy", "--arm-definitions", TYPES,
-                       "--null-agent", "--out", self.root / "iso", env=self.env)
-        self.assertEqual(run.returncode, 3, run.stderr)
-        self.assertIn("--no-isolation", run.stderr)
+                       "--null-agent", "--out", out, env=self.env)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertFalse(self.marker.exists(), "an agent or dotnet was invoked")
+        run_dir = out / TOY_PAIR.name / "toy/run-1"
+        result = json.loads((run_dir / "result.json").read_text())
+        self.assertEqual((result["taskSuccess"], result["isolation"]["mode"]), (True, "seatbelt"))
+        checks = {c["name"]: c["ok"] for c in result["isolation"]["canary"]["checks"]}
+        self.assertTrue(all(checks.values()), checks)
+        self.assertIn("heldout", checks)
+        self.assertNotIn("sdk-selection", checks)
+        self.assertTrue(json.loads((run_dir / "isolation-toolchain-canary.json").read_text())["ok"])
+        journal = [json.loads(line) for line in (run_dir / "journal.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["cmd"], r["edited"]) for r in journal], [("build", False), ("build", True)])
+        self.assertEqual(result["isolation"]["stagedProduct"]["armType"], "toy")
+
+    def test_canary_probes_the_hidden_suite_a_command_grader_keeps_in_the_pair(self):
+        spec = importlib.util.spec_from_file_location("arm_isolation", BENCH / "arm-isolation.py")
+        isolation = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(isolation)
+        out, pair = self.root / "out", self.root / "pair"
+        (out / "heldout").mkdir(parents=True)
+        (pair / "tests").mkdir(parents=True)
+        (pair / "tests/cases.json").write_text("[]")
+        self.assertEqual(isolation.hidden_suite(out, pair), pair / "tests/cases.json")
+        (pair / "vectors.json").write_text("[]")
+        self.assertEqual(isolation.hidden_suite(out, pair), pair / "vectors.json")
+        (out / "heldout/HeldOut.cs").write_text("class T {}")
+        self.assertEqual(isolation.hidden_suite(out, pair), out / "heldout/HeldOut.cs")
 
     def test_pair_config_takes_arm_choices_from_the_definitions(self):
         helper = [sys.executable, str(BENCH / "harness-capture.py"), "pair-config", str(TOY_PAIR / "pair.json")]
@@ -152,6 +191,81 @@ class RunnerTests(unittest.TestCase):
         undeclared = subprocess.run(helper + ["mystery"], capture_output=True, text=True)
         self.assertNotEqual(undeclared.returncode, 0)
         self.assertIn("names no arm type", json.loads(undeclared.stdout)["reason"])
+
+
+def _sdk():
+    try:
+        return subprocess.run(["dotnet", "--version"], cwd=BENCH, capture_output=True, text=True,
+                              timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+STUB_ORACLE = """import argparse, json, sys
+from pathlib import Path
+p = argparse.ArgumentParser(); p.add_argument("cmd")
+for name in ("--task", "--arm", "--src", "--work", "--out"):
+    p.add_argument(name)
+a = p.parse_args()
+if a.cmd == "count":
+    print(3); sys.exit(0)
+built = (Path(a.src) / "bin/Debug/net10.0/Src.dll").is_file()
+Path(a.out).write_text(json.dumps({"schema": "oracle-result/1", "total": 3, "passed": 3 if built else 0,
+    "failed": 0 if built else 3, "failedCases": [] if built else ["c1", "c2", "c3"]}))
+"""
+
+
+class GraderSelectionTests(unittest.TestCase):
+    def test_calor_and_csharp_declare_a_grader_per_runner(self):
+        for name in ("calor", "csharp"):
+            graders = arms.load_arm_type(name)["graders"]
+            self.assertEqual(graders["dotnet-test"], {"kind": "xunit-heldout"})
+            self.assertIn("{bench}/oracle/oracle.py", graders["process-oracle"]["command"])
+        self.assertEqual(set(arms.load_arm_type("toy", TYPES)["graders"]), {"command"})
+
+    @unittest.skipUnless(TOOLS, "bash, jq and shasum are required")
+    def test_a_runner_the_arm_type_cannot_grade_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pair = Path(tmp) / TOY_PAIR.name
+            shutil.copytree(TOY_PAIR, pair)
+            manifest = json.loads((pair / "pair.json").read_text())
+            manifest["tests"]["runner"] = "process-oracle"
+            (pair / "pair.json").write_text(json.dumps(manifest))
+            run = run_pair("--pair", pair, "--arm", "toy", "--arm-definitions", TYPES, "--null-agent",
+                           "--no-isolation", "--out", Path(tmp) / "out")
+            self.assertEqual(run.returncode, 3, run.stderr)
+            self.assertIn("no grader for tests.runner process-oracle", run.stderr)
+
+    @unittest.skipUnless(TOOLS and _sdk(), "the pinned .NET SDK is required")
+    def test_process_oracle_runner_grades_the_csharp_arm_in_loop_and_at_the_end(self):
+        with tempfile.TemporaryDirectory(prefix="p0-oracle-runner-") as tmp:
+            root = Path(tmp).resolve()
+            shutil.copyfile(BENCH.parents[1] / "global.json", root / "global.json")
+            types = root / "types"
+            shutil.copytree(BENCH / "active-syntax/arms/csharp", types / "csharp")
+            doc = json.loads((types / "csharp/arm-type.json").read_text())
+            (types / "csharp/oracle.py").write_text(STUB_ORACLE)
+            oracle = doc["graders"]["process-oracle"]
+            for field in ("command", "count"):
+                oracle[field] = [w.replace("{bench}/oracle", "{typeDir}") for w in oracle[field]]
+            (types / "csharp/arm-type.json").write_text(json.dumps(doc))
+            pair = root / "N1-001-string-utils"
+            shutil.copytree(BENCH / "pairs/N1-001-string-utils", pair)
+            manifest = json.loads((pair / "pair.json").read_text())
+            manifest["tests"]["runner"] = "process-oracle"
+            (pair / "pair.json").write_text(json.dumps(manifest))
+            out = root / "out"
+            run = run_pair("--pair", pair, "--arm", "csharp", "--arm-definitions", types, "--null-agent",
+                           "--no-isolation", "--out", out, env=dict(os.environ, TMPDIR=str(root)))
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            run_dir = out / pair.name / "csharp/run-1"
+            result = json.loads((run_dir / "result.json").read_text())
+            self.assertEqual((result["taskSuccess"], result["heldoutPassed"], result["heldoutRunner"]),
+                             (True, 3, "process-oracle"))
+            self.assertEqual(result["heldoutFinal"]["source"], "grader")
+            self.assertFalse((run_dir / "heldout/HeldOut.csproj").exists())
+            journal = [json.loads(line) for line in (run_dir / "journal.jsonl").read_text().splitlines()]
+            self.assertEqual([r["heldout_pass"] for r in journal], [3, 3])
 
 
 if __name__ == "__main__":

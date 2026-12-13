@@ -312,7 +312,7 @@
       "type": "System.Threading.CancellationTokenSource",
       "defaultEffects": [],
       "methods": {
-        "Cancel": [],
+        "Cancel": ["unknown"],
         "CancelAfter": [],
         "Dispose": [],
         "CreateLinkedTokenSource": []

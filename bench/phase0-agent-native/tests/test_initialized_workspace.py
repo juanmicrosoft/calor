@@ -240,7 +240,13 @@ class CompilerBackedTests(unittest.TestCase):
             self.assertEqual(digest, hashlib.sha256((archive / relative).read_bytes()).hexdigest())
         for relative in ("CLAUDE.md", ".claude/settings.json", ".calor/config.json"):
             self.assertEqual((self.ws / relative).read_bytes(), (archive / relative).read_bytes())
-        self.assertIn("calor://primer", (archive / "CLAUDE.md").read_text())
+        # #1650: the form follows claude's defaultPrimer in the generated agents.json.
+        agents = json.loads((REPO / "src/Calor.Compiler/Resources/Teaching/Generated/agents.json").read_text())
+        agent_file = (archive / "CLAUDE.md").read_text()
+        if agents["claude"]["defaultPrimer"] == "pointer":
+            self.assertIn("Rule 0: Read `calor://primer` before writing Calor", agent_file)
+        else:
+            self.assertIn("Rule 0: Read the primer below before writing Calor", agent_file)
         self.assertIn("calor://primer", (archive / "primer.jsonl").read_text())
         self.assertEqual(exemplar.read_bytes(), (archive / "exemplar.txt").read_bytes())
         mcp = json.loads((self.out / "mcp-config.json").read_text())["mcpServers"]["calor"]
@@ -386,8 +392,9 @@ class CompilerBackedTests(unittest.TestCase):
         boundary = json.loads(capture.read_text())
         run_dir = output / "N1-001-string-utils/calor+initialized/run-1"
         self.assertIn("--strict-mcp-config", boundary["argv"])
-        self.assertEqual(boundary["mcp"]["mcpServers"]["calor"]["args"],
-                         [str(DLL), "mcp", "--stdio"])
+        # #1651: the server starts through the run's calor wrapper (primer-read journal).
+        self.assertEqual(boundary["mcp"]["mcpServers"]["calor"]["args"], ["mcp", "--stdio"])
+        self.assertEqual(Path(boundary["mcp"]["mcpServers"]["calor"]["command"]), run_dir / ".shim/calor")
         self.assertTrue(boundary["hasGitRoot"])
         self.assertEqual(Path(boundary["cwd"]), Path(boundary["gitRoot"]) / "src")
         self.assertEqual(boundary["instructions"],
@@ -395,7 +402,7 @@ class CompilerBackedTests(unittest.TestCase):
         self.assertEqual(boundary["settings"],
                          (run_dir / "initialized-inputs/.claude/settings.json").read_text())
         self.assertIn("calor hook", boundary["settings"])
-        self.assertIn(str(DLL), boundary["calorShimText"])
+        self.assertEqual(json.loads((run_dir / ".shim/calor-wrapper.json").read_text())["compiler"], str(DLL))
         self.assertEqual(Path(boundary["calorShim"]), run_dir / ".shim/calor")
         self.assertEqual(boundary["calorVersion"],
                          hc.ET.parse(REPO / "Directory.Build.props").findtext(".//Version"))

@@ -11,79 +11,6 @@ namespace Calor.Compiler.Tests.Diagnostics;
 /// </summary>
 public class SuggestionTests
 {
-    #region OperatorSuggestions Tests
-
-    [Theory]
-    [InlineData("cotains", "contains")]
-    [InlineData("containz", "contains")]
-    [InlineData("substr", "substr")] // Exact match
-    [InlineData("subsrt", "substr")]
-    [InlineData("uper", "upper")]
-    [InlineData("lowwer", "lower")]
-    [InlineData("replce", "replace")]
-    [InlineData("indxof", "indexof")]
-    [InlineData("join", "join")] // Exact match
-    [InlineData("jion", "join")] // Typo
-    [InlineData("forall", "forall")] // Exact match
-    [InlineData("frall", "forall")] // Typo
-    public void FindSimilarOperator_WithTypo_ReturnsSuggestion(string typo, string expected)
-    {
-        var suggestion = OperatorSuggestions.FindSimilarOperator(typo);
-
-        Assert.NotNull(suggestion);
-        Assert.Equal(expected, suggestion);
-    }
-
-    [Theory]
-    [InlineData("xyzabc")] // No similar operator
-    [InlineData("qwertyuiop")]
-    [InlineData("thisshouldnotmatch")]
-    public void FindSimilarOperator_WithNonSimilar_ReturnsNull(string unknown)
-    {
-        var suggestion = OperatorSuggestions.FindSimilarOperator(unknown);
-
-        Assert.Null(suggestion);
-    }
-
-    [Theory]
-    [InlineData("typeof", "typeof(Type)")]
-    [InlineData("new", "new Type(arg1, arg2)")]
-    [InlineData("await", "await")]
-    [InlineData("null", "nullable type")]
-    [InlineData("ToString", "Use (str expr)")]
-    [InlineData("Contains", "Use (contains s substring)")]
-    [InlineData("++", "Use (inc x)")]
-    [InlineData("??", "Use (?? x default)")]
-    public void GetCSharpHint_WithCSharpConstruct_ReturnsHint(string csharpConstruct, string expectedHintPart)
-    {
-        var hint = OperatorSuggestions.GetCSharpHint(csharpConstruct);
-
-        Assert.NotNull(hint);
-        Assert.Contains(expectedHintPart, hint);
-    }
-
-    [Fact]
-    public void GetCSharpHint_WithUnknownOperator_ReturnsNull()
-    {
-        // Unknown operators that are not C# constructs should return null
-        var hint = OperatorSuggestions.GetCSharpHint("xyzabc");
-
-        Assert.Null(hint);
-    }
-
-    [Fact]
-    public void GetOperatorCategories_ReturnsCategories()
-    {
-        var categories = OperatorSuggestions.GetOperatorCategories();
-
-        Assert.Contains("arithmetic", categories);
-        Assert.Contains("comparison", categories);
-        Assert.Contains("logical", categories);
-        Assert.Contains("string", categories);
-    }
-
-    #endregion
-
     #region SectionMarkerSuggestions Tests
 
     [Theory]
@@ -442,32 +369,6 @@ public class SuggestionTests
     #region Edge Case Tests
 
     [Fact]
-    public void FindSimilarOperator_EmptyString_ReturnsNull()
-    {
-        var suggestion = OperatorSuggestions.FindSimilarOperator("");
-        Assert.Null(suggestion);
-    }
-
-    [Fact]
-    public void FindSimilarOperator_VeryLongString_ReturnsNull()
-    {
-        // Very long strings should not match anything
-        var longString = new string('a', 100);
-        var suggestion = OperatorSuggestions.FindSimilarOperator(longString);
-        Assert.Null(suggestion);
-    }
-
-    [Fact]
-    public void FindSimilarOperator_SingleCharacter_MayMatch()
-    {
-        // Single characters may match single-character operators like +, -, etc.
-        // "x" has Levenshtein distance 1 from "+" so it may return a match
-        var suggestion = OperatorSuggestions.FindSimilarOperator("x");
-        // Just verify it doesn't crash; it may or may not find a match
-        // depending on the distance threshold
-    }
-
-    [Fact]
     public void FindSimilarMarker_EmptyString_ReturnsNull()
     {
         var suggestion = SectionMarkerSuggestions.FindSimilarMarker("");
@@ -481,17 +382,6 @@ public class SuggestionTests
         var longString = new string('X', 100);
         var suggestion = SectionMarkerSuggestions.FindSimilarMarker(longString);
         Assert.Null(suggestion);
-    }
-
-    [Fact]
-    public void GetCSharpHint_CaseInsensitive_ReturnsHint()
-    {
-        // C# construct detection should be case-insensitive
-        // nameof is now a valid operator, so it's no longer in the hints
-        Assert.Null(OperatorSuggestions.GetCSharpHint("NAMEOF"));
-        Assert.Null(OperatorSuggestions.GetCSharpHint("NameOf"));
-        Assert.NotNull(OperatorSuggestions.GetCSharpHint("typeof"));
-        Assert.NotNull(OperatorSuggestions.GetCSharpHint("TYPEOF"));
     }
 
     [Theory]

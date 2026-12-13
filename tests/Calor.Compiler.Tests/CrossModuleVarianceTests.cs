@@ -1147,17 +1147,12 @@ public sealed class CrossModuleVarianceTests : IDisposable
     }
 
     [Fact]
-    public void DerivedRecompilesOnAnyBaseEdit_AndItsContractStaysCorrect()
+    public void DerivedIsSkippedOnABodyOnlyBaseEdit_AndItsContractStaysCorrect()
     {
-        // 0.30 (maintainer decision, option A): a body-only edit to Base still
-        // recompiles Derived. Every source hash is in the cross-module
-        // fingerprint, and the independence proof (CrossModuleCacheReuse,
-        // #1732) spares only outputs that name nothing another module declares:
-        // Derived names Base (`: Base`), and Base is an instance class the proof
-        // does not model. Sound, not incremental. A declaration-surface proof
-        // (Base's declarations and rows unchanged, and Derived's compile reads
-        // only declarations) would let Derived be skipped; that is follow-up
-        // work, recorded in docs/plans/2026-11-16-milestone-0.30-ci-triage.md.
+        // #1836 (declaration-surface tier): a body-only edit to Base leaves its
+        // declaration surface unchanged (Render declares its row, so its body is cut
+        // from the surface), so Derived's cached output is reused. Its contract and
+        // diagnostics equal a cold build of the edited sources.
         Write("base", Base("cw"));
         Write("derived", Derived);
         Assert.False(Compile(cache: true).Diagnostics.HasErrors);
@@ -1167,16 +1162,49 @@ public sealed class CrossModuleVarianceTests : IDisposable
         var (result, diagnostics) = Compile(cache: true);
 
         Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
-        Assert.Equal(new[] { "base.calr", "derived.calr" },
-            result.Compiled.Select(item => item.File.Name).Order(StringComparer.Ordinal));
-        Assert.Empty(result.Skipped);
-        // The override's contract is unchanged by a body-only edit to its base:
-        // the recompiled output is byte-identical and the diagnostics match a cold build.
+        Assert.Equal(new[] { "base.calr" }, result.Compiled.Select(item => item.File.Name));
+        Assert.Equal(new[] { "derived.calr" }, result.Skipped.Select(file => file.Name));
         Assert.Equal(derivedOutput, File.ReadAllText(Path.Combine(_directory, "derived.g.cs")));
         var warm = diagnostics.Select(d => $"{d.FilePath}|{d.Code}|{d.Span}|{d.Message}").Order(StringComparer.Ordinal).ToArray();
         Calor.Compiler.Incremental.BuildStateCache.Delete(_directory);
         var (coldResult, coldDiagnostics) = Compile(cache: true);
         Assert.Empty(coldResult.Skipped);
+        Assert.Equal(derivedOutput, File.ReadAllText(Path.Combine(_directory, "derived.g.cs")));
+        Assert.Equal(warm,
+            coldDiagnostics.Select(d => $"{d.FilePath}|{d.Code}|{d.Span}|{d.Message}").Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Theory]
+    [InlineData("signature")]
+    [InlineData("row")]
+    [InlineData("base-list")]
+    public void DerivedRecompilesWhenTheBaseDeclarationChanges(string change)
+    {
+        // #1836: the base's signature, declared row and base list are its declaration
+        // surface. Changing any of them recompiles Derived, and the warm diagnostics
+        // equal a cold build's.
+        Write("base", Base("cw"));
+        Write("derived", Derived);
+        Assert.False(Compile(cache: true).Diagnostics.HasErrors);
+        Write("base", change switch
+        {
+            "signature" => Base("cw").Replace("Render virtual ()", "Render virtual (int:n)"),
+            "row" => Base("cw, fs:r"),
+            _ => Base("cw").Replace("  class Base\n", "  class Root\n\n  class Base\n    extends Root\n"),
+        });
+
+        var (result, diagnostics) = Compile(cache: true);
+
+        // A signature Derived no longer overrides fails Derived's own compile, so
+        // it is not in Compiled; it was compiled, not skipped, either way.
+        Assert.Empty(result.Skipped);
+        if (change != "signature")
+            Assert.Contains("derived.calr", result.Compiled.Select(item => item.File.Name));
+        else
+            Assert.True(diagnostics.HasErrors);
+        var warm = diagnostics.Select(d => $"{d.FilePath}|{d.Code}|{d.Span}|{d.Message}").Order(StringComparer.Ordinal).ToArray();
+        Calor.Compiler.Incremental.BuildStateCache.Delete(_directory);
+        var (_, coldDiagnostics) = Compile(cache: true);
         Assert.Equal(warm,
             coldDiagnostics.Select(d => $"{d.FilePath}|{d.Code}|{d.Span}|{d.Message}").Order(StringComparer.Ordinal).ToArray());
     }

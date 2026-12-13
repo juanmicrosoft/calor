@@ -67,11 +67,16 @@ public sealed class TokenBudgetTests
     /// <summary>
     /// #1603: no-growth ratchet on the full generated reference
     /// (<c>calor://reference</c>). 2026-11-20: 16,750, so the ratchet is 17,000.
-    /// #1597 estimated a 6–7K target; it is <b>not met</b>. Reaching it needs the
-    /// conversion-limit material moved out of the reference into <c>calor_help</c>
-    /// <c>action=features</c> (follow-up). Lower this ratchet as the reference shrinks.
+    /// #1734, measured 2026-12-12 on 0.32.0 (e699f7397): 16,851 before (introduction 267,
+    /// overview 300, construct sections 10,377, the 87 example programs 5,910) and 10,389 after
+    /// (183, 300, 3,999, 5,910), so the ratchet is 10,500. The rendered construct sections now
+    /// carry summaries and syntax; <c>details</c> and C# equivalents answer through
+    /// <c>calor_help action=syntax</c> and hover, and conversion limits through
+    /// <c>action=features</c>. #1597's 6–7K estimate is not reachable without cutting examples:
+    /// the examples alone are 5,910. o200k only; no Claude calibration count was taken.
+    /// Lower this ratchet as the reference shrinks.
     /// </summary>
-    private const int FullReferenceRatchet = 17000;
+    private const int FullReferenceRatchet = 10500;
 
     /// <summary>
     /// #1614: always-on MCP surface = the serialized <c>tools/list</c> result (names,
@@ -116,9 +121,27 @@ public sealed class TokenBudgetTests
     }
 
     /// <summary>
+    /// #1650 part 2: the tokenizer that gates each agent's always-loaded text in CI. Only o200k_base
+    /// runs offline (#1799, <c>docs/design/tokenizer-set.md</c>), so it gates every agent, as a proxy.
+    /// The agent's own tokenizer is not counted in CI. Claude's (Anthropic <c>count_tokens</c>) needs
+    /// a key and a maintainer dispatch of <c>syntax-token-count.yml</c>. #1785 names no Gemini or
+    /// Copilot model. Whether Codex models use o200k_base is not verified. No manual count with
+    /// those tokenizers has been taken yet (2026-12-12).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> GatingTokenizer = new Dictionary<string, string>
+    {
+        ["claude"] = "o200k_base (proxy; Anthropic count_tokens needs a key)",
+        ["codex"] = "o200k_base (proxy; the Codex model's encoding is not verified)",
+        ["gemini"] = "o200k_base (proxy; no Gemini model is named)",
+        ["github"] = "o200k_base (proxy; no Copilot model is named)",
+    };
+
+    /// <summary>
     /// #1823: what <c>calor init --ai &lt;agent&gt;</c> writes as the agent file, in both primer
     /// forms, plus the server instructions. The default form is the one
-    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects.
+    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects. #1650: the file is the
+    /// agent's <c>instructionFile</c> in the teaching reference, and the output names the tokenizer
+    /// that gates each agent (<see cref="GatingTokenizer"/>).
     /// </summary>
     [Fact]
     public async Task InitWrittenAgentFilePlusServerInstructions_FitsBudget()
@@ -137,19 +160,13 @@ public sealed class TokenBudgetTests
                         claude.ClaudeJsonPathOverride = Path.Combine(directory, ".claude.json");
                     var result = await initializer.InitializeAsync(directory, force: false);
                     Assert.True(result.Success, string.Join("\n", result.Messages));
-                    var agentFile = Path.Combine(directory, agent switch
-                    {
-                        "claude" => "CLAUDE.md",
-                        "codex" => "AGENTS.md",
-                        "gemini" => "GEMINI.md",
-                        _ => Path.Combine(".github", "copilot-instructions.md")
-                    });
+                    var agentFile = Path.Combine(directory, AiInitializerFactory.InstructionFile(agent));
                     var fileTokens = ProxyTokenizer.Count(await File.ReadAllTextAsync(agentFile));
                     var total = fileTokens + instructionTokens;
                     var budget = inline ? InlinedAgentFilePlusInstructionsBudget : TemplatePlusInstructionsBudget;
                     var form = (inline ? "inline" : "pointer") +
                         (inline == AiInitializerFactory.DefaultInlinePrimer(agent) ? ", default" : "");
-                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}");
+                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}; gated by {GatingTokenizer[agent]}");
                     if (total > budget)
                         over.Add($"{agent} ({form}) = {total} > {budget}");
                 }

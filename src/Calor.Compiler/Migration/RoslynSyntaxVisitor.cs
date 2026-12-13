@@ -4339,6 +4339,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private EventDefinitionNode ConvertEventDeclaration(EventDeclarationSyntax node)
     {
         _context.RecordFeatureUsage("event-definition");
+        if (node.ExplicitInterfaceSpecifier != null)
+            throw EscalateExpression(node, "explicit-interface", preserveMember: true);
         if (node.Modifiers.Any(SyntaxKind.StaticKeyword))
             throw EscalateExpression(node, "event-definition", preserveMember: true);
 
@@ -4381,6 +4383,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private PropertyNode ConvertProperty(PropertyDeclarationSyntax node)
     {
         RefuseIteratorAccessor(node);
+        // #1647: Calor has no explicit interface implementation; dropping the qualifier would
+        // turn the member into a public one (or collide with a same-named member).
+        if (node.ExplicitInterfaceSpecifier != null)
+            throw EscalateExpression(node, "explicit-interface", preserveMember: true);
         _context.RecordFeatureUsage("property");
 
         var name = node.Identifier.Text;
@@ -4495,6 +4501,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private IndexerNode ConvertIndexer(IndexerDeclarationSyntax node)
     {
         RefuseIteratorAccessor(node);
+        if (node.ExplicitInterfaceSpecifier != null)
+            throw EscalateExpression(node, "explicit-interface", preserveMember: true);
         _context.RecordFeatureUsage("indexer");
 
         var typeName = MapDeclarationType(node.Type);

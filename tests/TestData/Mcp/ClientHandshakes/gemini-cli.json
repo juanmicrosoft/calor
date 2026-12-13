@@ -1,0 +1,35 @@
+{
+  "client": "Gemini CLI",
+  "clientVersion": "0.73.0",
+  "source": "client source",
+  "sourceDetail": "Built 2026-12-12 from the installed @google/gemini-cli 0.73.0 bundle: connectToMcpServer creates the MCP SDK Client with clientInfo gemini-cli-mcp-client and the CLI version, registers the roots capability with listChanged, and the SDK sends LATEST_PROTOCOL_VERSION 2025-11-25. Not recorded: Gemini CLI 0.73.0 disables the stdio server of an untrusted folder, and the folder was not trusted.",
+  "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+  "requests": [
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {
+          "roots": {
+            "listChanged": true
+          }
+        },
+        "clientInfo": {
+          "name": "gemini-cli-mcp-client",
+          "version": "0.73.0"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list"
+    }
+  ]
+}

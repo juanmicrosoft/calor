@@ -754,22 +754,188 @@ public sealed class Lexer
         while (char.IsLetterOrDigit(Current) || Current is '_' or '?' or '^')
             Advance();
         var marker = CurrentText();
-        var guidance = marker switch
-        {
-            "§M" => "Use 'module Name'.",
-            "§F" or "§MT" or "§AF" or "§AMT" => "Use 'func Name' with a '→' signature.",
-            "§B" => "Use 'let' or 'var' with a type:name binding.",
-            "§E" => "Use an '! effects' header.",
-            "§Q" => "State the precondition as a parameter refinement, for example 'int:x | (# > 0)'.",
-            "§S" => "Use an '=> expression' postcondition header.",
-            "§SN" or "§DP" or "§BR" => "Use constrained '/// since', '/// deprecated' or '/// breaking' documentation.",
-            "§RAW" or "§CS" or "§CSHARP" => "Use 'raw reason N' with the exact UTF-8 payload length.",
-            _ when marker.StartsWith("§/", StringComparison.Ordinal) => "End blocks by dedenting; expressions need no closer tags.",
-            _ => "Use canonical lowercase words and ordinary C# expression punctuation."
-        };
+        var guidance = RetiredMarkerGuidance(marker);
         _diagnostics.ReportError(CurrentSpan(), DiagnosticCode.UnknownSectionMarker,
             $"Legacy section marker '{marker}' is removed. {guidance}");
         return MakeToken(TokenKind.Error);
+    }
+
+    internal const string GenericRetiredMarkerGuidance =
+        "Use canonical lowercase words and ordinary C# expression punctuation.";
+
+    internal const string RetiredCloserGuidance =
+        "End blocks by dedenting; expressions need no closer tags.";
+
+    /// <summary>
+    /// Calor0006 guidance for a retired <c>§</c> marker (#1788): the 0.30 form to write instead,
+    /// or what to do where no form replaces it. A marker outside the inventory, or an unknown
+    /// closer, keeps the generic sentence.
+    /// </summary>
+    internal static string RetiredMarkerGuidance(string marker)
+        => RetiredMarkers.TryGetValue(marker, out var guidance) ? guidance
+            : marker.StartsWith("§/", StringComparison.Ordinal) ? RetiredCloserGuidance
+            : GenericRetiredMarkerGuidance;
+
+    /// <summary>
+    /// Every <c>§</c> marker the pre-0.30 lexer accepted (its keyword table and scanner
+    /// specials at d82f3ae95), ordered by occurrences in the tree's <c>.calr</c> files.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> RetiredMarkers { get; } = BuildRetiredMarkers();
+
+    private static Dictionary<string, string> BuildRetiredMarkers()
+    {
+        var table = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Add(string guidance, params string[] markers)
+        {
+            foreach (var marker in markers)
+                table.Add("§" + marker, guidance);
+        }
+
+        Add("Use 'return expression'.", "R");
+        Add("Pass arguments inside the call's parentheses: 'target(a, b)'.", "A");
+        Add("Use 'func Name' with a '→' signature.", "F", "MT");
+        Add("Use an '! effects' header.", "E");
+        Add("Use 'let' or 'var' with a type:name binding.", "B");
+        Add("Use an ordinary call: 'target(a, b)'.", "C");
+        Add("Use 'if condition' with an indented body.", "IF");
+        Add("State the precondition as a parameter refinement, for example 'int:x | (# > 0)'.", "Q");
+        Add("Use an '=> expression' postcondition header.", "S");
+        Add("Use 'else' aligned with its 'if'.", "EL");
+        Add("Use 'set target expression'.", "ASSIGN");
+        Add("Use 'module Name'.", "M");
+        Add("Use 'items[index]'.", "IDX");
+        Add("Use 'System.Console.WriteLine(value)' with a 'cw' effect.", "P", "Pf");
+        Add("Use 'set items[key] value'.", "PUT", "SETIDX");
+        Add("Use 'class Name'.", "CL");
+        Add("Use '.Length' or '.Count'.", "LEN");
+        Add("Use 'else if condition' aligned with its 'if'.", "EI");
+        Add("Use 'items.Contains(value)' or 'items.ContainsKey(key)'.", "HAS");
+        Add("Use 'pair.Key'.", "KEY");
+        Add("Use 'pair.Value'.", "VAL");
+        Add("Use 'while condition' with an indented body.", "WH");
+        Add("Use 'field type:name'.", "FLD", "FL");
+        Add("Use 'each key, value in dictionary'.", "EACHKV");
+        Add("Use 'using Namespace'.", "U");
+        Add("Declare parameters in the signature: 'func Name (int:x) → int'.", "I");
+        Add("Use 'each type:item in collection'.", "EACH");
+        Add("Use 'ctor (type:param, ...)'.", "CTOR");
+        Add("Use 'interface Name'.", "IFACE");
+        Add("Use 'for i from start to end step n'.", "L");
+        Add("Use 'items.Add(value)'.", "PUSH", "ADD");
+        Add("Use 'implements Interface' under the class header.", "IMPL");
+        Add("Write the return type after '→' in the signature.", "O");
+        Add("Use 'await expression'.", "AWAIT");
+        Add("Use 'new T[]{a, b}' or 'new T[n]'.", "ARR");
+        Add("Use 'items.Remove(value)'.", "REM");
+        Add("Use 'new List<T>()'.", "LIST");
+        Add("Use '(type:x) => expression'.", "LAM");
+        Add("Name the namespace after the label: 'module Name Namespace'.", "NS");
+        Add("Use 'new Type(args)'.", "NEW");
+        Add("Use 'case pattern → result' under 'match'.", "K");
+        Add("Use 'raw reason N' with the exact UTF-8 payload length.", "CSHARP", "CS", "RAW");
+        Add("Use 'func Name async' with a '→' signature.", "AMT", "AF");
+        Add("Use 'property type:Name' with indented 'get' and 'set'.", "PROP");
+        Add("Use 'items.Count'.", "CNT");
+        Add("Use 'this(args)' as the first constructor line, or 'this' in expressions.", "THIS");
+        Add("Use 'match expression' with indented 'case' arms.", "W", "SW");
+        Add("Use 'extends Base' under the class header.", "EXT");
+        Add("Use 'assume condition'.", "AS");
+        Add("Use a var pattern: 'var name'.", "VAR");
+        Add("Use a list pattern: '[first, .. var rest]'.", "PLIST", "REST");
+        Add("Use 'break'.", "BK");
+        Add("Use a relational pattern: 'case >= 90 → result'.", "PREL");
+        Add("Use 'pp CONDITION' with an indented body.", "PP");
+        Add("Agent metadata markers are removed; use an ordinary '//' comment.",
+            "CT", "VS", "HD", "FC", "FILE", "LK", "AU", "TASK", "DATE", "US", "UB",
+            "DC", "CHOSEN", "REJECTED", "REASON", "XP", "SB");
+        Add("Use a type pattern: 'case string s → result'.", "PTYPE");
+        Add("Use 'pp else'.", "PPE");
+        Add("Use 'new KeyValuePair<K, V>(key, value)'.", "KV");
+        Add("Use 'delegate Name (type:param) → type'.", "DEL");
+        Add("Use a 'when condition' guard after 'catch' or 'case'.", "WHEN", "when");
+        Add("Use an indented 'get' accessor under 'property'.", "GET");
+        Add("Use 'enum Name'.", "EN", "ENUM");
+        Add("Use 'new { Name = value }'.", "ANON");
+        Add("Use '^offset' inside an index: 'items[^1]'.", "^");
+        Add("Use 'where T : constraint'.", "WHERE", "WR");
+        Add("Use 'sizeof(T)'.", "SIZEOF");
+        Add("Use 'start..end' inside an index: 'items[1..]'.", "RANGE");
+        Add("Use 'op + (type:left, type:right) → type'.", "OP");
+        Add("Option forms are removed; use a nullable type 'T?' and 'null'.", "NN", "SM");
+        Add("Use 'new HashSet<T>()'.", "HSET");
+        Add("Use 'do' with an indented body, then 'while condition'.", "DO");
+        Add("Use 'new Dictionary<K, V>()'.", "DICT");
+        Add("Use 'new T[rows, columns]' and 'items[row, column]'.", "ARR2D", "IDX2D", "ROW");
+
+        // Not in the tree's .calr files.
+        Add("Result forms are removed; return the value and 'throw' an exception on failure.", "OK", "ERR");
+        Add("Use 'continue'.", "CN");
+        Add("Use 'goto label', 'goto case value' or 'goto default'.", "GOTO");
+        Add("Declare a label as 'name:' on its own line.", "LABEL");
+        Add("Use 'semver MAJOR.MINOR.PATCH'.", "SEMVER");
+        Add("Write the body as indented statements under the header.", "BODY", "END_BODY");
+        Add("Use 'invariant condition'.", "IV");
+        Add("Use 'using type:name = resource' with an indented body.", "USE");
+        Add("Use 'items.Clear()'.", "CLR");
+        Add("Use 'items.Insert(index, value)'.", "INS");
+        Add("Write type parameters on the name: 'func Name<T>' or 'class Name<T>'.", "TP", "G");
+        Add("Use 'record Name (type:field, ...)' or 'class Name'.", "T", "D", "V");
+        Add("Write 'virtual' after the declaration name.", "VR");
+        Add("Write 'override' after the declaration name.", "OV");
+        Add("Write 'abstract' after the declaration name.", "AB");
+        Add("Write 'sealed' after the declaration name.", "SD");
+        Add("Use 'base(args)' as the first constructor line, or 'base' in expressions.", "BASE");
+        Add("Use 'this[type:index] → type' with indented 'get' and 'set'.", "IXER");
+        Add("Use an indented 'set' accessor under 'property'.", "SET");
+        Add("Use an indented 'init' accessor under 'property'.", "INIT");
+        Add("Use 'default(T)'.", "DEFAULT");
+        Add("Use 'try' with an indented body.", "TR");
+        Add("Use 'catch Type:name' aligned with its 'try'.", "CA");
+        Add("Use 'finally' aligned with its 'try'.", "FI");
+        Add("Use 'throw expression'.", "TH");
+        Add("Use a bare 'throw' inside 'catch'.", "RT");
+        Add("Use 'event DelegateType:Name'.", "EVT");
+        Add("Use indented 'add' and 'remove' accessors under 'event'.", "EADD", "EREM");
+        Add("Event subscription has no 0.30 source form.", "SUB", "UNSUB");
+        Add("Write 'async' after the function name: 'func Name async'.", "ASYNC");
+        Add("Use a plain string with '${expression}' holes.", "INTERP");
+        Add("Use infix 'left ?? fallback'.", "??");
+        Add("Use 'target?.Member'.", "?.", "?");
+        Add("Write the expression as its own statement line.", "EXP");
+        Add("Use 'value with { Member = x }'.", "WITH");
+        Add("Positional and property patterns have no handwritten form; use 'if' chains.",
+            "PPOS", "PPROP", "PMATCH");
+        Add("Use a module of 'func Name (this EnumType:value)' functions.", "EEXT");
+        Add("Examples have no native form; write a test.", "EX", "PT");
+        Add("Use an ordinary '// TODO:' comment.", "TD");
+        Add("Use an ordinary '// FIXME:' comment.", "FX");
+        Add("Use an ordinary '// HACK:' comment.", "HK");
+        Add("Use an ordinary '// Complexity: O(n)' comment.", "CX");
+        Add("Use '/// since version' documentation.", "SN");
+        Add("Use '/// deprecated version' documentation.", "DP");
+        Add("Use '/// breaking version \"description\"' documentation.", "BR");
+        Add("Use 'proof condition'.", "PROOF");
+        Add("Use 'yield expression'.", "YIELD");
+        Add("Use 'yield break'.", "YBRK");
+        Add("Pointer forms 'stackalloc', '&' and '*' have no 0.30 source form.", "SALLOC", "ADDR", "DEREF");
+        Add("Use 'unsafe' with an indented body.", "UNSAFE");
+        Add("Use 'fixed type:name = expression' with an indented body.", "FIXED");
+        Add("Use 'lock gate' with an indented body.", "SYNC");
+        Add("Compiler directives have no authored Calor form; use 'pp CONDITION'.", "CDIR");
+        Add("Named refinement types are removed; refine the parameter inline: 'int:x | (# > 0)'.", "RTYPE");
+        Add("Indexed types are removed; relate the index to '.Length' in a parameter refinement.", "ITYPE");
+
+        foreach (var closer in new[]
+                 {
+                     "C", "LAM", "LIST", "NEW", "CSHARP", "ARR", "PP", "RAW", "K", "ANON", "DO",
+                     "M", "F", "I", "L", "W", "T", "D", "NS", "WH", "SW", "USE", "EACH", "DICT",
+                     "HSET", "EACHKV", "CL", "IFACE", "MT", "THIS", "BASE", "PROP", "IXER", "GET",
+                     "SET", "INIT", "CTOR", "OP", "TR", "DEL", "EVT", "EADD", "EREM", "AF", "AMT",
+                     "INTERP", "WITH", "EN", "ENUM", "EEXT", "US", "UB", "DC", "CT", "VS", "HD",
+                     "SALLOC", "UNSAFE", "FIXED", "SYNC", "ARR2D", "RTYPE", "ITYPE",
+                 })
+            Add(RetiredCloserGuidance, "/" + closer);
+        return table;
     }
 
     private Token ScanSingle(TokenKind kind)

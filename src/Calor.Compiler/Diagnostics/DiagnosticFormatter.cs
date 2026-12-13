@@ -46,6 +46,10 @@ internal static class DiagnosticText
 
     private static readonly Dictionary<string, Rule> Rules = new(StringComparer.OrdinalIgnoreCase)
     {
+        [DiagnosticCode.UnknownSectionMarker] = new(
+            "^(Legacy section marker '[^']+' is removed\\. .+)$",
+            "$1",
+            "Calor 0.30 removed every '§' section marker. The error names the marker and the native form to write instead: lowercase keywords, indentation for blocks and ordinary C# expression syntax. Option and Result markers stay removed; use nullable types and exceptions. Source IDs live in .calor/ids.json, maintained by tooling. No patch is offered: retired syntax is rewritten by hand or by a migration tool, never applied automatically."),
         [DiagnosticCode.LegacyCloserForm] = new(
             "^Legacy structural closing tag '([^']+)' was removed in Phase 4d and is no longer accepted\\. A block now ends at the dedent of its body, so delete the closer line -- the indentation already marks where the block ends\\.$",
             "Remove legacy closer '$1'; blocks end at dedent",

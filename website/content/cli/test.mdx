@@ -40,6 +40,8 @@ pass a directory to run them.
 calor check path/to/sources --format json
 ```
 
+A later run reuses the previous run's per-file compile results where the build's skip decision allows; the state lives in the system temp directory, not the project, and the result is the same as without it (`CALOR_CHECK_REUSE=0` disables reuse).
+
 Text mode returns only failures or one success line. JSON contains `success`,
 `exitCode`, `stages`, `failures`, `testsRun`, and `contractsChecked`. Each
 compiler failure carries the shared diagnostic shape, preserving severity,

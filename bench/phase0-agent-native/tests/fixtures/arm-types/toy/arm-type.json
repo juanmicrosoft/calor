@@ -6,17 +6,93 @@
   "calorProduct": false,
   "starter": "toy",
   "reference": "reference/toy",
-  "project": {"kind": "none"},
-  "sourceGlobs": ["*.py"],
-  "excludeDirs": ["build", "__pycache__"],
-  "shim": {"tool": "toyc", "executable": "toyc", "count": {"build": ["build", "check"], "test": ["test"], "run": ["run"]}},
-  "build": {"command": ["toyc", "build"], "prompt": "toyc build"},
+  "project": {
+    "kind": "none"
+  },
+  "sourceGlobs": [
+    "*.py"
+  ],
+  "excludeDirs": [
+    "build",
+    "__pycache__"
+  ],
+  "shim": {
+    "tool": "toyc",
+    "executable": "toyc",
+    "count": {
+      "build": [
+        "build",
+        "check"
+      ],
+      "test": [
+        "test"
+      ],
+      "run": [
+        "run"
+      ]
+    }
+  },
+  "build": {
+    "command": [
+      "toyc",
+      "build"
+    ],
+    "prompt": "toyc build"
+  },
   "grader": {
     "kind": "command",
-    "command": ["python3", "{typeDir}/grade.py", "grade", "--task", "{task}", "--src", "{src}", "--work", "{work}", "--out", "{out}"],
-    "count": ["python3", "{typeDir}/grade.py", "count", "--task", "{task}"]
+    "command": [
+      "python3",
+      "{typeDir}/grade.py",
+      "grade",
+      "--task",
+      "{task}",
+      "--src",
+      "{src}",
+      "--work",
+      "{work}",
+      "--out",
+      "{out}"
+    ],
+    "count": [
+      "python3",
+      "{typeDir}/grade.py",
+      "count",
+      "--task",
+      "{task}"
+    ]
   },
-  "preflight": {"kind": "command", "command": ["python3", "{typeDir}/grade.py", "preflight"]},
-  "writeBlock": {"pattern": "/build/", "message": "BLOCKED: build/ holds toyc output; edit the .py source", "standalone": true},
-  "agentBuildPatterns": [{"class": "toyc-build", "regex": "(?:^|[;&|(]\\s*|\\s)toyc\\s+(build|check|test|run)\\b"}]
+  "preflight": {
+    "kind": "command",
+    "command": [
+      "python3",
+      "{typeDir}/grade.py",
+      "preflight"
+    ]
+  },
+  "writeBlock": {
+    "pattern": "/build/",
+    "message": "BLOCKED: build/ holds toyc output; edit the .py source",
+    "standalone": true
+  },
+  "agentBuildPatterns": [
+    {
+      "class": "toyc-build",
+      "regex": "(?:^|[;&|(]\\s*|\\s)toyc\\s+(build|check|test|run)\\b"
+    }
+  ],
+  "isolation": {
+    "executables": [
+      "python3"
+    ],
+    "readTrees": [],
+    "passEnv": [],
+    "checks": [
+      [
+        "python3",
+        "--version",
+        "Python"
+      ]
+    ]
+  }
 }

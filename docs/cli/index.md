@@ -69,7 +69,12 @@ calor check path/to/sources --format json
 including `tests/shims/TestShim.calor.cs`. Discovery excludes `bin/`, `obj/`,
 and `reference/`. It compiles the snapshot once with strict effects and contract
 verification, builds an isolated temporary project, then runs tests with
-`--no-build`. It does not repair source or modify project files. A file target
+`--no-build`. It does not repair source or modify project files. A later run
+reuses the previous run's per-file compile results for files the build's skip
+decision allows (the same decision as `dotnet build` and `calor --cache`); the
+state lives under the system temp directory (`calor-check-state/`), never in the
+project, and the result equals a run without it. Set `CALOR_CHECK_REUSE=0` to
+disable reuse. A file target
 builds without discovering adjacent tests; use a directory to run tests.
 
 The JSON result contains `success`, `exitCode`, `stages`, `failures`,
