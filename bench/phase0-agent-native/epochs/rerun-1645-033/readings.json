@@ -1,0 +1,1343 @@
+{
+  "method": {
+    "seed": 1645,
+    "resamples": 10000,
+    "interval": 0.9,
+    "percentile": "type 7",
+    "pool": "median of within-pair ratios of arm means",
+    "model": "claude-opus-5-5",
+    "regressedPairs": [
+      "N1-003-csv-row",
+      "W3-003-kv-journal",
+      "W2-003-window-stats"
+    ],
+    "penalisedPool": [
+      "N1-003-csv-row",
+      "W3-003-kv-journal"
+    ],
+    "convertedPairs": [
+      "N1-006-legacy-message-keys",
+      "N1-007-message-overrides"
+    ]
+  },
+  "cells": [
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "A",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.1,
+      "costUsd": 0.19927154,
+      "inputTokens": 10.8,
+      "cacheCreationInputTokens": 16405.8,
+      "cacheReadInputTokens": 109399.7,
+      "outputTokens": 2305.1,
+      "turns": 5.4
+    },
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "calor",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.1,
+      "costUsd": 0.17867252,
+      "inputTokens": 11.2,
+      "cacheCreationInputTokens": 14808.3,
+      "cacheReadInputTokens": 111436.6,
+      "outputTokens": 1893.7,
+      "turns": 5.6
+    },
+    {
+      "pair": "N1-003-csv-row",
+      "arm": "csharp",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.11654721999999999,
+      "inputTokens": 8.0,
+      "cacheCreationInputTokens": 8917.8,
+      "cacheReadInputTokens": 67764.1,
+      "outputTokens": 1581.0,
+      "turns": 4.0
+    },
+    {
+      "pair": "N1-006-legacy-message-keys",
+      "arm": "calor",
+      "slots": 15,
+      "valid": 15,
+      "censored": 0,
+      "iterationsToGreen": 1.6666666666666667,
+      "costUsd": 0.20097892,
+      "inputTokens": 12.0,
+      "cacheCreationInputTokens": 16469.066666666666,
+      "cacheReadInputTokens": 128438.6,
+      "outputTokens": 2174.5333333333333,
+      "turns": 6.066666666666666
+    },
+    {
+      "pair": "N1-006-legacy-message-keys",
+      "arm": "csharp",
+      "slots": 15,
+      "valid": 15,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.16465725333333334,
+      "inputTokens": 10.666666666666666,
+      "cacheCreationInputTokens": 12769.0,
+      "cacheReadInputTokens": 100046.26666666666,
+      "outputTokens": 2122.6666666666665,
+      "turns": 5.333333333333333
+    },
+    {
+      "pair": "N1-007-message-overrides",
+      "arm": "calor",
+      "slots": 15,
+      "valid": 14,
+      "censored": 0,
+      "iterationsToGreen": 2.357142857142857,
+      "costUsd": 0.30602632857142853,
+      "inputTokens": 17.285714285714285,
+      "cacheCreationInputTokens": 21179.0,
+      "cacheReadInputTokens": 210575.92857142858,
+      "outputTokens": 4720.5,
+      "turns": 8.642857142857142
+    },
+    {
+      "pair": "N1-007-message-overrides",
+      "arm": "csharp",
+      "slots": 15,
+      "valid": 15,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.2323366533333333,
+      "inputTokens": 11.733333333333333,
+      "cacheCreationInputTokens": 15599.133333333333,
+      "cacheReadInputTokens": 117976.6,
+      "outputTokens": 4195.066666666667,
+      "turns": 5.866666666666666
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "A",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.16979625999999998,
+      "inputTokens": 9.4,
+      "cacheCreationInputTokens": 14490.2,
+      "cacheReadInputTokens": 92925.3,
+      "outputTokens": 1762.6,
+      "turns": 4.7
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "calor",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.15897656,
+      "inputTokens": 10.6,
+      "cacheCreationInputTokens": 12886.8,
+      "cacheReadInputTokens": 103708.8,
+      "outputTokens": 1754.9,
+      "turns": 5.3
+    },
+    {
+      "pair": "W2-003-window-stats",
+      "arm": "csharp",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.12043906,
+      "inputTokens": 8.2,
+      "cacheCreationInputTokens": 8883.7,
+      "cacheReadInputTokens": 69553.3,
+      "outputTokens": 1771.3,
+      "turns": 4.0
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "A",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.18173808,
+      "inputTokens": 9.0,
+      "cacheCreationInputTokens": 15428.8,
+      "cacheReadInputTokens": 88458.4,
+      "outputTokens": 2029.0,
+      "turns": 4.5
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "calor",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.17617414,
+      "inputTokens": 10.4,
+      "cacheCreationInputTokens": 14686.0,
+      "cacheReadInputTokens": 101482.7,
+      "outputTokens": 1917.4,
+      "turns": 5.2
+    },
+    {
+      "pair": "W3-003-kv-journal",
+      "arm": "csharp",
+      "slots": 10,
+      "valid": 10,
+      "censored": 0,
+      "iterationsToGreen": 1.0,
+      "costUsd": 0.11842146,
+      "inputTokens": 8.4,
+      "cacheCreationInputTokens": 8745.9,
+      "cacheReadInputTokens": 70533.3,
+      "outputTokens": 1715.7,
+      "turns": 4.7
+    }
+  ],
+  "cellsOver40PercentCensored": [],
+  "ratiosToCsharp": [
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.1,
+      "lower90": 1.0,
+      "upper90": 1.3
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.533048321530106,
+      "lower90": 1.4715293046981295,
+      "upper90": 1.600998474032226
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.4,
+      "lower90": 1.25,
+      "upper90": 1.5833333333333333
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.6605328668505686,
+      "lower90": 1.5933701033762495,
+      "upper90": 1.729436271544205
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.6444784185136376,
+      "lower90": 1.4389326489897172,
+      "upper90": 1.9062712681306635
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.197786211258697,
+      "lower90": 1.1299984767518798,
+      "upper90": 1.2720356039437648
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.4,
+      "lower90": 1.25,
+      "upper90": 1.5833333333333333
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.1,
+      "lower90": 1.0,
+      "upper90": 1.3
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.7097923056422968,
+      "lower90": 1.6422331289460004,
+      "upper90": 1.786953367447021
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.35,
+      "lower90": 1.2000000000000002,
+      "upper90": 1.5277777777777777
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.8396689766534349,
+      "lower90": 1.78624617126272,
+      "upper90": 1.9004947352668071
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.6144197296208462,
+      "lower90": 1.405689028303163,
+      "upper90": 1.8714525885884443
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.458001265022138,
+      "lower90": 1.3793110776370723,
+      "upper90": 1.5457286820584655
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.35,
+      "lower90": 1.2000000000000002,
+      "upper90": 1.5277777777777777
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.4876876201323646,
+      "lower90": 1.4321633769859698,
+      "upper90": 1.550885850061471
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.2380952380952381,
+      "lower90": 1.1304347826086958,
+      "upper90": 1.3687499999999952
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.6791868189666015,
+      "lower90": 1.6256280845168058,
+      "upper90": 1.7342686682837671
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.4387913226802092,
+      "lower90": 1.2940279410490556,
+      "upper90": 1.6242881205087663
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.117561345223524,
+      "lower90": 1.0627135358811342,
+      "upper90": 1.1819392383673226
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.1063829787234043,
+      "lower90": 1.0,
+      "upper90": 1.2380952380952381
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.5346718407288678,
+      "lower90": 1.4626369915337847,
+      "upper90": 1.6059649021500706
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.0714285714285714,
+      "lower90": 0.9574468085106382,
+      "upper90": 1.2
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.7641180438834196,
+      "lower90": 1.676293122029276,
+      "upper90": 1.8396090079241165
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.2541366985523148,
+      "lower90": 1.1026390809560833,
+      "upper90": 1.4292399002996623
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.1826076819956868,
+      "lower90": 1.1239485327426344,
+      "upper90": 1.248282422703324
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 0.9574468085106382,
+      "lower90": 0.86,
+      "upper90": 1.075
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.3199750977797402,
+      "lower90": 1.2648815571418504,
+      "upper90": 1.3798945530158044
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.2926829268292683,
+      "lower90": 1.1904761904761905,
+      "upper90": 1.4102564102564104
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.450611794635118,
+      "lower90": 1.3915452488999318,
+      "upper90": 1.5148047735281687
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.4910694388332402,
+      "lower90": 1.3535397587281945,
+      "upper90": 1.6487032128158565
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 0.990741263478801,
+      "lower90": 0.9288189470935442,
+      "upper90": 1.0606149518493468
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.325,
+      "lower90": 1.2380952380952381,
+      "upper90": 1.4324324324324322
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.4098105714209326,
+      "lower90": 1.3264907613684214,
+      "upper90": 1.492649869292735
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.1463414634146343,
+      "lower90": 1.0238095238095237,
+      "upper90": 1.2820512820512822
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.6310996544232694,
+      "lower90": 1.5357378382528415,
+      "upper90": 1.7250053422334615
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.3360300661507074,
+      "lower90": 1.1710112281326635,
+      "upper90": 1.522588918991539
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 0.9950883531869248,
+      "lower90": 0.913643097449352,
+      "upper90": 1.0874074154395728
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.175,
+      "lower90": 1.0681818181818181,
+      "upper90": 1.3076923076923077
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.05,
+      "lower90": 1.0,
+      "upper90": 1.15
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.5103679708312354,
+      "lower90": 1.4683359181709799,
+      "upper90": 1.557267612471683
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.319047619047619,
+      "lower90": 1.2233924611973395,
+      "upper90": 1.434978070175438
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.669859842908585,
+      "lower90": 1.6257939543213693,
+      "upper90": 1.7142980743315916
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.5416348705969234,
+      "lower90": 1.409593932356591,
+      "upper90": 1.70605173204108
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.1576737782411106,
+      "lower90": 1.1143836277396086,
+      "upper90": 1.2062515029143366
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.253191489361702,
+      "lower90": 1.160952380952381,
+      "upper90": 1.37002567394095
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.05,
+      "lower90": 1.0,
+      "upper90": 1.15
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.6222320731855824,
+      "lower90": 1.5732301172603884,
+      "upper90": 1.6741402882172376
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.2107142857142859,
+      "lower90": 1.1185064935064934,
+      "upper90": 1.3190507580751483
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.8018935102684273,
+      "lower90": 1.750020355691989,
+      "upper90": 1.8511634403058335
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.4342782140865804,
+      "lower90": 1.3066947441955556,
+      "upper90": 1.5885888017458263
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.3203044735089122,
+      "lower90": 1.2704629994297896,
+      "upper90": 1.3756058493285044
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.1537234042553193,
+      "lower90": 1.063635120009949,
+      "upper90": 1.2622401866151867
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.4876876201323646,
+      "lower90": 1.4317224226122318,
+      "upper90": 1.5345107806531837
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.2926829268292683,
+      "lower90": 1.2142857142857142,
+      "upper90": 1.3947368421052633
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.6605328668505686,
+      "lower90": 1.5924997972601458,
+      "upper90": 1.6992806440917847
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.4910694388332402,
+      "lower90": 1.397781624894767,
+      "upper90": 1.640827217499717
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.117561345223524,
+      "lower90": 1.0632227606198235,
+      "upper90": 1.1730732814614215
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.325,
+      "lower90": 1.2195121951219514,
+      "upper90": 1.4054054054054055
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.5346718407288678,
+      "lower90": 1.4664895086501972,
+      "upper90": 1.6057655660484043
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.1463414634146343,
+      "lower90": 1.0666666666666667,
+      "upper90": 1.275
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.7641180438834196,
+      "lower90": 1.6823372430483259,
+      "upper90": 1.8303806536674212
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.3360300661507074,
+      "lower90": 1.2259810213388678,
+      "upper90": 1.5144128545364053
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.1826076819956868,
+      "lower90": 1.1241791897604123,
+      "upper90": 1.248334176275728
+    },
+    {
+      "numerator": "A",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.175,
+      "lower90": 1.069767441860465,
+      "upper90": 1.2894736842105265
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.6666666666666667,
+      "lower90": 1.4666666666666666,
+      "upper90": 1.8666666666666667
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.2205895332963974,
+      "lower90": 1.141445854304397,
+      "upper90": 1.3079199746090104
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.125,
+      "lower90": 1.0224719101123594,
+      "upper90": 1.2467532467532467
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.2897694938261937,
+      "lower90": 1.231248733255673,
+      "upper90": 1.3514601471009136
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.2837920322197598,
+      "lower90": 1.1321202614124852,
+      "upper90": 1.4611206499970233
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.0244346733668341,
+      "lower90": 0.9110344381298516,
+      "upper90": 1.156443217486724
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-006-legacy-message-keys"
+      ],
+      "ratio": 1.1375,
+      "lower90": 1.0240963855421688,
+      "upper90": 1.2631578947368423
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 2.357142857142857,
+      "lower90": 1.9285714285714286,
+      "upper90": 2.7857142857142856
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 1.3171676710534892,
+      "lower90": 1.244089195924061,
+      "upper90": 1.395854445481069
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "inputTokens",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 1.4732142857142858,
+      "lower90": 1.3304552590266876,
+      "upper90": 1.6326530612244898
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheCreationInputTokens",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 1.3577036331078223,
+      "lower90": 1.289850701217866,
+      "upper90": 1.428623297071834
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "cacheReadInputTokens",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 1.7848957214517842,
+      "lower90": 1.5671545156229436,
+      "upper90": 2.034242537078469
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "outputTokens",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 1.1252502939961224,
+      "lower90": 1.0471876121259902,
+      "upper90": 1.2176443036927607
+    },
+    {
+      "numerator": "calor",
+      "denominator": "csharp",
+      "metric": "turns",
+      "pairs": [
+        "N1-007-message-overrides"
+      ],
+      "ratio": 1.4732142857142858,
+      "lower90": 1.3304552590266876,
+      "upper90": 1.6326530612244898
+    }
+  ],
+  "item7RegressionRule": [
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 1.0,
+      "lower90": 0.8333333333333334,
+      "upper90": 1.2,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row"
+      ],
+      "ratio": 0.8966283895833795,
+      "lower90": 0.8602076224502806,
+      "upper90": 0.933758874139337,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "costUsd",
+      "pairs": [
+        "W3-003-kv-journal"
+      ],
+      "ratio": 0.9693848421860736,
+      "lower90": 0.9336171766964996,
+      "upper90": 1.0121755186184163,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "costUsd",
+      "pairs": [
+        "W2-003-window-stats"
+      ],
+      "ratio": 0.9362783373438262,
+      "lower90": 0.8773317311843875,
+      "upper90": 1.0036138837575999,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 1.0,
+      "lower90": 0.9166666666666667,
+      "upper90": 1.1,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal"
+      ],
+      "ratio": 0.9330066158847266,
+      "lower90": 0.9070249018545629,
+      "upper90": 0.9615933561722787,
+      "reading": "improvement"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "iterationsToGreen",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 1.0,
+      "lower90": 1.0,
+      "upper90": 1.0,
+      "reading": "no difference resolved"
+    },
+    {
+      "numerator": "calor",
+      "denominator": "A",
+      "metric": "costUsd",
+      "pairs": [
+        "N1-003-csv-row",
+        "W3-003-kv-journal",
+        "W2-003-window-stats"
+      ],
+      "ratio": 0.9362783373438262,
+      "lower90": 0.8921093658374194,
+      "upper90": 0.9777206332574706,
+      "reading": "improvement"
+    }
+  ],
+  "item6CloseRule": {
+    "margins": {
+      "iterationsToGreen": 1.3,
+      "costUsd": 1.5
+    },
+    "measures": {
+      "iterationsToGreen": {
+        "numerator": "calor",
+        "denominator": "csharp",
+        "metric": "iterationsToGreen",
+        "pairs": [
+          "N1-003-csv-row",
+          "W3-003-kv-journal"
+        ],
+        "ratio": 1.05,
+        "lower90": 1.0,
+        "upper90": 1.15
+      },
+      "costUsd": {
+        "numerator": "calor",
+        "denominator": "csharp",
+        "metric": "costUsd",
+        "pairs": [
+          "N1-003-csv-row",
+          "W3-003-kv-journal"
+        ],
+        "ratio": 1.5103679708312354,
+        "lower90": 1.4683359181709799,
+        "upper90": 1.557267612471683
+      }
+    },
+    "reading": "not resolved"
+  },
+  "regressedPairReadings": {
+    "N1-003-csv-row": "recovered",
+    "W3-003-kv-journal": "recovered",
+    "W2-003-window-stats": "recovered"
+  },
+  "item8BaseRate": "not computed here: eval-report.py failure classes and #1789 opportunity counts"
+}

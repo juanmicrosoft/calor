@@ -90,6 +90,21 @@
       }
     },
     {
+      "type": "Microsoft.Extensions.DependencyInjection.ServiceDescriptor",
+      "constructors": {
+        "(Type,Type,ServiceLifetime)": ["throw"],
+        "(Type,object)": ["throw"],
+        "(Type,Func,ServiceLifetime)": ["throw"]
+      },
+      "getters": {
+        "ImplementationType": ["throw"],
+        "IsKeyedService": [],
+        "ServiceType": [],
+        "Lifetime": [],
+        "ServiceKey": []
+      }
+    },
+    {
       "type": "Microsoft.Extensions.DependencyInjection.IServiceCollection",
       "methods": {
         "*": ["mut"]

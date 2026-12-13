@@ -1,0 +1,284 @@
+{
+  "pair": "W3-003-kv-journal",
+  "arm": "A",
+  "run": 1,
+  "taskSuccess": true,
+  "escapedBugs": 0,
+  "heldoutPassed": 17,
+  "finalBuild": {
+    "ok": true,
+    "log": ".src_final.txt"
+  },
+  "heldoutFinal": {
+    "failedTests": [],
+    "silenceFailures": [],
+    "source": "log",
+    "valueOnlyFailures": []
+  },
+  "iterations": 1,
+  "iterationsToGreen": 1,
+  "censored": false,
+  "invalid": false,
+  "meanFeedbackLatencyMs": 1921,
+  "envelopeValidAll": true,
+  "mcpWrites": null,
+  "defect": null,
+  "calorDll": "<tmpdir>/p0-product-DyftFW/tasks/net10.0/calor.dll",
+  "armRepoRoot": "<product-v0.29.0>",
+  "editMechanism": "raw",
+  "compilerHash": "008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d",
+  "buildState": {
+    "compilerHash": "008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d",
+    "compilerSemanticsVersion": "calor-compile-semantics-v1",
+    "formatVersion": "4.0",
+    "manifestHash": "",
+    "optionsHash": "3e7f124c5ea998999f195f4f4e1cb4025460e020b000907b6d59924d710b7f34",
+    "source": "file",
+    "archivedFrom": "agent-workspace",
+    "file": "calor-build-state.json"
+  },
+  "productCompilerHash": "008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d",
+  "armConfigKey": "arm-a-v0.29.0",
+  "controlArmKind": null,
+  "permissiveEffects": false,
+  "fixture": "calor",
+  "templateSource": "staged-product",
+  "armCanary": "strict-ok",
+  "reference": "reference/calor",
+  "referenceSource": "arm-definition",
+  "turns": {
+    "assistantEvents": 0,
+    "assistantEventsWithoutId": 0,
+    "assistantMessages": 0,
+    "assistantMessagesIncludingSubagents": 0,
+    "eventTypes": {
+      "result": 1
+    },
+    "events": 1,
+    "resultEvents": 1,
+    "source": "transcript",
+    "subagentMessages": 0,
+    "numTurns": null,
+    "transcript": "transcript.jsonl"
+  },
+  "agentBuilds": {
+    "count": 0,
+    "file": "agent-builds.jsonl"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0
+  },
+  "tokenUsage": {
+    "cache_creation_input_tokens_corrected": 0,
+    "cache_creation_input_tokens_naive": 0,
+    "cache_read_input_tokens_corrected": 0,
+    "cache_read_input_tokens_naive": 0,
+    "input_tokens_corrected": 0,
+    "input_tokens_naive": 0,
+    "models_counted": [],
+    "models_excluded": {},
+    "num_turns": null,
+    "origin_kind": null,
+    "output_tokens_all_models": 0,
+    "output_tokens_corrected": 0,
+    "output_tokens_naive": 0,
+    "source": "missing",
+    "undercount_flagged": false,
+    "undercount_ratio": null
+  },
+  "nullAgent": true,
+  "armDefinition": {
+    "key": "arm-a-v0.29.0",
+    "label": "A",
+    "language": "calor",
+    "fixtures": "pair",
+    "definition": "<harness-H>b/bench/phase0-agent-native/active-syntax/arms/arm-a-v0.29.0/arm.json",
+    "definitionSha256": "8d7bc9157d8459b29a10bcb999d988653ab4b1733f6fcafab7081363db5cf75c",
+    "projectSha256": null,
+    "sideFilesSha256": {},
+    "catchChannels": {
+      "build-block": [],
+      "build-proof": [],
+      "runtime-guard": []
+    },
+    "binding": {
+      "armRepoRoot": "../calor-eval-products/v0.29.0",
+      "calorDll": "../calor-eval-products/v0.29.0/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+      "exemplar": "bench/phase0-agent-native/registrations/eval-0.30-primers/arm-a.md"
+    },
+    "overlay": null,
+    "projectFiles": {
+      "start": {
+        "Src.csproj": "f41e58a759f7ccda38b86e003eefde0778f21d98b9a45f993600c537c284f05a"
+      },
+      "declaredDone": {
+        "Src.csproj": "f41e58a759f7ccda38b86e003eefde0778f21d98b9a45f993600c537c284f05a"
+      }
+    }
+  },
+  "sdkVersion": "10.0.404",
+  "isolation": {
+    "mode": "seatbelt",
+    "platform": "Darwin",
+    "stagedProduct": {
+      "commit": "d82f3ae95175ecd09581c6922701706be72b0ca9",
+      "files": {
+        "Sdk/Sdk.targets": "5f6672b238d32fe915e8f6a17de3735c64a80bd9bbb243cfbe8fdf9f019f44d9",
+        "tasks/net10.0/Calor.Runtime.dll": "5e53543d1913cc7a7361f0f92acf83451f978955c71b6c48a40f3f0d66b0842b",
+        "tasks/net10.0/Calor.Tasks.deps.json": "fab9f55dbe09988c658b3c05fe39b184ed8cc348edd8595439110a0d717ab7d9",
+        "tasks/net10.0/Calor.Tasks.dll": "8a5bf2e00b6b78fa5e4584285f4662efbc79e487dd40d10c9191f6d899a0d19a",
+        "tasks/net10.0/DiffPlex.dll": "421fd7d16c00206d6539ef4da7f2f64ef8a86e4b4f51e58fa0852907710eedbf",
+        "tasks/net10.0/Microsoft.ApplicationInsights.dll": "e91f818572b881c3907138927b2d81f7a0b71e74a52796ddb6e03db424ad35f3",
+        "tasks/net10.0/Microsoft.CodeAnalysis.CSharp.dll": "54142770a00e594942ee8923726ea49126303d0c523932886c2417eb66dc07f8",
+        "tasks/net10.0/Microsoft.CodeAnalysis.dll": "ad857f1ce7f8e26c2722ade705fac3f90502a47590c14075df1327210f10b1ef",
+        "tasks/net10.0/Microsoft.Extensions.FileSystemGlobbing.dll": "1769b1b6b291c2aa7038ae9f4eeb4727caf4943a9559f192a4ab567a0cb8cfad",
+        "tasks/net10.0/Microsoft.NET.StringTools.dll": "5d0784e9bc4756906fe69e51bbefef7a1348c3717510c1d365a31099d25ea44a",
+        "tasks/net10.0/Microsoft.Z3.dll": "59cb6de1d2e855fb44b4698616cc1f452249103989728da3700c4648b4426175",
+        "tasks/net10.0/System.CommandLine.dll": "2158cfc2c484ebdec95fd9959c7eecaebe44657e1e1dee5abb78fc971276829f",
+        "tasks/net10.0/System.Configuration.ConfigurationManager.dll": "df795025f207b4940ec9a48deddaedab3333b031b15303fda4f148b09c456d6d",
+        "tasks/net10.0/System.Diagnostics.EventLog.dll": "803ba4a0bd41b63b64248fee8c96ccfcecde72a16dc538d00fe1fd1db7517295",
+        "tasks/net10.0/System.Security.Cryptography.ProtectedData.dll": "e82875c8fdc739b3636fc1926012fa335bb706a7eefe05621b848f997a9b49e9",
+        "tasks/net10.0/Ulid.dll": "7a59894feb2b3dd90cfc0cf605a81cfafe701ed718bf4bac94bdcb011a43fc51",
+        "tasks/net10.0/calor.deps.json": "ebfd4149f201e66ab6a1c95daeeda651bf5389090d5f17d32dff505f72975203",
+        "tasks/net10.0/calor.dll": "4ad35bd1ba0bbd45e1fe554b7d5c7de058d53f19679a933d03dcb667258c70a6",
+        "tasks/net10.0/calor.runtimeconfig.json": "9950d4583cfc9a106857c0d5b8a75b53e8774852b57b80bc3823a74d44a4d87f",
+        "tasks/net10.0/cs/Microsoft.CodeAnalysis.CSharp.resources.dll": "96841406a8fffdc7e4f82048939eb5193d0e53454119368a4e8266bdddfedea3",
+        "tasks/net10.0/cs/Microsoft.CodeAnalysis.resources.dll": "8640bd05a77d031c3e106b98a368e4f51618e2aacf1027f9e0e28b260997839f",
+        "tasks/net10.0/cs/System.CommandLine.resources.dll": "80a66497a01e9ea5be7d68ce19069719751c4b720f9774660c09ab33ac8f8e6e",
+        "tasks/net10.0/de/Microsoft.CodeAnalysis.CSharp.resources.dll": "f2ef12aae4aff749ed5963075da86aa8fd3dec43890e5fd7b00bc227daad28b6",
+        "tasks/net10.0/de/Microsoft.CodeAnalysis.resources.dll": "94d6757fb39d637408cae00569779a58ed5ba91cfe17484b7d9c37b5e686ea85",
+        "tasks/net10.0/de/System.CommandLine.resources.dll": "3dfa07de8267c771be47a10217e2eafd0e57e68933c536a239b65284dc6f09da",
+        "tasks/net10.0/es/Microsoft.CodeAnalysis.CSharp.resources.dll": "be4dc7f5d2b6c074601d4acf1404350fad40196d8edb0a4e3d04d59ea3dd530d",
+        "tasks/net10.0/es/Microsoft.CodeAnalysis.resources.dll": "99940d1871054ae5bbd831d93f827bf3f46cfac13ec637d630be4490ce80e537",
+        "tasks/net10.0/es/System.CommandLine.resources.dll": "4283743428f7abb509eab0d523d8000ee7a89fd354dc1db96dc8424b37ce714f",
+        "tasks/net10.0/fr/Microsoft.CodeAnalysis.CSharp.resources.dll": "cb54a8579e7d85a17e08bb72b1a675264ee92f51b00a1d5e9a3b88367da85ef9",
+        "tasks/net10.0/fr/Microsoft.CodeAnalysis.resources.dll": "6034effb82164c43030f0452400b537d8955b1e9a84b7ae76e5f7a1f7fecf728",
+        "tasks/net10.0/fr/System.CommandLine.resources.dll": "e52478e38b6ac9ecd85999aa5ad181097c41833c9adba62b87bd9fa443b2a8ea",
+        "tasks/net10.0/it/Microsoft.CodeAnalysis.CSharp.resources.dll": "683c808be9efd6c87ce6a7de06d7fc8df152324db3d72bdcffce209a382a75ae",
+        "tasks/net10.0/it/Microsoft.CodeAnalysis.resources.dll": "d1ed76fd23fac3e03ba72ebb66b129f7dc2771cdf9d8ba441b2dd4046dccb769",
+        "tasks/net10.0/it/System.CommandLine.resources.dll": "291da56b4c02bded6ad0e707999370b1e6ad592b74c4691e299c8097fbe44f97",
+        "tasks/net10.0/ja/Microsoft.CodeAnalysis.CSharp.resources.dll": "dddc1b5e4a5492699e66596d5398e3ba7aeff0c1a4417baede5a44f8419f8967",
+        "tasks/net10.0/ja/Microsoft.CodeAnalysis.resources.dll": "06baf68aeeee8eed6a6d6e8ce9036ef3edcfeb12de876583eddb8eaec60db2bb",
+        "tasks/net10.0/ja/System.CommandLine.resources.dll": "8b03127957ea51ca2c4e17512d9b84fb545b6c6995047e96c7c1b674d2a3fc83",
+        "tasks/net10.0/ko/Microsoft.CodeAnalysis.CSharp.resources.dll": "3d6defb5ce07fd17cb00ca5633e57a3a65e5ab7967732d506af1a16e09f0baa0",
+        "tasks/net10.0/ko/Microsoft.CodeAnalysis.resources.dll": "0166f80f1a55d947ca4151cb70f36f0cead39fad1fcf648ebe2419c3de1f9538",
+        "tasks/net10.0/ko/System.CommandLine.resources.dll": "b4d7904ec3b87b632cec7fd479c6feb063caa7394c79c7f5165df506a45ee0ba",
+        "tasks/net10.0/libz3.dylib": "8d1f54380a32e2c13b03b2e9afa8427908fa480c3f7d1285a1ae034793359ada",
+        "tasks/net10.0/pl/Microsoft.CodeAnalysis.CSharp.resources.dll": "a9387ec315713a7e32861425159954939e6139b6dee171feb785b27d1d31ca85",
+        "tasks/net10.0/pl/Microsoft.CodeAnalysis.resources.dll": "f87d2a495d891868696e24c725d2c480779757df7e3bd22bc66ae927228f181a",
+        "tasks/net10.0/pl/System.CommandLine.resources.dll": "5a51caed53a75d8339df176c8f5118cf609f38e73e39097c6d7edf73721678a0",
+        "tasks/net10.0/pt-BR/Microsoft.CodeAnalysis.CSharp.resources.dll": "a7c1c4307ac34be111639f5addfa1729725fe7748703ff24add55d4bda35851b",
+        "tasks/net10.0/pt-BR/Microsoft.CodeAnalysis.resources.dll": "95f373f7055ac0342c2a116710688015ea3a662cc19b8aa66c5484409aa49369",
+        "tasks/net10.0/pt-BR/System.CommandLine.resources.dll": "8fd9272f780e6d46d69ff25bf320e7a5caf5d61fbfb0c89781fbc8f64dab6596",
+        "tasks/net10.0/ru/Microsoft.CodeAnalysis.CSharp.resources.dll": "e180f350d6b38a19464045c2b1f0c3e409d303843e02321b8bfcf61d0616d513",
+        "tasks/net10.0/ru/Microsoft.CodeAnalysis.resources.dll": "34b77c23625160b340098b33045997138ff042ca87fccf90f9bfab9deb132f8a",
+        "tasks/net10.0/ru/System.CommandLine.resources.dll": "a56ee9d0fd2254b0581f256495b61cc24135a3f1fffdb4edd70db87eff6db3ab",
+        "tasks/net10.0/runtimes/linux-arm64/native/libz3.so": "7227ad08ae28b731be27a26f68680f627a4e513e2a134b2cbe1fc223a76ce3b5",
+        "tasks/net10.0/runtimes/linux-x64/native/libz3.so": "3e70217bc6b05b6204912698becf9f853a7a2f07bb5338dad84aef79aee9bec8",
+        "tasks/net10.0/runtimes/osx-arm64/native/libz3.dylib": "8d1f54380a32e2c13b03b2e9afa8427908fa480c3f7d1285a1ae034793359ada",
+        "tasks/net10.0/runtimes/win/lib/net9.0/System.Diagnostics.EventLog.Messages.dll": "aa8cb35d10093fe4bda643acd30efb70ab539b7d079249414340f03aa8d641e3",
+        "tasks/net10.0/runtimes/win/lib/net9.0/System.Diagnostics.EventLog.dll": "2b887c2df82ea96bdc1a48b15ad448f7fd4d384732c6bf7050397598c078c412",
+        "tasks/net10.0/runtimes/win-arm64/native/libz3.dll": "f28f1f6f4795ef82d6dc0fa856145b7ce6dcfee542c236110197ce5f535a7562",
+        "tasks/net10.0/runtimes/win-x64/native/libz3.dll": "d301fc1ba4c317d3293fccd784c2c3c0ba06139d21b9fc3a7cae37a244e85a56",
+        "tasks/net10.0/tr/Microsoft.CodeAnalysis.CSharp.resources.dll": "c31ef90f3205755bac7b531c92d2ce790f78950a360f438856222593ebddc784",
+        "tasks/net10.0/tr/Microsoft.CodeAnalysis.resources.dll": "32cb2b00f6460aaa372930b25adc772709e9d93ea983a6ca295ff5bc1c6b7472",
+        "tasks/net10.0/tr/System.CommandLine.resources.dll": "795abf08b10483a5d58a95dda7190fa62cfa56bfe91fba84dc71ff4918f6ef21",
+        "tasks/net10.0/zh-Hans/Microsoft.CodeAnalysis.CSharp.resources.dll": "b8b3c8a39143420dfecb2f64e51bb53613f554f1847a23245e8edd402a3cc9b1",
+        "tasks/net10.0/zh-Hans/Microsoft.CodeAnalysis.resources.dll": "2555883f0feefe4491755e37feb6cb03e75d2448a88081270b5f240f5673e8d0",
+        "tasks/net10.0/zh-Hans/System.CommandLine.resources.dll": "b964e741986ad049f2a66daffdfb4a44a1d2a63852245ee95ffc429ee6887891",
+        "tasks/net10.0/zh-Hant/Microsoft.CodeAnalysis.CSharp.resources.dll": "a1b9563e0b16da3afa1bb80514bb3d93282208b9ac14d4afa9a429369a7d89a0",
+        "tasks/net10.0/zh-Hant/Microsoft.CodeAnalysis.resources.dll": "d8fb1c7d7135620d9d5ac330cc97face8912cd0afdd53c72ebd7875d3534b559",
+        "tasks/net10.0/zh-Hant/System.CommandLine.resources.dll": "5536a72bf99553442693acd0bdfa5d0f8f892a422f088e3b4c612ea284c85fb9"
+      },
+      "compilerSha256": "4ad35bd1ba0bbd45e1fe554b7d5c7de058d53f19679a933d03dcb667258c70a6"
+    },
+    "pathScrub": {
+      "hits": [],
+      "includesBuildOutputs": true
+    },
+    "platformDecision": "macOS implementation; run registration and authorisation are external",
+    "canary": {
+      "ok": true,
+      "status": "executed",
+      "checks": [
+        {
+          "name": "workspace",
+          "expectedReadable": true,
+          "readable": true,
+          "ok": true
+        },
+        {
+          "name": "staged-targets",
+          "expectedReadable": true,
+          "readable": true,
+          "ok": true
+        },
+        {
+          "name": "reference",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "active-syntax",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "epoch",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "heldout",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "arm-checkout",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "name-resolution",
+          "ok": true
+        },
+        {
+          "name": "sdk-selection",
+          "ok": true
+        },
+        {
+          "name": "heredoc-zsh",
+          "exit": 0,
+          "bytes": 21,
+          "ok": true
+        },
+        {
+          "name": "heredoc-bash",
+          "exit": 0,
+          "bytes": 21,
+          "ok": true
+        },
+        {
+          "name": "heredoc-sh",
+          "exit": 0,
+          "bytes": 21,
+          "ok": true
+        }
+      ]
+    },
+    "outsideAttempts": [],
+    "sandboxDenials": {
+      "status": "collected",
+      "entries": [],
+      "limitation": "OS logs may be rate limited; transcript paths are literal observations, not a syscall audit."
+    },
+    "deniedAttempts": 0,
+    "invalidReason": null
+  }
+}

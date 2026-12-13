@@ -97,6 +97,37 @@ public class NamespaceDefaultEffectTests
         Assert.Contains("'Load' uses effect 'unknown'", forbidden.Message);
     }
 
+    // The static ThrowIf* helpers throw; through their types' pure default they used to
+    // read pure, laundering the 'throw' a throw statement is charged (point 6 of #1805).
+    [Theory]
+    [InlineData("System.ArgumentNullException", "ThrowIfNull")]
+    [InlineData("System.ArgumentException", "ThrowIfNullOrEmpty")]
+    [InlineData("System.ArgumentOutOfRangeException", "ThrowIfNegative")]
+    [InlineData("System.ObjectDisposedException", "ThrowIf")]
+    public void ExceptionThrowHelpers_AreThrow(string type, string member)
+    {
+        var resolution = Resolve(type, member);
+
+        Assert.Equal("throw", resolution.Effects.ToDisplayString());
+    }
+
+    [Fact]
+    public void ThrowIfNull_InPureFunction_IsForbiddenThrow()
+    {
+        const string source = """
+            module ThrowProbe
+              func Require public (string?:value) → void
+                ROW
+                System.ArgumentNullException.ThrowIfNull(value)
+            """;
+
+        var pure = TestHarness.Compile(source.Replace("ROW", "!"));
+        var forbidden = Assert.Single(pure.Diagnostics, d => d.Code == DiagnosticCode.ForbiddenEffect);
+        Assert.Contains("'Require' uses effect 'throw'", forbidden.Message);
+        TestHarness.AssertNoDiagnostic(TestHarness.Compile(source.Replace("ROW", "! throw")).Diagnostics,
+            DiagnosticCode.ForbiddenEffect);
+    }
+
     // CancellationTokenSource.Cancel runs the token's registered callbacks synchronously,
     // so it is unknown (point 6 of #1805). Reading the source stays pure.
     [Fact]

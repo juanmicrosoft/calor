@@ -77,11 +77,15 @@ class ArchiveReportTests(unittest.TestCase):
         report, md = self.report(old)
         self.assertEqual(54, sum(a["summary"]["validRuns"] for a in report["arms"].values()))
         inventory = report["referenceInventory"]
-        self.assertEqual(25, len(inventory))
-        for pair in inventory.values():
+        self.assertEqual(27, len(inventory))
+        # #1789 converted-module pairs: Calor references read from the pair (activeSyntaxSource "pair").
+        converted = {"N1-006-legacy-message-keys": {"calor": (13, 6, 0), "csharp": (0, 6, 0)},
+                     "N1-007-message-overrides": {"calor": (23, 5, 5), "csharp": (10, 5, 5)}}
+        for name, pair in inventory.items():
             self.assertEqual({"calor", "csharp"}, set(pair))
-            for counts in pair.values():
-                self.assertEqual({"null": 0, "missing case": 0, "resource leak": 0}, counts)
+            for language, counts in pair.items():
+                expected = converted.get(name, {}).get(language, (0, 0, 0))
+                self.assertEqual(dict(zip(("null", "missing case", "resource leak"), expected)), counts)
         self.assertIn(NA, md)
         for arm in report["arms"].values():
             self.assertEqual({"threshold not registered"}, set(arm["classOutcomes"].values()))

@@ -1,0 +1,45 @@
+{
+  "client": "Codex CLI",
+  "clientVersion": "0.172.0",
+  "source": "archived",
+  "sourceDetail": "Recorded 2026-12-12 by the #1820 journal wrapper (wrapper parent process: codex) during one `codex exec` session that registered the server with `-c mcp_servers.calor...` (ChatGPT-plan login, not metered). The project registration that `calor init --ai codex` writes is ignored by Codex 0.172.0 until the project is trusted, so it was not used.",
+  "calorCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+  "requests": [
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "experimental": {
+            "codex/auth-change": {}
+          },
+          "elicitation": {
+            "form": {},
+            "url": {}
+          }
+        },
+        "clientInfo": {
+          "name": "codex-mcp-client",
+          "title": "Codex",
+          "version": "0.172.0"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list",
+      "params": {
+        "_meta": {
+          "progressToken": 0
+        }
+      }
+    }
+  ]
+}

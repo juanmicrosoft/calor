@@ -1,0 +1,23 @@
+[
+  {
+    "defectCaught": 0,
+    "invalid": 0,
+    "label": "A",
+    "runs": 3,
+    "taskSuccess": 3
+  },
+  {
+    "defectCaught": 0,
+    "invalid": 0,
+    "label": "calor",
+    "runs": 5,
+    "taskSuccess": 5
+  },
+  {
+    "defectCaught": 0,
+    "invalid": 0,
+    "label": "csharp",
+    "runs": 5,
+    "taskSuccess": 5
+  }
+]

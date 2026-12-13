@@ -35,8 +35,9 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual("server not loaded", _outcome("server-not-loaded.journal.jsonl")[0])
 
     def test_committed_dry_pass_journal_reads(self):
+        # The dry pass starts the wrapper from the script itself, as dry_pass() classifies it.
         outcome, observed = crc.classify(
-            crc.read_journal(CHECK_DIR / "evidence" / "dry-pass.journal.jsonl"))
+            crc.read_journal(CHECK_DIR / "evidence" / "dry-pass.journal.jsonl"), detect_shell=False)
         self.assertEqual("reads", outcome)
         self.assertTrue(observed["calorHelpCompleted"])
 
@@ -48,6 +49,20 @@ class ClassifyTests(unittest.TestCase):
         outcome, observed = crc.classify(marked)
         self.assertEqual("cannot read", outcome)
         self.assertTrue(observed["userActionPrimerRead"])
+
+    def test_shell_driven_server_is_not_the_client_loading_it(self):
+        entries = crc.read_journal(CHECK_DIR / "samples" / "reads.journal.jsonl")
+        by_parent = [dict(e, parent={"pid": 1, "command": "-zsh"}) if e.get("kind") == "start"
+                     else e for e in entries]
+        outcome, observed = crc.classify(by_parent)
+        self.assertEqual("void", outcome)
+        self.assertEqual((0, 1), (observed["mcpStarts"], observed["shellDrivenMcpStarts"]))
+        self.assertFalse(observed["primerRead"])
+        self.assertEqual("void", crc.classify(entries, shell_driven_pids=[4242])[0])
+        self.assertEqual("reads", crc.classify(by_parent, detect_shell=False)[0])
+        by_client = [dict(e, parent={"pid": 1, "command": "codex"}) if e.get("kind") == "start"
+                     else e for e in entries]
+        self.assertEqual("reads", crc.classify(by_client)[0])
 
     def test_aggregate_needs_two_attempts_unless_one_reads(self):
         attempt = lambda c: {"classification": c}

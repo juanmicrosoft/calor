@@ -1,0 +1,10 @@
+{
+  "attempts": [],
+  "client": "github",
+  "clientLabel": "GitHub Copilot in VS Code agent mode",
+  "date": "2026-12-12",
+  "issue": 1820,
+  "notCheckedReason": "VS Code is not installed on the checking host; the session must be driven in the editor by an operator.",
+  "outcome": "not checked",
+  "schema": 1
+}

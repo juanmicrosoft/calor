@@ -121,9 +121,27 @@ public sealed class TokenBudgetTests
     }
 
     /// <summary>
+    /// #1650 part 2: the tokenizer that gates each agent's always-loaded text in CI. Only o200k_base
+    /// runs offline (#1799, <c>docs/design/tokenizer-set.md</c>), so it gates every agent, as a proxy.
+    /// The agent's own tokenizer is not counted in CI. Claude's (Anthropic <c>count_tokens</c>) needs
+    /// a key and a maintainer dispatch of <c>syntax-token-count.yml</c>. #1785 names no Gemini or
+    /// Copilot model. Whether Codex models use o200k_base is not verified. No manual count with
+    /// those tokenizers has been taken yet (2026-12-12).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> GatingTokenizer = new Dictionary<string, string>
+    {
+        ["claude"] = "o200k_base (proxy; Anthropic count_tokens needs a key)",
+        ["codex"] = "o200k_base (proxy; the Codex model's encoding is not verified)",
+        ["gemini"] = "o200k_base (proxy; no Gemini model is named)",
+        ["github"] = "o200k_base (proxy; no Copilot model is named)",
+    };
+
+    /// <summary>
     /// #1823: what <c>calor init --ai &lt;agent&gt;</c> writes as the agent file, in both primer
     /// forms, plus the server instructions. The default form is the one
-    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects.
+    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects. #1650: the file is the
+    /// agent's <c>instructionFile</c> in the teaching reference, and the output names the tokenizer
+    /// that gates each agent (<see cref="GatingTokenizer"/>).
     /// </summary>
     [Fact]
     public async Task InitWrittenAgentFilePlusServerInstructions_FitsBudget()
@@ -142,19 +160,13 @@ public sealed class TokenBudgetTests
                         claude.ClaudeJsonPathOverride = Path.Combine(directory, ".claude.json");
                     var result = await initializer.InitializeAsync(directory, force: false);
                     Assert.True(result.Success, string.Join("\n", result.Messages));
-                    var agentFile = Path.Combine(directory, agent switch
-                    {
-                        "claude" => "CLAUDE.md",
-                        "codex" => "AGENTS.md",
-                        "gemini" => "GEMINI.md",
-                        _ => Path.Combine(".github", "copilot-instructions.md")
-                    });
+                    var agentFile = Path.Combine(directory, AiInitializerFactory.InstructionFile(agent));
                     var fileTokens = ProxyTokenizer.Count(await File.ReadAllTextAsync(agentFile));
                     var total = fileTokens + instructionTokens;
                     var budget = inline ? InlinedAgentFilePlusInstructionsBudget : TemplatePlusInstructionsBudget;
                     var form = (inline ? "inline" : "pointer") +
                         (inline == AiInitializerFactory.DefaultInlinePrimer(agent) ? ", default" : "");
-                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}");
+                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}; gated by {GatingTokenizer[agent]}");
                     if (total > budget)
                         over.Add($"{agent} ({form}) = {total} > {budget}");
                 }

@@ -690,15 +690,33 @@
     },
     {
       "type": "System.ArgumentException",
-      "defaultEffects": []
+      "defaultEffects": [],
+      "methods": {
+        "ThrowIfNullOrEmpty": ["throw"],
+        "ThrowIfNullOrWhiteSpace": ["throw"]
+      }
     },
     {
       "type": "System.ArgumentNullException",
-      "defaultEffects": []
+      "defaultEffects": [],
+      "methods": {
+        "ThrowIfNull": ["throw"]
+      }
     },
     {
       "type": "System.ArgumentOutOfRangeException",
-      "defaultEffects": []
+      "defaultEffects": [],
+      "methods": {
+        "ThrowIfZero": ["throw"],
+        "ThrowIfNegative": ["throw"],
+        "ThrowIfNegativeOrZero": ["throw"],
+        "ThrowIfEqual": ["throw"],
+        "ThrowIfNotEqual": ["throw"],
+        "ThrowIfGreaterThan": ["throw"],
+        "ThrowIfGreaterThanOrEqual": ["throw"],
+        "ThrowIfLessThan": ["throw"],
+        "ThrowIfLessThanOrEqual": ["throw"]
+      }
     },
     {
       "type": "System.InvalidOperationException",
@@ -722,7 +740,30 @@
     },
     {
       "type": "System.ObjectDisposedException",
-      "defaultEffects": []
+      "defaultEffects": [],
+      "methods": {
+        "ThrowIf": ["throw"]
+      }
+    },
+    {
+      "type": "System.TimeoutException",
+      "constructors": { "(String)": [] }
+    },
+    {
+      "type": "System.Attribute",
+      "constructors": { "()": [] }
+    },
+    {
+      "type": "System.Index",
+      "methods": { "op_Implicit": ["throw"] }
+    },
+    {
+      "type": "System.TimeProvider",
+      "getters": { "System": [] }
+    },
+    {
+      "type": "System.ReadOnlySpan`1",
+      "getters": { "Item": ["throw"] }
     }
   ],
   "namespaceDefaults": {

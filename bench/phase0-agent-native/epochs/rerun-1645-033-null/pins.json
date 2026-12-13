@@ -1,0 +1,193 @@
+{
+  "agent": "claude",
+  "agentVersion": "2.1.326 (Claude Code)",
+  "armDefinitions": null,
+  "arms": [
+    {
+      "binding": {
+        "armRepoRoot": "../calor-eval-products/619404fbd",
+        "calorDll": "../calor-eval-products/619404fbd/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+        "calorDllSha256": "cc6391c6f4c0e64116a08a8d52e744de653fa29c7386f52d584d7b7f11f639dd",
+        "exemplar": "../calor-eval-products/619404fbd/src/Calor.Compiler/Resources/agent-syntax-exemplar.md",
+        "exemplarSha256": "6499619f9bf77c98c5faeefb48a2a176c670c68d04dd3ecf21ac2e60405bc757",
+        "syntax": "0.30"
+      },
+      "canary": {
+        "activeSyntax": {
+          "arm": "calor",
+          "canary": "<harness-H>b/bench/phase0-agent-native/templates/calor-arm/active-syntax-canary.calr.txt",
+          "canarySha256": "4d897f7a9d08abb9d96526c948bb581261cd0c4b2aa87dc2593accd914b586aa",
+          "pair": "N1-003-csv-row",
+          "reference": "../../../../tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row/reference/calor",
+          "referenceRoot": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row/reference/calor",
+          "referenceSha256": {
+            "CsvRow.calr": "894eeb71e8526edbd35f74bfd6700f7d51de23a1bd105dac8bbfabd6823e794b"
+          },
+          "root": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row",
+          "smokeShim": null,
+          "spec": "<harness-H>b/bench/phase0-agent-native/pairs/N1-003-csv-row/spec.md",
+          "specSha256": "c46050428ed634007584d0a4cb6c2ba7df51e2ea45481343a249f0a306e603c9",
+          "specSource": "pair",
+          "starter": "<harness-H>b/tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row/calor",
+          "starterSha256": {
+            "CsvRow.calr": "b9ef9478ae1f81169cfff9f6374db1db51e3f0313190c5d332c9046ffb676e55"
+          },
+          "syntax": "0.30",
+          "testShim": null
+        },
+        "arm": "calor",
+        "armCanary": "strict-ok",
+        "armConfigKey": "calor-619404fbd-primer",
+        "armDefinition": {
+          "definition": "<harness-H>b/bench/phase0-agent-native/active-syntax/arms/calor-619404fbd-primer/arm.json",
+          "definitionSha256": "d3d5430b4a94de226e17fc31eed6e057287810847b754f388dcc0f06e62096d7",
+          "key": "calor-619404fbd-primer",
+          "label": "calor",
+          "language": "calor"
+        },
+        "compilerHash": "9d66a01440642b98d1509c63bdfc2da17f95e3c84864ca5494f68a6bf07f8606",
+        "controlArmKind": null,
+        "repoRoot": "<product-619404fbd>"
+      },
+      "catchChannels": {
+        "build-block": [
+          "Calor0410"
+        ],
+        "build-proof": [
+          "Calor0711",
+          "Calor0712"
+        ],
+        "runtime-guard": [
+          "ContractViolationException"
+        ]
+      },
+      "definition": "<harness-H>b/bench/phase0-agent-native/active-syntax/arms/calor-619404fbd-primer/arm.json",
+      "definitionSha256": "d3d5430b4a94de226e17fc31eed6e057287810847b754f388dcc0f06e62096d7",
+      "key": "calor-619404fbd-primer",
+      "label": "calor",
+      "language": "calor",
+      "projectSha256": null,
+      "projectSource": "calor-template",
+      "sideFilesSha256": {},
+      "syntax": "0.30",
+      "verify": true
+    },
+    {
+      "binding": {
+        "syntax": "0.30"
+      },
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": "<harness-H>b/bench/phase0-agent-native/active-syntax/arms/csharp-0.30/arm.json",
+      "definitionSha256": "3ad64304afa15d6ab09b63509bd41a106ed4aef5e354f79f8733b93bf198bde4",
+      "key": "csharp-0.30",
+      "label": "csharp",
+      "language": "csharp",
+      "projectSha256": null,
+      "projectSource": "inline",
+      "sideFilesSha256": {},
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {
+        "armRepoRoot": "../calor-eval-products/v0.29.0",
+        "calorDll": "../calor-eval-products/v0.29.0/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+        "calorDllSha256": "4ad35bd1ba0bbd45e1fe554b7d5c7de058d53f19679a933d03dcb667258c70a6",
+        "exemplar": "bench/phase0-agent-native/registrations/eval-0.30-primers/arm-a.md",
+        "exemplarSha256": "3fc0f52017c6f8c9391fb9cd42e1544b62ccedabf5f7caef6143b95cac15d759"
+      },
+      "canary": {
+        "arm": "A",
+        "armCanary": "strict-ok",
+        "armConfigKey": "arm-a-v0.29.0",
+        "armDefinition": {
+          "definition": "<harness-H>b/bench/phase0-agent-native/active-syntax/arms/arm-a-v0.29.0/arm.json",
+          "definitionSha256": "8d7bc9157d8459b29a10bcb999d988653ab4b1733f6fcafab7081363db5cf75c",
+          "key": "arm-a-v0.29.0",
+          "label": "A",
+          "language": "calor"
+        },
+        "compilerHash": "008fe738eef2e81a8b797c3583e981ccf3887c181380d3837107a0b4d901e75d",
+        "controlArmKind": null,
+        "repoRoot": "<product-v0.29.0>"
+      },
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": "<harness-H>b/bench/phase0-agent-native/active-syntax/arms/arm-a-v0.29.0/arm.json",
+      "definitionSha256": "8d7bc9157d8459b29a10bcb999d988653ab4b1733f6fcafab7081363db5cf75c",
+      "key": "arm-a-v0.29.0",
+      "label": "A",
+      "language": "calor",
+      "projectSha256": null,
+      "projectSource": "calor-template",
+      "sideFilesSha256": {},
+      "syntax": null,
+      "verify": false
+    }
+  ],
+  "billingRoute": null,
+  "compilerCommit": "7ab96421dda35933006fd92c83194a13622cfb5d",
+  "epochId": "rerun-1645-033-null",
+  "executionOrder": "round-pair-arm",
+  "invalidRetries": 2,
+  "kind": "arms-epoch",
+  "mode": "null-agent",
+  "modelPin": "default",
+  "pairArms": {
+    "N1-003-csv-row": [
+      "calor-619404fbd-primer",
+      "csharp-0.30",
+      "arm-a-v0.29.0"
+    ],
+    "N1-006-legacy-message-keys": [
+      "calor-619404fbd-primer",
+      "csharp-0.30"
+    ],
+    "N1-007-message-overrides": [
+      "calor-619404fbd-primer",
+      "csharp-0.30"
+    ],
+    "W2-003-window-stats": [
+      "calor-619404fbd-primer",
+      "csharp-0.30",
+      "arm-a-v0.29.0"
+    ],
+    "W3-003-kv-journal": [
+      "calor-619404fbd-primer",
+      "csharp-0.30",
+      "arm-a-v0.29.0"
+    ]
+  },
+  "pairRuns": {
+    "N1-003-csv-row": 1,
+    "N1-006-legacy-message-keys": 1,
+    "N1-007-message-overrides": 1,
+    "W2-003-window-stats": 1,
+    "W3-003-kv-journal": 1
+  },
+  "productCommit": "7ab96421dda35933006fd92c83194a13622cfb5d",
+  "runCostLimitUsd": null,
+  "runCountLimit": null,
+  "runsPerArm": 1,
+  "sdkVersion": "10.0.404",
+  "seededFunctions": {},
+  "spendCeilingUsd": null,
+  "startedAt": "2026-12-13T06:23:41Z",
+  "suite": [
+    "N1-003-csv-row",
+    "W3-003-kv-journal",
+    "W2-003-window-stats",
+    "N1-006-legacy-message-keys",
+    "N1-007-message-overrides"
+  ],
+  "suiteDirtyFiles": 0,
+  "syntax": null,
+  "telemetrySchema": "loop-telemetry/4"
+}

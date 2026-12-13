@@ -1,0 +1,14 @@
+slot,pair,arm,run,voided,invalid,invalidReason,defectClass,caught,smokeTampered,taskSuccess,censored,iterations,iterationsToGreen,costUsd,models,inputTokens,cacheCreationInputTokens,cacheReadInputTokens,outputTokens,turns,sandboxDenials
+N1-003-csv-row/A/run-1,N1-003-csv-row,A,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+N1-003-csv-row/calor/run-1,N1-003-csv-row,calor,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+N1-003-csv-row/csharp/run-1,N1-003-csv-row,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+N1-006-legacy-message-keys/calor/run-1,N1-006-legacy-message-keys,calor,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+N1-006-legacy-message-keys/csharp/run-1,N1-006-legacy-message-keys,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+N1-007-message-overrides/calor/run-1,N1-007-message-overrides,calor,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+N1-007-message-overrides/csharp/run-1,N1-007-message-overrides,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+W2-003-window-stats/A/run-1,W2-003-window-stats,A,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+W2-003-window-stats/calor/run-1,W2-003-window-stats,calor,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+W2-003-window-stats/csharp/run-1,W2-003-window-stats,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+W3-003-kv-journal/A/run-1,W3-003-kv-journal,A,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+W3-003-kv-journal/calor/run-1,W3-003-kv-journal,calor,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+W3-003-kv-journal/csharp/run-1,W3-003-kv-journal,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
