@@ -1,0 +1,8 @@
+module ThrowHelpers
+  func Require public (string?:value) → void
+    ! throw
+    System.ArgumentNullException.ThrowIfNull(value)
+
+  func Fail public () → void
+    ! throw, alloc
+    throw new System.InvalidOperationException("failed")
