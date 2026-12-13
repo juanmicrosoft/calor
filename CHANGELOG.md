@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Evaluation
+
+- **Seeded-defect replication with three conditions (#1810).** Three conditions ran on the
+  seeded-defect fixtures (small modules, each with one planted defect), with one pinned
+  model and Calor at the post-rewrite commit: conventional C#, C# equipped with executable
+  specifications (#1813), and Calor 0.30. Every condition caught every seeded defect in every
+  run. The reading registered in advance is therefore **"specifications were present"**. On
+  these fixtures, Calor caught nothing that C# with the same properties as executable checks
+  missed. On this model, plain C# also caught everything, so the July catch-rate result did not
+  replicate on the post-rewrite language. The result is at fixture scale, the defects were
+  seeded by the maintainer, and the same people wrote all three conditions. The runs used the
+  maintainer's subscription, with no charge. The full report, with the split by defect class,
+  the catch channels and the spend, is
+  [`bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md`](bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md). The evidence ledger row is in
+  [`docs/benchmarking/evidence-ledger.md`](docs/benchmarking/evidence-ledger.md).
+
 ### Fixed
 
 - **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
