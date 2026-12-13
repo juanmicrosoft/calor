@@ -605,6 +605,14 @@ changes.
 | Calor test/smoke shims | `pairs/<P>/{tests,smoke}/shims/*.calor.cs` | `active-syntax/pairs/<P>/…` if present, else the pair's |
 | `pair.json`, tests, smoke, probe tests, C# starter/reference | pair | pair (unchanged) |
 
+Pairs authored in 0.30 syntax have no retired-syntax original and no mirror
+entry: `N1-006-legacy-message-keys` and `N1-007-message-overrides` (#1789, two
+modify-a-converted-module pairs on FluentValidation). Their `arms.calor` entry
+sets `"activeSyntaxSource": "pair"`, so `--syntax 0.30` reads the Calor starter
+and reference from the pair directory itself; a pair that also has a mirror
+entry, or any other value, is refused. Their determinism log is
+`epochs/authoring-validation-converted-null/determinism-log.txt`.
+
 Only `W5A-003-config-echo` needs a 0.30 spec: its line 14 quotes the effect row
 `§E{fs:r}`, which the copy spells `! fs:r`. Both arms get that same copy. No
 shim override exists: the 25 mirrored pairs keep their module namespaces, so the
@@ -818,10 +826,30 @@ end, with `CALOR_P0_SHIM_OFF=1`. A `command` grader writes
 `heldoutFinal.failedTests`. Its `count` prints the held-out case count. The
 process-level oracle of #1830 plugs in here.
 
-Limits of the `command` toolchain: read isolation (#1762) is implemented for the
-`dotnet` toolchain only, so these arms run with an explicit `--no-isolation`
-(exit 3 otherwise; a live run then needs its own isolation work). Smoke suites
-and defect probes are .NET projects and are refused. `sdkVersion` is `null`.
+Isolation for the `command` toolchain: the arm type declares `isolation`
+(`executables` on `PATH`, `readTrees` from a command's first output line or an
+environment variable with a default, `passEnv`, and `checks` that must succeed
+inside the boundary). `arm-definitions.py isolation <type>` resolves it on the
+machine; a command arm type without it exits 3 under isolation. The arm type's
+directory is staged outside the checkout (its shim executable runs from there);
+the profile admits the resolved executables with their libraries and the trees
+read-only; the agent-side shim posts each counted call to the trusted observer,
+which builds and grades exactly as the dotnet observer does. The Seatbelt canary
+runs without the .NET product and SDK checks, probes the pair's hidden `tests/`
+instead of `heldout/*.cs`, keeps the #1985 here-document checks, and
+`isolation-toolchain-canary.json` records the declared checks. A Rust arm type
+would declare, for example:
+
+```json
+"isolation": {"executables": ["cargo", "rustc"],
+              "readTrees": [{"command": ["rustc", "--print", "sysroot"]},
+                            {"env": "CARGO_HOME", "default": "~/.cargo"}],
+              "passEnv": ["CARGO_HOME"],
+              "checks": [["cargo", "--version", "cargo"], ["rustc", "--version", "rustc"]]}
+```
+
+Smoke suites and defect probes are .NET projects and are refused for a
+`command` arm type. `sdkVersion` is `null`.
 
 Task manifests for new arm types use `task-spec-schema-v2.json`: `arms` names any
 defined arm type and `parity.counts` records counts per arm type. Existing
@@ -984,7 +1012,7 @@ python3 -m unittest discover -s bench/phase0-agent-native/tests -p test_agent_dr
 python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
   --arms "csharp csharp-equipped calor" --runs 5 --syntax 0.30 \
   --pairs "W5A-001 W5A-002 W5A-003 W5B-001 W5B-002 W5B-003 W5C-001 W5C-002 W5C-003" \
-  [--verify calor] [--arm-definitions DIR] [--pair-runs ID=N ...] \
+  [--verify calor] [--arm-definitions DIR] [--pair-runs ID=N ...] [--pair-arms ID=KEY,KEY ...] \
   (--null-agent | --confirm-live --spend-ceiling USD --run-cost-limit USD \
                   --oauth-token-file FILE)
 ```
@@ -998,6 +1026,9 @@ python3 bench/phase0-agent-native/run-arms-epoch.py --epoch <id> \
   gives that pair N runs per arm instead of `--runs`. Round *k* runs every pair with
   at least *k* runs, so `--runs 10 --pair-runs X=15` runs all pairs in rounds 1–10
   and only X in rounds 11–15. `pins.json` records `pairRuns`.
+- **Per-pair arm sets.** `--pair-arms ID=KEY,KEY` (repeatable) runs only those arm keys
+  on that pair, in `--arms` order; other pairs run every arm. The #1645 re-run (A-1.14
+  Part B) uses it to run arm `A` on the regressed pairs only. `pins.json` records `pairArms`.
 - **Binding.** A definition's `armRepoRoot`, `calorDll`, `exemplar` and `syntax`
   become `--arm-repo-root`, `--calor-dll`, `--exemplar` and `--syntax 0.30`. Every
   run gets `--arm-label <label>`.

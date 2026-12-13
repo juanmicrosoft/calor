@@ -428,7 +428,7 @@ public static class FeatureSupport
         {
             Name = "operator-overload",
             Support = SupportLevel.Full,
-            Description = "Operator overload declarations generate op_ CIL-convention methods"
+            Description = "Operator overload declarations generate op_ CIL-convention methods. The converter writes each operator's required explicit effect row, synthesized from the emitted native body"
         },
         ["implicit-conversion"] = new FeatureInfo
         {
@@ -827,7 +827,7 @@ public static class FeatureSupport
         {
             Name = "namespace-topology",
             Support = SupportLevel.Partial,
-            Description = "Several or nested namespaces, types both inside and outside a namespace, or a namespace with its own using directives. For one namespace with its own using directives the converter tries a native projection of those imports and keeps it only when the generated C# compiles and declares the same types; otherwise, and for every other layout, the whole file is preserved as C# (whole-file interop)",
+            Description = "Several or nested namespaces, types both inside and outside a namespace, or a namespace with its own using directives. For one namespace with its own using directives the converter tries a native projection of those imports and keeps it only when the generated C# compiles and declares the same types; otherwise, and for every other layout, the whole file is preserved as C# (whole-file interop). For separate native files per split-safe top-level namespace, use ConvertProject or calor migrate --split-namespaces",
             Workaround = "No action needed: the file is still written, and the recorded namespace-topology loss shows which files kept their original C#"
         },
 

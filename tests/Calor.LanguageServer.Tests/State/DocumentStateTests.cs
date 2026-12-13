@@ -148,8 +148,33 @@ public class DocumentStateTests
             state.Diagnostics,
             d => d.Code == Compiler.Diagnostics.DiagnosticCode.SemanticsVersionIncompatible);
         Assert.Equal(Compiler.Diagnostics.DiagnosticSeverity.Error, refusal.Severity);
-        Assert.Contains("issues/1084", refusal.Message);
+        Assert.Contains("docs/semantics/versioning.md#8-migration-guidance", refusal.Message);
         Assert.Equal(2, refusal.Span.Line);
+    }
+
+    /// <summary>
+    /// The edition marker is validated by the parser, so the language server reports
+    /// the same code as the compiler for an unknown edition.
+    /// </summary>
+    [Fact]
+    public void Reanalyze_UnknownEdition_ReportsSameCodeAsCompiler()
+    {
+        var source = """
+            module Editioned Editioned
+              edition 1999
+              func Test public () → int
+                !
+                return 0
+            """;
+
+        var state = LspTestHarness.CreateDocument(source);
+        var compiled = Compiler.Program.Compile(source, "editioned.calr");
+
+        var lsp = Assert.Single(state.Diagnostics.Errors);
+        var compiler = Assert.Single(compiled.Diagnostics.Errors);
+        Assert.Equal(Compiler.Diagnostics.DiagnosticCode.EditionUnknown, lsp.Code);
+        Assert.Equal(compiler.Code, lsp.Code);
+        Assert.Equal(2, lsp.Span.Line);
     }
 
     /// <summary>Same document at the compiler's own major is clean in the language server.</summary>

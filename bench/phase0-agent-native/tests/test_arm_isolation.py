@@ -553,6 +553,26 @@ class CanaryTests(unittest.TestCase):
             zsh = next(x for x in record["checks"] if x["name"] == "heredoc-zsh")
             self.assertEqual((zsh["ok"], zsh["bytes"]), (False, 0))
 
+    def test_client_startup_system_files_are_readable_and_other_etc_files_are_not(self):
+        with tempfile.TemporaryDirectory(prefix="p0-canary-etc-") as tmp:
+            root = Path(tmp).resolve()
+            ws, product, out = root / "workspace", root / "product", root / "output"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            (product / "Sdk").mkdir(parents=True)
+            out.mkdir()
+            env = isolation.clean_environment(ws, ws / ".shim")
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            isolation.prepare(ws, out, product, [root / "checkout"])
+
+            def read(path):
+                return subprocess.run([*isolation.sandbox_command(out), "/bin/cat", path],
+                                      capture_output=True, cwd=ws).returncode
+
+            self.assertEqual(read("/private/etc/auto_master"), 0)
+            self.assertEqual(read("/etc/auto_master"), 0)
+            self.assertNotEqual(read("/private/etc/shells"), 0)
+
     def test_name_resolution_requires_root_link_metadata(self):
         with tempfile.TemporaryDirectory(prefix="p0-canary-dns-") as tmp:
             root = Path(tmp).resolve()

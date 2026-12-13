@@ -111,6 +111,45 @@ class ActiveSyntaxResolverTests(unittest.TestCase):
                 self.assertIsNone(c["testShim"])
                 self.assertIsNone(c["smokeShim"])
 
+    def test_native_pairs_read_their_own_calor_inputs(self):
+        # #1789 step 9: converted-module pairs have no retired-syntax original and
+        # no mirror entry; arms.calor.activeSyntaxSource "pair" selects the pair's
+        # own calor/ and reference/calor/.
+        native = [d for d in pair_dirs() if json.loads(Path(d, "pair.json").read_text(encoding="utf-8"))
+                  ["arms"].get("calor", {}).get("activeSyntaxSource") == "pair"]
+        self.assertEqual([os.path.basename(d) for d in native],
+                         ["N1-006-legacy-message-keys", "N1-007-message-overrides"])
+        for pair_dir in native:
+            with self.subTest(pair=os.path.basename(pair_dir)):
+                self.assertFalse(os.path.exists(os.path.join(MIRROR, os.path.basename(pair_dir))))
+                r = resolve(pair_dir, "calor", "calor")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                c = json.loads(r.stdout)
+                self.assertEqual(os.path.realpath(c["starter"]), os.path.realpath(os.path.join(pair_dir, "calor")))
+                self.assertEqual(c["reference"], os.path.join("reference", "calor"))
+                self.assertEqual(c["root"], os.path.relpath(pair_dir, REPO))
+                self.assertEqual(c["specSource"], "pair")
+        with tempfile.TemporaryDirectory() as tmp:
+            pair = os.path.join(tmp, os.path.basename(native[0]))
+            shutil.copytree(native[0], pair)
+            path = Path(pair, "pair.json")
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["arms"]["calor"]["activeSyntaxSource"] = "mirror"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            r = resolve(pair, "calor", "calor")
+            self.assertEqual(r.returncode, 3)
+            self.assertIn("activeSyntaxSource accepts only", r.stderr)
+            # A mirrored pair cannot also claim its own inputs.
+            mirrored = os.path.join(tmp, "N1-001-string-utils")
+            shutil.copytree(N1_001, mirrored)
+            path = Path(mirrored, "pair.json")
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["arms"]["calor"]["activeSyntaxSource"] = "pair"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            r = resolve(mirrored, "calor", "calor")
+            self.assertEqual(r.returncode, 3)
+            self.assertIn("has a tests/TestData/ActiveSyntax", r.stderr)
+
     def test_w5a003_spec_copy_changes_only_the_retired_effect_row(self):
         original = Path(W5A_003, "spec.md").read_text(encoding="utf-8").splitlines()
         copy = Path(INPUTS, "W5A-003-config-echo", "spec.md").read_text(encoding="utf-8").splitlines()

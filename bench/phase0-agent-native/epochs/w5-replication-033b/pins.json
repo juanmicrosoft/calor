@@ -1,0 +1,170 @@
+{
+  "agent": "claude",
+  "agentVersion": "2.1.326 (Claude Code)",
+  "armDefinitions": null,
+  "arms": [
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": null,
+      "definitionSha256": null,
+      "key": "csharp",
+      "label": "csharp",
+      "language": "csharp",
+      "projectSha256": null,
+      "projectSource": "inline",
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [
+          "CSE003"
+        ],
+        "build-proof": [],
+        "runtime-guard": [
+          "PostconditionViolationException"
+        ]
+      },
+      "definition": "<harness-H2>/bench/phase0-agent-native/active-syntax/arms/csharp-equipped/arm.json",
+      "definitionSha256": "78f3eb4fdfcadd9de20998b323a6bd83af57f9ad022b5966022eedba598296ae",
+      "key": "csharp-equipped",
+      "label": "csharp-equipped",
+      "language": "csharp",
+      "projectSha256": "b617f446e53d71585affc5c0810815404139417638a8affd0bc8d57cf64cde57",
+      "projectSource": "arm-definition",
+      "sideFilesSha256": {},
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {
+        "armRepoRoot": "../calor-eval-products/619404fbd",
+        "calorDll": "../calor-eval-products/619404fbd/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+        "calorDllSha256": "cc6391c6f4c0e64116a08a8d52e744de653fa29c7386f52d584d7b7f11f639dd",
+        "syntax": "0.30"
+      },
+      "canary": {
+        "activeSyntax": {
+          "arm": "calor",
+          "canary": "<harness-H2>/bench/phase0-agent-native/templates/calor-arm/active-syntax-canary.calr.txt",
+          "canarySha256": "4d897f7a9d08abb9d96526c948bb581261cd0c4b2aa87dc2593accd914b586aa",
+          "pair": "W5A-001-report-audit",
+          "reference": "../../../../tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/reference/calor",
+          "referenceRoot": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/reference/calor",
+          "referenceSha256": {
+            "Report.calr": "3ac1028d9497d5439b3237aa0d6dbf2fb6b3d253ad901dde22269f26c86fdd2e"
+          },
+          "root": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit",
+          "smokeShim": null,
+          "spec": "<harness-H2>/bench/phase0-agent-native/pairs/W5A-001-report-audit/spec.md",
+          "specSha256": "806b5a6f7c8b2d6bf748f0cfe994f73986f34d736661c3c4da0a66182b042fcf",
+          "specSource": "pair",
+          "starter": "<harness-H2>/tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/calor",
+          "starterSha256": {
+            "Report.calr": "b5f761732929af3561dab990e8304d0dc9f6c8fbfe937c90f84941bd59eb16f0"
+          },
+          "syntax": "0.30",
+          "testShim": null
+        },
+        "arm": "calor",
+        "armCanary": "strict-ok",
+        "armConfigKey": "calor-619404fbd",
+        "armDefinition": {
+          "definition": "<harness-H2>/bench/phase0-agent-native/active-syntax/arms/calor-619404fbd/arm.json",
+          "definitionSha256": "03b15d061519656af4b93c313d948ffbb63940bc0b7c8e021e14b96137ae0682",
+          "key": "calor-619404fbd",
+          "label": "calor",
+          "language": "calor"
+        },
+        "compilerHash": "9d66a01440642b98d1509c63bdfc2da17f95e3c84864ca5494f68a6bf07f8606",
+        "controlArmKind": null,
+        "repoRoot": "<product-619404fbd>"
+      },
+      "catchChannels": {
+        "build-block": [
+          "Calor0410"
+        ],
+        "build-proof": [
+          "Calor0711",
+          "Calor0712"
+        ],
+        "runtime-guard": [
+          "ContractViolationException"
+        ]
+      },
+      "definition": "<harness-H2>/bench/phase0-agent-native/active-syntax/arms/calor-619404fbd/arm.json",
+      "definitionSha256": "03b15d061519656af4b93c313d948ffbb63940bc0b7c8e021e14b96137ae0682",
+      "key": "calor-619404fbd",
+      "label": "calor",
+      "language": "calor",
+      "projectSha256": null,
+      "projectSource": "calor-template",
+      "sideFilesSha256": {},
+      "syntax": "0.30",
+      "verify": true
+    }
+  ],
+  "billingRoute": "subscription-oauth",
+  "compilerCommit": "f7e25061e5bdad9bb566a9819c3944e0962b7186",
+  "epochId": "w5-replication-033b",
+  "executionOrder": "round-pair-arm",
+  "invalidRetries": 2,
+  "kind": "arms-epoch",
+  "mode": "live",
+  "modelPin": "claude-opus-5-5",
+  "pairRuns": {
+    "W5A-001-report-audit": 5,
+    "W5A-002-inventory-log": 5,
+    "W5A-003-config-echo": 5,
+    "W5B-001-shipping-quote": 5,
+    "W5B-002-loyalty-points": 5,
+    "W5B-003-request-quota": 5,
+    "W5C-001-catalog-cache": 5,
+    "W5C-002-ledger-view": 5,
+    "W5C-003-session-index": 5
+  },
+  "productCommit": "f7e25061e5bdad9bb566a9819c3944e0962b7186",
+  "runCostLimitUsd": 0.55,
+  "runCountLimit": null,
+  "runsPerArm": 5,
+  "sdkVersion": "10.0.404",
+  "seededFunctions": {
+    "W5A-001-report-audit": "FormatSummary",
+    "W5A-002-inventory-log": "FormatStock",
+    "W5A-003-config-echo": "FormatConfig",
+    "W5B-001-shipping-quote": "QuoteWithSurcharge",
+    "W5B-002-loyalty-points": "AwardWithFloor",
+    "W5B-003-request-quota": "GrantRequests",
+    "W5C-001-catalog-cache": "LoadSummary",
+    "W5C-002-ledger-view": "BalanceReport",
+    "W5C-003-session-index": "LookupSession"
+  },
+  "spendCeilingUsd": 393.907964,
+  "startedAt": "2026-12-13T00:09:13Z",
+  "suite": [
+    "W5A-001-report-audit",
+    "W5A-002-inventory-log",
+    "W5A-003-config-echo",
+    "W5B-001-shipping-quote",
+    "W5B-002-loyalty-points",
+    "W5B-003-request-quota",
+    "W5C-001-catalog-cache",
+    "W5C-002-ledger-view",
+    "W5C-003-session-index"
+  ],
+  "suiteDirtyFiles": 2,
+  "syntax": "0.30",
+  "telemetrySchema": "loop-telemetry/4",
+  "billingAdmission": {
+    "method": "oauth_token_fd",
+    "subscription": "maintainer-attested Max",
+    "creditsOff": "maintainer-attested",
+    "cliVersion": "2.1.326 (Claude Code)"
+  }
+}
