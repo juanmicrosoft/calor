@@ -372,6 +372,7 @@ internal static class BreakingWindowRules
     public static IReadOnlyList<BatchRule> Batch033 { get; } =
     [
         new NamespaceDefaultUnknownReportRule(),
+        new CancellationSourceCancelReportRule(),
     ];
 
     public static IReadOnlyDictionary<string, IReadOnlyList<BatchRule>> Batches { get; } =
@@ -506,6 +507,31 @@ internal sealed class NamespaceDefaultUnknownReportRule : BatchRule
     private const string TypeDefaultAt032 = "System.Threading.CancellationTokenSource";
 
     public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id, ChangedByTheNewDefaults,
+            callee => $"'{callee}' read pure through its 0.32 namespace default");
+
+    internal static bool ChangedByTheNewDefaults(Effects.EffectResolverKey key)
+    {
+        if (key.Kind == Effects.EffectMemberKind.Extension)
+            return false;
+        var lastDot = key.DeclaringType.LastIndexOf('.');
+        if (lastDot <= 0 || !Namespaces.Contains(key.DeclaringType[..lastDot]))
+            return false;
+        if (key.DeclaringType == TypeDefaultAt032)
+            return false;
+        return !(ExplicitAt032.TryGetValue(key.DeclaringType, out var members)
+            && members.Contains($"{key.Kind}:{key.MemberName}"));
+    }
+}
+
+/// <summary>
+/// The sites of one built-in contract change, found by compiling the file: every call
+/// whose key the change touched and whose contract is now non-pure.
+/// </summary>
+internal static class ContractChangeSites
+{
+    public static IReadOnlyList<BatchSite> Report(BatchDocument document, string ruleId,
+        Func<Effects.EffectResolverKey, bool> changed, Func<string, string> before)
     {
         var recorder = new Effects.UnknownEffectRecorder();
         var options = document.CompilationOptions;
@@ -521,28 +547,36 @@ internal sealed class NamespaceDefaultUnknownReportRule : BatchRule
         var seen = new HashSet<(int, int, string)>();
         foreach (var (span, key, resolution) in recorder.Resolutions)
         {
-            if (!ChangedByTheNewDefaults(key) || resolution.Effects.IsEmpty)
+            if (!changed(key) || resolution.Effects.IsEmpty)
                 continue;
             var callee = $"{key.DeclaringType}.{key.MemberName}";
             if (!seen.Add((span.Line, span.Column, callee)))
                 continue;
-            sites.Add(new BatchSite(Id, span.Line, span.Column,
-                $"'{callee}' read pure through its 0.32 namespace default and is now charged '{resolution.Effects}' (#1731). "
+            sites.Add(new BatchSite(ruleId, span.Line, span.Column,
+                $"{before(callee)} and is now charged '{resolution.Effects}'. "
                 + "Declare that effect on the enclosing callable, or add a .calor-effects.json entry. Calor0410 from the project build is authoritative"));
         }
         return sites;
     }
+}
 
-    internal static bool ChangedByTheNewDefaults(Effects.EffectResolverKey key)
-    {
-        if (key.Kind == Effects.EffectMemberKind.Extension)
-            return false;
-        var lastDot = key.DeclaringType.LastIndexOf('.');
-        if (lastDot <= 0 || !Namespaces.Contains(key.DeclaringType[..lastDot]))
-            return false;
-        if (key.DeclaringType == TypeDefaultAt032)
-            return false;
-        return !(ExplicitAt032.TryGetValue(key.DeclaringType, out var members)
-            && members.Contains($"{key.Kind}:{key.MemberName}"));
-    }
+/// <summary>
+/// <c>CancellationTokenSource.Cancel</c> runs the token's registered callbacks synchronously
+/// on the calling thread, so its 0.32 pure contract admitted arbitrary code in a pure
+/// function. It is now <c>unknown</c> (point 6 of #1805). <c>CancelAsync</c> and the timer
+/// overloads run callbacks on another thread and keep their contracts.
+/// </summary>
+internal sealed class CancellationSourceCancelReportRule : BatchRule
+{
+    public override string Id => "cancellation-source-cancel-unknown";
+    public override string Row => "`CancellationTokenSource.Cancel` read pure although it runs registered callbacks";
+    public override string Owner => "#1731; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id,
+            key => key.Kind == Effects.EffectMemberKind.Method
+                && key.DeclaringType == "System.Threading.CancellationTokenSource"
+                && key.MemberName == "Cancel",
+            callee => $"'{callee}' was pure in 0.32 although it runs registered callbacks");
 }
