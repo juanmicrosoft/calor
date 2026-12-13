@@ -96,9 +96,14 @@ the compatibility promise (#1805):
 | `namespace-default-unknown` | Namespace defaults that read pure: `System.Reflection`, `System.Threading`, `System.Threading.Tasks` (#1731) | Report-only: compiles the file and lists each call whose contract changed from the 0.32 pure reading to a non-pure one, with the effect now charged |
 | `cancellation-source-cancel-unknown` | `CancellationTokenSource.Cancel` read pure although it runs registered callbacks (#1731) | Report-only: compiles the file and lists each call to `Cancel` |
 | `exception-throw-helpers` | The static `ThrowIf*` helpers of the BCL exception types read pure although they throw (#1731) | Report-only: compiles the file and lists each call, now charged `throw` |
+| `cross-module-overload-row` | Cross-module overloads charged nothing: calls into another file's overloaded function (#2060) | Report-only: reads the other `.calr` files under the file's directory and lists each calling declaration whose call is now charged more than in 0.32 |
 
-The rules compile one file at a time, without project references or other
-modules, so `Calor0410` from the project build is authoritative.
+The `namespace-default-unknown`, `cancellation-source-cancel-unknown` and
+`exception-throw-helpers` rules compile one file at a time, without project
+references or other modules. `cross-module-overload-row` finds the other modules
+by directory, not from the project file, and reports the calling declaration's
+position because effect summaries carry no call positions. For every rule,
+`Calor0410` from the project build is authoritative.
 
 The escape keeps the identifier's name, so generated C# names do not change. A
 dotted name such as `decreases.Length` is one token, which the reservation
