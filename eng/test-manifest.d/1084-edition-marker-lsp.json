@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.LanguageServer.Tests/Calor.LanguageServer.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1084: language server reports the compiler's code for an unknown edition"
+}
