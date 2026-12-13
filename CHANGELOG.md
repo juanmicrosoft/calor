@@ -19,6 +19,18 @@ All notable changes to this project will be documented in this file.
   the catch channels and the spend, is
   [`bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md`](bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md). The evidence ledger row is in
   [`docs/benchmarking/evidence-ledger.md`](docs/benchmarking/evidence-ledger.md).
+- **Re-run of the constructs that regressed in the 0.30 evaluation (#1645).** The pairs where
+  the 0.30 language had taken longer than the pre-0.30 language were run again, after the fixes
+  #1990, #1997, #1998 and #2000. The 0.30 Calor arm, the pre-0.30 compiler and C# ran in one
+  epoch on one pinned model. Every regressed pair reads **recovered**: the 0.30 arm is no longer
+  slower or dearer than the pre-0.30 compiler on any of them. The registered check on whether
+  0.30 Calor costs too much more than C# to author new code reads **not resolved**: Calor still
+  costs more than C#, and the interval sits on the registered margin. Two new tasks modify code
+  converted from FluentValidation. On those, Calor took more build iterations and cost more than
+  C#. Most failed Calor builds were one error: an effect row written on a non-public function.
+  The defect-class base rates on those tasks were not measurable, because fewer valid runs than
+  the registered floor were collected. The runs used the maintainer's subscription, with no
+  charge. The full report is [`bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md`](bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md).
 
 ### Fixed
 
