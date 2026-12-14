@@ -347,6 +347,12 @@ public sealed class ValidationLoopTests : IDisposable
         Assert.Equal(Comparable(first), Comparable(edited));
         Assert.Equal(2, edited.GetProperty("contractsChecked").GetInt32());
 
+        File.WriteAllText(otherPath, File.ReadAllText(otherPath).Replace("    return y", "    return Missing(y)"));
+        var broken = await RunAsync(mcp);
+        Assert.Equal("failed", Stage(broken, "compile").GetProperty("status").GetString());
+        Directory.Delete(stateDirectory, recursive: true);
+        Assert.Equal(Comparable(await RunAsync(mcp)), Comparable(broken));
+
         static string Comparable(JsonElement result)
         {
             var node = System.Text.Json.Nodes.JsonNode.Parse(result.GetRawText())!;

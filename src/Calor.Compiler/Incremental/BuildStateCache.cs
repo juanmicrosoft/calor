@@ -239,7 +239,7 @@ internal static class BuildStateCache
                 && !string.IsNullOrEmpty(semantics.GetString()));
     }
 
-    public static void Save(BuildState state, string outputDirectory)
+    public static void Save(BuildState state, string outputDirectory, bool batchWrites = false)
     {
         var cachePath = GetCachePath(outputDirectory);
         var dir = Path.GetDirectoryName(cachePath);
@@ -254,9 +254,12 @@ internal static class BuildStateCache
                 if (File.Exists(tmpPath))
                     File.Delete(tmpPath);
                 var json = JsonSerializer.Serialize(state, BuildStateJsonContext.Default.BuildState);
+                // WriteThrough synchronizes each buffer. Batch the check snapshot's JSON
+                // without relaxing the final disk flush or atomic replacement.
+                var bufferSize = batchWrites ? Math.Clamp(json.Length, 4096, 1024 * 1024) : 4096;
                 using (var stream = new FileStream(
                     tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    bufferSize: 4096, FileOptions.WriteThrough))
+                    bufferSize, FileOptions.WriteThrough))
                 using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
                 {
                     writer.Write(json);
