@@ -9,8 +9,8 @@ import { canonicalUrl, publicUrl, siteOrigin } from '@/lib/site';
 import { getBasePath } from '@/lib/utils';
 import { fontVariables } from './fonts';
 
-const title = 'Calor - Make the rules visible in AI-written .NET code';
-const description = 'Calor is an experimental language that compiles to C#. See how it flags unexpected console output in a calculation, then try it in one part of your .NET app.';
+const title = 'Calor - A programming language designed for AI coding agents';
+const description = 'Write contracts and side effects into the code your agent edits. Calor gives agents structured compiler feedback, compiles to C#, and runs on .NET.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
         url: publicUrl('/og-image.jpg'),
         width: 1200,
         height: 630,
-        alt: 'Calor - Make AI-written .NET code easier to check',
+        alt: title,
       },
     ],
   },
