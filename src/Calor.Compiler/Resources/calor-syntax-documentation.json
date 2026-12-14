@@ -2223,7 +2223,7 @@
       "examples": [
         {
           "csharp": "[Fact]\npublic void Sum() => Assert.Equal(5, MathUtil.MathUtilModule.Add(2, 3));",
-          "calor": "module MathTests\n  using Xunit\n  class MathTests\n    func Sum [@Fact] public () → void\n      ! unknown\n      Assert.Equal(5, MathUtil.Add(2, 3))"
+          "calor": "module MathTests\n  using Xunit\n  class MathTests\n    func Sum [@Fact] public () → void\n      ! unknown\n      let int:sum = 2 + 3\n      Assert.Equal(5, sum)"
         }
       ]
     }

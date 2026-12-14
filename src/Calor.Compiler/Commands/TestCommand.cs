@@ -656,6 +656,26 @@ public static class TestCommand
         }
     }
 
+    private static readonly System.Text.RegularExpressions.Regex ImportsXunit = new(
+        @"^[ \t]*using[ \t]+Xunit(?:\.[A-Za-z_][A-Za-z0-9_]*)*[ \t]*\r?$",
+        System.Text.RegularExpressions.RegexOptions.Multiline);
+
+    /// <summary>
+    /// The xUnit compile assemblies shipped next to the compiler in test-framework/ (the
+    /// versions <see cref="WriteTestProject"/> restores) when <paramref name="calorSource"/>
+    /// imports <c>Xunit</c>; otherwise null. The formatter and the documentation self-check
+    /// compile one file without a project, so a test file is validated against these.
+    /// </summary>
+    internal static IReadOnlyList<string>? ShippedTestFrameworkFor(string calorSource)
+    {
+        if (!ImportsXunit.IsMatch(calorSource))
+            return null;
+        var directory = Path.Combine(AppContext.BaseDirectory, "test-framework");
+        return Directory.Exists(directory)
+            ? Directory.GetFiles(directory, "*.dll").Order(StringComparer.Ordinal).ToArray()
+            : null;
+    }
+
     internal const string TestFrameworkRestoreFailed =
         "restoring the xUnit test framework that tests/*.calr files compile against failed.";
 

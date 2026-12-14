@@ -36,6 +36,9 @@ A C# test reaches the same function through its generated container,
 `MathUtil.MathUtilModule.Add`. `.calr` files in subfolders of `tests/` remain
 library sources, and `.cs` files there are not discovered. `calor run` leaves
 top-level `tests/*.calr` files out of the program it builds.
+`calor format --check` and `calor self-check docs` compile one file without a
+project. They validate a file that imports `Xunit` against the xUnit 2.9.2
+assemblies that ship with the compiler, so a self-contained test file passes them.
 
 Before compiling Calor tests, the command restores the generated test project
 so the tests bind against xUnit; this may contact NuGet. In a `Calor.Sdk`
