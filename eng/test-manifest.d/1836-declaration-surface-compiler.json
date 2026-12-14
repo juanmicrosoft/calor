@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 8,
+  "note": "#1836: derived base-edit test replaced by one skip case and three declaration-change cases (+3); five body-only-edit cases in unproven contexts (+5)"
+}

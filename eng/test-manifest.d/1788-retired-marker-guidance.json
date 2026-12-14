@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 243,
+  "note": "#1788: 235 pre-0.30 markers name a replacement, table coverage, removed-form guidance, generic fallback and calor_help"
+}

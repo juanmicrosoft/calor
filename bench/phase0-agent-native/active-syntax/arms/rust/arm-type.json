@@ -1,0 +1,141 @@
+{
+  "schema": "arm-type/1",
+  "name": "rust",
+  "description": "Rust with cargo (#1828): a std-only crate with a pinned toolchain and a committed Cargo.lock, built offline, graded by the process oracle.",
+  "toolchain": "command",
+  "calorProduct": false,
+  "starter": "rust",
+  "reference": "reference/rust",
+  "project": {
+    "kind": "none"
+  },
+  "sourceGlobs": [
+    "*.rs"
+  ],
+  "excludeDirs": [
+    "target"
+  ],
+  "shim": {
+    "tool": "cargo",
+    "executable": "cargo",
+    "count": {
+      "build": [
+        "build",
+        "check",
+        "clippy"
+      ],
+      "test": [
+        "test"
+      ],
+      "run": [
+        "run"
+      ]
+    }
+  },
+  "build": {
+    "command": [
+      "cargo",
+      "build",
+      "--offline"
+    ],
+    "prompt": "cargo build"
+  },
+  "graders": {
+    "process-oracle": {
+      "kind": "command",
+      "command": [
+        "python3",
+        "{bench}/oracle/oracle.py",
+        "grade",
+        "--task",
+        "{task}",
+        "--arm",
+        "{arm}",
+        "--src",
+        "{src}",
+        "--work",
+        "{work}",
+        "--out",
+        "{out}"
+      ],
+      "count": [
+        "python3",
+        "{bench}/oracle/oracle.py",
+        "count",
+        "--task",
+        "{task}"
+      ]
+    }
+  },
+  "preflight": {
+    "kind": "command",
+    "command": [
+      "python3",
+      "{typeDir}/preflight.py",
+      "--task",
+      "{task}"
+    ]
+  },
+  "writeBlock": {
+    "pattern": "/target/",
+    "message": "BLOCKED: target/ holds cargo output; edit the .rs source",
+    "standalone": true
+  },
+  "agentBuildPatterns": [
+    {
+      "class": "cargo",
+      "regex": "(?:^|[;&|(]\\s*|\\s)cargo\\s+(build|check|clippy|test|run)\\b"
+    }
+  ],
+  "isolation": {
+    "executables": [
+      "cargo",
+      "rustc"
+    ],
+    "readTrees": [
+      {
+        "command": [
+          "rustc",
+          "--print",
+          "sysroot"
+        ]
+      },
+      {
+        "env": "CARGO_HOME",
+        "default": "~/.cargo"
+      },
+      {
+        "env": "RUSTUP_HOME",
+        "default": "~/.rustup"
+      },
+      {
+        "command": [
+          "xcode-select",
+          "-p"
+        ]
+      },
+      {
+        "path": "/private/etc/ssl"
+      },
+      {
+        "path": "/private/var/select"
+      }
+    ],
+    "passEnv": [
+      "CARGO_HOME",
+      "RUSTUP_HOME"
+    ],
+    "checks": [
+      [
+        "cargo",
+        "--version",
+        "cargo"
+      ],
+      [
+        "rustc",
+        "--version",
+        "rustc"
+      ]
+    ]
+  }
+}

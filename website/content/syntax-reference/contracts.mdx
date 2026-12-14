@@ -41,7 +41,13 @@ method it implements. An inherited refinement is checked the same way as one
 written on the method: it throws `ArgumentOutOfRangeException` naming the
 implementation's parameter, in every contract mode. If a method implements
 several refined methods at once, a call passes when it satisfies any one of
-them. Inherited postconditions follow the contract mode, like direct ones.
+them. Inherited postconditions follow the contract mode, like direct ones, and
+throw `ContractViolationException`.
+
+Before 0.32, an inherited refinement threw `ContractViolationException` (kind
+`Requires`) and `--contract-mode off` removed it. Code that caught that
+exception from an inherited refinement, or relied on `off` removing the check,
+behaves differently now. The `.calr` source does not change.
 
 Contracts do not replace the implementation or automatically prove every call
 safe. A runtime test that exercises a guard is not a verifier proof.
@@ -114,8 +120,7 @@ nullable input would need its own null guard before reading `Length`.
 ## Runtime modes and verification
 
 `--contract-mode debug` emits detailed runtime checks. `--contract-mode release`
-emits leaner checks; `--contract-mode off` removes postcondition and invariant
-checks. Parameter refinements, the precondition form, are always checked: their
+emits leaner checks; `--contract-mode off` removes postcondition checks. Parameter refinements, the precondition form, are always checked: their
 `ArgumentOutOfRangeException` guard is emitted in every mode.
 Turning checks off does not make invalid inputs valid,
 prove a contract or prevent exceptions from the body.
@@ -289,6 +294,41 @@ arbitrary heap state. There is no native `old` expression on this page: a
 balance-transfer precondition is not a proof of total-balance conservation.
 Choose explicit state representation and postconditions rather than inventing
 an old-value syntax.
+
+Since 0.32, `old(...)` inside a `=>` postcondition is reserved for a later
+release, where it will mean the value of an expression on entry. A call to `old`
+there that binds to no function, method, parameter or local is an error
+(`Calor0304`):
+
+```calor expect=Calor0304
+module UnboundOld
+  func Next (int:x) → int
+    !
+    => result == old(x) + 1
+    return x + 1
+```
+
+A call that binds to a declaration named `old` keeps its meaning, and `old`
+outside `=>` is untouched. `calor fix --migrate 0.32` lists each unbound call but
+cannot rewrite it; declare the `old` you mean or rename the call.
+
+## Module invariants
+
+A module-level `invariant condition` line still parses, but nothing checks it.
+The compiler emits it as a C# comment; neither the runtime nor the verifier
+enforces it. Since 0.32 each one reports the warning `Calor0303`:
+
+```calor expect=Calor0303
+module UncheckedInvariant
+  invariant 1 > 0
+  func Main () → int
+    !
+    return 1
+```
+
+State the condition as a parameter refinement or a `=>` postcondition on the
+functions it constrains. A later release may enforce module invariants, but only
+through a per-module opt-in or a new edition.
 
 <a id="contract-ordering"></a>
 <a id="custom-error-messages"></a>

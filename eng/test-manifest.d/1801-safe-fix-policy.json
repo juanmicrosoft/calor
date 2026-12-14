@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 12,
+  "note": "#1801: safe-fix site inventory, collector, effect-row and contract fixes never applied, auto-fix claim detector"
+}

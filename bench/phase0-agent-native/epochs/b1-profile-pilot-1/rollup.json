@@ -1,0 +1,23 @@
+[
+  {
+    "defectCaught": 0,
+    "invalid": 0,
+    "label": "calor+initialized",
+    "runs": 2,
+    "taskSuccess": 2
+  },
+  {
+    "defectCaught": 0,
+    "invalid": 0,
+    "label": "csharp",
+    "runs": 2,
+    "taskSuccess": 2
+  },
+  {
+    "defectCaught": 0,
+    "invalid": 1,
+    "label": "rust",
+    "runs": 2,
+    "taskSuccess": 1
+  }
+]

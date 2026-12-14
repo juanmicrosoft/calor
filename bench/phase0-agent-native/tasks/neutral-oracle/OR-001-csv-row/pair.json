@@ -1,0 +1,49 @@
+{
+  "id": "OR-001-csv-row",
+  "category": "N1",
+  "spec": "spec.md",
+  "tests": {
+    "path": "vectors.json",
+    "runner": "process-oracle",
+    "heldOut": true
+  },
+  "arms": {
+    "csharp": {
+      "fixture": "csharp",
+      "toolkit": "full"
+    },
+    "calor": {
+      "fixture": "calor",
+      "activeSyntaxSource": "pair",
+      "config": {
+        "enforceEffects": true,
+        "permissiveEffects": false,
+        "contractMode": "debug",
+        "z3Required": true
+      }
+    },
+    "rust": {
+      "fixture": "rust"
+    }
+  },
+  "parity": {
+    "counts": {
+      "csharp": {
+        "declCount": 5,
+        "complexity": 13
+      },
+      "calor": {
+        "declCount": 5,
+        "complexity": 13
+      },
+      "rust": {
+        "declCount": 4,
+        "complexity": 13
+      }
+    },
+    "notes": "Copied from pairs/N1-003-csv-row/pair.json: the starters and references are the same programs (C# from pairs/N1-003-csv-row, Calor from the 0.30 mirror tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row). Only the grading changes: the held-out suite is vectors.json, run through the process oracle (#1830). Derived from bench/phase0-agent-native/pairs/N1-003-csv-row; its test-method-to-case mapping is mapping.json. Headroom measured: bench/phase0-agent-native/epochs/e1a-attribution/VERDICT.md:15-16 (iterations-to-green, Calor over C#, 30 runs per arm, July 2026, pre-0.30 syntax). Manifest version 2 (task-spec-schema-v2.json). Rust arm (#1828): written from spec.md alone in idiomatic std-only Rust, toolchain pinned by rust-toolchain.toml (1.100.1) with an empty [dependencies] table and a committed Cargo.lock. Counts: 4 functions (no type declaration: a crate's functions are module items); complexity 1 per function + 1 per branch or loop: needs_quoting 1, escape_field 2, join_row 3, split_row 7. Starter: needs_quoting only (1/1). Within 30% of the C# reference (5/13)."
+  },
+  "wedgeWhitelistCheck": "n/a: same programs as the source pair.",
+  "iterationBudget": 10,
+  "timeoutSeconds": 600
+}

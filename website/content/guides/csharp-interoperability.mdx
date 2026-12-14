@@ -585,6 +585,52 @@ pages show the exact output.
 
 ---
 
+## Changing preserved C#
+
+A `raw` frame is a header line, `raw <reason> <byte count>`, followed by exactly that
+many UTF-8 bytes of C#. The converter owns it. Never edit the frame by hand: the
+compiler checks only the reason and the count, so a payload shortened without fixing
+the count is rejected with `Calor0013`, and a corrected count makes the compiler
+accept C# that no converter checked.
+
+To change preserved C#, change the C# and convert again:
+
+1. Take the C# to change. After conversion, the original `.cs` file is excluded
+   from compilation, moved to a reference directory such as `.csharp-originals/`,
+   or deleted. If you kept it, use it. If you deleted it, the conversion receipt
+   next to the output
+   (`<file>.calr.conversion.json`, field `Original.Text`) still holds it. For a
+   whole-file frame, the payload is the whole original file.
+2. Change that text. Do not write it back to a `.cs` file: the write hook that
+   `calor init` installs blocks `.cs` edits outside `tests/`, and the procedure
+   does not need one.
+3. Call the MCP tool `calor_convert` with the changed text as `source` and the
+   existing `.calr` file as `outputPath`. The tool replaces the file: native Calor
+   if the changed code now converts, a new frame otherwise.
+4. Run `calor_compile` on the `.calr` file and fix every diagnostic.
+
+```json
+{ "name": "calor_convert",
+  "arguments": { "source": "<changed C#>", "outputPath": "src/Shapes.calr" } }
+```
+
+Repeating step 3 with the same text writes the same file.
+
+After this, the `.calr` file is the source of truth. The original `.cs` file and the
+receipt still describe the old code; the next change starts from the frame payload
+(whole file) or from the native Calor. The command-line converters, `calor convert`
+and `calor migrate`, compare the output with its receipt, so they refuse to
+overwrite a `.calr` file this procedure wrote. They report that the file "was
+edited after it was generated" and write nothing. That is intended: run
+`calor_convert` again instead.
+
+The C# that a member-level frame preserves is part of a larger file. Convert the
+whole file's changed C#, not the member alone. If the native Calor in that file was
+edited after conversion, converting the original C# again would discard those
+edits; replace the whole frame (header and payload) with native Calor instead.
+
+---
+
 ## Next steps
 
 - [Adding Calor to Existing Projects](/docs/guides/adding-calor-to-existing-projects/) — the full pilot workflow

@@ -113,15 +113,14 @@ public sealed class FileWriteTool : McpToolBase
                     var occurrence = index.Resolve(file, offset) ?? throw new InvalidOperationException("No indexed identifier at the requested position.");
                     var rename = Refactoring.RenameEngine.Rename(index, occurrence.SymbolId,
                         GetString(arguments, "newName") ?? throw new InvalidOperationException("newName is required."));
-                    if (!rename.Succeeded) throw new InvalidOperationException($"Rename refused: {rename.Refusal}");
+                    if (!rename.Succeeded)
+                        throw new InvalidOperationException($"Rename refused ({rename.Refusal}): {Refactoring.RenameEngine.Explain(rename.Refusal)}");
                     var originals = index.Documents.ToDictionary(d => d.FilePath, d => d.Source, StringComparer.Ordinal);
                     var updated = Refactoring.RenameEngine.Apply(originals, rename.Edits);
                     changes = rename.Edits.Select(edit => edit.FilePath).Distinct(StringComparer.Ordinal)
                         .Select(path => new Ids.DeclarationIdentityStore.SourceChange(path, originals[path], updated[path])).ToArray();
-                    var declaration = state.Declarations.SingleOrDefault(d =>
-                        Binding.SymbolId.Create("declaration", d.Id) == occurrence.SymbolId);
-                    if (declaration != null)
-                        relocations = [new(declaration.Id, (declaration with { Name = GetString(arguments, "newName")! }).Key)];
+                    relocations = Refactoring.RenameEngine.IdentityRelocations(
+                        state.Declarations, occurrence.SymbolId, GetString(arguments, "newName")!);
                 }
                 else if (action == "move")
                 {

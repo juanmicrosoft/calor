@@ -68,7 +68,7 @@ A failed parameter refinement throws `ArgumentOutOfRangeException`. Its
 the original C# example's other `ArgumentException` subclasses or messages.
 
 `--contract-mode off` does not remove these checks. It removes only
-postcondition (`=>`) and invariant checks. A refinement is rechecked when the body assigns that parameter,
+postcondition (`=>`) checks. A refinement is rechecked when the body assigns that parameter,
 but it does not constrain assignments to ordinary local variables.
 
 ## Part 2 — Financial Calculations with Input and Output Contracts

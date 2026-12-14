@@ -3233,8 +3233,21 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     nestedDelegates)
                 : null,
             isModule: isStatic);
+        if (isPartial && IsPartialInitializedAcrossFiles(node))
+            _context.PartialsInitializedElsewhere.Add(convertedClass);
         return PreserveTypeCompilerDirectives(node, convertedClass);
     }
+
+    /// <summary>
+    /// #1647: this partial type has a part in another file of the semantic context and a
+    /// static constructor (explicit, or implicit from a static initializer in any part). A
+    /// multi-file build cannot close such a type, so its static initialization is unknown.
+    /// </summary>
+    private bool IsPartialInitializedAcrossFiles(TypeDeclarationSyntax node) =>
+        _semanticModel != null && node.SyntaxTree == _semanticModel.SyntaxTree
+        && _semanticModel.GetDeclaredSymbol(node, _cancellationToken) is INamedTypeSymbol type
+        && type.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree != node.SyntaxTree)
+        && !type.StaticConstructors.IsEmpty;
 
     private static HashSet<string> CollectExplicitMemberNames(SyntaxList<MemberDeclarationSyntax> members)
     {
@@ -4326,6 +4339,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private EventDefinitionNode ConvertEventDeclaration(EventDeclarationSyntax node)
     {
         _context.RecordFeatureUsage("event-definition");
+        if (node.ExplicitInterfaceSpecifier != null)
+            throw EscalateExpression(node, "explicit-interface", preserveMember: true);
         if (node.Modifiers.Any(SyntaxKind.StaticKeyword))
             throw EscalateExpression(node, "event-definition", preserveMember: true);
 
@@ -4368,6 +4383,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private PropertyNode ConvertProperty(PropertyDeclarationSyntax node)
     {
         RefuseIteratorAccessor(node);
+        // #1647: Calor has no explicit interface implementation; dropping the qualifier would
+        // turn the member into a public one (or collide with a same-named member).
+        if (node.ExplicitInterfaceSpecifier != null)
+            throw EscalateExpression(node, "explicit-interface", preserveMember: true);
         _context.RecordFeatureUsage("property");
 
         var name = node.Identifier.Text;
@@ -4482,6 +4501,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private IndexerNode ConvertIndexer(IndexerDeclarationSyntax node)
     {
         RefuseIteratorAccessor(node);
+        if (node.ExplicitInterfaceSpecifier != null)
+            throw EscalateExpression(node, "explicit-interface", preserveMember: true);
         _context.RecordFeatureUsage("indexer");
 
         var typeName = MapDeclarationType(node.Type);

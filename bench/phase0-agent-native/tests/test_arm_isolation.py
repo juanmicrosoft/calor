@@ -173,6 +173,30 @@ class PathScrubTests(unittest.TestCase):
             self.assertEqual(isolation.named_paths(
                 {"name": "Grep", "input": {"pattern": str(outside)}}, context), [])
 
+    def test_heuristic_outside_read_flag_mode_keeps_only_existing_reads_invalid(self):
+        probe = {"path": "/AGENTS.md", "failed": False, "exists": None}
+        absent = {"path": "/.calor", "failed": False, "exists": False}
+        denied = {"path": "/etc/shells", "failed": True, "exists": True}
+        real = {"path": "/Users/x/checkout/reference.cs", "failed": False, "exists": True}
+        verdict = isolation.outside_verdict
+        self.assertEqual(verdict([probe, absent, denied], "invalidate"), {"invalid": True, "flagged": []})
+        self.assertEqual(verdict([probe, absent, denied], "flag"), {"invalid": False, "flagged": [probe]})
+        self.assertEqual(verdict([probe, real], "flag"), {"invalid": True, "flagged": []})
+        self.assertEqual(verdict([absent, denied], "invalidate"), {"invalid": False, "flagged": []})
+        # A bare temp root is flagged in flag mode; a path under it, or a denial, still invalidates.
+        tmp_root = {"path": "/private/tmp", "failed": False, "exists": True}
+        tmp_file = {"path": "/private/tmp/other-user/secret", "failed": False, "exists": True}
+        self.assertEqual(verdict([tmp_root, probe], "flag"), {"invalid": False, "flagged": [tmp_root, probe]})
+        self.assertTrue(verdict([tmp_root], "invalidate")["invalid"])
+        self.assertTrue(verdict([tmp_file], "flag")["invalid"])
+        self.assertTrue(verdict([tmp_root], "flag", [{"path": "/x"}])["invalid"])
+        # A recorded Seatbelt denial invalidates in flag mode whatever the heuristic says.
+        denial = [{"operation": "file-read-data", "path": "/private/etc/shells"}]
+        self.assertEqual(verdict([], "flag", denial), {"invalid": True, "reason": "sandbox-denial", "flagged": []})
+        self.assertEqual(verdict([probe], "flag", denial)["reason"], "sandbox-denial")
+        with self.assertRaises(ValueError):
+            verdict([], "ignore")
+
     def test_short_words_do_not_mangle_paths_and_missing_literals_are_marked(self):
         # Stage 1 c2 (#1770): heredoc words such as `n` and `c` were deleted
         # from every path, and a quoted sed script was read as a path.
@@ -426,6 +450,25 @@ class PathScrubTests(unittest.TestCase):
             self.assertFalse((root / "output").exists())
 
 
+class ObserverShimTests(unittest.TestCase):
+    def test_agent_side_shims_cannot_switch_off_observation(self):
+        # The agent controls its own environment: CALOR_P0_SHIM_OFF=1 must not let a
+        # build bypass the observer. With no observer listening the call fails closed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-tool"
+            real.write_text("#!/bin/sh\necho \"real $*\"\nexit 0\n")
+            real.chmod(0o755)
+            isolation.write_shim(root / "shim", real, "unused.dll", 1)
+            isolation.write_tool_shim(root / "tools", "cargo", real, {"build": ["build"]}, 1)
+            for shim in (root / "shim" / "dotnet", root / "tools" / "cargo"):
+                with self.subTest(shim=shim.name):
+                    run = subprocess.run([str(shim), "build"], capture_output=True, text=True,
+                                         env=dict(os.environ, CALOR_P0_SHIM_OFF="1"))
+                    self.assertEqual(run.returncode, 125, run.stdout + run.stderr)
+                    self.assertIn("benchmark observation failed", run.stderr)
+
+
 class SdkSelectionTests(unittest.TestCase):
     def test_unsandboxed_runtime_paths_do_not_scan_the_python_prefix(self):
         # A system Python's prefix is /usr, and this scan ran ahead of the SDK
@@ -525,6 +568,84 @@ class CanaryTests(unittest.TestCase):
                 isolation.canary(out, hidden, product)
             self.assertIn(f"sandbox SDK {actual_sdk} does not match the admitted SDK 0.0.000", str(refused.exception))
             self.assertIn("TMPDIR", str(refused.exception))
+
+    def test_heredoc_canary_requires_nonempty_source_write(self):
+        with tempfile.TemporaryDirectory(prefix="p0-canary-heredoc-") as tmp:
+            root = Path(tmp).resolve()
+            ws, product, out = root / "workspace", root / "product", root / "output"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            (product / "Sdk").mkdir(parents=True)
+            out.mkdir()
+            (ws / "spec.md").write_text("ordinary synthetic task")
+            (product / "Sdk/Sdk.targets").write_text("<Project />")
+            env = isolation.clean_environment(ws, ws / ".shim")
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            isolation.prepare(ws, out, product, [root / "checkout"])
+            checks = isolation.canary(out, {}, product)["checks"]
+            heredoc = [x for x in checks if x["name"].startswith("heredoc-")]
+            self.assertIn("heredoc-zsh", [x["name"] for x in heredoc])
+            self.assertTrue(all(x["ok"] and x["bytes"] == len(isolation.HEREDOC_TEXT) for x in heredoc), heredoc)
+            self.assertFalse((Path(env["TMPDIR"]) / "heredoc-canary").exists())
+            # Without the fix zsh's /tmp/zsh here-document file is denied and the target is empty.
+            del env["TMPPREFIX"]
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            with self.assertRaisesRegex(ValueError, "canary failed"):
+                isolation.canary(out, {}, product)
+            record = json.loads((out / "isolation-canary.json").read_text())
+            zsh = next(x for x in record["checks"] if x["name"] == "heredoc-zsh")
+            self.assertEqual((zsh["ok"], zsh["bytes"]), (False, 0))
+
+    def test_client_startup_system_files_are_readable_and_other_etc_files_are_not(self):
+        with tempfile.TemporaryDirectory(prefix="p0-canary-etc-") as tmp:
+            root = Path(tmp).resolve()
+            ws, product, out = root / "workspace", root / "product", root / "output"
+            (ws / "src").mkdir(parents=True)
+            (ws / ".shim").mkdir()
+            (product / "Sdk").mkdir(parents=True)
+            out.mkdir()
+            env = isolation.clean_environment(ws, ws / ".shim")
+            (out / "agent-environment.json").write_text(json.dumps(env))
+            isolation.prepare(ws, out, product, [root / "checkout"])
+
+            def read(path):
+                return subprocess.run([*isolation.sandbox_command(out), "/bin/cat", path],
+                                      capture_output=True, cwd=ws).returncode
+
+            self.assertEqual(read("/private/etc/auto_master"), 0)
+            self.assertEqual(read("/etc/auto_master"), 0)
+            self.assertNotEqual(read("/private/etc/shells"), 0)
+            # #1811: bash/git startup reads. Exactly these paths; their siblings stay denied.
+            self.assertEqual(read("/Library/Preferences/Logging/com.apple.diagnosticd.filter.plist"), 0)
+            self.assertEqual(subprocess.run([*isolation.sandbox_command(out), "/bin/ls",
+                                             "/private/var/db/timezone/zoneinfo"],
+                                            capture_output=True, cwd=ws).returncode, 0)
+            self.assertNotEqual(read("/Library/Preferences/com.apple.ARDAgent.plist"), 0)
+            self.assertNotEqual(subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "/private/var/db/CoreDuet"],
+                                               capture_output=True, cwd=ws).returncode, 0)
+            self.assertIn('(allow file-read* (literal "/dev/dtracehelper"))', (out / "sandbox.sb").read_text())
+            def ls(path):
+                return subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "-l", path],
+                                      capture_output=True, cwd=ws).returncode
+            self.assertEqual(ls("/private/var/select/sh"), 0)
+            self.assertNotEqual(ls("/private/var/select/developer_dir"), 0)
+            self.assertEqual(ls("/dev/tty"), 0)
+            self.assertNotEqual(ls("/dev/disk0"), 0)
+            # #1831: /tmp is not admitted. Another run's files there, a listing of it, and a
+            # sibling workspace beside this run's own stay denied, so a heuristic "/tmp"
+            # attempt with no recorded denial cannot hide a read of another run.
+            other = Path(tempfile.mkdtemp(prefix="p0-other-run-", dir="/private/tmp"))
+            self.addCleanup(shutil.rmtree, other, True)
+            (other / "reference.cs").write_text("secret")
+            sibling = root / "sibling-run"
+            sibling.mkdir()
+            (sibling / "reference.cs").write_text("secret")
+            self.assertNotEqual(read(str(other / "reference.cs")), 0)
+            self.assertNotEqual(ls("/private/tmp"), 0)
+            self.assertNotEqual(read(str(sibling / "reference.cs")), 0)
+            self.assertNotEqual(read("/tmp/" + other.name + "/reference.cs"), 0)
+            self.assertNotIn("file-write", "\n".join(l for l in (out / "sandbox.sb").read_text().splitlines()
+                                                    if "dtracehelper" in l or "timezone" in l or "diagnosticd" in l))
 
     def test_name_resolution_requires_root_link_metadata(self):
         with tempfile.TemporaryDirectory(prefix="p0-canary-dns-") as tmp:

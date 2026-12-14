@@ -26,9 +26,37 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
     private IReadOnlyDictionary<string, CrossModuleFunctionTarget>? _crossModuleFunctions;
     private bool _crossModuleFunctionsBuilt;
     private readonly Dictionary<ModuleNode, (Binder Binder, DiagnosticBag Diagnostics)> _declarationBinders = [];
+    // #1511: the source files that declare a part of each partial class, before merging,
+    // and every preserved C# payload, which may declare a part the AST cannot show.
+    private readonly Dictionary<string, HashSet<string>> _partialDeclarers = new(StringComparer.Ordinal);
+    private readonly List<(string File, string Code)> _interopPayloads = [];
 
     internal string Fingerprint { get; }
     internal bool HasTypes => _types.Count != 0;
+
+    // Per companion: whether its current projection and previous output are provable
+    // containers, and the names they declare. A function of the companion alone, so it
+    // is collected once per build instead of once per file checked against it (#1836:
+    // the per-file collection parsed every companion again, quadratic in project size).
+    private readonly Dictionary<(string Path, ContractMode Mode, bool Shared), (bool Ok, HashSet<string> Names)>
+        _companionNames = [];
+    private IReadOnlyDictionary<string, string>? _companionNamesOutputs;
+
+    /// <summary>
+    /// Directory of the cross-build projection cache (#1836), or null for none. Set by the
+    /// warm-build surfaces (CLI cache, MSBuild task) before the first compile.
+    /// </summary>
+    internal string? ProjectionCacheDirectory { get; set; }
+
+    /// <summary>Projections served from <see cref="ProjectionCacheDirectory"/> (tests).</summary>
+    internal int ProjectionCacheHits => _projectionCacheHits;
+    private int _projectionCacheHits;
+
+    /// <summary>Cache hits of the last projection set built on this thread (tests).</summary>
+    [ThreadStatic] internal static int LastProjectionCacheHits;
+
+    // Source path -> DeclarationSurfaceHash, for sources whose text was supplied (#1836).
+    private readonly Dictionary<string, string> _surfaces = new(BuildStateCache.GetPathComparer());
 
     private CrossModuleTypeRegistry(
         IReadOnlyList<ModuleNode> modules,
@@ -39,6 +67,9 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
         _sourcePaths = sourcePaths ?? new Dictionary<ModuleNode, string>();
         _globalUsings = modules.SelectMany(module => module.Usings)
             .Where(directive => directive.IsGlobal).ToList();
+        foreach (var module in modules)
+            CollectPartialDeclarers(module, module, _sourcePaths.TryGetValue(module, out var path)
+                ? path : $"<module {System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(module)}>");
         foreach (var module in new PartialClassMerger().Merge(modules))
             Collect(module, module);
 
@@ -84,9 +115,150 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
 
     internal static CrossModuleTypeRegistry Build(
         IReadOnlyList<(ModuleNode Module, string Path)> sources,
-        IReadOnlyDictionary<string, string> sourceHashes) => new(
+        IReadOnlyDictionary<string, string> sourceHashes,
+        IReadOnlyList<string>? texts = null)
+    {
+        var registry = new CrossModuleTypeRegistry(
             sources.Select(source => source.Module).ToArray(), sourceHashes,
             sources.ToDictionary(source => source.Module, source => Path.GetFullPath(source.Path)));
+        if (texts is not null)
+        {
+            // A function wrapper (`GlobalModule`, or `N.NModule`) that two modules emit
+            // into is one partial class: a private function in it is visible to both.
+            var wrappers = sources.Select(source => FunctionWrappers(source.Module)).ToArray();
+            for (var index = 0; index < sources.Count; index++)
+            {
+                var own = wrappers[index];
+                var shared = own is null || own.Count > 0 && wrappers.Where((_, other) => other != index)
+                    .Any(others => others is null || others.Overlaps(own));
+                registry._surfaces[Path.GetFullPath(sources[index].Path)] =
+                    DeclarationSurfaceHash(sources[index].Module, texts[index], shared);
+            }
+        }
+        return registry;
+    }
+
+    /// <summary>The <see cref="DeclarationSurfaceHash"/> of a source, or null when not computed.</summary>
+    internal string? DeclarationSurface(string path) =>
+        _surfaces.GetValueOrDefault(Path.GetFullPath(path));
+
+    /// <summary>
+    /// Every source parsed, every module native: the precondition shared by both reuse proofs.
+    /// </summary>
+    internal bool AllSourcesNative => _sourceHashes is not null
+        && _sourceHashes.Count == _sourcePaths.Count
+        && _sourcePaths.Keys.All(HasOnlyNativeNodes);
+
+    // The emitted classes a module's top-level functions land in; null when one cannot be named.
+    private static HashSet<string>? FunctionWrappers(ModuleNode module)
+    {
+        var wrappers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var function in module.Functions)
+        {
+            if (CrossModuleFunctionTarget.Create(module, function) is not { } target)
+                return null;
+            wrappers.Add(target.QualifiedClassName);
+        }
+        return wrappers;
+    }
+
+    /// <summary>
+    /// The declaration-surface tier (#1836, step 2). Hash of the source text with the
+    /// statement bodies of some callables cut out. Everything else stays in: module and
+    /// namespace headers, usings, type headers and base lists, attributes, signatures with
+    /// default values, parameter refinements, pre- and postconditions, declared effect
+    /// rows, fields, constants and initializers, and the bodies of every callable not
+    /// listed below. A body is cut only when no other file's compile can observe it:
+    /// <list type="bullet">
+    /// <item>The callable declares its own effect row. Callers in other files read that
+    /// row, never one inferred from the body.</item>
+    /// <item>It is private, so no other file can call it. A private body's inferred row
+    /// is read only by the same file, which is recompiled because it was edited.</item>
+    /// </list>
+    /// Nothing is cut from a partial class, or from top-level functions whose wrapper class
+    /// another module also emits into (<paramref name="sharesFunctionWrapper"/>): other files
+    /// declare members of the same type, and per-type analyses (field initialization, private
+    /// access) may read every part.
+    /// A body holding preserved C# or a preprocessor node is never cut, so a change of
+    /// provenance in either direction changes the surface.
+    /// Internal or other callables without a declared row keep their bodies: their row is
+    /// inferred from the body and is visible to other files. Static constructors keep
+    /// theirs: reading a static member from another file runs them. Contract headers
+    /// precede the first body statement, so a cut never removes one; a cut is the range
+    /// from the first body statement to the end of the last, so a body that gains or loses
+    /// statements or swallows a following declaration changes the remaining text.
+    /// </summary>
+    internal static string DeclarationSurfaceHash(ModuleNode module, string text, bool sharesFunctionWrapper)
+    {
+        var cuts = new List<(int Start, int End)>();
+        foreach (var function in module.Functions)
+            Cut(function.Body, !sharesFunctionWrapper
+                && (function.Effects != null || function.Visibility == Visibility.Private));
+        foreach (var child in RecursiveAstWalker.GetAllChildren(module))
+            if (child is not FunctionNode)
+                Walk(child, ownerPartial: false);
+        cuts.Sort((left, right) => left.Start.CompareTo(right.Start));
+        var surface = new StringBuilder(text.Length);
+        var position = 0;
+        foreach (var (start, end) in cuts)
+        {
+            if (start < position)
+                continue;
+            surface.Append(text, position, start - position).Append('\u0001');
+            position = end;
+        }
+        surface.Append(text, position, text.Length - position);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(surface.ToString())));
+
+        void Walk(AstNode node, bool ownerPartial)
+        {
+            switch (node)
+            {
+                case ClassDefinitionNode cls:
+                    ownerPartial = cls.IsPartial;
+                    break;
+                case FunctionNode function:
+                    Cut(function.Body, !ownerPartial
+                        && (function.Effects != null || function.Visibility == Visibility.Private));
+                    return;
+                case MethodNode method:
+                    Cut(method.Body, !ownerPartial
+                        && (method.Effects != null || method.Visibility == Visibility.Private));
+                    return;
+                case ConstructorNode constructor:
+                    Cut(constructor.Body, !ownerPartial && !constructor.IsStatic
+                        && (constructor.Effects != null || constructor.Visibility == Visibility.Private));
+                    return;
+                case OperatorOverloadNode op:
+                    Cut(op.Body, !ownerPartial && op.Effects != null);
+                    return;
+                case PropertyNode property:
+                    foreach (var accessor in new[] { property.Getter, property.Setter, property.Initer })
+                        if (accessor is not null)
+                            Cut(accessor.Body, !ownerPartial && (accessor.Effects != null || property.Row != null
+                                || property.Visibility == Visibility.Private
+                                    && accessor.Visibility is null or Visibility.Private));
+                    return;
+                case StatementNode:
+                    return;
+            }
+            foreach (var child in RecursiveAstWalker.GetAllChildren(node))
+                Walk(child, ownerPartial);
+        }
+
+        void Cut(IReadOnlyList<StatementNode> body, bool unobservable)
+        {
+            // Preserved C# and preprocessor branches stay in the surface: the tier needs
+            // every module native in the prior snapshot too, and the surface is the
+            // only record of that snapshot.
+            if (!unobservable || body.Count == 0 || !body.All(HasOnlyNativeNodes))
+                return;
+            int start = body[0].Span.Start, end = body[^1].Span.End;
+            if (start <= 0 || end > text.Length || end <= start)
+                return;
+            cuts.Add((start, end));
+        }
+    }
 
     public IReadOnlyList<SourceProjection> CompanionSources(string? sourcePath, ContractMode mode)
     {
@@ -146,9 +318,18 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
             // kept in registry order. The first module in that order that fails fails
             // the whole set, with the error it raised, as the sequential loop did.
             var sources = _sourcePaths.ToArray();
+            var mapHash = crossModuleFunctions is null ? "none"
+                : CompilationDriver.ComputeCrossModuleMapHash(crossModuleFunctions);
+            var keys = sources.ToDictionary(source => source.Value,
+                source => ProjectionKey(source.Value, mode, mapHash), BuildStateCache.GetPathComparer());
             var results = CallGraphAnalysis.ForEachModule(sources, source =>
             {
                 var (module, path) = source;
+                if (keys[path] is { } cacheKey && LoadProjection(cacheKey, module, path) is { } cached)
+                {
+                    Interlocked.Increment(ref _projectionCacheHits);
+                    return cached;
+                }
                 var callables = new List<AstNode>();
                 var marker = "calor-source-callable-" + Guid.NewGuid().ToString("N") + ":";
                 var diagnostics = new DiagnosticBag();
@@ -168,13 +349,131 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
                     throw new InvalidOperationException(
                         $"Cannot project source '{path}': "
                         + string.Join("; ", diagnostics.Errors.Select(error => error.Message)));
-                return new SourceProjection(module, path, text, marker, callables);
+                var projection = new SourceProjection(module, path, text, marker, callables);
+                if (keys[path] is { } key)
+                    StoreProjection(key, projection);
+                return projection;
             });
             var emitted = new List<SourceProjection>(results.Length);
             foreach (var result in results)
                 emitted.Add(result.Value);
             _projections[mode] = projections = emitted;
+            PruneProjectionCache(mode, keys.Values);
+            LastProjectionCacheHits = _projectionCacheHits;
             return projections;
+        }
+    }
+
+    // Cross-build projection cache (#1836). A module's projection is a pure function of
+    // the module's parsed AST, the cross-module function map and the contract mode (the
+    // emitter is CSharpEmitter with no external context; the only fields mutated after
+    // parsing are effect rows and tooling IDs, which the emitter never reads). The parsed
+    // AST is a function of the source bytes and the compiler, so the key is (compiler
+    // build, mode, path, source content hash, map hash). The callables are stored as
+    // indexes into the module's declaration order (DeclarationOrder), which is a function
+    // of the same AST; a projection whose callables are not all in that order (a local
+    // function, for example) is not cached. The marker is kept with its text.
+    private const string ProjectionCacheVersion = "projection-cache/1";
+    private static readonly string CompilerBuild =
+        typeof(CrossModuleTypeRegistry).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+
+    private sealed record CachedProjection(string Marker, string Source, int[] Callables, string[] Kinds);
+
+    private string? ProjectionKey(string path, ContractMode mode, string mapHash) =>
+        ProjectionCacheDirectory is null || _sourceHashes is null
+            || !_sourceHashes.TryGetValue(path, out var hash)
+            ? null
+            : mode + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                string.Join("\n", ProjectionCacheVersion, CompilerBuild, mode, path, hash, mapHash))))[..40];
+
+    // Declarations in a fixed pre-order; statement and expression subtrees are not entered.
+    private static List<AstNode> DeclarationOrder(ModuleNode module)
+    {
+        var order = new List<AstNode>();
+        var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<AstNode>();
+        pending.Push(module);
+        while (pending.TryPop(out var node))
+        {
+            if (!seen.Add(node))
+                continue;
+            order.Add(node);
+            if (node is StatementNode or ExpressionNode)
+                continue;
+            var children = RecursiveAstWalker.GetAllChildren(node).ToList();
+            for (var index = children.Count - 1; index >= 0; index--)
+                pending.Push(children[index]);
+        }
+        return order;
+    }
+
+    private SourceProjection? LoadProjection(string key, ModuleNode module, string path)
+    {
+        try
+        {
+            var file = Path.Combine(ProjectionCacheDirectory!, key + ".json");
+            if (!File.Exists(file))
+                return null;
+            var cached = JsonSerializer.Deserialize<CachedProjection>(File.ReadAllText(file));
+            if (cached is null || cached.Callables.Length != cached.Kinds.Length)
+                return null;
+            var order = DeclarationOrder(module);
+            var callables = new List<AstNode>(cached.Callables.Length);
+            for (var index = 0; index < cached.Callables.Length; index++)
+            {
+                var position = cached.Callables[index];
+                if (position < 0 || position >= order.Count || order[position].GetType().Name != cached.Kinds[index])
+                    return null;
+                callables.Add(order[position]);
+            }
+            return new SourceProjection(module, path, cached.Source, cached.Marker, callables);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private void StoreProjection(string key, SourceProjection projection)
+    {
+        var order = DeclarationOrder(projection.Module);
+        var positions = new Dictionary<AstNode, int>(ReferenceEqualityComparer.Instance);
+        for (var index = 0; index < order.Count; index++)
+            positions[order[index]] = index;
+        var indexes = new int[projection.Callables.Count];
+        for (var index = 0; index < indexes.Length; index++)
+        {
+            if (!positions.TryGetValue(projection.Callables[index], out indexes[index]))
+                return;
+        }
+        try
+        {
+            Directory.CreateDirectory(ProjectionCacheDirectory!);
+            var file = Path.Combine(ProjectionCacheDirectory!, key + ".json");
+            var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(new CachedProjection(projection.Marker, projection.Source,
+                indexes, projection.Callables.Select(callable => callable.GetType().Name).ToArray())));
+            File.Move(temp, file, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // Keeps only this build's entries for the mode, so the cache holds one entry per source.
+    private void PruneProjectionCache(ContractMode mode, IEnumerable<string?> used)
+    {
+        if (ProjectionCacheDirectory is null || !Directory.Exists(ProjectionCacheDirectory))
+            return;
+        var keep = used.OfType<string>().Select(key => key + ".json").ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(ProjectionCacheDirectory, mode + "-*.json"))
+                if (!keep.Contains(Path.GetFileName(file)))
+                    File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
@@ -219,9 +518,25 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
         {
             var shared = previousNativeGlobalModules?.Contains(source.Path) == true
                 && IsNativeGlobalModule(source.Module);
-            if (!CollectContainerNames(source.Source, names, shared)
-                || !CollectContainerNames(previousOutputs[source.Path], names, shared))
+            (bool Ok, HashSet<string> Names) companion;
+            lock (_companionNames)
+            {
+                if (!ReferenceEquals(_companionNamesOutputs, previousOutputs))
+                {
+                    _companionNames.Clear();
+                    _companionNamesOutputs = previousOutputs;
+                }
+                if (!_companionNames.TryGetValue((source.Path, mode, shared), out companion))
+                {
+                    var collected = new HashSet<string>(StringComparer.Ordinal);
+                    companion = (CollectContainerNames(source.Source, collected, shared)
+                        && CollectContainerNames(previousOutputs[source.Path], collected, shared), collected);
+                    _companionNames[(source.Path, mode, shared)] = companion;
+                }
+            }
+            if (!companion.Ok)
                 return false;
+            names.UnionWith(companion.Names);
         }
         var ownSharedModule = previousNativeGlobalModules?.Contains(sourcePath) == true
             && IsNativeGlobalModule(_sourcePaths.Single(source =>
@@ -402,6 +717,46 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
                 or TypePreprocessorBlockNode or MemberPreprocessorBlockNode)
                 Collect(child, module);
         }
+    }
+
+    private void CollectPartialDeclarers(AstNode node, ModuleNode module, string file)
+    {
+        if (node is ClassDefinitionNode { IsPartial: true } part)
+        {
+            var identity = Identity(part, module);
+            if (!_partialDeclarers.TryGetValue(identity, out var files))
+                _partialDeclarers[identity] = files = new HashSet<string>(BuildStateCache.GetPathComparer());
+            files.Add(file);
+        }
+        if (node is CSharpInteropBlockNode interop)
+            _interopPayloads.Add((file, interop.CSharpCode));
+        foreach (var child in RecursiveAstWalker.GetAllChildren(node))
+        {
+            if (child is ModuleNode or ClassDefinitionNode or InterfaceDefinitionNode
+                or TypePreprocessorBlockNode or MemberPreprocessorBlockNode or CSharpInteropBlockNode)
+                CollectPartialDeclarers(child, module, file);
+        }
+    }
+
+    /// <summary>
+    /// #1511: a partial class is closed when its only declaring file in this pass is
+    /// <paramref name="sourcePath"/> and no other file's preserved C# may declare a part of
+    /// it. A part in hand-written C# outside the pass is not visible here, which matches
+    /// what a single-module compile already assumes.
+    /// </summary>
+    public bool PartialTypeIsClosed(ClassDefinitionNode type, ModuleNode module, string? sourcePath)
+    {
+        if (!Contains(sourcePath)
+            || !_partialDeclarers.TryGetValue(Identity(type, module), out var files)
+            || !files.SetEquals([Path.GetFullPath(sourcePath!)]))
+            return false;
+        var comparer = BuildStateCache.GetPathComparer();
+        var file = Path.GetFullPath(sourcePath!);
+        var declaresPart = new System.Text.RegularExpressions.Regex(
+            @"\bpartial\b[^;{}]*\b(class|struct|record|interface)\s+@?"
+            + System.Text.RegularExpressions.Regex.Escape(type.Name) + @"\b");
+        return !_interopPayloads.Any(payload =>
+            !comparer.Equals(payload.File, file) && declaresPart.IsMatch(payload.Code));
     }
 
     internal static IReadOnlyList<TypeParameterNode> Parameters(TypeDefinitionNode type) => type switch

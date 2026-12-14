@@ -1,0 +1,10 @@
+slot,pair,arm,run,voided,invalid,invalidReason,defectClass,caught,smokeTampered,taskSuccess,censored,iterations,iterationsToGreen,costUsd,models,inputTokens,cacheCreationInputTokens,cacheReadInputTokens,outputTokens,turns,sandboxDenials
+W5A-001-report-audit/calor/run-1,W5A-001-report-audit,calor,1,0,0,,W5-A,1,0,1,0,1,1,0.1191866,claude-opus-5-5,8,9981,67233,1293,4,0
+W5A-001-report-audit/csharp/run-1,W5A-001-report-audit,csharp,1,0,0,,W5-A,1,0,1,0,1,1,0.11719560000000001,claude-opus-5-5,8,9736,66878,1295,4,0
+W5A-001-report-audit/csharp-equipped/run-1,W5A-001-report-audit,csharp-equipped,1,0,0,,W5-A,1,0,1,0,1,1,0.1225946,claude-opus-5-5,8,9979,66953,1467,4,0
+W5B-001-shipping-quote/calor/run-1,W5B-001-shipping-quote,calor,1,0,0,,W5-B,1,0,1,0,2,2,0.17384659999999996,claude-opus-5-5,16,12811,151173,2053,7,0
+W5B-001-shipping-quote/csharp/run-1,W5B-001-shipping-quote,csharp,1,0,0,,W5-B,1,0,1,0,2,1,0.13301919999999998,claude-opus-5-5,10,9774,87536,1864,5,0
+W5B-001-shipping-quote/csharp-equipped/run-1,W5B-001-shipping-quote,csharp-equipped,1,0,0,,W5-B,1,0,1,0,1,1,0.13001639999999998,claude-opus-5-5,10,9845,88682,1674,5,0
+W5C-001-catalog-cache/calor/run-1,W5C-001-catalog-cache,calor,1,0,0,,W5-C,1,0,1,0,1,1,0.1236486,claude-opus-5-5,8,10452,67703,1323,4,0
+W5C-001-catalog-cache/csharp/run-1,W5C-001-catalog-cache,csharp,1,0,0,,W5-C,1,0,1,0,1,1,0.1230938,claude-opus-5-5,8,10068,67589,1450,4,0
+W5C-001-catalog-cache/csharp-equipped/run-1,W5C-001-catalog-cache,csharp-equipped,1,0,0,,W5-C,1,0,1,0,1,1,0.11999739999999998,claude-opus-5-5,8,9909,67667,1358,4,0

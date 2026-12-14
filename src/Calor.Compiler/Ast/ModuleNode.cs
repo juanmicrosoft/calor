@@ -83,6 +83,10 @@ public sealed class ModuleNode : AstNode
     // Compatibility is checked at parse time (Calor0700/0701/0702); the value
     // is kept on the node so Calor→Calor emission round-trips it.
     public string? DeclaredSemanticsVersion { get; }
+    // The module's `edition <year> [opt-in ...]` marker, or null when the module
+    // declares none (and is therefore read as the first edition). Validated at
+    // parse time (Calor0706-0709); kept so Calor→Calor emission round-trips it.
+    public ModuleEditionDeclaration? DeclaredEdition { get; }
 
     public ModuleNode(
         TextSpan span,
@@ -224,10 +228,12 @@ public sealed class ModuleNode : AstNode
         TextSpan? identifierSpan = null,
         IReadOnlyList<AstNode>? items = null,
         IReadOnlyList<NamespaceScopeInfo>? namespaceScopes = null,
-        string? declaredSemanticsVersion = null)
+        string? declaredSemanticsVersion = null,
+        ModuleEditionDeclaration? declaredEdition = null)
         : base(span)
     {
         DeclaredSemanticsVersion = declaredSemanticsVersion;
+        DeclaredEdition = declaredEdition;
         LocalId = id ?? throw new ArgumentNullException(nameof(id));
         Name = name ?? throw new ArgumentNullException(nameof(name));
         IdentifierSpan = identifierSpan ?? span;
@@ -293,6 +299,7 @@ public sealed class ModuleNode : AstNode
             IndexedTypes = source.IndexedTypes;
             NamespaceScopes = source.NamespaceScopes;
             DeclaredSemanticsVersion = source.DeclaredSemanticsVersion;
+            DeclaredEdition = source.DeclaredEdition;
         }
 
         public TextSpan Span { get; set; }
@@ -320,6 +327,7 @@ public sealed class ModuleNode : AstNode
         public IReadOnlyList<IndexedTypeNode> IndexedTypes { get; set; }
         public IReadOnlyList<NamespaceScopeInfo> NamespaceScopes { get; set; }
         public string? DeclaredSemanticsVersion { get; set; }
+        public ModuleEditionDeclaration? DeclaredEdition { get; set; }
 
         internal ModuleNode Build() =>
             new(
@@ -346,7 +354,8 @@ public sealed class ModuleNode : AstNode
                 IdentifierSpan,
                 Items,
                 NamespaceScopes,
-                DeclaredSemanticsVersion);
+                DeclaredSemanticsVersion,
+                DeclaredEdition);
     }
 
     /// <summary>
@@ -356,4 +365,23 @@ public sealed class ModuleNode : AstNode
         Invariants.Count > 0 || Decisions.Count > 0 || Context != null;
 
 
+}
+
+/// <summary>
+/// A module's edition marker as written: <c>edition &lt;year&gt; [opt-in ...]</c>.
+/// </summary>
+/// <param name="Edition">The edition name, a year.</param>
+/// <param name="OptIns">Opt-in names in source order.</param>
+/// <param name="PrecedesSemanticsVersion">True when the marker was written before
+/// the module's <c>semver</c> line, so emission keeps the order it was read in.</param>
+public sealed record ModuleEditionDeclaration(
+    int Edition,
+    IReadOnlyList<string> OptIns,
+    bool PrecedesSemanticsVersion = false)
+{
+    /// <summary>The marker line as Calor source, without indentation.</summary>
+    public string ToSource() =>
+        OptIns.Count == 0
+            ? $"{Editions.MarkerWord} {Edition}"
+            : $"{Editions.MarkerWord} {Edition} {string.Join(' ', OptIns)}";
 }

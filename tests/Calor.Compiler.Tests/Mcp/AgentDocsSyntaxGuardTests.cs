@@ -295,6 +295,8 @@ public class AgentDocsSyntaxGuardTests
             EnforceEffects = false,
             StrictEffects = false,
             VerifyContracts = false,
+            // A test module (using Xunit) compiles against the shipped test framework.
+            ReferencedAssemblyPaths = Calor.Compiler.Commands.TestCommand.ShippedTestFrameworkFor(source),
         };
 
         var result = Program.Compile(source, "agent-doc-example.calr", options);

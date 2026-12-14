@@ -316,6 +316,10 @@ public class EffectResolverTests
     [InlineData("\"abc\".IndexOf('b')", "int", 1)]
     [InlineData("\"\".IndexOf('b')", "int", -1)]
     [InlineData("\"abc\".Length", "int", 3)]
+    [InlineData("string.IsNullOrWhiteSpace(\" \\t\")", "bool", true)]
+    [InlineData("\" a \".Trim()", "string", "a")]
+    [InlineData("\"abc\".StartsWith('a')", "bool", true)]
+    [InlineData("\"abc\".EndsWith('b')", "bool", false)]
     public void StringContracts_SafeSelectedMembersHaveExactAuthorityAndExecute(
         string expression, string returnType, object expected)
     {
@@ -1020,6 +1024,38 @@ public class EffectResolverTests
         Assert.Contains("bcl-system", resolution.Source);
     }
 
+    // #1736: File.ReadAllText(path, Encoding.UTF8) and its siblings need the encoding singletons.
+    [Theory]
+    [InlineData("UTF8")]
+    [InlineData("ASCII")]
+    [InlineData("Unicode")]
+    [InlineData("BigEndianUnicode")]
+    [InlineData("UTF32")]
+    [InlineData("Latin1")]
+    [InlineData("Default")]
+    public void EncodingSingletonGetters_ArePure(string getter)
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(
+            "System.Text.Encoding", getter, kind: EffectMemberKind.Getter));
+
+        Assert.Equal(EffectResolutionStatus.PureExplicit, resolution.Status);
+        Assert.True(resolution.Effects.IsEmpty);
+        Assert.Contains("bcl-system", resolution.Source);
+    }
+
+    [Fact]
+    public void EncodingGetters_DoNotAuthorizeEncodingMethods()
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(
+            "System.Text.Encoding", "GetEncoding", kind: EffectMemberKind.Method));
+
+        Assert.Equal(EffectResolutionStatus.Unknown, resolution.Status);
+    }
+
     [Theory]
     [InlineData("System.Globalization.CultureInfo", "CurrentCulture", EffectMemberKind.Getter)]
     [InlineData("System.Globalization.CultureInfo", "CurrentUICulture", EffectMemberKind.Getter)]
@@ -1475,6 +1511,58 @@ public class EffectResolverTests
 
         Assert.Contains(resolution.Effects.Effects, e => e.Value == "heap_write");
         Assert.Contains(resolution.Effects.Effects, e => e.Value == "database_readwrite");
+    }
+
+    // #1841, System family: members the corpus reaches whose bodies run no user code.
+    // TimeoutException(string) and Attribute() store fields; TimeProvider.System returns a
+    // singleton; Index's implicit conversion and ReadOnlySpan's indexer throw on a bad value.
+    [Theory]
+    [InlineData("System.TimeoutException", ".ctor", EffectMemberKind.Constructor, new[] { "String" }, null)]
+    [InlineData("System.Attribute", ".ctor", EffectMemberKind.Constructor, new string[0], null)]
+    [InlineData("System.TimeProvider", "System", EffectMemberKind.Getter, null, null)]
+    [InlineData("System.Index", "op_Implicit", EffectMemberKind.Method, null, "throw")]
+    [InlineData("System.ReadOnlySpan`1", "Item", EffectMemberKind.Getter, null, "throw")]
+    public void System_CorpusMembers_HaveExactRows(string type, string member, EffectMemberKind kind,
+        string[]? parameters, string? effect)
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(type, member, parameters, kind));
+
+        Assert.NotEqual(EffectResolutionStatus.Unknown, resolution.Status);
+        Assert.False(resolution.Effects.IsUnknown);
+        if (effect is null)
+            Assert.True(resolution.Effects.IsEmpty, resolution.Effects.ToString());
+        else
+            Assert.Equal(effect, Assert.Single(resolution.Effects.ToDisplayString().Split(", ")));
+    }
+
+    // #1841: ServiceDescriptor only validates its arguments (ArgumentNullException) and stores
+    // them; a factory is stored, not invoked. ImplementationType throws on a keyed descriptor.
+    [Theory]
+    [InlineData(EffectMemberKind.Constructor, ".ctor", new[] { "Type", "Type", "ServiceLifetime" }, "throw")]
+    [InlineData(EffectMemberKind.Constructor, ".ctor", new[] { "Type", "object" }, "throw")]
+    [InlineData(EffectMemberKind.Constructor, ".ctor", new[] { "Type", "Func", "ServiceLifetime" }, "throw")]
+    [InlineData(EffectMemberKind.Getter, "ImplementationType", null, "throw")]
+    [InlineData(EffectMemberKind.Getter, "IsKeyedService", null, null)]
+    [InlineData(EffectMemberKind.Getter, "ServiceType", null, null)]
+    [InlineData(EffectMemberKind.Getter, "Lifetime", null, null)]
+    [InlineData(EffectMemberKind.Getter, "ServiceKey", null, null)]
+    public void TierB_ServiceDescriptor_HasExactRows(EffectMemberKind kind, string member, string[]? parameters, string? effect)
+    {
+        var resolver = new EffectResolver();
+        resolver.Initialize();
+
+        var resolution = resolver.Resolve(EffectResolverKey.FromStrings(
+            "Microsoft.Extensions.DependencyInjection.ServiceDescriptor", member, parameters, kind));
+
+        Assert.NotEqual(EffectResolutionStatus.Unknown, resolution.Status);
+        Assert.False(resolution.Effects.IsUnknown);
+        if (effect is null)
+            Assert.True(resolution.Effects.IsEmpty, resolution.Effects.ToString());
+        else
+            Assert.Equal(effect, Assert.Single(resolution.Effects.ToDisplayString().Split(", ")));
     }
 
     [Theory]

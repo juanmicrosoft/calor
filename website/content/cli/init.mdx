@@ -53,6 +53,11 @@ calor init --project MyApp.csproj
 | `--primer` | | No | `pointer` links to the syntax primer (`calor://primer`). `inline` puts the primer text in each selected `--ai` instructions file. The default depends on the agent; see below. |
 | `--starter` | | No | Write `Branching.calr` beside the configured project. For a solution, use the first successfully configured or already configured project in solution order. An existing starter is kept unless `--force` is set. |
 
+The starter file is the example-bank program `primer_branching`, byte for byte.
+`calor_help` with `{"action":"example","name":"primer_branching"}` returns the same
+source, and `{"action":"example","list":true}` lists it as `starter` beside the
+other bank programs. See [Example Bank](/docs/cli/mcp/#example-bank).
+
 `--project` and `--solution` are mutually exclusive. Multiple detected solutions
 require an explicit selection. Review the actual created/updated-file report;
 initialization is not an atomic transaction across all files.
@@ -64,17 +69,32 @@ decision is `docs/plans/0.32-delivery-and-budget-record.md` (#1823).
 
 | Agent | Default `--primer` | Starter file by default |
 |:------|:-------------------|:------------------------|
-| `claude` | `inline` | No |
-| `codex` | `inline` | No |
+| `claude` | `pointer` | No |
+| `codex` | `pointer` | No |
 | `gemini` | `inline` | No |
 | `github` | `inline` | No |
 
-No client is yet recorded as reading `calor://primer` through the MCP server
-(see "Resource reads by client" in the `calor mcp` documentation), so each gets the
-primer text in its agent file. That adds about 1,590 tokens to every session.
-Pass `--primer pointer` for the shorter file. The rules are in the agent file in
+Since 0.33, Claude Code and Codex CLI are recorded as reading `calor://primer`
+through the MCP server (see "Resource reads by client" in the `calor mcp`
+documentation), so their agent files point to the primer. Gemini CLI and GitHub
+Copilot are not checked, so they get the primer text in the agent file, which adds
+about 1,590 tokens to every session. `--primer inline` or `--primer pointer`
+selects either form for any agent. The rules are in the agent file in
 both forms; the MCP server's own instructions only point to the primer and the agent
 file. An existing project changes only when you run `calor init` again.
+
+Tokens loaded on every turn: the agent file at its default form plus the MCP
+server instructions, counted on 2026-12-14. CI holds each agent to its budget
+with the offline `o200k_base` tokenizer. Claude was also counted once with
+Anthropic's `count_tokens` (Claude Opus 5.5). Gemini and Copilot tokenizers are
+not measurable in the project's tokenizer set.
+
+| Agent | Default form | `o200k_base` (budget) | Anthropic `count_tokens` |
+|:------|:-------------|:----------------------|:-------------------------|
+| `claude` | pointer | 395 (420) | 611 |
+| `codex` | pointer | 395 (420) | — |
+| `gemini` | inline | 1,990 (2,010) | — |
+| `github` | inline | 1,991 (2,010) | — |
 
 ---
 

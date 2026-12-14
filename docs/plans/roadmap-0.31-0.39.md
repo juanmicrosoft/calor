@@ -18,7 +18,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 2. Before adding or tightening a hard error, report the conversion scorecard's native file count, Calor:C# token density, and the number of files newly preserved whole as C#. Neither native count nor density may regress.
 3. Before adding a guarantee, measure the defect class in agent output. Specify the hold branch for a zero or unmeasurable base rate.
 4. Before a paid agent run, register one pinned model, a spend ceiling, abort triggers, a zero-cost `--null-agent` pass, and the reading for each possible outcome.
-5. No acceptance criterion assumes that models have learned Calor.
+5. No acceptance criterion assumes that models have learned Calor. Which Calor the project publishes, and why converted open-source code is not part of it, is in [Public Calor](../contributing/public-calor.md) (#1839).
 6. After the edition declaration (#1805), do not remove or reinterpret accepted syntax, change a compiling program's meaning, or add a default-on hard error. #1805 decides whether soundness corrections are exempt. Additive syntax is allowed. A later breaking edition ships a rewriter and migrates fixtures, pairs, and documentation in that change.
 7. Through 0.37 the gating comparators are conventional C# and equipped C# (executable specifications and analyzers). Rust may be reported; it does not decide a gate.
 8. File outreach, spend and edition choices as maintainer decisions, with their options written down.
@@ -43,6 +43,10 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 | #1734 | #1779 |
 | #1743 | Unclaimed |
 | #1735 | Unclaimed |
+
+| Moved out of 0.34 | Capacity claimed by |
+|---|---|
+| #1854 (to 0.35, 2026-12-13) | Stages 0 and 1 of the [optimization pilot](0.34-optimization-pilot-registration.md), a maintainer exception to the 0.38 hold. The hold itself is unchanged. #851 and #1859 depend on #1854 and wait for it. |
 
 ## 2. Milestone criteria and dependencies
 
@@ -397,13 +401,13 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | Whole bug classes rejected at build | Null at three boundaries (binding, return, argument), for `string` values by the diagnostics' own documentation (Calor0272–0274, `Diagnostics/Diagnostic.cs:367-411`); effects; refinements. `match` exhaustiveness is checked for `bool` and union types only (`Analysis/PatternChecker.cs:258-263`), and no 0.30 source form declares a union (`Migration/CalorEmitter.cs:2837-2839`). No disposal check (none among the six checkers in `Analysis/BugPatterns/Patterns/`). | #1800 (0.32), #1643 (0.34), epic #1872 (0.35) |
 | Diagnostics that carry a fix | 5 sites build a fix marked safe to apply (`Formatting/CalorFormatter.cs:441`, `:481`; `Parsing/Parser.cs:621`; `Parsing/Lexer.cs:398`, `:407`, the two lexer sites conditionally) against 248 diagnostic codes (`grep -c '= "Calor[0-9]' Diagnostics/Diagnostic.cs`) | #1645, #1790 (0.32) |
 | Tests written in the language | None. `calor test` and `calor check` run `tests/*.cs` xUnit files (`Commands/TestCommand.cs:19-21`), and the write hook that `calor init` installs blocks every `.cs` file except `*.g.cs` and files under `obj/` (`Commands/HookCommand.cs:283-312`) | #1809 (0.32), #1825 (0.33) |
-| One command that builds, tests and checks | `calor check` (`Commands/TestCommand.cs:65`) | #1818 (0.32) |
-| Fast warm feedback | Not measured on 0.30; the last latency record, `bench/phase0-agent-native/latency/ml1-003/`, predates it (`CHANGELOG.md:3787`). The index build is about 8–15x its 0.29 cost (`eng/performance-baselines.json`, `performance-suite-seconds.noisePolicy`) | #1738 (0.31), #1818 (0.32), #1836 (0.33) |
+| One command that builds, tests and checks | `calor check` (`Commands/TestCommand.cs:65`). Measured in `bench/phase0-agent-native/latency/ml1-004/`: on the 106-file fixture a run after a one-file edit takes 68.7 s, 65.0 s of it in-process compile and verification (budget 1 s, over) | #1818 (0.32), #1836 (0.33) |
+| Fast warm feedback | Measured on 0.30 syntax in `bench/phase0-agent-native/latency/ml1-004/` (#1818): MCP write P50 30 ms, P99 125 ms (within PP-L1); `dotnet build` task time after a one-file body edit 5.9–19.0 s (budget 1 s, over); `calor watch` not measurable (71 files per rebuild). Budgets in `eng/latency-budgets.json`. The index build is about 8–15x its 0.29 cost (`eng/performance-baselines.json`, `performance-suite-seconds.noisePolicy`) | #1738 (0.31), #1818 (0.32), #1836 (0.33) |
 | A run that fails unless contracts are proven | None. `calor verify` exits 0 on unknown, timeout and unsupported (`Commands/VerifyCommand.cs:150-154`); obligation verification has no CLI surface. | #1868 (0.35) |
 | A check that fails when a change alters what a function promises | None. `calor verify --weakening-check` compares two files, one top-level function per call, and returns 0 whatever it finds (`Commands/VerifyCommand.cs:725-1006`). The fix offered with an undeclared-effect error adds the effect to the row (`Effects/EffectEnforcementPass.cs:1068-1094`). No command compares two revisions. | #1702, pilot-independent half (0.34) |
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
-| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
-| Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |
+| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). 0.33: the example bank (#1835) serves 104 compiler-checked programs through `calor_help`, 16 of them whole-task programs; its effect on agents is not measured. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
+| Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Rust (#1831, 0.33): one cost-distance reading on two green-field tasks with one agent and one model. Rust against C# is mixed; Calor costs more than Rust on both tasks ([report](../../bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md)). It is not a benefit test. | #1605 (0.31), #1831 (0.33) |
 
 ## 4. Adopter fallback
 
@@ -441,6 +445,8 @@ The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, a
 
 <!-- #1833 appends dated entries here without editing the table. -->
 
+- Checkpoint 2026-12-14: not decided, treated as the fallback outcome until changed.
+
 ## 5. Milestone close-out
 
 After publication and before closing the tracker milestone, follow the [seven-step checklist in the release policy](../release-policy.md#milestone-close-out) and post the completed record on the release PR. The first milestone-specific release value is the #1843 proof-yield **after** table at the release commit for its milestone.
@@ -452,4 +458,4 @@ After publication and before closing the tracker milestone, follow the [seven-st
 - **Migration density.** [The hand measurement in #1746](https://github.com/juanmicrosoft/calor/issues/1746), 2026-11-20 at `606dae6f2`, used the o200k proxy tokenizer and default project-mode conversion. On 0.30 syntax it found 1.016 times C# tokens overall and 0.859 on the native subset. MediatR and Serilog were entirely preserved because of CS8669; the subset is not the overall result.
 - **Retired syntax.** At the filed baseline `bc80daeb`, `git ls-tree -r --name-only bc80daeb` lists 1,823 `.calr` files and `git grep -l -I '§' bc80daeb -- '*.calr'` finds 853. This counts tracked text including historical fixtures, not runnable active-syntax programs.
 - **Decisive comparison.** The [0.37 comparison](roadmap-0.31-0.39/0.37.md) depends on the [0.36 pilot](roadmap-0.31-0.39/0.36.md); there is no secured independent maintainer in the cited adopter record. A fallback collection cannot open 0.38.
-- **Rust.** Rust is the maintainer's reference bar. Better agent performance in Rust is a hypothesis, not a result here. The [pair harness](../../bench/phase0-agent-native/run-pair.sh) admits Calor and C#, not Rust. #1829 reviews the available evidence and #1831 takes a cost reading; neither makes Rust a gating comparator.
+- **Rust.** Rust is the maintainer's reference bar. Better agent performance in Rust is a hypothesis, not a result here. The [pair harness](../../bench/phase0-agent-native/run-pair.sh) admits Calor and C#, and since 0.33 a Rust arm (#1828). #1829 reviews the available evidence in [published per-language agent results](external-anchor-agent-results-by-language.md) and #1831 takes a cost reading; neither makes Rust a gating comparator.

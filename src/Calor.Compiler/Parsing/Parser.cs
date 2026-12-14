@@ -419,8 +419,12 @@ public sealed class Parser
             // A keyword where a name belongs: report once, then consume it as the
             // name so its uses do not cascade into statement errors.
             var keyword = Advance();
-            _diagnostics.ReportUnexpectedToken(keyword.Span, kind, keyword.Kind,
-                KeywordAsNameHint(keyword.Text));
+            // #1790: the '@' escape is safe only where the next token closes a name
+            // (a binding's '=', or a parameter's ',' or ')'); elsewhere the keyword may
+            // start a construct the author left incomplete, so the escape is a suggestion.
+            var nameOnly = Current.Span.Line == keyword.Span.Line
+                && Current.Kind is TokenKind.Equals or TokenKind.Comma or TokenKind.CloseParen;
+            ReportKeywordAsName(keyword, $"Expected {kind} but found {keyword.Kind}", nameOnly);
             return new Token(TokenKind.Identifier, keyword.Text, keyword.Span);
         }
 
@@ -433,6 +437,46 @@ public sealed class Parser
 
     private static string KeywordAsNameHint(string keyword)
         => $"'{keyword}' is a keyword; write '@{keyword}' to use it as a name";
+
+    private void ReportKeywordAsName(Token keyword, string expected, bool safe)
+        => _diagnostics.ReportErrorWithFix(keyword.Span, DiagnosticCode.UnexpectedToken,
+            $"{expected}; {KeywordAsNameHint(keyword.Text)}",
+            new SuggestedFix($"Escape '{keyword.Text}' as '@{keyword.Text}'",
+                TextEdit.Insert(_diagnostics.CurrentFilePath ?? string.Empty,
+                    keyword.Span.Line, keyword.Span.Column, "@"),
+                isSafeToApply: safe));
+
+    /// <summary>
+    /// #1790: replaces one wrong word in a declaration header. The diagnostic is reported
+    /// at the header, so the fix locates the word itself after the declaration's name.
+    /// </summary>
+    private void ReportWrongHeaderWord(
+        TextSpan reportSpan, TextSpan header, string message, string word, string? replacement, bool safe)
+    {
+        if (replacement != null && HeaderWordSpan(header, word) is { } wordSpan)
+        {
+            _diagnostics.ReportErrorWithFix(reportSpan, DiagnosticCode.InvalidModifier, message,
+                new SuggestedFix($"Replace '{word}' with '{replacement}'",
+                    TextEdit.Replace(_diagnostics.CurrentFilePath ?? string.Empty,
+                        wordSpan.Line, wordSpan.Column, wordSpan.Line, wordSpan.Column + wordSpan.Length,
+                        replacement),
+                    isSafeToApply: safe));
+            return;
+        }
+        _diagnostics.ReportError(reportSpan, DiagnosticCode.InvalidModifier, message);
+    }
+
+    private TextSpan? HeaderWordSpan(TextSpan header, string word)
+    {
+        var start = _tokens.FindIndex(token => token.Span.Start == header.Start);
+        if (start < 0)
+            return null;
+        // Skip the declaration keyword and its name.
+        for (var i = start + 2; i < _tokens.Count && _tokens[i].Span.Line == header.Line; i++)
+            if (_tokens[i].Kind == TokenKind.Identifier && _tokens[i].Text == word)
+                return _tokens[i].Span;
+        return null;
+    }
 
     private static readonly HashSet<string> CSharpLeadingModifiers = new(StringComparer.Ordinal)
     {
@@ -467,8 +511,27 @@ public sealed class Parser
             && name.Kind == TokenKind.Identifier
             ? $"write '{declaration.Text} {name.Text} {modifiers} …'"
             : "write them after the declaration's name";
-        _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
-            $"Modifiers follow the declaration name in Calor: {corrected}, not '{modifiers} {declaration.Text} …'");
+        var message = $"Modifiers follow the declaration name in Calor: {corrected}, not '{modifiers} {declaration.Text} …'";
+        if (name.Kind == TokenKind.Identifier && name.Span.Line == declaration.Span.Line)
+        {
+            // #1790: moving the words is safe for headers that read a visibility and modifiers
+            // after a plain name; a generic name or an enum, interface or delegate header
+            // places them differently, so there the move is a suggestion.
+            var safe = declaration.Kind is TokenKind.Func or TokenKind.Class or TokenKind.Record
+                    or TokenKind.Module
+                && Peek(count + 2).Kind != TokenKind.Less;
+            var path = _diagnostics.CurrentFilePath ?? string.Empty;
+            var first = Current.Span;
+            _diagnostics.ReportErrorWithFix(first, DiagnosticCode.UnexpectedToken, message,
+                new SuggestedFix($"Move '{modifiers}' after '{name.Text}'",
+                    [
+                        TextEdit.Replace(path, first.Line, first.Column, first.Line, declaration.Span.Column, string.Empty),
+                        TextEdit.Insert(path, name.Span.Line, name.Span.Column + name.Span.Length, " " + modifiers),
+                    ],
+                    isSafeToApply: safe));
+        }
+        else
+            _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken, message);
         for (var i = 0; i < count; i++)
             Advance();
         return true;
@@ -744,9 +807,28 @@ public sealed class Parser
         // 0.30: an inferred row cannot be unknown (Calor0410), so ! unknown is the one
         // own row a private/internal body may write.
         else if (!required && row != null && !(row.IsUnknown && row.EffectVariables.Count == 0))
-            _diagnostics.ReportError(row.Span, DiagnosticCode.NonPublicEffectRow,
+            _diagnostics.ReportErrorWithFix(row.Span, DiagnosticCode.NonPublicEffectRow,
                 $"Private/internal body '{name}' infers its effects. Remove its own effect row "
-                + "(only ! unknown is allowed there); callback type rows remain explicit.");
+                + "(only ! unknown is allowed there); callback type rows remain explicit.",
+                BuildOwnEffectRowRemovalFix(row.Span));
+    }
+
+    /// <summary>
+    /// Removes a private/internal body's own effect row: the whole line when the row is
+    /// alone on it, otherwise the row text. Never safe to apply (#1801): it edits an effect row.
+    /// </summary>
+    private SuggestedFix BuildOwnEffectRowRemovalFix(TextSpan row)
+    {
+        // The row's span covers its '!'; its codes follow on the same line.
+        var filePath = _diagnostics.CurrentFilePath ?? string.Empty;
+        var onLine = _tokens.Where(token => token.Span.Line == row.Line
+            && token.Kind is not (TokenKind.Newline or TokenKind.Indent or TokenKind.Dedent or TokenKind.Eof)).ToList();
+        var edit = onLine.All(token => token.Span.Start >= row.Start)
+            ? TextEdit.Replace(filePath, row.Line, 1, row.Line + 1, 1, string.Empty)
+            : TextEdit.Replace(filePath, row.Line, row.Column, row.Line,
+                onLine.Where(token => token.Span.Start >= row.Start)
+                    .Max(token => token.Span.Column + token.Span.Length), string.Empty);
+        return new SuggestedFix("Remove the own effect row; the body's effects are inferred", edit);
     }
 
     private void ValidateDefaultConstraintOwners(ModuleNode module)
@@ -999,6 +1081,8 @@ public sealed class Parser
             namespaceName.Length == 0 ? NamespaceScopeKind.Global : NamespaceScopeKind.Named));
         string? declaredSemanticsVersion = null;
         var sawSemVer = false;
+        ModuleEditionDeclaration? declaredEdition = null;
+        var sawEdition = false;
 
         while (!IsAtEnd && !IsBlockEndAtIndent(TokenKind.EndModule, startToken))
         {
@@ -1038,6 +1122,18 @@ public sealed class Parser
                         declaredSemanticsVersion = versionText;
                     }
                 }
+            }
+            else if (Check(TokenKind.Identifier) && Current.Text == Editions.MarkerWord)
+            {
+                // Recognised by position only: `edition` is not a reserved word, so a
+                // parameter, local or member named `edition` still compiles.
+                var marker = ParseEditionMarker(
+                    sawEdition,
+                    moduleItems.All(item => item is UsingDirectiveNode || IsCompilerDirectivePrefix(item))
+                        && assumptions.Count == 0 && invariants.Count == 0,
+                    sawSemVer);
+                sawEdition = true;
+                declaredEdition ??= marker;
             }
             else if (Check(TokenKind.Using)
                 || Current.Text == "global" && Peek(1).Kind == TokenKind.Using
@@ -1188,7 +1284,74 @@ public sealed class Parser
             GetIdentifierSpan(attrs, moduleNameKey, moduleName),
             moduleItems,
             namespaceScopes,
-            declaredSemanticsVersion), startToken);
+            declaredSemanticsVersion,
+            declaredEdition), startToken);
+    }
+
+    /// <summary>
+    /// Parses one <c>edition &lt;year&gt; [opt-in ...]</c> module-body line and
+    /// reports Calor0706-0709. Consumes the whole source line, so a malformed marker
+    /// never swallows the next declaration. Returns the declaration when it is the
+    /// module's first marker and well-formed (even if the edition is unknown).
+    /// </summary>
+    private ModuleEditionDeclaration? ParseEditionMarker(bool duplicate, bool beforeMembers, bool afterSemVer)
+    {
+        var markerToken = Advance();
+        var line = markerToken.Span.Line;
+        var rest = new List<Token>();
+        while (!IsAtEnd && Current.Span.Line == line)
+            rest.Add(Advance());
+
+        if (duplicate)
+        {
+            // Keyed on "seen", as `semver` is: a malformed first marker followed
+            // by a valid one is still a duplicate.
+            _diagnostics.ReportError(markerToken.Span, DiagnosticCode.EditionDuplicateDeclaration,
+                "'edition' may be declared only once per module.");
+            return null;
+        }
+
+        if (!beforeMembers)
+        {
+            _diagnostics.ReportError(markerToken.Span, DiagnosticCode.EditionInvalidDeclaration,
+                "'edition' must precede the module's first member declaration.");
+            return null;
+        }
+
+        if (rest.Count == 0
+            || rest[0].Kind != TokenKind.IntLiteral
+            || !IsPlainEditionYear(rest[0].Text)
+            || !int.TryParse(rest[0].Text, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var edition))
+        {
+            var found = rest.Count == 0 ? "nothing" : $"'{rest[0].Text}'";
+            _diagnostics.ReportError(rest.Count == 0 ? markerToken.Span : rest[0].Span,
+                DiagnosticCode.EditionInvalidDeclaration,
+                $"Invalid edition marker: expected 'edition <year>' with the year as a plain integer, found {found}.");
+            return null;
+        }
+
+        var optIns = new List<(string Name, TextSpan Span)>();
+        foreach (var token in rest.Skip(1))
+        {
+            if (token.Kind != TokenKind.Identifier || !IsPlainOptInName(token.Text))
+            {
+                _diagnostics.ReportError(token.Span, DiagnosticCode.EditionInvalidDeclaration,
+                    $"Invalid edition opt-in '{token.Text}': an opt-in is a lowercase name.");
+                return null;
+            }
+            optIns.Add((token.Text, token.Span));
+        }
+
+        Editions.ReportDeclaredEdition(_diagnostics, markerToken.Span.Union(rest[0].Span), edition, optIns);
+        return new ModuleEditionDeclaration(edition, optIns.Select(optIn => optIn.Name).ToList(), !afterSemVer);
+
+        static bool IsPlainEditionYear(string text) =>
+            text.Length > 0 && text[0] != '0' && text.All(char.IsAsciiDigit);
+
+        static bool IsPlainOptInName(string text) =>
+            text.Length > 0 && char.IsAsciiLetterLower(text[0])
+            && text.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c));
     }
 
     private AttributeCollection ParseCanonicalModuleAttributes(Token start)
@@ -1374,8 +1537,16 @@ public sealed class Parser
         {
             foreach (var modifier in functionModifiers.Split(','))
                 if (modifier is not ("async" or "static"))
-                    _diagnostics.ReportError(attrs.GetSpan("_pos2") ?? startToken.Span, DiagnosticCode.InvalidModifier,
-                        $"Unsupported module-level function modifier '{modifier}'.");
+                {
+                    var lower = modifier.ToLowerInvariant();
+                    var replacement = RemovedVisibilityReplacement(modifier)
+                        ?? (RetiredModifierReplacement(lower) is "static" ? "static" : null)
+                        ?? (lower is "async" or "static" ? lower : null);
+                    ReportWrongHeaderWord(attrs.GetSpan("_pos2") ?? startToken.Span, startToken.Span,
+                        $"Unsupported module-level function modifier '{modifier}'."
+                            + (replacement != null ? $" Use '{replacement}' instead." : ""),
+                        modifier, replacement, safe: modifier != "int");
+                }
         }
         var visibility = ParseVisibility(attrs["_pos1"], startToken.Span);
         // §7.3 position 1: this declaration binds its own effect variables, and they
@@ -1682,7 +1853,9 @@ public sealed class Parser
             code => _diagnostics.Report(
                 startToken.Span,
                 DiagnosticCode.UnknownEffectCode,
-                $"Unknown effect code '{code}'. Use a code from the authoritative effect taxonomy."),
+                EffectCodes.RemovedCodeReplacement(code) is { } replacement
+                    ? $"Unknown effect code '{code}'; write '{replacement}'."
+                    : $"Unknown effect code '{code}'. Use a code from the authoritative effect taxonomy."),
             IsEffectVariableInScope,
             variables,
             codesAreComplete: canonical);
@@ -2091,7 +2264,7 @@ public sealed class Parser
         }
         if (IsWordKeyword(Current) && Current.Kind is not (TokenKind.Catch or TokenKind.Finally
                 or TokenKind.Case or TokenKind.When or TokenKind.Get or TokenKind.Init))
-            _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind, KeywordAsNameHint(Current.Text));
+            ReportKeywordAsName(Current, $"Expected statement but found {Current.Kind}", safe: false);
         else
         _diagnostics.ReportUnexpectedToken(Current.Span, "statement", Current.Kind);
         Advance();
@@ -2601,7 +2774,7 @@ public sealed class Parser
     {
         var token = Current;
         if (IsWordKeyword(token))
-            _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind, KeywordAsNameHint(token.Text));
+            ReportKeywordAsName(token, $"Expected expression but found {token.Kind}", safe: false);
         else
         _diagnostics.ReportUnexpectedToken(token.Span, "expression", token.Kind);
         Advance(); // skip the unexpected token
@@ -6564,15 +6737,19 @@ public sealed class Parser
             if (!ClassModifierKeywords.Contains(token))
             {
                 var lower = token.ToLowerInvariant();
-                var hint = (RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)) is { } replacement
+                var replacement = RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)
+                    ?? RemovedVisibilityReplacement(token)
+                    ?? (ClassModifierKeywords.Contains(lower) ? lower : null);
+                var hint = replacement != null
                     ? $"Use '{replacement}' instead."
-                    : RemovedVisibilityReplacement(token) is { } visibilityWord
-                    ? $"Use '{visibilityWord}' instead."
-                    : ClassModifierKeywords.Contains(lower)
-                    ? $"Use '{lower}' instead."
                     : "Use a supported class modifier such as 'abstract' or 'struct'; static containers use a named module.";
-                _diagnostics.ReportError(startToken.Span, DiagnosticCode.InvalidModifier,
-                    $"Unknown class modifier '{token}'. Modifiers are case-sensitive. {hint}");
+                // #1790: safe only when the replacement is itself a class modifier with one
+                // reading: 'int' may be a type, 'st' may mean struct, and static classes are removed.
+                var safe = replacement != null && ClassModifierKeywords.Contains(replacement)
+                    && replacement != "static" && token is not ("int" or "st" or "ext");
+                ReportWrongHeaderWord(startToken.Span, startToken.Span,
+                    $"Unknown class modifier '{token}'. Modifiers are case-sensitive. {hint}",
+                    token, replacement, safe);
             }
         }
         var isAbstract = modifierTokens.Any(t => t.Equals("abstract", StringComparison.Ordinal));
@@ -7173,13 +7350,16 @@ public sealed class Parser
             else if (span is { } location)
             {
                 var lower = token.ToLowerInvariant();
-                var hint = (RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)) is { } replacement
+                var replacement = RetiredModifierReplacement(token) ?? RetiredModifierReplacement(lower)
+                    ?? RemovedVisibilityReplacement(token)
+                    ?? (token != lower && ParseMethodModifiers(lower) != MethodModifiers.None ? lower : null);
+                var hint = replacement != null
                     ? $"Use '{replacement}' instead."
-                    : token != lower && ParseMethodModifiers(lower) != MethodModifiers.None
-                    ? $"Use '{lower}' instead."
                     : "Use a C# member modifier such as 'static', 'virtual' or 'override'.";
-                _diagnostics.ReportError(location, DiagnosticCode.InvalidModifier,
-                    $"Unknown member modifier '{token}'. Modifiers are case-sensitive. {hint}");
+                // #1790: 'int' may be a type and 'ext' may mean an extension, so those stay suggestions.
+                ReportWrongHeaderWord(location, location,
+                    $"Unknown member modifier '{token}'. Modifiers are case-sensitive. {hint}",
+                    token, replacement, safe: token is not ("int" or "ext"));
             }
         }
         return mods;

@@ -72,6 +72,14 @@ public sealed class EffectFunctionSummary
 
     public int DeclarationLine { get; set; }
     public int DeclarationColumn { get; set; }
+
+    /// <summary>
+    /// Canonical parameter types (modifier-prefixed), used to pick one overload for a call
+    /// whose argument types match exactly (#2060). Null for a generic declaration or one with
+    /// a receiver, <c>params</c> or optional parameter: such an overload is never selected
+    /// by signature, and the call is charged every overload's row.
+    /// </summary>
+    public List<string>? ParameterTypes { get; set; }
 }
 
 /// <summary>
@@ -116,6 +124,12 @@ public sealed class EffectCallSummary
 {
     public string Target { get; set; } = "";
     public bool IsConstructor { get; set; }
+
+    /// <summary>
+    /// Canonical bound argument types, or null when any argument's type is unknown or the
+    /// call uses named arguments or ref/out/in modifiers (#2060).
+    /// </summary>
+    public List<string>? ArgumentTypes { get; set; }
 }
 
 /// <summary>
@@ -157,6 +171,7 @@ public sealed class UnknownEffectRecorder
     {
         _open.Clear();
         _sites.Clear();
+        Resolutions.Clear();
         Record = null;
         var prior = t_active;
         t_active = this;
@@ -188,6 +203,19 @@ public sealed class UnknownEffectRecorder
             return default;
         recorder._open.Add(new OpenSite(functionId, kind, span));
         return new SiteScope(recorder, recorder._open.Count);
+    }
+
+    /// <summary>
+    /// Every contract the resolver answered at a call site while this recorder was active,
+    /// with the site's span. Not part of the JSON record; read by the breaking-window rule
+    /// that lists the sites a contract change affects (#1731).
+    /// </summary>
+    internal List<(TextSpan Span, EffectResolverKey Key, EffectResolution Resolution)> Resolutions { get; } = new();
+
+    internal static void Resolved(EffectResolverKey key, EffectResolution resolution)
+    {
+        if (t_active is { _open.Count: > 0 } recorder)
+            recorder.Resolutions.Add((recorder._open[^1].Span, key, resolution));
     }
 
     internal static void Lookup(EffectResolverKey key)

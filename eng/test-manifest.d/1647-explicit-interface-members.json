@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Conversion.Tests/Calor.Conversion.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1647: explicit interface property, indexer and event preserved per member"
+}

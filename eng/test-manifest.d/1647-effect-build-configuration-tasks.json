@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Tasks.Tests/Calor.Tasks.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1647: +1 DefineConstantsEffectTests (the task's DefineConstants reach the effect pass)"
+}

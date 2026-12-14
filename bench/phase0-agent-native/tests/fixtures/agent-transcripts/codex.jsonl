@@ -1,0 +1,9 @@
+{"type":"thread.started","thread_id":"<id>"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"Read the spec first."}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"bash -lc 'cat ../spec.md'","aggregated_output":"# Clamp\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"mcp_tool_call","server":"calor","tool":"calor_help","arguments":{"action":"syntax","query":"overview"},"result":{"content":[{"type":"text","text":"..."}]},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"file_change","changes":[{"path":"calc.py","kind":"update"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_4","type":"command_execution","command":"bash -lc 'dotnet build'","aggregated_output":"Build succeeded.\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_5","type":"agent_message","text":"Implemented clamp; the build is clean."}}
+{"type":"turn.completed","usage":{"input_tokens":24310,"cached_input_tokens":19200,"output_tokens":1450}}

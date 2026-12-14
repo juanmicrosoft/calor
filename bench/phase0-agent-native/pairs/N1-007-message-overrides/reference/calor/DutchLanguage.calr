@@ -1,0 +1,54 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class DutchLanguage internal
+    field string?:Culture const = "nl"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      return match key
+        case "EmailValidator" → "'{PropertyName}' is geen geldig email adres."
+        case "EqualValidator" → "'{PropertyName}' moet gelijk zijn aan '{ComparisonValue}'."
+        case "GreaterThanOrEqualValidator" → "'{PropertyName}' moet groter zijn dan of gelijk zijn aan '{ComparisonValue}'."
+        case "GreaterThanValidator" → "'{PropertyName}' moet groter zijn dan '{ComparisonValue}'."
+        case "LengthValidator" → "De lengte van '{PropertyName}' moet tussen {MinLength} en {MaxLength} karakters zijn. U heeft {TotalLength} karakters ingevoerd."
+        case "MinimumLengthValidator" → "De lengte van '{PropertyName}' moet groter zijn dan of gelijk aan {MinLength} karakters. U heeft {TotalLength} karakters ingevoerd."
+        case "MaximumLengthValidator" → "De lengte van '{PropertyName}' moet kleiner zijn dan of gelijk aan {MaxLength} karakters. U heeft {TotalLength} karakters ingevoerd."
+        case "LessThanOrEqualValidator" → "'{PropertyName}' moet kleiner zijn dan of gelijk zijn aan '{ComparisonValue}'."
+        case "LessThanValidator" → "'{PropertyName}' moet kleiner zijn dan '{ComparisonValue}'."
+        case "NotEmptyValidator" → "'{PropertyName}' mag niet leeg zijn."
+        case "NotEqualValidator" → "'{PropertyName}' moet anders zijn dan '{ComparisonValue}'."
+        case "NotNullValidator" → "'{PropertyName}' mag niet leeg zijn."
+        case "PredicateValidator" → "'{PropertyName}' voldoet niet aan de vereisten."
+        case "AsyncPredicateValidator" → "'{PropertyName}' voldoet niet aan de vereisten."
+        case "RegularExpressionValidator" → "'{PropertyName}' voldoet niet aan het verwachte formaat."
+        case "ExactLengthValidator" → "De lengte van '{PropertyName}' moet {MaxLength} karakters zijn. U heeft {TotalLength} karakters ingevoerd."
+        case "EnumValidator" → "'{PropertyValue}' komt niet voor in het bereik van '{PropertyName}'."
+        case "CreditCardValidator" → "'{PropertyName}' is geen geldig credit card nummer."
+        case "EmptyValidator" → "'{PropertyName}' hoort leeg te zijn."
+        case "ExclusiveBetweenValidator" → "'{PropertyName}' moet na {From} komen en voor {To} liggen. U heeft '{PropertyValue}' ingevuld."
+        case "InclusiveBetweenValidator" → "'{PropertyName}' moet tussen {From} en {To} liggen. U heeft '{PropertyValue}' ingevuld."
+        case "ScalePrecisionValidator" → "'{PropertyName}' mag in totaal niet meer dan {ExpectedPrecision} decimalen nauwkeurig zijn, met een grootte van {ExpectedScale} gehele getallen. Er zijn {Digits} decimalen en een grootte van {ActualScale} gehele getallen gevonden."
+        case "NullValidator" → "'{PropertyName}' moet leeg zijn."
+        case "Length_Simple" → "De lengte van '{PropertyName}' moet tussen {MinLength} en {MaxLength} karakters zijn."
+        case "MinimumLength_Simple" → "De lengte van '{PropertyName}' moet groter zijn dan of gelijk zijn aan {MinLength} karakters."
+        case "MaximumLength_Simple" → "De lengte van '{PropertyName}' moet kleiner zijn dan of gelijk zijn aan {MaxLength} karakters."
+        case "ExactLength_Simple" → "De lengte van '{PropertyName}' moet {MaxLength} karakters zijn."
+        case "InclusiveBetween_Simple" → "'{PropertyName}' moet tussen {From} en {To} liggen."
+        case _ → null
+
+    func Translate static (string:overridesPath, string:key) → string?
+      ! fs:r, alloc
+      return MessageOverrides.Find(overridesPath, Culture, key) ?? GetTranslation(key)
+
+    func SetOverride static (string:overridesPath, string:key, string:message) → void
+      ! fs:w, alloc
+      MessageOverrides.Set(overridesPath, Culture, key, message)
+
+    func RemoveOverride static (string:overridesPath, string:key) → void
+      ! fs:rw, mut, alloc
+      MessageOverrides.Remove(overridesPath, Culture, key)
+
+    func CountOverrides static (string:overridesPath) → int
+      ! fs:r, mut, alloc
+      return MessageOverrides.Count(overridesPath, Culture)

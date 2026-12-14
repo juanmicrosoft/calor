@@ -1,0 +1,9 @@
+slot,pair,arm,run,voided,invalid,invalidReason,defectClass,caught,smokeTampered,taskSuccess,censored,iterations,iterationsToGreen,costUsd,models,inputTokens,cacheCreationInputTokens,cacheReadInputTokens,outputTokens,turns,sandboxDenials
+OR-001-csv-row/calor+initialized/run-1,OR-001-csv-row,calor+initialized,1,0,0,,,0,0,1,0,1,1,0.2300278,claude-opus-5-5,12,20751,134159,1857,7,0
+OR-001-csv-row/csharp/run-1,OR-001-csv-row,csharp,1,0,0,,,0,0,1,0,1,1,0.12486300000000002,claude-opus-5-5,10,9428,90395,1566,5,0
+OR-001-csv-row/rust/run-1,OR-001-csv-row,rust,1,0,0,,,0,0,1,0,1,1,0.1466534,claude-opus-5-5,10,10237,90387,2332,5,0
+OR-002-kv-journal/calor+initialized/run-1,OR-002-kv-journal,calor+initialized,1,0,0,,,0,0,1,0,1,1,0.23326979999999997,claude-opus-5-5,14,20662,133689,2059,7,0
+OR-002-kv-journal/csharp/run-1,OR-002-kv-journal,csharp,1,0,0,,,0,0,1,0,1,1,0.12836340000000002,claude-opus-5-5,10,9415,90117,1749,5,0
+OR-002-kv-journal/rust/run-1,OR-002-kv-journal,rust,1,0,1,outside-read,,0,0,0,1,0,11,0.1471224,claude-opus-5-5,,,,,4,0
+void/OR-002-kv-journal.rust.run-1.attempt-1,OR-002-kv-journal,rust,1,1,1,outside-read,,0,0,0,1,0,11,0.1733046,claude-opus-5-5,,,,,5,0
+void/OR-002-kv-journal.rust.run-1.attempt-2,OR-002-kv-journal,rust,1,1,1,outside-read,,0,0,0,1,0,11,0.1295132,claude-opus-5-5,,,,,4,0

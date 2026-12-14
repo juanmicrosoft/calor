@@ -1,0 +1,9 @@
+{
+  "note": "#1799, #1746: o200k_base counts of the fixtures beside this file, as ProxyTokenizer.Count and tools/calor-o200k-count both return them. Each file's bytes are decoded as UTF-8 with no byte-order-mark handling.",
+  "encoding": "o200k_base",
+  "library": "Microsoft.ML.Tokenizers 2.0.1",
+  "files": {
+    "fizzbuzz.calr.txt": 78,
+    "FizzBuzz.cs.txt": 110
+  }
+}

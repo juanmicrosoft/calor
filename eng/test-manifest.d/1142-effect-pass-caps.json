@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1142: assigning a null effect-pass cap is the same as not assigning it"
+}

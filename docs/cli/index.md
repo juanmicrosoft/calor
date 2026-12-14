@@ -41,7 +41,7 @@ dotnet tool update -g calor
 | [`calor init`](/calor/cli/init/) | Initialize Calor with AI agent support and .csproj integration |
 | [`calor convert`](/calor/cli/convert/) | Convert single files between C# and Calor |
 | [`calor migrate`](/calor/cli/migrate/) | Migrate entire projects between C# and Calor |
-| [`calor ids`](/calor/cli/ids/) | Manage unique identifiers (check, assign, index) |
+| [`calor ids`](/calor/cli/ids/) | Synchronize, check, and index declaration IDs (sync, check, index) |
 | `calor index` | Build (`build`) or check (`status`) the persistent project index under `obj/calor` |
 | `calor query` | Ask the index: `symbol`, `callers`, `callees`, `impact` (`--effects [--row …]` for effect-row blast radius), `contracts`, `assumptions`, `effects` (declared / inferred row and verdict). `--json` on `callers`, `callees`, `impact` and `effects`; the MCP tool `calor_query` answers the same four from the same index |
 | [`calor benchmark`](/calor/cli/benchmark/) | Compare Calor vs C# across evaluation metrics |
@@ -65,11 +65,19 @@ for the JSON schema, SARIF mapping, and exit-code contract.
 calor check path/to/sources --format json
 ```
 
-`check` snapshots `.calr` files and the existing `tests/*.cs` xUnit layout,
-including `tests/shims/TestShim.calor.cs`. Discovery excludes `bin/`, `obj/`,
+`check` snapshots `.calr` files and the xUnit tests in the top-level `tests/`
+folder: `tests/*.cs` and `tests/*.calr`, plus `tests/shims/TestShim.calor.cs`.
+A `tests/*.calr` file is a test, not library source: it is compiled with the
+library in one compilation and its C# goes into the test project. `.calr` files
+in subfolders of `tests/` stay library source. Discovery excludes `bin/`, `obj/`,
 and `reference/`. It compiles the snapshot once with strict effects and contract
 verification, builds an isolated temporary project, then runs tests with
-`--no-build`. It does not repair source or modify project files. A file target
+`--no-build`. It does not repair source or modify project files. A later run
+reuses the previous run's per-file compile results for files the build's skip
+decision allows (the same decision as `dotnet build` and `calor --cache`); the
+state lives under the system temp directory (`calor-check-state/`), never in the
+project, and the result equals a run without it. Set `CALOR_CHECK_REUSE=0` to
+disable reuse. A file target
 builds without discovering adjacent tests; use a directory to run tests.
 
 The JSON result contains `success`, `exitCode`, `stages`, `failures`,
@@ -80,6 +88,9 @@ runner failures include process errors; failed tests include their TRX details,
 not passing-test output. Generated C# validation errors belong to `compile`;
 SDK and test-project build errors belong to `build`. Each stage reports
 `passed`, `failed`, `incomplete`, `skipped`, `no_tests`, or `timeout`.
+The `compile`, `build` and `test` stages that ran also carry `durationMs`, their
+wall time in milliseconds. `compile` includes contract verification, so `verify`
+has no time of its own; skipped stages have none.
 
 Exit 0 requires a successful build, at least one test, all tests passed, and
 every contract proven without vacuity. `assumed`, `unknown`, `timeout`,

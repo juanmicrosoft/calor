@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Conversion.Tests/Calor.Conversion.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1743: three else-body-only-if conversion cases"
+}

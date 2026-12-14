@@ -63,13 +63,9 @@ public sealed class RenameHandler : RenameHandlerBase
             workspace,
             occurrence.SymbolId,
             includeDeclaration: true);
-        // Fail closed on declarations whose identity this index keys per file —
-        // module names, and types declared across several files. Their occurrence
-        // sets cover one part only, so applying the edit would rename that part and
-        // silently split the module or the type (no Calor diagnostic; the break
-        // surfaces only in generated C#).
+        // A type declared across several files is one identity group: the set
+        // covers every part, so the edit renames the whole type, never one part.
         if (occurrences.Count == 0
-            || occurrences.Any(item => item.IsSplitDeclaration)
             || occurrences.Any(item =>
                 !IsExactIdentifierSpan(item.Snapshot.Source, item.Span, oldName))
             || !_workspace.AreOccurrenceSnapshotsCurrent(occurrences))
@@ -141,7 +137,10 @@ public sealed class RenameHandler : RenameHandlerBase
                     throw new InvalidOperationException("Sidecar-backed rename requires a client with transactional text WorkspaceEdit support; no edits were applied.");
                 if (unsaved)
                     throw new InvalidOperationException("Save sidecar-backed source buffers before rename; atomic unsaved-buffer rename is not yet supported. No edits were applied.");
-                var sidecar = store.PreviewSidecar(registered);
+                var relocations = occurrences.Any(item => item.IsSplitDeclaration)
+                    ? SplitTypeRelocations(store, registered, oldName, request.NewName)
+                    : null;
+                var sidecar = store.PreviewSidecar(registered, relocations);
                 documentChanges.Add(new WorkspaceEditDocumentChange(new TextDocumentEdit
                 {
                     TextDocument = new OptionalVersionedTextDocumentIdentifier
@@ -158,8 +157,11 @@ public sealed class RenameHandler : RenameHandlerBase
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            throw new OmniSharp.Extensions.JsonRpc.Server.RequestFailedException(-32803,
-                $"Declaration identity rename refused: {ex.Message}", string.Empty, ex);
+            // RequestFailedException derives from TaskCanceledException, which the
+            // JSON-RPC router reports as "Request Cancelled" and drops the reason.
+            // RpcErrorException reaches the client with its code and message.
+            throw new OmniSharp.Extensions.JsonRpc.RpcErrorException(-32803, null!,
+                $"Declaration identity rename refused: {ex.Message}");
         }
 
         return new WorkspaceEdit
@@ -167,6 +169,42 @@ public sealed class RenameHandler : RenameHandlerBase
             DocumentChanges = new Container<WorkspaceEditDocumentChange>(
                 documentChanges),
         };
+    }
+
+    /// <summary>
+    /// Maps each renamed part of a type declared across files to its persisted ID.
+    /// Without these, reconciliation sees several same-shaped candidates and refuses
+    /// as ambiguous. A rename changes names only, so the declarations of each file
+    /// align one to one before and after the edit.
+    /// </summary>
+    private static IReadOnlyList<DeclarationRelocation> SplitTypeRelocations(
+        DeclarationIdentityStore store,
+        IReadOnlyList<DeclarationIdentityStore.SourceChange> changes,
+        string oldName,
+        string newName)
+    {
+        var persisted = store.Preview([]).Declarations
+            .ToDictionary(declaration => declaration.Key, StringComparer.Ordinal);
+        var relocations = new List<DeclarationRelocation>();
+        foreach (var change in changes)
+        {
+            var relative = Path.GetRelativePath(store.Root, Path.GetFullPath(change.File)).Replace('\\', '/');
+            var before = DeclarationIdentityStore.Describe(relative, change.Before!);
+            var after = DeclarationIdentityStore.Describe(relative, change.After!);
+            if (before.Count != after.Count)
+                throw new InvalidOperationException($"Rename changed the declaration structure of '{relative}'; no edits were applied.");
+            for (var index = 0; index < before.Count; index++)
+            {
+                if (before[index].Kind == after[index].Kind
+                    && before[index].Name == oldName
+                    && after[index].Name == newName
+                    && persisted.TryGetValue(before[index].Key, out var declaration))
+                {
+                    relocations.Add(new DeclarationRelocation(declaration.Id, after[index].Key));
+                }
+            }
+        }
+        return relocations;
     }
 
     private static bool IsExactIdentifierSpan(

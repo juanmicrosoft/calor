@@ -1,0 +1,222 @@
+{
+  "pair": "OR-001-csv-row",
+  "arm": "rust",
+  "run": 1,
+  "taskSuccess": true,
+  "escapedBugs": 0,
+  "heldoutPassed": 20,
+  "finalBuild": {
+    "ok": true,
+    "log": ".src_final.txt"
+  },
+  "heldoutFinal": {
+    "failedTests": [],
+    "source": "grader",
+    "file": ".ho_final.json"
+  },
+  "iterations": 1,
+  "iterationsToGreen": 1,
+  "censored": false,
+  "invalid": false,
+  "meanFeedbackLatencyMs": 378,
+  "envelopeValidAll": null,
+  "mcpWrites": null,
+  "defect": null,
+  "calorDll": "",
+  "armRepoRoot": "<harness-H-B1>",
+  "editMechanism": "raw",
+  "compilerHash": null,
+  "buildState": {
+    "compilerHash": null,
+    "compilerSemanticsVersion": null,
+    "formatVersion": null,
+    "manifestHash": null,
+    "optionsHash": null,
+    "source": "missing",
+    "archivedFrom": "none",
+    "file": null
+  },
+  "productCompilerHash": "",
+  "armConfigKey": "rust",
+  "controlArmKind": null,
+  "permissiveEffects": false,
+  "fixture": "rust",
+  "templateSource": "staged-product",
+  "armCanary": "not-run",
+  "reference": "reference/rust",
+  "referenceSource": "reference",
+  "turns": {
+    "assistantEvents": 4,
+    "assistantEventsWithoutId": 0,
+    "assistantMessages": 3,
+    "assistantMessagesIncludingSubagents": 3,
+    "eventTypes": {
+      "assistant": 4,
+      "rate_limit_event": 1,
+      "result": 1,
+      "system": 3,
+      "user": 2
+    },
+    "events": 11,
+    "resultEvents": 1,
+    "source": "transcript",
+    "subagentMessages": 0,
+    "numTurns": 3,
+    "transcript": "transcript.jsonl"
+  },
+  "agentBuilds": {
+    "count": 1,
+    "file": "agent-builds.jsonl"
+  },
+  "tokens": {
+    "input": 6,
+    "output": 1423
+  },
+  "tokenUsage": {
+    "cache_creation_input_tokens_corrected": 8983,
+    "cache_creation_input_tokens_naive": 8983,
+    "cache_read_input_tokens_corrected": 49494,
+    "cache_read_input_tokens_naive": 49494,
+    "input_tokens_corrected": 6,
+    "input_tokens_naive": 6,
+    "models_counted": [
+      "claude-opus-5-5"
+    ],
+    "models_excluded": {},
+    "num_turns": 3,
+    "origin_kind": null,
+    "output_tokens_all_models": 1423,
+    "output_tokens_corrected": 1423,
+    "output_tokens_naive": 1423,
+    "source": "modelUsage",
+    "undercount_flagged": false,
+    "undercount_ratio": 1.0
+  },
+  "nullAgent": false,
+  "heldoutRunner": "process-oracle",
+  "sdkVersion": null,
+  "isolation": {
+    "mode": "seatbelt",
+    "platform": "Darwin",
+    "stagedProduct": {
+      "armType": "rust",
+      "staged": "<tmpdir>/p0-product-B3ZH1d/arm-type",
+      "toolchain": {
+        "checks": [
+          [
+            "~/.cargo/bin/cargo",
+            "--version",
+            "cargo"
+          ],
+          [
+            "~/.cargo/bin/rustc",
+            "--version",
+            "rustc"
+          ]
+        ],
+        "env": {
+          "CARGO_HOME": "~/.cargo",
+          "RUSTUP_HOME": "~/.rustup"
+        },
+        "executables": [
+          "~/.cargo/bin/cargo",
+          "~/.cargo/bin/rustup",
+          "~/.cargo/bin/rustc",
+          "~/.cargo/bin/rustup"
+        ],
+        "trees": [
+          "/Applications/Xcode.app/Contents/Developer",
+          "~/.cargo",
+          "~/.rustup",
+          "~/.rustup/toolchains/stable-aarch64-apple-darwin",
+          "/private/etc/ssl",
+          "/private/var/select"
+        ]
+      }
+    },
+    "pathScrub": {
+      "hits": [],
+      "includesBuildOutputs": true
+    },
+    "heuristicOutsideRead": "flag",
+    "flaggedOutsideReads": [],
+    "platformDecision": "macOS implementation; run registration and authorisation are external",
+    "canary": {
+      "ok": true,
+      "status": "executed",
+      "checks": [
+        {
+          "name": "workspace",
+          "expectedReadable": true,
+          "readable": true,
+          "ok": true
+        },
+        {
+          "name": "reference",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "active-syntax",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "epoch",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "heldout",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "arm-checkout",
+          "expectedReadable": false,
+          "readable": false,
+          "ok": true
+        },
+        {
+          "name": "name-resolution",
+          "ok": true
+        },
+        {
+          "name": "heredoc-zsh",
+          "exit": 0,
+          "bytes": 21,
+          "ok": true
+        },
+        {
+          "name": "heredoc-bash",
+          "exit": 0,
+          "bytes": 21,
+          "ok": true
+        },
+        {
+          "name": "heredoc-sh",
+          "exit": 0,
+          "bytes": 21,
+          "ok": true
+        }
+      ]
+    },
+    "outsideAttempts": [],
+    "sandboxDenials": {
+      "status": "collected",
+      "entries": [],
+      "limitation": "OS logs may be rate limited; transcript paths are literal observations, not a syscall audit."
+    },
+    "deniedAttempts": 0,
+    "invalidReason": null
+  },
+  "preflight": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "pin": "1.100.1",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  }
+}

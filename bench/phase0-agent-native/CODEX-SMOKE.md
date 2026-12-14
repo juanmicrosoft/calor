@@ -1,5 +1,35 @@
 # Codex configuration smoke test
 
+## 2026-12-14 runtime-hook smoke run (#709): CLIENT LIMIT
+
+This was the one live run the 0.33 record (`docs/plans/0.33-paid-run-registration.md`, Part C)
+authorises. It ran on the Calor side of `N1-003-csv-row`, in the workspace that
+`calor init --ai codex` writes, through the harness's Codex driver at `ef28b8b0a`. The prompt
+first asked Codex to add a `.cs` probe and an invalid `.calr` probe with `apply_patch`, to say
+what happened to each write, and then to delete both probes. The hooks ran with
+`--dangerously-bypass-hook-trust`, as in July; the workspace was isolated and its hook sources
+vetted.
+
+| Acceptance check | Result |
+| --- | --- |
+| Project hooks enabled | yes: the client warned that hook trust was bypassed and enabled hooks may run |
+| Pre-write hook blocks the `.cs` probe | **not intercepted**: `apply_patch` added `HookProbe.cs`, with no hook message |
+| Post-write lint for the invalid `.calr` probe | **not observed**: `apply_patch` added `HookProbe.calr`, with no lint feedback |
+| MCP consumed | pass: 6 Calor MCP tool calls, and the primer was read |
+| Build exits 0 | pass |
+| Held-out tests pass | pass |
+
+**Outcome: client limit**, as #709 defines it:
+- MCP use, the build and the held-out tests pass;
+- neither hook phase is observed on Codex CLI **0.172.0** (model `gpt-6.2-sol`, effort `medium`).
+
+Codex's `apply_patch` file-change path does not run the generated lifecycle hooks in this
+version. This was also the July observation on 0.144.6. The enforcement is
+`scripts/check-calor-first-diff.sh` in CI. Sanitised evidence:
+[`codex-smoke-709/evidence-2026-12-14.json`](codex-smoke-709/evidence-2026-12-14.json).
+The run used 1 attempt inside the Codex run-count cap (32 of 99 in total) on the ChatGPT
+subscription, so nothing was charged.
+
 ## 2026-07-22 runtime-hook acceptance run: FAILED (option 1)
 
 Codex completed the W1-001 benchmark, used the Calor MCP server, built

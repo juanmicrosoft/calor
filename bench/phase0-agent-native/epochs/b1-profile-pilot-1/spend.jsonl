@@ -1,0 +1,8 @@
+{"at": "2026-12-14T05:07:45Z", "attempt": 1, "costUsd": 0.12486300000000002, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "OR-001-csv-row", "run": 1}
+{"at": "2026-12-14T05:08:23Z", "attempt": 1, "costUsd": 0.2300278, "exitCode": 0, "invalid": false, "label": "calor+initialized", "pair": "OR-001-csv-row", "run": 1}
+{"at": "2026-12-14T05:08:50Z", "attempt": 1, "costUsd": 0.1466534, "exitCode": 0, "invalid": false, "label": "rust", "pair": "OR-001-csv-row", "run": 1}
+{"at": "2026-12-14T05:09:19Z", "attempt": 1, "costUsd": 0.12836340000000002, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "OR-002-kv-journal", "run": 1}
+{"at": "2026-12-14T05:09:57Z", "attempt": 1, "costUsd": 0.23326979999999997, "exitCode": 0, "invalid": false, "label": "calor+initialized", "pair": "OR-002-kv-journal", "run": 1}
+{"at": "2026-12-14T05:10:34Z", "attempt": 1, "costUsd": 0.1733046, "exitCode": 0, "invalid": true, "label": "rust", "pair": "OR-002-kv-journal", "run": 1}
+{"at": "2026-12-14T05:10:56Z", "attempt": 2, "costUsd": 0.1295132, "exitCode": 0, "invalid": true, "label": "rust", "pair": "OR-002-kv-journal", "run": 1}
+{"at": "2026-12-14T05:11:24Z", "attempt": 3, "costUsd": 0.1471224, "exitCode": 0, "invalid": true, "label": "rust", "pair": "OR-002-kv-journal", "run": 1}

@@ -95,6 +95,21 @@ class ArmDefinitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match"):
             arms.resolve(PAIR, "arm-a", self.root, None, "csharp")
 
+    def test_initialized_workspace_binding_reaches_run_pair(self):
+        self.definition("init", language="calor", initializedWorkspace=True, syntax="0.30")
+        resolved = arms.resolve(PAIR, "init", self.root, "0.30", "calor")
+        self.assertEqual(resolved["binding"], {"initializedWorkspace": True, "syntax": "0.30"})
+        spec = importlib.util.spec_from_file_location("run_arms_epoch", BENCH / "run-arms-epoch.py")
+        epoch = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(epoch)
+        arm = {"key": "init", "label": "calor+initialized", "language": "calor", "definition": {},
+               "binding": resolved["binding"]}
+        # run-pair.sh's initialized mode admits only its ordinary calor arm, with no label override.
+        self.assertEqual(epoch.run_pair_args(arm, PAIR, None),
+                         ["--pair", str(PAIR), "--arm", "calor", "--arm-config", "calor", "--syntax", "0.30",
+                          "--initialized-workspace"])
+        self.assertNotIn("--initialized-workspace", epoch.run_pair_args(arm, PAIR, None, canary=True))
+
     def test_invalid_definitions_are_refused(self):
         cases = {
             "calor": ({}, "reserved"),
@@ -105,6 +120,7 @@ class ArmDefinitionTests(unittest.TestCase):
             "channel": ({"catchChannels": {"elsewhere": []}}, "catchChannels"),
             "binding": ({"calorDll": "/x"}, "csharp arm has none"),
             "syntax": ({"syntax": "0.29"}, "only 0.30"),
+            "initcs": ({"initializedWorkspace": True}, "only on a calor arm"),
         }
         for key, (fields, message) in cases.items():
             with self.subTest(key=key):

@@ -10,7 +10,7 @@ result is one of seven statuses. With optional `--verify`, the compiler
 removes an eligible runtime guard only for a clean, non-vacuous,
 assumption-free `proven` result. Other results never authorize proof-based
 removal. Runtime checks depend separately on contract mode and supported lowering;
-`--contract-mode off` removes postcondition and invariant guards; it keeps
+`--contract-mode off` removes postcondition guards; it keeps
 parameter-refinement guards and does not disable checked arithmetic. See
 [verification modes and limits](/docs/guides/verification-guarantees/).
 
@@ -35,7 +35,7 @@ The postcondition constrains normal returns; it does not promise that every
 allowed input returns successfully.
 
 Restricting `x` to `0..46340` avoids this multiplication overflow.
-`--contract-mode off` disables postcondition and invariant checks, not
+`--contract-mode off` disables postcondition checks, not
 parameter refinements or checked arithmetic.
 Optional `--verify` does not make this example return successfully for `46341`.
 See [integer overflow policy](/docs/guides/verification-guarantees/#integer-overflow-policy)

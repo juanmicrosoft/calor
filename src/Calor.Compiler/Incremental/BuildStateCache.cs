@@ -73,6 +73,15 @@ internal sealed class BuildFileEntry
     public string? OutputContentHash { get; set; }
 
     /// <summary>
+    /// Hash of this source's declaration surface as compiled (#1836): the text with
+    /// the bodies of row-declared or private callables removed
+    /// (<see cref="Calor.Compiler.Effects.CrossModuleTypeRegistry.DeclarationSurfaceHash"/>).
+    /// When an edited file's surface is unchanged, other files' outputs may be
+    /// reused. Null (older caches, single-file builds) never permits that.
+    /// </summary>
+    public string? DeclarationSurfaceHash { get; set; }
+
+    /// <summary>
     /// File-local diagnostics replayed by the MSBuild task on a warm hit. Paths
     /// are intentionally not persisted; the current source path is supplied at
     /// replay time to keep cache state portable and privacy-aware.
@@ -141,7 +150,9 @@ internal static class BuildStateCache
     // compile-inputs-v4 (#1396) adds the effective type-checking setting and
     // guard-elision policy to the CLI/watch options token; older caches were
     // policy-blind and could replay success under a stricter compile.
-    public const string CurrentFormatVersion = "4.0";
+    // 4.1 (#2060): EffectFunctionSummary.ParameterTypes and EffectCallSummary.ArgumentTypes
+    // select one cross-module overload; a 4.0 summary would charge every overload's row.
+    public const string CurrentFormatVersion = "4.1";
     public const string CurrentCompilerSemanticsVersion = "calor-compile-semantics-v1";
     public const string CurrentOptionsSerializerVersion = "compile-inputs-v4";
     private const string CacheFileName = ".calor-build-state.json";
