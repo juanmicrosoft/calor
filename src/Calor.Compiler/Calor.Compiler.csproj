@@ -157,10 +157,14 @@
     <PackageDownload Include="xunit.extensibility.core" Version="[2.9.2]" />
     <PackageDownload Include="xunit.abstractions" Version="[2.0.3]" />
   </ItemGroup>
+  <PropertyGroup>
+    <!-- NuGetPackageRoot has no trailing slash when NUGET_PACKAGES is set without one. -->
+    <_CalorTestFrameworkPackages>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</_CalorTestFrameworkPackages>
+  </PropertyGroup>
   <ItemGroup>
-    <None Include="$(NuGetPackageRoot)xunit.assert/2.9.2/lib/net6.0/xunit.assert.dll" Link="test-framework/xunit.assert.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(NuGetPackageRoot)xunit.extensibility.core/2.9.2/lib/netstandard1.1/xunit.core.dll" Link="test-framework/xunit.core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(NuGetPackageRoot)xunit.abstractions/2.0.3/lib/netstandard2.0/xunit.abstractions.dll" Link="test-framework/xunit.abstractions.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_CalorTestFrameworkPackages)xunit.assert/2.9.2/lib/net6.0/xunit.assert.dll" Link="test-framework/xunit.assert.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_CalorTestFrameworkPackages)xunit.extensibility.core/2.9.2/lib/netstandard1.1/xunit.core.dll" Link="test-framework/xunit.core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_CalorTestFrameworkPackages)xunit.abstractions/2.0.3/lib/netstandard2.0/xunit.abstractions.dll" Link="test-framework/xunit.abstractions.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
