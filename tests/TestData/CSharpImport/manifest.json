@@ -809,6 +809,14 @@
       "features": ["using-declaration"],
       "expectedResult": "success",
       "notes": "Keep the stream alive through the return expression"
+    },
+    {
+      "id": "102",
+      "file": "Level5_Advanced/102_ConditionalReceiver.cs",
+      "level": 5,
+      "features": ["conditional-unmodeled-placement", "lambda"],
+      "expectedResult": "success",
+      "notes": "Conditional receiver call in a returned lambda"
     }
   ]
 }

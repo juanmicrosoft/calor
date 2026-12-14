@@ -333,6 +333,50 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
     }
 
     [Fact]
+    public void ConditionalReceiver_EvaluatesOnceBeforeUsingDeclarationDisposes()
+    {
+        const string source = """
+            using System;
+            public class Probe : IDisposable
+            {
+                private static int trace;
+                public void Dispose() { trace = trace * 10 + 3; }
+                private static int Check(Func<string, bool> predicate)
+                {
+                    trace = trace * 10 + 2;
+                    return predicate(" x") ? 1 : 0;
+                }
+                private static int Run()
+                {
+                    using var probe = new Probe();
+                    trace = 1;
+                    return Check(s => s
+            #if FEATURE
+                        .Trim()
+            #endif
+                        .StartsWith("x"));
+                }
+                public static int Get()
+                {
+                    int result = Run();
+                    return trace * 10 + result;
+                }
+            }
+            """;
+        var converted = new CSharpToCalorConverter().Convert(source, "Probe.cs");
+        Assert.True(converted.Success, string.Join("; ", converted.Issues.Select(issue => issue.Message)));
+        Assert.Empty(converted.Losses);
+        var compiled = Program.Compile(converted.CalorSource!, "Probe.calr",
+            new Calor.Compiler.CompilationOptions { EnforceEffects = false });
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
+        foreach (var code in new[] { source, compiled.GeneratedCode })
+        {
+            AssertValueTestPasses("conditional-receiver", code, "Get", 1230, [], "Probe");
+            AssertValueTestPasses("conditional-receiver", code, "Get", 1231, ["FEATURE"], "Probe");
+        }
+    }
+
+    [Fact]
     public void AllFixtures_AreCompleteConvertExactlyAndCompile()
     {
         // A single fact rather than a MemberData theory: the registry is legitimately
@@ -489,7 +533,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
             }
         }
         var originalOwner = CurrentProducerFixtures.Contains(name) ? ExpectedOwner(name, valueFixture: false) : null;
-        if (name == "conditional-declaration")
+        if (name is "conditional-declaration" or "conditional-unmodeled-placement")
         {
             AssertValueTestPasses(name, File.ReadAllText(inputPath), runtimeEntryPoint!,
                 doc.RootElement.GetProperty("convertedExpectedUndefinedInt").GetInt32(), [], originalOwner);
@@ -674,6 +718,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
         "conditional-expression-hoisting" => valueFixture
             ? "Fixture.ConditionalExpressionFixture" : "ConditionalExpressionFixture",
         "conditional-using" => valueFixture ? "FixtureTest.ConditionalValue" : "ConditionalValue",
+        "conditional-unmodeled-placement" => "ConditionalReceiver",
         "initializer-interop" => valueFixture
             ? "InitializerInteropTest.InitializerInteropTest" : "InitializerInterop",
         "local-function" => valueFixture ? "Fixture.LocalFunctionFixture" : "LocalFunctionFixture",

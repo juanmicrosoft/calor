@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Conversion.Tests/Calor.Conversion.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1657: execute both conditional receiver branches within the using declaration lifetime"
+}

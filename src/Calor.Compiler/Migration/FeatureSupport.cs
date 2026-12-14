@@ -712,9 +712,9 @@ public static class FeatureSupport
         ["conditional-unmodeled-placement"] = new FeatureInfo
         {
             Name = "conditional-unmodeled-placement",
-            Support = SupportLevel.NotSupported,
-            Description = "Conditional expressions, accessors, lambdas, switch sections, local functions, and similar unmodeled placements preserve the complete enclosing C# boundary as scoped interop",
-            Workaround = "The source is lossless but non-native; review the counted interop boundary"
+            Support = SupportLevel.Partial,
+            Description = "An optional parameterless receiver call inside a returned expression lambda can lift to two pp return branches. Other expression fragments, parameter lists, accessors, switch sections and local functions retain their enclosing C# boundary.",
+            Workaround = "Review preserved C# for placements that cannot lift to complete statements"
         },
         ["conditional-top-level-statement"] = new FeatureInfo
         {

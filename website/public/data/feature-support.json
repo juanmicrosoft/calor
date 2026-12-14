@@ -504,6 +504,11 @@
           "workaround": "Review InteropPreserved losses; preservation is lossless but not fully native"
         },
         {
+          "name": "conditional-unmodeled-placement",
+          "description": "An optional parameterless receiver call inside a returned expression lambda can lift to two pp return branches. Other expression fragments, parameter lists, accessors, switch sections and local functions retain their enclosing C# boundary.",
+          "workaround": "Review preserved C# for placements that cannot lift to complete statements"
+        },
+        {
           "name": "namespace",
           "description": "One namespace scope with no using directives of its own converts natively. Other namespace layouts are recorded as namespace-topology and are usually preserved as whole-file C# interop",
           "workaround": "No action needed: calor convert and calor migrate still write the file, with the original C# preserved exactly inside the .calr output"
@@ -614,11 +619,6 @@
           "name": "conditional-statement",
           "description": "Method block statement branches preserve #if/#elif/#else nesting as conditional-compilation AST; unsupported statement shapes remain explicit interop",
           "workaround": "Review counted interop inside complex switch/accessor/lambda directive placements"
-        },
-        {
-          "name": "conditional-unmodeled-placement",
-          "description": "Conditional expressions, accessors, lambdas, switch sections, local functions, and similar unmodeled placements preserve the complete enclosing C# boundary as scoped interop",
-          "workaround": "The source is lossless but non-native; review the counted interop boundary"
         },
         {
           "name": "conditional-top-level-statement",

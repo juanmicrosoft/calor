@@ -1,0 +1,13 @@
+module Fixture overflow unchecked
+  using System
+
+  module ConditionalReceiver
+    func Get () → int
+      !
+      pp FEATURE
+        return Check((string:s) => ((s).Trim()).StartsWith("x"))
+      pp else
+        return Check((string:s) => (s).StartsWith("x"))
+
+    func Check <! callback0> private (Func<string, bool>:predicate ! callback0) → int
+      return (predicate(" x") ? 1 : 0)
