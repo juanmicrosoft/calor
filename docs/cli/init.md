@@ -251,7 +251,9 @@ See [`calor mcp`](/calor/cli/mcp/) for the complete list of available tools.
 Codex CLI supports lifecycle hooks. The generated project hooks validate
 `apply_patch`/`Edit`/`Write` destinations before file changes and lint changed
 `.calr` files afterward. Use `/hooks` to review and trust the exact hook
-definitions. Specialized Codex file-change paths may bypass lifecycle hooks;
+definitions. Specialized Codex file-change paths may bypass lifecycle hooks: on Codex CLI
+0.172.0 the `apply_patch` path ran neither hook phase in the #709 smoke run (2026-12-14), as on
+0.144.6 in July, so `scripts/check-calor-first-diff.sh` in CI is the enforcement;
 run the Codex smoke test and retain repository builds, tests, and `calor assess`
 as required verification. For a merge-time backstop, run
 `bash scripts/check-calor-first-diff.sh --working-tree`; CI runs the same guard

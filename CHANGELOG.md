@@ -15,6 +15,14 @@ All notable changes to this project will be documented in this file.
   sandbox denial as an isolation violation, so Codex reads **not measured**. No Codex result was
   read or is reported. The sandbox profile now allows those specific read-only system files
   (#2100). Report: [`bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md`](bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md).
+- **Codex hook smoke run (#709): client limit.** One registered run checked whether the
+  lifecycle hooks that `calor init --ai codex` generates take effect on Codex CLI 0.172.0. Codex
+  used the Calor MCP server, the build passed and the held-out tests passed. The hooks were
+  enabled, but neither the pre-write hook nor the post-write lint hook ran when Codex wrote files
+  with `apply_patch`. This matches the earlier run on Codex CLI 0.144.6. The hooks remain
+  best-effort guidance. The enforcement is the Calor-first check in CI
+  (`scripts/check-calor-first-diff.sh`). The run used the maintainer's subscription, with no
+  charge. Record: [`bench/phase0-agent-native/CODEX-SMOKE.md`](bench/phase0-agent-native/CODEX-SMOKE.md).
 - **Rust cost reading (#1831).** One registered epoch measured how far apart C#, Calor and Rust
   are in tokens and dollars per accepted task. It used two small green-field tasks, one agent
   (Claude Code) and one model, with 10 runs per language per task. Every run in every language
