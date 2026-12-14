@@ -707,8 +707,8 @@
         },
         {
           "name": "default-lambda-parameter",
-          "description": "default lambda parameters (C# 12) are not supported",
-          "workaround": "Use method overloads or null checks inside lambda"
+          "description": "For a C# 12 lambda with a default parameter, the converter preserves the enclosing statement or member as raw C# even when every call supplies the argument.",
+          "workaround": "Pass the default value explicitly at each call that omits the argument before removing the default"
         },
         {
           "name": "file-scoped-type",
@@ -752,7 +752,7 @@
         },
         {
           "name": "using-type-alias",
-          "description": "using type aliases for tuples/complex types (C# 12) are not supported",
+          "description": "The migration analyzer flags type aliases, but default conversion round-trips the C# 12 tuple alias using Point = (int X, int Y) and its field access without raw C#. Other alias targets are not guaranteed.",
           "workaround": "Define explicit record or class types"
         },
         {

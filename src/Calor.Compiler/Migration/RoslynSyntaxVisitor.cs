@@ -6284,7 +6284,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 or "alias-qualified-value"
                 or "explicit-interface" or "null-forgiving-expression"
                 or "conditional-expression-hoisting" or "initializer-interop" or "linq-query"
-                or "dictionary-initializer" or "default-expression"
+                or "dictionary-initializer" or "default-expression" or "default-lambda-parameter"
                 || SyntaxCapabilityClassifier.RequiredUnsupportedFeatures.Contains(
                     escalation.FeatureName))
                 ? escalation.FeatureName
@@ -16295,6 +16295,11 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private LambdaExpressionNode ConvertLambdaExpression(LambdaExpressionSyntax lambda)
     {
         _context.RecordFeatureUsage("lambda");
+
+        // The inferred delegate's Invoke metadata includes defaults even when every call supplies a value.
+        if (lambda is ParenthesizedLambdaExpressionSyntax parenLambda
+            && parenLambda.ParameterList.Parameters.Any(parameter => parameter.Default != null))
+            throw EscalateExpression(lambda, "default-lambda-parameter");
 
         var id = _context.GenerateId("lam");
         var parameters = new List<LambdaParameterNode>();

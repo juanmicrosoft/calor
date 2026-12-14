@@ -489,7 +489,7 @@ public sealed class MigrationAnalyzer
             result.Add(new UnsupportedConstruct
             {
                 Name = "default-lambda-parameter",
-                Description = "default lambda parameters (C# 12) not yet supported",
+                Description = Migration.FeatureSupport.DefaultLambdaParameterDescription,
                 Count = visitor.DefaultLambdaParameterCount,
                 Examples = visitor.DefaultLambdaParameterExamples
             });
@@ -533,7 +533,7 @@ public sealed class MigrationAnalyzer
             result.Add(new UnsupportedConstruct
             {
                 Name = "using-type-alias",
-                Description = "using type aliases (C# 12) not yet supported",
+                Description = Migration.FeatureSupport.UsingTypeAliasDescription,
                 Count = visitor.UsingTypeAliasCount,
                 Examples = visitor.UsingTypeAliasExamples
             });
