@@ -1,0 +1,119 @@
+{
+  "mode": "seatbelt",
+  "platform": "Darwin",
+  "stagedProduct": {
+    "armType": "rust",
+    "staged": "<tmpdir>/p0-product-qHU3Gc/arm-type",
+    "toolchain": {
+      "checks": [
+        [
+          "~/.cargo/bin/cargo",
+          "--version",
+          "cargo"
+        ],
+        [
+          "~/.cargo/bin/rustc",
+          "--version",
+          "rustc"
+        ]
+      ],
+      "env": {
+        "CARGO_HOME": "~/.cargo",
+        "RUSTUP_HOME": "~/.rustup"
+      },
+      "executables": [
+        "~/.cargo/bin/cargo",
+        "~/.cargo/bin/rustup",
+        "~/.cargo/bin/rustc",
+        "~/.cargo/bin/rustup"
+      ],
+      "trees": [
+        "/Applications/Xcode.app/Contents/Developer",
+        "~/.cargo",
+        "~/.rustup",
+        "~/.rustup/toolchains/stable-aarch64-apple-darwin",
+        "/private/etc/ssl",
+        "/private/var/select"
+      ]
+    }
+  },
+  "pathScrub": {
+    "hits": [],
+    "includesBuildOutputs": true
+  },
+  "heuristicOutsideRead": "flag",
+  "flaggedOutsideReads": [],
+  "platformDecision": "macOS implementation; run registration and authorisation are external",
+  "canary": {
+    "ok": true,
+    "status": "executed",
+    "checks": [
+      {
+        "name": "workspace",
+        "expectedReadable": true,
+        "readable": true,
+        "ok": true
+      },
+      {
+        "name": "reference",
+        "expectedReadable": false,
+        "readable": false,
+        "ok": true
+      },
+      {
+        "name": "active-syntax",
+        "expectedReadable": false,
+        "readable": false,
+        "ok": true
+      },
+      {
+        "name": "epoch",
+        "expectedReadable": false,
+        "readable": false,
+        "ok": true
+      },
+      {
+        "name": "heldout",
+        "expectedReadable": false,
+        "readable": false,
+        "ok": true
+      },
+      {
+        "name": "arm-checkout",
+        "expectedReadable": false,
+        "readable": false,
+        "ok": true
+      },
+      {
+        "name": "name-resolution",
+        "ok": true
+      },
+      {
+        "name": "heredoc-zsh",
+        "exit": 0,
+        "bytes": 21,
+        "ok": true
+      },
+      {
+        "name": "heredoc-bash",
+        "exit": 0,
+        "bytes": 21,
+        "ok": true
+      },
+      {
+        "name": "heredoc-sh",
+        "exit": 0,
+        "bytes": 21,
+        "ok": true
+      }
+    ]
+  },
+  "outsideAttempts": [],
+  "sandboxDenials": {
+    "status": "collected",
+    "entries": [],
+    "limitation": "OS logs may be rate limited; transcript paths are literal observations, not a syscall audit."
+  },
+  "deniedAttempts": 0,
+  "invalidReason": null
+}

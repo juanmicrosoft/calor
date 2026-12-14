@@ -15,6 +15,16 @@ All notable changes to this project will be documented in this file.
   sandbox denial as an isolation violation, so Codex reads **not measured**. No Codex result was
   read or is reported. The sandbox profile now allows those specific read-only system files
   (#2100). Report: [`bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md`](bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md).
+- **Rust cost reading (#1831).** One registered epoch measured how far apart C#, Calor and Rust
+  are in tokens and dollars per accepted task. It used two small green-field tasks, one agent
+  (Claude Code) and one model, with 10 runs per language per task. Every run in every language
+  passed the tests on its first build. Rust against C# is **mixed**: Rust cost less than C# on
+  one task and more on the other, and their token use was not distinguishable on either. Calor
+  cost more than both Rust and C# on both tasks. This is a cost distance, not a benefit test,
+  and is compared with no earlier epoch. The registration pinned an older patch version of the
+  agent client than the runs used, so the reading is conditional on that deviation. The runs
+  used the maintainer's subscription, with no charge. Report:
+  [`bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md`](bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md).
 - **Seeded-defect replication with three conditions (#1810).** Three conditions ran on the
   seeded-defect fixtures (small modules, each with one planted defect), with one pinned
   model and Calor at the post-rewrite commit: conventional C#, C# equipped with executable
