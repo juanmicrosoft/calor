@@ -49,9 +49,14 @@ NUSPEC="$(zip_list "$NUPKG" | grep -E '^Calor\.Sdk(\.[^/]+)?\.nuspec$' | head -1
 if [ -z "$NUSPEC" ]; then
   echo "ERROR: Calor.Sdk package contains no nuspec" >&2
   MISSING=1
-elif zip_cat "$NUPKG" "$NUSPEC" | grep -q '<dependency '; then
-  echo "ERROR: self-contained Calor.Sdk package must not declare external package dependencies" >&2
-  MISSING=1
+else
+  # Read the nuspec before matching: `zip_cat | grep -q` under pipefail can fail
+  # after a match, which would hide a declared dependency.
+  NUSPEC_XML="$(zip_cat "$NUPKG" "$NUSPEC")"
+  if grep -q '<dependency ' <<<"$NUSPEC_XML"; then
+    echo "ERROR: self-contained Calor.Sdk package must not declare external package dependencies" >&2
+    MISSING=1
+  fi
 fi
 
 if grep -qE '^tasks/net10\.0/runtimes/(osx-x64|win-x86)/' <<<"$LISTING"; then

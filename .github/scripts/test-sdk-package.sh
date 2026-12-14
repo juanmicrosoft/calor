@@ -79,7 +79,11 @@ if [ -n "${CALOR_SDK_EXPECTED_RID:-}" ]; then
       ;;
   esac
 
-  if ! zip_list "$NUPKG" | grep -qxF "$NATIVE_ENTRY"; then
+  # Capture the listing before matching. In `zip_list | grep -q` under pipefail,
+  # grep exits at the first match, the writer can then die on the closed pipe,
+  # and the failed pipeline reads as "entry missing" for an entry that is there.
+  PACKAGE_ENTRIES="$(zip_list "$NUPKG")"
+  if ! grep -qxF "$NATIVE_ENTRY" <<<"$PACKAGE_ENTRIES"; then
     echo "ERROR: package is missing current runner native: $NATIVE_ENTRY" >&2
     exit 1
   fi
