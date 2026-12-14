@@ -282,13 +282,23 @@ public sealed class BreakingWindowRewriterTests : IDisposable
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             helpers.Sites.Select(s => $"{s.Line}:{s.Column}"));
         Assert.All(helpers.Sites, s => Assert.Equal("exception-throw-helpers", s.RuleId));
-        Assert.Equal(2, CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.34").ExitCode);
+        Assert.Equal(2, CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "invalid").ExitCode);
         File.WriteAllText(Path.Combine(_directory, "a.calr"), before);
         var (exit, json, error) = CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.33",
             "--dry-run", "--format", "json");
         Assert.True(exit == 0, error);
         Assert.Contains("namespace-default-unknown", json, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(Path.Combine(_directory, "a.calr")));
+    }
+
+    [Fact]
+    public void BclAdditions_ReportsResolverCallbacksButNotUnchangedOptionReads()
+    {
+        var before = Fixture("bcl-additions-net11", "before.calr.txt");
+        var result = Run(before, BreakingWindowRules.Batches["0.34"]);
+        Assert.Equal(Fixture("bcl-additions-net11", "sites.txt").Trim(),
+            string.Join("\n", result.Sites.Select(s => $"{s.Line}:{s.Column}")));
+        Assert.Contains("JsonSerializerOptions.GetTypeInfo", Assert.Single(result.Sites).Message, StringComparison.Ordinal);
     }
 
     [Fact]

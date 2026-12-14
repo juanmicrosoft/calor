@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Breaking changes
+
+Several .NET calls used to pass in a pure function because they inherited a
+blanket effect contract. These corrections fall under edition 2026's soundness
+exception (#1640). Run `calor fix <path> --migrate 0.34` on the target runtime
+to list affected calls. Add the indicated effect to the enclosing public row:
+
+- `mut`: setting `HttpRequestMessage.ConnectionId` or
+  `JsonSerializerOptions.InferClosedTypePolymorphism`, `IPEndPoint.TryFormat`,
+  the UTF-8 `IPEndPoint.TryParse` overload, `StringBuilder.MoveChunks` and
+  `StringBuilder.TryGetRuneAt`. These write receiver or caller-owned state.
+  Ordinary property assignments already charged `mut` independently of the setter.
+- `throw`: UTF-8 `IPEndPoint.Parse`, `StringBuilder.GetRuneAt`,
+  `Aes.GetKeyWrapLength` and the buffer-only `HMACSHA256.Verify` overloads.
+- `unknown`: `Aes.EncryptKeyWrap`, `DecryptKeyWrap` and `TryDecryptKeyWrap`,
+  stream-based `HMACSHA256.Verify` and `VerifyAsync`, and
+  `JsonSerializerOptions.GetTypeInfo` and `TryGetTypeInfo`. Providers, streams
+  and metadata resolvers can run application code. The JSON correction covers
+  the existing .NET 10 overloads as well as the new .NET 11 generic methods.
+  `HMACSHA256.Verify` also charges `unknown` when the overload is unresolved.
+
+`File.CreateHardLink` and `FileInfo.CreateAsHardLink` now charge `fs:w`.
+The new `Dns.Resolve*` queries charge `net:r` instead of an unknown call.
+
 ## [0.33.0] - 2026-12-14
 
 Calor 0.33 declares the first edition, **edition 2026**. An *edition* is a named set of

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1640: compare targeting packs and verify every BCL addition against the embedded manifests"
+}

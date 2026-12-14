@@ -1,0 +1,972 @@
+# Microsoft.NETCore.App.Ref 10.0.16 -> 11.0.1; including descendants: System.IO, System.Net, System.Security.Cryptography, System.Collections, System.Text, System.Threading
+F:System.IO.Compression.ZipCompressionMethod.Deflate	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipCompressionMethod.Deflate64	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipCompressionMethod.Stored	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipEncryptionMethod.Aes128	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipEncryptionMethod.Aes192	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipEncryptionMethod.Aes256	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipEncryptionMethod.None	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipEncryptionMethod.Unknown	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.Compression.ZipEncryptionMethod.ZipCrypto	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.BlockDevice	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.CharacterDevice	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.Directory	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.Pipe	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.RegularFile	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.Socket	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.SymbolicLink	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.IO.FileHandleType.Unknown	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DecompressionMethods.Zstandard	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DnsResponseCode.FormatError	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DnsResponseCode.NoError	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DnsResponseCode.NotImplemented	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DnsResponseCode.NxDomain	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DnsResponseCode.Refused	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.DnsResponseCode.ServerFailure	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Mime.MediaTypeNames.Video.Mp4	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Mime.MediaTypeNames.Video.Mpeg	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Mime.MediaTypeNames.Video.Ogg	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Mime.MediaTypeNames.Video.QuickTime	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Mime.MediaTypeNames.Video.WebM	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Quic.QuicStream.DefaultPriority	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.CertificateRequested	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.Closed	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.Complete	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.DestinationTooSmall	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.NeedMoreData	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.NeedsCertificateValidation	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Security.TlsOperationStatus.NeedsTlsContext	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Sockets.ConnectAlgorithm.Default	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Net.Sockets.ConnectAlgorithm.Parallel	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeAead.AES_128_GCM	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeAead.AES_256_GCM	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeAead.ChaCha20Poly1305	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKdf.HKDF_SHA256	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKdf.HKDF_SHA384	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKdf.HKDF_SHA512	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKdf.SHAKE128	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKdf.SHAKE256	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.DHKEM_P256_HKDF_SHA256	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.DHKEM_P384_HKDF_SHA384	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.DHKEM_P521_HKDF_SHA512	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.DHKEM_X25519_HKDF_SHA256	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.MLKEM1024_P384	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.MLKEM768_P256	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.MLKEM_1024	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.MLKEM_512	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.HpkeKem.MLKEM_768	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.X25519DiffieHellman.PrivateKeySizeInBytes	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.X25519DiffieHellman.PublicKeySizeInBytes	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Security.Cryptography.X25519DiffieHellman.SecretAgreementSizeInBytes	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Text.Json.Serialization.JsonKnownNamingPolicy.PascalCase	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Text.Json.Serialization.JsonTypeClassifierKind.None	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Text.Json.Serialization.JsonTypeClassifierKind.PolymorphicType	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Text.Json.Serialization.JsonTypeClassifierKind.Union	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Union	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+F:System.Text.RegularExpressions.RegexOptions.AnyNewLine	unknown	Fields need explicit read contracts; do not infer one from the enclosing enum or type.
+M:System.Collections.BitArray.#ctor(System.ReadOnlySpan{System.Boolean})	unknown	No reviewed contract for bit storage allocation or inspection.
+M:System.Collections.BitArray.#ctor(System.ReadOnlySpan{System.Byte})	unknown	No reviewed contract for bit storage allocation or inspection.
+M:System.Collections.BitArray.#ctor(System.ReadOnlySpan{System.Int32})	unknown	No reviewed contract for bit storage allocation or inspection.
+M:System.Collections.BitArray.PopCount	unknown	No reviewed contract for bit storage allocation or inspection.
+M:System.Collections.Generic.EqualityComparer`1.Create``1(System.Func{`0,``0},System.Collections.Generic.IEqualityComparer{``0})	unknown	The comparer accepts application-defined projection and comparison behavior.
+M:System.IO.Compression.BrotliCompressionOptions.get_WindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.BrotliCompressionOptions.set_WindowLog2(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.DeflateDecoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateDecoder.Decompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateDecoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateDecoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateDecoder.TryDecompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.#ctor(System.IO.Compression.ZLibCompressionOptions)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.#ctor(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.#ctor(System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@,System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.Flush(System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.GetMaxCompressedLength(System.Int64)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.DeflateEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipDecoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipDecoder.Decompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipDecoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipDecoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipDecoder.TryDecompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.#ctor(System.IO.Compression.ZLibCompressionOptions)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.#ctor(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.#ctor(System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@,System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.Flush(System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.GetMaxCompressedLength(System.Int64)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.GZipEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibCompressionOptions.get_DefaultWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZLibCompressionOptions.get_MaxWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZLibCompressionOptions.get_MinWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZLibCompressionOptions.get_WindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZLibCompressionOptions.set_WindowLog2(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZLibDecoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibDecoder.Decompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibDecoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibDecoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibDecoder.TryDecompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.#ctor(System.IO.Compression.ZLibCompressionOptions)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.#ctor(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.#ctor(System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@,System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.Flush(System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.GetMaxCompressedLength(System.Int64)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZLibEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZipArchive.CreateEntry(System.String,System.IO.Compression.CompressionLevel,System.ReadOnlySpan{System.Char},System.IO.Compression.ZipEncryptionMethod)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchive.CreateEntry(System.String,System.ReadOnlySpan{System.Char},System.IO.Compression.ZipEncryptionMethod)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.Open(System.IO.FileAccess)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.Open(System.IO.FileAccess,System.ReadOnlySpan{System.Char})	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.Open(System.ReadOnlySpan{System.Char})	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.OpenAsync(System.IO.FileAccess,System.ReadOnlySpan{System.Char},System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.OpenAsync(System.IO.FileAccess,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.OpenAsync(System.ReadOnlySpan{System.Char},System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.get_CompressionMethod	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.get_EncryptionMethod	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipArchiveEntry.get_VersionMadeBy	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZipExtractionOptions.#ctor	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipExtractionOptions.get_EntryNameEncoding	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipExtractionOptions.get_OverwriteFiles	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipExtractionOptions.get_Password	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipExtractionOptions.set_EntryNameEncoding(System.Text.Encoding)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipExtractionOptions.set_OverwriteFiles(System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipExtractionOptions.set_Password(System.ReadOnlyMemory{System.Char})	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZipFile.CreateFromDirectory(System.String,System.IO.Stream,System.IO.Compression.ZipFileCreationOptions)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.CreateFromDirectory(System.String,System.String,System.IO.Compression.ZipFileCreationOptions)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.CreateFromDirectoryAsync(System.String,System.IO.Stream,System.IO.Compression.ZipFileCreationOptions,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.CreateFromDirectoryAsync(System.String,System.String,System.IO.Compression.ZipFileCreationOptions,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.ExtractToDirectory(System.IO.Stream,System.String,System.IO.Compression.ZipExtractionOptions)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.ExtractToDirectory(System.String,System.String,System.IO.Compression.ZipExtractionOptions)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.ExtractToDirectoryAsync(System.IO.Stream,System.String,System.IO.Compression.ZipExtractionOptions,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFile.ExtractToDirectoryAsync(System.String,System.String,System.IO.Compression.ZipExtractionOptions,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.#ctor	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.get_CompressionLevel	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.get_EncryptionMethod	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.get_EntryNameEncoding	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.get_IncludeBaseDirectory	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.get_Password	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.set_CompressionLevel(System.IO.Compression.CompressionLevel)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.set_EncryptionMethod(System.IO.Compression.ZipEncryptionMethod)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.set_EntryNameEncoding(System.Text.Encoding)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.set_IncludeBaseDirectory(System.Boolean)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileCreationOptions.set_Password(System.ReadOnlyMemory{System.Char})	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(System.IO.Compression.ZipArchive,System.String,System.String,System.IO.Compression.CompressionLevel,System.ReadOnlySpan{System.Char},System.IO.Compression.ZipEncryptionMethod)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(System.IO.Compression.ZipArchive,System.String,System.String,System.ReadOnlySpan{System.Char},System.IO.Compression.ZipEncryptionMethod)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(System.IO.Compression.ZipArchive,System.String,System.String,System.IO.Compression.CompressionLevel,System.ReadOnlyMemory{System.Char},System.IO.Compression.ZipEncryptionMethod,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(System.IO.Compression.ZipArchive,System.String,System.String,System.ReadOnlyMemory{System.Char},System.IO.Compression.ZipEncryptionMethod,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.ExtractToDirectory(System.IO.Compression.ZipArchive,System.String,System.IO.Compression.ZipExtractionOptions)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.ExtractToDirectoryAsync(System.IO.Compression.ZipArchive,System.String,System.IO.Compression.ZipExtractionOptions,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.ExtractToFile(System.IO.Compression.ZipArchiveEntry,System.String,System.IO.Compression.ZipExtractionOptions)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZipFileExtensions.ExtractToFileAsync(System.IO.Compression.ZipArchiveEntry,System.String,System.IO.Compression.ZipExtractionOptions,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Keep archive I/O charge for reading sources and writing extracted files or archives.
+M:System.IO.Compression.ZstandardCompressionOptions.#ctor	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_AppendChecksum	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_DefaultQuality	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_DefaultWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_Dictionary	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_EnableLongDistanceMatching	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_MaxQuality	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_MaxWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_MinQuality	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_MinWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_Quality	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_TargetBlockSize	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.get_WindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.set_AppendChecksum(System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.set_Dictionary(System.IO.Compression.ZstandardDictionary)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.set_EnableLongDistanceMatching(System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.set_Quality(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.set_TargetBlockSize(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardCompressionOptions.set_WindowLog2(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardDecoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.#ctor(System.IO.Compression.ZstandardDecompressionOptions)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.#ctor(System.IO.Compression.ZstandardDictionary)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.#ctor(System.IO.Compression.ZstandardDictionary,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.#ctor(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.Decompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.SetPrefix(System.ReadOnlyMemory{System.Byte})	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.TryDecompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.TryDecompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.IO.Compression.ZstandardDictionary)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecoder.TryGetMaxDecompressedLength(System.ReadOnlySpan{System.Byte},System.Int64@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDecompressionOptions.#ctor	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardDecompressionOptions.get_Dictionary	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardDecompressionOptions.get_MaxWindowLog2	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardDecompressionOptions.set_Dictionary(System.IO.Compression.ZstandardDictionary)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardDecompressionOptions.set_MaxWindowLog2(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the broad codec policy for configuration; fs:rw overstates in-memory work.
+M:System.IO.Compression.ZstandardDictionary.Create(System.ReadOnlySpan{System.Byte})	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDictionary.Create(System.ReadOnlySpan{System.Byte},System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDictionary.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDictionary.Train(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Int32},System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardDictionary.get_Data	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.#ctor	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.#ctor(System.IO.Compression.ZstandardCompressionOptions)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.#ctor(System.IO.Compression.ZstandardDictionary)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.#ctor(System.IO.Compression.ZstandardDictionary,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.#ctor(System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.#ctor(System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@,System.Boolean)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.Dispose	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.Flush(System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.GetMaxCompressedLength(System.Int64)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.Reset	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.SetPrefix(System.ReadOnlyMemory{System.Byte})	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.SetSourceLength(System.Int64)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.IO.Compression.ZstandardDictionary,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardEncoder.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Keep the codec family charge; not evidence of file access or a precise buffer contract.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.CompressionLevel)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.CompressionLevel,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.CompressionMode)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.CompressionMode,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.CompressionMode,System.IO.Compression.ZstandardDictionary,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.ZstandardCompressionOptions,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.ZstandardDecoder,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.ZstandardDecompressionOptions,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.#ctor(System.IO.Stream,System.IO.Compression.ZstandardEncoder,System.Boolean)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.BeginRead(System.Byte[],System.Int32,System.Int32,System.AsyncCallback,System.Object)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.BeginWrite(System.Byte[],System.Int32,System.Int32,System.AsyncCallback,System.Object)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.DisposeAsync	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.EndRead(System.IAsyncResult)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.EndWrite(System.IAsyncResult)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.Flush	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.FlushAsync(System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.Read(System.Byte[],System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.Read(System.Span{System.Byte})	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.ReadByte	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.Seek(System.Int64,System.IO.SeekOrigin)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.SetLength(System.Int64)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.SetSourceLength(System.Int64)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.Write(System.Byte[],System.Int32,System.Int32)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.Write(System.ReadOnlySpan{System.Byte})	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.WriteByte(System.Byte)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.get_BaseStream	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.get_CanRead	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.get_CanSeek	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.get_CanWrite	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.get_Length	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.get_Position	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.Compression.ZstandardStream.set_Position(System.Int64)	namespace System.IO.Compression: fs:rw	Retain compression stream I/O policy; not proof of effects of custom backing streams.
+M:System.IO.DirectoryNotFoundException.#ctor(System.String,System.String)	unknown	Do not generalize exception construction, formatting or serialization to a pure type default.
+M:System.IO.DirectoryNotFoundException.#ctor(System.String,System.String,System.Exception)	unknown	Do not generalize exception construction, formatting or serialization to a pure type default.
+M:System.IO.DirectoryNotFoundException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)	unknown	Do not generalize exception construction, formatting or serialization to a pure type default.
+M:System.IO.DirectoryNotFoundException.ToString	unknown	Do not generalize exception construction, formatting or serialization to a pure type default.
+M:System.IO.DirectoryNotFoundException.get_DirectoryPath	unknown	Do not generalize exception construction, formatting or serialization to a pure type default.
+M:System.IO.File.CreateHardLink(System.String,System.String)	member: fs:w	Creating a hard link changes the directory.
+M:System.IO.File.OpenNullHandle	unknown	Opening an OS device handle is not ordinary file-content access.
+M:System.IO.FileInfo.CreateAsHardLink(System.String)	member: fs:w	Creating a hard link changes the directory.
+M:System.IO.Pipes.NamedPipeClientStream.#ctor(System.IO.Pipes.PipeDirection,System.Boolean,Microsoft.Win32.SafeHandles.SafePipeHandle)	unknown	Ownership and use of an existing pipe handle need an IPC contract.
+M:System.IO.ReadOnlyMemoryStream.#ctor(System.ReadOnlyMemory{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.CopyTo(System.IO.Stream,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.CopyToAsync(System.IO.Stream,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.Flush	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.FlushAsync(System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.Read(System.Byte[],System.Int32,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.Read(System.Span{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.ReadByte	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.Seek(System.Int64,System.IO.SeekOrigin)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.SetLength(System.Int64)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.Write(System.Byte[],System.Int32,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.Write(System.ReadOnlySpan{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.WriteByte(System.Byte)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.get_CanRead	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.get_CanSeek	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.get_CanWrite	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.get_Length	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.get_Position	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.ReadOnlyMemoryStream.set_Position(System.Int64)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.#ctor(System.ReadOnlyMemory{System.Char},System.Text.Encoding)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.#ctor(System.String,System.Text.Encoding)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.Flush	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.FlushAsync(System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.Read(System.Byte[],System.Int32,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.Read(System.Span{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.ReadByte	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.Seek(System.Int64,System.IO.SeekOrigin)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.SetLength(System.Int64)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.Write(System.Byte[],System.Int32,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.Write(System.ReadOnlySpan{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.get_CanRead	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.get_CanSeek	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.get_CanWrite	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.get_Encoding	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.get_Length	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.get_Position	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.StringStream.set_Position(System.Int64)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.TextWriter.Write(System.Text.Rune)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.TextWriter.WriteAsync(System.String,System.Threading.CancellationToken)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.TextWriter.WriteAsync(System.Text.Rune)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.TextWriter.WriteLine(System.Text.Rune)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.TextWriter.WriteLineAsync(System.String,System.Threading.CancellationToken)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.TextWriter.WriteLineAsync(System.Text.Rune)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.TextWriter.WriteLineAsync(System.Threading.CancellationToken)	member: cw	Retain the TextWriter output contract for this overload.
+M:System.IO.WritableMemoryStream.#ctor(System.Memory{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.CopyTo(System.IO.Stream,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.CopyToAsync(System.IO.Stream,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.Flush	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.FlushAsync(System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.Read(System.Byte[],System.Int32,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.Read(System.Span{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.ReadByte	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.Seek(System.Int64,System.IO.SeekOrigin)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.SetLength(System.Int64)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.Write(System.Byte[],System.Int32,System.Int32)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.Write(System.ReadOnlySpan{System.Byte})	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.WriteByte(System.Byte)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.get_CanRead	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.get_CanSeek	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.get_CanWrite	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.get_Length	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.get_Position	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.IO.WritableMemoryStream.set_Position(System.Int64)	unknown	Memory-backed streams need separate cursor, buffer and callback contracts, not a filesystem default.
+M:System.Net.AddressRecord.get_Address	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.AddressRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.CNameRecord.get_CanonicalName	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.CNameRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.Dns.ResolveAddresses(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveAddresses(System.String,System.Net.Sockets.AddressFamily)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveAddressesAsync(System.String,System.Net.Sockets.AddressFamily,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveAddressesAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveCName(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveCNameAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveMx(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveMxAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveNs(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveNsAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolvePtr(System.Net.IPAddress)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolvePtr(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolvePtrAsync(System.Net.IPAddress,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolvePtrAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveSrv(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveSrvAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveTxt(System.String)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.Dns.ResolveTxtAsync(System.String,System.Threading.CancellationToken)	member: net:r	A DNS query reads network records like GetHostAddresses.
+M:System.Net.DnsResolver.#ctor	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.#ctor(System.Net.DnsResolverOptions)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.Dispose	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.DisposeAsync	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveAddresses(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveAddresses(System.String,System.Net.Sockets.AddressFamily)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveAddressesAsync(System.String,System.Net.Sockets.AddressFamily,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveAddressesAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveCName(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveCNameAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveMx(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveMxAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveNs(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveNsAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolvePtr(System.Net.IPAddress)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolvePtr(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolvePtrAsync(System.Net.IPAddress,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolvePtrAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveSrv(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveSrvAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveTxt(System.String)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolver.ResolveTxtAsync(System.String,System.Threading.CancellationToken)	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolverOptions.#ctor	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolverOptions.get_Servers	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResolverOptions.set_Servers(System.Collections.Generic.IList{System.Net.IPEndPoint})	unknown	Custom resolver configuration and lifetime are outside the static Dns lookup contract.
+M:System.Net.DnsResult`1.get_NegativeCacheTtl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.DnsResult`1.get_Records	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.DnsResult`1.get_ResponseCode	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.Http.BrotliCompressedContent.#ctor(System.Net.Http.HttpContent,System.IO.Compression.BrotliCompressionOptions)	namespace System.Net.Http: net:rw	Retain HTTP payload policy; custom content behavior is not verified.
+M:System.Net.Http.BrotliCompressedContent.#ctor(System.Net.Http.HttpContent,System.IO.Compression.CompressionLevel)	namespace System.Net.Http: net:rw	Retain HTTP payload policy; custom content behavior is not verified.
+M:System.Net.Http.GZipCompressedContent.#ctor(System.Net.Http.HttpContent,System.IO.Compression.CompressionLevel)	namespace System.Net.Http: net:rw	Retain HTTP payload policy; custom content behavior is not verified.
+M:System.Net.Http.GZipCompressedContent.#ctor(System.Net.Http.HttpContent,System.IO.Compression.ZLibCompressionOptions)	namespace System.Net.Http: net:rw	Retain HTTP payload policy; custom content behavior is not verified.
+M:System.Net.Http.HttpRequestMessage.get_ConnectionId	defaultEffects System.Net.Http.HttpRequestMessage: [pure]	Reads the stored connection identifier; does not initiate a connection.
+M:System.Net.Http.HttpRequestMessage.set_ConnectionId(System.Nullable{System.Int64})	member: mut	Updates the supplied object's configuration.
+M:System.Net.Http.SocketsHttpConnectionContext.get_ConnectionId	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpConnectionEvictionContext.get_Age	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpConnectionEvictionContext.get_ConnectionId	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpConnectionEvictionContext.get_DnsEndPoint	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpConnectionEvictionContext.get_HttpVersion	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpConnectionEvictionContext.get_RemoteEndPoint	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpHandler.get_InitialHttp2MaxConcurrentStreams	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpHandler.get_ShouldEvictConnection	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpHandler.set_InitialHttp2MaxConcurrentStreams(System.Int32)	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpHandler.set_ShouldEvictConnection(System.Func{System.Net.Http.SocketsHttpConnectionEvictionContext,System.Threading.CancellationToken,System.Threading.Tasks.Task{System.Boolean}})	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.SocketsHttpPlaintextStreamFilterContext.get_ConnectionId	namespace System.Net.Http: net:rw	Use the HTTP transport policy for connection settings and context; not proof of network activity.
+M:System.Net.Http.ZstandardCompressedContent.#ctor(System.Net.Http.HttpContent,System.IO.Compression.CompressionLevel)	namespace System.Net.Http: net:rw	Retain HTTP payload policy; custom content behavior is not verified.
+M:System.Net.Http.ZstandardCompressedContent.#ctor(System.Net.Http.HttpContent,System.IO.Compression.ZstandardCompressionOptions)	namespace System.Net.Http: net:rw	Retain HTTP payload policy; custom content behavior is not verified.
+M:System.Net.IPEndPoint.Parse(System.ReadOnlySpan{System.Byte})	member: throw	Invalid UTF-8 endpoint input can raise FormatException.
+M:System.Net.IPEndPoint.TryFormat(System.Span{System.Byte},System.Int32@)	member: mut	Writes the destination span and output count.
+M:System.Net.IPEndPoint.TryFormat(System.Span{System.Char},System.Int32@)	member: mut	Writes the destination span and output count.
+M:System.Net.IPEndPoint.TryParse(System.ReadOnlySpan{System.Byte},System.Net.IPEndPoint@)	member: mut	Writes the caller's out parameter.
+M:System.Net.Mime.MediaTypeMap.GetExtension(System.ReadOnlySpan{System.Char})	unknown	No verified contract for media-map initialization and lookup.
+M:System.Net.Mime.MediaTypeMap.GetExtension(System.String)	unknown	No verified contract for media-map initialization and lookup.
+M:System.Net.Mime.MediaTypeMap.GetMediaType(System.ReadOnlySpan{System.Char})	unknown	No verified contract for media-map initialization and lookup.
+M:System.Net.Mime.MediaTypeMap.GetMediaType(System.String)	unknown	No verified contract for media-map initialization and lookup.
+M:System.Net.MxRecord.get_Exchange	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.MxRecord.get_Preference	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.MxRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.NetworkInformation.NetworkChange.get_IsSupported	unknown	Platform support inspection may depend on the host network stack.
+M:System.Net.NsRecord.get_Name	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.NsRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.PtrRecord.get_Name	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.PtrRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.Quic.QuicStream.get_Priority	unknown	QUIC stream scheduling and state are not covered by the socket contract.
+M:System.Net.Quic.QuicStream.set_Priority(System.Byte)	unknown	QUIC stream scheduling and state are not covered by the socket contract.
+M:System.Net.Security.TlsBufferSession.#ctor	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsBufferSession.DrainPendingOutput(System.Span{System.Byte},System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsBufferSession.Handshake(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsBufferSession.Read(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsBufferSession.RequestClientCertificate(System.Span{System.Byte},System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsBufferSession.Shutdown(System.Span{System.Byte},System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsBufferSession.Write(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsContext.CreateClient(System.Net.Security.SslClientAuthenticationOptions)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsContext.CreateServer(System.Net.Security.SslServerAuthenticationOptions)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsContext.Dispose	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.AcceptWithDefaultValidation	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.Dispose	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.GetAcceptableIssuers	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.GetChannelBinding(System.Security.Authentication.ExtendedProtection.ChannelBindingKind)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.GetClientHelloLength	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.GetRemoteCertificate	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.GetRemoteCertificates	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.SetClientCertificateContext(System.Net.Security.SslStreamCertificateContext)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.SetContext(System.Net.Security.TlsContext)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.SetRemoteCertificateValidationResult(System.Net.Security.SslPolicyErrors)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.TryGetClientHelloBytes(System.Span{System.Byte},System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_ClientHelloInfo	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_HasPendingOutput	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_IsHandshakeComplete	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_LocalCertificate	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_NegotiatedApplicationProtocol	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_NegotiatedCipherSuite	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_NegotiatedProtocol	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.get_TargetHostName	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSession.set_TargetHostName(System.String)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.#ctor(System.Net.Sockets.SafeSocketHandle)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.Handshake	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.Read(System.Span{System.Byte},System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.RequestClientCertificate	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.Shutdown	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.Write(System.ReadOnlySpan{System.Byte},System.Int32@)	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Security.TlsSocketSession.get_Socket	unknown	TLS session state, certificate callbacks and transport behavior need separate contracts.
+M:System.Net.Sockets.Socket.ConnectAsync(System.Net.Sockets.SocketType,System.Net.Sockets.ProtocolType,System.Net.Sockets.SocketAsyncEventArgs,System.Net.Sockets.ConnectAlgorithm)	member: net:w	Initiating a socket connection sends network traffic.
+M:System.Net.SrvRecord.get_Addresses	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.SrvRecord.get_Port	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.SrvRecord.get_Priority	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.SrvRecord.get_Target	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.SrvRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.SrvRecord.get_Weight	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.TxtRecord.get_Ttl	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Net.TxtRecord.get_Values	unknown	DNS record data is not a network query; do not inherit the lookup charge.
+M:System.Security.Cryptography.Aes.DecryptKeyWrap(System.Byte[])	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.Aes.DecryptKeyWrap(System.ReadOnlySpan{System.Byte})	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.Aes.DecryptKeyWrap(System.ReadOnlySpan{System.Byte},System.Span{System.Byte})	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.Aes.EncryptKeyWrap(System.Byte[])	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.Aes.EncryptKeyWrap(System.ReadOnlySpan{System.Byte})	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.Aes.EncryptKeyWrap(System.ReadOnlySpan{System.Byte},System.Span{System.Byte})	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.Aes.GetKeyWrapLength(System.Int32)	member: throw	Length validation can reject invalid key sizes.
+M:System.Security.Cryptography.Aes.TryDecryptKeyWrap(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@)	member: [unknown]	Key wrapping can dispatch to a derived cryptographic provider.
+M:System.Security.Cryptography.AesCcm.get_KeySizeInBytes	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.AesGcm.get_KeySizeInBytes	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.CngAlgorithm.get_CompositeMLDsa	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.CngAlgorithm.get_CompositeMLKem	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.CngAlgorithmGroup.get_CompositeMLDsa	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.CngAlgorithmGroup.get_CompositeMLKem	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.CngProperty.#ctor(System.String,System.ReadOnlySpan{System.Byte},System.Security.Cryptography.CngPropertyOptions)	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.CompositeMLKem.Decapsulate(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.Decapsulate(System.ReadOnlySpan{System.Byte},System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.Dispose	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.Encapsulate(System.Byte[]@,System.Byte[]@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.Encapsulate(System.Span{System.Byte},System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportDecapsulationKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportDecapsulationKey(System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncapsulationKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncapsulationKey(System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Byte},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Char},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncryptedPkcs8PrivateKey(System.String,System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncryptedPkcs8PrivateKeyPem(System.ReadOnlySpan{System.Byte},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncryptedPkcs8PrivateKeyPem(System.ReadOnlySpan{System.Char},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportEncryptedPkcs8PrivateKeyPem(System.String,System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportPkcs8PrivateKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportPkcs8PrivateKeyPem	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportSubjectPublicKeyInfo	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ExportSubjectPublicKeyInfoPem	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.GenerateKey(System.Security.Cryptography.CompositeMLKemAlgorithm)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportDecapsulationKey(System.Security.Cryptography.CompositeMLKemAlgorithm,System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportDecapsulationKey(System.Security.Cryptography.CompositeMLKemAlgorithm,System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportEncapsulationKey(System.Security.Cryptography.CompositeMLKemAlgorithm,System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportEncapsulationKey(System.Security.Cryptography.CompositeMLKemAlgorithm,System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportEncryptedPkcs8PrivateKey(System.String,System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportFromEncryptedPem(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportFromEncryptedPem(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportFromEncryptedPem(System.String,System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportFromEncryptedPem(System.String,System.String)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportFromPem(System.ReadOnlySpan{System.Char})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportFromPem(System.String)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportPkcs8PrivateKey(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportPkcs8PrivateKey(System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportSubjectPublicKeyInfo(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.ImportSubjectPublicKeyInfo(System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.IsAlgorithmSupported(System.Security.Cryptography.CompositeMLKemAlgorithm)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportDecapsulationKey(System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportEncapsulationKey(System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Byte},System.Security.Cryptography.PbeParameters,System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Char},System.Security.Cryptography.PbeParameters,System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportEncryptedPkcs8PrivateKey(System.String,System.Security.Cryptography.PbeParameters,System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportPkcs8PrivateKey(System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.TryExportSubjectPublicKeyInfo(System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKem.get_Algorithm	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.Equals(System.Object)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.Equals(System.Security.Cryptography.CompositeMLKemAlgorithm)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.GetHashCode	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.ToString	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_CiphertextSizeInBytes	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem1024WithECDiffieHellmanBrainpoolP384r1	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem1024WithECDiffieHellmanP384	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem1024WithECDiffieHellmanP521	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem1024WithRsaOaep3072	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem1024WithX448	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithECDiffieHellmanBrainpoolP256r1	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithECDiffieHellmanP256	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithECDiffieHellmanP384	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithRsaOaep2048	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithRsaOaep3072	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithRsaOaep4096	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_MLKem768WithX25519	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_Name	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.get_SharedSecretSizeInBytes	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.op_Equality(System.Security.Cryptography.CompositeMLKemAlgorithm,System.Security.Cryptography.CompositeMLKemAlgorithm)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemAlgorithm.op_Inequality(System.Security.Cryptography.CompositeMLKemAlgorithm,System.Security.Cryptography.CompositeMLKemAlgorithm)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemCng.#ctor(System.Security.Cryptography.CngKey)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CompositeMLKemCng.GetKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.ReadOnlySpan{System.Byte},System.Byte)	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.CryptographicOperations.VerifyHmac(System.Security.Cryptography.HashAlgorithmName,System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.CryptographicOperations.VerifyHmac(System.Security.Cryptography.HashAlgorithmName,System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.CryptographicOperations.VerifyHmac(System.Security.Cryptography.HashAlgorithmName,System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.CryptographicOperations.VerifyHmac(System.Security.Cryptography.HashAlgorithmName,System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.CryptographicOperations.VerifyHmacAsync(System.Security.Cryptography.HashAlgorithmName,System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.CryptographicOperations.VerifyHmacAsync(System.Security.Cryptography.HashAlgorithmName,System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACMD5.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACMD5.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACMD5.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACMD5.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACMD5.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACMD5.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA1.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA1.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA1.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA1.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA1.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA1.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA256.Verify(System.Byte[],System.Byte[],System.Byte[])	member: throw	Buffer-only verification: retain a failure charge for invalid inputs or provider errors.
+M:System.Security.Cryptography.HMACSHA256.Verify(System.Byte[],System.IO.Stream,System.Byte[])	member: [unknown]	Verification reads a caller-supplied Stream with arbitrary overrides.
+M:System.Security.Cryptography.HMACSHA256.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	member: [unknown]	Verification reads a caller-supplied Stream with arbitrary overrides.
+M:System.Security.Cryptography.HMACSHA256.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	member: throw	Buffer-only verification: retain a failure charge for invalid inputs or provider errors.
+M:System.Security.Cryptography.HMACSHA256.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	member: [unknown]	Verification reads a caller-supplied Stream with arbitrary overrides.
+M:System.Security.Cryptography.HMACSHA256.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	member: [unknown]	Verification reads a caller-supplied Stream with arbitrary overrides.
+M:System.Security.Cryptography.HMACSHA384.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA384.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA384.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA384.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA384.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA384.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_256.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA3_256.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_256.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_256.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA3_256.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_256.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_384.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA3_384.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_384.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_384.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA3_384.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_384.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_512.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA3_512.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_512.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_512.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA3_512.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA3_512.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA512.Verify(System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA512.Verify(System.Byte[],System.IO.Stream,System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA512.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA512.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.HMACSHA512.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.HMACSHA512.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Hpke.CreatePskRecipient(System.Byte[],System.Byte[],System.Byte[],System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreatePskRecipient(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreatePskSender(System.Byte[],System.Byte[],System.Byte[]@,System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreatePskSender(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.Byte[]@,System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreatePskSender(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreateRecipient(System.Byte[],System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreateRecipient(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreateSender(System.Byte[]@,System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.CreateSender(System.Span{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.DeriveKey(System.Security.Cryptography.HpkeSuite,System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.DeriveKey(System.Security.Cryptography.HpkeSuite,System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Dispose	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ExportDecapsulationKey	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ExportDecapsulationKey(System.Span{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ExportEncapsulationKey	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ExportEncapsulationKey(System.Span{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.GenerateKey(System.Security.Cryptography.HpkeSuite)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ImportDecapsulationKey(System.Security.Cryptography.HpkeSuite,System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ImportDecapsulationKey(System.Security.Cryptography.HpkeSuite,System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ImportEncapsulationKey(System.Security.Cryptography.HpkeSuite,System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.ImportEncapsulationKey(System.Security.Cryptography.HpkeSuite,System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.IsSupported(System.Security.Cryptography.HpkeSuite)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Open(System.Byte[],System.Byte[],System.Byte[],System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Open(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Open(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Seal(System.Byte[],System.Byte[]@,System.Byte[]@,System.Byte[],System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Seal(System.ReadOnlySpan{System.Byte},System.Byte[]@,System.Byte[]@,System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.Seal(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Span{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.Hpke.get_Suite	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Dispose	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Export(System.Byte[],System.Int32)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Export(System.ReadOnlySpan{System.Byte},System.Int32)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Export(System.ReadOnlySpan{System.Byte},System.Span{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Open(System.Byte[],System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Open(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.Open(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeRecipient.get_Suite	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Dispose	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Export(System.Byte[],System.Int32)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Export(System.ReadOnlySpan{System.Byte},System.Int32)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Export(System.ReadOnlySpan{System.Byte},System.Span{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Seal(System.Byte[],System.Byte[])	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Seal(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.Seal(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSender.get_Suite	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.#ctor(System.Security.Cryptography.HpkeKem,System.Security.Cryptography.HpkeKdf,System.Security.Cryptography.HpkeAead)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.Equals(System.Object)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.Equals(System.Security.Cryptography.HpkeSuite)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.GetCiphertextLength(System.Int32)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.GetHashCode	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.ToString	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_AeadAlgorithm	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_AeadTagSizeInBytes	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_DecapsulationKeySizeInBytes	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_EncapsulatedSecretSizeInBytes	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_EncapsulationKeySizeInBytes	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_KdfAlgorithm	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_KemAlgorithm	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.get_Name	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.op_Equality(System.Security.Cryptography.HpkeSuite,System.Security.Cryptography.HpkeSuite)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.HpkeSuite.op_Inequality(System.Security.Cryptography.HpkeSuite,System.Security.Cryptography.HpkeSuite)	unknown	Do not assume HPKE setup, state transitions and provider operations share a pure contract.
+M:System.Security.Cryptography.IncrementalHash.VerifyCurrentHash(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.IncrementalHash.VerifyCurrentHash(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.IncrementalHash.VerifyHashAndReset(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.IncrementalHash.VerifyHashAndReset(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac128.Verify(System.Byte[],System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac128.Verify(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac128.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac128.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac128.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac128.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac128.VerifyCurrentHash(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac128.VerifyCurrentHash(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac128.VerifyHashAndReset(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac128.VerifyHashAndReset(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac256.Verify(System.Byte[],System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac256.Verify(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac256.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac256.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac256.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac256.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.Kmac256.VerifyCurrentHash(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac256.VerifyCurrentHash(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac256.VerifyHashAndReset(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.Kmac256.VerifyHashAndReset(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof128.Verify(System.Byte[],System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof128.Verify(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof128.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof128.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof128.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof128.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof128.VerifyCurrentHash(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof128.VerifyCurrentHash(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof128.VerifyHashAndReset(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof128.VerifyHashAndReset(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof256.Verify(System.Byte[],System.Byte[],System.Byte[],System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof256.Verify(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[])	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof256.Verify(System.ReadOnlySpan{System.Byte},System.IO.Stream,System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof256.Verify(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof256.VerifyAsync(System.Byte[],System.IO.Stream,System.Byte[],System.Byte[],System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof256.VerifyAsync(System.ReadOnlyMemory{System.Byte},System.IO.Stream,System.ReadOnlyMemory{System.Byte},System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)	unknown	A caller-defined stream can run arbitrary code during verification.
+M:System.Security.Cryptography.KmacXof256.VerifyCurrentHash(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof256.VerifyCurrentHash(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof256.VerifyHashAndReset(System.Byte[])	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.KmacXof256.VerifyHashAndReset(System.ReadOnlySpan{System.Byte})	unknown	No reviewed provider, failure or hash-state contract for this operation.
+M:System.Security.Cryptography.SafeEvpPKeyHandle.OpenKeyFromProvider(System.Collections.Generic.IEnumerable{System.String},System.String,System.String)	unknown	No verified platform provider or native handle contract.
+M:System.Security.Cryptography.X25519DiffieHellman.DeriveRawSecretAgreement(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.DeriveRawSecretAgreement(System.ReadOnlySpan{System.Byte},System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.DeriveRawSecretAgreement(System.Security.Cryptography.X25519DiffieHellman)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.DeriveRawSecretAgreement(System.Security.Cryptography.X25519DiffieHellman,System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.Dispose	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Byte},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Char},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportEncryptedPkcs8PrivateKey(System.String,System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportEncryptedPkcs8PrivateKeyPem(System.ReadOnlySpan{System.Byte},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportEncryptedPkcs8PrivateKeyPem(System.ReadOnlySpan{System.Char},System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportEncryptedPkcs8PrivateKeyPem(System.String,System.Security.Cryptography.PbeParameters)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportPkcs8PrivateKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportPkcs8PrivateKeyPem	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportPrivateKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportPrivateKey(System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportPublicKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportPublicKey(System.Span{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportSubjectPublicKeyInfo	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ExportSubjectPublicKeyInfoPem	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.GenerateKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportEncryptedPkcs8PrivateKey(System.String,System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportFromEncryptedPem(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportFromEncryptedPem(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportFromEncryptedPem(System.String,System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportFromEncryptedPem(System.String,System.String)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportFromPem(System.ReadOnlySpan{System.Char})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportFromPem(System.String)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportPkcs8PrivateKey(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportPkcs8PrivateKey(System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportPrivateKey(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportPrivateKey(System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportPublicKey(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportPublicKey(System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportSubjectPublicKeyInfo(System.Byte[])	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.ImportSubjectPublicKeyInfo(System.ReadOnlySpan{System.Byte})	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.TryExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Byte},System.Security.Cryptography.PbeParameters,System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.TryExportEncryptedPkcs8PrivateKey(System.ReadOnlySpan{System.Char},System.Security.Cryptography.PbeParameters,System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.TryExportEncryptedPkcs8PrivateKey(System.String,System.Security.Cryptography.PbeParameters,System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.TryExportPkcs8PrivateKey(System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.TryExportSubjectPublicKeyInfo(System.Span{System.Byte},System.Int32@)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellman.get_IsSupported	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellmanCng.#ctor(System.Security.Cryptography.CngKey)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellmanCng.GetKey	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellmanOpenSsl.#ctor(System.Security.Cryptography.SafeEvpPKeyHandle)	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X25519DiffieHellmanOpenSsl.DuplicateKeyHandle	unknown	Key material and platform provider lifetime need operation-specific contracts.
+M:System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder.AddRegisteredId(System.String)	unknown	Certificate handling needs separate platform and validation contracts.
+M:System.Security.Cryptography.X509Certificates.X509Certificate2.CopyWithPrivateKey(System.Security.Cryptography.CompositeMLKem)	unknown	Certificate handling needs separate platform and validation contracts.
+M:System.Security.Cryptography.X509Certificates.X509Certificate2.GetCompositeMLKemPrivateKey	unknown	Certificate handling needs separate platform and validation contracts.
+M:System.Security.Cryptography.X509Certificates.X509Certificate2.GetCompositeMLKemPublicKey	unknown	Certificate handling needs separate platform and validation contracts.
+M:System.Text.Json.JsonNamingPolicy.get_PascalCase	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.JsonSerializer.SerializeAsyncEnumerable``1(System.IO.Pipelines.PipeWriter,System.Collections.Generic.IAsyncEnumerable{``0},System.Boolean,System.Text.Json.JsonSerializerOptions,System.Threading.CancellationToken)	unknown	Serialization can run user converters and asynchronous iterators.
+M:System.Text.Json.JsonSerializer.SerializeAsyncEnumerable``1(System.IO.Pipelines.PipeWriter,System.Collections.Generic.IAsyncEnumerable{``0},System.Text.Json.Serialization.Metadata.JsonTypeInfo{``0},System.Boolean,System.Threading.CancellationToken)	unknown	Serialization can run user converters and asynchronous iterators.
+M:System.Text.Json.JsonSerializer.SerializeAsyncEnumerable``1(System.IO.Stream,System.Collections.Generic.IAsyncEnumerable{``0},System.Boolean,System.Text.Json.JsonSerializerOptions,System.Threading.CancellationToken)	unknown	Serialization can run user converters and asynchronous iterators.
+M:System.Text.Json.JsonSerializer.SerializeAsyncEnumerable``1(System.IO.Stream,System.Collections.Generic.IAsyncEnumerable{``0},System.Text.Json.Serialization.Metadata.JsonTypeInfo{``0},System.Boolean,System.Threading.CancellationToken)	unknown	Serialization can run user converters and asynchronous iterators.
+M:System.Text.Json.JsonSerializerOptions.GetTypeInfo``1	member: [unknown]	Type metadata lookup can invoke an application resolver.
+M:System.Text.Json.JsonSerializerOptions.TryGetTypeInfo``1(System.Text.Json.Serialization.Metadata.JsonTypeInfo{``0}@)	member: [unknown]	Type metadata lookup can invoke an application resolver.
+M:System.Text.Json.JsonSerializerOptions.get_InferClosedTypePolymorphism	defaultEffects System.Text.Json.JsonSerializerOptions: [pure]	Reads an option flag without invoking a resolver.
+M:System.Text.Json.JsonSerializerOptions.get_TypeClassifiers	defaultEffects System.Text.Json.JsonSerializerOptions: [pure]	Returns the classifier collection; neither runs classifiers nor edits its contents.
+M:System.Text.Json.JsonSerializerOptions.set_InferClosedTypePolymorphism(System.Boolean)	member: mut	Updates the supplied object's configuration.
+M:System.Text.Json.Serialization.JsonNamingPolicyAttribute.#ctor(System.Text.Json.Serialization.JsonKnownNamingPolicy)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonNamingPolicyAttribute.get_NamingPolicy	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonPolymorphicAttribute.get_InferClosedTypePolymorphism	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonPolymorphicAttribute.get_TypeClassifier	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonPolymorphicAttribute.set_InferClosedTypePolymorphism(System.Boolean)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonPolymorphicAttribute.set_TypeClassifier(System.Type)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonSourceGenerationOptionsAttribute.get_InferClosedTypePolymorphism	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonSourceGenerationOptionsAttribute.get_TypeClassifiers	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonSourceGenerationOptionsAttribute.set_InferClosedTypePolymorphism(System.Boolean)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonSourceGenerationOptionsAttribute.set_TypeClassifiers(System.Type[])	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifier.#ctor(System.Object,System.IntPtr)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifier.BeginInvoke(System.Text.Json.Utf8JsonReader@,System.AsyncCallback,System.Object)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifier.EndInvoke(System.Text.Json.Utf8JsonReader@,System.IAsyncResult)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifier.Invoke(System.Text.Json.Utf8JsonReader@)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierContext.get_DeclaringType	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierContext.get_DerivedTypes	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierContext.get_Kind	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierContext.get_TypeDiscriminatorPropertyName	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierContext.get_UnionCases	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierFactory.CanClassify(System.Text.Json.Serialization.JsonTypeClassifierContext)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierFactory.CreateJsonClassifier(System.Text.Json.Serialization.JsonTypeClassifierContext,System.Text.Json.JsonSerializerOptions)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonTypeClassifierFactory`1.CanClassify(System.Text.Json.Serialization.JsonTypeClassifierContext)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonUnionAttribute.#ctor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonUnionAttribute.get_TypeClassifier	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonUnionAttribute.set_TypeClassifier(System.Type)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonUnionTypeStructuralClassifier.#ctor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonUnionTypeStructuralClassifier.CanClassify(System.Text.Json.Serialization.JsonTypeClassifierContext)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.JsonUnionTypeStructuralClassifier.CreateJsonClassifier(System.Text.Json.Serialization.JsonTypeClassifierContext,System.Text.Json.JsonSerializerOptions)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonCollectionInfoValues`1.get_PolymorphismOptions	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonCollectionInfoValues`1.get_TypeClassifierFactory	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonCollectionInfoValues`1.set_PolymorphismOptions(System.Text.Json.Serialization.Metadata.JsonPolymorphismOptions)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonCollectionInfoValues`1.set_TypeClassifierFactory(System.Text.Json.Serialization.JsonTypeClassifierFactory)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonMetadataServices.CreateIReadOnlySetInfo``2(System.Text.Json.JsonSerializerOptions,System.Text.Json.Serialization.Metadata.JsonCollectionInfoValues{``0})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonMetadataServices.CreateUnionInfo``1(System.Text.Json.JsonSerializerOptions,System.Text.Json.Serialization.Metadata.JsonUnionInfoValues{``0})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonMetadataServices.get_BFloat16Converter	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonMetadataServices.get_Decimal128Converter	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonMetadataServices.get_Decimal32Converter	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonMetadataServices.get_Decimal64Converter	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonObjectInfoValues`1.get_PolymorphismOptions	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonObjectInfoValues`1.get_TypeClassifierFactory	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonObjectInfoValues`1.set_PolymorphismOptions(System.Text.Json.Serialization.Metadata.JsonPolymorphismOptions)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonObjectInfoValues`1.set_TypeClassifierFactory(System.Text.Json.Serialization.JsonTypeClassifierFactory)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.get_TypeClassifier	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.get_UnionCases	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.get_UnionConstructor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.get_UnionDeconstructor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.set_TypeClassifier(System.Text.Json.Serialization.JsonTypeClassifier)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.set_UnionConstructor(System.Func{System.Type,System.Object,System.Object})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo.set_UnionDeconstructor(System.Func{System.Object,System.ValueTuple{System.Type,System.Object}})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo`1.get_UnionConstructor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo`1.get_UnionDeconstructor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo`1.set_UnionConstructor(System.Func{System.Type,System.Object,`0})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonTypeInfo`1.set_UnionDeconstructor(System.Func{`0,System.ValueTuple{System.Type,System.Object}})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionCaseInfo.#ctor(System.Type)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionCaseInfo.get_CaseType	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionCaseInfo.get_IsNullable	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionCaseInfo.set_IsNullable(System.Boolean)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.#ctor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.get_TypeClassifier	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.get_TypeClassifierFactory	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.get_UnionCases	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.get_UnionConstructor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.get_UnionDeconstructor	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.set_TypeClassifier(System.Text.Json.Serialization.JsonTypeClassifier)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.set_TypeClassifierFactory(System.Text.Json.Serialization.JsonTypeClassifierFactory)	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.set_UnionCases(System.Collections.Generic.IList{System.Text.Json.Serialization.Metadata.JsonUnionCaseInfo})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.set_UnionConstructor(System.Func{System.Type,System.Object,`0})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1.set_UnionDeconstructor(System.Func{`0,System.ValueTuple{System.Type,System.Object}})	unknown	No blanket contract for JSON metadata, classifier callbacks and configuration state.
+M:System.Text.Json.Utf8JsonWriter.Reset(System.Buffers.IBufferWriter{System.Byte},System.Text.Json.JsonWriterOptions)	member: mut	Replaces writer state and destination.
+M:System.Text.Json.Utf8JsonWriter.Reset(System.IO.Stream,System.Text.Json.JsonWriterOptions)	member: mut	Replaces writer state and destination.
+M:System.Text.Rune.Equals(System.Text.Rune,System.StringComparison)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.Rune.ToLowerOrdinal(System.Text.Rune)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.Rune.ToUpperOrdinal(System.Text.Rune)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.#ctor(System.Text.Rune,System.Int32,System.Int32,System.Boolean)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Deconstruct(System.Text.Rune@,System.Int32@)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Deconstruct(System.Text.Rune@,System.Int32@,System.Int32@)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.EnumerateUtf16(System.ReadOnlySpan{System.Char})	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.EnumerateUtf8(System.ReadOnlySpan{System.Byte})	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Equals(System.Object)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Equals(System.Text.RunePosition)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.GetHashCode	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf16Enumerator.GetEnumerator	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf16Enumerator.MoveNext	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf16Enumerator.Reset	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf16Enumerator.get_Current	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf8Enumerator.GetEnumerator	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf8Enumerator.MoveNext	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf8Enumerator.Reset	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.Utf8Enumerator.get_Current	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.get_Length	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.get_Rune	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.get_StartIndex	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.get_WasReplaced	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.op_Equality(System.Text.RunePosition,System.Text.RunePosition)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.RunePosition.op_Inequality(System.Text.RunePosition,System.Text.RunePosition)	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.StringBuilder.Append(System.Text.Rune)	member: mut	Edits the receiver's character buffer.
+M:System.Text.StringBuilder.EnumerateRunes	defaultEffects System.Text.StringBuilder: [pure]	Creates a traversal cursor without editing the builder or advancing the cursor.
+M:System.Text.StringBuilder.GetRuneAt(System.Int32)	member: throw	Invalid index or encoding can raise an exception.
+M:System.Text.StringBuilder.Insert(System.Int32,System.Text.Rune)	member: mut	Edits the receiver's character buffer.
+M:System.Text.StringBuilder.MoveChunks(System.Text.StringBuilder)	member: mut	Transfers chunks between mutable builders.
+M:System.Text.StringBuilder.Replace(System.Text.Rune,System.Text.Rune)	member: mut	Edits the receiver's character buffer.
+M:System.Text.StringBuilder.Replace(System.Text.Rune,System.Text.Rune,System.Int32,System.Int32)	member: mut	Edits the receiver's character buffer.
+M:System.Text.StringBuilder.TryGetRuneAt(System.Int32,System.Text.Rune@)	member: mut	Writes the caller's out parameter.
+M:System.Text.StringBuilderRuneEnumerator.GetEnumerator	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.StringBuilderRuneEnumerator.MoveNext	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.StringBuilderRuneEnumerator.get_Current	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.Unicode.Utf16.IndexOfInvalidSubsequence(System.ReadOnlySpan{System.Char})	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.Unicode.Utf16.IsValid(System.ReadOnlySpan{System.Char})	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Text.Unicode.Utf8.IndexOfInvalidSubsequence(System.ReadOnlySpan{System.Byte})	unknown	No reviewed contract for Unicode validation, traversal state or invalid input.
+M:System.Threading.Interlocked.And``1(``0@,``0)	member: mut	Atomic update of the referenced location.
+M:System.Threading.Interlocked.Or``1(``0@,``0)	member: mut	Atomic update of the referenced location.
+T:System.IO.Compression.DeflateDecoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.DeflateEncoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.GZipDecoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.GZipEncoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZLibDecoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZLibEncoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZipCompressionMethod	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZipEncryptionMethod	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZipExtractionOptions	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZipFileCreationOptions	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZstandardCompressionOptions	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZstandardDecoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZstandardDecompressionOptions	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZstandardDictionary	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZstandardEncoder	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.Compression.ZstandardStream	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.FileHandleType	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.ReadOnlyMemoryStream	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.StringStream	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.IO.WritableMemoryStream	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.AddressRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.CNameRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.DnsResolver	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.DnsResolverOptions	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.DnsResponseCode	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.DnsResult`1	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Http.BrotliCompressedContent	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Http.GZipCompressedContent	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Http.SocketsHttpConnectionEvictionContext	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Http.ZstandardCompressedContent	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Mime.MediaTypeMap	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Mime.MediaTypeNames.Video	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.MxRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.NsRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.PtrRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Security.TlsBufferSession	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Security.TlsContext	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Security.TlsOperationStatus	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Security.TlsSession	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Security.TlsSocketSession	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.Sockets.ConnectAlgorithm	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.SrvRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Net.TxtRecord	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.CompositeMLKem	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.CompositeMLKemAlgorithm	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.CompositeMLKemCng	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.Hpke	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.HpkeAead	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.HpkeKdf	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.HpkeKem	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.HpkeRecipient	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.HpkeSender	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.HpkeSuite	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.X25519DiffieHellman	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.X25519DiffieHellmanCng	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Security.Cryptography.X25519DiffieHellmanOpenSsl	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonNamingPolicyAttribute	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonTypeClassifier	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonTypeClassifierContext	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonTypeClassifierFactory	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonTypeClassifierFactory`1	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonTypeClassifierKind	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonUnionAttribute	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.JsonUnionTypeStructuralClassifier	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.Metadata.JsonUnionCaseInfo	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Json.Serialization.Metadata.JsonUnionInfoValues`1	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.RunePosition	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.RunePosition.Utf16Enumerator	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.RunePosition.Utf8Enumerator	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.StringBuilderRuneEnumerator	unknown (type)	A type declaration is not a call; decide its members separately.
+T:System.Text.Unicode.Utf16	unknown (type)	A type declaration is not a call; decide its members separately.

@@ -42,10 +42,18 @@
     <CalorFrameworkReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" PackageFolder="microsoft.extensions.dependencyinjection.abstractions" />
     <CalorFrameworkReference Include="Microsoft.EntityFrameworkCore" PackageFolder="microsoft.entityframeworkcore" />
     <PackageDownload Include="@(CalorFrameworkReference)" Version="[$(CalorFrameworkReferenceVersion)]" />
+    <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[10.0.16];[11.0.1]" />
     <None Include="@(CalorFrameworkReference->'$(NuGetPackageRoot)%(PackageFolder)/$(CalorFrameworkReferenceVersion)/lib/net10.0/%(Identity).dll')"
           Link="FrameworkReferences/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Read the targeting packs in place. Copying 343 DLLs as content also
+       propagates them to every project that references this test assembly. -->
+  <Target Name="LocateBclReferencePacks" AfterTargets="Build">
+    <WriteLinesToFile File="$(TargetDir)bcl-pack-root.txt" Lines="$(NuGetPackageRoot)microsoft.netcore.app.ref"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Calor.Compiler\Calor.Compiler.csproj" />
