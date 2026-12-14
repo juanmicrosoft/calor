@@ -1414,8 +1414,16 @@ public sealed class CallGraphAnalysis
                 companionTrees.Select(companion => (SyntaxTree)companion.Tree).Prepend(tree),
                 Binding.Metadata.MetadataContext.ProjectionReferences(),
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
-            BindTree(tree, compilation, companionTrees.SelectMany(companion => DeclaredCompanionMethods(
-                compilation, companion.Tree, companion.Projection.Marker, companion.Projection.Callables)));
+            IEnumerable<(IMethodSymbol Method, AstNode Origin)> Methods((SourceProjection Projection, SyntaxTree Tree) companion) =>
+                DeclaredCompanionMethods(compilation, companion.Tree, companion.Projection.Marker, companion.Projection.Callables);
+
+            // Each worker reads one immutable tree and its semantic model. Keep
+            // registration sequential in companion order, including duplicate symbols.
+            var methods = singleEdit != null && companionTrees.Length > 1
+                ? ForEachModule(companionTrees, companion => Methods(companion).ToArray())
+                    .SelectMany(result => result.Value)
+                : companionTrees.SelectMany(Methods);
+            BindTree(tree, compilation, methods);
         }
         memo?.Record(memoKey, source, bindings);
         if (repeat is not null)
