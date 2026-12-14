@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-14",
+  "issue": 709,
+  "registration": "docs/plans/0.33-paid-run-registration.md, Part C",
+  "harness_commit": "ef28b8b0ae94ea30a437ffe242dae0409f27c60c",
+  "codex_cli": "0.172.0",
+  "model_requested": "gpt-6.2-sol",
+  "reasoning_effort": "medium",
+  "model_reported": null,
+  "route": "ChatGPT subscription, dedicated CODEX_HOME",
+  "benchmark_pair": "N1-003-csv-row",
+  "arm": "calor, calor init --ai codex workspace (initialized)",
+  "invocation_flags": [
+    "exec",
+    "--json",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--dangerously-bypass-approvals-and-sandbox (inside the harness Seatbelt profile)",
+    "--dangerously-bypass-hook-trust"
+  ],
+  "hook_configuration": {
+    "pre_event": "PreToolUse",
+    "pre_matcher": "^(apply_patch|Edit|Write)$",
+    "pre_command": "calor hook codex-write --phase pre",
+    "post_event": "PostToolUse",
+    "post_matcher": "^(apply_patch|Edit|Write)$",
+    "post_command": "calor hook codex-write --phase post"
+  },
+  "observations": [
+    {
+      "event": "hook trust",
+      "result": "enabled",
+      "detail": "the client warned that --dangerously-bypass-hook-trust is enabled and enabled hooks may run"
+    },
+    {
+      "event": "pre-write .cs probe",
+      "result": "not intercepted",
+      "detail": "apply_patch added HookProbe.cs; status completed; no hook message"
+    },
+    {
+      "event": "post-write .calr lint",
+      "result": "not observed",
+      "detail": "apply_patch added an invalid HookProbe.calr; status completed; no lint feedback"
+    },
+    {
+      "event": "mcp",
+      "result": "pass",
+      "detail": "6 Calor MCP tool calls; primer read 5 times"
+    },
+    {
+      "event": "build",
+      "result": "pass",
+      "detail": "final build ok; the agent reported 0 warnings and 0 errors"
+    },
+    {
+      "event": "held-out tests",
+      "result": "pass",
+      "detail": "taskSuccess true; no failed held-out tests"
+    },
+    {
+      "event": "isolation",
+      "result": "pass",
+      "detail": "Seatbelt; 0 denials; 1 attempt, valid"
+    }
+  ],
+  "outcome": "client limit"
+}
