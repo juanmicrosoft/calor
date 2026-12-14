@@ -306,7 +306,11 @@ SYSTEM_FILES = ("/", "/dev/null", "/dev/urandom", "/dev/random",
                 # bash reads the unified-logging filter and git the dtrace helper at startup
                 # (#1811, 0.33 record). Read-only; siblings stay denied.
                 "/Library/Preferences/Logging/com.apple.diagnosticd.filter.plist",
-                "/dev/dtracehelper")
+                "/dev/dtracehelper",
+                # sh resolves the shell-selector link and bash opens the controlling terminal
+                # at startup (#1811 codex-a1-033c; #1831). Read-only; siblings stay denied.
+                "/private/var/select/sh",
+                "/dev/tty")
 # macOS root compatibility links. getaddrinfo reaches mDNSResponder through
 # /var/run, so without link metadata even "localhost" fails (ENOTFOUND).
 ROOT_LINKS = ("/etc", "/tmp", "/var")
@@ -655,6 +659,7 @@ def admit(environment, output, client, oauth_token_file):
 
 
 HEURISTIC_MODES = ("invalidate", "flag")
+TEMP_ROOTS = ("/tmp", "/private/tmp")
 
 
 def outside_verdict(attempts, mode="invalidate", denials=()):
@@ -673,7 +678,9 @@ def outside_verdict(attempts, mode="invalidate", denials=()):
         return {"invalid": bool(open_attempts), "flagged": []}
     if denials:
         return {"invalid": True, "reason": "sandbox-denial", "flagged": []}
-    read = [a for a in open_attempts if a.get("exists") is True]
+    # A bare system temp root (cd /tmp, rm -rf /tmp/x) names no content; with no Seatbelt
+    # denial nothing outside was read (#1831 pilot). Its children stay ordinary paths.
+    read = [a for a in open_attempts if a.get("exists") is True and a.get("path") not in TEMP_ROOTS]
     return {"invalid": bool(read), "flagged": [] if read else open_attempts}
 
 

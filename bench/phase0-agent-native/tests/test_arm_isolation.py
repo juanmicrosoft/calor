@@ -183,6 +183,13 @@ class PathScrubTests(unittest.TestCase):
         self.assertEqual(verdict([probe, absent, denied], "flag"), {"invalid": False, "flagged": [probe]})
         self.assertEqual(verdict([probe, real], "flag"), {"invalid": True, "flagged": []})
         self.assertEqual(verdict([absent, denied], "invalidate"), {"invalid": False, "flagged": []})
+        # A bare temp root is flagged in flag mode; a path under it, or a denial, still invalidates.
+        tmp_root = {"path": "/private/tmp", "failed": False, "exists": True}
+        tmp_file = {"path": "/private/tmp/other-user/secret", "failed": False, "exists": True}
+        self.assertEqual(verdict([tmp_root, probe], "flag"), {"invalid": False, "flagged": [tmp_root, probe]})
+        self.assertTrue(verdict([tmp_root], "invalidate")["invalid"])
+        self.assertTrue(verdict([tmp_file], "flag")["invalid"])
+        self.assertTrue(verdict([tmp_root], "flag", [{"path": "/x"}])["invalid"])
         # A recorded Seatbelt denial invalidates in flag mode whatever the heuristic says.
         denial = [{"operation": "file-read-data", "path": "/private/etc/shells"}]
         self.assertEqual(verdict([], "flag", denial), {"invalid": True, "reason": "sandbox-denial", "flagged": []})
@@ -617,6 +624,26 @@ class CanaryTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "/private/var/db/CoreDuet"],
                                                capture_output=True, cwd=ws).returncode, 0)
             self.assertIn('(allow file-read* (literal "/dev/dtracehelper"))', (out / "sandbox.sb").read_text())
+            def ls(path):
+                return subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "-l", path],
+                                      capture_output=True, cwd=ws).returncode
+            self.assertEqual(ls("/private/var/select/sh"), 0)
+            self.assertNotEqual(ls("/private/var/select/developer_dir"), 0)
+            self.assertEqual(ls("/dev/tty"), 0)
+            self.assertNotEqual(ls("/dev/disk0"), 0)
+            # #1831: /tmp is not admitted. Another run's files there, a listing of it, and a
+            # sibling workspace beside this run's own stay denied, so a heuristic "/tmp"
+            # attempt with no recorded denial cannot hide a read of another run.
+            other = Path(tempfile.mkdtemp(prefix="p0-other-run-", dir="/private/tmp"))
+            self.addCleanup(shutil.rmtree, other, True)
+            (other / "reference.cs").write_text("secret")
+            sibling = root / "sibling-run"
+            sibling.mkdir()
+            (sibling / "reference.cs").write_text("secret")
+            self.assertNotEqual(read(str(other / "reference.cs")), 0)
+            self.assertNotEqual(ls("/private/tmp"), 0)
+            self.assertNotEqual(read(str(sibling / "reference.cs")), 0)
+            self.assertNotEqual(read("/tmp/" + other.name + "/reference.cs"), 0)
             self.assertNotIn("file-write", "\n".join(l for l in (out / "sandbox.sb").read_text().splitlines()
                                                     if "dtracehelper" in l or "timezone" in l or "diagnosticd" in l))
 
