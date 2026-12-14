@@ -19,7 +19,7 @@ public class FeatureCheckCommandTests
     [Theory]
     [InlineData("public class C { public void M() { for (int i = 0; int.TryParse(\"0\", out var n); i++) { } } }", SyntaxKind.ForStatement)]
     [InlineData("public class C { ~C() { } }", SyntaxKind.DestructorDeclaration)]
-    [InlineData("public record struct R(int X);", SyntaxKind.RecordStructDeclaration)]
+    [InlineData("public partial record struct R(int X);", SyntaxKind.RecordStructDeclaration)]
     [InlineData("namespace A { class C { } }\r\nnamespace B { class D { } }", SyntaxKind.CompilationUnit)]
     [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\")]", SyntaxKind.CompilationUnit)]
     public void PreservationReceipt_ResolvesActualOriginalStatementMemberAndUnit(string source, SyntaxKind kind)
@@ -44,7 +44,7 @@ public class FeatureCheckCommandTests
         AssertReceiptCaptureInvariant(source, options, converted);
         if (kind == SyntaxKind.RecordStructDeclaration)
             Assert.Equal(FeatureSupport.PreservationDecisionKind.StillRequired,
-                FeatureSupport.AssessPreservation("record-struct", boundary, boundary).Kind);
+                FeatureSupport.AssessPreservation("record-partial", boundary, boundary).Kind);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class FeatureCheckCommandTests
     [Fact]
     public void PreservationReceipt_DirectivesRemainExemptAndDoNotShiftFrameAssociation()
     {
-        const string source = "#nullable enable\r\npublic record struct R(int X);";
+        const string source = "#nullable enable\r\npublic partial record struct R(int X);";
         var options = ReceiptOptions();
         var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext(source);
         Assert.True(result.Success, string.Join("\n", result.Issues));
@@ -106,7 +106,7 @@ public class FeatureCheckCommandTests
     public void PreservationReceipt_ContextAssociationIsNotSemanticOrNativeProof(string feature)
     {
         var options = ReceiptOptions();
-        var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext("public record struct R;");
+        var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext("public partial record struct R;");
         var receipt = ConversionReceipt.Deserialize(ConversionReceipt.Capture(result, options, []).Serialize());
         var boundary = receipt.ResolveBoundary(0, result.CalorSource!);
         Assert.Equal(FeatureSupport.PreservationDecisionKind.InsufficientContext,
@@ -119,7 +119,7 @@ public class FeatureCheckCommandTests
     public void PreservationReceipt_RejectsEditedOutputAndCorruptOrIncompleteAssociations()
     {
         var options = ReceiptOptions();
-        var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext("public record struct R;");
+        var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext("public partial record struct R;");
         var receipt = ConversionReceipt.Capture(result, options, []);
         Assert.Throws<InvalidDataException>(() => receipt.ResolveBoundary(0, result.CalorSource + "\n"));
         Assert.Throws<InvalidDataException>(() => receipt.ResolveBoundary(-1, result.CalorSource!));
@@ -185,7 +185,7 @@ public class FeatureCheckCommandTests
         {
             var input = Path.Combine(directory, "Original.cs");
             var output = Path.ChangeExtension(input, ".calr");
-            await File.WriteAllTextAsync(input, "public record struct R;");
+            await File.WriteAllTextAsync(input, "public partial record struct R;");
             var options = ReceiptOptions();
             var result = await new CSharpToCalorConverter(options).ConvertFileAndSaveAsync(input, output);
             Assert.True(result.Success, string.Join("\n", result.Issues));
@@ -220,7 +220,7 @@ public class FeatureCheckCommandTests
         {
             var input = Path.Combine(directory, "Original.cs");
             var output = Path.ChangeExtension(input, ".calr");
-            await File.WriteAllTextAsync(input, "public record struct R;");
+            await File.WriteAllTextAsync(input, "public partial record struct R;");
             await File.WriteAllTextAsync(output, "// unassociated original output");
             var converter = new CSharpToCalorConverter(ReceiptOptions());
             Assert.Contains("new destination", (await Assert.ThrowsAsync<IOException>(() =>
@@ -256,7 +256,7 @@ public class FeatureCheckCommandTests
                 SourceCodeKind.Regular, ["SIBLING"]), "sibling.cs");
         options.AdditionalSemanticSyntaxTrees = [sibling];
         options.References = [new(typeof(object).Assembly.Location, ["Root"])];
-        var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext("public record struct R;", "original.cs");
+        var result = new CSharpToCalorConverter(options).ConvertWithPreservationContext("public partial record struct R;", "original.cs");
         Assert.True(result.Success, string.Join("\n", result.Issues));
         var receipt = ConversionReceipt.Deserialize(ConversionReceipt.Capture(result, options, []).Serialize());
         var originalOptions = (CSharpParseOptions)receipt.Original.Parse().Options;
@@ -280,7 +280,7 @@ public class FeatureCheckCommandTests
             var source = Path.Combine(directory, "Original.cs");
             var reference = Path.Combine(directory, "reference.dll");
             var sibling = Path.Combine(directory, "Sibling.cs");
-            File.WriteAllText(source, "public record struct R;");
+            File.WriteAllText(source, "public partial record struct R;");
             File.Copy(typeof(object).Assembly.Location, reference);
             File.WriteAllText(sibling, "public class S { }");
             var options = ReceiptOptions();
@@ -311,7 +311,7 @@ public class FeatureCheckCommandTests
         {
             var input = Path.Combine(directory, "Original.cs");
             var output = Path.ChangeExtension(input, ".calr");
-            const string original = "public record struct R;";
+            const string original = "public partial record struct R;";
             await File.WriteAllTextAsync(input, original);
             var converter = new CSharpToCalorConverter(ReceiptOptions());
             await Assert.ThrowsAsync<IOException>(() => converter.ConvertFileAndSaveAsync(input, input));
@@ -379,12 +379,12 @@ public class FeatureCheckCommandTests
         {
             var input = Path.Combine(directory, "Original.cs");
             var output = Path.ChangeExtension(input, ".calr");
-            await File.WriteAllTextAsync(input, "public record struct R;");
+            await File.WriteAllTextAsync(input, "public partial record struct R;");
             var converter = new CSharpToCalorConverter(ReceiptOptions());
             var first = await converter.ConvertFileAndSaveAsync(input, output);
             Assert.True(first.Success, string.Join("\n", first.Issues));
             var oldReceipt = ConversionReceipt.Deserialize(await File.ReadAllTextAsync(output + ".conversion.json"));
-            const string changed = "public record struct R(int X);";
+            const string changed = "public partial record struct R(int X);";
             await File.WriteAllTextAsync(input, changed);
             Assert.Throws<IOException>(() => oldReceipt.ResolveBoundary(0, first.CalorSource!));
             var refreshed = await converter.ConvertFileAndSaveAsync(input, output);
@@ -405,7 +405,7 @@ public class FeatureCheckCommandTests
         {
             var input = Path.Combine(directory, "Original.cs");
             var output = Path.ChangeExtension(input, ".calr");
-            await File.WriteAllTextAsync(input, "public record struct R;");
+            await File.WriteAllTextAsync(input, "public partial record struct R;");
             Directory.CreateDirectory(output + ".conversion.json");
             var converter = new CSharpToCalorConverter(ReceiptOptions());
             await Assert.ThrowsAsync<IOException>(() => converter.ConvertFileAndSaveAsync(input, output));
@@ -421,7 +421,7 @@ public class FeatureCheckCommandTests
     [Fact]
     public void PreservationReceipt_TransformedSelectedBranchIsNotMappedByCoincidentSpans()
     {
-        const string original = "#if NEVER\r\npublic class Inactive { }\r\n#else\r\npublic record struct R;\r\n#endif";
+        const string original = "#if NEVER\r\npublic class Inactive { }\r\n#else\r\npublic partial record struct R;\r\n#endif";
         var options = ReceiptOptions();
         options.Fidelity = ConversionFidelity.Lossy;
         options.PreprocessorMode = PreprocessorConversionMode.SelectActiveBranchLossy;
@@ -798,7 +798,7 @@ public class FeatureCheckCommandTests
     [InlineData("public class C { public async System.Threading.Tasks.Task M(System.IAsyncDisposable d) { await using var item = d; } }", "await-using", SyntaxKind.MethodDeclaration)]
     [InlineData("public class C { public async System.Threading.Tasks.Task M() { await foreach (var x in xs) { } } }", "await-foreach", SyntaxKind.MethodDeclaration)]
     [InlineData("public class C { public async System.Threading.Tasks.Task M() { await using (resource) { } } }", "await-using", SyntaxKind.MethodDeclaration)]
-    [InlineData("public record struct R(int X);", "record-struct", SyntaxKind.RecordStructDeclaration)]
+    [InlineData("public partial record struct R(int X);", "record-partial", SyntaxKind.RecordStructDeclaration)]
     [InlineData("public partial record R(int X);", "record-partial", SyntaxKind.RecordDeclaration)]
     [InlineData("public unsafe record R(int X);", "unsafe", SyntaxKind.RecordDeclaration)]
     [InlineData("public record R([System.Obsolete] int X);", "record-positional-parameter-metadata", SyntaxKind.RecordDeclaration)]
@@ -847,7 +847,7 @@ public class FeatureCheckCommandTests
     }
 
     [Theory]
-    [InlineData("record-struct", "public record R;", SyntaxKind.RecordDeclaration)]
+    [InlineData("record-struct", "public record struct R;", SyntaxKind.RecordStructDeclaration)]
     [InlineData("record-partial", "public record R;", SyntaxKind.RecordDeclaration)]
     [InlineData("file-scoped-type", "public class C { }", SyntaxKind.ClassDeclaration)]
     [InlineData("interface-semantics", "internal interface I { void M(); }", SyntaxKind.InterfaceDeclaration)]

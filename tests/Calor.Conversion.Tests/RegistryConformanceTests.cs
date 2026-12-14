@@ -105,7 +105,7 @@ public class RegistryConformanceTests
     [InlineData(
         "public readonly record struct Point<T>(T X, T Y) where T : unmanaged;",
         "readonly record struct Point<T>",
-        1)]
+        0)]
     [InlineData(
         "[System.Obsolete] public record Base(int X); public record Derived(int X, int Y) : Base(X);",
         "record Derived(int X, int Y) : Base(X)",

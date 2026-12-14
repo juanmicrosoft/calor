@@ -817,6 +817,14 @@
       "features": ["conditional-unmodeled-placement", "lambda"],
       "expectedResult": "success",
       "notes": "Conditional receiver call in a returned lambda"
+    },
+    {
+      "id": "103",
+      "file": "Level3_Types/103_RecordStruct.cs",
+      "level": 3,
+      "features": ["record", "struct", "readonly-struct"],
+      "expectedResult": "success",
+      "notes": "Readonly positional record struct and mutable nominal record struct"
     }
   ]
 }

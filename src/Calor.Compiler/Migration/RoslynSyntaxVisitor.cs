@@ -3464,6 +3464,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     Array.Empty<InterfaceDefinitionNode>(), Array.Empty<EnumDefinitionNode>(),
                     Array.Empty<DelegateDefinitionNode>())
                 : null,
+            isStruct: node.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword),
+            isReadOnly: node.Modifiers.Any(SyntaxKind.ReadOnlyKeyword),
             isRecord: true,
             recordParameters: node.ParameterList == null ? null : ConvertParameters(node.ParameterList),
             recordBaseArguments: baseArguments);

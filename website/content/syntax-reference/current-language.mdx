@@ -240,7 +240,7 @@ Syntax: `break; continue` Examples: complete_break_continue.
 
 ## record type
 
-Declares a record class; positional parameters become init properties, and members indent beneath the header. Derive with record D (int:X, int:Y) : B(X).
+Record class by default. Use record Point struct or record Point struct readonly for value types. Only mutable structs synthesize set instead of init.
 
 Syntax: `record Point (int:X, int:Y)` Examples: complete_records.
 

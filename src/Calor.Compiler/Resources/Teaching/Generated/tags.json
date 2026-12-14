@@ -459,7 +459,7 @@
       "open": "record Point (int:X, int:Y)",
       "close": "(none)",
       "tag": "record",
-      "description": "Declares a record class; positional parameters become init properties, and members indent beneath the header. Derive with record D (int:X, int:Y) : B(X). Positional parameters retain their constructor defaults. C# supplies value equality, hashing, ToString, deconstruction and with/copy behavior. Record structs and other converter-only shapes: calor_help action=features (record).",
+      "description": "Record class by default. Use record Point struct or record Point struct readonly for value types. Only mutable structs synthesize set instead of init. Omit parentheses for nominal records. Indent members beneath the header. Derive classes with record D (int:X, int:Y) : B(X). Positional parameters retain constructor defaults. C# supplies equality, hashing, ToString, positional deconstruction and with behavior. Conversion limits: calor_help action=features (record).",
       "csharpEquivalent": "public record Point(int X, int Y);"
     }
   ],

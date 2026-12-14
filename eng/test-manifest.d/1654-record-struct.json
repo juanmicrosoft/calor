@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 9,
+  "note": "#1654: four CLR comparisons, four invalid headers, one with-effect case and snippet 103 replace one preservation case"
+}

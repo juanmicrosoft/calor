@@ -6763,11 +6763,11 @@ public sealed class Parser
         var isPartial = modifierTokens.Any(t => t.Equals("partial", StringComparison.Ordinal));
         var isStruct = modifierTokens.Any(t => t.Equals("struct", StringComparison.Ordinal));
         var isReadOnly = modifierTokens.Any(t => t.Equals("readonly", StringComparison.Ordinal));
-        if (isRecord && (isStruct || isStatic || isReadOnly))
+        if (isRecord && (isStatic || (isReadOnly && !isStruct) || (isStruct && isSealed)))
         {
             _diagnostics.ReportError(startToken.Span, DiagnosticCode.InvalidModifier,
-                "A record declaration represents a C# record class, not a struct or static container.");
-            isStruct = false;
+                "Records cannot be static. Only record structs can be readonly, and only record classes can be sealed.");
+            isSealed = false;
             isStatic = false;
             isReadOnly = false;
         }
@@ -7022,6 +7022,9 @@ public sealed class Parser
         if (staticInitializerEffects != null && constructors.Any(constructor => constructor.IsStatic))
             _diagnostics.ReportError(staticInitializerEffects.Span, DiagnosticCode.EffectRowMisplaced,
                 "This type has an explicit static constructor; declare the static-initialization row on 'ctor static' instead.");
+        if (isRecord && isStruct && baseClass != null)
+            _diagnostics.ReportError(baseClassSpan ?? startToken.Span, DiagnosticCode.InvalidModifier,
+                "Record structs cannot inherit a base class. Use implements for interfaces.");
         var span = startToken.Span.Union(endToken.Span);
         var identifierSpan = GetIdentifierSpan(attrs, classNameKey, name);
         return WithDocumentation(new ClassDefinitionNode(span, id, name, isAbstract, isSealed, isPartial, isStatic, baseClass,

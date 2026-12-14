@@ -68,7 +68,7 @@ public static class FeatureSupport
         {
             Name = "record",
             Support = SupportLevel.Full,
-            Description = "Record classes preserve positional constructors, init properties, record identity, copying, equality and member bodies through native record declarations. Record structs, partial or nested declarations, positional parameter attributes/modifiers, conditional and unrepresented members preserve exact C# with an explicit reason.",
+            Description = "Record classes and mutable or readonly record structs preserve positional constructors, property mutability, record identity, copying, equality and member bodies. Partial or nested declarations, unsafe records, positional parameter attributes/modifiers, unclassified bases, named or by-reference base arguments, conditional and unrepresented members preserve exact C# with an explicit reason.",
             Workaround = null
         },
         ["struct"] = new FeatureInfo
@@ -1584,8 +1584,6 @@ public static class FeatureSupport
     {
         if (node.Modifiers.Any(SyntaxKind.ClosedKeyword))
             return "closed-hierarchy";
-        if (node.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword))
-            return "record-struct";
         if (node.Modifiers.Any(SyntaxKind.FileKeyword))
             return "file-scoped-type";
         if (node.Modifiers.Any(SyntaxKind.PartialKeyword))
