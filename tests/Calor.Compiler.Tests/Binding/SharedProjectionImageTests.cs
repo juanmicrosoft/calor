@@ -170,8 +170,10 @@ public sealed class SharedProjectionImageTests
     /// qualifies calls differently projects different text and is resolved afresh,
     /// exactly as its own compilation resolves it.
     /// </summary>
-    [Fact]
-    public void RequestWhoseProjectionDiffers_IsResolvedAfresh()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RequestWhoseProjectionDiffers_IsResolvedAfresh(bool singleEdit)
     {
         const ContractMode mode = ContractMode.Debug;
         var directory = Path.Combine(Path.GetTempPath(), $"calor-memo-{Guid.NewGuid():N}");
@@ -195,13 +197,20 @@ public sealed class SharedProjectionImageTests
                 CompilationDriver.BuildCrossModuleFunctionMap(fresh.Modules.Select(module => module.Ast).ToList()));
             var index = project.Modules.FindIndex(module => module.Ast.Name == "Beta");
             var (ast, path) = project.Modules[index];
-            var markers = project.Registry.SharedImage(path, mode)!.Markers;
+            if (singleEdit)
+                project.Registry.OperatorBindingsMemo.PreferOwnCompilation(path);
+            var markers = singleEdit
+                ? project.Registry.OperatorBindingsMemo.OwnMarkers(path)!
+                : project.Registry.SharedImage(path, mode)!.Markers;
             Assert.NotEqual(CallGraphAnalysis.EmitAnnotatedProjection(ast, mode, map, markers).Source,
                 CallGraphAnalysis.EmitAnnotatedProjection(ast, mode, redirected, markers).Source);
 
             var plain = CallGraphAnalysis.ResolveOperatorCalls(ast, new DiagnosticBag(), mode,
                 singleModuleContext: false, crossModuleTypes: project.Registry, sourcePath: path,
                 crossModuleFunctions: map);
+            Assert.Same(plain, CallGraphAnalysis.ResolveOperatorCalls(ast, new DiagnosticBag(), mode,
+                singleModuleContext: false, crossModuleTypes: project.Registry, sourcePath: path,
+                crossModuleFunctions: map.ToDictionary()));
             var moved = CallGraphAnalysis.ResolveOperatorCalls(ast, new DiagnosticBag(), mode,
                 singleModuleContext: false, crossModuleTypes: project.Registry, sourcePath: path,
                 crossModuleFunctions: redirected);

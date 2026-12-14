@@ -47,6 +47,10 @@
       "type": "System.Security.Cryptography.HMACSHA256",
       "defaultEffects": [],
       "methods": {
+        "Verify": ["unknown"],
+        "Verify(Byte[],Byte[],Byte[])": ["throw"],
+        "Verify(System.ReadOnlySpan<Byte>,System.ReadOnlySpan<Byte>,System.ReadOnlySpan<Byte>)": ["throw"],
+        "VerifyAsync": ["unknown"],
         "HashData": [],
         "ComputeHash": [],
         "Dispose": []
@@ -56,6 +60,10 @@
       "type": "System.Security.Cryptography.Aes",
       "defaultEffects": [],
       "methods": {
+        "EncryptKeyWrap": ["unknown"],
+        "DecryptKeyWrap": ["unknown"],
+        "TryDecryptKeyWrap": ["unknown"],
+        "GetKeyWrapLength": ["throw"],
         "Create": [],
         "CreateEncryptor": [],
         "CreateDecryptor": [],

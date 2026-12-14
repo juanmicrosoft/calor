@@ -223,11 +223,11 @@ All blockers that can prevent conversion, organized by category:
 
 | Blocker | Description | Workaround |
 |---------|-------------|------------|
-| `default-lambda-parameter` | `(int x = 5) => x` (C# 12) | Use overloads or null checks |
+| `default-lambda-parameter` | For `var f = (int x = 5) => x`, default conversion preserves the declaration as raw C# for both `f(2)` and `f()`. | Keep the default if callers rely on optional parameter metadata. |
 | `file-scoped-type` | `file class` (C# 11) | Use internal or nested types |
 | `utf8-string-literal` | `"text"u8` (C# 11) | Use `Encoding.UTF8.GetBytes()` |
 | `generic-attribute` | `[Attr<T>]` (C# 11) | Use typeof() in non-generic attribute |
-| `using-type-alias` | `using Point = (int, int)` (C# 12) | Define explicit record/class types |
+| `using-type-alias` | The analyzer flags `using Point = (int X, int Y)` (C# 12), but default conversion round-trips this alias and `p.X` without raw C#. | Check other alias targets separately. |
 
 ## Use in AI Agents
 

@@ -72,6 +72,12 @@ The 0.32 batch has two rules. `reserve-decreases` escapes an identifier named
 `old-in-postcondition` is report-only: it lists each call to `old` in a `=>`
 postcondition that binds to no declaration, and edits nothing.
 
+`calor fix --migrate 0.34` lists calls affected by the BCL effect corrections.
+Its `bcl-additions-net11` rule reports the effect to declare without editing
+source. Run it on .NET 11 for .NET 11 APIs. The JSON metadata resolver
+correction also applies on .NET 10. The rule compiles one file at a time;
+the project build gives the authoritative diagnostics.
+
 `calor fix --migrate 0.33` lists the sites changed by 0.33's soundness fixes to
 built-in effect contracts and cross-module effect checks, which point 6 of the
 compatibility promise admits. It has four report-only rules:

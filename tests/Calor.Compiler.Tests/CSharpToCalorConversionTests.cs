@@ -2028,7 +2028,7 @@ public class CSharpToCalorConversionTests
     }
 
     [Fact]
-    public void Convert_LinqChainInAssignment_HoistsToTempBind()
+    public void Convert_LinqChainInAssignment_StaysInline()
     {
         var csharpSource = """
             var x = 0;
@@ -2039,8 +2039,8 @@ public class CSharpToCalorConversionTests
 
         Assert.True(result.Success, GetErrorMessage(result));
         Assert.NotNull(result.CalorSource);
-        Assert.Contains("_chain", result.CalorSource);
-        Assert.DoesNotContain("§C{(§C{", result.CalorSource);
+        AssertNativeChain(result);
+        Assert.Contains("set x (numbers.Where((n) => (n > 0))).First()", result.CalorSource);
     }
 
     [Fact]

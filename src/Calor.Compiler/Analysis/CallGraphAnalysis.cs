@@ -986,6 +986,17 @@ public sealed class CallGraphAnalysis
     /// </summary>
     internal sealed class OperatorBindingsMemo
     {
+        private (string Path, ProjectionMarkers Markers)? _singleEdit;
+
+        // Only the edited module is expected to bind. Use its ordinary per-module
+        // compilation with plain companions instead of annotating and comparing
+        // every tree. Fresh pass-local markers still let identical requests hit
+        // the memo. If the edit fails, deferred modules share the usual image.
+        internal void PreferOwnCompilation(string path) => _singleEdit = (path, ProjectionMarkers.Create());
+
+        internal ProjectionMarkers? OwnMarkers(string? path) =>
+            _singleEdit is { } edit && edit.Path == path ? edit.Markers : null;
+
         internal sealed record Request(ModuleNode Module, ContractMode Mode, bool SingleModuleContext,
             string? SourcePath, object References, object? ReferenceScope, object? Configuration)
         {
@@ -1285,8 +1296,10 @@ public sealed class CallGraphAnalysis
         // A project pass shares one image of every module (see SharedProjectionImage);
         // this module's projection carries the image's markers so that, when its text
         // is the image's text for this module, the shared compilation stands in for it.
-        var image = crossModuleTypes?.SharedImage(sourcePath, contractMode);
-        var markers = image?.Markers ?? ProjectionMarkers.Create();
+        var pass = crossModuleTypes?.OperatorBindingsMemo;
+        var singleEdit = pass?.OwnMarkers(sourcePath);
+        var image = singleEdit is null ? crossModuleTypes?.SharedImage(sourcePath, contractMode) : null;
+        var markers = image?.Markers ?? singleEdit ?? ProjectionMarkers.Create();
         var expressionPrefix = markers.Expression;
         var expressionEndPrefix = markers.ExpressionEnd;
         var callablePrefix = markers.Callable;
@@ -1335,7 +1348,7 @@ public sealed class CallGraphAnalysis
         // where it is read: for a partial type of this module's own image (below), so
         // without one the two contexts are the same request. The emission diagnostics
         // above were reported to this caller's bag either way.
-        var memo = image is null ? null : crossModuleTypes?.OperatorBindingsMemo;
+        var memo = image is null && singleEdit is null ? null : pass;
         var memoKey = new OperatorBindingsMemo.Request(module, contractMode,
             singleModuleContext || !emittedTypes.Any(type => type.IsPartial), sourcePath,
             Binding.Metadata.MetadataContext.ProjectionReferences(),
@@ -1360,8 +1373,11 @@ public sealed class CallGraphAnalysis
             var initial = CSharpSyntaxTree.ParseText(source, options);
             // A companion's condition symbols are read once per parsed companion, not once
             // per module that binds against it; the union is the same set.
-            var symbols = companions.Select(companion => ParseCompanion(companion, options))
-                .Select(ConditionSymbols).Prepend(ReadConditionSymbols(initial)).SelectMany(names => names)
+            var companionSymbols = singleEdit is null
+                ? companions.Select(companion => ConditionSymbols(ParseCompanion(companion, options)))
+                : ForEachModule(companions, companion => ConditionSymbols(ParseCompanion(companion, options)))
+                    .Select(result => result.Value);
+            var symbols = companionSymbols.Prepend(ReadConditionSymbols(initial)).SelectMany(names => names)
                 .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
             // Match the converter's exhaustive conditional-analysis bound. An image
             // we cannot exhaust is an explicit failure, never proof of a pure caller.

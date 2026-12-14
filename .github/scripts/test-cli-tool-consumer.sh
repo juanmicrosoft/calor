@@ -210,6 +210,20 @@ if [ -n "${CALOR_CONSUMER_TFM:-}" ]; then
       exit 1
     fi
 
+    if [ "$CALOR_CONSUMER_TFM" = net11.0 ]; then
+      echo "== .NET 11 metadata: System.Net.Mime.MediaTypeMap.GetExtension(string) -> string? =="
+      cp "$REPO_ROOT/tests/SdkConsumer/metadata-probe-net11.calr.txt" net11.calr
+      status=0
+      "$TOOL" -i net11.calr --no-type-check --no-cache --format json >net11.json || status=$?
+      if [ "$status" -ne 1 ] || ! jq -e '
+        [.diagnostics[] | select(.severity == "error") | [.location.line, .code]] | sort ==
+        [[4, "Calor0272"], [5, "Calor0274"]]' net11.json; then
+        cat net11.json >&2
+        exit 1
+      fi
+      echo "OK: Calor0272 on nullable result, Calor0274 on nullable argument"
+    fi
+
     dotnet new classlib -n Library -f "$CALOR_CONSUMER_TFM" --no-restore
     cd Library
     cat >math.calr <<'CALOR'

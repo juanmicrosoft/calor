@@ -1271,9 +1271,9 @@
       "Sites": [
         {
           "Code": "Calor0270",
-          "Start": 5113,
-          "End": 5115,
-          "Line": 71,
+          "Start": 4985,
+          "End": 4987,
+          "Line": 68,
           "Column": 23,
           "Message": "Receiver \u0027lc\u0027 is an inferred local whose type the binder could not determine, so the call\u0027s receiver type is unresolved. Analyses that need the type report the call as unresolved rather than guess one; give the binding an explicit type, or call through the declaring type.",
           "SpanText": "lc"
@@ -1289,9 +1289,9 @@
       "Sites": [
         {
           "Code": "Calor0270",
-          "Start": 6762,
-          "End": 6770,
-          "Line": 114,
+          "Start": 6702,
+          "End": 6710,
+          "Line": 113,
           "Column": 9,
           "Message": "Receiver \u0027enricher\u0027 is an inferred local whose type the binder could not determine, so the call\u0027s receiver type is unresolved. Analyses that need the type report the call as unresolved rather than guess one; give the binding an explicit type, or call through the declaring type.",
           "SpanText": "enricher"
