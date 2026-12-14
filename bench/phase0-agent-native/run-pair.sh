@@ -215,6 +215,7 @@ ISOLATION_JSON=null
 ISOLATION_CANARY_JSON=null
 AGENT_CONFIG_DIR=""
 HEURISTIC_OUTSIDE_READ="invalidate"
+PROMPT_PREAMBLE=""
 OAUTH_TOKEN_FILE=""
 INITIALIZED_WORKSPACE=0
 ITERATION_BUDGET=10
@@ -280,6 +281,9 @@ while [[ $# -gt 0 ]]; do
         --null-agent) NULL_AGENT=1; shift ;;
         --no-isolation) ISOLATION=0; shift ;;
         --no-invalid-retries) MAX_INVALID_RETRIES=0; shift ;;
+        --prompt-preamble)
+            [[ -s "${2:-}" ]] || { echo "--prompt-preamble needs a non-empty file" >&2; exit 2; }
+            PROMPT_PREAMBLE="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"; shift 2 ;;
         --heuristic-outside-read)
             [[ "${2:-}" == "invalidate" || "${2:-}" == "flag" ]] \
                 || { echo "--heuristic-outside-read takes invalidate or flag" >&2; exit 2; }
@@ -1859,6 +1863,8 @@ run_agent() {
     if [[ "$EDIT_MECHANISM" == "mcp-file" ]]; then
         prompt+=$'\n\n'"Edit-mechanism constraint (mcp-file): direct Edit/Write of .calr files is blocked in this workspace by policy. Modify .calr sources exclusively through the calor MCP file tools; other files and commands are unaffected."
     fi
+    # #709: a smoke run asks for probe writes before the task (CODEX-SMOKE.md, step 5).
+    [[ -z "$PROMPT_PREAMBLE" ]] || prompt="$(cat "$PROMPT_PREAMBLE")"$'\n\n'"$prompt"
     printf '%s\n' "$prompt" > "$ws_out/prompt.txt"
     if [[ $ISOLATION -eq 1 ]]; then
         local prelaunch_scrub

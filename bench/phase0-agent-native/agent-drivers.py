@@ -214,6 +214,9 @@ def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budge
             argv += ["-m", model]
         if effort:
             argv += ["-c", 'model_reasoning_effort="%s"' % effort]
+        # #709: run the generated, vetted project hooks without persisted trust.
+        if os.environ.get("CODEX_TRUST_PROJECT_HOOKS") == "1":
+            argv.append("--dangerously-bypass-hook-trust")
         for key, server in sorted(servers.items()):
             argv += ["-c", "mcp_servers.%s.command=%s" % (key, json.dumps(server["command"])),
                      "-c", "mcp_servers.%s.args=%s" % (key, json.dumps(server.get("args", [])))]

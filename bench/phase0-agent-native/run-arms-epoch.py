@@ -358,6 +358,7 @@ def parse(argv):
     parser.add_argument("--pair-runs", action="append", default=[], metavar="ID=N")
     parser.add_argument("--pair-arms", action="append", default=[], metavar="ID=KEY,KEY")
     parser.add_argument("--heuristic-outside-read", choices=("invalidate", "flag"), default="invalidate")
+    parser.add_argument("--prompt-preamble", help="file prepended to every run's prompt (#709 smoke run)")
     parser.add_argument("--oauth-token-file")
     parser.add_argument("--agent", default="claude")
     parser.add_argument("--run-count-limit", type=int)
@@ -438,6 +439,8 @@ def drive(args):
         "runCountLimit": args.run_count_limit,
         "runsPerArm": args.runs, "pairRuns": runs_by_pair, "pairArms": arms_by_pair,
         "heuristicOutsideRead": args.heuristic_outside_read,
+        "promptPreambleSha256": sha256_file(args.prompt_preamble) if args.prompt_preamble else None,
+        "trustProjectHooks": os.environ.get("CODEX_TRUST_PROJECT_HOOKS") == "1",
         "billingRoute": ("subscription-oauth" if args.oauth_token_file else
                          "subscription-admission" if not args.null_agent else None),
         "productCommit": commit, "compilerCommit": commit,
@@ -524,6 +527,8 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
             argv.append("--null-agent")
         if args.heuristic_outside_read != "invalidate":
             argv += ["--heuristic-outside-read", args.heuristic_outside_read]
+        if args.prompt_preamble:
+            argv += ["--prompt-preamble", str(Path(args.prompt_preamble).resolve())]
         if args.agent != "claude":
             argv += ["--agent", args.agent]
             if args.agent_config_dir and not args.null_agent:
