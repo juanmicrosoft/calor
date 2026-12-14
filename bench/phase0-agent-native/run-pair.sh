@@ -1766,6 +1766,10 @@ run_driver_agent() {
     model_env="$(jq -r .modelEnv <<<"$AGENT_JSON")"
     model="${!model_env:-}"
     [[ -z "$model" ]] || driver_args+=(--model "$model")
+    local effort_env effort
+    effort_env="$(jq -r '.effortEnv // empty' <<<"$AGENT_JSON")"
+    effort=""; [[ -z "$effort_env" ]] || effort="${!effort_env:-}"
+    [[ -z "$effort" ]] || driver_args+=(--effort "$effort")
     [[ ! -f "$ws_out/mcp-config.json" ]] || driver_args+=(--mcp-config "$ws_out/mcp-config.json")
     [[ "$AGENT" != "copilot" ]] || driver_args+=(--usage-file "$ws_out/client-usage.json")
     [[ $ISOLATION -eq 0 ]] || driver_args+=(--isolated)
