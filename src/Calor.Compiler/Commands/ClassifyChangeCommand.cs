@@ -34,6 +34,8 @@ internal static class ClassifyChangeCommand
 
     private static int Run(string baseline, string proposed, FileInfo? approval)
     {
+        var locked = false;
+        var violations = new List<ObligationComparison.Finding>();
         try
         {
             var from = Resolve(baseline);
@@ -44,23 +46,39 @@ internal static class ClassifyChangeCommand
                 throw new InvalidDataException($"Missing base policy {ObligationComparison.PolicyPath}.");
             var policy = JsonSerializer.Deserialize<ObligationComparison.Policy>(Read(entry), Json)
                 ?? throw new InvalidDataException("Empty base policy.");
+            locked = policy.TrustRoots == "locked";
+            if (locked)
+                ObligationComparison.CheckTrustRoots(after, Read, policy, violations,
+                    CanonicalPath.Resolve(Git("rev-parse", "--show-toplevel").TrimEnd('\r', '\n')));
             var findings = ObligationComparison.Compare(before, after, Read, policy);
             var approved = approval != null && Verify(approval, policy, from, to);
+            var classification = findings.Count == 0 ? "implementation-only" : "obligation-changing";
+            findings.AddRange(violations);
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                @base = from, head = to, trustRoots = "unlocked",
-                classification = findings.Count == 0 ? "implementation-only" : "obligation-changing",
-                findings, approved
+                @base = from, head = to, trustRoots = violations.Count != 0 ? "violated" : locked ? "locked" : "unlocked",
+                classification, findings, approved
             }, Json));
+            if (violations.Count != 0) return 1;
             return approved || (approval == null && findings.Count == 0) ? 0 : 1;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or InvalidOperationException
             or ArgumentException or UnauthorizedAccessException or CryptographicException or FormatException
             or System.ComponentModel.Win32Exception)
         {
+            if (!locked)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    classification = "indeterminate", trustRoots = "unlocked", approved = false, error = ex.Message
+                }, Json));
+                return 2;
+            }
+            violations.Add(new(ObligationComparison.PolicyPath, "lock-indeterminate"));
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                classification = "indeterminate", trustRoots = "unlocked", approved = false, error = ex.Message
+                classification = "indeterminate", trustRoots = "violated",
+                findings = violations, approved = false, error = ex.Message
             }, Json));
             return 2;
         }

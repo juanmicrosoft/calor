@@ -1,8 +1,14 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Xml;
+using System.Xml.Linq;
 using Calor.Compiler.Analysis;
 using Calor.Compiler.Ast;
 using Calor.Compiler.Diagnostics;
+using Calor.Compiler.Effects;
+using Calor.Compiler.Effects.Manifests;
 using Calor.Compiler.Ids;
 using Calor.Compiler.Parsing;
 
@@ -11,18 +17,29 @@ namespace Calor.Compiler.Reporting;
 internal static class ObligationComparison
 {
     internal const string PolicyPath = ".calor/obligations.json";
-    internal sealed record Policy(string[] ProtectedPaths, string? ApprovalPublicKey, string TrustRoots = "unlocked");
+    internal sealed record Policy(string[] ProtectedPaths, string? ApprovalPublicKey, string TrustRoots = "unlocked",
+        string[]? LockedPaths = null, Dictionary<string, string>? ManifestDigests = null,
+        Dictionary<string, string>? GeneratedOutputs = null);
     internal sealed record Entry(string Mode, string Oid);
     internal sealed record Finding(string Path, string Reason, string? DeclarationId = null,
         string? Before = null, string? After = null);
 
+    private static bool ValidPaths(string[]? paths) => paths is { Length: > 0 }
+        && paths.All(p => !string.IsNullOrWhiteSpace(p) && !p.Contains('\\')
+            && !p.Contains('*') && !p.TrimEnd('/').Split('/').Any(s => s is "" or "." or ".."));
+
+    private static bool Matches(string path, string prefix) =>
+        path.Equals(prefix.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(prefix.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
+
+    private static bool BuildInput(string extension) =>
+        extension.EndsWith("proj", StringComparison.Ordinal) || extension is ".props" or ".targets" or ".rsp" or ".tasks";
+
     internal static List<Finding> Compare(Dictionary<string, Entry> before, Dictionary<string, Entry> after,
         Func<Entry, string> read, Policy policy)
     {
-        if (policy.TrustRoots != "unlocked" || policy.ProtectedPaths is not { Length: > 0 }
-            || policy.ProtectedPaths.Any(p => string.IsNullOrWhiteSpace(p) || p.Contains('\\')
-                || p.Contains('*') || p.TrimEnd('/').Split('/').Any(s => s is "" or "." or "..")))
-            throw new InvalidDataException("Expected unlocked trust roots and literal repository-relative protected paths.");
+        if (policy.TrustRoots is not ("locked" or "unlocked") || !ValidPaths(policy.ProtectedPaths))
+            throw new InvalidDataException("Expected locked or unlocked trust roots and literal repository-relative protected paths.");
 
         var findings = new List<Finding>();
         var states = new Dictionary<(Entry, string), DeclarationIdentityStore.State>();
@@ -32,8 +49,7 @@ internal static class ObligationComparison
             var current = after.GetValueOrDefault(path);
             if (old == current) continue;
             if (path == PolicyPath || path == ".github/CODEOWNERS" || path.StartsWith(".github/workflows/", StringComparison.Ordinal)
-                || policy.ProtectedPaths.Any(p => path.Equals(p.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith(p.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase)))
+                || policy.ProtectedPaths.Any(p => Matches(path, p)))
                 findings.Add(new(path, "protected-path"));
             if (path.EndsWith(".calor-effects.json", StringComparison.OrdinalIgnoreCase))
                 findings.Add(new(path, "effect-manifest"));
@@ -42,7 +58,7 @@ internal static class ObligationComparison
             // Imports, conditions and property indirection can change enforcement without
             // spelling the flag in the edited line. Never evaluate a proposed build.
             var extension = Path.GetExtension(path).ToLowerInvariant();
-            if (extension.EndsWith("proj", StringComparison.Ordinal) || extension is ".props" or ".targets" or ".rsp" or ".tasks")
+            if (BuildInput(extension))
                 findings.Add(new(path, "build-settings"));
             if (extension == ".cs") findings.Add(new(path, "csharp"));
             if (old?.Mode is "120000" or "160000" || current?.Mode is "120000" or "160000")
@@ -77,6 +93,199 @@ internal static class ObligationComparison
             }
             return Extract(path[prefix.Length..], read(blob), state);
         }
+    }
+
+    internal static void CheckTrustRoots(Dictionary<string, Entry> head, Func<Entry, string> read,
+        Policy policy, List<Finding> violations, string repository)
+    {
+        if (!ValidPaths(policy.LockedPaths))
+            throw new InvalidDataException("Locked policy requires explicit kernel paths.");
+        var kernels = policy.LockedPaths!;
+        foreach (var kernel in kernels)
+            if (!head.Keys.Any(path => Matches(path, kernel) &&
+                (path.EndsWith(".calr", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))))
+                violations.Add(new(kernel, "locked-path-missing"));
+
+        var builtIns = new ManifestLoader(loadUserLevelManifests: false);
+        builtIns.LoadAll();
+        if (builtIns.LoadErrors.Count != 0 || builtIns.LoadedManifests.Count == 0)
+            throw new InvalidDataException("Cannot establish built-in effect manifests.");
+        var types = builtIns.LoadedManifests.SelectMany(m => m.Manifest.Mappings)
+            .Select(m => EffectResolverKey.NormalizeDeclaringType(m.Type)).ToHashSet(StringComparer.Ordinal);
+        var namespaces = builtIns.LoadedManifests.SelectMany(m => m.Manifest.NamespaceDefaults.Keys).ToArray();
+
+        // The runner selects an isolated CALOR_HOME for both this check and the build.
+        // Absence, an unreadable directory or an indirect file is not an empty input set.
+        var home = Environment.GetEnvironmentVariable(ManifestLoader.CalorHomeVariable);
+        if (home == null || !Path.IsPathFullyQualified(home) || ManifestLoader.GetUserManifestsDirectory() is not { } directory
+            || Matches(CanonicalPath.Resolve(directory).Replace('\\', '/'), repository.Replace('\\', '/')))
+            violations.Add(new("user:", "user-manifests-indeterminate"));
+        else
+        {
+            try
+            {
+                foreach (var file in new DirectoryInfo(directory).EnumerateFiles().OrderBy(f => f.Name, StringComparer.Ordinal))
+                {
+                    if (!file.Name.EndsWith(".calor-effects.json", StringComparison.OrdinalIgnoreCase)) continue;
+                    var name = "user:" + file.Name;
+                    if (file.LinkTarget != null) violations.Add(new(name, "manifest-indeterminate"));
+                    else CheckManifest(name, File.ReadAllBytes(file.FullName));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                violations.Add(new("user:", "user-manifests-indeterminate"));
+            }
+        }
+
+        foreach (System.Collections.DictionaryEntry pair in Environment.GetEnvironmentVariables())
+            CheckFlag("environment", (string)pair.Key, (string)pair.Value!, violations);
+
+        foreach (var (path, entry) in head.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            if (entry.Mode is not ("100644" or "100755"))
+            {
+                violations.Add(new(path, "indirect-input-indeterminate"));
+                continue;
+            }
+            var extension = Path.GetExtension(path).ToLowerInvariant();
+            if (path.EndsWith(".calor-effects.json", StringComparison.OrdinalIgnoreCase))
+                CheckManifest("git:" + path, Encoding.UTF8.GetBytes(read(entry)));
+            if (extension == ".rsp") violations.Add(new(path, "build-indeterminate"));
+            else if (BuildInput(extension)) CheckBuild(path, read(entry), violations);
+            if (!kernels.Any(k => Matches(path, k))) continue;
+            if (extension == ".cs")
+            {
+                var text = read(entry);
+                if (policy.GeneratedOutputs?.GetValueOrDefault(path) != Digest(Encoding.UTF8.GetBytes(text)))
+                    violations.Add(new(path, "unverified-csharp"));
+                var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(text);
+                if (tree.GetDiagnostics().Any(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
+                    || tree.GetRoot().DescendantTrivia().Any(t =>
+                        t.RawKind == (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.IfDirectiveTrivia))
+                    violations.Add(new(path, "csharp-indeterminate"));
+                if (tree.GetRoot().DescendantTokens().Any(t => t.RawKind == (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.ExternKeyword))
+                    violations.Add(new(path, "extern"));
+            }
+            if (extension != ".calr") continue;
+            var source = read(entry);
+            if (source.Contains('\0'))
+            {
+                violations.Add(new(path, "source-indeterminate"));
+                continue;
+            }
+            var diagnostics = new DiagnosticBag();
+            var tokens = new Lexer(source, diagnostics).TokenizeAllForParser();
+            if (tokens.Any(IsPreserved)) violations.Add(new(path, "preserved-csharp"));
+            var module = diagnostics.HasErrors ? null : new Parser(tokens, diagnostics).Parse();
+            if (module == null || diagnostics.HasErrors) violations.Add(new(path, "source-indeterminate"));
+            else if (DeclarationIdentityStore.Describe(path, module).Any(d => d.Node is MethodNode { IsExtern: true }
+                || d.Node is PropertyNode p && p.Modifiers.HasFlag(MethodModifiers.Extern)
+                || d.Node is IndexerNode i && i.Modifiers.HasFlag(MethodModifiers.Extern)
+                || d.Node is ClassFieldNode f && f.Modifiers.HasFlag(MethodModifiers.Extern)))
+                violations.Add(new(path, "extern"));
+        }
+
+        void CheckManifest(string path, byte[] bytes)
+        {
+            EffectManifest? manifest;
+            try
+            {
+                manifest = JsonSerializer.Deserialize<EffectManifest>(bytes, ManifestJson);
+            }
+            catch (JsonException)
+            {
+                violations.Add(new(path, "manifest-indeterminate"));
+                return;
+            }
+            if (manifest?.Mappings == null || manifest.NamespaceDefaults == null
+                || manifest.Mappings.Any(m => m == null || string.IsNullOrWhiteSpace(EffectResolverKey.NormalizeDeclaringType(m.Type))
+                    || InvalidMembers(m.Methods) || InvalidMembers(m.Getters) || InvalidMembers(m.Setters)
+                    || InvalidMembers(m.Fields) || InvalidMembers(m.Constructors))
+                || InvalidMembers(manifest.NamespaceDefaults))
+            {
+                violations.Add(new(path, "manifest-indeterminate"));
+                return;
+            }
+            var loader = new ManifestLoader(loadUserLevelManifests: false);
+            if (loader.LoadFromJson(Encoding.UTF8.GetString(bytes), path) == null || loader.ValidateManifests().Count != 0)
+            {
+                violations.Add(new(path, "manifest-indeterminate"));
+                return;
+            }
+            // EffectResolver.BuildTypeCache replaces the entire normalized type, not
+            // just the member keys explicitly present in the later manifest.
+            if (manifest.Mappings.Any(m => ReplacesBuiltIn(m.Type))
+                || manifest.NamespaceDefaults.Keys.Any(name => namespaces.Any(other => Overlap(name, other))))
+                violations.Add(new(path, "builtin-override"));
+            else if (policy.ManifestDigests?.GetValueOrDefault(path) != Digest(bytes))
+                violations.Add(new(path, "manifest-not-pinned"));
+        }
+
+        bool ReplacesBuiltIn(string name)
+        {
+            var type = EffectResolverKey.NormalizeDeclaringType(name);
+            var dot = type.LastIndexOf('.');
+            return types.Contains(type) || dot > 0 && namespaces.Any(ns => Overlap(type[..dot], ns));
+        }
+    }
+
+    private static bool InvalidMembers(Dictionary<string, List<string>>? members) =>
+        members != null && members.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null);
+
+    private static readonly JsonSerializerOptions ManifestJson = new()
+    {
+        PropertyNameCaseInsensitive = true, AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
+    };
+
+    private static bool Overlap(string a, string b) => a == b
+        || a.EndsWith(".*", StringComparison.Ordinal) && b.StartsWith(a[..^2], StringComparison.Ordinal)
+        || b.EndsWith(".*", StringComparison.Ordinal) && a.StartsWith(b[..^2], StringComparison.Ordinal);
+
+    private static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static bool IsPreserved(Token token) => token.Value is RawCSharpFrame
+        || token.Kind is TokenKind.RawCSharp or TokenKind.CSharpInterop or TokenKind.RawCSharpExpression;
+
+    private static void CheckBuild(string path, string source, List<Finding> violations)
+    {
+        XElement root;
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(source), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
+            root = XElement.Load(reader);
+        }
+        catch (XmlException)
+        {
+            violations.Add(new(path, "build-indeterminate"));
+            return;
+        }
+        // Only literal property groups are decidable without invoking MSBuild.
+        var unknown = root.Name.LocalName != "Project"
+            || root.Name.NamespaceName is not ("" or "http://schemas.microsoft.com/developer/msbuild/2003")
+            || root.Attributes().Any(a => !a.IsNamespaceDeclaration && !(a.Name == "Sdk" && a.Value is "Microsoft.NET.Sdk" or "Calor.Sdk"))
+            || root.Elements().Any(g => g.Name != root.Name.Namespace + "PropertyGroup" || g.HasAttributes);
+        foreach (var property in root.Elements().Elements())
+        {
+            var name = property.Name.LocalName;
+            var flag = CheckFlag(path, name, property.Value, violations);
+            if (property.Name.Namespace != root.Name.Namespace || property.HasAttributes || property.HasElements
+                || property.Value.Contains('$') || !flag
+                    && name is not ("TargetFramework" or "OutputType" or "Nullable" or "ImplicitUsings"))
+                unknown = true;
+        }
+        if (unknown) violations.Add(new(path, "build-indeterminate"));
+    }
+
+    private static bool CheckFlag(string path, string name, string value, List<Finding> violations)
+    {
+        var permissive = name.Equals("CalorPermissiveEffects", StringComparison.OrdinalIgnoreCase);
+        if (!permissive && !name.Equals("CalorEnforceEffects", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!bool.TryParse(value, out var enabled)) violations.Add(new(path, "build-indeterminate"));
+        else if (enabled == permissive) violations.Add(new(path, permissive ? "permissive-effects" : "enforcement-disabled"));
+        return true;
     }
 
     private static string Hash<T>(T value) =>
@@ -115,8 +324,7 @@ internal static class ObligationComparison
                         attributes = m.Attributes.All().OrderBy(a => a.Key, StringComparer.Ordinal),
                         imports = m.Usings.Select(u => new { u.Namespace, u.Alias, u.IsStatic, u.IsGlobal })
                     }));
-                    if (tokens.Any(t => t.Value is RawCSharpFrame || t.Kind is TokenKind.RawCSharp
-                        or TokenKind.CSharpInterop or TokenKind.RawCSharpExpression))
+                    if (tokens.Any(IsPreserved))
                         result.Add((id, "preserved-csharp"), Hash(source));
                     if (tokens.Any(t => t.Kind is TokenKind.Assume or TokenKind.Proof))
                         result.Add((id, "assumption-or-proof"), Hash(source));

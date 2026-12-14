@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 27,
+  "note": "#1702 S9: locked head-state checks, explicit user inputs and approval independence"
+}

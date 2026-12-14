@@ -27,6 +27,7 @@ not a pass.
 | 0 | `implementation-only` | No protected difference found. |
 | 0 | `obligation-changing` | The independent signature verified for this pair. |
 | 1 | `obligation-changing` | Approval absent, stale or invalid. An invalid supplied signature also fails an implementation-only comparison. |
+| 1 | Either decided classification | `trustRoots: "violated"` blocks acceptance regardless of approval. |
 | 2 | `indeterminate` | Bad input, unavailable objects, unsupported policy, invalid source or unresolved identities. Approval cannot clear this. |
 
 For a decided comparison, `base` and `head` are full commit IDs. `findings`
@@ -79,10 +80,72 @@ preserved C#, assumptions or proof statements are protected as a whole.
 Private contracts receive the same review; require applicable verification
 and check for new assumptions or demotions separately, even after approval.
 
-This is **change-only** (`trustRoots: "unlocked"`). It does not certify
-existing manifests, enforcement settings, `extern` declarations or C# in
-the head. `locked` is unsupported and fails closed, not a request to fall
-back to change-only. The roadmap's separate locked-state gate remains open.
+## Locked trust roots
+
+Omit `trustRoots` or use `"unlocked"` for **change-only** checking. To
+check the proposed state too, use a base policy like this:
+
+```json
+{
+  "protectedPaths": ["acceptance/", "requirements/", "eng/"],
+  "trustRoots": "locked",
+  "lockedPaths": ["src/Kernel/"],
+  "manifestDigests": {
+    "git:src/Kernel/.calor-effects.json": "<lowercase SHA-256>",
+    "git:.calor-effects/local.calor-effects.json": "<lowercase SHA-256>",
+    "user:site.calor-effects.json": "<lowercase SHA-256>"
+  },
+  "generatedOutputs": {
+    "src/Kernel/Model.g.cs": "<lowercase SHA-256 of verified generated output>"
+  }
+}
+```
+
+`lockedPaths` uses the same literal path syntax as `protectedPaths`, but
+names kernel sources rather than freezing their entire implementation.
+Each entry must include at least one `.calr` or `.cs` file in the head.
+The two digest maps are optional. A pin is SHA-256 of the **exact file
+bytes**, not a Git object ID or a hash of normalized JSON.
+
+Use a trusted, absolute `CALOR_HOME` outside the worktree, with an existing
+`manifests` directory. For an explicitly empty user layer, provision an empty
+directory there. Run the gate and the independent build with the same
+immutable inputs, compiler, SDK, environment and home:
+
+```bash
+CALOR_HOME=/trusted/calor-home calor classify-change <base> <head>
+```
+
+The lock inspects **unchanged files too**. A base that already contains
+an override fails even when compared with itself. The JSON `classification`
+still describes the diff; require `trustRoots: "locked"` as well as exit 0.
+A violation reports `"violated"` and a `reason` per finding. A valid
+signature may set `approved` to true but cannot clear a violation. Fix the
+head or change the trusted policy separately; a proposed unlock cannot
+govern its own review.
+
+| Scope | Reasons and limits |
+|---|---|
+| All tracked `*.calor-effects.json` files, including project and solution layers, plus top-level user manifests | `builtin-override` rejects replacement of a normalized built-in type (the resolver replaces the entire type) or overlap with a built-in namespace default, even when pinned. `manifest-not-pinned` rejects other files without a matching pin. Malformed, unsupported or unavailable inputs fail as `manifest-indeterminate` or `user-manifests-indeterminate`. |
+| Repository build inputs and environment | `permissive-effects` and `enforcement-disabled` reject unsafe values anywhere, even if a later assignment would reverse them. The trusted Calor defaults are enforcement on and permissive mode off. `build-indeterminate` rejects response files, conditional or computed settings, imports, custom targets and other unsupported MSBuild forms. |
+| Locked sources | `extern` denies the declaration form, **not** an inference about whether a caller is charged its effects. `preserved-csharp` rejects raw frames. `unverified-csharp` rejects `.cs` without an exact, path-specific base attestation. `source-indeterminate`, `csharp-indeterminate` and `locked-path-missing` reject invalid or unavailable inputs. |
+| Whole tree | Symlinks and submodules fail as `indirect-input-indeterminate`; other unresolved checks fail as `lock-indeterminate`. |
+
+The static build subset is intentionally small: literal `Project` and
+`PropertyGroup` elements, optional `Microsoft.NET.Sdk` or `Calor.Sdk`,
+the two enforcement flags and simple `TargetFramework`, `OutputType`,
+`Nullable` and `ImplicitUsings` properties. There is no MSBuild evaluation.
+Supply a controlled runner with no additional flags, untracked imports,
+external overrides or ambient build files. Repository-wide scanning can
+reject unrelated projects. Do not infer the state of an arbitrary build
+from a passing result.
+
+Only pin a generated output after independently reproducing it with a
+trusted generator. A filename, comment or head assertion is not evidence.
+The gate checks the attested bytes, not generator provenance; it rejects
+conditional C# it cannot inspect completely. The lock is not a sandbox or
+a runtime guarantee. Whoever can write the effective policy or CI
+configuration can remove it. Protect both at the host.
 
 ## Independent approval
 
