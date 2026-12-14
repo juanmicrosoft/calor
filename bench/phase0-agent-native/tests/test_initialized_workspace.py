@@ -128,6 +128,23 @@ class AdmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "registered"):
                 hc.initialized_arm_admission(PAIR / "pair.json", "calor", "calor",
                                              output / "new-child")
+            # Only the arms-epoch the driver names admits a slot under it (#1811).
+            epoch = Path(tmp) / "arms"
+            epoch.mkdir()
+            (epoch / "pins.json").write_text('{"kind": "arms-epoch"}')
+            slot = epoch / ".staging" / "s"
+            for named, kind, ok in ((None, "arms-epoch", False), (epoch, "arms-epoch", True),
+                                    (epoch, "pp-w-rows", False), (output, "arms-epoch", False)):
+                (epoch / "pins.json").write_text(json.dumps({"kind": kind}))
+                env = {"CALOR_P0_ARMS_EPOCH_DIR": str(named)} if named else {}
+                with patch.dict(os.environ, env, clear=False):
+                    if not named:
+                        os.environ.pop("CALOR_P0_ARMS_EPOCH_DIR", None)
+                    if ok:
+                        hc.initialized_arm_admission(PAIR / "pair.json", "calor", "calor", slot)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "registered"):
+                            hc.initialized_arm_admission(PAIR / "pair.json", "calor", "calor", slot)
 
     def test_escaped_pipe_timeout_and_real_cancellation_are_bounded(self):
         for mode in ("timeout-exited-root", "timeout-live-root", "cancel-live-root"):

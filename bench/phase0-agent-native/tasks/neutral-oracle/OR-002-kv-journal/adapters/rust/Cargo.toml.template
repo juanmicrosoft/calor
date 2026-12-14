@@ -1,0 +1,17 @@
+# OR-002-kv-journal adapter, rust arm (harness-provided, fixed, not agent-editable). It
+# depends on the workspace crate by path; its target directory is under the
+# harness-only work directory, so grading never writes into the workspace.
+[package]
+name = "oracle-adapter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "oracle-adapter"
+path = "main.rs"
+
+[dependencies]
+kv_journal = { path = "__SRC__", package = "kv-journal" }
+
+[workspace]

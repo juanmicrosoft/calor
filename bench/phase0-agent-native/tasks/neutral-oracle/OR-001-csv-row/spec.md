@@ -65,5 +65,6 @@ How each arm declares them:
 |---|---|
 | csharp | `public static class CsvRow` in namespace `CsvRowLib`: `bool NeedsQuoting(string)`, `string EscapeField(string)`, `string JoinRow(List<string>)`, `List<string> SplitRow(string)` |
 | calor | module `CsvRowModule` in `module CsvRow CsvRow block`: `NeedsQuoting (string) → bool`, `EscapeField (string) → string`, `JoinRow (List<string>) → string`, `SplitRow (string) → List<string>` |
+| rust | crate `csv-row` (library `csv_row`): `pub fn needs_quoting(field: &str) -> bool`, `pub fn escape_field(field: &str) -> String`, `pub fn join_row(fields: &[String]) -> String`, `pub fn split_row(line: &str) -> Vec<String>` |
 
 The adapter is provided by the harness and is not editable by the agent.

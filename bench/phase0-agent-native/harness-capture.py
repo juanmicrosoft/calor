@@ -503,10 +503,30 @@ def initialized_arm_admission(pair_json, key, arm, output=None):
     entry = pair.get("arms", {}).get(key, {})
     if arm != "calor" or key != "calor" or entry.get("config") != STRICT_CONFIG:
         raise ValueError("initialized workspace requires the ordinary strict calor arm")
-    unregistered_input_admission(pair, output, "initialized workspace")
+    unregistered_input_admission(pair, output, "initialized workspace", arms_epoch_admitted(output))
 
 
-def unregistered_input_admission(pair, output, context):
+def arms_epoch_admitted(output):
+    """The one registered home for initialized runs (#1811, #1831; Annex A-1.15): a slot of
+    the run-arms-epoch.py epoch named by CALOR_P0_ARMS_EPOCH_DIR, whose pins.json is an
+    arms-epoch. Any other pinned or registered output stays refused."""
+    root = os.environ.get("CALOR_P0_ARMS_EPOCH_DIR")
+    if not root or not output:
+        return False
+    root, path = Path(root).resolve(), Path(output).resolve()
+    if root not in path.parents:
+        return False
+    try:
+        pins = json.loads((root / "pins.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if pins.get("kind") != "arms-epoch":
+        return False
+    return not any((parent / name).exists() for parent in (path, *path.parents) if parent != root
+                   for name in ("pins.json", "registration.json"))
+
+
+def unregistered_input_admission(pair, output, context, arms_epoch=False):
     def frozen(value):
         if isinstance(value, dict):
             return any("frozen" in k.lower() or "registration" in k.lower() or frozen(v)
@@ -516,7 +536,7 @@ def unregistered_input_admission(pair, output, context):
         return False
     if "sourceAssembly" in pair or "seeded" in pair or frozen(pair):
         raise ValueError(context + " cannot use registered/frozen pair inputs")
-    if output:
+    if output and not arms_epoch:
         path = Path(output).resolve()
         if "registrations" in path.parts or any(
                 (parent / name).exists() for parent in (path, *path.parents)

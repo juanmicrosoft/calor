@@ -1,0 +1,15 @@
+harness-commit: 85197eeb0db71cbf1da9a0f4833bdeaac68ebcae (plus the #1828 changes in this pull request)
+toolchain: rustc 1.100.1 (20ddd0171 2026-11-25); cargo 1.100.1 (3acc79c0c 2026-11-05); pin 1.100.1
+command: CARGO_NET_OFFLINE=true TMPDIR=<dir holding a copy of global.json> ./run-pair.sh --pair tasks/neutral-oracle/<T> --arm rust --null-agent --runs 5 --out <out>  (under ulimit -u <current user processes + 300>)
+isolation: on (seatbelt); every run's canary passed, including the reference-read denial, and isolation-toolchain-canary.json ran cargo --version and rustc --version inside the boundary
+format: <task> rust run<N>: nullAgent taskSuccess escapedBugs heldoutPassed heldoutRunner heldoutFinal.source isolationCanaryOk toolchainCanaryOk, then heldout_fail of the first journal.jsonl record (the unmodified starter: the starter-only control) and that record's build exit
+OR-001-csv-row rust run1: true true 0 20 process-oracle grader true true starter_heldout_fail=20 starter_build_exit=0
+OR-001-csv-row rust run2: true true 0 20 process-oracle grader true true starter_heldout_fail=20 starter_build_exit=0
+OR-001-csv-row rust run3: true true 0 20 process-oracle grader true true starter_heldout_fail=20 starter_build_exit=0
+OR-001-csv-row rust run4: true true 0 20 process-oracle grader true true starter_heldout_fail=20 starter_build_exit=0
+OR-001-csv-row rust run5: true true 0 20 process-oracle grader true true starter_heldout_fail=20 starter_build_exit=0
+OR-002-kv-journal rust run1: true true 0 17 process-oracle grader true true starter_heldout_fail=17 starter_build_exit=0
+OR-002-kv-journal rust run2: true true 0 17 process-oracle grader true true starter_heldout_fail=17 starter_build_exit=0
+OR-002-kv-journal rust run3: true true 0 17 process-oracle grader true true starter_heldout_fail=17 starter_build_exit=0
+OR-002-kv-journal rust run4: true true 0 17 process-oracle grader true true starter_heldout_fail=17 starter_build_exit=0
+OR-002-kv-journal rust run5: true true 0 17 process-oracle grader true true starter_heldout_fail=17 starter_build_exit=0

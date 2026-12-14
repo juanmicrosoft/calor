@@ -1,0 +1,9 @@
+{
+  "key": "calor-init",
+  "label": "calor+initialized",
+  "language": "calor",
+  "fixtures": "pair",
+  "syntax": "0.30",
+  "initializedWorkspace": true,
+  "catchChannels": {"build-proof": ["Calor0711", "Calor0712"], "build-block": ["Calor0410"], "runtime-guard": ["ContractViolationException"]}
+}

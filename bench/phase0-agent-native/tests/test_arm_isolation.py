@@ -426,6 +426,25 @@ class PathScrubTests(unittest.TestCase):
             self.assertFalse((root / "output").exists())
 
 
+class ObserverShimTests(unittest.TestCase):
+    def test_agent_side_shims_cannot_switch_off_observation(self):
+        # The agent controls its own environment: CALOR_P0_SHIM_OFF=1 must not let a
+        # build bypass the observer. With no observer listening the call fails closed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-tool"
+            real.write_text("#!/bin/sh\necho \"real $*\"\nexit 0\n")
+            real.chmod(0o755)
+            isolation.write_shim(root / "shim", real, "unused.dll", 1)
+            isolation.write_tool_shim(root / "tools", "cargo", real, {"build": ["build"]}, 1)
+            for shim in (root / "shim" / "dotnet", root / "tools" / "cargo"):
+                with self.subTest(shim=shim.name):
+                    run = subprocess.run([str(shim), "build"], capture_output=True, text=True,
+                                         env=dict(os.environ, CALOR_P0_SHIM_OFF="1"))
+                    self.assertEqual(run.returncode, 125, run.stdout + run.stderr)
+                    self.assertIn("benchmark observation failed", run.stderr)
+
+
 class SdkSelectionTests(unittest.TestCase):
     def test_unsandboxed_runtime_paths_do_not_scan_the_python_prefix(self):
         # A system Python's prefix is /usr, and this scan ran ahead of the SDK

@@ -47,6 +47,11 @@ public sealed class TokenBudgetTests
     /// instructions became a pointer and the rules stay in the agent file only. 2026-12-10:
     /// 317 + 54 = 371 (as written by <c>calor init</c>: 319 + 54 = 373), so the pointer form's
     /// budget is 420. The headroom is divided in the record; it is not free space.
+    /// #1650 manual count, Anthropic <c>count_tokens</c> (Claude Opus 5.5), 2026-12-14, run
+    /// 49183187368 at main 05d0865a2: the pointer <c>CLAUDE.md</c> that <c>calor init --ai claude</c>
+    /// writes plus the server instructions is 611 tokens (545 + 73 counted alone; each count
+    /// includes API message framing). o200k counts the same text as 347 + 48 = 395. CI keeps the
+    /// o200k proxy as Claude's gate.
     /// </summary>
     private const int TemplatePlusInstructionsBudget = 420;
 
@@ -54,6 +59,8 @@ public sealed class TokenBudgetTests
     /// #1823 (docs/plans/0.32-delivery-and-budget-record.md, decision 4): the agent file in the
     /// inlined form (<c>calor init --primer inline</c>) plus the server instructions. 2026-12-10:
     /// 1,906 + 54 = 1,960 for each of the four agents, so the budget is 2,010.
+    /// #1650 manual count, Anthropic <c>count_tokens</c>, 2026-12-14, run 49183187368: the inline
+    /// <c>CLAUDE.md</c> plus the server instructions is 2,999 tokens; o200k counts 1,942 + 48 = 1,990.
     /// </summary>
     private const int InlinedAgentFilePlusInstructionsBudget = 2010;
 
@@ -121,19 +128,19 @@ public sealed class TokenBudgetTests
     }
 
     /// <summary>
-    /// #1650 part 2: the tokenizer that gates each agent's always-loaded text in CI. Only o200k_base
-    /// runs offline (#1799, <c>docs/design/tokenizer-set.md</c>), so it gates every agent, as a proxy.
-    /// The agent's own tokenizer is not counted in CI. Claude's (Anthropic <c>count_tokens</c>) needs
-    /// a key and a maintainer dispatch of <c>syntax-token-count.yml</c>. #1785 names no Gemini or
-    /// Copilot model. Whether Codex models use o200k_base is not verified. No manual count with
-    /// those tokenizers has been taken yet (2026-12-12).
+    /// #1650 part 2: the tokenizer that gates each agent's always-loaded text in CI. The #1785
+    /// tokenizer set is Anthropic <c>count_tokens</c> and o200k_base; Gemini and Copilot are not
+    /// measurable (maintainer, 2026-12-12; <c>docs/design/0.32-spelling-confirmation.md</c>). Only
+    /// o200k_base runs offline (#1799), so it gates every agent in CI: as the set's own tokenizer for
+    /// Codex, and as a proxy for the others. Claude's count needs a key, so its one manual count is
+    /// recorded next to the budget constants (2026-12-14, run 49183187368).
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> GatingTokenizer = new Dictionary<string, string>
     {
-        ["claude"] = "o200k_base (proxy; Anthropic count_tokens needs a key)",
-        ["codex"] = "o200k_base (proxy; the Codex model's encoding is not verified)",
-        ["gemini"] = "o200k_base (proxy; no Gemini model is named)",
-        ["github"] = "o200k_base (proxy; no Copilot model is named)",
+        ["claude"] = "o200k_base (proxy; Anthropic count_tokens: 611 pointer, 2,999 inline, 2026-12-14)",
+        ["codex"] = "o200k_base (the set's OpenAI tokenizer)",
+        ["gemini"] = "o200k_base (proxy; Gemini is not measurable in the #1785 set)",
+        ["github"] = "o200k_base (proxy; Copilot is not measurable in the #1785 set)",
     };
 
     /// <summary>

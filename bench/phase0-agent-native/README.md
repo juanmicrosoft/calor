@@ -837,16 +837,44 @@ read-only; the agent-side shim posts each counted call to the trusted observer,
 which builds and grades exactly as the dotnet observer does. The Seatbelt canary
 runs without the .NET product and SDK checks, probes the pair's hidden `tests/`
 instead of `heldout/*.cs`, keeps the #1985 here-document checks, and
-`isolation-toolchain-canary.json` records the declared checks. A Rust arm type
-would declare, for example:
+`isolation-toolchain-canary.json` records the declared checks. A `readTrees`
+entry may also be a fixed `{"path": ...}`; keep those narrow. Executables are
+admitted by the name found on `PATH` and every link to their target, and checks
+run that name, because a launcher such as rustup's `cargo` proxy dispatches on
+`argv[0]`. A command preflight that prints one JSON object has it recorded in
+`result.json` (and the `--canary-only` output) as `preflight`.
 
-```json
-"isolation": {"executables": ["cargo", "rustc"],
-              "readTrees": [{"command": ["rustc", "--print", "sysroot"]},
-                            {"env": "CARGO_HOME", "default": "~/.cargo"}],
-              "passEnv": ["CARGO_HOME"],
-              "checks": [["cargo", "--version", "cargo"], ["rustc", "--version", "rustc"]]}
+### The rust arm type (#1828)
+
+`active-syntax/arms/rust/` defines it for the #1830 tasks: a std-only crate per
+task (`rust/` starter, `reference/rust/`), `cargo build --offline`, sources `*.rs`
+minus `target/`, and the #1830 oracle with a Rust adapter
+(`tasks/neutral-oracle/<task>/adapters/rust/`, shared wire code in
+`oracle/rust/wire.rs`). The shim journals `cargo build`, `check` and `clippy` as
+`build`, `test` as `test` and `run` as `run`. The preflight exits 3 before any
+run when `cargo` or `rustc` is missing or differs from the task's
+`rust-toolchain.toml` pin, and records both versions in `result.json`.
+
+Install (macOS or Linux), once per machine:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+rustup toolchain install 1.100.1 --profile minimal --component clippy
 ```
+
+The pin is `rust-toolchain.toml` in each crate (`1.100.1`); rustup selects it
+from the workspace. Each crate has an empty `[dependencies]` table and a
+committed `Cargo.lock`, so builds need no network (`CARGO_NET_OFFLINE=true`
+works). Under isolation the profile admits the toolchain (`rustc --print
+sysroot`, `CARGO_HOME`, `RUSTUP_HOME`), `/private/etc/ssl` (rustup reads
+`openssl.cnf` at start) and the developer directory (`xcode-select -p`,
+`/private/var/select`). On macOS `/usr/bin/cc` is an `xcrun` launcher that
+cannot write its cache inside the boundary, so the arm type's `cargo` launcher
+sets `SDKROOT` and `CARGO_TARGET_<triple>_LINKER` to the developer directory's
+SDK and `clang` (harness-side too, so both sides link the same way). Linking
+then skips the `xcrun` lookup, which shortens each linking iteration slightly
+compared with a plain `cargo` outside the harness. The zero-cost log is
+`epochs/authoring-validation-rust-null/determinism-log.txt`.
 
 Smoke suites and defect probes are .NET projects and are refused for a
 `command` arm type. `sdkVersion` is `null`.
@@ -912,6 +940,7 @@ contract; `agent-drivers.py describe <agent>` prints it.
 |---|---|---|---|---|
 | Command and non-interactive flags | `claude --print --verbose --output-format stream-json --forward-subagent-text --dangerously-skip-permissions` | `codex exec --json --ephemeral --ignore-user-config --skip-git-repo-check --sandbox workspace-write --color never -- <prompt>` | `gemini --output-format stream-json --approval-mode yolo --prompt <prompt>` | `copilot --output-format json --allow-all-tools --no-ask-user --disable-builtin-mcps --no-auto-update --disable-client-telemetry -p <prompt>` |
 | Model pin (variable → `--model`/`-m`; `pins.json` `modelPin`) | `CLAUDE_MODEL` | `CODEX_MODEL` | `GEMINI_MODEL` | `COPILOT_MODEL` |
+| Reasoning effort pin (variable → `-c model_reasoning_effort="…"`; `pins.json` `reasoningEffort`) | none | `CODEX_REASONING_EFFORT` (`minimal`, `low`, `medium`, `high`, `xhigh`) | none | none |
 | CLI version → `pins.json` `agentVersion` | `claude --version` | `codex --version` | `gemini --version` | `copilot --version` |
 | `calor init --ai` (initialized Calor arm) | `claude` | `codex` | `gemini` | `github` |
 | MCP registration for one run | `--mcp-config` + `--strict-mcp-config` | `-c mcp_servers.calor.command/args` (no project trust needed) | the init's `.gemini/settings.json`, folder trusted in the disposable home | `--additional-mcp-config @file` from init's `.vscode/mcp.json`, `--allow-all-mcp-server-instructions` |

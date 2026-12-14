@@ -10,6 +10,7 @@ Each driver declares (see DRIVERS and `describe`):
 
     command, versionArgs   the CLI and how its version reaches pins.json
     modelEnv               the environment variable that pins the model
+    effortEnv              optional: the environment variable that pins the reasoning effort
     initAi                 `calor init --ai <initAi>` for the initialized Calor arm
     initFiles              files that init must write for this client
     mcp                    how the Calor arm's MCP server is registered for one run
@@ -79,6 +80,7 @@ DRIVERS = {
         "command": "codex",
         "versionArgs": ["--version"],
         "modelEnv": "CODEX_MODEL",
+        "effortEnv": "CODEX_REASONING_EFFORT",
         "initAi": "codex",
         "initFiles": ["AGENTS.md", ".codex/config.toml"],
         "mcp": "-c mcp_servers.calor.command=... -c mcp_servers.calor.args=[...], read from "
@@ -182,9 +184,15 @@ def driver(name):
 # ---------------------------------------------------------------------------
 # Invocation
 # ---------------------------------------------------------------------------
-def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budget=None, isolated=False):
+REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
+
+
+def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budget=None, isolated=False,
+               effort=None):
     """The full argument list, executable first. The prompt is the last argument."""
     d = driver(name)
+    if effort is not None and ("effortEnv" not in d or effort not in REASONING_EFFORTS):
+        raise ValueError("%s takes no reasoning effort %r" % (name, effort))
     model = model if model and model != "default" else None
     servers = {}
     if mcp_config:
@@ -204,6 +212,8 @@ def build_argv(name, prompt, model=None, mcp_config=None, usage_file=None, budge
         argv += ["--dangerously-bypass-approvals-and-sandbox"] if isolated else ["--sandbox", "workspace-write"]
         if model:
             argv += ["-m", model]
+        if effort:
+            argv += ["-c", 'model_reasoning_effort="%s"' % effort]
         for key, server in sorted(servers.items()):
             argv += ["-c", "mcp_servers.%s.command=%s" % (key, json.dumps(server["command"])),
                      "-c", "mcp_servers.%s.args=%s" % (key, json.dumps(server.get("args", [])))]
@@ -571,7 +581,7 @@ def main(argv=None):
     p = sub.add_parser("describe"); p.add_argument("agent")
     p = sub.add_parser("argv"); p.add_argument("agent"); p.add_argument("--prompt-file", required=True)
     p.add_argument("--model"); p.add_argument("--mcp-config"); p.add_argument("--usage-file")
-    p.add_argument("--budget"); p.add_argument("--isolated", action="store_true")
+    p.add_argument("--budget"); p.add_argument("--isolated", action="store_true"); p.add_argument("--effort")
     p = sub.add_parser("isolation"); p.add_argument("agent")
     p = sub.add_parser("environment"); p.add_argument("agent"); p.add_argument("config_dir")
     p.add_argument("--workspace")
@@ -589,7 +599,8 @@ def main(argv=None):
             result = driver(args.agent)
         elif args.cmd == "argv":
             result = build_argv(args.agent, Path(args.prompt_file).read_text(encoding="utf-8").rstrip("\n"),
-                                args.model, args.mcp_config, args.usage_file, args.budget, args.isolated)
+                                args.model, args.mcp_config, args.usage_file, args.budget, args.isolated,
+                                args.effort)
         elif args.cmd == "isolation":
             result = isolation(args.agent)
         elif args.cmd == "environment":
