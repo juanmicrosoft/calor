@@ -104,7 +104,7 @@ public sealed class TokenBudgetTests
 
     /// <summary>
     /// #1835: <c>calor_help action=example list=true</c> returns the id, title, shape and constructs
-    /// of every example-bank entry. 2026-12-13: 2,896 for 104 entries, so the ceiling is 3,000 (the next multiple of 250).
+    /// of every example-bank entry. 2026-12-14: 2,890 for 104 entries, so the ceiling is 3,000 (the next multiple of 250).
     /// </summary>
     private const int ExampleListCeiling = 3000;
 

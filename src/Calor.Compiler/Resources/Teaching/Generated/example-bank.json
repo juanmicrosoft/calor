@@ -1828,15 +1828,15 @@
     },
     {
       "id": "complete_unit_test",
-      "title": "xUnit test in tests/MathTests.calr for a library function MathUtil.Add",
+      "title": "xUnit test class in tests/MathTests.calr",
       "shape": "construct-only",
       "constructs": [
         "unit_tests"
       ],
       "query": "write an xUnit test for a library function in a .calr test file",
       "source": "reference",
-      "cannotRun": "Test source: calor check runs it as tests/MathTests.calr next to the module MathUtil that declares Add; ValidationLoopTests runs it in CI.",
-      "calor": "module MathTests\n  using Xunit\n  class MathTests\n    func Sum [@Fact] public () → void\n      ! unknown\n      Assert.Equal(5, MathUtil.Add(2, 3))"
+      "cannotRun": "xUnit test: calor test and calor check run it from tests/MathTests.calr, not the expectation harness; ValidationLoopTests runs it in CI.",
+      "calor": "module MathTests\n  using Xunit\n  class MathTests\n    func Sum [@Fact] public () → void\n      ! unknown\n      let int:sum = 2 + 3\n      Assert.Equal(5, sum)"
     },
     {
       "id": "bank_todo_file",
