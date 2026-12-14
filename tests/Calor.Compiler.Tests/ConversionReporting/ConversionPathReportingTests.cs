@@ -388,6 +388,53 @@ public class ConversionPathReportingTests : IDisposable
 
     private static JsonElement Data(string stdout) => JsonDocument.Parse(stdout).RootElement.GetProperty("data");
 
+    private (string Output, string Calor) ConvertDefault(string source)
+    {
+        File.WriteAllText(Path.Combine(_tempDir, "In.cs"), source);
+        var (exit, stdout, stderr) = CliTestHarness.RunCli(_tempDir, "convert", "In.cs");
+        Assert.True(exit == 0, stderr);
+        return (stdout, File.ReadAllText(Path.Combine(_tempDir, "In.calr")));
+    }
+
+    [Fact]
+    public void DefaultConvert_TupleAlias_RoundTripsNamedFieldsWithoutRawCSharp()
+    {
+        const string alias = "using Point = (int X, int Y)";
+        var (_, calor) = ConvertDefault($"{alias};\npublic class C {{ public int Read(Point p) => p.X; }}");
+        Assert.DoesNotContain("raw ", calor);
+        Assert.Contains(alias, calor);
+
+        var (exit, _, stderr) = CliTestHarness.RunCli(_tempDir, "convert", "In.calr", "-o", "Out.cs");
+        Assert.True(exit == 0, stderr);
+        var emitted = File.ReadAllText(Path.Combine(_tempDir, "Out.cs"));
+        Assert.Contains(alias + ";", emitted);
+        Assert.Contains("Read(Point p)", emitted);
+        Assert.Contains("return p.X;", emitted);
+    }
+
+    [Fact]
+    public void DefaultConvert_LambdaOmittedArgument_RescuesContainingClass()
+    {
+        const string source = "public class C { public int Read() { var f = (int x = 5) => x; return f(); } }";
+        var (output, calor) = ConvertDefault(source);
+        Assert.Contains("[rescue: round-trip-failure]", output);
+        Assert.Contains("raw member:post-validation-fallback:", calor);
+        Assert.Contains(source, calor);
+    }
+
+    [Fact]
+    public void DefaultConvert_LambdaExplicitArgument_CurrentlyDropsDefaultWithoutWarning()
+    {
+        // #1658: characterize silent loss, not the desired behavior.
+        var (output, calor) = ConvertDefault(
+            "public class C { public int Read() { var f = (int x = 5) => x; return f(2); } }");
+        Assert.Contains("Conversion successful", output);
+        Assert.DoesNotContain("Warnings", output);
+        Assert.DoesNotContain("Preservation paths", output);
+        Assert.Contains("let f = (int:x) => x", calor);
+        Assert.Contains("return f(2)", calor);
+    }
+
     [Fact]
     public void F6_REPORT_01_CliNoFlags_NamesAutomaticRescue_NotPassthrough()
     {

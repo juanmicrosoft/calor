@@ -38,6 +38,13 @@ public sealed class FeatureInfo
 /// </summary>
 public static class FeatureSupport
 {
+    internal const string DefaultLambdaParameterDescription =
+        "Default conversion can silently drop a C# 12 lambda parameter's default value when calls pass the argument. " +
+        "An omitted argument can trigger round-trip rescue of the containing class as raw C#.";
+    internal const string UsingTypeAliasDescription =
+        "The migration analyzer flags type aliases, but default conversion round-trips the C# 12 tuple alias " +
+        "using Point = (int X, int Y) and its field access without raw C#. Other alias targets are not guaranteed.";
+
     /// <summary>
     /// All feature support information indexed by feature name.
     /// </summary>
@@ -876,8 +883,8 @@ public static class FeatureSupport
         {
             Name = "default-lambda-parameter",
             Support = SupportLevel.NotSupported,
-            Description = "default lambda parameters (C# 12) are not supported",
-            Workaround = "Use method overloads or null checks inside lambda"
+            Description = DefaultLambdaParameterDescription,
+            Workaround = "Pass the default value explicitly at each call that omits the argument before removing the default"
         },
         ["file-scoped-type"] = new FeatureInfo
         {
@@ -946,7 +953,7 @@ public static class FeatureSupport
         {
             Name = "using-type-alias",
             Support = SupportLevel.NotSupported,
-            Description = "using type aliases for tuples/complex types (C# 12) are not supported",
+            Description = UsingTypeAliasDescription,
             Workaround = "Define explicit record or class types"
         },
 
