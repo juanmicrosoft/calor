@@ -93,6 +93,7 @@ class SupplyChainTests(unittest.TestCase):
         for standalone_test_project in (
             "tests/Calor.RoundTrip.Synthetic/SyntheticLib.Tests/SyntheticLib.Tests.csproj",
             "tests/Calor.RoundTrip.Synthetic2/GeoLib.Tests/GeoLib.Tests.csproj",
+            "tests/Calor.RoundTrip.Synthetic3/Features.Tests/Features.Tests.csproj",
         ):
             text = (REPO_ROOT / standalone_test_project).read_text(encoding="utf-8")
             self.assertIn(

@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Calor.Compiler.Migration;
 using Calor.RoundTrip.Harness;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Calor.RoundTrip.Harness.Tests;
@@ -11,9 +14,35 @@ namespace Calor.RoundTrip.Harness.Tests;
 /// </summary>
 public class FidelityTests
 {
+    [Fact]
+    public void Synthetic3_ExercisesEveryAddedCSharp15Kind()
+    {
+        var subject = ProjectConfigs.Get("Synthetic3", "/corpus", "dotnet")!;
+        var library = Path.Combine(subject.OriginalProjectPath, subject.LibrarySourceRelativePath);
+        var catalog = Path.Combine(subject.OriginalProjectPath, "..", "TestData", "CSharp15", "fixtures.json");
+        using var fixtures = JsonDocument.Parse(File.ReadAllText(catalog));
+        var required = fixtures.RootElement.GetProperty("addedKinds").EnumerateArray()
+            .Select(kind => kind.GetString()!);
+        var stable = new CSharpParseOptions(LanguageVersion.CSharp15);
+        var memory = new CSharpParseOptions(LanguageVersion.Preview).WithFeatures(
+            new Dictionary<string, string> { ["updated-memory-safety-rules"] = "true" });
+        var observed = new HashSet<string>();
+        foreach (var directory in new[] { library, Path.Combine(library, "Memory") })
+        {
+            foreach (var path in Directory.EnumerateFiles(directory, "*.cs"))
+            {
+                var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(path), directory == library ? stable : memory, path);
+                Assert.DoesNotContain(tree.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+                observed.UnionWith(tree.GetRoot().DescendantNodesAndTokens().Select(node => node.Kind().ToString()));
+            }
+        }
+        Assert.Empty(required.Except(observed));
+    }
+
     [Theory]
     [InlineData("Synthetic", 0.625, 0.625)]
     [InlineData("Synthetic2", 0.25, 0.25)]
+    [InlineData("Synthetic3", 1, 0)] // All five files exercise preserved forms until #1643.
     [InlineData("MediatR", 0.55, 20.0 / 32)] // #1647: raised, see ProjectConfigs
     [InlineData("Serilog", 0.30, 66.0 / 112)] // #1647: raised
     [InlineData("FluentValidation", 0.50, 84.0 / 139)] // #1647: raised, see ProjectConfigs
@@ -28,7 +57,8 @@ public class FidelityTests
         Assert.Equal(minimumCoverage, config.MinimumCoverageFraction);
         Assert.Equal(minimumNative, config.MinimumNativeFraction);
         Assert.True(config.MinimumCoverageFraction > 0);
-        Assert.True(config.MinimumNativeFraction > 0);
+        if (project != "Synthetic3")
+            Assert.True(config.MinimumNativeFraction > 0);
     }
 
     // ---- Coverage: reverted-file-in-denominator accounting ----

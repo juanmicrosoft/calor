@@ -17,8 +17,8 @@ import tempfile
 
 
 MODES = ("lossy", "default")
-PROJECTS = ("FluentValidation", "MediatR", "Serilog", "Synthetic", "Synthetic2")
-NET11_PROJECTS = ()
+NET11_PROJECTS = ("Synthetic3",)
+PROJECTS = ("FluentValidation", "MediatR", "Serilog", "Synthetic", "Synthetic2", *NET11_PROJECTS)
 COUNTS = ("round_trip_passed", "round_trip_total")
 FRACTIONS = ("native_fraction", "coverage_fraction")
 METRICS = COUNTS + FRACTIONS

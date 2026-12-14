@@ -1296,6 +1296,7 @@ jobs:
         run: |
           set +e
           python3 scripts/roundtrip_delta.py \
+            --sdk 10 \
             --baseline eng/roundtrip-baselines.json \
             --reports conversion-reports/ \
             --output-markdown conversion-reports/_delta.md
@@ -1405,7 +1406,7 @@ jobs:
     # compiler's default contract mode (Debug) and effects enforced (`--strict-compile`), in
     # default conversion mode. It blocks on its own floors in ProjectConfigs.cs through the
     # harness exit code; its report is not passed to scripts/roundtrip_baselines.py, which
-    # knows only the lossy and default legs over all five projects. No submodules needed.
+    # knows only the lossy and default legs. No submodules needed.
     # Same gate as roundtrip-verification: skipped on docs-only changes, fails safe otherwise.
     name: roundtrip-verification (strict-compile)
     if: >-
@@ -1538,8 +1539,8 @@ jobs:
       # What `run --all` covers (ProjectConfigs.KnownProjects; kept in sync by
       # DefaultModeOptionsParityTests). A project missing from a leg's reports
       # means that leg failed or was cancelled before reaching it.
-      ROUNDTRIP_PROJECTS: "Synthetic Synthetic2 MediatR Serilog FluentValidation"
-      NET11_ONLY_PROJECTS: ""
+      ROUNDTRIP_PROJECTS: "Synthetic Synthetic2 Synthetic3 MediatR Serilog FluentValidation"
+      NET11_ONLY_PROJECTS: "Synthetic3"
       NET11_RESULT: ${{ needs.net11-roundtrip.result }}
       ROUNDTRIP_RESULT: ${{ needs.roundtrip-verification.result }}
 

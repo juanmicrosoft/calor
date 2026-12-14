@@ -122,6 +122,10 @@
       "reason": "round-trip corpus fixture"
     },
     {
+      "path": "tests/Calor.RoundTrip.Synthetic3/Features.Tests/Features.Tests.csproj",
+      "reason": "round-trip corpus fixture"
+    },
+    {
       "path": "tests/SdkConsumer/CalorLib.Tests/CalorLib.Tests.csproj",
       "reason": "SDK package consumer executable gate"
     }

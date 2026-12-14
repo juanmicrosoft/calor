@@ -39,6 +39,7 @@ public static class ProjectConfigs
         {
             "synthetic" => Synthetic(projectsDir, dotnetPath),
             "synthetic2" => Synthetic2(projectsDir, dotnetPath),
+            "synthetic3" => Synthetic3(dotnetPath),
             "mediatr" => MediatR(projectsDir, dotnetPath),
             "serilog" => Serilog(projectsDir, dotnetPath),
             "fluentvalidation" => FluentValidation(projectsDir, dotnetPath),
@@ -48,15 +49,15 @@ public static class ProjectConfigs
         return config;
     }
 
-    public static IReadOnlyList<string> KnownProjects => ["Synthetic", "Synthetic2", "MediatR", "Serilog", "FluentValidation"];
+    public static IReadOnlyList<string> KnownProjects => [.. SyntheticProjects, "MediatR", "Serilog", "FluentValidation"];
 
     /// <summary>
     /// In-repo synthetic corpus subjects (offline-buildable, no submodules) — the set the Slice-C
     /// task-generation demonstration runs against when the OSS corpus is not checked out.
     /// </summary>
-    public static IReadOnlyList<string> SyntheticProjects => ["Synthetic", "Synthetic2"];
+    public static IReadOnlyList<string> SyntheticProjects => ["Synthetic", "Synthetic2", "Synthetic3"];
 
-    internal static IReadOnlyList<string> Net11Projects => [];
+    internal static IReadOnlyList<string> Net11Projects => ["Synthetic3"];
 
     internal static async Task<List<string>> DefaultProjectsAsync(string dotnetPath, bool syntheticOnly = false)
     {
@@ -82,6 +83,20 @@ public static class ProjectConfigs
     /// still overrides it.
     /// </summary>
     public static string DefaultCorpusDir => Path.Combine(FindCalorRoot(), "bench", "corpus");
+
+    private static RoundTripConfig Synthetic3(string dotnetPath) => new()
+    {
+        ProjectName = "Synthetic3",
+        OriginalProjectPath = Path.Combine(FindCalorRoot(), "tests", "Calor.RoundTrip.Synthetic3"),
+        LibrarySourceRelativePath = "Features",
+        SolutionOrProjectFile = "Features.Tests/Features.Tests.csproj",
+        DotnetPath = dotnetPath,
+        TargetFramework = "net11.0",
+        MinimumCoverageFraction = 1,
+        MinimumNativeFraction = 0,
+        DefaultModeMinimumCoverageFraction = 1,
+        DefaultModeMinimumNativeFraction = 0,
+    };
 
     private static RoundTripConfig Synthetic(string projectsDir, string dotnetPath)
     {

@@ -295,6 +295,27 @@ class BaselineTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "missing .*Synthetic"):
                     gate.load_reports(self.reports / mode, mode, sdk)
 
+    def test_synthetic3_is_required_only_on_net11(self):
+        for mode in gate.MODES:
+            directory = self.reports / mode
+            with self.assertRaisesRegex(ValueError, "unexpected .*Synthetic3"):
+                gate.load_reports(directory, mode, 10)
+            self.report_path(mode, "Synthetic3").unlink()
+            args = ("--reports", str(directory), "--mode", mode)
+            ten = self.cli("check", *args, "--sdk", "10")
+            self.assertEqual(0, ten.returncode, ten.stderr)
+            self.assertIn("Synthetic3: N/A", ten.stdout)
+            eleven = self.cli("check", *args, "--sdk", "11")
+            self.assertNotEqual(0, eleven.returncode)
+            self.assertIn("missing ['Synthetic3']", eleven.stderr)
+
+    def test_synthetic3_coverage_regression_blocks_both_modes(self):
+        for mode in gate.MODES:
+            reports, _ = gate.load_reports(self.reports / mode, mode, 11)
+            reports["Synthetic3"]["coverage_fraction"] -= 0.01
+            with self.assertRaisesRegex(ValueError, "Synthetic3: coverage_fraction"):
+                gate.check_floors(self.baseline, reports, mode)
+
     def test_rejects_duplicate_project_even_with_another_filename(self):
         duplicate = self.report_path().with_name("zz-duplicate-roundtrip.json")
         duplicate.write_bytes(self.report_path().read_bytes())
