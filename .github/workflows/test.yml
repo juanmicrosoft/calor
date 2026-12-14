@@ -772,7 +772,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Install .NET 11 alongside the pinned SDK
-        run: &install-net11 |
+        run: |
           curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
           bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$DOTNET_ROOT" --no-path
           sdk=$(dotnet --version)
@@ -1360,7 +1360,12 @@ jobs:
             8.0.x
             10.0.x
       - name: Install .NET 11 alongside the pinned SDK
-        run: *install-net11
+        run: |
+          curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$DOTNET_ROOT" --no-path
+          sdk=$(dotnet --version)
+          echo "Checkout SDK: $sdk"
+          [[ "$sdk" == 10.* ]]
       - name: Verify SDK for temporary corpus copies
         working-directory: ${{ runner.temp }}
         run: |
