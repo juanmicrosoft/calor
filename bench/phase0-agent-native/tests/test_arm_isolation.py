@@ -617,6 +617,13 @@ class CanaryTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "/private/var/db/CoreDuet"],
                                                capture_output=True, cwd=ws).returncode, 0)
             self.assertIn('(allow file-read* (literal "/dev/dtracehelper"))', (out / "sandbox.sb").read_text())
+            def ls(path):
+                return subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "-l", path],
+                                      capture_output=True, cwd=ws).returncode
+            self.assertEqual(ls("/private/var/select/sh"), 0)
+            self.assertNotEqual(ls("/private/var/select/developer_dir"), 0)
+            self.assertEqual(ls("/dev/tty"), 0)
+            self.assertNotEqual(ls("/dev/disk0"), 0)
             self.assertNotIn("file-write", "\n".join(l for l in (out / "sandbox.sb").read_text().splitlines()
                                                     if "dtracehelper" in l or "timezone" in l or "diagnosticd" in l))
 

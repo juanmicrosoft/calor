@@ -306,7 +306,11 @@ SYSTEM_FILES = ("/", "/dev/null", "/dev/urandom", "/dev/random",
                 # bash reads the unified-logging filter and git the dtrace helper at startup
                 # (#1811, 0.33 record). Read-only; siblings stay denied.
                 "/Library/Preferences/Logging/com.apple.diagnosticd.filter.plist",
-                "/dev/dtracehelper")
+                "/dev/dtracehelper",
+                # sh resolves the shell-selector link and bash opens the controlling terminal
+                # at startup (#1811 codex-a1-033c; #1831). Read-only; siblings stay denied.
+                "/private/var/select/sh",
+                "/dev/tty")
 # macOS root compatibility links. getaddrinfo reaches mDNSResponder through
 # /var/run, so without link metadata even "localhost" fails (ENOTFOUND).
 ROOT_LINKS = ("/etc", "/tmp", "/var")
