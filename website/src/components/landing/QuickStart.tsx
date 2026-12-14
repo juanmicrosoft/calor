@@ -67,7 +67,7 @@ cd MyApp`}</code></pre>
           </div>
         </div>
 
-        <div className="mt-6 mx-auto grid max-w-3xl gap-4 sm:grid-cols-2">
+        <div className="mt-6 mx-auto max-w-3xl">
           <div className="rounded-lg border p-5">
             <h3 className="font-semibold">Just getting to know Calor?</h3>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -75,17 +75,7 @@ cd MyApp`}</code></pre>
               after it makes a change.
             </p>
             <Link className="mt-4 inline-block text-primary underline" href="/docs/getting-started/how-it-works/">
-              See how the workflow works
-            </Link>
-          </div>
-          <div className="rounded-lg border p-5">
-            <h3 className="font-semibold">Already have a C# project?</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Keep your project running while you convert to Calor in phases.
-              Start with one file; there is no need to convert everything at once.
-            </p>
-            <Link className="mt-4 inline-block text-primary underline" href="/docs/guides/adding-calor-to-existing-projects/">
-              Follow the phased conversion guide
+              See how to review an agent’s change
             </Link>
           </div>
         </div>

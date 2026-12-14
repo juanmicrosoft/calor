@@ -9,15 +9,17 @@ import { canonicalUrl, publicUrl, siteOrigin } from '@/lib/site';
 import { getBasePath } from '@/lib/utils';
 import { fontVariables } from './fonts';
 
+const title = 'Calor - Make the rules visible in AI-written .NET code';
+const description = 'Calor is an experimental language that compiles to C#. See how it flags unexpected console output in a calculation, then try it in one part of your .NET app.';
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
   alternates: { canonical: canonicalUrl('/') },
   title: {
-    default: 'Calor - Make AI-written .NET code easier to check',
+    default: title,
     template: '%s | Calor',
   },
-  description:
-    'Make AI-written code easier to check and review. Calor records important rules, checks supported cases, and runs on the .NET runtime.',
+  description,
   keywords: ['Calor', 'programming language', 'AI', 'coding agents', 'compiler', '.NET', 'C#'],
   authors: [{ name: 'Calor Team' }],
   icons: {
@@ -28,9 +30,8 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: canonicalUrl('/'),
     siteName: 'Calor',
-    title: 'Calor - Make AI-written .NET code easier to check',
-    description:
-      'Calor records important rules for AI-written code, checks supported cases, and runs on the .NET runtime.',
+    title,
+    description,
     images: [
       {
         url: publicUrl('/og-image.jpg'),
@@ -42,9 +43,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Calor - Make AI-written .NET code easier to check',
-    description:
-      'Calor records important rules for AI-written code, checks supported cases, and runs on the .NET runtime.',
+    title,
+    description,
     images: [publicUrl('/og-image.jpg')],
   },
 };

@@ -13,9 +13,9 @@ export default function HomePage() {
       <ScrollDepthTracker />
       <Hero />
       <FirstProgram />
-      <QuickStart />
-      <CodeComparison />
       <CatchBugs />
+      <CodeComparison />
+      <QuickStart />
       <BenchmarkChart />
       <AskCalor />
     </div>

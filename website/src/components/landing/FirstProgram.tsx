@@ -1,24 +1,39 @@
+import landingSnippets from './snippets.json';
+
 export function FirstProgram() {
+  const diagnostic = landingSnippets.discountLog.expectedDiagnostics[0];
   return (
-    <section aria-labelledby="first-program-title" className="mx-auto w-full max-w-5xl px-6 py-12 lg:px-8">
-      <h2 id="first-program-title" className="text-2xl font-bold">A clearer way to work with AI-written code</h2>
-      <p className="mt-3 max-w-3xl text-muted-foreground">
-        Calor is a programming language for .NET teams that use AI coding assistants. It makes expected behavior easier to see and gives you checks to review before you rely on a change.
+    <section id="discount-example" aria-labelledby="first-program-title" className="mx-auto max-w-3xl scroll-mt-24 px-6 pt-10 lg:px-8">
+      <h2 id="first-program-title" className="text-3xl font-bold tracking-tight">
+        The discount is still right. Why did the build fail?
+      </h2>
+      <p className="mt-4">
+        Your pricing function calculates a 10% discount. It declares that it has no side effects
+        with a single <strong className="font-mono">!</strong>. Your coding agent leaves the math
+        alone but adds one line to print the order total for debugging.
       </p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border p-5">
-          <h3 className="font-semibold">Start with your goal</h3>
-          <p className="mt-2 text-sm text-muted-foreground">After setup, explain the change you want in everyday language. Your coding agent writes the Calor code.</p>
+      <div className="mt-6 overflow-hidden rounded-xl border">
+        <div className="bg-calor-navy p-4 text-white">
+          <p className="mb-2 text-sm font-semibold">Pricing.calr · Added line</p>
+          <pre className="overflow-x-auto text-sm"><code>{landingSnippets.discountLog.code}</code></pre>
         </div>
-        <div className="rounded-lg border p-5">
-          <h3 className="font-semibold">Make expectations visible</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Calor lets a project record important rules, such as what a function needs and what it promises to return.</p>
-        </div>
-        <div className="rounded-lg border p-5">
-          <h3 className="font-semibold">Use familiar .NET tools</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Calor applications run on the .NET runtime. Build and test them with familiar .NET tools.</p>
+        <div className="border-t bg-muted/30 p-4">
+          <h3 className="font-semibold">Build failed · {diagnostic.code}</h3>
+          <p className="mt-1 font-mono text-sm">{diagnostic.message}</p>
+          <p className="mt-3">Calor checks side effects during compilation. The function doesn’t allow console writes.</p>
         </div>
       </div>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-xl border p-5">
+          <h3 className="font-semibold">Keep the rule</h3>
+          <p className="mt-2">Remove the debug line. The calculation stays free of console output.</p>
+        </div>
+        <div className="rounded-xl border p-5">
+          <h3 className="font-semibold">Change the rule</h3>
+          <p className="mt-2">Replace <strong className="font-mono">!</strong> with <code>{landingSnippets.consolePermission.code}</code> to allow console writes. The build can pass with the log in place.</p>
+        </div>
+      </div>
+      <p className="mt-5 font-medium">Both edits fix the build. Only the first keeps the original rule. You decide whether printing the total is appropriate.</p>
     </section>
   );
 }

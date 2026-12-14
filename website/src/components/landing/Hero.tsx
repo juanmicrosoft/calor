@@ -4,9 +4,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Github, ArrowRight, Pause, Play } from 'lucide-react';
+import { ArrowRight, Pause, Play } from 'lucide-react';
 import { getBasePath } from '@/lib/utils';
-import { trackCtaClick, trackOutboundLink } from '@/lib/analytics';
+import { trackCtaClick } from '@/lib/analytics';
 
 const basePath = getBasePath();
 
@@ -215,10 +215,11 @@ export function Hero() {
               Calor
             </h1>
             <p className="mt-3 text-base font-medium text-white/90 sm:text-xl font-body" data-hero-animate style={{ animationDelay: '500ms' }}>
-              Make AI-written .NET code easier to check and review.
+              Make the rules visible in AI-written .NET code.
             </p>
             <p className="mt-3 text-sm leading-6 text-white/80 font-body" data-hero-animate style={{ animationDelay: '650ms' }}>
-              State what code should do, check supported rules, and run your application on .NET.
+              Calor is an experimental language that compiles to C#. Use it alongside C# to declare
+              what a function may do. Calor can flag unexpected behavior, like a calculation that writes to the console.
             </p>
 
             <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3" data-hero-animate style={{ animationDelay: '800ms' }}>
@@ -229,15 +230,7 @@ export function Hero() {
                 </Link>
               </Button>
               <Button variant="outline" size="lg" asChild className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm">
-                <a
-                  href="https://github.com/juanmicrosoft/calor"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => { trackCtaClick('github'); trackOutboundLink('https://github.com/juanmicrosoft/calor'); }}
-                >
-                  <Github className="mr-2 h-4 w-4" />
-                  GitHub
-                </a>
+                <a href="#discount-example" onClick={() => trackCtaClick('example')}>See a change Calor rejects</a>
               </Button>
             </div>
           </div>

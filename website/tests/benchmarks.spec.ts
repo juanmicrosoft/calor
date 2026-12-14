@@ -105,8 +105,8 @@ test('keyboard sort and filter expose state while preserving focus and membershi
 test('homepage explains benefits before showing technical details', async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
   await page.goto(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/`);
-  await expect(page.getByText('Make AI-written .NET code easier to check and review.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What changes for your team?' })).toBeVisible();
+  await expect(page.getByText('Make the rules visible in AI-written .NET code.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Why not just use C#?' })).toBeVisible();
   const hero = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Calor', exact: true }) });
   await expect(hero).not.toContainText('§F{');
   await expect(page.getByRole('region', { name: 'Set up once, then ask your agent', exact: true })).toContainText('calor init --ai');
