@@ -608,6 +608,17 @@ class CanaryTests(unittest.TestCase):
             self.assertEqual(read("/private/etc/auto_master"), 0)
             self.assertEqual(read("/etc/auto_master"), 0)
             self.assertNotEqual(read("/private/etc/shells"), 0)
+            # #1811: bash/git startup reads. Exactly these paths; their siblings stay denied.
+            self.assertEqual(read("/Library/Preferences/Logging/com.apple.diagnosticd.filter.plist"), 0)
+            self.assertEqual(subprocess.run([*isolation.sandbox_command(out), "/bin/ls",
+                                             "/private/var/db/timezone/zoneinfo"],
+                                            capture_output=True, cwd=ws).returncode, 0)
+            self.assertNotEqual(read("/Library/Preferences/com.apple.ARDAgent.plist"), 0)
+            self.assertNotEqual(subprocess.run([*isolation.sandbox_command(out), "/bin/ls", "/private/var/db/CoreDuet"],
+                                               capture_output=True, cwd=ws).returncode, 0)
+            self.assertIn('(allow file-read* (literal "/dev/dtracehelper"))', (out / "sandbox.sb").read_text())
+            self.assertNotIn("file-write", "\n".join(l for l in (out / "sandbox.sb").read_text().splitlines()
+                                                    if "dtracehelper" in l or "timezone" in l or "diagnosticd" in l))
 
     def test_name_resolution_requires_root_link_metadata(self):
         with tempfile.TemporaryDirectory(prefix="p0-canary-dns-") as tmp:

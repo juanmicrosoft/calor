@@ -64,7 +64,7 @@ still fails strict checking; inference does not turn it into Pure.
 
 A non-public virtual method's inferred body is not a contract for every possible
 override. Open dispatch and method groups without a declared slot contract remain
-Unknown. Writing an own row on a private/internal body reports `Calor0125`.
+Unknown. Writing an own row on a private/internal body reports `Calor0125`, with a suggested fix that removes the row. The fix is never applied automatically, because it edits an effect row.
 This does not remove rows from callback types in its signature.
 
 Public/protected functions and methods, public operators, interface and abstract methods, extern

@@ -229,18 +229,17 @@ public enum VersionCompatibility
 /// <see cref="SemanticsVersion"/>, which selects evaluation rules.
 /// </summary>
 /// <remarks>
-/// A module without a marker is read as the first edition. No edition is declared
-/// yet: the first one is named by the declaration record (#1846), and declaring it
-/// adds its year to <see cref="DeclaredEditionYears"/>. Until then every marker is
-/// Calor0706. No opt-in name exists; the first issue that ships an opt-in check adds
-/// the name table, so every opt-in name is Calor0709.
+/// A module without a marker is read as the first edition. The first edition, 2026,
+/// is declared by <c>docs/plans/0.33-edition-reaffirmation.md</c> (#1846); any other
+/// year is Calor0706. No opt-in name exists; the first issue that ships an opt-in
+/// check adds the name table, so every opt-in name is Calor0709.
 /// </remarks>
 public static class Editions
 {
     /// <summary>The word that starts a marker line in a module body. Not a keyword.</summary>
     public const string MarkerWord = "edition";
 
-    private static readonly IReadOnlyList<int> DeclaredEditionYears = Array.Empty<int>();
+    private static readonly IReadOnlyList<int> DeclaredEditionYears = [2026];
 
     private static readonly AsyncLocal<IReadOnlyList<int>?> TestDeclaredEditions = new();
 
@@ -249,9 +248,8 @@ public static class Editions
 
     /// <summary>
     /// Test hook: treats <paramref name="years"/> as the declared editions for the
-    /// current asynchronous flow until the returned scope is disposed. It exists so
-    /// the mechanism can be tested before an edition is declared; it does not
-    /// declare one.
+    /// current asynchronous flow until the returned scope is disposed, so tests can
+    /// model a compiler with more or fewer editions. It declares nothing.
     /// </summary>
     internal static IDisposable DeclareForTesting(params int[] years)
     {

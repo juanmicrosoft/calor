@@ -53,6 +53,11 @@ calor init --project MyApp.csproj
 | `--primer` | | No | `pointer` links to the syntax primer (`calor://primer`). `inline` puts the primer text in each selected `--ai` instructions file. The default depends on the agent; see below. |
 | `--starter` | | No | Write `Branching.calr` beside the configured project. For a solution, use the first successfully configured or already configured project in solution order. An existing starter is kept unless `--force` is set. |
 
+The starter file is the example-bank program `primer_branching`, byte for byte.
+`calor_help` with `{"action":"example","name":"primer_branching"}` returns the same
+source, and `{"action":"example","list":true}` lists it as `starter` beside the
+other bank programs. See [Example Bank](/docs/cli/mcp/#example-bank).
+
 `--project` and `--solution` are mutually exclusive. Multiple detected solutions
 require an explicit selection. Review the actual created/updated-file report;
 initialization is not an atomic transaction across all files.

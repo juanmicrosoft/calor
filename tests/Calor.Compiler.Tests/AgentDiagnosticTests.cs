@@ -884,6 +884,31 @@ public sealed class AgentDiagnosticTests : IDisposable
     }
 
     [Theory]
+    // #1846 (#1645 re-run finding): an own row on a non-public body is Calor0125 and is
+    // offered for removal, never applied automatically, because it edits an effect row.
+    [InlineData("  func Helper private () → int\n    !\n    return 1\n", "  func Helper private () → int\n    return 1\n")]
+    [InlineData("  class Box\n    func Next internal (int:x) → int\n      ! cw\n      System.Console.WriteLine(x)\n      return x\n",
+        "  class Box\n    func Next internal (int:x) → int\n      System.Console.WriteLine(x)\n      return x\n")]
+    public void NonPublicOwnRow_FixRemovesTheRowAndIsNotSafe(string before, string after)
+    {
+        var source = "module M\n" + before;
+        var compiled = Program.Compile(source, "row.calr");
+        var fixable = Assert.Single(compiled.Diagnostics.DiagnosticsWithFixes);
+        Assert.Equal(DiagnosticCode.NonPublicEffectRow, fixable.Code);
+        Assert.False(fixable.Fix.IsSafeToApply);
+
+        var authorized = new DiagnosticWithFix(fixable.Code, fixable.Message, fixable.Span,
+            new SuggestedFix(fixable.Fix.Description, fixable.Fix.Edits, isSafeToApply: true));
+        var applied = DiagnosticFixes.Apply(source, source, "row.calr", [authorized], out _);
+        Assert.Equal("module M\n" + after, applied);
+        var recompiled = Program.Compile(applied, "row.calr");
+        Assert.False(recompiled.HasErrors, string.Join("\n", recompiled.Diagnostics.Errors));
+
+        Assert.Equal(source, DiagnosticFixes.Repair(source, "row.calr", new CompilationOptions(), out _, out var edits));
+        Assert.Equal(0, edits);
+    }
+
+    [Theory]
     // Every replacement a wrong-form hint names, in the slot it is suggested for.
     [InlineData("  class Box {0}\n    field int:x\n", "public")]
     [InlineData("  class Box {0}\n    field int:x\n", "internal")]

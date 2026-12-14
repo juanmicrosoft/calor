@@ -222,7 +222,7 @@ public sealed class TeachingReferenceExecutionTests
             throw new InvalidDataException($"{id}: {field} must be nonblank{(oneLine ? " single-line" : "")} text.");
     }
 
-    private static void AssertObservations(string id, JsonArray expectations, JsonArray observations)
+    internal static void AssertObservations(string id, JsonArray expectations, JsonArray observations)
     {
         Assert.Equal(expectations.Count, observations.Count);
         for (var index = 0; index < expectations.Count; index++)
@@ -238,7 +238,7 @@ public sealed class TeachingReferenceExecutionTests
         }
     }
 
-    private static async Task<JsonArray> Execute(
+    internal static async Task<JsonArray> Execute(
         string id, string source, JsonArray expectations, TimeSpan? timeout = null)
     {
         var compiled = Program.Compile(source, id + ".calr.txt");

@@ -102,6 +102,7 @@ BUILTIN_CHANNELS = {
     "calor": {"build-proof": ["Calor0711", "Calor0712"], "build-block": ["Calor0410"],
               "runtime-guard": ["ContractViolationException"]},
     "csharp": {"build-proof": [], "build-block": [], "runtime-guard": []},
+    "rust": {"build-proof": [], "build-block": [], "runtime-guard": []},
 }
 VERIFY_ENV = ("CALOR_P0_VERIFY_EXPECTED", "CALOR_P0_VERIFY_GATE")
 
@@ -134,8 +135,13 @@ def money(text, name):
     return value
 
 
-def select_pairs(spec):
-    pairs = sorted(p for p in (SCRIPT_DIR / "pairs").iterdir() if (p / "pair.json").is_file())
+def select_pairs(spec, root=None):
+    root = Path(root) if root else SCRIPT_DIR / "pairs"
+    if not root.is_absolute():
+        root = SCRIPT_DIR / root
+    if not root.is_dir():
+        raise Refusal("--pair-root is not a directory: %s" % root)
+    pairs = sorted(p for p in root.iterdir() if (p / "pair.json").is_file())
     if not spec:
         return pairs
     wanted = spec.split()
@@ -221,12 +227,12 @@ def describe_arms(keys, definitions_root, verify, syntax, pairs):
         raise Refusal("--arms names a key twice")
     arms = []
     for key in keys:
-        if key in ("calor", "csharp"):
+        if key in BUILTIN_CHANNELS:
             template = SCRIPT_DIR / "templates/calor-arm/CalorArm.Staged.csproj.template"
             arm = {"key": key, "label": key, "language": key, "definition": None,
                    "definitionSha256": None, "binding": {},
                    "catchChannels": BUILTIN_CHANNELS[key],
-                   "projectSource": "calor-template" if key == "calor" else "inline",
+                   "projectSource": {"calor": "calor-template", "rust": "arm-type"}.get(key, "inline"),
                    "projectSha256": sha256_file(template) if key == "calor" else None}
         else:
             try:
@@ -359,6 +365,11 @@ def parse(argv):
     parser.add_argument("--pair-arms", action="append", default=[], metavar="ID=KEY,KEY")
     parser.add_argument("--heuristic-outside-read", choices=("invalidate", "flag"), default="invalidate")
     parser.add_argument("--prompt-preamble", help="file prepended to every run's prompt (#709 smoke run)")
+    parser.add_argument("--pair-root", help="directory of pair or task directories (default pairs/)")
+    parser.add_argument("--stop-on-denial", action="store_true",
+                        help="stop the collection on any recorded Seatbelt denial (registered isolation trigger)")
+    parser.add_argument("--stop-consecutive-invalid", action="store_true",
+                        help="stop when two consecutive slots of one arm stay invalid after retries")
     parser.add_argument("--oauth-token-file")
     parser.add_argument("--agent", default="claude")
     parser.add_argument("--run-count-limit", type=int)
@@ -417,7 +428,7 @@ def drive(args):
     out = EPOCHS_DIR / args.epoch
     if out.exists() or out.is_symlink():
         raise Refusal("epoch directory exists: %s (a re-run is a new epoch id)" % out)
-    pairs = select_pairs(args.pairs)
+    pairs = select_pairs(args.pairs, args.pair_root)
     runs_by_pair = pair_runs(args.pair_runs, pairs, args.runs)
     arms_by_pair = pair_arms(args.pair_arms, pairs, args.arms.split())
     definitions_root = args.arm_definitions
@@ -441,6 +452,8 @@ def drive(args):
         "heuristicOutsideRead": args.heuristic_outside_read,
         "promptPreambleSha256": sha256_file(args.prompt_preamble) if args.prompt_preamble else None,
         "trustProjectHooks": os.environ.get("CODEX_TRUST_PROJECT_HOOKS") == "1",
+        "pairRoot": str(Path(args.pair_root)) if args.pair_root else "pairs",
+        "stopOnDenial": args.stop_on_denial, "stopConsecutiveInvalid": args.stop_consecutive_invalid,
         "billingRoute": ("subscription-oauth" if args.oauth_token_file else
                          "subscription-admission" if not args.null_agent else None),
         "productCommit": commit, "compilerCommit": commit,
@@ -475,6 +488,7 @@ def drive(args):
     write_json(out / "pins.json", pins)
 
     ledger = Ledger(out / "spend.jsonl")
+    last_invalid = {}
     for k in range(1, max(runs_by_pair.values()) + 1):
         for pair in pairs:
             if k > runs_by_pair[pair.name]:
@@ -483,6 +497,18 @@ def drive(args):
                 if arm["key"] not in arms_by_pair[pair.name]:
                     continue
                 stop = run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit)
+                if not stop and args.stop_consecutive_invalid:
+                    pair_id = json.loads((pair / "pair.json").read_text(encoding="utf-8"))["id"]
+                    final = out / pair_id / arm["label"] / ("run-%d" % k) / "result.json"
+                    try:
+                        invalid = bool(json.loads(final.read_text(encoding="utf-8")).get("invalid"))
+                    except (OSError, ValueError):
+                        invalid = True
+                    if invalid and last_invalid.get(arm["label"]):
+                        stop = ("stopped-consecutive-invalid",
+                                "%s/run-%d: a second consecutive slot of arm %s stayed invalid after retries"
+                                % (pair_id, k, arm["label"]))
+                    last_invalid[arm["label"]] = invalid
                 if stop:
                     finish(out, stop[0], ledger, stop[1], arms)
                     return EXIT_STOPPED
@@ -563,7 +589,12 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
             isolation_reason = json.loads((slot / "isolation.json").read_text(encoding="utf-8")).get("invalidReason")
         except (OSError, ValueError):
             isolation_reason = None
-        if isolation_reason == "sandbox-denial":
+        try:
+            denied = bool(json.loads((slot / "isolation.json").read_text(encoding="utf-8"))
+                          .get("sandboxDenials", {}).get("entries"))
+        except (OSError, ValueError, AttributeError):
+            denied = False
+        if isolation_reason == "sandbox-denial" or (args.stop_on_denial and denied):
             return ("stopped-isolation", "%s/%s/run-%d attempt %d: a Seatbelt denial was recorded (abort trigger)"
                     % (pair_id, arm["label"], k, attempt))
         if billing:

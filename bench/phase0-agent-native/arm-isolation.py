@@ -295,12 +295,18 @@ def clean_environment(workspace, shim):
 
 
 SYSTEM_TREES = ("/System", "/usr/lib", "/usr/share", "/usr/bin", "/usr/sbin",
-                "/bin", "/sbin", "/Library/Apple/System")
+                "/bin", "/sbin", "/Library/Apple/System",
+                # bash and git startup read the timezone database (#1811, 0.33 record).
+                "/private/var/db/timezone")
 SYSTEM_FILES = ("/", "/dev/null", "/dev/urandom", "/dev/random",
                 "/private/etc/localtime", "/private/etc/hosts",
                 "/private/etc/resolv.conf", "/private/etc/services",
                 # Claude Code 2.1.326 reads the automount map at startup (A-1.14.2).
-                "/private/etc/auto_master")
+                "/private/etc/auto_master",
+                # bash reads the unified-logging filter and git the dtrace helper at startup
+                # (#1811, 0.33 record). Read-only; siblings stay denied.
+                "/Library/Preferences/Logging/com.apple.diagnosticd.filter.plist",
+                "/dev/dtracehelper")
 # macOS root compatibility links. getaddrinfo reaches mDNSResponder through
 # /var/run, so without link metadata even "localhost" fails (ENOTFOUND).
 ROOT_LINKS = ("/etc", "/tmp", "/var")
