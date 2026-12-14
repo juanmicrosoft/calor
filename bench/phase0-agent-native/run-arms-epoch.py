@@ -357,6 +357,7 @@ def parse(argv):
     parser.add_argument("--confirm-live", action="store_true")
     parser.add_argument("--pair-runs", action="append", default=[], metavar="ID=N")
     parser.add_argument("--pair-arms", action="append", default=[], metavar="ID=KEY,KEY")
+    parser.add_argument("--heuristic-outside-read", choices=("invalidate", "flag"), default="invalidate")
     parser.add_argument("--oauth-token-file")
     parser.add_argument("--agent", default="claude")
     parser.add_argument("--run-count-limit", type=int)
@@ -436,6 +437,7 @@ def drive(args):
         "agentVersion": agent_version(args.agent) or "unavailable",
         "runCountLimit": args.run_count_limit,
         "runsPerArm": args.runs, "pairRuns": runs_by_pair, "pairArms": arms_by_pair,
+        "heuristicOutsideRead": args.heuristic_outside_read,
         "billingRoute": ("subscription-oauth" if args.oauth_token_file else
                          "subscription-admission" if not args.null_agent else None),
         "productCommit": commit, "compilerCommit": commit,
@@ -520,6 +522,8 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
                 "--out", str(staging if initialized else out)]
         if args.null_agent:
             argv.append("--null-agent")
+        if args.heuristic_outside_read != "invalidate":
+            argv += ["--heuristic-outside-read", args.heuristic_outside_read]
         if args.agent != "claude":
             argv += ["--agent", args.agent]
             if args.agent_config_dir and not args.null_agent:
@@ -550,6 +554,13 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
         line = {"pair": pair_id, "label": arm["label"], "run": k, "attempt": attempt,
                 "exit": proc.returncode, "invalid": invalid, "costUsd": cost, "spentUsd": ledger.spent}
         print(json.dumps(line, sort_keys=True), flush=True)
+        try:
+            isolation_reason = json.loads((slot / "isolation.json").read_text(encoding="utf-8")).get("invalidReason")
+        except (OSError, ValueError):
+            isolation_reason = None
+        if isolation_reason == "sandbox-denial":
+            return ("stopped-isolation", "%s/%s/run-%d attempt %d: a Seatbelt denial was recorded (abort trigger)"
+                    % (pair_id, arm["label"], k, attempt))
         if billing:
             return ("stopped-billing", "%s/%s/run-%d attempt %d: %s"
                     % (pair_id, arm["label"], k, attempt, billing))

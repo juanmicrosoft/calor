@@ -51,6 +51,11 @@ state = Path(config["log"] + ".invalid")
 seen = json.loads(state.read_text()) if state.exists() else {}
 key = "%s/%s/%d" % (pair, label, run)
 invalid = seen.get(key, 0) < config.get("invalidAttempts", {}).get(label, 0)
+denied = label in config.get("denied", [])
+invalid = invalid or denied
+if denied:
+    (slot / "isolation.json").write_text(json.dumps({"invalidReason": "sandbox-denial",
+        "sandboxDenials": {"entries": [{"operation": "file-read-data", "path": "/outside"}]}}))
 seen[key] = seen.get(key, 0) + 1
 state.write_text(json.dumps(seen))
 cost = config["costs"].get(label)
@@ -84,10 +89,11 @@ class DriverTests(unittest.TestCase):
             "armRepoRoot": str(self.root), "calorDll": str(dll), "exemplar": str(exemplar)}))
         self.dll, self.exemplar = dll, exemplar
 
-    def drive(self, *args, costs=None, invalid=None, billing=None, model=None, path=None):
+    def drive(self, *args, costs=None, invalid=None, billing=None, model=None, path=None, denied=None):
         config = self.root / "stub.json"
         config.write_text(json.dumps({"log": str(self.log), "costs": costs or {},
-                                      "invalidAttempts": invalid or {}, "billing": billing or {}}))
+                                      "invalidAttempts": invalid or {}, "billing": billing or {},
+                                      "denied": denied or []}))
         env = dict(os.environ, CALOR_P0_RUN_PAIR=str(self.stub), CALOR_P0_EPOCHS_DIR=str(self.epochs),
                    STUB_CONFIG=str(config), CALOR_P0_VERIFY_EXPECTED="1", CALOR_P0_VERIFY_GATE="1")
         env.pop("CLAUDE_MODEL", None)
@@ -310,6 +316,25 @@ class DriverTests(unittest.TestCase):
             run = self.drive(*argv)
             self.assertEqual(run.returncode, 2, (bad, run.stderr))
         self.assertFalse((self.epochs / "pb").exists())
+
+    def test_heuristic_outside_read_mode_is_passed_and_pinned(self):
+        run = self.drive("--epoch", "h", "--arms", "csharp", "--pairs", "W5A-001", "--null-agent",
+                         "--heuristic-outside-read", "flag")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(all(self.opt(c, "--heuristic-outside-read") == "flag" for c in self.runs()))
+        self.assertEqual(json.loads((self.epochs / "h/pins.json").read_text())["heuristicOutsideRead"], "flag")
+        run = self.drive("--epoch", "h2", "--arms", "csharp", "--pairs", "W5A-001", "--null-agent")
+        self.assertTrue(all("--heuristic-outside-read" not in c["argv"] for c in self.runs()
+                            if "/h2" in self.opt(c, "--out")))
+        self.assertEqual(json.loads((self.epochs / "h2/pins.json").read_text())["heuristicOutsideRead"], "invalidate")
+
+    def test_a_seatbelt_denial_stops_the_collection_without_a_retry(self):
+        run = self.drive("--epoch", "d", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--runs", "2",
+                         "--null-agent", "--heuristic-outside-read", "flag", denied=["calor"])
+        self.assertEqual(run.returncode, 4, run.stderr + run.stdout)
+        self.assertEqual([self.opt(c, "--arm-label") for c in self.runs()], ["csharp", "calor"])
+        collection = json.loads((self.epochs / "d/collection.json").read_text())
+        self.assertEqual(collection["status"], "stopped-isolation")
 
     def test_voided_attempts_count_against_the_ceiling(self):
         run = self.drive("--epoch", "v", "--arms", "csharp", "--pairs", "W5A-001", "--confirm-live",

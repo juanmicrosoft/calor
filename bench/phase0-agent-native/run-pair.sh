@@ -214,6 +214,7 @@ OBSERVER_PID=""
 ISOLATION_JSON=null
 ISOLATION_CANARY_JSON=null
 AGENT_CONFIG_DIR=""
+HEURISTIC_OUTSIDE_READ="invalidate"
 OAUTH_TOKEN_FILE=""
 INITIALIZED_WORKSPACE=0
 ITERATION_BUDGET=10
@@ -279,6 +280,10 @@ while [[ $# -gt 0 ]]; do
         --null-agent) NULL_AGENT=1; shift ;;
         --no-isolation) ISOLATION=0; shift ;;
         --no-invalid-retries) MAX_INVALID_RETRIES=0; shift ;;
+        --heuristic-outside-read)
+            [[ "${2:-}" == "invalidate" || "${2:-}" == "flag" ]] \
+                || { echo "--heuristic-outside-read takes invalidate or flag" >&2; exit 2; }
+            HEURISTIC_OUTSIDE_READ="$2"; shift 2 ;;
         --agent-config-dir) AGENT_CONFIG_DIR="$2"; shift 2 ;;
         --oauth-token-file)
             [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
@@ -1652,15 +1657,25 @@ check_isolation() {
     fi
     attempts="$(python3 "$ARM_ISOLATION" attempts "$out")" || { attempts='[]'; reason=outside-attempt-log; }
     # A literal that names no existing file (a sed script, a C# string) was not read.
-    if jq -e 'any(.[]; .failed == false and .exists != false)' <<<"$attempts" >/dev/null; then
-        reason=outside-read
-    fi
+    # --heuristic-outside-read flag (#1811): only a successful read of an existing outside
+    # path invalidates; an absent or unknowable target is listed in flaggedOutsideReads.
+    local verdict flagged='[]'
     denials="$(python3 "$ARM_ISOLATION" denials "$out")" || \
         denials='{"status":"unavailable","reason":"denial-log command failed","entries":[]}'
+    printf '%s' "$attempts" > "$out/.outside-attempts.json"
+    printf '%s' "$denials" > "$out/.denials.json"
+    verdict="$(python3 "$ARM_ISOLATION" outside-verdict "$out/.outside-attempts.json" \
+        --mode "$HEURISTIC_OUTSIDE_READ" --denials-json "$out/.denials.json")" \
+        || { verdict='{"invalid":true,"flagged":[]}'; reason=outside-attempt-log; }
+    rm -f "$out/.outside-attempts.json" "$out/.denials.json"
+    [[ "$(jq -r .invalid <<<"$verdict")" != "true" ]] || reason="$(jq -r '.reason // "outside-read"' <<<"$verdict")"
+    flagged="$(jq -c .flagged <<<"$verdict")"
     ISOLATION_JSON="$(jq -n --arg mode "$mode" --arg platform "$(uname -s)" \
         --argjson staged "$STAGED_PRODUCT_JSON" --argjson scrub "$scrub" --arg reason "$reason" \
         --argjson canary "$ISOLATION_CANARY_JSON" --argjson attempts "$attempts" --argjson denials "$denials" \
+        --arg heuristic "$HEURISTIC_OUTSIDE_READ" --argjson flagged "$flagged" \
         '{mode:$mode,platform:$platform,stagedProduct:$staged,pathScrub:$scrub,
+          heuristicOutsideRead:$heuristic,flaggedOutsideReads:$flagged,
           platformDecision:"macOS implementation; run registration and authorisation are external",
           canary:$canary,outsideAttempts:$attempts,sandboxDenials:$denials,
           deniedAttempts:([$attempts[] | select(.failed==true)] | length),
