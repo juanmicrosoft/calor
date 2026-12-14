@@ -1,0 +1,10 @@
+module MetadataTest overflow unchecked
+  using System
+  using System.Reflection
+  [@assembly:CLSCompliant(true)]
+  [@module:CLSCompliant(false)]
+  module MetadataFixture
+    func Run () → int
+      ! unknown
+      => result == 11
+      return (((Assembly.GetExecutingAssembly()).GetCustomAttributes(typeof(CLSCompliantAttribute), false).Length * 10) + (Assembly.GetExecutingAssembly()).ManifestModule.GetCustomAttributes(typeof(CLSCompliantAttribute), false).Length)

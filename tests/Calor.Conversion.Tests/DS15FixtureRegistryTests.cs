@@ -747,6 +747,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
     private static string ExpectedOwner(string name, bool valueFixture) => name switch
     {
         "namespace-single-scope" => "SingleScope.Value",
+        "compilation-unit-attribute" => "MetadataFixture",
         "namespace-topology" => "Beta.Value",
         "char-literal-surrogate" => valueFixture
             ? "SurrogateValueTest.SurrogateValueTestModule" : "SurrogateValues",

@@ -191,13 +191,20 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             _wholeCompilationUnitReason =
                 "C# script units, including #r/#load directives, are preserved verbatim until script lowering is modeled";
         }
-        else if (root.AttributeLists.Count > 0 || root.Externs.Count > 0)
+        else if (root.Externs.Count > 0)
         {
-            _wholeCompilationUnitFeature = root.AttributeLists.Count > 0
-                ? "compilation-unit-attribute"
-                : "extern-alias";
-            _wholeCompilationUnitReason =
-                "Compilation-unit attributes and extern aliases are preserved through whole-unit passthrough";
+            _wholeCompilationUnitFeature = "extern-alias";
+            _wholeCompilationUnitReason = "Extern aliases require the original compilation-unit scope";
+        }
+        else if (HasConditionalUnitAttributes(root))
+        {
+            _wholeCompilationUnitFeature = "compilation-unit-attribute";
+            _wholeCompilationUnitReason = "Compilation-unit attributes must retain their original directive context";
+        }
+        else if (!root.AttributeLists.All(CanConvertUnitAttributes))
+        {
+            _wholeCompilationUnitFeature = "compilation-unit-attribute";
+            _wholeCompilationUnitReason = "Compilation-unit attribute name or argument binding is not representable natively";
         }
         else if (HasUsingAfterCompilationUnitContent(root))
         {
@@ -290,7 +297,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         }
         PreserveModuleCompilerDirectives(root);
         NormalizeNamespaceMetadata();
-        if (_typePreprocessorBlocks.Count > 0 && _moduleItems.Count == 0)
+        if (root.AttributeLists.Count > 0)
+        {
+            RebuildModuleItems(ConvertAttributes(root.AttributeLists));
+            _context.RecordFeatureUsage("compilation-unit-attribute");
+        }
+        else if (_typePreprocessorBlocks.Count > 0 && _moduleItems.Count == 0)
             RebuildModuleItems();
 
         // Use a fixed module ID — each file produces exactly one module, and generating
@@ -1536,9 +1548,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         RebuildModuleItems();
     }
 
-    private void RebuildModuleItems()
+    private void RebuildModuleItems(IEnumerable<CalorAttributeNode>? unitAttributes = null)
     {
         var items = _usings.Cast<AstNode>()
+            .Concat(unitAttributes ?? [])
             .Concat(_interfaces)
             .Concat(_classes)
             .Concat(_enums)
@@ -17155,6 +17168,58 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     : ""),
             _ => null
         };
+
+    private bool HasConditionalUnitAttributes(CompilationUnitSyntax root)
+    {
+        if (_context.UnselectedSource is { } original)
+        {
+            if (root.AttributeLists.Count > 0)
+                return true;
+            if (!original.Contains("assembly") && !original.Contains("module"))
+                return false;
+            root = CSharpSyntaxTree.ParseText(original, _parseOptions, cancellationToken: _cancellationToken)
+                .GetCompilationUnitRoot(_cancellationToken);
+        }
+
+        // An inactive attribute is trivia, not a member of root.AttributeLists.
+        return root.ContainsDirectives && (root.AttributeLists.Count > 0 ||
+            root.DescendantTrivia().Any(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)
+                && trivia.ToString().Contains('[')
+                && SyntaxFactory.ParseCompilationUnit(trivia.ToString(), options: _parseOptions).AttributeLists.Count > 0));
+    }
+
+    private static bool CanConvertUnitAttributes(AttributeListSyntax list)
+    {
+        // The shared attribute converter treats unknown expressions as strings and
+        // drops constructor argument labels. Neither is safe for assembly metadata.
+        return !list.ContainsDiagnostics && list.Target?.Identifier.Text is "assembly" or "module"
+            && list.Attributes.All(attribute => IsName(attribute.Name)
+                && (attribute.ArgumentList == null || attribute.ArgumentList.Arguments.All(IsArgument)));
+
+        static bool IsArgument(AttributeArgumentSyntax argument) =>
+            argument.NameColon == null && (argument.NameEquals == null || IsName(argument.NameEquals.Name))
+            && argument.Expression switch
+            {
+                LiteralExpressionSyntax { Token.Value: bool or int } => true,
+                LiteralExpressionSyntax { Token.Value: string text } literal =>
+                    literal.IsKind(SyntaxKind.StringLiteralExpression)
+                    && !text.Any(c => char.IsSurrogate(c) || c is '\u0085' or '\u2028' or '\u2029'),
+                TypeOfExpressionSyntax type => IsName(type.Type, allowUnbound: true),
+                _ => false
+            };
+
+        static bool IsName(TypeSyntax type, bool allowUnbound = false) => type switch
+        {
+            IdentifierNameSyntax id => id.Identifier.Text == id.Identifier.ValueText
+                && !Lexer.KeywordNames.Contains(id.Identifier.Text) && id.Identifier.Text != "decreases",
+            QualifiedNameSyntax qualified => IsName(qualified.Left) && IsName(qualified.Right, allowUnbound)
+                && qualified.ToString() == $"{qualified.Left}.{qualified.Right}",
+            GenericNameSyntax generic => allowUnbound && generic.IsUnboundGenericName
+                && generic.Identifier.Text == generic.Identifier.ValueText
+                && generic.ToString() == generic.Identifier.Text + "<" + new string(',', generic.Arity - 1) + ">",
+            _ => false
+        };
+    }
 
     /// <summary>
     /// Converts C# attributes to Calor attributes.

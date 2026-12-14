@@ -1780,6 +1780,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             AppendLine();
         }
 
+        foreach (var attribute in node.Items.OfType<CalorAttributeNode>())
+            AppendLine(Visit(attribute));
         EmitCompilationUnitInteropInSourceOrder(node);
         if (HasExplicitNamespaceTopology(node))
             EmitExplicitNamespaceTopology(node, userUsings);
@@ -1941,6 +1943,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                         "A source using directive appears after compilation-unit declarations; preserve the compilation unit verbatim.");
                 }
                 break;
+            case CalorAttributeNode:
             case FunctionNode:
             case RefinementTypeNode:
             case IndexedTypeNode:

@@ -1253,7 +1253,7 @@
         "attribute annotation"
       ],
       "calorSyntax": "Attach [@AttributeName] or [@Attr(arg1, arg2)] after a declaration header",
-      "description": "Attaches metadata after the declaration header it annotates.",
+      "description": "Attach metadata after a declaration header. Put [@assembly:System.CLSCompliant(true)] or [@module:Name] after file imports and before declarations.",
       "programs": [
         "complete_struct"
       ],

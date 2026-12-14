@@ -1135,12 +1135,27 @@ public sealed class Parser
                 sawEdition = true;
                 declaredEdition ??= marker;
             }
+            else if (IsCSharpAttributeStart())
+            {
+                var attributes = ParseCSharpAttributes();
+                foreach (var attribute in attributes)
+                {
+                    if (attribute.Target is not ("assembly" or "module")
+                        || moduleItems.Any(item => item is not (UsingDirectiveNode { NamespaceScopeId: null } or CalorAttributeNode)))
+                        _diagnostics.ReportError(attribute.Span, DiagnosticCode.UnexpectedToken,
+                            "Only assembly or module attributes may follow file imports before declarations.");
+                    moduleItems.Add(attribute);
+                }
+            }
             else if (Check(TokenKind.Using)
                 || Current.Text == "global" && Peek(1).Kind == TokenKind.Using
                 || Current.Text == "namespace"
                     && Peek(1).Kind == TokenKind.Using && Peek(1).Span.Line == Current.Span.Line)
             {
                 Token? namespacePrefix = Current.Text == "namespace" ? Advance() : null;
+                if (namespacePrefix == null && moduleItems.Any(item => item is CalorAttributeNode))
+                    _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
+                        "File imports must precede assembly and module attributes.");
                 var node = ParseUsingDirective();
                 if (namespacePrefix is { } prefix)
                 {
@@ -5513,9 +5528,7 @@ public sealed class Parser
         var attributes = new List<CalorAttributeNode>();
 
         // Keep parsing while we see [@
-        while (Check(TokenKind.OpenBracket)
-            && (Peek(1).Kind == TokenKind.At
-                || Peek(1).Kind == TokenKind.Identifier && Peek(1).Text.StartsWith('@')))
+        while (IsCSharpAttributeStart())
         {
             var startToken = Advance(); // consume [
             var attachedMarker = !Check(TokenKind.At);
@@ -5610,6 +5623,10 @@ public sealed class Parser
 
         return attributes;
     }
+
+    private bool IsCSharpAttributeStart() => Check(TokenKind.OpenBracket)
+        && (Peek(1).Kind == TokenKind.At
+            || Peek(1).Kind == TokenKind.Identifier && Peek(1).Text.StartsWith('@'));
 
     /// <summary>
     /// Parses the arguments inside a C# attribute: (arg1, "arg2", Name=value)

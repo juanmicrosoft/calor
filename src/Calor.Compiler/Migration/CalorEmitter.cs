@@ -378,6 +378,9 @@ public sealed class CalorEmitter : IAstVisitor<string>
     {
         switch (item)
         {
+            case CalorAttributeNode attribute:
+                AppendLine(Visit(attribute));
+                break;
             case UsingDirectiveNode node:
                 Visit(node);
                 break;

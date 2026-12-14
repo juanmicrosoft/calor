@@ -762,6 +762,13 @@ Attach `[@AttributeName]` or `[@AttributeName(arguments)]` after a declaration
 header. Multiple attributes are adjacent. These are CLR attributes, not Calor
 effect or contract clauses.
 
+For assembly or module metadata, put each targeted attribute on its own line
+after file imports and before declarations. `[@assembly:System.CLSCompliant(true)]`
+targets the assembly; `[@module:System.CLSCompliant(false)]` targets the CLR
+module, not a named static container. The converter keeps the whole C# file
+if it contains directives or if an attribute argument cannot round-trip
+exactly, as with `name: value` constructor labels.
+
 ```calor
 module AttributeDeclarations
   class Data [@Serializable][@System.ComponentModel.Description("payload")]
