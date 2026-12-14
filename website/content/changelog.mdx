@@ -10,6 +10,19 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+### Compatibility note
+
+- **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
+  changed how the parser prints help and errors. Help omits boolean default
+  labels and can end with fewer blank lines. On a parse error, the help on
+  stdout can start with an extra blank line. If an unknown option and missing
+  required options occur together, stderr can list the unknown option first.
+  The exit code is still 1. Use `[diagram]` instead of `[parse]` to inspect a
+  command line. The parser also stopped registering with `dotnet-suggest`
+  and now gives asynchronous commands two seconds to stop after Ctrl+C before
+  returning 130. These changes predate this release; the new snapshot records
+  the current output rather than changing it.
+
 ## [0.33.0] - 2026-12-14
 
 Calor 0.33 declares the first edition, **edition 2026**. An *edition* is a named set of
