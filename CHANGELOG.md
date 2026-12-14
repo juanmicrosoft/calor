@@ -4,6 +4,383 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-14
+
+Calor 0.33 declares the first edition, **edition 2026**. An *edition* is a named set of
+spellings and default-on errors that later compilers promise to keep accepting. A module may
+state it with an `edition 2026` line; a module without the line is read as edition 2026
+(`docs/plans/0.33-edition-reaffirmation.md`, #1846). The declaration was made without
+measuring any agent other than Claude Code on these spellings: the Codex run stopped before
+it produced a result, and the Gemini and Copilot runs were not made. Tests can now be written
+in Calor (`tests/*.calr`). Three groups of built-in effect contracts and one compiler check were
+corrected, so a pure function can no longer reach effects it does not declare through them. These can
+reject a program that compiled with 0.32 (see Breaking changes); `calor fix <path> --migrate
+0.33` lists each affected call. This release publishes no new benchmark figures and makes no
+claim that the verifier's proofs are sound: the soundness sweep has not yet had the 14
+consecutive green days that claim needs.
+
+### Release health
+
+- **Silent wrong-output reports since 0.32.0: 0 new reports** in the repository issue
+  inventory checked on 2026-12-14 (8 issues opened since 2026-12-11). This is a report
+  count, not proof that the package has no defects. One of the 8, #2060, was an effect
+  soundness gap (a pure caller of an overloaded function in another module compiled); it is
+  fixed in this release (see Breaking changes).
+- **Merge-to-publication lag: not measured** as a median. Compiler fixes merged to `main`
+  between 0.32.0 and this release; their merge dates were not tabulated against this
+  publication date. Package availability is checked separately after publication.
+
+### Breaking changes
+
+The first four changes are soundness corrections: each can reject a program that compiled with
+0.32, but only where that program could perform an effect its row does not declare. None of them
+changes a `.calr` file in this repository. The fifth is a tool-layout change for `calor test`,
+`calor check` and `calor run`.
+
+- **Members of `System.Reflection`, `System.Threading` and `System.Threading.Tasks` are no
+  longer pure by default (#1731).** These three namespaces had a *namespace default* (the
+  effect list a built-in manifest gives every member of a namespace that has no entry of its
+  own) of "pure". So a function declared `!` (pure) could return
+  `System.Reflection.Assembly.LoadFrom(path)`, which reads a file and can run the loaded
+  code. The default is now `unknown`, and that function reports `Calor0410` (it uses an
+  effect its row does not declare).
+  - New exact entries keep common members usable: `CancellationToken.IsCancellationRequested`,
+    `None` and `CanBeCanceled`, `AssemblyName.Name` and `TargetInvocationException.InnerException`
+    are pure; `CancellationToken.ThrowIfCancellationRequested` is `throw`; the writing members of
+    `Interlocked`, `Volatile` and `Monitor` are `mut`; `ValueTask` and `ValueTask<T>` construction
+    and `ConfigureAwait` are pure. The existing `Task`, `Thread` and
+    `CancellationTokenSource` entries are unchanged.
+  - Reflection members that can load an assembly, raise `AssemblyResolve` or dispatch to a
+    subclass override are `unknown`, for example `Assembly.GetTypes`, `MethodInfo.GetParameters`
+    and `ParameterInfo.ParameterType`. So are `CancellationToken.Register` and every member with
+    no entry, such as `SemaphoreSlim.Wait`.
+  - This can reject a program that compiled with 0.32. The compatibility promise allows that
+    for a soundness correction to a built-in contract (point 6, #1805). To fix an affected
+    function, declare `! unknown` on it, or add the member to your project's effect manifest
+    if you know its effects. `calor fix <path> --migrate 0.33` lists the affected calls in
+    each file without editing anything. It compiles each file on its own, so `Calor0410` from
+    the project build is the complete list.
+  - Measured impact: no tracked `.calr` file in this repository changes result (0 of 1,823);
+    the conversion scorecard stays at 100 of 100; the migrated MediatR, Serilog and
+    FluentValidation sources are byte-identical, and the corpus report shows one more
+    `unknown` call site (MediatR, 253 to 254 of 325) inside a callable that already declared
+    `! unknown`.
+- **`CancellationTokenSource.Cancel` is no longer pure (#1731).** `Cancel()` runs every
+  callback registered on the token synchronously, on the calling thread, so a function
+  declared `!` (pure) could run arbitrary code by calling it. Its contract is now
+  `unknown`, which can reject a program that compiled with 0.32 (point 6 of the
+  compatibility promise, #1805). To fix an affected function, declare `! unknown` on it.
+  `calor fix <path> --migrate 0.33` lists each call. `CancelAfter`, `CancelAsync` and the
+  timed constructors run callbacks later, on another thread, and keep their contracts.
+  - Measured impact: no tracked `.calr` file or conversion-scorecard input calls `Cancel`.
+    The only corpus call, in Serilog's `BatchingSink`, is inside preserved C#.
+- **The `ThrowIf*` helpers now charge `throw` (#1731).** `ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrEmpty` and `ThrowIfNullOrWhiteSpace`, the `ArgumentOutOfRangeException.ThrowIf*` family and `ObjectDisposedException.ThrowIf` used to read as pure, so a pure function could throw through them. They are now charged `throw`, as a `throw` statement is. This can reject a program that compiled with 0.32 (point 6 of the compatibility promise, #1805). To fix an affected function, add `throw` to its effect row. `calor fix <path> --migrate 0.33` lists each call. Measured impact: no tracked `.calr` file calls them, and the migrated corpus is unchanged.
+- **A call to an overloaded function in another file is charged its effects (#2060).** Before,
+  `Format(v)` where another module declares `Format(string)` as pure (`!`) and `Format(int)` as
+  `! cw` was charged nothing. A module-qualified `Orders.Format(v)` was charged the first
+  overload's row. So a pure caller could write to the console. Now the call is charged the one
+  overload whose parameter types equal the argument types exactly. When no single overload
+  matches exactly, for example because an argument needs a conversion, it is charged every
+  overload's row. An overload without its own row makes that charge `unknown`.
+  - This can reject a program that compiled with 0.32 (`Calor0410`). The compatibility
+    promise allows that for a soundness correction (point 6, #1805). To fix a caller, declare
+    the effect, or pass arguments of the intended overload's exact parameter types.
+    `calor fix <path> --migrate 0.33` lists each affected caller without editing anything. It
+    finds the other modules by directory, so `Calor0410` from the project build is the
+    complete list.
+  - Incremental builds rebuild once: the build-state format moves from 4.0 to 4.1, because
+    effect summaries now record parameter and argument types.
+  - Measured impact: compiling each of the 151 repository directories that hold two or more
+    tracked `.calr` files (1,125 files) as one project gives the same errors before and after.
+    The corpus report for MediatR, Serilog and FluentValidation is unchanged (same file counts,
+    build status and unknown-effect shares; the effects-default build errors differ only by one
+    minted declaration ID).
+- **Top-level `tests/*.calr` files are no longer library source** for `calor test`, `calor check` and `calor run`. Before this release they were compiled into the library and never run. `calor run` now leaves them out of the program. `.calr` files in subfolders of `tests/` are unchanged. In a `Calor.Sdk` project, `dotnet build` still compiles every `**/*.calr` file, including `tests/*.calr`, into the project, which does not reference xUnit (#2040).
+
+### Added
+
+- **Edition 2026 (#1846).** The first edition is declared. An *edition* is a named set of
+  accepted spellings and default-on errors that later compilers promise to keep accepting. A
+  module can state it with an optional `edition 2026` line in the module body; a module without
+  the line is read as edition 2026 too, and the generated C# is the same. Any other year is
+  `Calor0706`, and the message names the editions the compiler knows. Malformed, duplicate and
+  opt-in markers are `Calor0707` to `Calor0709`. `edition` is not a reserved word. The promise
+  is in `docs/semantics/editions.md`: no accepted spelling is removed or changes meaning, and a
+  new default-on error needs a new edition. Soundness fixes and tool-layout changes are outside
+  it. The decision was taken by the agent driving 0.33, on its recommended default, without
+  measuring any agent other than Claude Code on these spellings. The record is
+  `docs/plans/0.33-edition-reaffirmation.md`.
+- **Tests can be written in Calor (#1825).** `calor test`, `calor check` and the MCP tool `calor_check` (action `loop`) now run `.calr` files in the top-level `tests/` folder as xUnit tests, next to `tests/*.cs` files. A Calor test is a class that imports `Xunit`, puts `[@Fact]` after each test function's name and declares `! unknown`, because xUnit assertions have no effect row. It is compiled with the library in one compilation, so it calls library functions by their Calor names (`MathUtil.Add`), not by generated container names. The command restores xUnit before compiling, which may contact NuGet.
+- **Test files pass `calor format --check` (#1825).** The compiler now ships the xUnit 2.9.2 compile assemblies (about 278 KB). `calor format` and `calor self-check docs` validate a `.calr` file that imports `Xunit` against them, so a self-contained test file is formatted instead of being left unchanged with a warning. A test that calls a module in another file still needs `calor test` or `calor check`, which compile the whole directory.
+- **Editor rename covers `partial` types declared in several files (#922).** Before, editor
+  rename returned no edit for such a type, and gave no reason. It now renames every part and
+  every use, including uses in other files. In a project with a sidecar (`.calor/ids.json`,
+  where tools keep each declaration's ID), every part keeps its ID. `calor rename` and MCP
+  `calor_file_write` still refuse these types, and the message now says to use editor
+  rename.
+- **`calor rename` and MCP `calor_file_write` rename classes and other types (#1744).** Both
+  used to refuse every type rename. They now edit the declaration and every use the project
+  index records: parameter, return and field types, `new` expressions and static calls. The
+  type and its members keep their IDs. They still refuse in two cases, and write nothing:
+  - a use has no exact position in the index, such as a generic constraint
+    (`TypeReferencesNotIndexed`);
+  - the renamed project's generated C# would gain a compile error
+    (`IntroducesCompileErrors`).
+
+  Refusals are now full sentences that say what to do instead, not only an enum name.
+- **Guide: renaming and moving declarations (#1748).** A new page,
+  [Renaming and Moving Declarations](https://calor.dev/docs/guides/rename-and-move/), shows
+  which tool keeps a declaration's ID for each task. Its table covers 5 tasks and 4 tools,
+  and each cell is backed by a test. A new [`calor rename`](https://calor.dev/docs/cli/rename/)
+  reference page lists the command's arguments and refusals.
+- **Example bank (#1835).** `calor_help` now serves a bank of 104 compiler-checked Calor programs. 88 are the existing teaching programs. 16 are new whole-task programs of 20 to 60 lines, two for each of eight task shapes: file journals, delimited text, integer rules, array windows, keyed state, class state, async I/O and enum matching.
+  - `action=example` lists the bank (`list=true`) or returns one program with its recorded expectations (`name=<id>`). It no longer returns the ten `calor self-test` scenarios.
+  - `action=syntax` returns a bank program when a query matches its task-phrased lookup query. It still returns at most two programs.
+  - In CI every bank program compiles and runs against its expectations. It passes `calor format --check` and `calor lint --check`, and shares fewer than two function names with any benchmark pair's solution.
+  - The new programs are served only on request. The full reference (`calor://reference`), the `calor init` files and the primer do not grow, and `tools/list` shrinks by 4 o200k tokens.
+  - The `calor init --starter` file is the bank program `primer_branching`, byte for byte.
+  - The bank's effect on agents is unmeasured: no comparison run was made.
+- **Example uses in the evaluation report (#1835).** `bench/phase0-agent-native/eval-report.py` reports "example uses per run": `calor_help` results that carry a bank program, plus reads of the starter file. A transcript with no tool calls reports "not available".
+- **Admission rule for public Calor (#1839).** A new contributing page, "Public Calor", states which Calor source the project publishes. A published program must be original, formatted, lint-clean and run in CI. Code converted from the open-source round-trip corpus stays unpublished. The page records where each condition is enforced today and an audit of `samples/` and the bank.
+- **Token counting with more than one tokenizer (#1799).** Spelling payloads can now be counted with several tokenizers from one manifest. `scripts/count_tokens_o200k.py` counts OpenAI's `o200k_base` encoding offline, using a small counter written in Calor (`tools/calor-o200k-count`). `scripts/count_tokens_gemini.py` counts with Google's Gemini token counter through a manual workflow, which stays disabled until a Gemini model is named. `scripts/merge_token_counts.py` combines the results into one table. Counting sends no generation requests. See `docs/design/tokenizer-set.md`.
+- **Code density in the corpus report (#1746).** The nightly corpus report now shows, for MediatR, Serilog and FluentValidation, the fraction of files converted natively and the ratio of Calor tokens to the C# tokens they replace: overall, for native files, for preserved files and for files with contracts. Tokens are counted with `o200k_base` as a proxy, not with a Claude tokenizer.
+- **Agent harness: Codex, Gemini and Copilot drivers.** The evaluation harness takes `--agent claude|codex|gemini|copilot`. Each driver declares how its CLI is started, pinned, kept free of user configuration and billed (subscription only; a run refuses to start if an API key is set), and normalises its transcript so turns and tokens are read the same way for every agent. A zero-cost pass ran all three new drivers on the five #1605 pairs (30 of 30 runs passed, no model called). Codex can run inside the read-isolation sandbox; Gemini and Copilot cannot yet. No paid or subscription run has been made with them.
+- **`calor check` counts as an iteration** in initialized benchmark workspaces, and whether an agent read the primer is recorded from the MCP server's side, for any agent.
+- **Read isolation for non-.NET arm types.** An arm type built on another toolchain (for example Rust) can now run inside the benchmark's read-isolation sandbox: it declares the executables and directories its toolchain needs, and the sandbox admits exactly those, read-only.
+- **Rust arm for the oracle tasks (#1828).** The evaluation harness can run a Rust arm on the
+  two language-neutral oracle tasks, with Rust starters and references, a `cargo` wrapper that
+  records each build and test as an iteration, and read isolation for the Rust toolchain.
+
+### Changes
+
+- `calor init --ai claude` and `calor init --ai codex` now write the short *pointer* form of
+  the agent file by default. The pointer form tells the agent to read the syntax primer
+  (`calor://primer`) instead of carrying its text. A check on 2026-12-12 recorded both
+  Claude Code 2.1.326 and Codex CLI 0.172.0 reading the primer through the MCP server
+  (#1820). The pointer form is about 1,590 tokens shorter per session.
+  `--primer inline` restores the old file. Gemini CLI and GitHub Copilot still get the primer
+  inline, because neither client has been checked. An existing project changes only when
+  you run `calor init` again.
+- The four agent files that `calor init` writes no longer name a .NET version, and the
+  Copilot file says Copilot has no write hook instead of calling hooks best-effort (#1650).
+- `docs/cli/init.md` now lists exactly the files each `--ai` option writes. It used to
+  list skill files and a `.mcp.json` that `calor init` stopped writing. A test now
+  compares these tables, and the getting-started pages, with what the initializer
+  reports (#1650).
+- `docs/cli/init.md` now shows the tokens each agent loads on every turn. Claude Code's default agent file plus the MCP server instructions measure 611 tokens with Anthropic's `count_tokens`, and 395 with the offline `o200k_base` tokenizer that CI uses as a gate (#1650).
+- **The full teaching reference is shorter (#1734).** The reference that `calor init --primer
+  inline` and `calor_help` render dropped from 16,851 to 10,389 `o200k_base` tokens. All 87
+  example programs are unchanged. Construct sections now show a summary, the syntax line and
+  the example names. The remaining rules are still returned by `calor_help action=syntax` and
+  editor hover, and conversion limits moved to `calor_help action=features`.
+- **Effect claims in the documentation are checked (#1798).** `calor self-check docs` reports
+  `Calor1335` when a page states an effect row that the compiler does not infer.
+- **One procedure for changing preserved C#** (#1822). Preserved C# is original C# that the
+  converter kept inside a `.calr` file in a `raw` frame (a header with a UTF-8 byte count).
+  To change it, edit the C# as text and pass it to the MCP tool `calor_convert` with
+  `outputPath` set to the `.calr` file; never edit the frame by hand. Rule 2 of the agent
+  file now says so and points to `calor_help` (`action=features`), which states the
+  procedure. The guide section
+  [Changing preserved C#](https://calor.dev/docs/guides/csharp-interoperability/#changing-preserved-c)
+  says where the C# comes from and why `calor convert` and `calor migrate` then refuse to
+  overwrite the file. Existing agent files change only when `calor init` runs again.
+- **A body-only edit no longer recompiles the files that use the edited module.**
+  `dotnet build`, `calor --cache` and `calor watch` share one skip decision. It now
+  has a second tier: if every edited file keeps its *declaration surface* (its text
+  with the bodies of row-declared or private callables removed) and compiles without
+  errors, every other file is reused. Before, a caller was recompiled after any edit
+  to any file, and a derived class after any edit to its base. Now, editing the body
+  of a function that declares its effect row recompiles only that file, callers and
+  derived classes included. These edits still recompile dependents: signatures,
+  declared effect rows, contracts, base lists, constants, usings, the body of an
+  `internal` function (its row is inferred from the body), any body in a partial class
+  or in a namespace wrapper that another module shares, and any file holding preserved C#.
+  Sparing a caller when only a callee's declared row changes is not built. (#1836)
+- **`calor check` reuses the previous run's compile results.** `calor check` and
+  `calor_check` compiled and verified every file on every run. A run now reuses the
+  per-file results of files that the build's skip decision allows (above), including
+  their proven contracts; files with any diagnostic are always recompiled. The state
+  lives under the system temp directory, not in the project, and a warm result equals a
+  run without it. `CALOR_CHECK_REUSE=0` turns reuse off. (#1836)
+- **Warm builds do less whole-project work.** After a body-only edit, `dotnet build`,
+  `calor --cache`, `calor watch` and `calor check` now reuse the C# projections of
+  unedited files across builds, skip the identity sync when the `.calor/ids.json`
+  sidecar is proven already reconciled, and compile only the changed C# files when
+  validating generated code (all other files' declarations are proven unchanged). Each
+  result equals a cold build. The caches live under the system temp directory (CLI)
+  or the intermediate output directory (`.calor-warm/`, MSBuild). (#1836)
+- **`Calor0006` names the replacement for every retired `§` marker.** The lexer
+  error for a retired section marker now covers all 235 markers that compilers
+  before 0.30 accepted, not 15. For example, `§R` says "Use 'return expression'."
+  and `§IDX` says "Use 'items[index]'.". Option and Result markers point to
+  nullable types and exceptions. `calor_help` now explains `Calor0006` (#1788).
+- **`! dbr` and `! dbw` name their replacement.** These old database effect
+  spellings were still in the effect registry as internal values. They are gone,
+  and a row that writes them is the error `Calor0403` naming `db:r` or `db:w`.
+  No program that compiled before changes meaning (#1741).
+- **`Calor0926` no longer over-suggests a refinement.** This `--all-findings`
+  suggestion proposed `y | (# != 0)` for a division that runs only on some paths,
+  such as the fallback of `x ?? 10 / y`. It now skips the `??` fallback, the
+  consequent of an implication and lambda bodies (#909).
+- **The language server prefers only safe fixes.** A quick fix is marked
+  preferred, which an editor's auto-fix command applies without review, only when
+  the fix is marked safe to apply. A test now pins that no fix that edits an
+  effect row or a contract is ever marked safe (#1801).
+- **More wrong-form errors carry a fix.** A short or mis-cased visibility or
+  modifier (`pub`, `virt`, `Static`) is `Calor0107` and now carries a fix that
+  replaces the word. A keyword used as a name gets an `@` escape, and C# modifier
+  order (`private func Name`) gets a move to `func Name private`. Each fix is
+  applied automatically only when the rewrite has one reading; `int` (a type?) and
+  `ext` stay suggestions. The teaching reference now spells compound visibility
+  as two words, `protected internal` and `private protected`, which is what the
+  parser accepts (#1790).
+- **`Calor0125` offers a fix (#1846).** Writing an own effect row (`!` or `! cw`) on a
+  private or internal function is `Calor0125`, because such a function's effects are
+  inferred. The error now carries a fix that deletes the row. It is a suggestion, never
+  applied automatically, because it edits an effect row.
+  It was the most frequent error in the #1645 re-run on code converted from C#.
+- **Exact effect entries for BCL members proven pure (#1731).** The built-in effect manifest
+  already called these members pure through a broad entry: the `System.String` wildcard
+  (`"*"`), a member name such as `ToString`, or a type default. That broad entry is a
+  documented assumption, because other members it covers can run culture, provider or
+  override code. Each overload below now also has an *exact entry*, keyed on its whole
+  parameter list. An exact entry wins over the broad one, so these overloads stay pure even
+  if an assumption is later withdrawn. Every other member keeps its assumed contract, so no
+  program is rejected and no diagnostic changes. The effects reference lists both sets.
+  - `System.String`: 13 overloads, for example `Trim()`, `IsNullOrWhiteSpace(string)`,
+    `Equals(string)`, `CompareOrdinal` and the `char` overloads of `Contains`, `IndexOf`,
+    `StartsWith` and `EndsWith`. Culture-sensitive members (`ToUpper`, `Compare`, the
+    `string` overloads of `StartsWith` and `IndexOf`) and members that can throw
+    (`Substring`, `Replace`) stay assumed.
+  - Numbers and `bool`: `Equals(T)`, `CompareTo(T)` and `GetHashCode()` on `int`, `long`,
+    `double` and `bool`, plus both `bool.ToString` overloads. `Parse`, `TryParse` and
+    numeric `ToString` stay assumed.
+  - `System.Linq.Enumerable`: `Empty<T>()` only. The other 60 operators stay assumed.
+  - `Object.Equals` and `GetHashCode`: no exact entry is possible, because every overload
+    calls the runtime type's override; both stay assumed. `GetType()` and
+    `ReferenceEquals(object, object)` get exact entries.
+  - `Nullable<T>`: the `HasValue` getter, `GetValueOrDefault()`, and `GetValueOrDefault(T)`
+    and the constructor for `int`, `long`, `double` and `bool`. `Value`, `ToString`,
+    `Equals` and `GetHashCode` stay assumed.
+- **Exact effect rows for library calls that converted code makes most often (#1841).** These calls used to be charged `unknown`:
+  - `ServiceDescriptor`'s constructors and `ImplementationType` are now `throw`; its other getters are pure.
+  - `TimeoutException(string)`, `Attribute()` and `TimeProvider.System` are pure.
+  - `Index`'s implicit conversion and `ReadOnlySpan<T>`'s indexer are `throw`.
+  - Unknown-charged call sites in the corpus drop from 254 to 237 (MediatR) and from 858 to 853 (Serilog).
+- **Documented assumption: exception members (#1731).** `Message`, `ToString` and the other virtual members of the BCL exception types stay pure, although a derived type can override them. The effects reference lists them beside `Object.Equals`.
+- **Spellings are judged on two tokenizers (#1785, #1646, #1797).** Anthropic `count_tokens`
+  and OpenAI `o200k_base`; Gemini and Copilot are recorded as not measurable, because no model
+  was named for either. Every 0.30 spelling choice was re-counted: 50 of 58 are confirmed and 8
+  are recorded as candidates for a later edition. No spelling changes in this release.
+
+### Fixed
+
+- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
+  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
+  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
+  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
+  row does not allow) without anyone reading the member. Now the call resolves, but callers
+  are still charged the `unknown` effect until you replace the entry with real effects. The
+  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
+  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
+  it replaced the file with the template.
+- **The converter no longer writes an `else` whose body is only an `if` (#1743).** The parser
+  has rejected that form since 0.30 (`Calor0100`: write `else if`). C# such as
+  `else { if (a) { ... } }`, including a nested condition with a pattern variable
+  (`o is string s`), used to convert to the rejected form, so the converted file did not
+  compile. It now converts to an `else if` clause. The parser error is unchanged and its
+  suggested fix is still not applied by `calor fix --apply`.
+- **A partial class with its only part in one file no longer fails a multi-file build
+  (#1511).** When a build compiles several files together, effect enforcement used to treat
+  every `partial` class as open, so the effects of its static initializers were unknown and
+  `Calor0422` (static initialization uses effects beyond `mut` and `alloc`) was reported. This
+  broke every project built from `calor migrate --lossy` output with merged partial classes.
+  A partial class is now closed when no other file of the build declares a part of it, either
+  natively or inside preserved C#. A class whose parts are in two files stays open, and so
+  does a partial class in a single-file compile. A part in hand-written C# outside the build
+  is not visible to this check.
+- **Proof obligations now use the bounds of a .NET `Length` (#1943).** A `proof a.Length >= 0`
+  on an `int[]` failed with a fake counterexample (a negative length), and the same proof on a
+  `string` timed out. The obligation solver now applies `Length <= int.MaxValue` like the
+  contract checker already did. Both proofs now report `Assumed` and keep their runtime check.
+- **`Length` contracts work on arrays of every integer type (#1944).** For `sbyte[]`,
+  `short[]`, `ushort[]`, `uint[]` and `ulong[]`, a contract reading `a.Length` was reported as
+  not modeled (`Calor0718`) and skipped. These arrays now reach the same length model as
+  `int[]`, `long[]` and `byte[]`.
+- **MSBuild builds check effects in the configuration they compile (#1647).** The effect
+  pass binds source calls, such as operator and constructor calls, in the module's C#
+  projection. It used to bind every combination of the preprocessor symbols the project
+  tests, and it reported `Calor0410` when there were more than eight. The migrated
+  Serilog library has nine, so 82 files failed. An MSBuild build now passes its
+  `DefineConstants` and binds that one configuration, which is the only one its generated
+  C# is compiled in. Each target framework's build is checked on its own. The CLI, the
+  language server and the project index have no stated configuration, so they still bind
+  every configuration up to eight symbols.
+- **A lambda passed to a record declared in another module now binds (#1647).** The
+  record's primary constructor had no Calor origin when the record was in a different
+  file, so the call failed with `Calor0410` ("no Calor declaration origin for its
+  implicit argument conversion"). MediatR's `NotificationHandlerWrapper` hit this. The
+  lambda is now matched to the record parameter and must fit its effect row.
+- **Explicit interface properties, indexers and events convert member by member (#1647).**
+  Calor has no explicit interface implementation. The converter preserved an explicit
+  interface method as C#, but dropped the `IFace.` qualifier from a property, indexer or
+  event. The member then became public or collided with a same-named member, and the whole
+  file fell back to C#. Each such member is now kept as member-level C# interop, and the rest
+  of the file converts natively.
+- **A converted part of a partial class declares unknown static initialization when other
+  files also declare the class (#1647).** In a multi-file build, effect enforcement cannot
+  see every part of such a class, so its static initialization is unknown. The converter
+  checked the file alone and wrote no row, so the build reported `Calor0422` (Serilog
+  `Capturing/DepthLimiter.calr`). When the C# project shows another part in another file and
+  the class has a static constructor or static initializer, the converted part now declares
+  `! unknown` as its static-initialization row (the type's header row).
+- **Untyped bindings across modules** (#1736). `let lo = ClampLowerBound(val)`, where
+  `ClampLowerBound` is a public function of another module, no longer makes the next call
+  `ClampScore(lo, cap)` an unknown call. Before, it raised `Calor0411` (unknown call) and then
+  `Calor0410` (undeclared effect) on a pure caller. The callee's declared effect row is still
+  charged, exactly as for a typed binding.
+- **`System.Text.Encoding` getters are pure** (#1736). `Encoding.UTF8`, `ASCII`, `Unicode`,
+  `BigEndianUnicode`, `UTF32`, `Latin1` and `Default` now resolve through the BCL effect
+  manifest, so `File.ReadAllText(path, Encoding.UTF8)` needs only `! fs:r`. Encoding methods
+  such as `GetEncoding` stay unmapped.
+- **Editors now see why a sidecar-backed rename was refused (#1744).** The language server
+  refuses such a rename when the editor cannot apply a multi-file edit as one transaction, or
+  when a file is unsaved. Each refusal reached editors as JSON-RPC error -32800, "Request
+  Cancelled", without its reason. Editors now receive error -32803 with the reason.
+
+### Documentation
+
+- **A text move to another file loses the member's ID, with no message (#1744).** Moving a
+  member to a class in another file by editing text, then running `calor ids sync`, gives it
+  a new ID. Within one file the ID is kept. `docs/ids.md` and the new guide now say so, and
+  name MCP `calor_file_write` with `action: "move"` as the tool that keeps the ID.
+- `docs/cli/ids.md` no longer documents the removed `calor ids assign` command (#1748).
+
+### Test and CI health
+
+- **Warm edit-to-diagnostic latency is measured nightly and budgeted (#1818, #1836).** The
+  `latency` job of `performance.yml` times the feedback paths on the 106-file latency fixture
+  and checks them against `eng/latency-budgets.json`, with a 1 s budget for each. After the
+  reuse work in this release, a body-only edit's `CompileCalor` time is within budget for a
+  module no other file uses, for a called function and for a base-class method. The in-process
+  part of `calor check` on the 106 files is still over its budget; that work continues in 0.34
+  (#1836). The 1 s budgets are the recommended default, adopted by the agent driving 0.33.
+- **`calor check` reports how long each stage took.** The `compile`, `build` and `test`
+  stages of `calor check --format json` and `calor_check` carry `durationMs`. `compile`
+  includes contract verification. (#1818)
+- **Soundness sweep expectations updated for these fixes.** Seven sweep cases return to their
+  results from before the 0.30 syntax port. Changing expected results restarts the count of
+  consecutive green sweep days.
+
+### Known limits
+
+- Codex CLI 0.172.0 and Gemini CLI 0.73.0 ignore the MCP server and hooks that `calor init`
+  registers until you trust the project folder (#1820, #1652).
+- `calor_check` and `calor_file_write` put `anyOf`/`allOf` at the top of their input
+  schema. The Anthropic Messages API is reported to reject that. Claude Code 2.1.326 lists
+  both tools, and a session through its MCP server succeeded, but whether it rewrites these
+  schemas is not verified. See "Tool schema limits by client" in `docs/cli/mcp.md` (#1652).
+
 ### Evaluation
 
 - **Per-agent results (#1811): none measured.** The plan was to compare Calor with C# within each
@@ -25,7 +402,7 @@ All notable changes to this project will be documented in this file.
   charge. Record: [`bench/phase0-agent-native/CODEX-SMOKE.md`](bench/phase0-agent-native/CODEX-SMOKE.md).
 - **Rust cost reading (#1831).** One registered epoch measured how far apart C#, Calor and Rust
   are in tokens and dollars per accepted task. It used two small green-field tasks, one agent
-  (Claude Code) and one model, with 10 runs per language per task. Every run in every language
+  (Claude Code) and one model. Every run in every language
   passed the tests on its first build. Rust against C# is **mixed**: Rust cost less than C# on
   one task and more on the other, and their token use was not distinguishable on either. Calor
   costs more than Rust on both tasks. This is a cost distance, not a benefit test,
@@ -58,18 +435,18 @@ All notable changes to this project will be documented in this file.
   The defect-class base rates on those tasks were not measurable, because fewer valid runs than
   the registered floor were collected. The runs used the maintainer's subscription, with no
   charge. The full report is [`bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md`](bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md).
+- **Example bank (#1835): shipped; effect unmeasured.** The bank was in no commit a per-agent
+  run pinned, and no comparison run was made.
+- **Code density (#1746).** The nightly corpus report shows, per project, the ratio of Calor
+  tokens to the C# tokens they replace, counted with `o200k_base` as a proxy. A `count_tokens`
+  density figure was not produced. See the corpus report for the figures.
 
-### Fixed
+### Checkpoints
 
-- **`calor effects suggest` no longer marks unread members as pure** (#1814). Every entry
-  it writes is now `["unknown"]` instead of `[]`. In a manifest, `[]` means "this member has
-  no effects". `--merge` used to write `[]` into `.calor-effects.json` for each unresolved
-  call, so a pure function calling that member stopped reporting `Calor0410` (an effect its
-  row does not allow) without anyone reading the member. Now the call resolves, but callers
-  are still charged the `unknown` effect until you replace the entry with real effects. The
-  summary and closing hint say this. If the existing `.calor-effects.json` cannot be parsed,
-  `--merge` now prints the error, leaves the file unchanged and exits with code 2; before,
-  it replaced the file with the template.
+- **Adopter checkpoint (#1833): not decided.** No external maintainer has consented to the 0.36
+  pilot on record. The checkpoint log in `docs/plans/roadmap-0.31-0.39.md` records the
+  default line, so the adopter fallback is treated as applying until the maintainer records an
+  outcome. This is not a maintainer finding, and nothing is closed or re-scoped by it.
 
 ## [0.32.0] - 2026-12-11
 
@@ -332,7 +709,8 @@ This release publishes no new benchmark results.
   reads only the native syntax: lowercase keywords (`module`, `func`, `let`, `if`),
   indentation for blocks, and ordinary C# expressions and calls (`x * x`,
   `items.Count`, `Console.WriteLine(s)`). Every `§` marker is the lexer error
-  `Calor0006`, which names the native form to use. Closer tags, typed-literal
+  `Calor0006`. In 0.30 its message named the native form for 15 markers (such as `§M`,
+  `§F` and `§B`) and for closers; every other marker got one generic sentence. Closer tags, typed-literal
   prefixes such as `INT:42`, prefix (Lisp-style) operators, Option/Result, statement
   and declaration IDs in source (they live in `.calor/ids.json`), and the
   synonym spellings are gone too. This was a deliberate no-compatibility change
