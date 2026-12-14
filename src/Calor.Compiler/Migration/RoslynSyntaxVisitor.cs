@@ -3076,10 +3076,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             }
             if (member is RecordDeclarationSyntax nestedRecord)
             {
-                interopBlocks.Add(CreateInteropBlock(
-                    nestedRecord,
-                    "record-nested-declaration",
-                    InteropMemberKind.Class));
+                ConvertNestedRecord(nestedRecord, nestedClasses, interopBlocks);
                 continue;
             }
             if (member is InterfaceDeclarationSyntax nestedIface)
@@ -3346,6 +3343,31 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 _context.RecordLoss(ConversionLossKind.Dropped, "unsupported-member",
                     $"Class member of kind '{member.Kind()}' dropped from type '{typeName}'", dropLine);
                 break;
+        }
+    }
+
+    private void ConvertNestedRecord(
+        RecordDeclarationSyntax node,
+        List<ClassDefinitionNode> nestedClasses,
+        List<CSharpInteropBlockNode> interopBlocks)
+    {
+        _context.RecordFeatureUsage("nested-type");
+        _context.RecordFeatureUsage("record");
+        _context.EnterType(node.Identifier.Text);
+        try
+        {
+            // ClassDefinitionNode cannot retain explicit member hiding.
+            if (node.Modifiers.Any(SyntaxKind.NewKeyword))
+                throw EscalateExpression(node, "record-nested-declaration");
+            nestedClasses.Add(WithDocComment(ConvertRecord(node), node));
+        }
+        catch (MemberInteropEscalationException ex)
+        {
+            interopBlocks.Add(CreateInteropBlock(node, ex.FeatureName, InteropMemberKind.Class));
+        }
+        finally
+        {
+            _context.ExitType();
         }
     }
 
@@ -3680,10 +3702,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             }
             if (member is RecordDeclarationSyntax nestedRecord)
             {
-                interopBlocks.Add(CreateInteropBlock(
-                    nestedRecord,
-                    "record-nested-declaration",
-                    InteropMemberKind.Class));
+                ConvertNestedRecord(nestedRecord, nestedClasses, interopBlocks);
                 continue;
             }
             if (member is InterfaceDeclarationSyntax ni)

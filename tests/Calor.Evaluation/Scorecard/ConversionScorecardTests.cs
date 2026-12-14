@@ -28,8 +28,8 @@ public class ConversionScorecardTests
     // Built-in unary plus retains numeric promotion through a native cast.
     // Generic ref T uses native parameter/argument modifiers without copying storage.
     // Native record classes close unchanged original cases 044 and 100.
-    private const int BASELINE_FULLY_CONVERTED = 104;
-    private const int BASELINE_ROUNDTRIP = 104;
+    private const int BASELINE_FULLY_CONVERTED = 105;
+    private const int BASELINE_ROUNDTRIP = 105;
 
     private static readonly Lazy<ConversionScorecard> _scorecard = new(() =>
     {
@@ -112,7 +112,7 @@ public class ConversionScorecardTests
     [Fact]
     public void AllSnippetsHaveResults()
     {
-        Assert.Equal(104, Scorecard.Total);
+        Assert.Equal(105, Scorecard.Total);
     }
 
     [Fact]
@@ -121,10 +121,10 @@ public class ConversionScorecardTests
         Assert.Contains("record", Scorecard.ByFeature);
         var records = Scorecard.ByFeature["record"];
 
-        Assert.Equal(3, records.Total);
-        Assert.Equal(3, records.Passed);
+        Assert.Equal(4, records.Total);
+        Assert.Equal(4, records.Passed);
         Assert.Equal(1, records.Rate);
-        foreach (var id in new[] { "044", "100", "103" })
+        foreach (var id in new[] { "044", "100", "103", "104" })
         {
             var result = Assert.Single(Scorecard.Results.Where(result => result.Id == id));
             Assert.Equal(SnippetStatus.FullyConverted, result.Status);

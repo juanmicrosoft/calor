@@ -34,4 +34,9 @@ module RecordTest RecordTest overflow unchecked
       set copy.X offset.Y
       if ((position.X != 2) || (copy.X != 3))
         return (-4)
+      let info = new Info(position.X, copy.X)
+      if ((info.Scale != 2) || (info.Precision != 3))
+        return (-5)
       return (((c . X * 1000) + (c . Y * 10)) + a.Sum())
+
+    record Info private struct (int:Scale, int:Precision)
