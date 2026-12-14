@@ -392,6 +392,15 @@ the files the effect pass did not reach, and the 20 most frequent unknown callee
 The artifact keeps every per-file record and the full callee list under
 `unknown-effects/<project>/`. Whole-file preserved files contain no callables.
 
+`columns.nullable_oblivious` reports the evaluated MSBuild `Nullable` property
+(`null` if unset) and counts native and partly preserved module headers carrying
+`nullable oblivious`. It lists whole-file preservation and unwritten inputs
+separately. The job removes the suffix only in a scratch copy of each project
+and repeats the effects-default build. `probe` maps each affected
+`.calr` path to warning and error counts by code or `compiles clean`. These are
+all diagnostics at that path, not just new ones. A clean result does not prove
+that the module's public nullability metadata stayed the same.
+
 ### Markdown Report
 
 ```bash
