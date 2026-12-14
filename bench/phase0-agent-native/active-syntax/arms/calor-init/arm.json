@@ -1,6 +1,6 @@
 {
   "key": "calor-init",
-  "label": "calor",
+  "label": "calor+initialized",
   "language": "calor",
   "fixtures": "pair",
   "syntax": "0.30",

@@ -102,10 +102,13 @@ class ArmDefinitionTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("run_arms_epoch", BENCH / "run-arms-epoch.py")
         epoch = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(epoch)
-        arm = {"key": "init", "label": "calor", "language": "calor", "definition": {}, "binding": resolved["binding"]}
-        argv = epoch.run_pair_args(arm, PAIR, None)
-        self.assertEqual(argv[-3:], ["--syntax", "0.30", "--initialized-workspace"])
-        self.assertNotIn("--initialized-workspace", epoch.run_pair_args({**arm, "binding": {}}, PAIR, None))
+        arm = {"key": "init", "label": "calor+initialized", "language": "calor", "definition": {},
+               "binding": resolved["binding"]}
+        # run-pair.sh's initialized mode admits only its ordinary calor arm, with no label override.
+        self.assertEqual(epoch.run_pair_args(arm, PAIR, None),
+                         ["--pair", str(PAIR), "--arm", "calor", "--arm-config", "calor", "--syntax", "0.30",
+                          "--initialized-workspace"])
+        self.assertNotIn("--initialized-workspace", epoch.run_pair_args(arm, PAIR, None, canary=True))
 
     def test_invalid_definitions_are_refused(self):
         cases = {

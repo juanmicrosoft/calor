@@ -241,6 +241,10 @@ def describe_arms(keys, definitions_root, verify, syntax, pairs):
         arm["verify"] = key in verify
         arm["syntax"] = syntax or arm["binding"].get("syntax")
         arms.append(arm)
+    for arm in arms:
+        if arm["binding"].get("initializedWorkspace") and arm["label"] != INITIALIZED_LABEL:
+            raise Refusal("arm %s: an initialized-workspace arm must be labelled %s, the label "
+                          "run-pair.sh writes" % (arm["key"], INITIALIZED_LABEL), 3)
     labels = [a["label"] for a in arms]
     if len(set(labels)) != len(labels):
         raise Refusal("arm labels must be unique: %s" % labels)
@@ -275,7 +279,18 @@ def describe_arms(keys, definitions_root, verify, syntax, pairs):
     return arms, seeded
 
 
-def run_pair_args(arm, pair, syntax_all, definitions_root=None):
+INITIALIZED_LABEL = "calor+initialized"
+
+
+def run_pair_args(arm, pair, syntax_all, definitions_root=None, canary=False):
+    """run-pair.sh options for one arm. An initialized-workspace arm (#1811) is run-pair.sh's
+    own ordinary calor arm with --initialized-workspace, whose guards admit no arm config, label
+    override or canary-only call; its canary proves the same product as an ordinary calor arm."""
+    if arm["binding"].get("initializedWorkspace"):
+        args = ["--pair", str(pair), "--arm", "calor", "--arm-config", "calor"]
+        if syntax_all or arm["binding"].get("syntax"):
+            args += ["--syntax", "0.30"]
+        return args if canary else args + ["--initialized-workspace"]
     args = ["--pair", str(pair), "--arm", arm["language"], "--arm-config", arm["key"],
             "--arm-label", arm["label"]]
     if arm["definition"] is not None and definitions_root:
@@ -287,8 +302,6 @@ def run_pair_args(arm, pair, syntax_all, definitions_root=None):
             args += [flag, binding[name]]
     if syntax_all or binding.get("syntax"):
         args += ["--syntax", "0.30"]
-    if binding.get("initializedWorkspace"):
-        args.append("--initialized-workspace")
     return args
 
 
@@ -444,7 +457,8 @@ def drive(args):
         if arm["language"] != "calor":
             continue
         print("=== canary / %s ===" % arm["label"], flush=True)
-        canary = subprocess.run([RUN_PAIR, "--canary-only", *run_pair_args(arm, pairs[0], args.syntax, args.arm_definitions),
+        canary = subprocess.run([RUN_PAIR, "--canary-only", *run_pair_args(arm, pairs[0], args.syntax, args.arm_definitions,
+                                                                          canary=True),
                                  "--out", str(out / "canary" / arm["label"])],
                                 env=arm_env(arm), capture_output=True, text=True)
         sys.stderr.write(canary.stderr)
@@ -498,8 +512,12 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
                     "spent %.4f USD reached the ceiling %.4f USD before %s/%s/run-%d"
                     % (ledger.spent, ceiling, pair_id, arm["label"], k))
         print("=== %s / %s / run %d (attempt %d) ===" % (pair_id, arm["label"], k, attempt), flush=True)
+        initialized = bool(arm["binding"].get("initializedWorkspace"))
+        # Initialized mode needs a new --out; the attempt is staged, then moved into its slot.
+        staging = out / ".staging" / ("%s.%s.run-%d.attempt-%d" % (pair_id, arm["label"], k, attempt))
         argv = [RUN_PAIR, *run_pair_args(arm, pair, args.syntax, args.arm_definitions), "--runs", "1",
-                "--run-offset", str(k - 1), "--no-invalid-retries", "--out", str(out)]
+                "--run-offset", str(k - 1), "--no-invalid-retries",
+                "--out", str(staging if initialized else out)]
         if args.null_agent:
             argv.append("--null-agent")
         if args.agent != "claude":
@@ -509,6 +527,12 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
         if args.oauth_token_file:
             argv += ["--oauth-token-file", args.oauth_token_file]
         proc = subprocess.run(argv, env=arm_env(arm), stdout=subprocess.PIPE, text=True)
+        if initialized:
+            staged = staging / pair_id / arm["label"] / ("run-%d" % k)
+            if staged.is_dir():
+                slot.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(staged), str(slot))
+            shutil.rmtree(staging, ignore_errors=True)
         billing = billing_stop(out, slot, proc.returncode) if args.oauth_token_file else None
         if not billing and not args.null_agent and args.agent != "claude" and proc.returncode == 3:
             billing = "run-pair.sh exited 3 (subscription admission or isolation refused)"
