@@ -223,7 +223,7 @@ All blockers that can prevent conversion, organized by category:
 
 | Blocker | Description | Workaround |
 |---------|-------------|------------|
-| `default-lambda-parameter` | For `var f = (int x = 5) => x`, default conversion silently drops `= 5` with `f(2)`. With `f()`, round-trip validation preserves the containing class as raw C#. | Replace `f()` with `f(5)` before removing the default. |
+| `default-lambda-parameter` | For `var f = (int x = 5) => x`, default conversion preserves the declaration as raw C# for both `f(2)` and `f()`. | Keep the default if callers rely on optional parameter metadata. |
 | `file-scoped-type` | `file class` (C# 11) | Use internal or nested types |
 | `utf8-string-literal` | `"text"u8` (C# 11) | Use `Encoding.UTF8.GetBytes()` |
 | `generic-attribute` | `[Attr<T>]` (C# 11) | Use typeof() in non-generic attribute |

@@ -39,8 +39,8 @@ public sealed class FeatureInfo
 public static class FeatureSupport
 {
     internal const string DefaultLambdaParameterDescription =
-        "Default conversion can silently drop a C# 12 lambda parameter's default value when calls pass the argument. " +
-        "An omitted argument can trigger round-trip rescue of the containing class as raw C#.";
+        "For a C# 12 lambda with a default parameter, the converter preserves the enclosing statement or member " +
+        "as raw C# even when every call supplies the argument.";
     internal const string UsingTypeAliasDescription =
         "The migration analyzer flags type aliases, but default conversion round-trips the C# 12 tuple alias " +
         "using Point = (int X, int Y) and its field access without raw C#. Other alias targets are not guaranteed.";
@@ -1409,7 +1409,7 @@ public static class FeatureSupport
             "conditional-expression-hoisting", "conditional-interface-member",
             "conditional-interface-placement", "conditional-top-level-statement",
             "conditional-type-placement", "conditional-unmodeled-placement",
-            "conversion-error", "csharp-script", "default-expression", "default-member-collision",
+            "conversion-error", "csharp-script", "default-expression", "default-lambda-parameter", "default-member-collision",
             "delegate", "dictionary-initializer", "embedded-assignment", "enum", "event-definition",
             "event-subscription", "pointer", "stackalloc",
             "explicit-interface", "extern-alias", "foreach-collection-order", "in-parameter",

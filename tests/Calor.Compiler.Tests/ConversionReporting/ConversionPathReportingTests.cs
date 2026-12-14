@@ -396,6 +396,13 @@ public class ConversionPathReportingTests : IDisposable
         return (stdout, File.ReadAllText(Path.Combine(_tempDir, "In.calr")));
     }
 
+    private string EmitConvertedCSharp()
+    {
+        var (exit, _, stderr) = CliTestHarness.RunCli(_tempDir, "convert", "In.calr", "-o", "Out.cs");
+        Assert.True(exit == 0, stderr);
+        return File.ReadAllText(Path.Combine(_tempDir, "Out.cs"));
+    }
+
     [Fact]
     public void DefaultConvert_TupleAlias_RoundTripsNamedFieldsWithoutRawCSharp()
     {
@@ -404,35 +411,58 @@ public class ConversionPathReportingTests : IDisposable
         Assert.DoesNotContain("raw ", calor);
         Assert.Contains(alias, calor);
 
-        var (exit, _, stderr) = CliTestHarness.RunCli(_tempDir, "convert", "In.calr", "-o", "Out.cs");
-        Assert.True(exit == 0, stderr);
-        var emitted = File.ReadAllText(Path.Combine(_tempDir, "Out.cs"));
+        var emitted = EmitConvertedCSharp();
         Assert.Contains(alias + ";", emitted);
         Assert.Contains("Read(Point p)", emitted);
         Assert.Contains("return p.X;", emitted);
     }
 
-    [Fact]
-    public void DefaultConvert_LambdaOmittedArgument_RescuesContainingClass()
+    [Theory]
+    [InlineData("", 5)]
+    [InlineData("2", 2)]
+    public void DefaultConvert_LambdaDefault_PreservesDeclarationAndInvocation(string argument, int expected)
     {
-        const string source = "public class C { public int Read() { var f = (int x = 5) => x; return f(); } }";
-        var (output, calor) = ConvertDefault(source);
-        Assert.Contains("[rescue: round-trip-failure]", output);
-        Assert.Contains("raw member:post-validation-fallback:", calor);
-        Assert.Contains(source, calor);
+        var (output, calor) = ConvertDefault($$"""
+            public class C
+            {
+                public int Read() { var f = (int x = 5) => x; return f({{argument}}); }
+                public int Normal() { var g = (int x) => x; return g(3); }
+            }
+            """);
+        Assert.Contains("[default-lambda-parameter]", output);
+        Assert.Contains("raw member:default-lambda-parameter:", calor);
+        Assert.Contains("var f = (int x = 5) => x;", calor);
+        Assert.Contains($"return f({argument})", calor);
+        Assert.Contains("let g = (int:x) => x", calor);
+        Assert.Equal(expected, InvokeConverted("Read"));
     }
 
     [Fact]
-    public void DefaultConvert_LambdaExplicitArgument_CurrentlyDropsDefaultWithoutWarning()
+    public void DefaultConvert_LambdaDefault_ExpressionBodiedMemberRetainsDelegateMetadata()
     {
-        // #1658: characterize silent loss, not the desired behavior.
-        var (output, calor) = ConvertDefault(
-            "public class C { public int Read() { var f = (int x = 5) => x; return f(2); } }");
-        Assert.Contains("Conversion successful", output);
-        Assert.DoesNotContain("Warnings", output);
-        Assert.DoesNotContain("Preservation paths", output);
-        Assert.Contains("let f = (int:x) => x", calor);
-        Assert.Contains("return f(2)", calor);
+        const string method = "public System.Delegate Make() => static (int a, int b = 7) => a + b;";
+        var (_, calor) = ConvertDefault($"public class C {{ {method} }}");
+        Assert.Contains("raw member:default-lambda-parameter:Method:", calor);
+        Assert.Contains(method, calor);
+        var lambda = Assert.IsAssignableFrom<Delegate>(InvokeConverted("Make"));
+        var parameters = lambda.GetType().GetMethod("Invoke")!.GetParameters();
+        Assert.False(parameters[0].IsOptional);
+        Assert.True(parameters[1].IsOptional);
+        Assert.Equal(7, parameters[1].DefaultValue);
+    }
+
+    private object? InvokeConverted(string method)
+    {
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("Lambda" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(EmitConvertedCSharp())], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+        var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType("C")!;
+        return type.GetMethod(method)!.Invoke(Activator.CreateInstance(type), null);
     }
 
     [Fact]

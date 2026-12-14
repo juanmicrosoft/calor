@@ -707,7 +707,7 @@
         },
         {
           "name": "default-lambda-parameter",
-          "description": "Default conversion can silently drop a C# 12 lambda parameter\u0027s default value when calls pass the argument. An omitted argument can trigger round-trip rescue of the containing class as raw C#.",
+          "description": "For a C# 12 lambda with a default parameter, the converter preserves the enclosing statement or member as raw C# even when every call supplies the argument.",
           "workaround": "Pass the default value explicitly at each call that omits the argument before removing the default"
         },
         {
