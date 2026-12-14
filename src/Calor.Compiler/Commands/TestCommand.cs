@@ -224,7 +224,7 @@ public static class TestCommand
             if (state?.Files.Any(pair => !_contracts.TryGetValue(pair.Key, out var record)
                     || record.Hash != pair.Value.ContentHash) == true)
                 BuildStateCache.Delete(SnapshotDirectory);
-            return new(SnapshotDirectory, token, false, OutputPath, PreferSingleEditBinding: true);
+            return new(SnapshotDirectory, token, false, OutputPath, IsCheckSnapshot: true);
         }
 
         private string Key(FileInfo file) =>

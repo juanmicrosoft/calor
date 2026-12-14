@@ -549,14 +549,14 @@ internal static class CompilationDriver
     /// </param>
     /// <param name="ClearFirst">Delete the state file before compiling (<c>--clear-cache</c>).</param>
     /// <param name="OutputPathFor">Maps an input to its output path, used to verify the output still exists before skipping.</param>
-    /// <param name="PreferSingleEditBinding">For check, bind a lone body edit against plain companions.
-    /// This changes neither the skip decision nor which bodies Roslyn checks for errors.</param>
+    /// <param name="IsCheckSnapshot">Check binds a lone body edit against plain companions and batches
+    /// state writes. Neither changes the skip decision or which bodies Roslyn checks for errors.</param>
     internal sealed record DriverCacheSettings(
         string StateDirectory,
         string OptionsToken,
         bool ClearFirst,
         Func<FileInfo, string> OutputPathFor,
-        bool PreferSingleEditBinding = false);
+        bool IsCheckSnapshot = false);
 
     /// <summary>
     /// Compiles all <paramref name="sources"/> in order. <paramref name="onCompiled"/>
@@ -677,7 +677,7 @@ internal static class CompilationDriver
             crossModuleReuse.Record(newState);
         if (crossModuleReuse.Mode == CrossModuleReuseMode.Invalidated)
             priorFiles = null;
-        if (cache?.PreferSingleEditBinding == true && crossModuleTypes != null
+        if (cache?.IsCheckSnapshot == true && crossModuleTypes != null
             && crossModuleReuse.SingleBodyEdit is { } edit)
             crossModuleTypes.OperatorBindingsMemo.PreferOwnCompilation(edit);
 
@@ -1076,7 +1076,7 @@ internal static class CompilationDriver
 
         if (newState != null && cache != null && !publishFailed)
         {
-            BuildStateCache.Save(newState, cache.StateDirectory);
+            BuildStateCache.Save(newState, cache.StateDirectory, batchWrites: cache.IsCheckSnapshot);
         }
 
         return new DriverResult(compiled, anyErrors, skipped);
