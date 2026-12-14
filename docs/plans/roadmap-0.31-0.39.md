@@ -446,6 +446,7 @@ The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, a
 <!-- #1833 appends dated entries here without editing the table. -->
 
 - Checkpoint 2026-12-14: not decided, treated as the fallback outcome until changed.
+- Checkpoint 2026-12-14: Outcome: demand unproven; the adopter fallback applies from 2026-12-14; see docs/plans/0.33-adopter-checkpoint.md.
 
 ## 5. Milestone close-out
 
