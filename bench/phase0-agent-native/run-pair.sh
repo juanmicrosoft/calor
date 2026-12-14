@@ -214,6 +214,7 @@ OBSERVER_PID=""
 ISOLATION_JSON=null
 ISOLATION_CANARY_JSON=null
 AGENT_CONFIG_DIR=""
+HEURISTIC_OUTSIDE_READ="invalidate"
 OAUTH_TOKEN_FILE=""
 INITIALIZED_WORKSPACE=0
 ITERATION_BUDGET=10
@@ -279,6 +280,10 @@ while [[ $# -gt 0 ]]; do
         --null-agent) NULL_AGENT=1; shift ;;
         --no-isolation) ISOLATION=0; shift ;;
         --no-invalid-retries) MAX_INVALID_RETRIES=0; shift ;;
+        --heuristic-outside-read)
+            [[ "${2:-}" == "invalidate" || "${2:-}" == "flag" ]] \
+                || { echo "--heuristic-outside-read takes invalidate or flag" >&2; exit 2; }
+            HEURISTIC_OUTSIDE_READ="$2"; shift 2 ;;
         --agent-config-dir) AGENT_CONFIG_DIR="$2"; shift 2 ;;
         --oauth-token-file)
             [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
@@ -956,14 +961,20 @@ arm_canary() {
 # other config still exits 3). Admission is harness-capture.py pair-config,
 # so the rule has one home and the python tests observe it.
 # ---------------------------------------------------------------------------
+# A command preflight that prints one JSON object (e.g. toolchain versions, #1828)
+# has it recorded in every result.json as `preflight`.
+PREFLIGHT_JSON=null
 check_pins() {
     if [[ "$ARM_PREFLIGHT_KIND" == "command" ]]; then
-        local preflight=() word
+        local preflight=() word preflight_out
         while IFS= read -r word; do preflight+=("$word"); done < <(render_command "" "" "" .preflight.command)
-        if ! "${preflight[@]}" >&2; then
+        if ! preflight_out="$("${preflight[@]}")"; then
+            [[ -z "$preflight_out" ]] || printf '%s\n' "$preflight_out" >&2
             echo "INVALID: arm type $ARM preflight failed: ${preflight[*]}" >&2
             exit 3
         fi
+        [[ -z "$preflight_out" ]] || printf '%s\n' "$preflight_out" >&2
+        PREFLIGHT_JSON="$(jq -ce 'select(type == "object")' <<<"$preflight_out" 2>/dev/null)" || PREFLIGHT_JSON=null
     fi
     if [[ "$ARM_PREFLIGHT_KIND" == "calor-canary" ]]; then
         if [[ "$(jq -r '.admitted' <<<"$ARM_CONFIG_JSON")" != "true" ]]; then
@@ -1646,15 +1657,25 @@ check_isolation() {
     fi
     attempts="$(python3 "$ARM_ISOLATION" attempts "$out")" || { attempts='[]'; reason=outside-attempt-log; }
     # A literal that names no existing file (a sed script, a C# string) was not read.
-    if jq -e 'any(.[]; .failed == false and .exists != false)' <<<"$attempts" >/dev/null; then
-        reason=outside-read
-    fi
+    # --heuristic-outside-read flag (#1811): only a successful read of an existing outside
+    # path invalidates; an absent or unknowable target is listed in flaggedOutsideReads.
+    local verdict flagged='[]'
     denials="$(python3 "$ARM_ISOLATION" denials "$out")" || \
         denials='{"status":"unavailable","reason":"denial-log command failed","entries":[]}'
+    printf '%s' "$attempts" > "$out/.outside-attempts.json"
+    printf '%s' "$denials" > "$out/.denials.json"
+    verdict="$(python3 "$ARM_ISOLATION" outside-verdict "$out/.outside-attempts.json" \
+        --mode "$HEURISTIC_OUTSIDE_READ" --denials-json "$out/.denials.json")" \
+        || { verdict='{"invalid":true,"flagged":[]}'; reason=outside-attempt-log; }
+    rm -f "$out/.outside-attempts.json" "$out/.denials.json"
+    [[ "$(jq -r .invalid <<<"$verdict")" != "true" ]] || reason="$(jq -r '.reason // "outside-read"' <<<"$verdict")"
+    flagged="$(jq -c .flagged <<<"$verdict")"
     ISOLATION_JSON="$(jq -n --arg mode "$mode" --arg platform "$(uname -s)" \
         --argjson staged "$STAGED_PRODUCT_JSON" --argjson scrub "$scrub" --arg reason "$reason" \
         --argjson canary "$ISOLATION_CANARY_JSON" --argjson attempts "$attempts" --argjson denials "$denials" \
+        --arg heuristic "$HEURISTIC_OUTSIDE_READ" --argjson flagged "$flagged" \
         '{mode:$mode,platform:$platform,stagedProduct:$staged,pathScrub:$scrub,
+          heuristicOutsideRead:$heuristic,flaggedOutsideReads:$flagged,
           platformDecision:"macOS implementation; run registration and authorisation are external",
           canary:$canary,outsideAttempts:$attempts,sandboxDenials:$denials,
           deniedAttempts:([$attempts[] | select(.failed==true)] | length),
@@ -1679,8 +1700,9 @@ append_arm_definition() {
 
 append_isolation() {
     [[ -z "${ARM_DEFINITION_JSON:-}" ]] || append_arm_definition "$1"
-    jq --arg sdk "$SCORING_SDK" --argjson isolation "$ISOLATION_JSON" \
-        '. + {sdkVersion:(if $sdk == "" then null else $sdk end),isolation:$isolation}' \
+    jq --arg sdk "$SCORING_SDK" --argjson isolation "$ISOLATION_JSON" --argjson preflight "${PREFLIGHT_JSON:-null}" \
+        '. + {sdkVersion:(if $sdk == "" then null else $sdk end),isolation:$isolation}
+           + (if $preflight == null then {} else {preflight:$preflight} end)' \
         "$1/result.json" > "$1/.isolation-result.json"
     mv "$1/.isolation-result.json" "$1/result.json"
 }
@@ -2073,7 +2095,17 @@ extract_metrics() {
         final_pass=$(jq -r '.heldoutPassed' <<<"$final_observation")
         final_fail=$(jq -r '.heldoutFailed' <<<"$final_observation")
     elif [[ "$ARM_GRADER_KIND" == "command" ]]; then
-        if (cd "$ws/src" && CALOR_P0_SHIM_OFF=1 PATH="$SHIM_DIR:$PATH" "${ARM_BUILD_CMD[@]}") > "$ws_out/.src_final.txt" 2>&1; then
+        # The final build never goes through the agent-side shim: under isolation that
+        # shim reports to the (stopped) observer and must not honour CALOR_P0_SHIM_OFF,
+        # which the agent controls. A command toolchain's real executable is reached
+        # through a harness-only bin directory; dotnet is the real one on PATH.
+        local final_path="$PATH"
+        if [[ -n "$ARM_SHIM_EXECUTABLE" ]]; then
+            mkdir -p "$ws_out/.real-bin"
+            ln -sf "$ARM_SHIM_EXECUTABLE" "$ws_out/.real-bin/$ARM_SHIM_TOOL"
+            final_path="$ws_out/.real-bin:$PATH"
+        fi
+        if (cd "$ws/src" && CALOR_P0_SHIM_OFF=1 PATH="$final_path" "${ARM_BUILD_CMD[@]}") > "$ws_out/.src_final.txt" 2>&1; then
             final_build_ok=1
             if grade_command "$ws" "$ws_out" "$ws_out/.ho_final.json"; then
                 final_pass=$(jq -r '.passed' "$ws_out/.ho_final.json")
@@ -2406,13 +2438,15 @@ if [[ $CANARY_ONLY -eq 1 ]]; then
           --argjson input "${ARM_CANARY_INPUT_JSON:-null}" \
           --argjson syntax "${ACTIVE_SYNTAX_JSON:-null}" \
           --argjson definition "${ARM_DEFINITION_JSON:-null}" \
+          --argjson preflight "${PREFLIGHT_JSON:-null}" \
         '{armConfigKey:$key, arm:$arm, repoRoot:$root,
           controlArmKind:(if $kind == "" then null else $kind end),
           armCanary:$status,
           compilerHash:(if $hash == "" then null else $hash end)}
          | if $input == null then . else . + {armCanaryInput:$input} end
          | if $syntax == null then . else . + {activeSyntax:$syntax} end
-         | if $definition == null then . else . + {armDefinition:($definition | {key, label, language, definition, definitionSha256})} end'
+         | if $definition == null then . else . + {armDefinition:($definition | {key, label, language, definition, definitionSha256})} end
+         | if $preflight == null then . else . + {preflight:$preflight} end'
     exit 0
 fi
 

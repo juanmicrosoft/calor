@@ -173,6 +173,23 @@ class PathScrubTests(unittest.TestCase):
             self.assertEqual(isolation.named_paths(
                 {"name": "Grep", "input": {"pattern": str(outside)}}, context), [])
 
+    def test_heuristic_outside_read_flag_mode_keeps_only_existing_reads_invalid(self):
+        probe = {"path": "/AGENTS.md", "failed": False, "exists": None}
+        absent = {"path": "/.calor", "failed": False, "exists": False}
+        denied = {"path": "/etc/shells", "failed": True, "exists": True}
+        real = {"path": "/Users/x/checkout/reference.cs", "failed": False, "exists": True}
+        verdict = isolation.outside_verdict
+        self.assertEqual(verdict([probe, absent, denied], "invalidate"), {"invalid": True, "flagged": []})
+        self.assertEqual(verdict([probe, absent, denied], "flag"), {"invalid": False, "flagged": [probe]})
+        self.assertEqual(verdict([probe, real], "flag"), {"invalid": True, "flagged": []})
+        self.assertEqual(verdict([absent, denied], "invalidate"), {"invalid": False, "flagged": []})
+        # A recorded Seatbelt denial invalidates in flag mode whatever the heuristic says.
+        denial = [{"operation": "file-read-data", "path": "/private/etc/shells"}]
+        self.assertEqual(verdict([], "flag", denial), {"invalid": True, "reason": "sandbox-denial", "flagged": []})
+        self.assertEqual(verdict([probe], "flag", denial)["reason"], "sandbox-denial")
+        with self.assertRaises(ValueError):
+            verdict([], "ignore")
+
     def test_short_words_do_not_mangle_paths_and_missing_literals_are_marked(self):
         # Stage 1 c2 (#1770): heredoc words such as `n` and `c` were deleted
         # from every path, and a quoted sed script was read as a path.
@@ -424,6 +441,25 @@ class PathScrubTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("macOS (sandbox-exec)", result.stderr)
             self.assertFalse((root / "output").exists())
+
+
+class ObserverShimTests(unittest.TestCase):
+    def test_agent_side_shims_cannot_switch_off_observation(self):
+        # The agent controls its own environment: CALOR_P0_SHIM_OFF=1 must not let a
+        # build bypass the observer. With no observer listening the call fails closed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real-tool"
+            real.write_text("#!/bin/sh\necho \"real $*\"\nexit 0\n")
+            real.chmod(0o755)
+            isolation.write_shim(root / "shim", real, "unused.dll", 1)
+            isolation.write_tool_shim(root / "tools", "cargo", real, {"build": ["build"]}, 1)
+            for shim in (root / "shim" / "dotnet", root / "tools" / "cargo"):
+                with self.subTest(shim=shim.name):
+                    run = subprocess.run([str(shim), "build"], capture_output=True, text=True,
+                                         env=dict(os.environ, CALOR_P0_SHIM_OFF="1"))
+                    self.assertEqual(run.returncode, 125, run.stdout + run.stderr)
+                    self.assertIn("benchmark observation failed", run.stderr)
 
 
 class SdkSelectionTests(unittest.TestCase):
