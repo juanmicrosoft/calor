@@ -1,0 +1,27 @@
+compiler-commit: 173eef17b745348bcf7fd2288fcfed3c8351abc9
+command: TMPDIR=<dir holding a copy of global.json> ./run-pair.sh --pair tasks/neutral-oracle/<T> --arm <A> --null-agent --syntax 0.30 --no-isolation --runs 5 --out <out>
+initialized: the same with --arm calor --initialized-workspace (one run per task)
+isolation: off; null-agent runs start no agent. The isolation canary's hidden-suite probe for process-oracle tasks lands in #2072.
+format: <task> <arm> run<N>: nullAgent taskSuccess escapedBugs heldoutPassed heldoutRunner (result.json), then heldout_fail of the first journal.jsonl record (the unmodified starter)
+OR-001-csv-row calor run1: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row calor run2: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row calor run3: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row calor run4: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row calor run5: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row csharp run1: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row csharp run2: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row csharp run3: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row csharp run4: true true 0 20 process-oracle starter_heldout_fail=20
+OR-001-csv-row csharp run5: true true 0 20 process-oracle starter_heldout_fail=20
+OR-002-kv-journal calor run1: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal calor run2: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal calor run3: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal calor run4: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal calor run5: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal csharp run1: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal csharp run2: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal csharp run3: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal csharp run4: true true 0 17 process-oracle starter_heldout_fail=17
+OR-002-kv-journal csharp run5: true true 0 17 process-oracle starter_heldout_fail=17
+OR-001-csv-row calor+initialized run1: true true 0 20 process-oracle starter_heldout_fail=20
+OR-002-kv-journal calor+initialized run1: true true 0 17 process-oracle starter_heldout_fail=17

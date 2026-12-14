@@ -16,11 +16,13 @@ namespace Calor.Compiler.Commands;
 /// CLI command that compiles Calor sources and runs tests against them:
 /// <c>calor test file.calr</c> or <c>calor test dir/</c>. The sources are
 /// materialized as a temporary class library; when the target directory has a
-/// tests/ subdirectory of C# files (the benchmark-pair layout: src .calr +
-/// tests/*.cs), a generated xUnit project referencing the library runs them via
-/// <c>dotnet test</c>. When no tests are found, the library is still built to
-/// validate the generated C#, and the command exits with
-/// <see cref="NoTestsExitCode"/>.
+/// top-level tests/ folder of xUnit tests written as C# (tests/*.cs, the
+/// benchmark-pair layout) or Calor (tests/*.calr), a generated xUnit project
+/// referencing the library runs them via <c>dotnet test</c>. Calor tests are
+/// compiled in the same compilation as the library sources, so cross-module calls
+/// bind, and their generated C# goes into the test project. When no tests are
+/// found, the library is still built to validate the generated C#, and the
+/// command exits with <see cref="NoTestsExitCode"/>.
 /// </summary>
 public static class TestCommand
 {
@@ -30,8 +32,11 @@ public static class TestCommand
     /// </summary>
     public const int NoTestsExitCode = 3;
 
+    internal const string NoTestsLayout = "expected tests/*.cs or tests/*.calr in the target directory";
+
     internal const string CreateTestsHint =
-        "Create tests/<Name>Tests.cs (xUnit). " +
+        "Create tests/<Name>Tests.calr (a class whose functions carry [@Fact] and declare ! unknown, with using Xunit) " +
+        "or tests/<Name>Tests.cs (xUnit). " +
         "A C# test reaches a Calor function through its container class: root functions are emitted in GlobalModule, " +
         "or, under namespace N, in N.<last segment of N>Module (for example MathUtil.MathUtilModule.Add).";
 
@@ -39,7 +44,7 @@ public static class TestCommand
     {
         var pathArgument = new Argument<string>("path")
         {
-            Description = "A .calr file, or a directory containing .calr files (with an optional tests/ subdirectory of *.cs xUnit tests; bin/, obj/ and reference/ subdirectories are excluded)"
+            Description = "A .calr file, or a directory containing .calr files (with an optional tests/ folder whose top-level *.cs and *.calr files are xUnit tests; bin/, obj/ and reference/ subdirectories are excluded)"
         };
 
         var command = new Command("test", "Compile Calor sources and run tests against them (no project file required)")
@@ -60,7 +65,7 @@ public static class TestCommand
 
     public static Command CreateLoop()
     {
-        var path = new Argument<string>("path") { Description = "Calor source file or directory with tests/*.cs xUnit tests" };
+        var path = new Argument<string>("path") { Description = "Calor source file or directory with tests/*.cs or tests/*.calr xUnit tests" };
         var format = new Option<string>("--format") { Description = "Output format: text or json", DefaultValueFactory = _ => "text" };
         format.AcceptOnlyFromAmong("text", "json");
         var timeout = new Option<int>("--timeout") { Description = "Timeout per build/test process in seconds", DefaultValueFactory = _ => 600 };
@@ -285,7 +290,7 @@ public static class TestCommand
         {
             if (timeoutSeconds <= 0 || timeoutSeconds > 600 || verificationTimeoutMs <= 0)
                 throw new ArgumentException("Process timeout must be 1..600 seconds and verification timeout must be positive.");
-            var sources = ExecutionWorkspace.ResolveSources(path, out var error);
+            var sources = ExecutionWorkspace.ResolveSources(path, out var testSources, out var error);
             if (sources == null)
             {
                 output.ExitCode = 2;
@@ -296,7 +301,7 @@ public static class TestCommand
 
             workspace = ExecutionWorkspace.CreateWorkspace("calor-check");
             var root = Directory.Exists(path) ? Path.GetFullPath(path) : Path.GetDirectoryName(Path.GetFullPath(path))!;
-            DeclarationIdentityStore.SyncActiveInputs(sources.Select(source => source.FullName), root);
+            DeclarationIdentityStore.SyncActiveInputs(sources.Concat(testSources).Select(source => source.FullName), root);
             // #1836 step 3: a run reuses the previous run's per-file compile results through
             // the shared skip decision. The state lives outside the project; when it is busy
             // or disabled, the run snapshots into its own workspace and reuses nothing.
@@ -306,7 +311,8 @@ public static class TestCommand
             var snapshotRoot = reuse?.SnapshotDirectory ?? Path.Combine(workspace, "snapshot");
             var originals = new Dictionary<string, string>(StringComparer.Ordinal);
             var snapshots = new List<FileInfo>();
-            foreach (var source in sources)
+            var testSnapshots = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var source in sources.Concat(testSources))
             {
                 var snapshot = Path.Combine(snapshotRoot, Path.GetRelativePath(root, source.FullName));
                 Directory.CreateDirectory(Path.GetDirectoryName(snapshot)!);
@@ -316,14 +322,34 @@ public static class TestCommand
                     await File.WriteAllBytesAsync(snapshot, bytes, cancellationToken);
                 originals.Add(snapshot, source.FullName);
                 snapshots.Add(new FileInfo(snapshot));
+                if (testSources.Contains(source)) testSnapshots.Add(snapshot);
             }
             reuse?.RemoveStaleSnapshots(snapshots);
             DeclarationIdentityStore.CopyToSnapshot(originals.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal));
             // Capture tests before compilation: an edit during build cannot change this run.
             var testFiles = FindTestFiles(path);
-            var testProject = testFiles.Count > 0
+            var testProject = testFiles.Count > 0 || testSources.Count > 0
                 ? WriteTestProject(Path.Combine(workspace, "tests"), testFiles)
                 : null;
+            IReadOnlyList<string> testReferences = [];
+            if (testSources.Count > 0)
+            {
+                // Calor tests bind and validate against the test framework, so it
+                // is restored before compilation. The library placeholder lets
+                // restore follow the test project's reference; it is rewritten below.
+                var restoreDotnet = ExecutionWorkspace.FindDotnet()
+                    ?? throw new InvalidOperationException(ExecutionWorkspace.DotnetMissingMessage);
+                ExecutionWorkspace.WriteProject(Path.Combine(workspace, "src"), "CalorSrc", false, [], includeImplicitSystemUsing);
+                var restore = await ExecutionWorkspace.CaptureProcessAsync(restoreDotnet,
+                    ["restore", testProject!, "--nologo", "-v", "quiet"],
+                    workspace, TimeSpan.FromSeconds(timeoutSeconds), cancellationToken);
+                if (restore.ExitCode != 0)
+                    throw new InvalidOperationException($"{TestFrameworkRestoreFailed} {restore.Output.Trim()}");
+                testReferences = ReadCompileAssemblies(testProject!);
+            }
+            // The test framework references reach every file's binding, so they are part
+            // of what a reused result was compiled against.
+            reuseToken += $"|test-references={string.Join(';', testReferences)}";
             var diagnostics = new DiagnosticBag();
             var resolver = new DeclarationIdResolver();
             var options = new List<CompilationOptions>();
@@ -341,7 +367,10 @@ public static class TestCommand
                     VerificationTimeoutMs = (uint)verificationTimeoutMs,
                     VerificationCacheOptions = new VerificationCacheOptions { Enabled = false },
                     CancellationToken = cancellationToken,
-                    ProjectDirectory = Path.GetDirectoryName(originals[file.FullName])
+                    ProjectDirectory = Path.GetDirectoryName(originals[file.FullName]),
+                    // One project pass binds every module in a shared image, so the
+                    // test framework is referenced by all sources, not only the tests.
+                    ReferencedAssemblyPaths = testReferences
                 };
                 options.Add(settings);
                 return settings;
@@ -362,11 +391,16 @@ public static class TestCommand
             var reusedContracts = 0;
             var reusedComplete = true;
             var reusedModules = new List<(string Path, string Text, Ast.ModuleNode Module)>();
+            // Declaration IDs are looked up only for files that carry a diagnostic. A reused
+            // file has none of its own, but cross-module enforcement can report into it.
+            var diagnosedFiles = diagnostics.Select(d => d.FilePath).OfType<string>()
+                .Select(Path.GetFullPath).ToHashSet(BuildStateCache.GetPathComparer());
             foreach (var file in compiled.Skipped)
             {
                 generated[file.FullName] = reuse!.ReadOutput(file);
                 var text = File.ReadAllText(file.FullName);
-                if (new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
+                if (diagnosedFiles.Contains(Path.GetFullPath(file.FullName))
+                    && new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
                     is { } module)
                     reusedModules.Add((file.FullName, text, module));
                 if (reuse.RecordedContracts(file) is { } count)
@@ -379,8 +413,13 @@ public static class TestCommand
             foreach (var (reusedPath, text, module) in reusedModules)
                 resolver.AddFile(reusedPath, text, module, identitiesAttached: true);
             reuse?.RecordContracts(snapshots, options, compiled.Skipped.Select(file => originals[file.FullName]).ToArray());
-            var units = snapshots.Where(file => generated.ContainsKey(file.FullName))
+            var units = snapshots.Where(file => generated.ContainsKey(file.FullName) && !testSnapshots.Contains(file.FullName))
                 .Select((file, index) => new ExecutionWorkspace.CompiledUnit($"source{index}.g.cs", generated[file.FullName]))
+                .ToList();
+            var usedTestNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var testUnits = snapshots.Where(file => generated.ContainsKey(file.FullName) && testSnapshots.Contains(file.FullName))
+                .Select(file => new ExecutionWorkspace.CompiledUnit(
+                    ExecutionWorkspace.UniqueUnitName(file, usedTestNames), generated[file.FullName]))
                 .ToList();
             var compileMs = compileClock.ElapsedMilliseconds;
             var entries = DiagnosticEnvelope.Build(diagnostics, resolver);
@@ -419,6 +458,8 @@ public static class TestCommand
             var buildClock = System.Diagnostics.Stopwatch.StartNew();
             var project = ExecutionWorkspace.WriteProject(Path.Combine(workspace, "src"), "CalorSrc", false, units,
                 includeImplicitSystemUsing);
+            if (testProject != null)
+                WriteTestUnits(Path.GetDirectoryName(testProject)!, testUnits);
             var build = await ExecutionWorkspace.CaptureProcessAsync(dotnet,
                 ["build", testProject ?? project, "--nologo", "-v", "quiet", "-clp:ErrorsOnly;NoSummary"],
                 workspace, TimeSpan.FromSeconds(timeoutSeconds), cancellationToken);
@@ -434,7 +475,7 @@ public static class TestCommand
             {
                 output.ExitCode = NoTestsExitCode;
                 output.Stages.Add(new("test", "no_tests", NoTestsExitCode));
-                output.Failures.Add(new("test", "No tests found: expected tests/*.cs in the target directory. " + CreateTestsHint));
+                output.Failures.Add(new("test", $"No tests found: {NoTestsLayout}. " + CreateTestsHint));
             }
             else
             {
@@ -544,22 +585,43 @@ public static class TestCommand
 
     private static int Execute(string path, ExecutionWorkspace.ExecutionSettings settings)
     {
-        var prepared = ExecutionWorkspace.Prepare(path, settings, out var exitCode);
-        if (prepared == null)
-        {
-            return exitCode;
-        }
-
         var testFiles = FindTestFiles(path);
-
-        var workspace = ExecutionWorkspace.CreateWorkspace("calor-test");
+        string? workspace = null;
+        string? testProjectPath = null;
         try
         {
+            var prepared = ExecutionWorkspace.Prepare(path, settings, out var exitCode, dotnet =>
+            {
+                // Calor tests bind and validate against the test framework, so it
+                // is restored before compilation (see RunLoopAsync).
+                workspace = ExecutionWorkspace.CreateWorkspace("calor-test");
+                ExecutionWorkspace.WriteProject(Path.Combine(workspace, "src"), "CalorSrc", executable: false, [],
+                    settings.IncludeImplicitSystemUsing);
+                testProjectPath = WriteTestProject(Path.Combine(workspace, "tests"), testFiles);
+                var restoreExit = ExecutionWorkspace.RunProcessCaptured(dotnet,
+                    ["restore", testProjectPath, "--nologo", "-v", settings.Verbose ? "minimal" : "quiet"],
+                    workspace,
+                    stream: settings.Verbose,
+                    settings.Timeout);
+                if (restoreExit != 0)
+                {
+                    Console.Error.WriteLine($"Error: {TestFrameworkRestoreFailed}");
+                    return null;
+                }
+
+                return ReadCompileAssemblies(testProjectPath);
+            });
+            if (prepared == null)
+            {
+                return exitCode;
+            }
+
+            workspace ??= ExecutionWorkspace.CreateWorkspace("calor-test");
             var srcProjectPath = ExecutionWorkspace.WriteProject(
                 Path.Combine(workspace, "src"), "CalorSrc", executable: false, prepared.Units,
                 settings.IncludeImplicitSystemUsing);
 
-            if (testFiles.Count == 0)
+            if (testFiles.Count == 0 && prepared.TestUnits.Count == 0)
             {
                 // No tests to run: still build the library so the generated C#
                 // is validated, then report the distinct "no tests" exit code.
@@ -575,12 +637,13 @@ public static class TestCommand
                 }
 
                 Console.Error.WriteLine(
-                    "No tests found: no tests/ directory with .cs files next to the sources. " +
+                    $"No tests found: {NoTestsLayout}. " +
                     "The generated C# builds successfully. " + CreateTestsHint);
                 return NoTestsExitCode;
             }
 
-            var testProjectPath = WriteTestProject(Path.Combine(workspace, "tests"), testFiles);
+            testProjectPath ??= WriteTestProject(Path.Combine(workspace, "tests"), testFiles);
+            WriteTestUnits(Path.GetDirectoryName(testProjectPath)!, prepared.TestUnits);
 
             return ExecutionWorkspace.RunProcess(prepared.Dotnet,
                 ["test", testProjectPath, "--nologo", "-v", settings.Verbose ? "normal" : "minimal"],
@@ -589,13 +652,17 @@ public static class TestCommand
         }
         finally
         {
-            ExecutionWorkspace.FinishWorkspace(workspace, settings.KeepTemp);
+            if (workspace != null) ExecutionWorkspace.FinishWorkspace(workspace, settings.KeepTemp);
         }
     }
 
+    internal const string TestFrameworkRestoreFailed =
+        "restoring the xUnit test framework that tests/*.calr files compile against failed.";
+
     /// <summary>
-    /// Finds test sources for the v1 benchmark-pair layout: a tests/ subdirectory
-    /// with top-level *.cs files, plus an optional tests/shims/TestShim.calor.cs
+    /// Finds C# test sources for the v1 benchmark-pair layout: a tests/ subdirectory
+    /// with top-level *.cs files (top-level tests/*.calr files are test sources
+    /// resolved by <see cref="ExecutionWorkspace.ResolveSources"/>), plus an optional tests/shims/TestShim.calor.cs
     /// (the Calor-arm shim, copied in as TestShim.cs).
     /// </summary>
     private static List<(string SourcePath, string TargetName)> FindTestFiles(string path)
@@ -638,6 +705,8 @@ public static class TestCommand
         // Package versions match the phase0 benchmark harness pins
         // (bench/phase0-agent-native/run-pair.sh) so both execution paths
         // resolve identical test-stack versions from the local NuGet cache.
+        // Generated C# from tests/*.calr is written next to the copied C# tests
+        // and may use Calor.Runtime, like the library project.
         var csproj = $"""
             <Project Sdk="Microsoft.NET.Sdk">
 
@@ -658,11 +727,60 @@ public static class TestCommand
                 <ProjectReference Include="../src/CalorSrc.csproj" />
               </ItemGroup>
 
+            {ExecutionWorkspace.RuntimeReference()}
+
             </Project>
             """;
 
         var csprojPath = Path.Combine(projectDir, "CalorTests.csproj");
         File.WriteAllText(csprojPath, csproj);
         return csprojPath;
+    }
+
+    /// <summary>Writes the generated C# of tests/*.calr files into the test project.</summary>
+    internal static void WriteTestUnits(string projectDir, IReadOnlyList<ExecutionWorkspace.CompiledUnit> units)
+    {
+        foreach (var unit in units)
+        {
+            File.WriteAllText(Path.Combine(projectDir, unit.FileName), unit.GeneratedCode);
+        }
+    }
+
+    /// <summary>
+    /// Compile-time assemblies of the packages a restored test project references
+    /// (xUnit and its dependencies), read from its project.assets.json. Calor tests
+    /// bind to these and their generated C# is validated against them.
+    /// </summary>
+    internal static IReadOnlyList<string> ReadCompileAssemblies(string testProjectPath)
+    {
+        var assetsPath = Path.Combine(Path.GetDirectoryName(testProjectPath)!, "obj", "project.assets.json");
+        using var assets = JsonDocument.Parse(File.ReadAllText(assetsPath));
+        var root = assets.RootElement;
+        var folders = root.GetProperty("packageFolders").EnumerateObject().Select(folder => folder.Name).ToList();
+        var libraries = root.GetProperty("libraries");
+        var paths = new List<string>();
+        foreach (var target in root.GetProperty("targets").EnumerateObject())
+        {
+            foreach (var library in target.Value.EnumerateObject())
+            {
+                if (library.Value.GetProperty("type").GetString() != "package"
+                    || !library.Value.TryGetProperty("compile", out var compile)
+                    || !libraries.TryGetProperty(library.Name, out var libraryInfo))
+                    continue;
+                var libraryPath = libraryInfo.GetProperty("path").GetString()!;
+                foreach (var asset in compile.EnumerateObject())
+                {
+                    if (!asset.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    var resolved = folders
+                        .Select(folder => Path.GetFullPath(Path.Combine(folder, libraryPath, asset.Name)))
+                        .FirstOrDefault(File.Exists);
+                    if (resolved != null && !paths.Contains(resolved, StringComparer.Ordinal))
+                        paths.Add(resolved);
+                }
+            }
+        }
+
+        return paths;
     }
 }

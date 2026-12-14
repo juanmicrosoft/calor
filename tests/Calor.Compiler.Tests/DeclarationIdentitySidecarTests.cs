@@ -39,6 +39,47 @@ public sealed class DeclarationIdentitySidecarTests : IDisposable
     }
 
     [Fact]
+    public void ActiveSyncIsSkippedOnlyWhenTheSidecarIsAProvenFixedPoint()
+    {
+        // #1836: a build's identity sync is skipped only when reconciliation is proven to
+        // return the sidecar unchanged. Every outcome equals a full sync on the same root.
+        var file = Write("A.calr", Original);
+        var other = Write("B.calr", Original.Replace("Demo", "Other"));
+        Store.Sync([file, other]);
+        DeclarationIdentityStore.SyncActiveInputs([file, other], _root);
+        Assert.False(DeclarationIdentityStore.LastActiveSyncSkipped(_root));
+        var reconciled = File.ReadAllText(Store.SidecarPath);
+
+        // A body-only edit: the stamp proves the fixed point, so the sync is skipped.
+        Write("A.calr", Original.Replace("return x", "let int:y = x\n    return y"));
+        DeclarationIdentityStore.SyncActiveInputs([file, other], _root);
+        Assert.True(DeclarationIdentityStore.LastActiveSyncSkipped(_root));
+        Assert.Equal(reconciled, File.ReadAllText(Store.SidecarPath));
+        Store.Sync();
+        Assert.Equal(reconciled, File.ReadAllText(Store.SidecarPath));
+
+        // A declaration edit is synced in full and matches a full sync.
+        Write("A.calr", Original.Replace("func Add", "func Plus"));
+        DeclarationIdentityStore.SyncActiveInputs([file, other], _root);
+        Assert.False(DeclarationIdentityStore.LastActiveSyncSkipped(_root));
+        var renamed = File.ReadAllText(Store.SidecarPath);
+        Assert.Contains("Plus", renamed);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(renamed, "\"Add\""));
+        Store.Sync();
+        Assert.Equal(renamed, File.ReadAllText(Store.SidecarPath));
+
+        // A sidecar changed outside the build is never trusted.
+        DeclarationIdentityStore.SyncActiveInputs([file, other], _root);
+        File.WriteAllText(Store.SidecarPath, reconciled);
+        DeclarationIdentityStore.SyncActiveInputs([file, other], _root);
+        Assert.False(DeclarationIdentityStore.LastActiveSyncSkipped(_root));
+        var resynced = File.ReadAllText(Store.SidecarPath);
+        Assert.Contains("Plus", resynced);
+        Store.Sync();
+        Assert.Equal(resynced, File.ReadAllText(Store.SidecarPath));
+    }
+
+    [Fact]
     public void NarrowActiveInputSyncRetainsAuthoritativeAncestorStore()
     {
         var file = Write("src/A.calr", Original);
