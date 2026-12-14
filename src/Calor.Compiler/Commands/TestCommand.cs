@@ -224,7 +224,7 @@ public static class TestCommand
             if (state?.Files.Any(pair => !_contracts.TryGetValue(pair.Key, out var record)
                     || record.Hash != pair.Value.ContentHash) == true)
                 BuildStateCache.Delete(SnapshotDirectory);
-            return new(SnapshotDirectory, token, false, OutputPath);
+            return new(SnapshotDirectory, token, false, OutputPath, IsCheckSnapshot: true);
         }
 
         private string Key(FileInfo file) =>
@@ -387,7 +387,7 @@ public static class TestCommand
             // A reused file was cached only after it compiled with no diagnostic at all, so
             // every contract in it was proven against the same declarations; its proof count
             // is the one recorded then. Its output comes from the state, and its declarations
-            // are parsed again for diagnostic identities.
+            // are parsed again only when needed for diagnostic identities.
             var reusedContracts = 0;
             var reusedComplete = true;
             var reusedModules = new List<(string Path, string Text, Ast.ModuleNode Module)>();
@@ -398,11 +398,13 @@ public static class TestCommand
             foreach (var file in compiled.Skipped)
             {
                 generated[file.FullName] = reuse!.ReadOutput(file);
-                var text = File.ReadAllText(file.FullName);
-                if (diagnosedFiles.Contains(Path.GetFullPath(file.FullName))
-                    && new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
-                    is { } module)
-                    reusedModules.Add((file.FullName, text, module));
+                if (diagnosedFiles.Contains(file.FullName))
+                {
+                    var text = File.ReadAllText(file.FullName);
+                    if (new Parser(new Lexer(text, new DiagnosticBag()).TokenizeAllForParser(), new DiagnosticBag()).Parse()
+                        is { } module)
+                        reusedModules.Add((file.FullName, text, module));
+                }
                 if (reuse.RecordedContracts(file) is { } count)
                     reusedContracts += count;
                 else

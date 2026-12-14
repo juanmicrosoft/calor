@@ -4,24 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-- **A `match` over a `bool` that misses a case now gets a warning** (#2002).
-  `return match open` with only `case true` compiled with no diagnostic, and the generated
-  C# threw `SwitchExpressionException` when `open` was `false`. The check for this,
-  `Calor0500` (non-exhaustive match), already existed but never reached a verdict on a
-  variable. It was given no types, and it looked only at match statements written directly
-  in a module function. It now reads each target's type from the type checker and visits
-  every match in the file: match expressions, and matches inside class members, lambdas,
-  `try` blocks and loops. In a default build `Calor0500` is a warning, so no program that
-  compiled before is rejected. The MSBuild task reports it as a build warning, so a
-  project that promotes build warnings to errors will fail on it. Only `bool` targets are
-  checked. A match over an enum that misses a member is still not reported.
-- **Enum-member and `char` cases no longer get false "unreachable" and "duplicate"
-  warnings** (#2002). In a match statement, the second enum case (`case Signal.Amber`
-  after `case Signal.Red`) reported `Calor0501` (unreachable pattern) and `Calor0502`
-  (duplicate pattern), and a `case _` after them reported `Calor0501`. Two different
-  `char` cases reported `Calor0502`. The generated `switch` was correct each time. A
-  repeated case, and a case after `case _`, are still reported. A repeated literal is now
-  reported once; it used to be reported twice.
+### Compatibility note
+
+- **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
+  changed how the parser prints help and errors. Help omits boolean default
+  labels and can end with fewer blank lines. On a parse error, the help on
+  stdout can start with an extra blank line. If an unknown option and missing
+  required options occur together, stderr can list the unknown option first.
+  The exit code is still 1. Use `[diagram]` instead of `[parse]` to inspect a
+  command line. The parser also stopped registering with `dotnet-suggest`
+  and now gives asynchronous commands two seconds to stop after Ctrl+C before
+  returning 130. These changes predate this release; the new snapshot records
+  the current output rather than changing it.
 
 ### Breaking changes
 
@@ -46,6 +40,27 @@ to list affected calls. Add the indicated effect to the enclosing public row:
 
 `File.CreateHardLink` and `FileInfo.CreateAsHardLink` now charge `fs:w`.
 The new `Dns.Resolve*` queries charge `net:r` instead of an unknown call.
+
+### Fixed
+
+- **A `match` over a `bool` that misses a case now gets a warning** (#2002).
+  `return match open` with only `case true` compiled with no diagnostic, and the generated
+  C# threw `SwitchExpressionException` when `open` was `false`. The check for this,
+  `Calor0500` (non-exhaustive match), already existed but never reached a verdict on a
+  variable. It was given no types, and it looked only at match statements written directly
+  in a module function. It now reads each target's type from the type checker and visits
+  every match in the file: match expressions, and matches inside class members, lambdas,
+  `try` blocks and loops. In a default build `Calor0500` is a warning, so no program that
+  compiled before is rejected. The MSBuild task reports it as a build warning, so a
+  project that promotes build warnings to errors will fail on it. Only `bool` targets are
+  checked. A match over an enum that misses a member is still not reported.
+- **Enum-member and `char` cases no longer get false "unreachable" and "duplicate"
+  warnings** (#2002). In a match statement, the second enum case (`case Signal.Amber`
+  after `case Signal.Red`) reported `Calor0501` (unreachable pattern) and `Calor0502`
+  (duplicate pattern), and a `case _` after them reported `Calor0501`. Two different
+  `char` cases reported `Calor0502`. The generated `switch` was correct each time. A
+  repeated case, and a case after `case _`, are still reported. A repeated literal is now
+  reported once; it used to be reported twice.
 
 ## [0.33.0] - 2026-12-14
 

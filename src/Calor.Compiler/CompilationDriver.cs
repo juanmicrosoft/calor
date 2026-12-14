@@ -445,6 +445,8 @@ internal sealed class CrossModuleCacheReuse
 
     internal bool IsEdited(string sourcePath) => _edited?.Contains(sourcePath) == true;
 
+    internal string? SingleBodyEdit => _surfacesUnchanged && _edited?.Count == 1 ? _edited.Single() : null;
+
     /// <summary>
     /// The CLI's warm-build cache (projections, validation evidence) for a state directory
     /// (#1836). It lives under
@@ -547,11 +549,14 @@ internal static class CompilationDriver
     /// </param>
     /// <param name="ClearFirst">Delete the state file before compiling (<c>--clear-cache</c>).</param>
     /// <param name="OutputPathFor">Maps an input to its output path, used to verify the output still exists before skipping.</param>
+    /// <param name="IsCheckSnapshot">Check binds a lone body edit against plain companions and batches
+    /// state writes. Neither changes the skip decision or which bodies Roslyn checks for errors.</param>
     internal sealed record DriverCacheSettings(
         string StateDirectory,
         string OptionsToken,
         bool ClearFirst,
-        Func<FileInfo, string> OutputPathFor);
+        Func<FileInfo, string> OutputPathFor,
+        bool IsCheckSnapshot = false);
 
     /// <summary>
     /// Compiles all <paramref name="sources"/> in order. <paramref name="onCompiled"/>
@@ -672,6 +677,9 @@ internal static class CompilationDriver
             crossModuleReuse.Record(newState);
         if (crossModuleReuse.Mode == CrossModuleReuseMode.Invalidated)
             priorFiles = null;
+        if (cache?.IsCheckSnapshot == true && crossModuleTypes != null
+            && crossModuleReuse.SingleBodyEdit is { } edit)
+            crossModuleTypes.OperatorBindingsMemo.PreferOwnCompilation(edit);
 
         var compilationOptions = sources.ToDictionary(
             file => file.FullName, optionsFactory, BuildStateCache.GetPathComparer());
@@ -1068,7 +1076,7 @@ internal static class CompilationDriver
 
         if (newState != null && cache != null && !publishFailed)
         {
-            BuildStateCache.Save(newState, cache.StateDirectory);
+            BuildStateCache.Save(newState, cache.StateDirectory, batchWrites: cache.IsCheckSnapshot);
         }
 
         return new DriverResult(compiled, anyErrors, skipped);

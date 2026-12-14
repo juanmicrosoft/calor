@@ -388,6 +388,83 @@ public class ConversionPathReportingTests : IDisposable
 
     private static JsonElement Data(string stdout) => JsonDocument.Parse(stdout).RootElement.GetProperty("data");
 
+    private (string Output, string Calor) ConvertDefault(string source)
+    {
+        File.WriteAllText(Path.Combine(_tempDir, "In.cs"), source);
+        var (exit, stdout, stderr) = CliTestHarness.RunCli(_tempDir, "convert", "In.cs");
+        Assert.True(exit == 0, stderr);
+        return (stdout, File.ReadAllText(Path.Combine(_tempDir, "In.calr")));
+    }
+
+    private string EmitConvertedCSharp()
+    {
+        var (exit, _, stderr) = CliTestHarness.RunCli(_tempDir, "convert", "In.calr", "-o", "Out.cs");
+        Assert.True(exit == 0, stderr);
+        return File.ReadAllText(Path.Combine(_tempDir, "Out.cs"));
+    }
+
+    [Fact]
+    public void DefaultConvert_TupleAlias_RoundTripsNamedFieldsWithoutRawCSharp()
+    {
+        const string alias = "using Point = (int X, int Y)";
+        var (_, calor) = ConvertDefault($"{alias};\npublic class C {{ public int Read(Point p) => p.X; }}");
+        Assert.DoesNotContain("raw ", calor);
+        Assert.Contains(alias, calor);
+
+        var emitted = EmitConvertedCSharp();
+        Assert.Contains(alias + ";", emitted);
+        Assert.Contains("Read(Point p)", emitted);
+        Assert.Contains("return p.X;", emitted);
+    }
+
+    [Theory]
+    [InlineData("", 5)]
+    [InlineData("2", 2)]
+    public void DefaultConvert_LambdaDefault_PreservesDeclarationAndInvocation(string argument, int expected)
+    {
+        var (output, calor) = ConvertDefault($$"""
+            public class C
+            {
+                public int Read() { var f = (int x = 5) => x; return f({{argument}}); }
+                public int Normal() { var g = (int x) => x; return g(3); }
+            }
+            """);
+        Assert.Contains("[default-lambda-parameter]", output);
+        Assert.Contains("raw member:default-lambda-parameter:", calor);
+        Assert.Contains("var f = (int x = 5) => x;", calor);
+        Assert.Contains($"return f({argument})", calor);
+        Assert.Contains("let g = (int:x) => x", calor);
+        Assert.Equal(expected, InvokeConverted("Read"));
+    }
+
+    [Fact]
+    public void DefaultConvert_LambdaDefault_ExpressionBodiedMemberRetainsDelegateMetadata()
+    {
+        const string method = "public System.Delegate Make() => static (int a, int b = 7) => a + b;";
+        var (_, calor) = ConvertDefault($"public class C {{ {method} }}");
+        Assert.Contains("raw member:default-lambda-parameter:Method:", calor);
+        Assert.Contains(method, calor);
+        var lambda = Assert.IsAssignableFrom<Delegate>(InvokeConverted("Make"));
+        var parameters = lambda.GetType().GetMethod("Invoke")!.GetParameters();
+        Assert.False(parameters[0].IsOptional);
+        Assert.True(parameters[1].IsOptional);
+        Assert.Equal(7, parameters[1].DefaultValue);
+    }
+
+    private object? InvokeConverted(string method)
+    {
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("Lambda" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(EmitConvertedCSharp())], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+        var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType("C")!;
+        return type.GetMethod(method)!.Invoke(Activator.CreateInstance(type), null);
+    }
+
     [Fact]
     public void F6_REPORT_01_CliNoFlags_NamesAutomaticRescue_NotPassthrough()
     {
