@@ -44,6 +44,10 @@ arm.json:
                    optional product binding, passed by the epoch driver as
                    run-pair.sh --arm-repo-root / --calor-dll / --exemplar
     syntax         optional "0.30": the driver passes --syntax 0.30
+    initializedWorkspace
+                   optional true (Calor arms only): the driver passes
+                   --initialized-workspace, so the arm runs in the workspace
+                   `calor init --ai <agent>` writes (#1811)
 
 A definition that takes a starter, a reference or project content from
 outside the pair directory (fixtures "per-pair", or a project) is honoured
@@ -81,7 +85,8 @@ IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 CHANNELS = ("build-proof", "build-block", "runtime-guard")
 STATES = ("build-blocked", "smoke-fails", "unmatched")
 DEFINITION_KEYS = {"key", "label", "language", "fixtures", "project", "sideFiles",
-                   "catchChannels", "armRepoRoot", "calorDll", "exemplar", "syntax"}
+                   "catchChannels", "armRepoRoot", "calorDll", "exemplar", "syntax",
+                   "initializedWorkspace"}
 OVERLAY_KEYS = {"seededFunction", "starterState", "diagnostic", "exception"}
 
 
@@ -417,6 +422,10 @@ def load_definition(key, root=None):
         if doc["syntax"] != SYNTAX:
             raise ValueError("syntax accepts only %s" % SYNTAX)
         binding["syntax"] = SYNTAX
+    if "initializedWorkspace" in doc:
+        if doc["initializedWorkspace"] is not True or language != "calor":
+            raise ValueError("initializedWorkspace is true or absent, and only on a calor arm")
+        binding["initializedWorkspace"] = True
     if not arm_type["calorProduct"] and ({"armRepoRoot", "calorDll"} & set(binding)):
         raise ValueError("armRepoRoot and calorDll bind a Calor product; a %s arm has none" % language)
     outside = fixtures == "per-pair" or project is not None

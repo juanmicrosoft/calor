@@ -287,6 +287,8 @@ def run_pair_args(arm, pair, syntax_all, definitions_root=None):
             args += [flag, binding[name]]
     if syntax_all or binding.get("syntax"):
         args += ["--syntax", "0.30"]
+    if binding.get("initializedWorkspace"):
+        args.append("--initialized-workspace")
     return args
 
 
