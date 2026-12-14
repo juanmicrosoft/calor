@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       has_non_docs_changes: ${{ steps.filter.outputs.non_docs }}
+      net11_ci: ${{ steps.filter.outputs.net11_ci }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -43,6 +44,8 @@ jobs:
           # On push events (main), paths-filter compares against the
           # previous commit; on pull_request, against the merge base.
           filters: |
+            net11_ci:
+              - '.github/workflows/test.yml'
             non_docs:
               - '**'
               - '!website/**'
@@ -726,6 +729,94 @@ jobs:
           test "${{ needs.compiler-shards.result }}" = success
           python3 scripts/check_trx.py --trx-dir artifacts/test --project "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj"
 
+  # #1641: run on every main push, and exercise the lanes before merging workflow edits.
+  net11-shards:
+    name: .NET 11 tests (${{ matrix.name }})
+    needs: detect-changes
+    if: github.event_name != 'pull_request' || needs.detect-changes.outputs.net11_ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ startsWith(matrix.name, 'compiler-') && 40 || 15 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: conversion
+            project: tests/Calor.Conversion.Tests/Calor.Conversion.Tests.csproj
+          - name: enforcement
+            project: tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj
+          - name: evaluation
+            project: tests/Calor.Evaluation/Calor.Evaluation.csproj
+          - name: experimental
+            project: tests/Calor.Experimental.Tests/Calor.Experimental.Tests.csproj
+          - name: il-analysis
+            project: tests/Calor.ILAnalysis.Tests/Calor.ILAnalysis.Tests.csproj
+          - name: language-server
+            project: tests/Calor.LanguageServer.Tests/Calor.LanguageServer.Tests.csproj
+          - name: roundtrip-harness
+            project: tests/Calor.RoundTrip.Harness.Tests/Calor.RoundTrip.Harness.Tests.csproj
+          - name: semantics
+            project: tests/Calor.Semantics.Tests/Calor.Semantics.Tests.csproj
+          - name: tasks
+            project: tests/Calor.Tasks.Tests/Calor.Tasks.Tests.csproj
+          - name: verification
+            project: tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj
+          - name: compiler-1
+            project: tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj
+          - name: compiler-2
+            project: tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj
+          - name: compiler-replay
+            project: tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: ${{ startsWith(matrix.name, 'compiler-') && 'recursive' || 'false' }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install .NET 11 alongside the pinned SDK
+        run: |
+          curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$DOTNET_ROOT" --no-path
+          sdk=$(dotnet --version)
+          echo "Checkout SDK: $sdk"
+          [[ "$sdk" == 10.* ]]
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Run project tests
+        env:
+          VSTestSetting: ${{ github.workspace }}/eng/net11.runsettings
+          CALOR_EXPECTED_RUNTIME_MAJOR: '11'
+        run: |
+          dotnet --list-runtimes
+          bash scripts/run-shard-tests.sh "${{ matrix.name }}" "${{ matrix.project }}"
+      - name: Enforce test inventory
+        run: |
+          python3 scripts/check_trx.py --trx-dir artifacts/test --project "${{ matrix.project }}" ${{ startsWith(matrix.name, 'compiler-') && '--partial' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: net11-test-report-${{ matrix.name }}
+          path: artifacts/test/
+          retention-days: 30
+          if-no-files-found: error
+
+  net11-compiler-inventory:
+    needs: net11-shards
+    if: always() && needs.net11-shards.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: net11-test-report-compiler-*
+          path: artifacts/test
+          merge-multiple: true
+      - name: Enforce combined compiler inventory
+        run: |
+          test "${{ needs.net11-shards.result }}" = success
+          python3 scripts/check_trx.py --trx-dir artifacts/test --project tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj
+
   ds15-fixtures:
     # PP-S4's instrument (A-1.5.7; roadmap v0.13 §2.5 gate 6): every SupportLevel
     # promotion toward Full and every net ConversionLossKind removal must carry a
@@ -1252,6 +1343,52 @@ jobs:
           name: ${{ matrix.artifact }}
           path: conversion-reports/*-roundtrip.*
           retention-days: 90
+
+  net11-roundtrip:
+    needs: detect-changes
+    if: github.event_name != 'pull_request' || needs.detect-changes.outputs.net11_ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [lossy, default]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Install .NET 11 alongside the pinned SDK
+        run: |
+          curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$DOTNET_ROOT" --no-path
+          sdk=$(dotnet --version)
+          echo "Checkout SDK: $sdk"
+          [[ "$sdk" == 10.* ]]
+      - name: Verify SDK for temporary corpus copies
+        working-directory: ${{ runner.temp }}
+        run: |
+          sdk=$(dotnet --version)
+          echo "Corpus SDK: $sdk"
+          [[ "$sdk" == 11.* ]]
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Run round-trip verification
+        run: |
+          dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release -- \
+            run --all --mode ${{ matrix.mode }} --dotnet dotnet --output ./conversion-reports/
+      - name: Enforce committed round-trip floors
+        run: python3 scripts/roundtrip_baselines.py check --reports conversion-reports --mode '${{ matrix.mode }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: net11-roundtrip-reports-${{ matrix.mode }}
+          path: conversion-reports/*-roundtrip.*
+          retention-days: 90
+          if-no-files-found: error
 
   roundtrip-strict-compile:
     # #1795: the round-trip legs above compile the converted Calor with contracts off and

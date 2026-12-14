@@ -7,6 +7,24 @@ using Xunit;
 
 namespace Calor.Tests.Shared;
 
+// A Fact would only run in one compiler partition. Check every host, including replay.
+internal static class TestHostRuntimeGuard
+{
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void CheckRuntime()
+    {
+        if (Environment.GetEnvironmentVariable("CALOR_EXPECTED_RUNTIME_MAJOR") is not { } expected)
+            return;
+        if (expected != Environment.Version.Major.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            throw new InvalidOperationException($"Expected .NET {expected} test host, got {Environment.Version}.");
+
+        // VSTest inherits these from the checkout's SDK 10 build. Let dotnet resolve
+        // the SDK afresh for the net11.0 projects created outside the checkout.
+        Environment.SetEnvironmentVariable("MSBuildSDKsPath", null);
+        Environment.SetEnvironmentVariable("MSBuildExtensionsPath", null);
+    }
+}
+
 /// <summary>
 /// 0.24 G1 (#1420): every registered test host must load the bootstrapped Z3,
 /// or fail. Z3-backed tests elsewhere use <c>Skip.IfNot(Z3ContextFactory.IsAvailable)</c>,

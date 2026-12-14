@@ -678,12 +678,9 @@ public class ProductionOverflowRuntimeTests
             """;
         var result = Program.Compile(source, "overflow.calr", Options());
         Assert.False(result.HasErrors, string.Join("; ", result.Diagnostics.Errors));
-        var directory = Path.Combine(AppContext.BaseDirectory, "overflow-workspace-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
+        var directory = ExecutionWorkspace.CreateWorkspace("overflow-workspace");
         try
         {
-            File.WriteAllText(Path.Combine(directory, "Directory.Build.props"), "<Project />");
-            File.WriteAllText(Path.Combine(directory, "Directory.Build.targets"), "<Project />");
             File.WriteAllText(Path.Combine(directory, "overflow.calr"), source);
             var project = ExecutionWorkspace.WriteProject(directory, "OverflowWorkspace", true,
             [
