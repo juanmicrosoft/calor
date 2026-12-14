@@ -34,6 +34,9 @@
     {
       "type": "System.Net.Http.HttpRequestMessage",
       "defaultEffects": [],
+      "setters": {
+        "ConnectionId": ["mut"]
+      },
       "methods": {
         "*": []
       }
@@ -166,7 +169,21 @@
         "GetHostEntryAsync": ["net:r"],
         "GetHostAddresses": ["net:r"],
         "GetHostAddressesAsync": ["net:r"],
-        "GetHostName": ["net:r"]
+        "GetHostName": ["net:r"],
+        "ResolveAddresses": ["net:r"],
+        "ResolveAddressesAsync": ["net:r"],
+        "ResolveCName": ["net:r"],
+        "ResolveCNameAsync": ["net:r"],
+        "ResolveMx": ["net:r"],
+        "ResolveMxAsync": ["net:r"],
+        "ResolveNs": ["net:r"],
+        "ResolveNsAsync": ["net:r"],
+        "ResolvePtr": ["net:r"],
+        "ResolvePtrAsync": ["net:r"],
+        "ResolveSrv": ["net:r"],
+        "ResolveSrvAsync": ["net:r"],
+        "ResolveTxt": ["net:r"],
+        "ResolveTxtAsync": ["net:r"]
       }
     },
     {
@@ -213,6 +230,11 @@
     {
       "type": "System.Net.IPEndPoint",
       "defaultEffects": [],
+      "methods": {
+        "Parse(System.ReadOnlySpan<Byte>)": ["throw"],
+        "TryParse(System.ReadOnlySpan<Byte>,IPEndPoint)": ["mut"],
+        "TryFormat": ["mut"]
+      },
       "constructors": {
         "(IPAddress,Int32)": [],
         "(Int64,Int32)": []

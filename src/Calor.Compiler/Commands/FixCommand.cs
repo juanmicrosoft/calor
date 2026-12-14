@@ -39,7 +39,7 @@ public static class FixCommand
 
         var migrateOption = new Option<string?>("--migrate")
         {
-            Description = "Apply only the rules of a breaking-window batch (0.32) instead of safe patches"
+            Description = $"Apply only the rules of a migration batch ({string.Join(", ", BreakingWindowRules.Batches.Keys)}) instead of safe patches"
         };
         var excludeFileOption = new Option<string?>("--exclude-file")
         {

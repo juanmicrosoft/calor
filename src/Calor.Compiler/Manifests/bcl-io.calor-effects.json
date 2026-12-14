@@ -5,6 +5,7 @@
     {
       "type": "System.IO.File",
       "methods": {
+        "CreateHardLink": ["fs:w"],
         "ReadAllText": ["fs:r"],
         "ReadAllTextAsync": ["fs:r"],
         "ReadAllLines": ["fs:r"],
@@ -204,6 +205,7 @@
     {
       "type": "System.IO.FileInfo",
       "methods": {
+        "CreateAsHardLink": ["fs:w"],
         "Delete": ["fs:w"],
         "CopyTo": ["fs:rw"],
         "MoveTo": ["fs:w"],

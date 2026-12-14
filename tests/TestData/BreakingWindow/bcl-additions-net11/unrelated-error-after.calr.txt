@@ -1,0 +1,8 @@
+module JsonSites
+  func Read public (System.Text.Json.JsonSerializerOptions:options, System.Type:target) → void
+    ! unknown
+    options.GetTypeInfo(target)
+
+  func Log public (string:message) → void
+    !
+    System.Console.WriteLine(message)

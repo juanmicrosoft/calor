@@ -951,7 +951,7 @@ Options:
   --no-implicit-system           Validate without the implicit System project import
   -n, --dry-run                  Report what would change without writing files
   -f, --format <format>          Output format: text or json (envelope v1.1) [default: text]
-  --migrate <migrate>            Apply only the rules of a breaking-window batch (0.32) instead of safe patches
+  --migrate <migrate>            Apply only the rules of a migration batch (0.32, 0.33, 0.34) instead of safe patches
   --exclude-file <exclude-file>  With --migrate: a file listing paths to skip, one per line (relative to that file; a trailing / names a directory)
   --from <from>                  With --migrate: state that the input is source of this edition (0.30), for rules that give a spelling a new meaning
   --stdin                        With --migrate: read one module on standard input and write the rewritten module to standard output
