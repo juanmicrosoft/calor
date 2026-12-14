@@ -13,13 +13,19 @@ import ppe1_historical_replay as replay
 
 
 class HistoricalReplayTests(unittest.TestCase):
-    def test_both_dotnet_launches_disable_persistent_servers(self):
+    def test_both_dotnet_launches_isolate_runtime_and_disable_persistent_servers(self):
         project = "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj"
         environment = {
             "LC_ALL": "C",
             "CALOR_HOME": "/isolated/empty-calor-home",
             "MSBUILDDISABLENODEREUSE": "0",
             "DOTNET_CLI_USE_MSBUILD_SERVER": "1",
+        }
+        outer = {
+            **environment,
+            "VSTestSetting": "/checkout/eng/net11.runsettings",
+            "DOTNET_ROLL_FORWARD": "LatestMajor",
+            "CALOR_EXPECTED_RUNTIME_MAJOR": "11",
         }
         launches = (
             (["restore", project, "--locked-mode"], 300),
@@ -34,7 +40,7 @@ class HistoricalReplayTests(unittest.TestCase):
             with self.subTest(command=arguments[0]):
                 with patch.object(replay.subprocess, "Popen") as popen:
                     popen.return_value.wait.return_value = 0
-                    replay.run_dotnet(arguments, Path("/isolated/source"), environment, timeout)
+                    replay.run_dotnet(arguments, Path("/isolated/source"), outer, timeout)
                     popen.return_value.wait.assert_called_once_with(timeout=timeout)
                     popen.assert_called_once_with(
                         [
@@ -49,8 +55,9 @@ class HistoricalReplayTests(unittest.TestCase):
                         },
                         start_new_session=True,
                     )
-        self.assertEqual("0", environment["MSBUILDDISABLENODEREUSE"])
-        self.assertEqual("1", environment["DOTNET_CLI_USE_MSBUILD_SERVER"])
+        self.assertEqual("0", outer["MSBUILDDISABLENODEREUSE"])
+        self.assertEqual("1", outer["DOTNET_CLI_USE_MSBUILD_SERVER"])
+        self.assertEqual("LatestMajor", outer["DOTNET_ROLL_FORWARD"])
 
     def _fake_dotnet(self, directory: Path, body: str) -> dict[str, str]:
         script = directory / "dotnet"

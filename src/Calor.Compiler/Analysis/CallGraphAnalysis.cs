@@ -225,7 +225,7 @@ public sealed class CallGraphAnalysis
 
         var core = compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly;
         var handler = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler");
-        if (core.Identity.Version.Major != 10
+        if (core.Identity.Version.Major is not (10 or 11)
             || compilation.GetMetadataReference(core) is not PortableExecutableReference reference
             || reference.FilePath != typeof(int).Assembly.Location
             || handler is not { IsRefLikeType: true }
@@ -236,7 +236,7 @@ public sealed class CallGraphAnalysis
             || !HasAppendFormat(aligned: false) || !HasAppendFormat(aligned: true))
             return false;
 
-        // .NET 10's two-argument default handler disables custom providers and rents
+        // The .NET 10 and 11 two-argument default handlers disable custom providers and rent
         // at least 256 chars. Bound the whole interpolation so neither hex writing
         // nor alignment can grow it; X/x with 0-2 digits uses the nonthrowing parser.
         var length = 0L;

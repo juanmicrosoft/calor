@@ -49,6 +49,10 @@ def verify_result(path: Path) -> None:
 
 def run_dotnet(arguments: list[str], source: Path, environment: dict[str, str], timeout: int) -> None:
     environment = environment.copy()
+    # The outer shard tests today's runtime. Archived compilers must resolve their own
+    # runtime, without VSTest reapplying the outer host's roll-forward policy.
+    for key in ("VSTestSetting", "DOTNET_ROLL_FORWARD", "CALOR_EXPECTED_RUNTIME_MAJOR"):
+        environment.pop(key, None)
     environment["MSBUILDDISABLENODEREUSE"] = "1"
     environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0"
     command = ["dotnet", *arguments, "--disable-build-servers", "-nr:false", "-p:UseSharedCompilation=false"]
