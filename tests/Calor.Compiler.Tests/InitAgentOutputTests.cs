@@ -157,11 +157,21 @@ public sealed class InitAgentOutputTests : IDisposable
                 public void Sum() => Assert.Equal(5, MathUtil.MathUtilModule.Add(2, 3));
             }
             """);
+        // #1825: a test written in Calor sits next to the C# one and runs too.
+        File.WriteAllText(Path.Combine(project, "tests", "CalorMathTests.calr"), """
+            module CalorMathTests
+              using Xunit
+              class CalorMathTests
+                func Sum [@Fact] public () → void
+                  ! unknown
+                  Assert.Equal(5, MathUtil.Add(2, 3))
+            """);
         var cli = CliTestHarness.RunCli(project, "check", project, "--format", "json", "--timeout", "600");
         Assert.NotEqual(TestCommand.NoTestsExitCode, cli.ExitCode);
         var output = JsonDocument.Parse(cli.StdOut).RootElement;
         var test = Assert.Single(output.GetProperty("stages").EnumerateArray(), s => s.GetProperty("name").GetString() == "test");
         Assert.True(test.GetProperty("status").GetString() == "passed", cli.StdOut);
+        Assert.Equal(2, output.GetProperty("testsRun").GetInt32());
     }
 
     /// <summary>
