@@ -1593,6 +1593,21 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return probe._builder.Length != 0 || probe._pendingHoistedLines.Count != 0;
     }
 
+    internal static bool CanEmitEventStatement(ExpressionNode target, ExpressionNode handler)
+    {
+        var probe = new CalorEmitter { _memberBodyDepth = 1 };
+        var handlerText = handler.Accept(probe);
+        if (probe._builder.Length != 0 || probe._pendingHoistedLines.Count != 0)
+            return false;
+        var targetText = target.Accept(probe);
+        if (!targetText.StartsWith('('))
+            return true;
+        // Grouped receivers can look like spaced calls to add/remove.
+        var diagnostics = new Diagnostics.DiagnosticBag();
+        var tokens = new Lexer($"add {targetText} {handlerText}", diagnostics).TokenizeAllForParser();
+        return new Parser(tokens, diagnostics).IsEventTargetAhead() && !diagnostics.HasErrors;
+    }
+
     public string Visit(AssignmentStatementNode node)
     {
         var target = node.Target.Accept(this);
@@ -3106,13 +3121,17 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return "";
     }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(EventSubscribeNode node)
-        => throw new InvalidOperationException("EventSubscribeNode has no 0.30 source form.");
+    {
+        AppendLine($"add {node.Event.Accept(this)} {node.Handler.Accept(this)}");
+        return "";
+    }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(EventUnsubscribeNode node)
-        => throw new InvalidOperationException("EventUnsubscribeNode has no 0.30 source form.");
+    {
+        AppendLine($"remove {node.Event.Accept(this)} {node.Handler.Accept(this)}");
+        return "";
+    }
 
     // Modern operator nodes
     public string Visit(RangeExpressionNode node)

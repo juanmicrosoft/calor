@@ -407,9 +407,9 @@ public static class FeatureSupport
         ["event-subscription"] = new FeatureInfo
         {
             Name = "event-subscription",
-            Support = SupportLevel.NotSupported,
-            Description = "Event subscription and unsubscription (e += h, e -= h) have no native Calor statement; the statement is preserved as C# interop",
-            Workaround = "Keep the subscription as a raw C# statement"
+            Support = SupportLevel.Partial,
+            Description = "Resolved event statements use add and remove without reading the event. Unresolved targets, ambiguous parenthesized operands and handlers requiring statement hoists are preserved as C# interop.",
+            Workaround = "Supply the event declaration when converting and keep handler evaluation inline."
         },
         ["fixed"] = new FeatureInfo
         {

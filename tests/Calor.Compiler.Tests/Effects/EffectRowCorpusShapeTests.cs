@@ -146,9 +146,10 @@ public sealed class EffectRowCorpusShapeTests
         // #1655 adds the two using-declaration D-S1.5 files, bringing it to 963.
         // #1657 adds two D-S1.5 conditional receiver files, bringing it to 965.
         // #1655 adds two checked-block fixtures, bringing it to 967.
-        // The sweep below still covers every file. A drift from 967 means the sweep is no
+        // #2118 adds two D-S1.5 event subscription inputs, bringing it to 969.
+        // The sweep below still covers every file. A drift from 969 means the sweep is no
         // longer measuring the corpus it claims to.
-        Assert.Equal(967, files.Count);
+        Assert.Equal(969, files.Count);
 
         // The allowlist must not go stale: an entry earns its place by actually
         // writing a same-line row, and it must still be a committed file.

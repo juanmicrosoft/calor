@@ -1,0 +1,28 @@
+module EventTest EventTest overflow unchecked
+  class EventProbe
+    field int:trace private
+
+    event System.Action:Changed
+      add
+        set trace trace * 10 + 3
+      remove
+        set trace trace * 10 + 4
+
+    func Receiver private () → EventProbe
+      set trace trace * 10 + 1
+      return this
+
+    func Handle private ()
+      return
+
+    func Handler private () → System.Action ! unknown
+      set trace trace * 10 + 2
+      return Handle
+
+    func Run static () → int
+      ! unknown
+      => result == 123124
+      let probe = new EventProbe()
+      add probe.Receiver().Changed probe.Handler()
+      remove probe.Receiver().Changed probe.Handler()
+      return probe.trace

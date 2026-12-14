@@ -142,6 +142,7 @@ public class EffectResolverKeyLedgerTests
     /// <para><b>#1799: bound 2596 -> 2615, string 717 -> 724.</b> Inputs only, no compiler
     /// change: the tools subject gains tools/calor-o200k-count/o200k-count.calr (+1 file measured,
     /// +19 bound, +7 string).</para>
+    /// <para>#2118: the two event subscription fixtures add 2 bound and 4 string keys to bench.</para>
     /// </summary>
     [SkippableFact]
     public void CurrentCompiler_KeyOrigins_OverCommittedCalorCorpus_MatchExpectationsExactly()

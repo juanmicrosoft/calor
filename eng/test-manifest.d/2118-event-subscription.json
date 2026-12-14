@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 6,
+  "note": "#2118: custom accessor effects, non-event compound assignments, unbound and unresolved targets, and cast receivers"
+}

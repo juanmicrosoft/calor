@@ -995,7 +995,7 @@
         "event definition"
       ],
       "calorSyntax": "event DelegateType:Name",
-      "description": "Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=.",
+      "description": "Declares an event with optional add and remove bodies. Use add target.Event handler or remove target.Event handler.",
       "details": "Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. The complete example demonstrates declaration only. Do not write retired section markers. Conversion of subscriptions: calor_help action=features (event-subscription).",
       "programs": [
         "task_23"
@@ -2308,7 +2308,7 @@
     },
     {
       "id": "task_23",
-      "title": "Event declaration; subscription statements are not yet native",
+      "title": "Event declaration",
       "expectations": [
         { "call": "typeof(EventPublisher).GetEvent(\"OnDataReceived\")!.EventHandlerType!.FullName", "returns": "System.EventHandler" }
       ],

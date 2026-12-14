@@ -313,7 +313,7 @@ Syntax: `public (default), private, protected, internal, protected internal, pri
 
 ## event definition
 
-Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=.
+Declares an event with optional add and remove bodies. Use add target.Event handler or remove target.Event handler.
 
 Syntax: `event DelegateType:Name` Examples: task_23.
 
@@ -898,7 +898,7 @@ module AgentReference22
 
 ## Example task_23
 
-Event declaration; subscription statements are not yet native
+Event declaration
 
 ```calor
 module AgentReference23

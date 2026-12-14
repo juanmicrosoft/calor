@@ -1002,7 +1002,7 @@ public class SyntaxLookupToolTests
     [InlineData("namespace-topology", "whole file is preserved as C#")]
     [InlineData("namespace-topology", "ConvertProject or calor migrate --split-namespaces")]
     [InlineData("record", "records nested in interfaces")]
-    [InlineData("event-subscription", "the statement is preserved as C# interop")]
+    [InlineData("event-subscription", "handlers requiring statement hoists")]
     [InlineData("operator-overload", "explicit effect row, synthesized from the emitted native body")]
     [InlineData("preprocessor-directive", "preserves all #if/#elif/#else branches")]
     [InlineData("complex-is-pattern", "property and positional patterns preserve C#")]

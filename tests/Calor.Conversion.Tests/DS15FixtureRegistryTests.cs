@@ -768,6 +768,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
         "string-interpolation-to-string" => valueFixture
             ? "InterpolationToStringTest.InterpolationToStringTestModule" : "InterpolationToString",
         "record" => valueFixture ? "RecordTest.RecordFixture" : "RecordFixture",
+        "event-subscription" => valueFixture ? "EventTest.EventProbe" : "EventProbe",
         "checked-expression" => valueFixture ? "CheckedExpressionTest.CheckedFixture" : "CheckedFixture",
         "checked-block" => valueFixture ? "OverflowTest.OverflowFixture" : "OverflowFixture",
         "unchecked-expression" => valueFixture ? "UncheckedExpressionTest.UncheckedFixture" : "UncheckedFixture",

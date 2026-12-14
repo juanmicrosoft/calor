@@ -7722,6 +7722,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         ExpressionNode ConvertRight() => right != null ? ConvertExpression(right) : new IntLiteralNode(span, 1);
         if (_semanticModel == null || site.SyntaxTree != _semanticModel.SyntaxTree)
         {
+            // Without binding, even a bare name could be an event. Expanding it into
+            // a read/write would bypass the accessor (or produce illegal C#).
+            if (right != null && op is CompoundAssignmentOperator.Add or CompoundAssignmentOperator.Subtract)
+                throw EscalateExpression(site, "compound-assignment-order");
             var plainTarget = ConvertExpression(left);
             var plainValue = ConvertRight();
             return op is { } plainOperator
@@ -7729,10 +7733,29 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 : new AssignmentStatementNode(span, plainTarget, plainValue);
         }
 
-        // 0.30: `e += h` / `e -= h` on an event calls its add/remove accessor; native Calor has
-        // no subscription statement, so it stays C#.
-        if (_semanticModel.GetOperation(site) is Microsoft.CodeAnalysis.Operations.IEventAssignmentOperation)
-            throw EscalateExpression(site, "event-subscription");
+        // An event is never read. Keep the receiver in place (including struct storage)
+        // and never move handler evaluation ahead of it.
+        if (right != null && op is CompoundAssignmentOperator.Add or CompoundAssignmentOperator.Subtract)
+        {
+            var operation = _semanticModel.GetOperation(site);
+            if (operation is Microsoft.CodeAnalysis.Operations.IEventAssignmentOperation subscription)
+            {
+                var target = ConvertExpression(left);
+                var markBeforeHandler = _pendingStatements.Count;
+                var handler = ConvertInPlace(right, always: true);
+                if (_pendingStatements.Count != markBeforeHandler || !CalorEmitter.CanEmitEventStatement(target, handler))
+                    throw EscalateExpression(site, "event-subscription");
+                _context.RecordFeatureUsage("event-subscription");
+                return subscription.Adds ? new EventSubscribeNode(span, target, handler)
+                    : new EventUnsubscribeNode(span, target, handler);
+            }
+            // Missing references can leave a compound operation with an invalid target.
+            // Neither the member name nor the handler syntax can rule out an event.
+            var name = Unparen(left);
+            if (name is IdentifierNameSyntax or MemberAccessExpressionSyntax
+                && _semanticModel.GetSymbolInfo(name).Symbol is null or IEventSymbol)
+                throw EscalateExpression(site, "event-subscription");
+        }
         // Codex round 2: a user-defined ++/-- (or a C# 14 instance compound operator such as
         // `operator +=`) is not `x = x + 1`; the lowering would call a different operator.
         if (UsesUserDefinedUpdateOperator(site))
@@ -8645,27 +8668,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                             indexOrKey,
                             value);
                     }
-                }
-            }
-
-            // Check if this looks like an event subscription vs compound assignment
-            // Event handlers typically use method references or lambdas, while compound
-            // assignments use numeric/value expressions
-            var rightIsHandler = assignment.Right is IdentifierNameSyntax ||
-                                 assignment.Right is MemberAccessExpressionSyntax ||
-                                 assignment.Right is LambdaExpressionSyntax;
-
-            // Handle event subscription (+=) and unsubscription (-=) - only for event-like patterns
-            if (rightIsHandler && LooksLikeEventTarget(assignment.Left))
-            {
-                // 0.30: native Calor has no subscription statement (the retired §SUB/§UNSUB
-                // had no native successor), so the statement stays C#.
-                if (assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-                    || assignment.IsKind(SyntaxKind.SubtractAssignmentExpression))
-                {
-                    return PreserveRawStatement(GetTextSpan(node), node.ToFullString(), "event-subscription",
-                        $"Event subscription preserved as C#: {TruncateForMessage(node.ToString().Trim())}",
-                        node.GetLocation().GetLineSpan().StartLinePosition.Line + 1, node);
                 }
             }
 
@@ -17153,39 +17155,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     : ""),
             _ => null
         };
-
-    /// <summary>
-    /// Heuristic to determine if an expression looks like an event target.
-    /// Event targets are typically member accesses ending with an event-like name
-    /// (often capitalized, like Click, Changed, etc.) rather than simple fields.
-    /// </summary>
-    private static bool LooksLikeEventTarget(ExpressionSyntax expr)
-    {
-        // Simple heuristic: if it's a member access and the member name looks like an event
-        // (PascalCase, often ending in common event suffixes), treat it as an event
-        if (expr is MemberAccessExpressionSyntax memberAccess)
-        {
-            var memberName = memberAccess.Name.Identifier.Text;
-            // Common event naming patterns - PascalCase names are often events
-            // This is a heuristic; we don't have type information in this phase
-            return char.IsUpper(memberName.FirstOrDefault()) &&
-                   (memberName.EndsWith("Changed") ||
-                    memberName.EndsWith("Click") ||
-                    memberName.EndsWith("Event") ||
-                    memberName.EndsWith("Handler") ||
-                    memberName.EndsWith("Completed") ||
-                    memberName.EndsWith("Started") ||
-                    memberName.EndsWith("Finished") ||
-                    memberName.EndsWith("Raised") ||
-                    memberName.EndsWith("Occurred") ||
-                    memberName.EndsWith("Triggered") ||
-                    memberName.EndsWith("Request") ||
-                    memberName.EndsWith("Response") ||
-                    memberName.Contains("Event"));
-        }
-
-        return false;
-    }
 
     /// <summary>
     /// Converts C# attributes to Calor attributes.

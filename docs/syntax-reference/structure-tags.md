@@ -562,14 +562,10 @@ Named-module events are static; ordinary classes can explicitly declare
 
 ## Event Subscribe/Unsubscribe
 
-**Native event subscription and unsubscription statements are not admitted.**
-Do not invent `+=` or `-=` statements or use retired subscription tags.
-The declarations and accessors above are native, but the CLR event API
-observation is not a native subscription example.
-
-When migrating a C# program that subscribes to an event, use the converter's
-preservation output and retain its original behavior. Preservation is not
-native authoring support. See the catalog's
+Use `add publisher.Changed handler` to subscribe and `remove publisher.Changed handler`
+to unsubscribe. Each statement evaluates the receiver once, then the handler once,
+then calls the corresponding accessor without reading the event. These statements
+are for events, not delegate arithmetic. See the catalog's
 [event entry](https://calor.dev/docs/syntax-reference/current-language/#event-definition).
 
 ## Input Parameters

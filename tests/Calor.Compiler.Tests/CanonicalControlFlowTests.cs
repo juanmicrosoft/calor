@@ -859,10 +859,72 @@ public sealed class CanonicalControlFlowTests
             """;
         var type = Load(source);
         Assert.Equal(expected, type.GetMethod("Probe")!.Invoke(null, null));
+        var conversion = new CSharpToCalorConverter().Convert(source);
+        Assert.Empty(conversion.Losses);
+        var converted = Load(Compile(conversion.CalorSource!).GeneratedCode);
+        Assert.Equal(expected, converted.GetMethod("Probe")!.Invoke(null, null));
     }
 
     [Fact]
-    public void EventProbeEnvelope_PreservesAccessorSemanticsWithExplicitStatementInterop()
+    public void EventStatements_ChargeOnlyTheSelectedAccessor()
+    {
+        const string source = """
+            module Events
+              class Hub
+                event System.Action:Changed
+                  add
+                    System.Console.WriteLine("added")
+                  remove
+                    return
+                func Attach (System.Action:handler ! unknown)
+                  ! mut
+                  add Changed handler
+                func Detach (System.Action:handler ! unknown)
+                  ! mut
+                  remove Changed handler
+            """;
+        var diagnostics = new DiagnosticBag();
+        new EffectEnforcementPass(diagnostics).Enforce(Parse(source));
+        Assert.Contains(diagnostics.Errors, error => error.Code == DiagnosticCode.ForbiddenEffect
+            && error.Message.Contains("'Attach'", StringComparison.Ordinal)
+            && error.Message.Contains("'cw'", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics.Errors, error => error.Message.Contains("'Detach'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void EventLikeNames_DoNotTurnOrdinaryCompoundStoresOrCallsIntoSubscriptions()
+    {
+        const string source = """
+            public class Hub
+            {
+                public System.Action? Changed;
+                public int Click;
+                private void add() { }
+                private void remove() { }
+                public void Wire(Hub other, System.Action handler, int delta)
+                {
+                    other.Changed += handler;
+                    other.Changed -= handler;
+                    other.Click += delta;
+                    add();
+                    remove();
+                }
+            }
+            """;
+        var conversion = new CSharpToCalorConverter().Convert(source);
+        Assert.Equal(2, conversion.Losses.Count);
+        Assert.All(conversion.Losses, loss => Assert.Equal("compound-assignment-order", loss.Feature));
+        var body = Parse(conversion.CalorSource!).Classes.Single().Methods.Single(m => m.Name == "Wire").Body;
+        Assert.DoesNotContain(body, statement => statement is EventSubscribeNode or EventUnsubscribeNode);
+        Assert.Equal(new[] { "other.Changed += handler;", "other.Changed -= handler;" },
+            body.OfType<RawCSharpNode>().Select(raw => raw.CSharpCode.Trim()));
+        Assert.Single(body.OfType<AssignmentStatementNode>());
+        Assert.Contains("add()", conversion.CalorSource);
+        Assert.Contains("remove()", conversion.CalorSource);
+    }
+
+    [Fact]
+    public void EventProbeEnvelope_RejectsUnmarkedInteropAndConvertsNativeAccessors()
     {
         const string source = """
             module EventProbe
@@ -931,8 +993,7 @@ public sealed class CanonicalControlFlowTests
         Assert.Equal(22, originalType.GetMethod("Probe")!.Invoke(Activator.CreateInstance(originalType), null));
         var conversion = new CSharpToCalorConverter().Convert(original);
         Assert.True(conversion.Success, string.Join("\n", conversion.Issues));
-        Assert.NotEmpty(conversion.Losses);
-        Assert.All(conversion.Losses, loss => Assert.Equal(ConversionLossKind.InteropPreserved, loss.Kind));
+        Assert.Empty(conversion.Losses);
         foreach (var program in new[] { conversion.CalorSource,
             new CalorEmitter().Emit(Parse(conversion.CalorSource!)) })
         {

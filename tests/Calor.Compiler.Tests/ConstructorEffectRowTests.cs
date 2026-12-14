@@ -90,11 +90,8 @@ public class ConstructorEffectRowTests
     }
 
     [Fact]
-    public void Converter_DeclaresUnknownOnAConstructorWithARawStatement()
+    public void Converter_SubscriptionUsesIntrinsicConstructorMutation()
     {
-        // An event subscription stays a raw C# statement. Its effects cannot be verified, so
-        // the constructor declares `! unknown` (as its own check asks) instead of the whole
-        // file being preserved; a method keeps its row as an assumption (Calor0419).
         const string csharp = """
             public class Publisher
             {
@@ -108,9 +105,8 @@ public class ConstructorEffectRowTests
         var conversion = new CSharpToCalorConverter().Convert(csharp, "Publisher.cs");
 
         Assert.True(conversion.Success, string.Join("\n", conversion.Issues));
-        Assert.DoesNotContain(conversion.Losses, loss => loss.Feature == "whole-file-preservation");
-        Assert.Contains(conversion.Losses, loss => loss.Feature == "event-subscription");
-        Assert.Matches(@"ctor \(\)\r?\n\s+! unknown\r?\n", conversion.CalorSource);
+        Assert.Empty(conversion.Losses);
+        Assert.Matches(@"ctor \(\)\r?\n\s+add Sent OnSent", conversion.CalorSource);
         var compiled = Program.Compile(conversion.CalorSource!, "Publisher.calr");
         Assert.False(compiled.HasErrors, string.Join("\n", compiled.Diagnostics.Errors));
     }
