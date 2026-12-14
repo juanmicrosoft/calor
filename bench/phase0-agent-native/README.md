@@ -912,6 +912,7 @@ contract; `agent-drivers.py describe <agent>` prints it.
 |---|---|---|---|---|
 | Command and non-interactive flags | `claude --print --verbose --output-format stream-json --forward-subagent-text --dangerously-skip-permissions` | `codex exec --json --ephemeral --ignore-user-config --skip-git-repo-check --sandbox workspace-write --color never -- <prompt>` | `gemini --output-format stream-json --approval-mode yolo --prompt <prompt>` | `copilot --output-format json --allow-all-tools --no-ask-user --disable-builtin-mcps --no-auto-update --disable-client-telemetry -p <prompt>` |
 | Model pin (variable → `--model`/`-m`; `pins.json` `modelPin`) | `CLAUDE_MODEL` | `CODEX_MODEL` | `GEMINI_MODEL` | `COPILOT_MODEL` |
+| Reasoning effort pin (variable → `-c model_reasoning_effort="…"`; `pins.json` `reasoningEffort`) | none | `CODEX_REASONING_EFFORT` (`minimal`, `low`, `medium`, `high`, `xhigh`) | none | none |
 | CLI version → `pins.json` `agentVersion` | `claude --version` | `codex --version` | `gemini --version` | `copilot --version` |
 | `calor init --ai` (initialized Calor arm) | `claude` | `codex` | `gemini` | `github` |
 | MCP registration for one run | `--mcp-config` + `--strict-mcp-config` | `-c mcp_servers.calor.command/args` (no project trust needed) | the init's `.gemini/settings.json`, folder trusted in the disposable home | `--additional-mcp-config @file` from init's `.vscode/mcp.json`, `--allow-all-mcp-server-instructions` |

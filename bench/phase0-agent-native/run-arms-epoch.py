@@ -417,6 +417,7 @@ def drive(args):
         "epochId": args.epoch, "kind": "arms-epoch", "mode": mode, "startedAt": now(),
         "agent": args.agent,
         "modelPin": os.environ.get(agent["modelEnv"]) or "default",
+        "reasoningEffort": os.environ.get(agent["effortEnv"]) if agent.get("effortEnv") else None,
         "agentVersion": agent_version(args.agent) or "unavailable",
         "runCountLimit": args.run_count_limit,
         "runsPerArm": args.runs, "pairRuns": runs_by_pair, "pairArms": arms_by_pair,

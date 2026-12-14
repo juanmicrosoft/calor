@@ -158,6 +158,13 @@ class ContractTests(unittest.TestCase):
             self.assertIn('mcp_servers.calor.command="/w/calor"', codex)
             self.assertIn('mcp_servers.calor.args=["mcp", "--stdio"]', codex)
             self.assertEqual(codex[-2:], ["--", "P"])
+            self.assertNotIn('model_reasoning_effort="medium"', codex)
+            effort = drivers.build_argv("codex", "P", "gpt-x", mcp, effort="medium")
+            self.assertEqual(effort[effort.index("-m"):effort.index("-m") + 4],
+                             ["-m", "gpt-x", "-c", 'model_reasoning_effort="medium"'])
+            for name, value in (("codex", "extreme"), ("claude", "medium")):
+                with self.assertRaises(ValueError):
+                    drivers.build_argv(name, "P", "m", None, effort=value)
             gemini = drivers.build_argv("gemini", "P", "g", None)
             self.assertEqual(gemini, ["gemini", "--output-format", "stream-json", "--approval-mode", "yolo",
                                       "--model", "g", "--prompt", "P"])
