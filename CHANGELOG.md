@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Evaluation
 
+- **Per-agent results (#1811): none measured.** The plan was to compare Calor with C# within each
+  of three other coding agents. Gemini and Copilot were declined, because neither had a
+  subscription route that is free by construction and can run unattended. Codex ran on its
+  subscription, but both registered collections were stopped by the harness's own isolation
+  check before they finished. The shells that Codex launches read a few macOS system files when
+  they start, and the sandbox profile did not allow those files. The registration counts any
+  sandbox denial as an isolation violation, so Codex reads **not measured**. No Codex result was
+  read or is reported. The sandbox profile now allows those specific read-only system files
+  (#2100). Report: [`bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md`](bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md).
 - **Seeded-defect replication with three conditions (#1810).** Three conditions ran on the
   seeded-defect fixtures (small modules, each with one planted defect), with one pinned
   model and Calor at the post-rewrite commit: conventional C#, C# equipped with executable
