@@ -1,0 +1,8 @@
+<RunSettings>
+  <RunConfiguration>
+    <!-- Roll forward the test host and its children, not the SDK driving the build. -->
+    <EnvironmentVariables>
+      <DOTNET_ROLL_FORWARD>LatestMajor</DOTNET_ROLL_FORWARD>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

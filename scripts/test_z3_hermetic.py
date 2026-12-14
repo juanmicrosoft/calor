@@ -53,7 +53,7 @@ RUNNER_RIDS = {
     "windows-11-arm": "win-arm64",
 }
 DOTNET_COMMAND = re.compile(r"\bdotnet (?:build|test|run|pack|restore|publish|msbuild)\b")
-CONSUMER_PROBE = re.compile(r"test-sdk-package\.sh|test-cli-tool-consumer\.sh")
+CONSUMER_PROBE = re.compile(r"test-sdk-package\.sh|test-cli-tool-consumer\.sh|run-shard-tests\.sh")
 Z3_SOURCE_DIRS = ("src/Calor.Compiler/z3", "src/Calor.Compiler/runtimes")
 
 
