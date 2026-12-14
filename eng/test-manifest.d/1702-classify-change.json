@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 22,
+  "note": "#1702: offline change classification and revision-bound obligation approvals"
+}

@@ -77,7 +77,7 @@ public sealed class DeclarationIdentityStore
     public sealed record SourceChange(string File, string? Before, string? After);
     public sealed record SidecarEdit(string File, string Before, string After);
     private sealed record Journal(string? BeforeSidecar, string AfterSidecar, IReadOnlyList<SourceChange> Changes);
-    private sealed record ParsedDeclaration(DeclarationIdentity Identity, AstNode Node);
+    internal sealed record ParsedDeclaration(DeclarationIdentity Identity, AstNode Node);
 
     public string Root { get; }
     public string SidecarPath => Path.Combine(Root, ".calor", "ids.json");
@@ -415,11 +415,16 @@ public sealed class DeclarationIdentityStore
         return relative;
     }
 
-    private string ValidatePath(string relative)
+    private static void ValidateRelativePath(string relative)
     {
         if (string.IsNullOrWhiteSpace(relative) || relative.Contains('\\') || Path.IsPathRooted(relative)
             || relative.Split('/').Any(part => part is "" or "." or ".."))
             throw new InvalidDataException($"Invalid identity path: '{relative}'.");
+    }
+
+    private string ValidatePath(string relative)
+    {
+        ValidateRelativePath(relative);
         var full = Path.GetFullPath(Path.Combine(Root, relative));
         for (var part = full; part != Root; part = Path.GetDirectoryName(part)!)
         {
@@ -473,11 +478,23 @@ public sealed class DeclarationIdentityStore
         return CanonicalizeState(state);
     }
 
-    private State CanonicalizeState(State state)
+    internal static State ParseSnapshotState(string text, string prefix)
     {
-        ValidateState(state);
+        var state = JsonSerializer.Deserialize<State>(text, JsonOptions) ?? throw new InvalidDataException("Empty identity sidecar.");
+        return CanonicalizeState(state, file =>
+        {
+            ValidateRelativePath(file);
+            return prefix + file;
+        });
+    }
+
+    private State CanonicalizeState(State state) => CanonicalizeState(state, ValidatePath, resolveLinks: true);
+
+    private static State CanonicalizeState(State state, Func<string, string> validatePath, bool resolveLinks = false)
+    {
+        ValidateState(state, validatePath, resolveLinks);
         state = state with { Declarations = state.Declarations.Select(CanonicalizeIdentity).ToArray() };
-        ValidateState(state);
+        ValidateState(state, validatePath, resolveLinks);
         return state;
     }
 
@@ -560,13 +577,15 @@ public sealed class DeclarationIdentityStore
         return (left.ToString(), right.ToString());
     }
 
-    private void ValidateState(State state)
+    private void ValidateState(State state) => ValidateState(state, ValidatePath, resolveLinks: true);
+
+    private static void ValidateState(State state, Func<string, string> validatePath, bool resolveLinks)
     {
         if (state.Version != SchemaVersion || state.Files == null || state.Declarations == null)
             throw new InvalidDataException("Unsupported or incomplete identity sidecar.");
         foreach (var file in state.Files)
         {
-            ValidatePath(file);
+            validatePath(file);
             if (!file.EndsWith(".calr", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Not a Calor identity source: {file}");
         }
@@ -576,19 +595,22 @@ public sealed class DeclarationIdentityStore
             || state.Declarations.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count() != state.Declarations.Count
             || state.Declarations.Select(d => d.Key).Distinct(StringComparer.Ordinal).Count() != state.Declarations.Count
             || state.Declarations.Any(d => !state.Files.Contains(d.File, StringComparer.Ordinal)
-                || !Enum.IsDefined(d.Kind) || !IsValidPersistedIdentity(d)
+                || !Enum.IsDefined(d.Kind) || !IsValidPersistedIdentity(d, validatePath, resolveLinks)
                 || d.Container == null || string.IsNullOrEmpty(d.Name) || d.Signature == null))
             throw new InvalidDataException("Identity sidecar contains duplicate or invalid declarations. Resolve conflicts with ids sync, not by choosing an ID.");
     }
 
-    private bool IsValidPersistedIdentity(DeclarationIdentity declaration)
+    private static bool IsValidPersistedIdentity(DeclarationIdentity declaration, Func<string, string> validatePath, bool resolveLinks)
     {
         var allocationKind = declaration.AllocationKind ?? declaration.Kind;
         if (declaration.AllocationKind != null && !IsSupportedKindMigration(allocationKind, declaration.Kind))
             return false;
         if (IdValidator.IsTestId(declaration.Id))
+        {
+            var path = validatePath(declaration.File);
             return IdValidator.Validate(declaration.Id, allocationKind,
-                IdValidator.IsTestPath(CanonicalPath.Resolve(ValidatePath(declaration.File)))) == IdValidationResult.Valid;
+                IdValidator.IsTestPath(resolveLinks ? CanonicalPath.Resolve(path) : path)) == IdValidationResult.Valid;
+        }
         return IdValidator.IsCanonicalId(declaration.Id)
             && IdGenerator.GetKindFromId(declaration.Id) == allocationKind;
     }
@@ -1249,7 +1271,7 @@ public sealed class DeclarationIdentityStore
                 AllocationKind = d.Node.ToolingIdAllocationKind
             });
 
-    private static IReadOnlyList<ParsedDeclaration> Describe(string file, ModuleNode module)
+    internal static IReadOnlyList<ParsedDeclaration> Describe(string file, ModuleNode module)
     {
         var result = new List<ParsedDeclaration>();
         void Add(AstNode node, string container, IdKind kind, string name, string signature)

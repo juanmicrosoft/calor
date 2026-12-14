@@ -391,6 +391,7 @@ public class Program
         rootCommand.Subcommands.Add(ImportCommand.Create());
         rootCommand.Subcommands.Add(VerifyCommand.Create());
         rootCommand.Subcommands.Add(ReviewPacketCommand.Create());
+        rootCommand.Subcommands.Add(ClassifyChangeCommand.Create());
         rootCommand.Subcommands.Add(LspCommand.Create());
         rootCommand.Subcommands.Add(McpCommand.Create());
         var primer = new Command("primer", "Print the Calor syntax primer");
@@ -409,7 +410,8 @@ public class Program
         // Parse telemetry options through System.CommandLine so every accepted
         // delimiter/form has the same behavior as command execution.
         var earlyParseResult = rootCommand.Parse(args);
-        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption);
+        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption)
+            || earlyParseResult.CommandResult.Command.Name == "classify-change";
         var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
         if (!CalorTelemetry.IsInitialized || telemetryPreviewEarly)
         {
