@@ -1,0 +1,55 @@
+/// Counts o200k_base tokens in files, offline (#1799).
+/// Each file's bytes are decoded as UTF-8 without stripping a byte-order mark,
+/// so the count covers exactly the bytes a manifest pins. The tokenizer is
+/// TiktokenTokenizer.CreateForModel("gpt-4o") from the pinned embedded data
+/// package, the same call ProxyTokenizer makes in the compiler tests.
+///
+/// Usage: calor-o200k-count [--list FILE] [PATH...]
+/// Prints "encoding<TAB>o200k_base", then one "<count><TAB><path>" line per
+/// input, in order. Exits 2 without printing counts if any input is missing;
+/// the error line then starts with "calor-o200k-count:" or "usage:".
+module O200kCount O200kCount
+  module O200kCountModule public
+    func Usage private () → int
+      System.Console.WriteLine("usage: calor-o200k-count [--list FILE] [PATH...]")
+      return 2
+
+    func Main public (string[]:args) → int
+      ! unknown
+      let List<string>:paths = new List<string>()
+      var int:i = 0
+      while i < args.Length
+        let string:arg = args[i]
+        if arg == "--list"
+          if i + 1 >= args.Length
+            return Usage()
+          let string:listFile = args[i + 1]
+          if !System.IO.File.Exists(listFile)
+            System.Console.WriteLine("calor-o200k-count: list file not found: " + listFile)
+            return 2
+          let string[]:lines = System.IO.File.ReadAllLines(listFile)
+          each line in lines
+            if line.Length > 0
+              paths.Add(line)
+          set i i + 2
+        else
+          paths.Add(arg)
+          set i i + 1
+
+      if paths.Count == 0
+        return Usage()
+      each path in paths
+        if !System.IO.File.Exists(path)
+          System.Console.WriteLine("calor-o200k-count: input not found: " + path)
+          return 2
+
+      let Microsoft.ML.Tokenizers.Tokenizer:tokenizer = Microsoft.ML.Tokenizers.TiktokenTokenizer.CreateForModel("gpt-4o")
+      let System.Text.StringBuilder:output = new System.Text.StringBuilder()
+      output.Append("encoding\to200k_base\n")
+      each path in paths
+        let byte[]:bytes = System.IO.File.ReadAllBytes(path)
+        let string:text = System.Text.Encoding.UTF8.GetString(bytes)
+        let int:count = tokenizer.CountTokens(text)
+        output.Append("${count}\t${path}\n")
+      System.Console.Write(output.ToString())
+      return 0
