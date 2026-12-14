@@ -52,9 +52,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private string? _wholeCompilationUnitReason;
 
     /// <summary>
-    /// Accumulates hoisted statements from expression-level chain decomposition.
-    /// When ConvertInvocationExpression encounters a chained call that can't be handled by
-    /// native operations, it hoists the inner call to a temp bind and adds it here.
+    /// Accumulates bindings needed by expressions such as block lambdas.
     /// ConvertBlock and VisitGlobalStatement flush these before the containing statement.
     /// </summary>
     private readonly List<StatementNode> _pendingStatements = new();
@@ -2042,42 +2040,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         if (unsupported != null)
             throw EscalateExpression(node.Statement, unsupported.FeatureName);
 
-        // Handle chained method calls in local declarations (e.g., var x = a.Where(...).First())
-        // Skip chains handled by native operations (string, StringBuilder, regex, char)
-        if (node.Statement is LocalDeclarationStatementSyntax chainDecl
-            && chainDecl.Declaration.Variables.Count == 1
-            && chainDecl.Declaration.Variables[0].Initializer?.Value is InvocationExpressionSyntax chainInit
-            && IsChainedInvocation(chainInit)
-            && !WouldChainUseNativeOps(chainInit))
-        {
-            foreach (var stmt in DecomposeChainedLocalDeclaration(chainDecl))
-            {
-                _topLevelStatements.Add(stmt);
-            }
-            FlushPendingStatements(_topLevelStatements);
-            _context.IncrementConverted();
-            return;
-        }
-
-        // Handle chained method calls in expression statements
-        // Skip chains handled by native operations (string, StringBuilder, regex, char)
-        if (node.Statement is ExpressionStatementSyntax exprStmt
-            && exprStmt.Expression is InvocationExpressionSyntax chainExpr
-            && IsChainedInvocation(chainExpr)
-            && !WouldChainUseNativeOps(chainExpr))
-        {
-            foreach (var stmt in DecomposeChainedExpressionStatement(exprStmt))
-            {
-                _topLevelStatements.Add(stmt);
-            }
-            FlushPendingStatements(_topLevelStatements);
-            return;
-        }
-
         var statement = ConvertStatement(node.Statement);
         if (statement != null)
         {
-            // Flush any hoisted temp binds from expression-level chains
             FlushPendingStatements(_topLevelStatements);
             _topLevelStatements.Add(statement);
             _context.IncrementConverted();
@@ -7114,8 +7079,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         }
 
         // Clear pending statements before each statement conversion.
-        // Expression-level chain hoisting in ConvertInvocationExpression may add
-        // temp bind statements here; they must be flushed before the containing statement.
         _pendingStatements.Clear();
 
         // #1632 audit: `L: statement` is the label, then the statement with whatever it hoists
@@ -7138,52 +7101,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         {
             statements.AddRange(ConvertLocalDeclarationMultiple(localDecl));
             FlushPendingStatements(statements);
-            return lowered;
-        }
-
-        // Handle chained method calls in local declarations (e.g., var x = a.Where(...).First())
-        // Skip chains handled by native operations (string, StringBuilder, regex, char)
-        if (statement is LocalDeclarationStatementSyntax chainDecl
-            && chainDecl.Declaration.Variables.Count == 1
-            && chainDecl.Declaration.Variables[0].Initializer?.Value is InvocationExpressionSyntax chainInit
-            && IsChainedInvocation(chainInit)
-            && !WouldChainUseNativeOps(chainInit))
-        {
-            // CollectChainSteps may hoist lambdas to _pendingStatements;
-            // flush them before the chain binds so they are defined in order.
-            var localChainResults = DecomposeChainedLocalDeclaration(chainDecl);
-            FlushPendingStatements(statements);
-            statements.AddRange(localChainResults);
-            return lowered;
-        }
-
-        // Handle chained method calls in expression statements (e.g., a.Where(...).ToList())
-        // Skip chains handled by native operations (string, StringBuilder, regex, char)
-        if (statement is ExpressionStatementSyntax exprStmt
-            && exprStmt.Expression is InvocationExpressionSyntax chainExpr
-            && IsChainedInvocation(chainExpr)
-            && !WouldChainUseNativeOps(chainExpr))
-        {
-            // CollectChainSteps may hoist lambdas to _pendingStatements;
-            // flush them before the chain binds so they are defined in order.
-            var exprChainResults = DecomposeChainedExpressionStatement(exprStmt);
-            FlushPendingStatements(statements);
-            statements.AddRange(exprChainResults);
-            return lowered;
-        }
-
-        // Handle chained method calls in return statements (e.g., return items.Where(...).First())
-        // Skip chains handled by native operations (string, StringBuilder, regex, char)
-        if (statement is ReturnStatementSyntax returnStmt
-            && returnStmt.Expression is InvocationExpressionSyntax returnChain
-            && IsChainedInvocation(returnChain)
-            && !WouldChainUseNativeOps(returnChain))
-        {
-            // CollectChainSteps may hoist lambdas to _pendingStatements;
-            // flush them before the chain binds so they are defined in order.
-            var chainResults = DecomposeChainedReturnStatement(returnStmt);
-            FlushPendingStatements(statements);
-            statements.AddRange(chainResults);
             return lowered;
         }
 
@@ -7241,7 +7158,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var converted = ConvertStatement(statement);
         if (converted != null)
         {
-            // Flush any hoisted temp binds from expression-level chains BEFORE the statement
             FlushPendingStatements(statements);
             statements.Add(converted);
         }
@@ -7284,7 +7200,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     }
 
     /// <summary>
-    /// Flushes any pending hoisted statements (from expression-level chain decomposition)
+    /// Flushes any pending hoisted statements
     /// into the target list, then clears the pending list.
     /// </summary>
     private void FlushPendingStatements(List<StatementNode> target)
@@ -8656,7 +8572,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         // Handle invocation expressions (method calls)
         if (expr is InvocationExpressionSyntax invocation)
         {
-            if (HasComputedCallTarget(invocation) || NeedsObliviousInstanceCallReceiver(invocation))
+            if (HasComputedCallTarget(invocation) || NeedsObliviousInstanceCallReceiver(invocation)
+                || invocation.Expression is MemberAccessExpressionSyntax access && NeedsNestedReceiver(access.Expression))
                 return new ExpressionStatementNode(GetTextSpan(node), ConvertInvocationExpression(invocation));
             // #1677: where the statement's own conversion starts; the fallback below converts the
             // invocation again and must not keep the first conversion's hoists.
@@ -8664,53 +8581,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             var target = ConvertInvocationTarget(invocation);
             // #1677 (Codex round 1): the receiver's hoists come first; C# evaluates the receiver
             // before the arguments.
-            // Handle complex targets that need hoisting (element access, chained calls, new-then-call)
             if (invocation.Expression is MemberAccessExpressionSyntax stmtMemberAccess)
             {
                 var stmtMethodName = stmtMemberAccess.Name.Identifier.Text;
                 var stmtSpan = GetTextSpan(node);
 
-                // Hoist indexer-then-call: dict["key"].Method() → temp = dict["key"]; temp.Method()
-                if (stmtMemberAccess.Expression is ElementAccessExpressionSyntax stmtElemAccess)
-                {
-                    var elemConverted = ConvertExpression(stmtElemAccess);
-                    var tempName = _context.GenerateId("_elem");
-                    _pendingStatements.Add(new BindStatementNode(
-                        stmtSpan, tempName, null, false, elemConverted, new AttributeCollection()));
-                    target = $"{tempName}.{stmtMethodName}";
-                }
-                // Hoist new-then-call: new Foo().Method() → temp = new Foo(); temp.Method()
-                else if (stmtMemberAccess.Expression is ObjectCreationExpressionSyntax
-                    || stmtMemberAccess.Expression is ImplicitObjectCreationExpressionSyntax)
-                {
-                    var newConverted = ConvertExpression(stmtMemberAccess.Expression);
-                    var newTypeHint = ExtractTypeHint(stmtMemberAccess.Expression);
-                    var tempName = _context.GenerateId("_new", newTypeHint);
-                    _pendingStatements.Add(new BindStatementNode(
-                        stmtSpan, tempName, null, false, newConverted, new AttributeCollection()));
-                    target = $"{tempName}.{stmtMethodName}";
-                }
-                // Hoist chained call: foo.Bar().Baz() → temp = foo.Bar(); temp.Baz()
-                else if (stmtMemberAccess.Expression is InvocationExpressionSyntax stmtInnerInvocation)
-                {
-                    var innerConverted = ConvertInvocationExpression(stmtInnerInvocation);
-                    var innerMethodHint = ExtractInnerMethodName(stmtInnerInvocation);
-                    var tempName = _context.GenerateId("_chain", innerMethodHint);
-                    _pendingStatements.Add(new BindStatementNode(
-                        stmtSpan, tempName, null, false, innerConverted, new AttributeCollection()));
-                    target = $"{tempName}.{stmtMethodName}";
-                }
-                // Hoist member access chains containing indexers (e.g., boxes[0].Instance.Method())
-                else if (stmtMemberAccess.Expression is MemberAccessExpressionSyntax && ContainsElementAccess(stmtMemberAccess.Expression))
-                {
-                    var chainConverted = ConvertExpression(stmtMemberAccess.Expression);
-                    var tempName = _context.GenerateId("_idx");
-                    _pendingStatements.Add(new BindStatementNode(
-                        stmtSpan, tempName, null, false, chainConverted, new AttributeCollection()));
-                    target = $"{tempName}.{stmtMethodName}";
-                }
-                // Hoist typeof-then-call and other complex targets
-                else if (stmtMemberAccess.Expression is not IdentifierNameSyntax
+                if (stmtMemberAccess.Expression is not IdentifierNameSyntax
                     && stmtMemberAccess.Expression is not MemberAccessExpressionSyntax
                     && stmtMemberAccess.Expression is not ThisExpressionSyntax
                     && stmtMemberAccess.Expression is not BaseExpressionSyntax
@@ -8727,7 +8603,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             var args = ConvertOrderedExpressions(invocation.ArgumentList.Arguments.Select(a => a.Expression),
                 stageComplexArguments: true);
 
-            // Hoist complex arguments (§NEW, §ARR, ternaries with §NEW) to temp bindings
             HoistComplexArguments(args, invocation.ArgumentList.Arguments);
 
             var hasNamedArgs = invocation.ArgumentList.Arguments.Any(a => a.NameColon != null);
@@ -9464,32 +9339,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         return results;
     }
 
-    /// <summary>
-    /// Checks if an expression is a chained method invocation (e.g., a.Where(...).First()).
-    /// </summary>
-    private bool IsChainedInvocation(ExpressionSyntax expression)
-    {
-        return expression is InvocationExpressionSyntax invocation
-            && !HasComputedCallTarget(invocation)
-            && invocation.Expression is MemberAccessExpressionSyntax memberAccess
-            && (memberAccess.Expression is InvocationExpressionSyntax
-                || memberAccess.Expression is ElementAccessExpressionSyntax);
-    }
-
-    /// <summary>
-    /// Checks if a chained invocation would be handled by native operations (string, StringBuilder,
-    /// regex, char) in ConvertInvocationExpression. If so, decomposition should be skipped to
-    /// preserve the native operation output.
-    ///
-    /// COUPLING NOTE: This heuristic mirrors the native-op detection in ConvertInvocationExpression
-    /// (lines ~2489-2568). The two must stay aligned:
-    ///   - StringBuilder detection here (line ~1456) ↔ TryGetStringBuilderOperation calls (lines ~2491-2514)
-    ///   - String method list here (line ~1462) ↔ TryGetStringOperation (line ~2501)
-    ///   - Static string/Regex/Char patterns here ↔ static checks (lines ~2532-2568)
-    /// If a new native op category is added to ConvertInvocationExpression, add a corresponding
-    /// check here, or those chains will be incorrectly decomposed instead of using native ops.
-    /// See also: CSharpToCalorConversionTests.StringBuilderChainPreservesNativeOps_* tests.
-    /// </summary>
     private bool WouldChainUseNativeOps(InvocationExpressionSyntax invocation)
     {
         if (invocation.Expression is not MemberAccessExpressionSyntax memberAccess)
@@ -9559,294 +9408,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 model.Compilation.GetSpecialType(receiverType.SpecialType));
     }
 
-    /// <summary>
-    /// Collects all steps in a method chain from innermost to outermost.
-    /// For a.Where(...).Select(...).First(), returns:
-    ///   [("a", "Where", args1), (null, "Select", args2), (null, "First", args3)]
-    /// where null target means "use previous step's result".
-    /// </summary>
-    private List<(string? baseTarget, string methodName, List<ExpressionNode> args, TextSpan span, List<StatementNode> hoists)> CollectChainSteps(
-        InvocationExpressionSyntax invocation)
-    {
-        var steps = new List<(string? baseTarget, string methodName, List<ExpressionNode> args, TextSpan span, List<StatementNode> hoists)>();
-        var current = invocation;
-        // #943 (D1 RO-SYN-3, RO-COPY-4): chain steps keep no argument modifiers; preserve.
-        if (invocation.DescendantNodesAndSelf(node => node is not AnonymousFunctionExpressionSyntax)
-                .OfType<ArgumentSyntax>().FirstOrDefault(a => !a.RefKindKeyword.IsKind(SyntaxKind.None)) is { } byReference)
-            throw EscalateExpression(byReference, "ref-parameter");
-        if (invocation.DescendantNodesAndSelf(node => node is not AnonymousFunctionExpressionSyntax)
-                .OfType<ArgumentSyntax>().FirstOrDefault(a => a.NameColon != null) is { } namedArgument)
-            throw EscalateExpression(namedArgument, "named-argument");
-
-        while (current.Expression is MemberAccessExpressionSyntax memberAccess)
-        {
-            var methodName = memberAccess.Name.Identifier.Text;
-            var span = GetTextSpan(current);
-            // #1677 (Codex round 1): each step's hoists are kept with the step and emitted right
-            // before its call, in C#'s order: the base receiver, then the step's arguments. They
-            // used to be emitted together ahead of the first call, outermost step first, so a
-            // later step's argument (`c.Next().Use(F().Val())`) ran before an earlier call.
-            var stepMark = _pendingStatements.Count;
-            var isBase = memberAccess.Expression is not InvocationExpressionSyntax;
-            string? baseTarget = null;
-            if (isBase)
-            {
-                // Base of the chain — has a concrete target
-                // If the base is an object creation (new Foo()), hoist to a temp bind
-                // so the chain decomposition produces §NEW + bind instead of raw text
-                if (memberAccess.Expression is ObjectCreationExpressionSyntax
-                    || memberAccess.Expression is ImplicitObjectCreationExpressionSyntax)
-                {
-                    var newConverted = ConvertExpression(memberAccess.Expression);
-                    var newTypeHint = ExtractTypeHint(memberAccess.Expression);
-                    baseTarget = _context.GenerateId("_new", newTypeHint);
-                    _pendingStatements.Add(new BindStatementNode(
-                        span, baseTarget, null, false, newConverted, new AttributeCollection()));
-                }
-                else
-                {
-                    baseTarget = memberAccess.Expression.ToString();
-                }
-            }
-
-            var args = ConvertOrderedExpressions(current.ArgumentList.Arguments.Select(a => a.Expression),
-                stageComplexArguments: true);
-
-            // Hoist complex arguments. An expression-bodied lambda stays in place: 0.30 writes
-            // it inline (`xs.Where(x => x > 0)`), and an untyped `let _lam = x => …` temp has no
-            // natural delegate type in C# (CS8917). Only a block body needs a binding of its own.
-            for (int i = 0; i < args.Count; i++)
-            {
-                if (IsBlockLambda(args[i]))
-                {
-                    RequireNaturallyTypedBlockLambda(args[i]);
-                    var tempName = _context.GenerateId("_lam", methodName);
-                    _pendingStatements.Add(new BindStatementNode(
-                        span, tempName, null, false, args[i], new AttributeCollection()));
-                    args[i] = new ReferenceNode(args[i].Span, tempName);
-                }
-                else if (args[i] is NewExpressionNode newNode)
-                {
-                    var tempName = _context.GenerateId("_new", newNode.TypeName);
-                    _pendingStatements.Add(new BindStatementNode(
-                        span, tempName, null, false, args[i], new AttributeCollection()));
-                    args[i] = new ReferenceNode(args[i].Span, tempName);
-                }
-                else if (args[i] is ConditionalExpressionNode condNode
-                    && ContainsComplexNode(condNode))
-                {
-                    var tempName = _context.GenerateId("_tern");
-                    _pendingStatements.Add(new BindStatementNode(
-                        span, tempName, null, false, args[i], new AttributeCollection()));
-                    args[i] = new ReferenceNode(args[i].Span, tempName);
-                }
-            }
-
-            if (isBase && HoistsHaveEffects(stepMark))
-                RequireFixedEarlierOperand(memberAccess.Expression, new ReferenceNode(span, baseTarget!),
-                    current.ArgumentList.Arguments.Select(argument => argument.Expression).ToArray());
-
-            var hoists = _pendingStatements.GetRange(stepMark, _pendingStatements.Count - stepMark);
-            _pendingStatements.RemoveRange(stepMark, hoists.Count);
-            steps.Add((baseTarget, methodName, args, span, hoists));
-            if (isBase)
-                break;
-            current = (InvocationExpressionSyntax)memberAccess.Expression;
-        }
-
-        // Reverse so innermost (base) is first
-        steps.Reverse();
-        return steps;
-    }
-
-    /// <summary>
-    /// Decomposes a chained invocation in a local declaration into multiple bind statements.
-    /// var result = products.Where(...).First()
-    /// becomes:
-    ///   var _chain1 = products.Where(...)
-    ///   var result = _chain1.First()
-    /// </summary>
-    private IReadOnlyList<StatementNode> DecomposeChainedLocalDeclaration(LocalDeclarationStatementSyntax node)
-    {
-        _context.RecordFeatureUsage("linq-method-chain");
-
-        var variable = node.Declaration.Variables.First();
-        var finalName = variable.Identifier.ValueText;
-        var finalTypeName = node.Declaration.Type.IsVar
-            ? null
-            : MapDeclarationType(
-                node.Declaration.Type,
-                variable.Initializer?.Value,
-                variable);
-        var finalIsMutable = _reassignedVariables.Contains(finalName);
-
-        var chainInvocation = (InvocationExpressionSyntax)variable.Initializer!.Value;
-        var steps = CollectChainSteps(chainInvocation);
-
-        return EmitChainSteps(steps, finalName, finalTypeName, finalIsMutable, GetTextSpan(node));
-    }
-
-    /// <summary>
-    /// Decomposes a chained invocation in an expression statement into bind + call statements.
-    /// products.Where(...).ToList()
-    /// becomes:
-    ///   var _chain1 = products.Where(...)
-    ///   _chain1.ToList()
-    /// </summary>
-    private IReadOnlyList<StatementNode> DecomposeChainedExpressionStatement(ExpressionStatementSyntax node)
-    {
-        _context.RecordFeatureUsage("linq-method-chain");
-        _context.IncrementConverted();
-
-        var chainInvocation = (InvocationExpressionSyntax)node.Expression;
-        var steps = CollectChainSteps(chainInvocation);
-
-        if (steps.Count < 2)
-        {
-            // Not actually chained, convert normally
-            return new[] { ConvertExpressionStatement(node) };
-        }
-
-        var results = new List<StatementNode>();
-        var span = GetTextSpan(node);
-        string? prevTempName = null;
-
-        // Emit all steps except the last as bind statements
-        for (int i = 0; i < steps.Count - 1; i++)
-        {
-            var step = steps[i];
-            var target = i == 0 ? step.baseTarget! : prevTempName!;
-            var tempName = _context.GenerateId("_chain", step.methodName);
-
-            results.AddRange(step.hoists);
-            var callExpr = new CallExpressionNode(step.span, $"{target}.{step.methodName}", step.args);
-            results.Add(new BindStatementNode(span, tempName, null, false, callExpr, new AttributeCollection()));
-            prevTempName = tempName;
-        }
-
-        // Last step becomes a call statement (no assignment, expression statement)
-        var lastStep = steps[^1];
-        var lastTarget = prevTempName!;
-        results.AddRange(lastStep.hoists);
-        results.Add(new CallStatementNode(
-            span,
-            $"{lastTarget}.{lastStep.methodName}",
-            false,
-            lastStep.args,
-            new AttributeCollection()));
-
-        return results;
-    }
-
-    /// <summary>
-    /// Decomposes a chained invocation in a return statement into bind statements + final return.
-    /// return products.Where(...).First()
-    /// becomes:
-    ///   var _chain1 = products.Where(...)
-    ///   return _chain1.First()
-    /// </summary>
-    private IReadOnlyList<StatementNode> DecomposeChainedReturnStatement(ReturnStatementSyntax node)
-    {
-        _context.RecordFeatureUsage("linq-method-chain");
-        _context.IncrementConverted();
-
-        var chainInvocation = (InvocationExpressionSyntax)node.Expression!;
-        var steps = CollectChainSteps(chainInvocation);
-
-        if (steps.Count < 2)
-        {
-            // Not actually chained, convert normally
-            return new[] { ConvertReturnStatement(node) };
-        }
-
-        var results = new List<StatementNode>();
-        var span = GetTextSpan(node);
-        string? prevTempName = null;
-
-        // Emit all steps except the last as bind statements
-        for (int i = 0; i < steps.Count - 1; i++)
-        {
-            var step = steps[i];
-            var target = i == 0 ? step.baseTarget! : prevTempName!;
-            var tempName = _context.GenerateId("_chain", step.methodName);
-
-            results.AddRange(step.hoists);
-            var callExpr = new CallExpressionNode(step.span, $"{target}.{step.methodName}", step.args);
-            results.Add(new BindStatementNode(span, tempName, null, false, callExpr, new AttributeCollection()));
-            prevTempName = tempName;
-        }
-
-        // Last step becomes the return value
-        var lastStep = steps[^1];
-        var lastTarget = prevTempName!;
-        results.AddRange(lastStep.hoists);
-        var lastCallExpr = new CallExpressionNode(lastStep.span, $"{lastTarget}.{lastStep.methodName}", lastStep.args);
-        results.Add(new ReturnStatementNode(span, lastCallExpr));
-
-        return results;
-    }
-
-    /// <summary>
-    /// Emits bind statements for chain steps, with the final step using the provided name and type.
-    /// </summary>
-    private IReadOnlyList<StatementNode> EmitChainSteps(
-        List<(string? baseTarget, string methodName, List<ExpressionNode> args, TextSpan span, List<StatementNode> hoists)> steps,
-        string finalName,
-        string? finalTypeName,
-        bool finalIsMutable,
-        TextSpan statementSpan)
-    {
-        if (steps.Count < 2)
-        {
-            // Not actually chained — fall back to single bind
-            var step = steps[0];
-            var callExpr = new CallExpressionNode(step.span, $"{step.baseTarget}.{step.methodName}", step.args);
-            return new List<StatementNode>(step.hoists)
-            {
-                new BindStatementNode(statementSpan, finalName, finalTypeName, finalIsMutable, callExpr, new AttributeCollection())
-            };
-        }
-
-        var results = new List<StatementNode>();
-        string? prevTempName = null;
-
-        for (int i = 0; i < steps.Count; i++)
-        {
-            _context.IncrementConverted();
-            var step = steps[i];
-            var target = i == 0 ? step.baseTarget! : prevTempName!;
-            var isLast = i == steps.Count - 1;
-
-            results.AddRange(step.hoists);
-            // Hoist complex arguments (§NEW, ternaries with §NEW) from chain step args
-            HoistComplexArguments(step.args);
-            if (_pendingStatements.Count > 0)
-            {
-                results.AddRange(_pendingStatements);
-                _pendingStatements.Clear();
-            }
-
-            var callExpr = new CallExpressionNode(step.span, $"{target}.{step.methodName}", step.args);
-
-            if (isLast)
-            {
-                // Final step uses the original variable name and type
-                results.Add(new BindStatementNode(
-                    statementSpan, finalName, finalTypeName, finalIsMutable, callExpr, new AttributeCollection()));
-            }
-            else
-            {
-                // Intermediate step uses a generated temp name with no type
-                var tempName = _context.GenerateId("_chain", step.methodName);
-                results.Add(new BindStatementNode(
-                    statementSpan, tempName, null, false, callExpr, new AttributeCollection()));
-                prevTempName = tempName;
-            }
-        }
-
-        return results;
-    }
-
     private IfStatementNode ConvertIfStatement(IfStatementSyntax node)
     {
         _context.RecordFeatureUsage("if");
@@ -9861,8 +9422,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         // #1633 audit: staging a call ahead of the condition moves it before the operands C#
         // evaluates first; that is allowed only when none of them can observe the call.
         var stagingKeepsOrder = CallStagingKeepsOrder(node.Condition);
-        // #1677 (Codex round 1): converting the condition can itself hoist a call ahead of the
-        // `if` (`_chainF = F()` for `F().N()`), which moves it the same way staging would.
+        // Converting the condition can itself move effects ahead of the `if`.
         if (!stagingKeepsOrder && !introducesLocals && HoistsHaveEffects(conditionMark))
             throw EscalateExpression(node.Condition, "compound-assignment-order");
         condition = HoistCallsFromCondition(condition, !introducesLocals && stagingKeepsOrder);
@@ -9891,8 +9451,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var pattern = new List<StatementNode>();
         foreach (var stmt in hoisted)
         {
-            if (stmt is BindStatementNode bind && !(bind.Name.StartsWith("_chain") || bind.Name.StartsWith("_cast") || bind.Name.StartsWith("_pre")
-                || bind.Name.StartsWith("_idx") || bind.Name.StartsWith("_elem") || bind.Name.StartsWith("_new")
+            if (stmt is BindStatementNode bind && !(bind.Name.StartsWith("_cast") || bind.Name.StartsWith("_pre")
+                || bind.Name.StartsWith("_new")
                 || bind.Name.StartsWith("_typeof") || bind.Name.StartsWith("_expr") || bind.Name.StartsWith("_asg")))
                 pattern.Add(stmt);
             else
@@ -13363,10 +12923,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     }
 
     /// <summary>
-    /// Hoists complex expression nodes (§NEW, §LAM) from argument lists to temp bindings.
-    /// The parser cannot handle these nested inside §C or constructor initializer arguments.
-    /// #1132: arrays are not hoisted. The inline `§ARR{…} … §/ARR{…}` form parses as an
-    /// argument, and hoisting ran its elements before the earlier arguments.
+    /// Stage block arguments in order. Ordinary constructors and arrays stay at their
+    /// argument position so earlier arguments run before their initializers.
     /// </summary>
     private void HoistComplexArguments(List<ExpressionNode> args, SeparatedSyntaxList<ArgumentSyntax>? syntax = null)
     {
@@ -13441,7 +12999,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             RequireNaturallyTypedBlockLambda(args[i]);
             var tempName = args[i] switch
             {
-                NewExpressionNode newNode => _context.GenerateId("_new", newNode.TypeName),
                 LambdaExpressionNode => _context.GenerateId("_lam"),
                 ListCreationNode listNode => _context.GenerateId("_list", listNode.ElementType),
                 DictionaryCreationNode => _context.GenerateId("_dict"),
@@ -13457,33 +13014,27 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private bool IsComplexArgument(ExpressionNode arg) =>
         !(_conditionalRegionDepth > 0 && IsInlineConditionalExpression(arg))
-        && (arg is NewExpressionNode || IsBlockLambda(arg)
+        && (IsBlockLambda(arg)
                 || arg is ListCreationNode or DictionaryCreationNode or SetCreationNode
             || arg is ConditionalExpressionNode cond
                 && (ContainsComplexNode(cond.WhenTrue) || ContainsComplexNode(cond.WhenFalse)));
 
     private static bool ContainsComplexNode(ExpressionNode node)
     {
-        return node is NewExpressionNode || IsBlockLambda(node)
+        return IsBlockLambda(node)
             || node is ListCreationNode or DictionaryCreationNode or SetCreationNode
             || (node is ConditionalExpressionNode cond
                 && (ContainsComplexNode(cond.WhenTrue) || ContainsComplexNode(cond.WhenFalse)));
     }
 
     /// <summary>
-    /// Hoists complex expression nodes (§NEW with initializers, §LIST, §DICT, §LAM, etc.)
+    /// Hoists block collections and lambdas
     /// to temp bindings when they would break inline expression contexts.
     /// </summary>
     private ExpressionNode HoistIfComplex(ExpressionNode node, TextSpan span)
     {
         if (_conditionalRegionDepth > 0 && IsInlineConditionalExpression(node))
             return node;
-        if (node is NewExpressionNode newNode && (newNode.Initializers.Count > 0 || newNode.Arguments.Count > 0))
-        {
-            var tempName = _context.GenerateId("_new", newNode.TypeName);
-            _pendingStatements.Add(new BindStatementNode(span, tempName, null, false, node, new AttributeCollection()));
-            return new ReferenceNode(span, tempName);
-        }
         if (node is ListCreationNode listNode)
         {
             var tempName = _context.GenerateId("_list", listNode.ElementType);
@@ -13831,7 +13382,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             return new NameOfExpressionNode(GetTextSpan(invocation), argText);
         }
         // #1677 (Codex round 1): C# evaluates the receiver before the arguments, so it is
-        // converted first and its hoists (`_chainNext = c.Next()`) come before the arguments'.
+        // converted first and its hoists come before the arguments'.
         // The safety net below reuses it instead of converting it again (a second conversion
         // repeated its hoists, such as a block lambda's bind).
         var convertedReceiver = invocation.Expression is MemberAccessExpressionSyntax receiverAccess
@@ -13841,7 +13392,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var args = ConvertOrderedExpressions(invocation.ArgumentList.Arguments.Select(a => a.Expression),
             stageComplexArguments: true);
 
-        // Hoist §NEW, §LAM, §ARR arguments to temp bindings — the parser cannot handle them nested inside §C
         HoistComplexArguments(args, invocation.ArgumentList.Arguments);
         if (invocation.Expression is MemberAccessExpressionSyntax receiver
             && (HoistsHaveEffects(argumentMark) || args.Any(EmitterMayHoist)))
@@ -13911,6 +13461,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 return stringOp;
             }
 
+            if (NeedsNestedReceiver(memberAccess.Expression))
+                return new ExpressionCallNode(span, new FieldAccessNode(span, targetExpr, methodName),
+                    args, argNames, argModifiers, typeArguments);
+
             // Handle cast-then-call pattern: ((SomeType)expr).Method()
             // Hoist the cast to a temp bind so the method call has a clean target.
             if (memberAccess.Expression is CastExpressionSyntax castExpr
@@ -13925,54 +13479,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 return new CallExpressionNode(span, $"{tempName}.{methodName}", args, argNames, argModifiers, typeArguments);
             }
 
-            // Handle chained method calls (e.g., products.GroupBy(...).Select(...))
-            // Hoist inner call to a temp bind so the outer call has a clean target.
-            // The temp bind is added to _pendingStatements which ConvertBlock flushes
-            // before the containing statement.
-            // Loop conditions use ConvertLoopCondition to keep these binds inside each iteration.
-            // NOTE: Native ops (string, StringBuilder, regex, char) above may already have
-            // returned, so this only fires for non-native chains. Statement-level decomposition
-            // in ConvertBlock uses WouldChainUseNativeOps to stay aligned — see its doc comment.
-            if (memberAccess.Expression is InvocationExpressionSyntax innerInvocation)
-            {
-                _context.RecordFeatureUsage("linq-method");
-                // #1677: targetExpr is this inner call, already converted (ConvertExpression on an
-                // invocation is ConvertInvocationExpression). Converting it again ran its own
-                // hoisted receivers twice: `() => c.Next().Next().Val()` called Next three times.
-                var innerConverted = targetExpr;
-                var innerMethodHint = ExtractInnerMethodName(innerInvocation);
-                var tempName = _context.GenerateId("_chain", innerMethodHint);
-                _pendingStatements.Add(new BindStatementNode(
-                    span, tempName, null, false, innerConverted, new AttributeCollection()));
-                return new CallExpressionNode(span, $"{tempName}.{methodName}", args, argNames, argModifiers, typeArguments);
-            }
-
-            // Handle indexer-then-call pattern: words[0].Method(...)
-            // Hoist the element access to a temp bind so the method call has a clean target.
-            if (memberAccess.Expression is ElementAccessExpressionSyntax)
-            {
-                // #1677 (Codex round 1): the receiver, already converted; converting it again ran
-                // its hoists twice.
-                var elementConverted = targetExpr;
-                var tempName = _context.GenerateId("_elem");
-                _pendingStatements.Add(new BindStatementNode(
-                    span, tempName, null, false, elementConverted, new AttributeCollection()));
-                return new CallExpressionNode(span, $"{tempName}.{methodName}", args, argNames, argModifiers, typeArguments);
-            }
-
-            // Handle new-then-call pattern: new Foo(...).Method(...)
-            // Hoist the §NEW to a temp bind so the method call has a clean target.
-            if (memberAccess.Expression is ObjectCreationExpressionSyntax
-                || memberAccess.Expression is ImplicitObjectCreationExpressionSyntax)
-            {
-                var newConverted = targetExpr; // already converted via ConvertExpression above
-                var newTypeHint = ExtractTypeHint(memberAccess.Expression);
-                var tempName = _context.GenerateId("_new", newTypeHint);
-                _pendingStatements.Add(new BindStatementNode(
-                    span, tempName, null, false, newConverted, new AttributeCollection()));
-                return new CallExpressionNode(span, $"{tempName}.{methodName}", args, argNames, argModifiers, typeArguments);
-            }
-
             // Handle typeof-then-call pattern: typeof(T).Method(...)
             // Hoist the typeof to a temp bind so the method call has a clean target.
             if (memberAccess.Expression is TypeOfExpressionSyntax
@@ -13983,18 +13489,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 var tempName = _context.GenerateId("_typeof");
                 _pendingStatements.Add(new BindStatementNode(
                     span, tempName, null, false, typeofConverted, new AttributeCollection()));
-                return new CallExpressionNode(span, $"{tempName}.{methodName}", args, argNames, argModifiers, typeArguments);
-            }
-
-            // Handle member access chains that contain indexers (e.g., boxes[0].Instance.Method())
-            // The direct expression may be MemberAccessExpressionSyntax, but an indexer deeper in
-            // the chain would produce [0] in the §C{} target string which the parser can't handle.
-            if (memberAccess.Expression is MemberAccessExpressionSyntax && ContainsElementAccess(memberAccess.Expression))
-            {
-                var chainConverted = targetExpr;
-                var tempName = _context.GenerateId("_idx");
-                _pendingStatements.Add(new BindStatementNode(
-                    span, tempName, null, false, chainConverted, new AttributeCollection()));
                 return new CallExpressionNode(span, $"{tempName}.{methodName}", args, argNames, argModifiers, typeArguments);
             }
 
@@ -14107,8 +13601,18 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         => new NullCoalesceNode(span, receiver,
             new ThrowExpressionNode(span, new ReferenceNode(span, "null")));
 
+    private static bool NeedsNestedReceiver(ExpressionSyntax receiver)
+    {
+        while (receiver is MemberAccessExpressionSyntax member)
+            receiver = member.Expression;
+        return receiver is InvocationExpressionSyntax or ElementAccessExpressionSyntax
+            or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax;
+    }
+
     private bool HasComputedCallTarget(InvocationExpressionSyntax invocation)
     {
+        if (invocation.Expression is MemberAccessExpressionSyntax access && NeedsNestedReceiver(access.Expression))
+            return !WouldChainUseNativeOps(invocation);
         if (invocation.Ancestors().Any(node => node is AssignmentExpressionSyntax
             || node is ForStatementSyntax loop && !loop.Statement.Span.Contains(invocation.Span)))
             return false;
@@ -14618,16 +14122,11 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         var currentExpr = ConvertExpression(query.FromClause.Expression);
 
         var body = query.Body;
-        string? continuationReceiverType = null;
         while (body != null)
         {
             // Process body clauses (where, orderby, let, join, additional from)
-            // Track the last join variable so we can fold the select into the join's result selector
-            string? lastJoinVar = null;
             foreach (var clause in body.Clauses)
             {
-                lastJoinVar = null; // Reset — only set if the LAST clause is a join
-
                 switch (clause)
                 {
                     case WhereClauseSyntax whereClause:
@@ -14680,24 +14179,18 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                             throw EscalateExpression(query, "linq-query");
                         var leftKey = ConvertExpression(joinClause.LeftExpression);
                         var rightKey = ConvertExpression(joinClause.RightExpression);
-                        // Default result selector: anonymous object with both range vars.
-                        // This will be replaced if a select clause immediately follows.
-                        var resultProjection = new AnonymousObjectCreationNode(span, new List<ObjectInitializerAssignment>
-                        {
-                            new ObjectInitializerAssignment(rangeVar, new ReferenceNode(span, rangeVar, isVerbatim: true)),
-                            new ObjectInitializerAssignment(joinVar, new ReferenceNode(span, joinVar, isVerbatim: true))
-                        });
+                        // Only a single join followed by a terminal select passes simpleJoinSelect.
+                        var resultProjection = ConvertLinqLambda(span, rangeVar,
+                            ((SelectClauseSyntax)body.SelectOrGroup).Expression).ExpressionBody!;
 
                         var outerKeyLambda = MakeLinqLambda(span, rangeVar, leftKey);
                         var innerKeyLambda = MakeLinqLambda(span, joinVar, rightKey);
                         var resultLambda = MakeLinqLambda2(span, rangeVar, joinVar, resultProjection);
 
-                        currentExpr = MakeChainedCall(span, currentExpr, "Join", new ExpressionNode[]
+                        return MakeChainedCall(span, currentExpr, "Join", new ExpressionNode[]
                         {
                             joinCollection, outerKeyLambda, innerKeyLambda, resultLambda
                         });
-                        lastJoinVar = joinVar;
-                        break;
                     }
                     case FromClauseSyntax additionalFrom:
                     {
@@ -14716,27 +14209,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             if (body.SelectOrGroup is SelectClauseSyntax selectClause)
             {
                 var selector = ConvertLinqLambda(span, rangeVar, selectClause.Expression);
-                var projection = selector.ExpressionBody!;
-
-                if (lastJoinVar != null
-                    && currentExpr is CallExpressionNode joinCall
-                    && joinCall.Arguments.Count == 4)
-                {
-                    // Fold the select projection into the Join's result selector (4th arg),
-                    // matching how C# compiles join...select into a single .Join() call.
-                    var newResultLambda = MakeLinqLambda2(span, rangeVar, lastJoinVar, projection);
-                    currentExpr = new CallExpressionNode(span, joinCall.Target, new ExpressionNode[]
-                    {
-                        joinCall.Arguments[0], joinCall.Arguments[1], joinCall.Arguments[2], newResultLambda
-                    });
-                }
-                else if (body.Clauses.Count == 0
+                if (body.Clauses.Count == 0
                     || selectClause.Expression is not IdentifierNameSyntax selected
                     || selected.Identifier.ValueText != rangeVar.TrimStart('@'))
                 {
                     // A bare from/select must call Select even for an identity projection.
-                    currentExpr = MakeChainedCall(span, currentExpr, "Select", new ExpressionNode[] { selector },
-                        continuationReceiverType);
+                    currentExpr = MakeChainedCall(span, currentExpr, "Select", [selector]);
                 }
             }
             else if (body.SelectOrGroup is GroupClauseSyntax groupClause)
@@ -14757,10 +14235,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             // Handle continuation (into g ...)
             if (body.Continuation != null)
             {
-                var resultType = (_semanticModel?.GetSymbolInfo(body.SelectOrGroup).Symbol as IMethodSymbol)?.ReturnType;
-                continuationReceiverType = resultType != null && CanNameQueryParameterType(resultType)
-                    ? TypeMapper.CSharpToCalor(resultType.ToDisplayString())
-                    : null;
                 rangeVar = body.Continuation.Identifier.Text;
                 body = body.Continuation.Body;
             }
@@ -14859,25 +14333,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             expressionBody: body, statementBody: null, attributes: new AttributeCollection());
     }
 
-    /// <summary>
-    /// Creates a chained method call node (e.g., collection.Where(...)).
-    /// The receiver expression is emitted to Calor to form the target string.
-    /// </summary>
-    private CallExpressionNode MakeChainedCall(TextSpan span, ExpressionNode receiver, string methodName,
-        IReadOnlyList<ExpressionNode> arguments, string? receiverType = null)
-    {
-        // Hoist complex receivers to temp bindings instead of embedding raw Calor
-        // in the target string — section markers (§C, §NEW, etc.) break the parser
-        // when they appear inside §C{...} target braces.
-        if (receiver is ReferenceNode refNode)
-        {
-            return new CallExpressionNode(span, $"{refNode.Name}.{methodName}", arguments);
-        }
-        var tempName = _context.GenerateId("_chain", methodName);
-        _pendingStatements.Add(new BindStatementNode(
-            span, tempName, receiverType, false, receiver, new AttributeCollection()));
-        return new CallExpressionNode(span, $"{tempName}.{methodName}", arguments);
-    }
+    private static ExpressionNode MakeChainedCall(TextSpan span, ExpressionNode receiver, string methodName,
+        IReadOnlyList<ExpressionNode> arguments) => receiver is ReferenceNode reference
+            ? new CallExpressionNode(span, $"{reference.Name}.{methodName}", arguments)
+            : new ExpressionCallNode(span, new FieldAccessNode(span, receiver, methodName), arguments);
 
     private ListCreationNode ConvertListCreation(ObjectCreationExpressionSyntax objCreation, string elementType)
     {
@@ -17665,42 +17124,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             return cast.Type.ToString().Split('.').Last().Split('<').First();
         if (expression is ParenthesizedExpressionSyntax paren && paren.Expression is CastExpressionSyntax innerCast)
             return innerCast.Type.ToString().Split('.').Last().Split('<').First();
-        return "";
-    }
-
-    /// <summary>
-    /// Checks if an expression chain contains an ElementAccessExpressionSyntax (indexer like [0])
-    /// at any depth. Used to detect chains like boxes[0].Instance.Property that would
-    /// produce [0] in §C{} targets which the parser can't handle.
-    /// </summary>
-    private static bool ContainsElementAccess(ExpressionSyntax expr)
-    {
-        var current = expr;
-        while (current != null)
-        {
-            if (current is ElementAccessExpressionSyntax)
-                return true;
-            if (current is MemberAccessExpressionSyntax ma)
-                current = ma.Expression;
-            else if (current is InvocationExpressionSyntax inv)
-                current = inv.Expression;
-            else if (current is ConditionalAccessExpressionSyntax ca)
-                current = ca.Expression;
-            else
-                break;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Extracts the method name from an invocation expression for use as a naming hint.
-    /// </summary>
-    private static string ExtractInnerMethodName(InvocationExpressionSyntax invocation)
-    {
-        if (invocation.Expression is MemberAccessExpressionSyntax memberAccess)
-            return memberAccess.Name.Identifier.Text;
-        if (invocation.Expression is IdentifierNameSyntax identifier)
-            return identifier.Identifier.Text;
         return "";
     }
 }

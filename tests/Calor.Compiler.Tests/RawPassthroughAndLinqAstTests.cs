@@ -73,21 +73,15 @@ public class RawPassthroughAndLinqAstTests
 
         Assert.NotNull(result.Ast);
 
-        // MakeChainedCall hoists intermediate calls to temp bindings,
-        // so both Where and Select are separate CallExpressionNode objects.
-        var allNodes = CollectAllNodes(result.Ast);
-        var callNodes = allNodes.OfType<CallExpressionNode>().ToList();
-
-        Assert.True(callNodes.Count >= 2,
-            $"Expected at least 2 CallExpressionNodes (Where + Select), got {callNodes.Count}");
-
-        // The outermost call is Select, with a hoisted temp var as its target
-        var outerCall = callNodes.First(c => c.Target.Contains("Select"));
-        Assert.NotNull(outerCall);
-
-        // The Select call should have a lambda argument for the projection
-        var lambdaArg = outerCall.Arguments.OfType<LambdaExpressionNode>().FirstOrDefault();
-        Assert.NotNull(lambdaArg);
+        var binding = Assert.Single(CollectAllNodes(result.Ast).OfType<BindStatementNode>(), b => b.Name == "result");
+        var select = Assert.IsType<ExpressionCallNode>(binding.Initializer);
+        var member = Assert.IsType<FieldAccessNode>(select.TargetExpression);
+        Assert.Equal("Select", member.FieldName);
+        var where = Assert.IsType<CallExpressionNode>(member.Target);
+        Assert.Equal("items.Where", where.Target);
+        Assert.IsType<LambdaExpressionNode>(Assert.Single(where.Arguments));
+        Assert.IsType<LambdaExpressionNode>(Assert.Single(select.Arguments));
+        Assert.DoesNotContain("_chain", result.CalorSource);
     }
 
     [Fact]

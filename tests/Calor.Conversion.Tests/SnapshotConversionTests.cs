@@ -525,9 +525,15 @@ public class SnapshotConversionTests
                 var optionalConstructorParentheses = original.EndsWith("/13-08.approved.calr", StringComparison.Ordinal);
                 var liftedRawExpression = optionalConstructorParentheses
                     || original.EndsWith("/12-01.approved.calr", StringComparison.Ordinal);
+                var baseline = historical;
+                if (Path.GetFileName(original) is "05-02.approved.calr" or "05-03.approved.calr" or "07-04.approved.calr")
+                {
+                    Assert.DoesNotContain("_chain", after);
+                    baseline = InlineHistoricalChains(historical);
+                }
                 foreach (var symbols in new string[][] { [], ["NET6_0_OR_GREATER"] })
                     Assert.Equal(
-                        SnapshotDeclarations(historical, optionalConstructorParentheses, liftedRawExpression, symbols),
+                        SnapshotDeclarations(baseline, optionalConstructorParentheses, liftedRawExpression, symbols),
                         SnapshotDeclarations(actual, optionalConstructorParentheses, liftedRawExpression, symbols));
             }
         }
@@ -536,6 +542,23 @@ public class SnapshotConversionTests
         Assert.Equal(expected.NativeErrors,
             production.Diagnostics.Where(diagnostic => diagnostic.IsError)
                 .Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}"));
+    }
+
+    private static string InlineHistoricalChains(string source)
+    {
+        var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
+        while (root.DescendantNodes().OfType<VariableDeclaratorSyntax>()
+            .FirstOrDefault(variable => variable.Identifier.Text.StartsWith("_chain", StringComparison.Ordinal)) is { } temp)
+        {
+            var use = Assert.Single(root.DescendantNodes().OfType<IdentifierNameSyntax>()
+                .Where(name => name.Identifier.Text == temp.Identifier.Text));
+            var declaration = Assert.IsType<LocalDeclarationStatementSyntax>(temp.Parent!.Parent);
+            var replacement = Assert.IsType<InvocationExpressionSyntax>(temp.Initializer!.Value);
+            root = root.TrackNodes(declaration, use);
+            root = root.ReplaceNode(root.GetCurrentNode(use)!, replacement);
+            root = root.RemoveNode(root.GetCurrentNode(declaration)!, SyntaxRemoveOptions.KeepExteriorTrivia)!;
+        }
+        return root.ToFullString();
     }
 
     private sealed record SnapshotProjectionExpectation(

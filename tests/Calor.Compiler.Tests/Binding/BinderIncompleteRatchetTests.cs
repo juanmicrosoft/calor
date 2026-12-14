@@ -585,6 +585,10 @@ public class BinderIncompleteRatchetTests
     /// 1b2c0cb67 (i7, unspaced member access): 15 files visits −83, errors −1; enum reads such as
     /// <c>LogEventLevel.Fatal</c> now report as one dotted name (13 files' messages). 1b1fc16e4
     /// (i8): LogContext's row returns. No other merge moves this leg.</item>
+    /// <item><b>#1742</b>: 6496 → 6461 visits. Nesting eliminates references to 31 constructor
+    /// temporaries, one staged argument and three chain results. LevelOverrideMap and
+    /// MessageTemplate gain two and one exact source spans respectively. Eight files' diagnostic
+    /// positions move; their codes, messages and span texts are unchanged.</item>
     /// </list>
     /// <para>Every source identity (SourceHash, SelectedSourceHash, SourceExpressions) still equals
     /// the immutable binder-source-coverage.json, and incomplete diagnostics stay zero.</para>
