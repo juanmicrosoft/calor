@@ -445,6 +445,8 @@ The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, a
 
 <!-- #1833 appends dated entries here without editing the table. -->
 
+- Checkpoint 2026-12-14: not decided, treated as the fallback outcome until changed.
+
 ## 5. Milestone close-out
 
 After publication and before closing the tracker milestone, follow the [seven-step checklist in the release policy](../release-policy.md#milestone-close-out) and post the completed record on the release PR. The first milestone-specific release value is the #1843 proof-yield **after** table at the release commit for its milestone.
