@@ -80,7 +80,9 @@ The write hook allows C# test files under a directory named exactly `tests`
 (since 0.32) and blocks other `.cs` files; see [calor hook](/docs/cli/hook/).
 It validates rename destinations and multi-file patches, but it is
 a guardrail rather than a security boundary. Shell commands and specialized
-file-change paths can bypass lifecycle hooks. Run the smoke test in
+file-change paths can bypass lifecycle hooks. On Codex CLI 0.172.0, `apply_patch` ran neither
+hook phase in the #709 smoke run (2026-12-14), as on 0.144.6 in July. The enforcement is
+`scripts/check-calor-first-diff.sh` in CI. Run the smoke test in
 `bench/phase0-agent-native/CODEX-SMOKE.md` and keep repository CI checks enabled.
 
 ---
