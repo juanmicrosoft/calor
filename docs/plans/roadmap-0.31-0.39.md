@@ -44,6 +44,11 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 | #1743 | Unclaimed |
 | #1735 | Unclaimed |
 
+| Moved out of 0.33 | Capacity claimed by |
+|---|---|
+| #1836 (to 0.34, 2026-12-14; `calor check` compile segment 3,776 ms against its 1 s budget, still over after #2064 and #2091; 2,887 ms at the 0.33.0 release commit) | Unclaimed. Agent proceeding on default: the move came after the other 0.33 work had merged, so no issue took its place. |
+| #1833 (to 0.34 at the 0.33 close; stays open until the maintainer merges outcome P or F) | Unclaimed. The default line in the [checkpoint log](#checkpoint-log) meets the 0.33 exit criterion; the record itself is a decision, not scheduled work. |
+
 | Moved out of 0.34 | Capacity claimed by |
 |---|---|
 | #1854 (to 0.35, 2026-12-13) | Stages 0 and 1 of the [optimization pilot](0.34-optimization-pilot-registration.md), a maintainer exception to the 0.38 hold. The hold itself is unchanged. #851 and #1859 depend on #1854 and wait for it. |
@@ -408,6 +413,23 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
 | A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). 0.33: the example bank (#1835) serves 104 compiler-checked programs through `calor_help`, 16 of them whole-task programs; its effect on agents is not measured. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
 | Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Rust (#1831, 0.33): one cost-distance reading on two green-field tasks with one agent and one model. Rust against C# is mixed; Calor costs more than Rust on both tasks ([report](../../bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md)). It is not a benefit test. | #1605 (0.31), #1831 (0.33) |
+
+### Scorecard at 0.33.0
+
+Release commit `2ce70771dedde565128198e1b0c9dbbd8e1515d8` (#2111). Code readings are at that commit. "Last measured" names the newest published measurement and its commit; a row that no run measures says since which version.
+
+| Capability | At 0.33.0 | Last measured |
+|---|---|---|
+| Whole bug classes rejected at build | Unchanged from 0.30: null at three boundaries for `string` values, effects, refinements; `match` exhaustiveness for `bool` and union types only; no disposal check (the six files in `Analysis/BugPatterns/Patterns/`). The 0.32 window decided every #1800 row as opt-in, a warning or not landed (`docs/design/0.32-breaking-window.md:90-93`). The union spelling is decided (#1797) but not implemented (#1643, 0.34). | Defect-class base rates in agent output: not measured since 0.30. Not measurable in Stage 1 (0 opportunities) or the #1645 re-run (29 valid Calor runs, floor 30). |
+| Diagnostics that carry a fix | 8 sites build a fix marked safe to apply (`Formatting/CalorFormatter.cs:445`, `:485`; `Parsing/Parser.cs:447`, `:463`, `:531`, `:740`; `Parsing/Lexer.cs:406`, `:415`), five of them conditionally, against 257 diagnostic codes. #1790 added fixes for the diagnostics agents hit. | Code reading at the release commit. Fix use by agents: not measured since 0.30. |
+| Tests written in the language | `calor test` and `calor check` run `tests/*.calr` xUnit tests as well as `tests/*.cs` (#1825, #2094; `Commands/TestCommand.cs:35-47`). The write hook allows `.calr` files and C# files under `tests/` (`Commands/HookCommand.cs:280-306`). | CI tests of #2094; 0.33 exit criterion met. |
+| One command that builds, tests and checks | `calor check`. On the 106-file fixture after a one-file edit, its in-process compile segment takes 2,887 ms (median of five) (budget 1 s, over; owner #1836, moved to 0.34). | `performance.yml` [run 49302899097](https://github.com/juanmicrosoft/calor/actions/runs/49302899097) at the release commit. |
+| Fast warm feedback | MCP write P50 22.0 ms, P99 99.0 ms (within PP-L1). `CompileCalor` task time after a one-file body edit 873, 748 and 754 ms for edits (a), (b) and (c) (budget 1 s, within since #2064). `calor watch` not measurable (71 files per rebuild). | `performance.yml` [run 49302899097](https://github.com/juanmicrosoft/calor/actions/runs/49302899097) at the release commit. |
+| A run that fails unless contracts are proven | Unchanged: none. `calor verify` exits 0 on unknown, timeout and unsupported (`Commands/VerifyCommand.cs:150-154`). | Code reading; #1868 (0.35). |
+| A check that fails when a change alters what a function promises | Unchanged: none. `calor verify --weakening-check` compares two files and exits 0. | Code reading; #1702 pilot-independent half due in 0.34. |
+| A stable language | First edition `2026` declared on the agent's default in the #1846 record (`docs/plans/0.33-edition-reaffirmation.md`, #2105). The promise is in `docs/semantics/editions.md`; the compiler accepts `edition 2026` (`SemanticsVersion.cs:242`), and an unmarked module is the first edition. In force from 0.33.0. | Record of 2026-12-14. |
+| A reference the agent already knows | No training prior. The example bank (#1835) serves 104 compiler-checked programs through `calor_help`. `calor init` writes per-agent files from one reference (#1650). | Effect of the bank on agents: not measured since it shipped in 0.33. Delivery variants: not measured since 0.31 (Stage 2 not run). |
+| Cost per accepted task | Stage 1 on 0.30: Calor's API-price-equivalent cost ratio to C# has its whole 90% interval above 1 on the registered pool. #1645 re-run: Calor/C# 1.510 [1.468, 1.557] on the green-field pool; every regressed pair recovered against v0.29. Rust (#1831): Calor costs about twice Rust on both tasks. Codex not measured (#1811). | `rerun-1645-033` at `7ab96421d` and `rust-b1-033` at `b79971693` (0.33 epochs, `claude-opus-5-5`); not at the release commit. |
 
 ## 4. Adopter fallback
 
