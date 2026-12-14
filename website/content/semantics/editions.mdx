@@ -10,9 +10,37 @@ reports by default. A module can name its edition with an optional
 
 ## Current state
 
-No edition is declared yet. The compiler parses the marker but knows no edition
-name, so any marker is an error (`Calor0706`). Leave the line out. A module
-without a marker is read as the first edition, and that never changes.
+The first edition is **`2026`**, the language of the 0.33 release. The promise below covers
+every module. A module without a marker is read as the first edition, and that never changes.
+
+The compiler accepts the line `edition 2026`. Any other year is an error (`Calor0706`).
+
+## Compatibility promise
+
+1. A module that compiles under the edition keeps compiling, with the same meaning, under
+   every later compiler that supports the edition. No accepted spelling is removed or given a
+   new meaning.
+2. New syntax may be added only if no module that compiled before stops compiling or changes
+   meaning. Reserving a word that could be an identifier does not count as adding syntax.
+3. A new error that is on by default and rejects a module that compiles under the edition is a
+   breaking change. New checks arrive as warnings, as a per-module opt-in, or in a new edition.
+4. A breaking change makes a new edition. It ships with a `calor fix` rule that migrates the
+   code.
+5. **Older editions.** Once a newer edition exists, the compiler keeps accepting the older one
+   for at least one more minor release. Dropping it also needs a shipped rewriter.
+6. **Soundness fixes.** A fix may reject a program when the compiler was accepting it wrongly:
+   a false proof, a built-in effect contract that was wrongly pure, or an effect the compiler
+   failed to charge. Each such fix ships with a release note, a suggested fix and a
+   `calor fix --migrate` rule that lists the affected calls. Assumptions listed in the
+   [effects reference](/docs/syntax-reference/effects/) are not tightened this way.
+7. **Tool layout.** Changes to how the tools treat files, with no change to the language, are
+   not covered. They are listed in the release notes. Example: top-level `tests/*.calr` files
+   are now test sources for `calor test` and `calor check`.
+8. **Expected additions.** New spellings for C# constructs the converter learns in 0.34 are
+   expected. They are additions under point 2.
+9. **Not promised:** the generated C# text, diagnostic wording, warnings, and `calor convert`
+   output. A module-level `invariant` is accepted but not checked. Checking it may arrive only
+   as an opt-in or in a new edition.
 
 ## Syntax
 
