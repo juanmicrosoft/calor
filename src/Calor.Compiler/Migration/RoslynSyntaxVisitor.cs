@@ -12753,19 +12753,23 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     {
         if (DefaultNameCollides(at))
             throw EscalateExpression(at, "default-member-collision");
-        if (at is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.DefaultLiteralExpression)
-            && _semanticModel?.GetTypeInfo(literal).ConvertedType is
-                { IsValueType: true, SpecialType: not SpecialType.None } convertedType
-            && PrimitiveDefaultValue(convertedType.ToDisplayString(
-                SymbolDisplayFormat.MinimallyQualifiedFormat), span) is { } primitive)
-            return primitive;
-        // Native source has no bare `default` (types.mdx): a reference target takes `null`, and
-        // any other target (struct, enum, type parameter) keeps its member as C#.
         if (at is LiteralExpressionSyntax defaultLiteral)
         {
-            if (_semanticModel?.GetTypeInfo(defaultLiteral).ConvertedType is
-                { IsReferenceType: true, TypeKind: not (TypeKind.Error or TypeKind.Dynamic) })
+            var target = _semanticModel?.GetTypeInfo(defaultLiteral).ConvertedType;
+            if (defaultLiteral.IsKind(SyntaxKind.DefaultLiteralExpression)
+                && target is { IsValueType: true, SpecialType: not SpecialType.None }
+                && PrimitiveDefaultValue(target.ToDisplayString(
+                    SymbolDisplayFormat.MinimallyQualifiedFormat), span) is { } primitive)
+                return primitive;
+            if (target is { IsReferenceType: true, TypeKind: not (TypeKind.Error or TypeKind.Dynamic) })
                 return new ReferenceNode(span, "null");
+            // The signature fixes the target type. Keep the literal, not new T():
+            // a struct can have a user-written parameterless constructor.
+            if (target is { TypeKind: TypeKind.Struct }
+                && defaultLiteral.IsKind(SyntaxKind.DefaultLiteralExpression)
+                && defaultLiteral.Parent is EqualsValueClauseSyntax { Parent: ParameterSyntax parameter }
+                && parameter.Parent?.Parent is MethodDeclarationSyntax { Parent: InterfaceDeclarationSyntax })
+                return new ReferenceNode(span, "default");
             throw EscalateExpression(defaultLiteral, "default-expression");
         }
         if (at is LocalDeclarationStatementSyntax local)
