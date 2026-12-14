@@ -49,6 +49,7 @@ dotnet tool update -g calor
 | [`calor fix`](/calor/cli/fix/) | Bulk, reversible source rewrites (e.g. drop legacy closing-tag IDs) |
 | `calor import` | Generate effect manifests (and assumed-provenance contract facts) for a package's public surface |
 | `calor review-packet` | Assemble a per-change review packet that leads with the unproven remainder |
+| [`calor classify-change`](/calor/cli/classify-change/) | Compare obligations in two local Git commits against the base policy |
 | [`calor mcp`](/calor/cli/mcp/) | Start MCP server for AI agent tool integration |
 | `calor primer` | Print the bundled syntax primer to stdout. No project, MCP server, or network connection is required. |
 | [`calor self-check docs`](/calor/cli/self-check/) | Verify agent-facing docs against the implementation (keywords, diagnostic codes, effect codes, parseable examples, version); exits nonzero on drift |

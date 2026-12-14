@@ -91,6 +91,7 @@ Commands:
   import <package>               Generate effect manifests (and assumed-provenance contract facts) for a package's public surface
   verify <files>                 Verify contracts in Calor files using Z3 SMT solver
   review-packet <files>          Assemble a per-change review packet that leads with the unproven remainder
+  classify-change <base> <head>  Compare committed Calor obligations offline against the base policy
   lsp                            Start the Calor Language Server (stdio transport)
   mcp                            Start the Calor MCP server for AI coding agents
   primer                         Print the Calor syntax primer
@@ -1179,6 +1180,29 @@ Options:
 
 Unknown option: accepted by parser (not invoked)
 Missing argument: exit=1 stderr="Required argument missing for command: \u0027review-packet\u0027.\n\n"
+## calor classify-change
+Aliases: []
+Argument base arity=1..1 default=none
+Argument head arity=1..1 default=none
+Option --approval aliases=[] arity=1..1 required=False recursive=False default=none
+Description:
+  Compare committed Calor obligations offline against the base policy
+
+Usage:
+  calor classify-change <base> <head> [options]
+
+Arguments:
+  <base>  Trusted base commit or ref
+  <head>  Proposed commit or ref
+
+Options:
+  --approval <approval>  Independent signed approval outside the repository
+  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help         Show help and usage information
+
+Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
+Missing argument: exit=1 stderr="Required argument missing for command: \u0027classify-change\u0027.\nRequired argument missing for command: \u0027classify-change\u0027.\n\n"
 ## calor lsp
 Aliases: []
 Description:
