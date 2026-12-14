@@ -554,6 +554,13 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
         line = {"pair": pair_id, "label": arm["label"], "run": k, "attempt": attempt,
                 "exit": proc.returncode, "invalid": invalid, "costUsd": cost, "spentUsd": ledger.spent}
         print(json.dumps(line, sort_keys=True), flush=True)
+        try:
+            isolation_reason = json.loads((slot / "isolation.json").read_text(encoding="utf-8")).get("invalidReason")
+        except (OSError, ValueError):
+            isolation_reason = None
+        if isolation_reason == "sandbox-denial":
+            return ("stopped-isolation", "%s/%s/run-%d attempt %d: a Seatbelt denial was recorded (abort trigger)"
+                    % (pair_id, arm["label"], k, attempt))
         if billing:
             return ("stopped-billing", "%s/%s/run-%d attempt %d: %s"
                     % (pair_id, arm["label"], k, attempt, billing))

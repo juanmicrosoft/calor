@@ -1654,14 +1654,16 @@ check_isolation() {
     # --heuristic-outside-read flag (#1811): only a successful read of an existing outside
     # path invalidates; an absent or unknowable target is listed in flaggedOutsideReads.
     local verdict flagged='[]'
-    printf '%s' "$attempts" > "$out/.outside-attempts.json"
-    verdict="$(python3 "$ARM_ISOLATION" outside-verdict "$out/.outside-attempts.json" \
-        --mode "$HEURISTIC_OUTSIDE_READ")" || { verdict='{"invalid":true,"flagged":[]}'; reason=outside-attempt-log; }
-    rm -f "$out/.outside-attempts.json"
-    [[ "$(jq -r .invalid <<<"$verdict")" != "true" ]] || reason=outside-read
-    flagged="$(jq -c .flagged <<<"$verdict")"
     denials="$(python3 "$ARM_ISOLATION" denials "$out")" || \
         denials='{"status":"unavailable","reason":"denial-log command failed","entries":[]}'
+    printf '%s' "$attempts" > "$out/.outside-attempts.json"
+    printf '%s' "$denials" > "$out/.denials.json"
+    verdict="$(python3 "$ARM_ISOLATION" outside-verdict "$out/.outside-attempts.json" \
+        --mode "$HEURISTIC_OUTSIDE_READ" --denials-json "$out/.denials.json")" \
+        || { verdict='{"invalid":true,"flagged":[]}'; reason=outside-attempt-log; }
+    rm -f "$out/.outside-attempts.json" "$out/.denials.json"
+    [[ "$(jq -r .invalid <<<"$verdict")" != "true" ]] || reason="$(jq -r '.reason // "outside-read"' <<<"$verdict")"
+    flagged="$(jq -c .flagged <<<"$verdict")"
     ISOLATION_JSON="$(jq -n --arg mode "$mode" --arg platform "$(uname -s)" \
         --argjson staged "$STAGED_PRODUCT_JSON" --argjson scrub "$scrub" --arg reason "$reason" \
         --argjson canary "$ISOLATION_CANARY_JSON" --argjson attempts "$attempts" --argjson denials "$denials" \

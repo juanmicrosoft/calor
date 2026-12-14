@@ -183,6 +183,10 @@ class PathScrubTests(unittest.TestCase):
         self.assertEqual(verdict([probe, absent, denied], "flag"), {"invalid": False, "flagged": [probe]})
         self.assertEqual(verdict([probe, real], "flag"), {"invalid": True, "flagged": []})
         self.assertEqual(verdict([absent, denied], "invalidate"), {"invalid": False, "flagged": []})
+        # A recorded Seatbelt denial invalidates in flag mode whatever the heuristic says.
+        denial = [{"operation": "file-read-data", "path": "/private/etc/shells"}]
+        self.assertEqual(verdict([], "flag", denial), {"invalid": True, "reason": "sandbox-denial", "flagged": []})
+        self.assertEqual(verdict([probe], "flag", denial)["reason"], "sandbox-denial")
         with self.assertRaises(ValueError):
             verdict([], "ignore")
 
