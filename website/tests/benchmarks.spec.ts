@@ -15,6 +15,8 @@ for (const width of [1366, 390]) {
     await expect(summary).not.toContainText('wins');
     await summary.getByRole('link', { name: 'Read about the research and its limits' }).click();
     await expect(page).toHaveURL(/\/docs\/benchmarking\/$/);
+    await expect(page.locator('article')).toContainText('9 of 9 seeded defects');
+    await expect(page.locator('article')).toContainText('Neither study measured human review time');
     await page.locator('article a[href$="/docs/benchmarking/results/"]').click();
     const article = page.locator('article');
     await expect(article).not.toContainText('demonstrating advantages');

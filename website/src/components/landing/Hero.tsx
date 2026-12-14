@@ -230,7 +230,7 @@ export function Hero() {
                 </Link>
               </Button>
               <Button variant="outline" size="lg" asChild className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm">
-                <a href="#discount-example" onClick={() => trackCtaClick('example')}>See a change Calor rejects</a>
+                <Link href="#discount-example" onClick={() => trackCtaClick('example')}>See a change Calor rejects</Link>
               </Button>
             </div>
           </div>

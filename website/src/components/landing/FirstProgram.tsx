@@ -3,19 +3,19 @@ import landingSnippets from './snippets.json';
 export function FirstProgram() {
   const diagnostic = landingSnippets.discountLog.expectedDiagnostics[0];
   return (
-    <section id="discount-example" aria-labelledby="first-program-title" className="mx-auto max-w-3xl scroll-mt-24 px-6 pt-10 lg:px-8">
+    <section id="discount-example" aria-labelledby="first-program-title" className="mx-auto w-full max-w-3xl scroll-mt-24 px-6 pt-10 lg:px-8">
       <h2 id="first-program-title" className="text-3xl font-bold tracking-tight">
         The discount is still right. Why did the build fail?
       </h2>
       <p className="mt-4">
-        Your pricing function calculates a 10% discount. It declares that it has no side effects
-        with a single <strong className="font-mono">!</strong>. Your coding agent leaves the math
+        Your pricing function calculates a 10% discount. A single <strong className="font-mono">!</strong> declares
+        that it has no side effects. Your coding agent leaves the math
         alone but adds one line to print the order total for debugging.
       </p>
       <div className="mt-6 overflow-hidden rounded-xl border">
         <div className="bg-calor-navy p-4 text-white">
           <p className="mb-2 text-sm font-semibold">Pricing.calr · Added line</p>
-          <pre className="overflow-x-auto text-sm"><code>{landingSnippets.discountLog.code}</code></pre>
+          <pre className="whitespace-pre-wrap break-all text-xs sm:text-sm"><code>{landingSnippets.discountLog.code}</code></pre>
         </div>
         <div className="border-t bg-muted/30 p-4">
           <h3 className="font-semibold">Build failed · {diagnostic.code}</h3>
