@@ -31,6 +31,35 @@ public class Program
             _ = Binding.Metadata.MetadataContext.StartWarmUp();
         }
 
+        var (rootCommand, noTelemetryOption, telemetryPreviewOption) = CreateRootCommand();
+
+        // Parse telemetry options through System.CommandLine so every accepted
+        // delimiter/form has the same behavior as command execution.
+        var earlyParseResult = rootCommand.Parse(args);
+        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption);
+        var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
+        if (!CalorTelemetry.IsInitialized || telemetryPreviewEarly)
+        {
+            CalorTelemetry.Initialize(noTelemetryEarly, telemetryPreviewEarly);
+        }
+        if (CalorTelemetry.IsInitialized)
+        {
+            CalorTelemetry.Instance.TrackSessionStarted();
+        }
+
+        var result = await earlyParseResult.InvokeAsync();
+
+        if (CalorTelemetry.IsInitialized)
+        {
+            CalorTelemetry.Instance.TrackSessionEnded();
+            CalorTelemetry.Instance.Flush();
+        }
+
+        return result;
+    }
+
+    internal static (RootCommand Root, Option<bool> NoTelemetry, Option<bool> TelemetryPreview) CreateRootCommand()
+    {
         var inputOption = new Option<FileInfo[]>("--input", "-i")
         {
             Description = "The Calor source file(s) to compile. Pass multiple files to enable cross-module effect enforcement.",
@@ -406,29 +435,7 @@ public class Program
         rootCommand.Subcommands.Add(TestCommand.CreateLoop());
         rootCommand.Subcommands.Add(WatchCommand.Create());
 
-        // Parse telemetry options through System.CommandLine so every accepted
-        // delimiter/form has the same behavior as command execution.
-        var earlyParseResult = rootCommand.Parse(args);
-        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption);
-        var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
-        if (!CalorTelemetry.IsInitialized || telemetryPreviewEarly)
-        {
-            CalorTelemetry.Initialize(noTelemetryEarly, telemetryPreviewEarly);
-        }
-        if (CalorTelemetry.IsInitialized)
-        {
-            CalorTelemetry.Instance.TrackSessionStarted();
-        }
-
-        var result = await earlyParseResult.InvokeAsync();
-
-        if (CalorTelemetry.IsInitialized)
-        {
-            CalorTelemetry.Instance.TrackSessionEnded();
-            CalorTelemetry.Instance.Flush();
-        }
-
-        return result;
+        return (rootCommand, noTelemetryOption, telemetryPreviewOption);
     }
 
     private static Task<int> CompileAsync(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings = false, string[]? experimentalFlags = null, bool strictBindInference = true, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable)
