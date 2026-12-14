@@ -44,6 +44,10 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 | #1743 | Unclaimed |
 | #1735 | Unclaimed |
 
+| Moved out of 0.34 | Capacity claimed by |
+|---|---|
+| #1854 (to 0.35, 2026-12-13) | Stages 0 and 1 of the [optimization pilot](0.34-optimization-pilot-registration.md), a maintainer exception to the 0.38 hold. The hold itself is unchanged. #851 and #1859 depend on #1854 and wait for it. |
+
 ## 2. Milestone criteria and dependencies
 
 ### 0.31
