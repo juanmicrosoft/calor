@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Compatibility note
+
+- **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
+  changed how the parser prints help and errors. Help omits boolean default
+  labels and can end with fewer blank lines. On a parse error, the help on
+  stdout can start with an extra blank line. If an unknown option and missing
+  required options occur together, stderr can list the unknown option first.
+  The exit code is still 1. Use `[diagram]` instead of `[parse]` to inspect a
+  command line. The parser also stopped registering with `dotnet-suggest`
+  and now gives asynchronous commands two seconds to stop after Ctrl+C before
+  returning 130. These changes predate this release; the new snapshot records
+  the current output rather than changing it.
+
 ### Breaking changes
 
 Several .NET calls used to pass in a pure function because they inherited a

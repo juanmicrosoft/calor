@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- Roslyn loads this analyzer in the compiler host, so target netstandard2.0 for compatibility with both .NET Framework and .NET hosts. -->
     <TargetFramework>netstandard2.0</TargetFramework>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>false</EnforceExtendedAnalyzerRules>
