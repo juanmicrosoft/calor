@@ -336,6 +336,37 @@ class DriverTests(unittest.TestCase):
         collection = json.loads((self.epochs / "d/collection.json").read_text())
         self.assertEqual(collection["status"], "stopped-isolation")
 
+    def test_two_consecutive_invalid_slots_stop_the_collection(self):
+        run = self.drive("--epoch", "ci", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--runs", "2",
+                         "--null-agent", "--stop-consecutive-invalid", invalid={"calor": 99})
+        self.assertEqual(run.returncode, 4, run.stderr + run.stdout)
+        collection = json.loads((self.epochs / "ci/collection.json").read_text())
+        self.assertEqual(collection["status"], "stopped-consecutive-invalid")
+        # Slot 1 of calor (3 attempts), then slot 2 of calor (3 attempts) is the second invalid one.
+        self.assertEqual([self.opt(c, "--arm-label") for c in self.runs()].count("calor"), 6)
+        run = self.drive("--epoch", "ci2", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--runs", "1",
+                         "--null-agent", invalid={"calor": 99})
+        self.assertEqual(json.loads((self.epochs / "ci2/collection.json").read_text())["status"], "complete")
+
+    def test_stop_on_denial_applies_in_invalidate_mode(self):
+        run = self.drive("--epoch", "sd", "--arms", "csharp calor", "--pairs", "W5A-001", "--null-agent",
+                         "--stop-on-denial", denied=["csharp"])
+        self.assertEqual(run.returncode, 4, run.stderr + run.stdout)
+        self.assertEqual(json.loads((self.epochs / "sd/collection.json").read_text())["status"], "stopped-isolation")
+
+    def test_pair_root_selects_neutral_oracle_tasks_and_rust_is_builtin(self):
+        run = self.drive("--epoch", "pr", "--arms", "csharp rust", "--pair-root", "tasks/neutral-oracle",
+                         "--pairs", "OR-001 OR-002", "--null-agent")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        pairs = sorted({self.opt(c, "--pair").rsplit("/", 2)[-2] + "/" + self.opt(c, "--pair").rsplit("/", 1)[1]
+                        for c in self.runs()})
+        self.assertEqual(pairs, ["neutral-oracle/OR-001-csv-row", "neutral-oracle/OR-002-kv-journal"])
+        self.assertIn("rust", [self.opt(c, "--arm") for c in self.runs()])
+        pins = json.loads((self.epochs / "pr/pins.json").read_text())
+        self.assertEqual(pins["pairRoot"], "tasks/neutral-oracle")
+        self.assertEqual(self.drive("--epoch", "pr2", "--arms", "csharp", "--pair-root", "nowhere",
+                                    "--null-agent").returncode, 2)
+
     def test_voided_attempts_count_against_the_ceiling(self):
         run = self.drive("--epoch", "v", "--arms", "csharp", "--pairs", "W5A-001", "--confirm-live",
                          "--spend-ceiling", "10", "--run-cost-limit", "4",
