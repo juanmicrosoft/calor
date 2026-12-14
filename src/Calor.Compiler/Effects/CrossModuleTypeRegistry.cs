@@ -42,6 +42,19 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
         _companionNames = [];
     private IReadOnlyDictionary<string, string>? _companionNamesOutputs;
 
+    /// <summary>
+    /// Directory of the cross-build projection cache (#1836), or null for none. Set by the
+    /// warm-build surfaces (CLI cache, MSBuild task) before the first compile.
+    /// </summary>
+    internal string? ProjectionCacheDirectory { get; set; }
+
+    /// <summary>Projections served from <see cref="ProjectionCacheDirectory"/> (tests).</summary>
+    internal int ProjectionCacheHits => _projectionCacheHits;
+    private int _projectionCacheHits;
+
+    /// <summary>Cache hits of the last projection set built on this thread (tests).</summary>
+    [ThreadStatic] internal static int LastProjectionCacheHits;
+
     // Source path -> DeclarationSurfaceHash, for sources whose text was supplied (#1836).
     private readonly Dictionary<string, string> _surfaces = new(BuildStateCache.GetPathComparer());
 
@@ -305,9 +318,18 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
             // kept in registry order. The first module in that order that fails fails
             // the whole set, with the error it raised, as the sequential loop did.
             var sources = _sourcePaths.ToArray();
+            var mapHash = crossModuleFunctions is null ? "none"
+                : CompilationDriver.ComputeCrossModuleMapHash(crossModuleFunctions);
+            var keys = sources.ToDictionary(source => source.Value,
+                source => ProjectionKey(source.Value, mode, mapHash), BuildStateCache.GetPathComparer());
             var results = CallGraphAnalysis.ForEachModule(sources, source =>
             {
                 var (module, path) = source;
+                if (keys[path] is { } cacheKey && LoadProjection(cacheKey, module, path) is { } cached)
+                {
+                    Interlocked.Increment(ref _projectionCacheHits);
+                    return cached;
+                }
                 var callables = new List<AstNode>();
                 var marker = "calor-source-callable-" + Guid.NewGuid().ToString("N") + ":";
                 var diagnostics = new DiagnosticBag();
@@ -327,13 +349,131 @@ internal sealed class CrossModuleTypeRegistry : ISourceBindingContext
                     throw new InvalidOperationException(
                         $"Cannot project source '{path}': "
                         + string.Join("; ", diagnostics.Errors.Select(error => error.Message)));
-                return new SourceProjection(module, path, text, marker, callables);
+                var projection = new SourceProjection(module, path, text, marker, callables);
+                if (keys[path] is { } key)
+                    StoreProjection(key, projection);
+                return projection;
             });
             var emitted = new List<SourceProjection>(results.Length);
             foreach (var result in results)
                 emitted.Add(result.Value);
             _projections[mode] = projections = emitted;
+            PruneProjectionCache(mode, keys.Values);
+            LastProjectionCacheHits = _projectionCacheHits;
             return projections;
+        }
+    }
+
+    // Cross-build projection cache (#1836). A module's projection is a pure function of
+    // the module's parsed AST, the cross-module function map and the contract mode (the
+    // emitter is CSharpEmitter with no external context; the only fields mutated after
+    // parsing are effect rows and tooling IDs, which the emitter never reads). The parsed
+    // AST is a function of the source bytes and the compiler, so the key is (compiler
+    // build, mode, path, source content hash, map hash). The callables are stored as
+    // indexes into the module's declaration order (DeclarationOrder), which is a function
+    // of the same AST; a projection whose callables are not all in that order (a local
+    // function, for example) is not cached. The marker is kept with its text.
+    private const string ProjectionCacheVersion = "projection-cache/1";
+    private static readonly string CompilerBuild =
+        typeof(CrossModuleTypeRegistry).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+
+    private sealed record CachedProjection(string Marker, string Source, int[] Callables, string[] Kinds);
+
+    private string? ProjectionKey(string path, ContractMode mode, string mapHash) =>
+        ProjectionCacheDirectory is null || _sourceHashes is null
+            || !_sourceHashes.TryGetValue(path, out var hash)
+            ? null
+            : mode + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                string.Join("\n", ProjectionCacheVersion, CompilerBuild, mode, path, hash, mapHash))))[..40];
+
+    // Declarations in a fixed pre-order; statement and expression subtrees are not entered.
+    private static List<AstNode> DeclarationOrder(ModuleNode module)
+    {
+        var order = new List<AstNode>();
+        var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<AstNode>();
+        pending.Push(module);
+        while (pending.TryPop(out var node))
+        {
+            if (!seen.Add(node))
+                continue;
+            order.Add(node);
+            if (node is StatementNode or ExpressionNode)
+                continue;
+            var children = RecursiveAstWalker.GetAllChildren(node).ToList();
+            for (var index = children.Count - 1; index >= 0; index--)
+                pending.Push(children[index]);
+        }
+        return order;
+    }
+
+    private SourceProjection? LoadProjection(string key, ModuleNode module, string path)
+    {
+        try
+        {
+            var file = Path.Combine(ProjectionCacheDirectory!, key + ".json");
+            if (!File.Exists(file))
+                return null;
+            var cached = JsonSerializer.Deserialize<CachedProjection>(File.ReadAllText(file));
+            if (cached is null || cached.Callables.Length != cached.Kinds.Length)
+                return null;
+            var order = DeclarationOrder(module);
+            var callables = new List<AstNode>(cached.Callables.Length);
+            for (var index = 0; index < cached.Callables.Length; index++)
+            {
+                var position = cached.Callables[index];
+                if (position < 0 || position >= order.Count || order[position].GetType().Name != cached.Kinds[index])
+                    return null;
+                callables.Add(order[position]);
+            }
+            return new SourceProjection(module, path, cached.Source, cached.Marker, callables);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private void StoreProjection(string key, SourceProjection projection)
+    {
+        var order = DeclarationOrder(projection.Module);
+        var positions = new Dictionary<AstNode, int>(ReferenceEqualityComparer.Instance);
+        for (var index = 0; index < order.Count; index++)
+            positions[order[index]] = index;
+        var indexes = new int[projection.Callables.Count];
+        for (var index = 0; index < indexes.Length; index++)
+        {
+            if (!positions.TryGetValue(projection.Callables[index], out indexes[index]))
+                return;
+        }
+        try
+        {
+            Directory.CreateDirectory(ProjectionCacheDirectory!);
+            var file = Path.Combine(ProjectionCacheDirectory!, key + ".json");
+            var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(new CachedProjection(projection.Marker, projection.Source,
+                indexes, projection.Callables.Select(callable => callable.GetType().Name).ToArray())));
+            File.Move(temp, file, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // Keeps only this build's entries for the mode, so the cache holds one entry per source.
+    private void PruneProjectionCache(ContractMode mode, IEnumerable<string?> used)
+    {
+        if (ProjectionCacheDirectory is null || !Directory.Exists(ProjectionCacheDirectory))
+            return;
+        var keep = used.OfType<string>().Select(key => key + ".json").ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(ProjectionCacheDirectory, mode + "-*.json"))
+                if (!keep.Contains(Path.GetFileName(file)))
+                    File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 

@@ -445,6 +445,15 @@ internal sealed class CrossModuleCacheReuse
 
     internal bool IsEdited(string sourcePath) => _edited?.Contains(sourcePath) == true;
 
+    /// <summary>
+    /// The CLI's warm-build cache (projections, validation evidence) for a state directory
+    /// (#1836). It lives under
+    /// the system temp directory so a source tree gains no files; entries are content-keyed.
+    /// </summary>
+    internal static string ProjectionCacheFor(string stateDirectory) =>
+        Path.Combine(Path.GetTempPath(), "calor-warm",
+            BuildStateCache.ComputePathHash(Path.GetFullPath(stateDirectory))[..16]);
+
     /// <summary>The surface hash to record for a compiled source, or null.</summary>
     internal string? SurfaceOf(string sourcePath) => _types?.DeclarationSurface(sourcePath);
 
@@ -651,6 +660,8 @@ internal static class CompilationDriver
         CrossModuleTypeRegistry? crossModuleTypes = null;
         if (sources.Count > 1)
             crossModuleMap = BuildCrossModuleFunctionMap(sources, out crossModuleTypes);
+        if (crossModuleTypes != null && fullStateDir != null)
+            crossModuleTypes.ProjectionCacheDirectory = CrossModuleCacheReuse.ProjectionCacheFor(fullStateDir);
         // The reuse decision (both fingerprints, ValidatedOutputs evidence, the
         // per-file independence proof) is shared with the MSBuild task.
         var crossModuleReuse = CrossModuleCacheReuse.Evaluate(
@@ -867,6 +878,7 @@ internal static class CompilationDriver
             var references = compilationOptions.Values
                 .SelectMany(options => options.ReferencedAssemblyPaths ?? [])
                 .Distinct(BuildStateCache.GetPathComparer());
+            GeneratedValidationBaseline? validationEvidence = null;
             var validation = generatedSources.Count > 0
                 ? GeneratedCSharpCompiler.Validate(generatedSources,
                     new GeneratedCSharpCompilationContext
@@ -875,8 +887,9 @@ internal static class CompilationDriver
                         IncludeImplicitSystemUsing = systemProfiles.Single(),
                         NullableContextOptions = nullableProfiles.Single(),
                         AllowUnsafe = compilationOptions.Values.All(options => options.AllowUnsafeCode)
-                    })
+                    }, GeneratedValidationBaseline.Load(crossModuleTypes?.ProjectionCacheDirectory), out validationEvidence)
                 : null;
+            GeneratedValidationBaseline.Store(crossModuleTypes?.ProjectionCacheDirectory, validationEvidence);
             if (validation != null && !validation.CompilationSuccess)
             {
                 generatedValidationFailed = true;

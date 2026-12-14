@@ -306,6 +306,94 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
     }
 
     [Fact]
+    public void WarmCaches_ReturnTheColdResult_ForBodyAndDeclarationEdits_OnBothSurfaces()
+    {
+        // #1836 warm-build caches: companion projections are reused across builds and
+        // generated-output validation is limited to changed C# trees when the others are
+        // proven unaffected. Each warm build must equal a cold build of the same sources
+        // (no state, no projection cache), diagnostics and generated output alike,
+        // including an edit to a declaration a dependent uses.
+        var steps = new (string Name, string Library)[]
+        {
+            ("body", Library.Replace("return 1", "return 2", StringComparison.Ordinal)),
+            ("declaration-used-by-caller", Library.Replace("func Save public ()", "func Save public (int:n)",
+                StringComparison.Ordinal)),
+            ("repair", Library),
+            ("second-body", Library.Replace("return 1", "return 3", StringComparison.Ordinal)),
+        };
+        foreach (var surface in new[] { Surface.Cli, Surface.Task })
+        {
+            var root = NewWorkspace(Baseline);
+            Assert.True(Build(root, surface).Success);
+            Assert.True(Build(root, surface).Success);
+            foreach (var (name, library) in steps)
+            {
+                Write(root, "library", library);
+                CrossModuleTypeRegistry.LastProjectionCacheHits = 0;
+                var warm = Build(root, surface);
+                // The edited library is emitted again; its unedited companions come from the cache.
+                Assert.Equal(2, CrossModuleTypeRegistry.LastProjectionCacheHits);
+                if (name is "body" or "second-body")
+                    Assert.Equal(1, Calor.Compiler.CodeGen.GeneratedCSharpCompiler.LastLimitedTreeCount);
+                var warmOutputs = Outputs(root, surface);
+                ClearProjectionCache(root, surface);
+                var cold = Build(root, surface, clear: true);
+                _output.WriteLine($"{surface} {name} warm: " + warm.Describe());
+                Assert.Equal(cold.Success, warm.Success);
+                Assert.Equal(cold.ErrorCodes, warm.ErrorCodes);
+                // A failed build publishes no outputs either way; what it leaves on disk is
+                // not a result (the CLI keeps unrelated cached outputs).
+                if (warm.Success)
+                    Assert.Equal(Outputs(root, surface), warmOutputs);
+                if (name == "declaration-used-by-caller")
+                    Assert.Contains("caller", warm.Compiled);
+                // Leave the warm state as the next step's prior state.
+                Assert.Equal(cold.Success, Build(root, surface).Success);
+            }
+            Assert.NotEmpty(Directory.GetFiles(ProjectionCacheDirectory(root, surface), "*.json"));
+        }
+    }
+
+    [Fact]
+    public void HandWrittenBodyError_IsReportedByLimitedValidation_AsInAColdBuild()
+    {
+        // #1836: when only bodies changed, validation checks just the changed C# trees.
+        // A body error in a hand-written file is one of them and fails the build exactly
+        // as a cold build does; fixing it passes again.
+        var root = NewWorkspace(Baseline);
+        var handWritten = Path.Combine(root, "Handwritten.cs");
+        const string valid = "public static class Helper { public static int Get() { return 1; } }";
+        File.WriteAllText(handWritten, valid);
+        Assert.True(BuildTask(root, clear: false, projectSources: [handWritten]).Success);
+        Assert.True(BuildTask(root, clear: false, projectSources: [handWritten]).Success);
+        Assert.True(File.Exists(Path.Combine(root, "obj", ".calor-warm", "validation.json")));
+
+        File.WriteAllText(handWritten, valid.Replace("return 1;", "int x = \"text\"; return x;", StringComparison.Ordinal));
+        var warm = BuildTask(root, clear: false, projectSources: [handWritten]);
+        Assert.Equal(1, Calor.Compiler.CodeGen.GeneratedCSharpCompiler.LastLimitedTreeCount);
+        var cold = BuildTask(root, clear: true, projectSources: [handWritten]);
+        Assert.Null(Calor.Compiler.CodeGen.GeneratedCSharpCompiler.LastLimitedTreeCount);
+        _output.WriteLine(warm.Describe());
+        Assert.False(warm.Success);
+        Assert.Equal(cold.ErrorCodes, warm.ErrorCodes);
+        Assert.Equal(cold.Messages.Where(m => m.Contains("CS0029", StringComparison.Ordinal)).Order(),
+            warm.Messages.Where(m => m.Contains("CS0029", StringComparison.Ordinal)).Order());
+
+        File.WriteAllText(handWritten, valid);
+        Assert.True(BuildTask(root, clear: false, projectSources: [handWritten]).Success);
+    }
+
+    private static string ProjectionCacheDirectory(string root, Surface surface) => surface == Surface.Cli
+        ? CrossModuleCacheReuse.ProjectionCacheFor(root)
+        : Path.Combine(root, "obj", ".calor-warm");
+
+    private static void ClearProjectionCache(string root, Surface surface)
+    {
+        if (Directory.Exists(ProjectionCacheDirectory(root, surface)))
+            Directory.Delete(ProjectionCacheDirectory(root, surface), recursive: true);
+    }
+
+    [Fact]
     public void HandWrittenPartialOfASkippedWrapper_StillFailsTheBuild()
     {
         // The soundness argument for namespaced partial wrappers (#1732) does not
