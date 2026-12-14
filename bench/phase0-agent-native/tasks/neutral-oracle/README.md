@@ -22,8 +22,9 @@ spec.md              the source pair's spec, with an arm-neutral public surface 
 vectors.json         the held-out cases (oracle-vectors/1); one per source xUnit test, transcribed one for one
 mapping.json         source test method -> case id (oracle-mapping/1)
 csharp/, calor/      starters (C# from the source pair, Calor from its 0.30 mirror, byte for byte)
+rust/                Rust starter (#1828): a std-only crate written from spec.md, pinned toolchain, committed Cargo.lock
 reference/<arm>/     references (same sources)
-adapters/<arm>/      the fixed, harness-owned adapter for each arm type (adapter.json + Adapter.cs)
+adapters/<arm>/      the fixed, harness-owned adapter for each arm type (adapter.json + Adapter.cs or main.rs)
 controls/csharp-wrong/  a C# variant that builds but is wrong (oracle equivalence control)
 ```
 
@@ -55,3 +56,8 @@ directory. The determinism log is
 and `Calor.Tasks` are built: each reference passes every case in both arms,
 each unmodified starter fails, and the wrong C# variant fails the same cases
 under the oracle as the source xUnit suite fails, through `mapping.json`.
+
+The `rust` arm (#1828) uses the same vectors through `adapters/rust/`, a crate
+that depends on the workspace crate by path and is built in the harness-only
+work directory. Its zero-cost log is
+`epochs/authoring-validation-rust-null/determinism-log.txt`.

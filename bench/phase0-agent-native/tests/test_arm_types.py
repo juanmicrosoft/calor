@@ -37,7 +37,7 @@ class DefinitionTests(unittest.TestCase):
         type_schema = json.loads((BENCH / "arm-type.schema.json").read_text())
         manifest_schema = json.loads((BENCH / "task-spec-schema-v2.json").read_text())
         files = sorted((BENCH / "active-syntax/arms").glob("*/arm-type.json")) + sorted(TYPES.glob("*/arm-type.json"))
-        self.assertEqual({p.parent.name for p in files}, {"calor", "csharp", "toy"})
+        self.assertEqual({p.parent.name for p in files}, {"calor", "csharp", "rust", "toy"})
         for path in files:
             with self.subTest(path=path.parent.name):
                 self.assertEqual(validate(json.loads(path.read_text()), type_schema), [])
@@ -51,8 +51,8 @@ class DefinitionTests(unittest.TestCase):
         self.assertTrue(validate(dict(json.loads(files[0].read_text()), toolchain="jvm"), type_schema))
 
     def test_types_resolve_from_the_selected_root_first_then_the_default(self):
-        self.assertEqual(arms.arm_type_names(), ["calor", "csharp"])
-        self.assertEqual(arms.arm_type_names(TYPES), ["calor", "csharp", "toy"])
+        self.assertEqual(arms.arm_type_names(), ["calor", "csharp", "rust"])
+        self.assertEqual(arms.arm_type_names(TYPES), ["calor", "csharp", "rust", "toy"])
         self.assertEqual(Path(arms.load_arm_type("toy", TYPES)["definitionDir"]), (TYPES / "toy").resolve())
         with self.assertRaisesRegex(ValueError, "no arm type definition for 'toy'"):
             arms.load_arm_type("toy")
