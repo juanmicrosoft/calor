@@ -328,7 +328,7 @@ for (const width of [1366, 390]) {
     await expect(pill).toHaveAttribute('title', `Docs describe compiler v${currentRelease}`);
     if (width >= 640) await expect(pill).toBeVisible();
     await expect(page.getByText(
-      'The last breaking window: four retired forms become errors, calor fix --migrate 0.32 rewrites the one that can be rewritten, and inherited refinements fail like direct ones.',
+      'Edition 2026 is declared, tests can be written in Calor, and corrected effect checks stop a pure function from reaching effects it does not declare.',
       { exact: true },
     )).toBeVisible();
     await page.getByRole('link', { name: "See what's new", exact: true }).click();

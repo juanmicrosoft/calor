@@ -21,7 +21,7 @@ it produced a result, and the Gemini and Copilot runs were not made. Tests can n
 in Calor (`tests/*.calr`). Three groups of built-in effect contracts and one compiler check were
 corrected, so a pure function can no longer reach effects it does not declare through them. These can
 reject a program that compiled with 0.32 (see Breaking changes); `calor fix <path> --migrate
-0.33` lists each affected call. This release publishes no new benchmark figures and makes no
+0.33` lists each affected call. This release publishes no new benchmark results and makes no
 claim that the verifier's proofs are sound: the soundness sweep has not yet had the 14
 consecutive green days that claim needs.
 
@@ -397,7 +397,7 @@ changes a `.calr` file in this repository. The fifth is a tool-layout change for
   they start, and the sandbox profile did not allow those files. The registration counts any
   sandbox denial as an isolation violation, so Codex reads **not measured**. No Codex result was
   read or is reported. The sandbox profile now allows those specific read-only system files
-  (#2100). Report: [`bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md`](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md).
+  (#2100). Report: [`bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md`](bench/phase0-agent-native/epochs/codex-a1-033/REPORT.md).
 - **Codex hook smoke run (#709): client limit.** One registered run checked whether the
   lifecycle hooks that `calor init --ai codex` generates take effect on Codex CLI 0.172.0. Codex
   used the Calor MCP server, the build passed and the held-out tests passed. The hooks were
@@ -405,7 +405,7 @@ changes a `.calr` file in this repository. The fifth is a tool-layout change for
   with `apply_patch`. This matches the earlier run on Codex CLI 0.144.6. The hooks remain
   best-effort guidance. The enforcement is the Calor-first check in CI
   (`scripts/check-calor-first-diff.sh`). The run used the maintainer's subscription, with no
-  charge. Record: [`bench/phase0-agent-native/CODEX-SMOKE.md`](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/CODEX-SMOKE.md).
+  charge. Record: [`bench/phase0-agent-native/CODEX-SMOKE.md`](bench/phase0-agent-native/CODEX-SMOKE.md).
 - **Rust cost reading (#1831).** One registered epoch measured how far apart C#, Calor and Rust
   are in tokens and dollars per accepted task. It used two small green-field tasks, one agent
   (Claude Code) and one model. Every run in every language
@@ -415,7 +415,7 @@ changes a `.calr` file in this repository. The fifth is a tool-layout change for
   and is compared with no earlier epoch. The registration pinned an older patch version of the
   agent client than the runs used, so the reading is conditional on that deviation. The runs
   used the maintainer's subscription, with no charge. Report:
-  [`bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md`](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md).
+  [`bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md`](bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md).
 - **Seeded-defect replication with three conditions (#1810).** Three conditions ran on the
   seeded-defect fixtures (small modules, each with one planted defect), with one pinned
   model and Calor at the post-rewrite commit: conventional C#, C# equipped with executable
@@ -427,8 +427,8 @@ changes a `.calr` file in this repository. The fifth is a tool-layout change for
   seeded by the maintainer, and the same people wrote all three conditions. The runs used the
   maintainer's subscription, with no charge. The full report, with the split by defect class,
   the catch channels and the spend, is
-  [`bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md`](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md). The evidence ledger row is in
-  [`docs/benchmarking/evidence-ledger.md`](https://github.com/juanmicrosoft/calor/blob/main/docs/benchmarking/evidence-ledger.md).
+  [`bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md`](bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md). The evidence ledger row is in
+  [`docs/benchmarking/evidence-ledger.md`](docs/benchmarking/evidence-ledger.md).
 - **Re-run of the constructs that regressed in the 0.30 evaluation (#1645).** The pairs where
   the 0.30 language had taken longer than the pre-0.30 language were run again, after the fixes
   #1990, #1997, #1998 and #2000. The 0.30 Calor arm, the pre-0.30 compiler and C# ran in one
@@ -440,7 +440,7 @@ changes a `.calr` file in this repository. The fifth is a tool-layout change for
   C#. Most failed Calor builds were one error: an effect row written on a non-public function.
   The defect-class base rates on those tasks were not measurable, because fewer valid runs than
   the registered floor were collected. The runs used the maintainer's subscription, with no
-  charge. The full report is [`bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md`](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md).
+  charge. The full report is [`bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md`](bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md).
 - **Example bank (#1835): shipped; effect unmeasured.** The bank was in no commit a per-agent
   run pinned, and no comparison run was made.
 - **Code density (#1746).** The nightly corpus report shows, per project, the ratio of Calor

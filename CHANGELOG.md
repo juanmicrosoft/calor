@@ -15,7 +15,7 @@ it produced a result, and the Gemini and Copilot runs were not made. Tests can n
 in Calor (`tests/*.calr`). Three groups of built-in effect contracts and one compiler check were
 corrected, so a pure function can no longer reach effects it does not declare through them. These can
 reject a program that compiled with 0.32 (see Breaking changes); `calor fix <path> --migrate
-0.33` lists each affected call. This release publishes no new benchmark figures and makes no
+0.33` lists each affected call. This release publishes no new benchmark results and makes no
 claim that the verifier's proofs are sound: the soundness sweep has not yet had the 14
 consecutive green days that claim needs.
 
