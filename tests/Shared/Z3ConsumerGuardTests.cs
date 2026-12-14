@@ -13,9 +13,15 @@ internal static class TestHostRuntimeGuard
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void CheckRuntime()
     {
-        if (Environment.GetEnvironmentVariable("CALOR_EXPECTED_RUNTIME_MAJOR") is { } expected
-            && expected != Environment.Version.Major.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        if (Environment.GetEnvironmentVariable("CALOR_EXPECTED_RUNTIME_MAJOR") is not { } expected)
+            return;
+        if (expected != Environment.Version.Major.ToString(System.Globalization.CultureInfo.InvariantCulture))
             throw new InvalidOperationException($"Expected .NET {expected} test host, got {Environment.Version}.");
+
+        // VSTest inherits these from the checkout's SDK 10 build. Let dotnet resolve
+        // the SDK afresh for the net11.0 projects created outside the checkout.
+        Environment.SetEnvironmentVariable("MSBuildSDKsPath", null);
+        Environment.SetEnvironmentVariable("MSBuildExtensionsPath", null);
     }
 }
 
