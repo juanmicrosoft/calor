@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 1,
-  "note": "#1742: runtime ordering and conditional evaluation of nested receivers"
+  "totalDelta": 3,
+  "note": "#1742: nested receivers and argument ordering with inline and staged construction"
 }
