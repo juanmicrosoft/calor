@@ -60,6 +60,7 @@ syntax in the current compiler.
 | `--format`, `-f` | `text` (default) or `json` (envelope schema 2.0). |
 | `--migrate 0.32` | Apply only the rules of the 0.32 breaking-window batch. |
 | `--migrate 0.33` | List the sites of the 0.33 soundness fixes (report-only). |
+| `--migrate 0.34` | List calls affected by the BCL effect corrections (report-only). |
 | `--exclude-file <file>` | With `--migrate`: paths to skip. |
 | `--from 0.30` | With `--migrate`: state that the input is 0.30 source. |
 | `--stdin` | With `--migrate`: text mode, standard input to standard output. |
@@ -141,6 +142,12 @@ Each rule implements one row of the record that changes `.calr` source:
 |:-----|:----|:-----|
 | `reserve-decreases` | Reserve the word `decreases` | Rewrite: an identifier named `decreases` becomes `@decreases` |
 | `old-in-postcondition` | A call to `old` in a `=>` postcondition that binds to no declaration | Report-only: lists each site |
+
+`--migrate 0.34` runs `bcl-additions-net11` (#1640). It compiles one file at a
+time and reports calls previously accepted through a pure type default or
+wildcard, with the new effect to declare. Run it on .NET 11 for .NET 11 APIs.
+The JSON metadata resolver correction also applies on .NET 10. The rule does
+not edit source; project build diagnostics remain authoritative.
 
 `--migrate 0.33` is a separate batch for soundness fixes admitted under point 6 of
 the compatibility promise (#1805):

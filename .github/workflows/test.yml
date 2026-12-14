@@ -176,6 +176,9 @@ jobs:
           HTTPS_PROXY: http://127.0.0.1:9
         run: dotnet build -c Release --no-restore
 
+      - name: Check .NET 11 BCL effect decisions and missing-decision self-test
+        run: bash scripts/check-bcl-additions.sh --no-build
+
       - name: Run lossless formatter safety gate
         run: |
           dotnet test tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj \
