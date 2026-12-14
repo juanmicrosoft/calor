@@ -2625,27 +2625,36 @@
     "RawErrors": [
       {
         "Code": "Calor0200",
-        "Start": 3650,
-        "End": 3655,
-        "Line": 77,
+        "Start": 3588,
+        "End": 3608,
+        "Line": 76,
+        "Column": 22,
+        "Message": "Undefined variable \u0027ReusableStringWriter\u0027",
+        "SpanText": "ReusableStringWriter"
+      },
+      {
+        "Code": "Calor0200",
+        "Start": 4480,
+        "End": 4485,
+        "Line": 88,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 3686,
-        "End": 3691,
-        "Line": 78,
+        "Start": 4516,
+        "End": 4521,
+        "Line": 89,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 3718,
-        "End": 3741,
-        "Line": 79,
+        "Start": 4548,
+        "End": 4571,
+        "Line": 90,
         "Column": 7,
         "Message": "Undefined variable \u0027MessageTemplateRenderer\u0027",
         "SpanText": "MessageTemplateRenderer"

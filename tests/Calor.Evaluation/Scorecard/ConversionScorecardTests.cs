@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 namespace Calor.Evaluation.Scorecard;
 
 /// <summary>
-/// Scorecard tests run the full C# → Calor → C# round-trip pipeline on the 100-file
+/// Scorecard tests run the full C# → Calor → C# round-trip pipeline on the
 /// CSharpImport corpus and assert that conversion rates stay above committed baselines.
 ///
 /// To update the baseline after improving the converter/compiler:
@@ -28,8 +28,8 @@ public class ConversionScorecardTests
     // Built-in unary plus retains numeric promotion through a native cast.
     // Generic ref T uses native parameter/argument modifiers without copying storage.
     // Native record classes close unchanged original cases 044 and 100.
-    private const int BASELINE_FULLY_CONVERTED = 100;
-    private const int BASELINE_ROUNDTRIP = 100;
+    private const int BASELINE_FULLY_CONVERTED = 101;
+    private const int BASELINE_ROUNDTRIP = 101;
 
     private static readonly Lazy<ConversionScorecard> _scorecard = new(() =>
     {
@@ -112,7 +112,7 @@ public class ConversionScorecardTests
     [Fact]
     public void AllSnippetsHaveResults()
     {
-        Assert.Equal(100, Scorecard.Total);
+        Assert.Equal(101, Scorecard.Total);
     }
 
     [Fact]

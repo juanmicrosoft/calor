@@ -143,9 +143,10 @@ public sealed class EffectRowCorpusShapeTests
         // #1789 (0.33) adds the 22 starter and reference files of two converted-module
         // pairs (N1-006, N1-007), bringing it to 960.
         // #1799 adds tools/calor-o200k-count/o200k-count.calr, bringing it to 961.
-        // The sweep below still covers every file. A drift from 961 means the sweep is no
+        // #1655 adds the two using-declaration D-S1.5 files, bringing it to 963.
+        // The sweep below still covers every file. A drift from 963 means the sweep is no
         // longer measuring the corpus it claims to.
-        Assert.Equal(961, files.Count);
+        Assert.Equal(963, files.Count);
 
         // The allowlist must not go stale: an entry earns its place by actually
         // writing a same-line row, and it must still be a committed file.

@@ -28,6 +28,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private readonly List<DelegateDefinitionNode> _delegates = new();
     private readonly List<FunctionNode> _functions = new();
     private readonly List<StatementNode> _topLevelStatements = new();
+    private List<StatementNode>? _topLevelUsingBody;
     private readonly List<CSharpInteropBlockNode> _moduleInteropBlocks = new();
     private readonly List<CompilerDirectiveNode> _moduleCompilerDirectives = new();
     private readonly List<AstNode> _moduleItems = new();
@@ -143,6 +144,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         _delegates.Clear();
         _functions.Clear();
         _topLevelStatements.Clear();
+        _topLevelUsingBody = null;
         _moduleInteropBlocks.Clear();
         _moduleCompilerDirectives.Clear();
         _moduleItems.Clear();
@@ -2027,7 +2029,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             // the statement itself is the complete boundary. Preserve it
             // verbatim and count the loss (#770).
             _pendingStatements.Clear();
-            _topLevelStatements.Add(PreserveRawStatement(
+            (_topLevelUsingBody ?? _topLevelStatements).Add(PreserveRawStatement(
                 GetTextSpan(node), node.Statement.ToFullString(), esc.FeatureName,
                 $"Top-level statement preserved as raw C#: {TruncateForMessage(node.Statement.ToString())}",
                 node.GetLocation().GetLineSpan().StartLinePosition.Line + 1, node.Statement));
@@ -2040,11 +2042,21 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         if (unsupported != null)
             throw EscalateExpression(node.Statement, unsupported.FeatureName);
 
+        var destination = _topLevelUsingBody ?? _topLevelStatements;
+        if (node.Statement is LocalDeclarationStatementSyntax { UsingKeyword.RawKind: not 0 } declaration)
+        {
+            if (node.Parent is CompilationUnitSyntax unit && unit.Members.OfType<GlobalStatementSyntax>()
+                .Any(s => s.SpanStart > node.SpanStart && s.Statement is LocalFunctionStatementSyntax))
+                throw EscalateExpression(declaration, "using-declaration");
+            _topLevelUsingBody = OpenUsingDeclaration(destination, declaration);
+            return;
+        }
+
         var statement = ConvertStatement(node.Statement);
         if (statement != null)
         {
-            FlushPendingStatements(_topLevelStatements);
-            _topLevelStatements.Add(statement);
+            FlushPendingStatements(destination);
+            destination.Add(statement);
             _context.IncrementConverted();
         }
         // Don't call base - we've fully handled this node
@@ -6246,7 +6258,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private static string? GetRequiredCapabilityFeature(Exception exception)
         => exception is MemberInteropEscalationException escalation
             && (escalation.FeatureName is "tuple-deconstruction" or "iterator-accessor" or "partial-property"
-                or "alias-qualified-value"
+                or "alias-qualified-value" or "using-declaration"
                 or "explicit-interface" or "null-forgiving-expression"
                 or "conditional-expression-hoisting" or "initializer-interop" or "linq-query"
                 or "dictionary-initializer" or "default-expression" or "default-lambda-parameter"
@@ -6961,6 +6973,15 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 ppCoveredIndices.Add(idx);
         }
 
+        // A conditional region can split the lifetime, and a local function moved
+        // into a using body can silently rebind calls before the declaration.
+        var firstUsing = block.Statements.OfType<LocalDeclarationStatementSyntax>()
+            .FirstOrDefault(local => !local.UsingKeyword.IsKind(SyntaxKind.None));
+        if (firstUsing != null && (ppRegions.Count != 0 || directCompilerDirectives.Count != 0
+            || block.Statements.OfType<LocalFunctionStatementSyntax>().Any(local => local.SpanStart > firstUsing.SpanStart)))
+            throw EscalateExpression(firstUsing, "using-declaration", preserveMember: true);
+
+        var destination = statements;
         for (int stmtIndex = 0; stmtIndex < block.Statements.Count; stmtIndex++)
         {
             // Handle preprocessor regions
@@ -7008,7 +7029,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             if (ppCoveredIndices.Contains(stmtIndex))
                 continue;
 
-            ConvertStatementInto(statements, block.Statements[stmtIndex]);
+            if (block.Statements[stmtIndex] is LocalDeclarationStatementSyntax { UsingKeyword.RawKind: not 0 } declaration)
+            {
+                destination = OpenUsingDeclaration(destination, declaration);
+                continue;
+            }
+            ConvertStatementInto(destination, block.Statements[stmtIndex]);
         }
 
 
@@ -7239,6 +7265,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             {
                 ReturnStatementSyntax returnStmt => ConvertReturnStatement(returnStmt),
                 ExpressionStatementSyntax exprStmt => ConvertExpressionStatement(exprStmt),
+                LocalDeclarationStatementSyntax { UsingKeyword.RawKind: not 0 } declaration =>
+                    throw EscalateExpression(declaration, "using-declaration"),
                 LocalDeclarationStatementSyntax localDecl => ConvertLocalDeclaration(localDecl),
                 IfStatementSyntax ifStmt => ConvertIfStatement(ifStmt),
                 ForStatementSyntax forStmt => ConvertForStatement(forStmt),
@@ -10093,9 +10121,31 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             new AttributeCollection());
     }
 
-    private UsingStatementNode ConvertUsingStatement(UsingStatementSyntax node, int resourceIndex = 0)
+    private List<StatementNode> OpenUsingDeclaration(
+        List<StatementNode> destination, LocalDeclarationStatementSyntax declaration)
     {
-        _context.RecordFeatureUsage("using-statement");
+        if (!declaration.AwaitKeyword.IsKind(SyntaxKind.None))
+            throw EscalateExpression(declaration, "await-using");
+        if (_conditionalInteropStatementStarts.Contains(declaration.SpanStart)
+            || _compilerDirectiveInteropStatementStarts.Contains(declaration.SpanStart))
+            throw EscalateExpression(declaration, "using-declaration");
+
+        _pendingStatements.Clear();
+        _context.Stats.StatementsConverted++;
+        var remainder = new List<StatementNode>();
+        var statement = ConvertUsingResource(declaration, declaration.Declaration, null, () => remainder);
+        FlushPendingStatements(destination);
+        destination.Add(statement);
+        return remainder;
+    }
+
+    private UsingStatementNode ConvertUsingStatement(UsingStatementSyntax node) =>
+        ConvertUsingResource(node, node.Declaration, node.Expression, () => ConvertEmbeddedStatement(node.Statement));
+
+    private UsingStatementNode ConvertUsingResource(StatementSyntax node, VariableDeclarationSyntax? declaration,
+        ExpressionSyntax? expression, Func<List<StatementNode>> convertBody, int resourceIndex = 0)
+    {
+        _context.RecordFeatureUsage(node is UsingStatementSyntax ? "using-statement" : "using-declaration");
         _context.IncrementConverted();
 
         string? variableName = null;
@@ -10103,15 +10153,15 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         ExpressionNode resource;
 
         // Handle using with declaration: using (var reader = new StreamReader(...))
-        if (node.Declaration != null)
+        if (declaration != null)
         {
-            variableType = node.Declaration.Type.IsVar
+            variableType = declaration.Type.IsVar
                 ? null
-                : TypeMapper.CSharpToCalor(node.Declaration.Type.ToString());
+                : TypeMapper.CSharpToCalor(declaration.Type.ToString());
 
-            if (node.Declaration.Variables.Count > 0)
+            if (declaration.Variables.Count > 0)
             {
-                var variable = node.Declaration.Variables[resourceIndex];
+                var variable = declaration.Variables[resourceIndex];
                 variableName = variable.Identifier.ValueText;
                 resource = variable.Initializer != null
                     ? ConvertExpression(variable.Initializer.Value)
@@ -10123,9 +10173,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             }
         }
         // Handle using with expression: using (expression)
-        else if (node.Expression != null)
+        else if (expression != null)
         {
-            resource = ConvertExpression(node.Expression);
+            resource = ConvertExpression(expression);
         }
         else
         {
@@ -10140,15 +10190,15 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         List<StatementNode> body;
         try
         {
-            if (node.Declaration != null && resourceIndex + 1 < node.Declaration.Variables.Count)
+            if (declaration != null && resourceIndex + 1 < declaration.Variables.Count)
             {
                 // Nested usings acquire left-to-right and dispose right-to-left, even on failure.
-                var nested = ConvertUsingStatement(node, resourceIndex + 1);
+                var nested = ConvertUsingResource(node, declaration, null, convertBody, resourceIndex + 1);
                 body = [.. _pendingStatements, nested];
             }
             else
             {
-                body = ConvertEmbeddedStatement(node.Statement);
+                body = convertBody();
             }
         }
         finally

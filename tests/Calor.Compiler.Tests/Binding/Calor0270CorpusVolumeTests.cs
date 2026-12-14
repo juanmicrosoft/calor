@@ -332,18 +332,20 @@ public class Calor0270CorpusVolumeTests
     /// ServiceRegistrar's <c>type</c> moves by offset only: i5 inlines a foreach lambda
     /// whose hoisted temporary had been dropped (CS0103), and i7 unspaces member access.</item>
     /// </list>
+    /// #1655 exposes MessageTemplate.Render's inferred writer in the single-file leg.
+    /// Its factory lives in another file, so the binder cannot infer the receiver type.
     /// </summary>
     [Fact]
     public void CurrentExpectation_PinsOriginalInputsAndExactVolumes()
     {
         var expected = ReadCurrentExpectation();
-        Assert.Equal(13, expected.Volume.AggregateDiagnostics);
-        Assert.Equal(6, expected.Volume.AggregateModulesWithDiagnostics);
+        Assert.Equal(14, expected.Volume.AggregateDiagnostics);
+        Assert.Equal(7, expected.Volume.AggregateModulesWithDiagnostics);
         Assert.Equal(206, expected.Volume.AggregateModulesBound);
         Assert.Equal(new[]
         {
             new SubjectVolume("MediatR", 2, 1, 24, 12),
-            new SubjectVolume("serilog", 11, 5, 111, 1),
+            new SubjectVolume("serilog", 12, 6, 111, 1),
             new SubjectVolume("FluentValidation", 0, 0, 71, 145)
         }, expected.Volume.PerSubject);
         // The 158 refusals, by cause. Each is a file the converter returns no Calor for

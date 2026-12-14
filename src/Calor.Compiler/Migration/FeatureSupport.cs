@@ -655,9 +655,9 @@ public static class FeatureSupport
         ["using-declaration"] = new FeatureInfo
         {
             Name = "using-declaration",
-            Support = SupportLevel.NotSupported,
-            Description = "Using declarations are preserved with their complete containing member because resource lifetime extends to the containing scope",
-            Workaround = "Keep the containing member as exact C# interop or rewrite it as an explicit using statement with the same lifetime"
+            Support = SupportLevel.Partial,
+            Description = "Synchronous using declarations become nested using blocks around the rest of the scope. Blocks with directives or later local functions may stay in C#.",
+            Workaround = "Write explicit using blocks with the same lifetime"
         },
         ["standalone-block"] = new FeatureInfo
         {
@@ -1427,7 +1427,7 @@ public static class FeatureSupport
             "unsupported-compound-assignment", "unsupported-initializer",
             "unsupported-pattern-operator", "unsupported-prefix-operator",
             "unsupported-slice-subpattern", "unsupported-switch-label", "untyped-block-lambda",
-            "whole-file-preservation", "updated-memory-safety"
+            "using-declaration", "whole-file-preservation", "updated-memory-safety"
         };
 
     private static readonly IReadOnlySet<string> SyntaxDerivedPreservationReasons =
@@ -1652,7 +1652,6 @@ public static class FeatureSupport
             {
                 "await-foreach",
                 "await-using",
-                "using-declaration",
                 "union",
                 "closed-hierarchy",
                 "collection-expression-arguments",
@@ -1744,13 +1743,9 @@ public static class FeatureSupport
                         Add(detections, usingStatement, "await-using");
                         break;
                     case LocalDeclarationStatementSyntax declaration
-                        when !declaration.UsingKeyword.IsKind(SyntaxKind.None):
-                        Add(
-                            detections,
-                            declaration,
-                            declaration.AwaitKeyword.IsKind(SyntaxKind.None)
-                                ? "using-declaration"
-                                : "await-using");
+                        when !declaration.UsingKeyword.IsKind(SyntaxKind.None)
+                            && !declaration.AwaitKeyword.IsKind(SyntaxKind.None):
+                        Add(detections, declaration, "await-using");
                         break;
                     case ParameterSyntax parameter
                         when parameter.Modifiers.Any(SyntaxKind.ScopedKeyword):

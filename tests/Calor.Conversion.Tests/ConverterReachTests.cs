@@ -1305,8 +1305,10 @@ public class ConverterReachTests
 
                 public string ToString(string? format, IFormatProvider? formatProvider)
                 {
-                    using var output = new StringWriter();
-                    return output.ToString();
+                    {
+                        using var output = new StringWriter();
+                        return output.ToString();
+                    }
                 }
             }
             """;
@@ -1351,8 +1353,10 @@ public class ConverterReachTests
 
                 public string Other()
                 {
-                    using var output = new StringWriter();
-                    return output.ToString();
+                    {
+                        using var output = new StringWriter();
+                        return output.ToString();
+                    }
                 }
             }
             """;
