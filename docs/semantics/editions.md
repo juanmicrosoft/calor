@@ -12,10 +12,9 @@ states which edition it is written in. Design record:
 every module, with or without a marker: a module without a marker is read as the first
 edition, permanently.
 
-The compiler accepts `edition 2026` once `2026` is added to `Editions.Declared` in
-`src/Calor.Compiler/SemanticsVersion.cs`, in a follow-up to the declaration. Until then the
-marker is rejected with `Calor0706`, so omit it. No opt-in name exists, so every opt-in is
-`Calor0709`.
+The compiler accepts `edition 2026` (#2106, `Editions.Declared` in
+`src/Calor.Compiler/SemanticsVersion.cs`). Any other year is `Calor0706`. No opt-in name
+exists, so every opt-in is `Calor0709`.
 
 ## Compatibility promise
 
