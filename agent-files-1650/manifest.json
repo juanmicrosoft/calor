@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "source_commit": "05d0865a212d7737f3526be664cee0ab8a62d28c",
+  "target_model": "Claude Opus 5.5",
+  "baseline": "current",
+  "population": {
+    "primer": 1,
+    "converted": 20,
+    "agent": 20
+  },
+  "selection": "Population: the 41 current-arm files of payload aac7b8783 (0.33 spelling confirmation), byte-identical, as a reproduction control. Probes: the Claude Code agent file exactly as `calor init --ai claude` writes it at source_commit, in both primer forms, the MCP server instructions, and each file followed by the instructions (#1650 part 2).",
+  "comparison": "Probes are counted alone; the plus-instructions probes are the per-agent budget payload that TokenBudgetTests measures with the o200k proxy.",
+  "semantic_status": "Agent-file probes are the shipped text; no alternative arms.",
+  "samples": [
+    {
+      "id": "converted-MediatR-IMediator",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/IMediator.cs",
+      "variants": {
+        "current": "current/converted-MediatR-IMediator.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-RequestExceptionActionProcessorStrategy",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/MicrosoftExtensionsDI/RequestExceptionActionProcessorStrategy.cs",
+      "variants": {
+        "current": "current/converted-MediatR-RequestExceptionActionProcessorStrategy.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-INotificationPublisher",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/INotificationPublisher.cs",
+      "variants": {
+        "current": "current/converted-MediatR-INotificationPublisher.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-IRequestPreProcessor",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/Pipeline/IRequestPreProcessor.cs",
+      "variants": {
+        "current": "current/converted-MediatR-IRequestPreProcessor.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-IRequestPostProcessor",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/Pipeline/IRequestPostProcessor.cs",
+      "variants": {
+        "current": "current/converted-MediatR-IRequestPostProcessor.txt"
+      }
+    },
+    {
+      "id": "converted-MediatR-ForeachAwaitPublisher",
+      "population": "converted",
+      "source": "MediatR/src/MediatR/NotificationPublishers/ForeachAwaitPublisher.cs",
+      "variants": {
+        "current": "current/converted-MediatR-ForeachAwaitPublisher.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-ILoggerSettings",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Configuration/ILoggerSettings.cs",
+      "variants": {
+        "current": "current/converted-Serilog-ILoggerSettings.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-ILogEventEnricher",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/ILogEventEnricher.cs",
+      "variants": {
+        "current": "current/converted-Serilog-ILogEventEnricher.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-ILogEventFilter",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/ILogEventFilter.cs",
+      "variants": {
+        "current": "current/converted-Serilog-ILogEventFilter.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-Constants",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/Constants.cs",
+      "variants": {
+        "current": "current/converted-Serilog-Constants.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-AlignmentDirection",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Parsing/AlignmentDirection.cs",
+      "variants": {
+        "current": "current/converted-Serilog-AlignmentDirection.txt"
+      }
+    },
+    {
+      "id": "converted-Serilog-LoggingFailureKind",
+      "population": "converted",
+      "source": "Serilog/src/Serilog/Core/LoggingFailureKind.cs",
+      "variants": {
+        "current": "current/converted-Serilog-LoggingFailureKind.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-IValidatorSelector",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Internal/IValidatorSelector.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-IValidatorSelector.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-ChildRulesContainer",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Internal/ChildRulesContainer.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-ChildRulesContainer.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-NoopPropertyValidator",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Validators/NoopPropertyValidator.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-NoopPropertyValidator.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-InlineValidator",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/InlineValidator.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-InlineValidator.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-ILanguageManager",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Resources/ILanguageManager.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-ILanguageManager.txt"
+      }
+    },
+    {
+      "id": "converted-FluentValidation-CompositeValidatorSelector",
+      "population": "converted",
+      "source": "FluentValidation/src/FluentValidation/Internal/CompositeValidatorSelector.cs",
+      "variants": {
+        "current": "current/converted-FluentValidation-CompositeValidatorSelector.txt"
+      }
+    },
+    {
+      "id": "converted-Synthetic-StringUtils",
+      "population": "converted",
+      "source": "Synthetic/SyntheticLib/StringUtils.cs",
+      "variants": {
+        "current": "current/converted-Synthetic-StringUtils.txt"
+      }
+    },
+    {
+      "id": "converted-Synthetic2-Grid",
+      "population": "converted",
+      "source": "Synthetic2/GeoLib/Grid.cs",
+      "variants": {
+        "current": "current/converted-Synthetic2-Grid.txt"
+      }
+    },
+    {
+      "id": "agent-W5A-001-report-audit",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5A-001-report-audit/calor-v10-verify/run-1/final-src/Report.calr",
+      "variants": {
+        "current": "current/agent-W5A-001-report-audit.txt"
+      }
+    },
+    {
+      "id": "agent-W5A-002-inventory-log",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5A-002-inventory-log/calor-v10-verify/run-1/final-src/Inventory.calr",
+      "variants": {
+        "current": "current/agent-W5A-002-inventory-log.txt"
+      }
+    },
+    {
+      "id": "agent-W5A-003-config-echo",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5A-003-config-echo/calor-v10-verify/run-1/final-src/Config.calr",
+      "variants": {
+        "current": "current/agent-W5A-003-config-echo.txt"
+      }
+    },
+    {
+      "id": "agent-W5B-001-shipping-quote",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5B-001-shipping-quote/calor-v10-verify/run-1/final-src/Quote.calr",
+      "variants": {
+        "current": "current/agent-W5B-001-shipping-quote.txt"
+      }
+    },
+    {
+      "id": "agent-W5B-002-loyalty-points",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5B-002-loyalty-points/calor-v10-verify/run-1/final-src/Loyalty.calr",
+      "variants": {
+        "current": "current/agent-W5B-002-loyalty-points.txt"
+      }
+    },
+    {
+      "id": "agent-W5B-003-request-quota",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5B-003-request-quota/calor-v10-verify/run-1/final-src/Quota.calr",
+      "variants": {
+        "current": "current/agent-W5B-003-request-quota.txt"
+      }
+    },
+    {
+      "id": "agent-W5C-001-catalog-cache",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5C-001-catalog-cache/calor-v10-verify/run-1/final-src/Catalog.calr",
+      "variants": {
+        "current": "current/agent-W5C-001-catalog-cache.txt"
+      }
+    },
+    {
+      "id": "agent-W5C-002-ledger-view",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5C-002-ledger-view/calor-v10-verify/run-1/final-src/Ledger.calr",
+      "variants": {
+        "current": "current/agent-W5C-002-ledger-view.txt"
+      }
+    },
+    {
+      "id": "agent-W5C-003-session-index",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/guarantees-probe-001/W5C-003-session-index/calor-v10-verify/run-1/final-src/Session.calr",
+      "variants": {
+        "current": "current/agent-W5C-003-session-index.txt"
+      }
+    },
+    {
+      "id": "agent-W-001-middleware-stage",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-001-middleware-stage/calor+v0.15.0/run-1/final-src/A3-middleware.calr",
+      "variants": {
+        "current": "current/agent-W-001-middleware-stage.txt"
+      }
+    },
+    {
+      "id": "agent-W-002-map-and-report",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-002-map-and-report/calor+v0.15.0/run-1/final-src/A3-map.calr",
+      "variants": {
+        "current": "current/agent-W-002-map-and-report.txt"
+      }
+    },
+    {
+      "id": "agent-W-006-map-doubler",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-006-map-doubler/calor+v0.15.0/run-1/final-src/A3-map.calr",
+      "variants": {
+        "current": "current/agent-W-006-map-doubler.txt"
+      }
+    },
+    {
+      "id": "agent-W-003-match-fallback",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-003-match-fallback/calor+v0.15.0/run-1/final-src/A3-match.calr",
+      "variants": {
+        "current": "current/agent-W-003-match-fallback.txt"
+      }
+    },
+    {
+      "id": "agent-W-004-counter-peek",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-004-counter-peek/calor+v0.15.0/run-1/final-src/A3-callback.calr",
+      "variants": {
+        "current": "current/agent-W-004-counter-peek.txt"
+      }
+    },
+    {
+      "id": "agent-W-005-pipeline-trace",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w-rows-dry-001/W-005-pipeline-trace/calor+v0.15.0/run-1/final-src/A2.calr",
+      "variants": {
+        "current": "current/agent-W-005-pipeline-trace.txt"
+      }
+    },
+    {
+      "id": "agent-N1-001-string-utils",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/e1-rows-parity-001/N1-001-string-utils/calor+0.15.0/run-1/final-src/TextUtils.calr",
+      "variants": {
+        "current": "current/agent-N1-001-string-utils.txt"
+      }
+    },
+    {
+      "id": "agent-N1-002-inventory",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/e1-rows-parity-001/N1-002-inventory/calor+0.15.0/run-1/final-src/Inventory.calr",
+      "variants": {
+        "current": "current/agent-N1-002-inventory.txt"
+      }
+    },
+    {
+      "id": "agent-N1-003-csv-row",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/e1-rows-parity-001/N1-003-csv-row/calor+0.15.0/run-1/final-src/CsvRow.calr",
+      "variants": {
+        "current": "current/agent-N1-003-csv-row.txt"
+      }
+    },
+    {
+      "id": "agent-N1-001-string-utils-w5",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w5-parity-002/N1-001-string-utils/calor+treatment/run-1/final-src/TextUtils.calr",
+      "variants": {
+        "current": "current/agent-N1-001-string-utils-w5.txt"
+      }
+    },
+    {
+      "id": "agent-N1-002-inventory-w5",
+      "population": "agent",
+      "source": "bench/phase0-agent-native/epochs/w5-parity-002/N1-002-inventory/calor+treatment/run-1/final-src/Inventory.calr",
+      "variants": {
+        "current": "current/agent-N1-002-inventory-w5.txt"
+      }
+    },
+    {
+      "id": "primer",
+      "population": "primer",
+      "source": "src/Calor.Compiler/Resources/agent-syntax-exemplar.md",
+      "variants": {
+        "current": "current/primer.txt"
+      }
+    }
+  ],
+  "probes": [
+    {
+      "id": "claude-pointer-agent-file",
+      "population": "agent-file",
+      "source": "CLAUDE.md written by `calor init --ai claude` (default, pointer form)",
+      "variants": {
+        "current": "probes/claude-pointer-CLAUDE.md"
+      }
+    },
+    {
+      "id": "claude-inline-agent-file",
+      "population": "agent-file",
+      "source": "CLAUDE.md written by `calor init --ai claude --primer inline`",
+      "variants": {
+        "current": "probes/claude-inline-CLAUDE.md"
+      }
+    },
+    {
+      "id": "mcp-server-instructions",
+      "population": "agent-file",
+      "source": "src/Calor.Compiler/Resources/Teaching/Generated/server-instructions.md (the initialize instructions)",
+      "variants": {
+        "current": "probes/server-instructions.md"
+      }
+    },
+    {
+      "id": "claude-pointer-plus-instructions",
+      "population": "agent-file",
+      "source": "pointer CLAUDE.md followed by the server instructions (the #1650 budget payload)",
+      "variants": {
+        "current": "probes/claude-pointer-plus-instructions.md"
+      }
+    },
+    {
+      "id": "claude-inline-plus-instructions",
+      "population": "agent-file",
+      "source": "inline CLAUDE.md followed by the server instructions",
+      "variants": {
+        "current": "probes/claude-inline-plus-instructions.md"
+      }
+    }
+  ]
+}
