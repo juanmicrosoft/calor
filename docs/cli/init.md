@@ -135,6 +135,19 @@ selects either form for any agent. The rules are in the agent file in
 both forms; the MCP server's own instructions only point to the primer and the agent
 file. An existing project changes only when you run `calor init` again.
 
+Tokens loaded on every turn: the agent file at its default form plus the MCP
+server instructions, counted on 2026-12-14. CI holds each agent to its budget
+with the offline `o200k_base` tokenizer. Claude was also counted once with
+Anthropic's `count_tokens` (Claude Opus 5.5). Gemini and Copilot tokenizers are
+not measurable in the project's tokenizer set.
+
+| Agent | Default form | `o200k_base` (budget) | Anthropic `count_tokens` |
+|:------|:-------------|:----------------------|:-------------------------|
+| `claude` | pointer | 395 (420) | 611 |
+| `codex` | pointer | 395 (420) | — |
+| `gemini` | inline | 1,990 (2,010) | — |
+| `github` | inline | 1,991 (2,010) | — |
+
 ---
 
 ## AI Agent Support (Optional)
