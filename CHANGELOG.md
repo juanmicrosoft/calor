@@ -20,7 +20,7 @@ All notable changes to this project will be documented in this file.
   (Claude Code) and one model, with 10 runs per language per task. Every run in every language
   passed the tests on its first build. Rust against C# is **mixed**: Rust cost less than C# on
   one task and more on the other, and their token use was not distinguishable on either. Calor
-  cost more than both Rust and C# on both tasks. This is a cost distance, not a benefit test,
+  costs more than Rust on both tasks. This is a cost distance, not a benefit test,
   and is compared with no earlier epoch. The registration pinned an older patch version of the
   agent client than the runs used, so the reading is conditional on that deviation. The runs
   used the maintainer's subscription, with no charge. Report:

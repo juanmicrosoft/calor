@@ -10,8 +10,9 @@
 | Calor against Rust (a distance) | Calor costs more than Rust here. | Calor costs more than Rust here. | more on both tasks |
 
 The Rust-to-C# reading is **mixed**: the two tasks disagree, so there is no pooled figure.
-On the token ratio, the Rust-to-C# interval includes 1 on both tasks. On both tasks, Calor cost about twice as much as Rust and C# per accepted task, and used
-about 2.3 to 2.5 times their tokens.
+On the token ratio, the Rust-to-C# interval includes 1 on both tasks. Calor against Rust: the cost ratio is about 2 and the token ratio about 2.5 on both tasks.
+Part B registers no Calor-against-C# reading. The analyser's Calor/C# ratios appear in the table
+below as descriptive figures only.
 
 Following Part B, none of these readings is a safety benefit or deficit of any language. They
 are reported, not adjudicated, and no issue waits on them. No figure is compared with #1605 or
@@ -31,6 +32,8 @@ registrations to pin the client by install path.
 The method: 10,000 resamples of runs within each arm, seed 1831, percentile
 interval (type 7). Tokens are the sum of input, cache-creation, cache-read and output
 tokens.
+
+Rows for calor / csharp are descriptive; Part B registers no reading for them.
 
 | Task | Ratio | Measure | Value | 90% interval | Interval |
 |---|---|---|---|---|---|
