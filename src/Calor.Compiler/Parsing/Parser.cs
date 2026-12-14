@@ -807,9 +807,28 @@ public sealed class Parser
         // 0.30: an inferred row cannot be unknown (Calor0410), so ! unknown is the one
         // own row a private/internal body may write.
         else if (!required && row != null && !(row.IsUnknown && row.EffectVariables.Count == 0))
-            _diagnostics.ReportError(row.Span, DiagnosticCode.NonPublicEffectRow,
+            _diagnostics.ReportErrorWithFix(row.Span, DiagnosticCode.NonPublicEffectRow,
                 $"Private/internal body '{name}' infers its effects. Remove its own effect row "
-                + "(only ! unknown is allowed there); callback type rows remain explicit.");
+                + "(only ! unknown is allowed there); callback type rows remain explicit.",
+                BuildOwnEffectRowRemovalFix(row.Span));
+    }
+
+    /// <summary>
+    /// Removes a private/internal body's own effect row: the whole line when the row is
+    /// alone on it, otherwise the row text. Never safe to apply (#1801): it edits an effect row.
+    /// </summary>
+    private SuggestedFix BuildOwnEffectRowRemovalFix(TextSpan row)
+    {
+        // The row's span covers its '!'; its codes follow on the same line.
+        var filePath = _diagnostics.CurrentFilePath ?? string.Empty;
+        var onLine = _tokens.Where(token => token.Span.Line == row.Line
+            && token.Kind is not (TokenKind.Newline or TokenKind.Indent or TokenKind.Dedent or TokenKind.Eof)).ToList();
+        var edit = onLine.All(token => token.Span.Start >= row.Start)
+            ? TextEdit.Replace(filePath, row.Line, 1, row.Line + 1, 1, string.Empty)
+            : TextEdit.Replace(filePath, row.Line, row.Column, row.Line,
+                onLine.Where(token => token.Span.Start >= row.Start)
+                    .Max(token => token.Span.Column + token.Span.Length), string.Empty);
+        return new SuggestedFix("Remove the own effect row; the body's effects are inferred", edit);
     }
 
     private void ValidateDefaultConstraintOwners(ModuleNode module)
