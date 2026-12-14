@@ -29,6 +29,9 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from schema_subset import validate  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 BENCH = HERE.parent
 REPO = BENCH.parents[1]
@@ -196,6 +199,17 @@ class TaskVectorsTests(unittest.TestCase):
                 self.assertEqual(len(methods), expected)
                 self.assertEqual(mapping["class"], cls)
                 self.assertEqual(sorted(mapping["tests"]), sorted(cls + "." + m for m in methods))
+
+    def test_manifests_are_version_2_and_select_the_process_oracle(self):
+        schema = json.loads((BENCH / "task-spec-schema-v2.json").read_text(encoding="utf-8"))
+        for task in TASK_SOURCES:
+            with self.subTest(task=task):
+                manifest = json.loads((TASKS / task / "pair.json").read_text(encoding="utf-8"))
+                self.assertEqual(validate(manifest, schema), [])
+                self.assertEqual(manifest["id"], task)
+                self.assertEqual(manifest["tests"]["runner"], "process-oracle")
+                self.assertEqual(set(manifest["arms"]), set(manifest["parity"]["counts"]))
+                self.assertEqual(manifest["arms"]["calor"]["activeSyntaxSource"], "pair")
 
     def test_tasks_have_both_dotnet_arms_and_the_calor_sources_come_from_the_mirror(self):
         mirror = REPO / "tests" / "TestData" / "ActiveSyntax" / "bench" / "phase0-agent-native" / "pairs"

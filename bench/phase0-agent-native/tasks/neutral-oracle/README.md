@@ -41,8 +41,12 @@ python3 oracle/oracle.py grade --task tasks/neutral-oracle/OR-001-csv-row --arm 
 `--src` must hold the harness's own fresh build (`bin/Debug/net10.0/Src.dll`
 for the .NET arms). The runner builds the adapter against it, runs each case
 in a fresh process and temporary directory, and writes `oracle-result/1`.
-The arm type definition of #1827 calls this as its grader; until that lands,
-`run-pair.sh` cannot run these tasks.
+`run-pair.sh` calls this as the `process-oracle` grader of the `csharp` and
+`calor` arm types: the manifest's `tests.runner` selects it. The manifests are
+version 2 (`task-spec-schema-v2.json`); `arms.calor.activeSyntaxSource: "pair"`
+makes `--syntax 0.30` read the Calor starter and reference from the task
+directory. The determinism log is
+`epochs/authoring-validation-neutral-oracle/determinism-log.txt`.
 
 ## Controls
 
