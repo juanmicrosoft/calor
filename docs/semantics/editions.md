@@ -7,12 +7,49 @@ states which edition it is written in. Design record:
 
 ## Current state
 
-**No edition is declared yet.** The compiler implements the marker, but it knows
-no edition name, so every marker is rejected with `Calor0706`. Omit the line: a
-module without a marker is read as the first edition, permanently. The first
-edition is named by the declaration record (#1846); declaring it adds that year to
-`Editions.Declared` in `src/Calor.Compiler/SemanticsVersion.cs`. No opt-in name
-exists either, so every opt-in is `Calor0709`.
+**The first edition is `2026`.** It is declared by `docs/plans/0.33-edition-reaffirmation.md`
+(#1846) and is the language of the 0.33 release. The compatibility promise below applies to
+every module, with or without a marker: a module without a marker is read as the first
+edition, permanently.
+
+The compiler accepts `edition 2026` once `2026` is added to `Editions.Declared` in
+`src/Calor.Compiler/SemanticsVersion.cs`, in a follow-up to the declaration. Until then the
+marker is rejected with `Calor0706`, so omit it. No opt-in name exists, so every opt-in is
+`Calor0709`.
+
+## Compatibility promise
+
+1. A module that compiles under the edition keeps compiling, with the same meaning, under
+   every later compiler that supports the edition. No accepted spelling is removed or given a
+   new meaning.
+2. Additive syntax is allowed when no module that compiled before stops compiling or changes
+   meaning. Reserving a word that could be used as an identifier is not additive.
+3. A new default-on hard error on a module that compiles under the edition is a breaking
+   change. New checks arrive as warnings, through a per-module opt-in on the marker line, or in
+   a new edition.
+4. Any later breaking change is a new edition. It ships with a `calor fix` rule that migrates
+   fixtures, benchmark pairs and documentation in the same change.
+5. **Older editions.** Once a newer edition exists, a compiler keeps accepting an older
+   edition's modules for at least one full minor release. Removal needs that notice and a
+   shipped rewriter.
+6. **Soundness fixes.** A fix that withdraws an unsound acceptance may reject a program inside
+   the edition. Examples are a false proof, an unsound built-in effect contract or namespace
+   default, or an effect the compiler failed to charge. The fix ships with a release note, a
+   suggested fix for affected programs, and at least a report-only `calor fix --migrate` rule.
+   The exemption does not tighten an assumption listed under "Built-in Contracts That Are
+   Assumptions" in the effects reference. Tightening one needs a per-module opt-in or a new
+   edition.
+7. **Tool layout.** A change to how the tools treat files or what a command writes, with no
+   change to the language, is not covered. Such a change is listed in the release notes. The
+   first is #1825: top-level `tests/*.calr` files are test sources for `calor test`,
+   `calor check` and `calor_check`.
+8. **Additive spellings to expect.** The converter learns more C# constructs in 0.34, and new
+   spellings for them are expected. They are additive under point 2 and are chosen under the
+   fewest-tokens rule as #1785 amends it.
+9. **Not promised:** the text of generated C#, diagnostic wording, warnings, and
+   `calor convert` output. A module-level `invariant` is accepted and not enforced.
+   Enforcement may arrive only through a per-module opt-in or in a new edition. A warning on
+   its use (`Calor0303`) is allowed inside the edition.
 
 ## Syntax
 
