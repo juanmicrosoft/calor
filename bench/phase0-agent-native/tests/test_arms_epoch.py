@@ -311,6 +311,17 @@ class DriverTests(unittest.TestCase):
             self.assertEqual(run.returncode, 2, (bad, run.stderr))
         self.assertFalse((self.epochs / "pb").exists())
 
+    def test_heuristic_outside_read_mode_is_passed_and_pinned(self):
+        run = self.drive("--epoch", "h", "--arms", "csharp", "--pairs", "W5A-001", "--null-agent",
+                         "--heuristic-outside-read", "flag")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(all(self.opt(c, "--heuristic-outside-read") == "flag" for c in self.runs()))
+        self.assertEqual(json.loads((self.epochs / "h/pins.json").read_text())["heuristicOutsideRead"], "flag")
+        run = self.drive("--epoch", "h2", "--arms", "csharp", "--pairs", "W5A-001", "--null-agent")
+        self.assertTrue(all("--heuristic-outside-read" not in c["argv"] for c in self.runs()
+                            if "/h2" in self.opt(c, "--out")))
+        self.assertEqual(json.loads((self.epochs / "h2/pins.json").read_text())["heuristicOutsideRead"], "invalidate")
+
     def test_voided_attempts_count_against_the_ceiling(self):
         run = self.drive("--epoch", "v", "--arms", "csharp", "--pairs", "W5A-001", "--confirm-live",
                          "--spend-ceiling", "10", "--run-cost-limit", "4",

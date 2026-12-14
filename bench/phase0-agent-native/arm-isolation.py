@@ -646,6 +646,26 @@ def admit(environment, output, client, oauth_token_file):
     return record
 
 
+HEURISTIC_MODES = ("invalidate", "flag")
+
+
+def outside_verdict(attempts, mode="invalidate"):
+    """Whether the transcript's outside attempts invalidate the run.
+
+    invalidate (the default): any attempt that did not fail and does not name a path
+    known to be absent invalidates the run as outside-read.
+    flag (#1811, 0.33 record): only a successful attempt on a path that exists outside the
+    boundary invalidates. Attempts whose target is absent or unknowable are flagged and the
+    run stays valid; Seatbelt denials stay the operator's abort check."""
+    if mode not in HEURISTIC_MODES:
+        raise ValueError("unknown heuristic outside-read mode %r" % mode)
+    open_attempts = [a for a in attempts if a.get("failed") is False and a.get("exists") is not False]
+    if mode == "invalidate":
+        return {"invalid": bool(open_attempts), "flagged": []}
+    read = [a for a in open_attempts if a.get("exists") is True]
+    return {"invalid": bool(read), "flagged": [] if read else open_attempts}
+
+
 class BillingStop(ValueError):
     pass
 
@@ -1721,6 +1741,8 @@ def main():
     p.add_argument("output")
     p = sub.add_parser("denials")
     p.add_argument("output")
+    p = sub.add_parser("outside-verdict")
+    p.add_argument("attempts_json"); p.add_argument("--mode", choices=HEURISTIC_MODES, default="invalidate")
     args = parser.parse_args()
     if args.command == "stage":
         print(json.dumps(stage_product(args.root, args.compiler, args.destination)))
@@ -1772,6 +1794,8 @@ def main():
         context = json.loads((out / "isolation-context.json").read_text())
         transcript = out / "transcript.jsonl"
         print(json.dumps(outside_attempts(transcript, context) if transcript.is_file() else []))
+    elif args.command == "outside-verdict":
+        print(json.dumps(outside_verdict(json.loads(Path(args.attempts_json).read_text()), args.mode)))
     elif args.command == "denials":
         print(json.dumps(denial_log(args.output)))
 
