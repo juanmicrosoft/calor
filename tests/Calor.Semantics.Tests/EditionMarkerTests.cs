@@ -8,8 +8,8 @@ namespace Calor.Semantics.Tests;
 
 /// <summary>
 /// The per-module edition marker mechanism (<c>docs/design/0.32-edition-marker.md</c>).
-/// No edition is declared yet, so tests that need a known edition use
-/// <see cref="Editions.DeclareForTesting"/> with a placeholder year.
+/// The first edition, 2026, is declared (#1846). Tests that model other edition sets use
+/// <see cref="Editions.DeclareForTesting"/>.
 /// </summary>
 public class EditionMarkerTests
 {
@@ -25,17 +25,40 @@ public class EditionMarkerTests
             """, "editioned.calr");
 
     [Fact]
-    public void NoEditionIsDeclaredYet_AndEveryMarkerIsUnknown()
+    public void Edition2026_IsDeclared_AndGeneratesSameCSharpAsUnmarkedModule()
     {
-        Assert.Empty(Editions.Declared);
+        Assert.Equal([2026], Editions.Declared);
 
+        var unmarked = Compile("");
+        var marked = Compile("  edition 2026");
+
+        Assert.False(marked.HasErrors, string.Join("\n", marked.Diagnostics));
+        Assert.DoesNotContain(marked.Diagnostics, d => d.Code.StartsWith("Calor070", StringComparison.Ordinal));
+        Assert.Equal(unmarked.GeneratedCode, marked.GeneratedCode);
+        Assert.Equal(2026, marked.Ast?.DeclaredEdition?.Edition);
+    }
+
+    [Fact]
+    public void UndeclaredYear_IsCalor0706_NamingTheDeclaredEdition()
+    {
+        var result = Compile("  edition 2027");
+
+        var error = Assert.Single(result.Diagnostics.Errors);
+        Assert.Equal(DiagnosticCode.EditionUnknown, error.Code);
+        Assert.Contains("Unknown edition '2027'. Known editions: 2026.", error.Message);
+        Assert.Equal(2, error.Span.Line);
+        Assert.Empty(result.GeneratedCode);
+    }
+
+    [Fact]
+    public void WithNoDeclaredEdition_EveryMarkerIsUnknown()
+    {
+        using var _ = Editions.DeclareForTesting();
         var result = Compile($"  edition {TestEdition}");
 
         var error = Assert.Single(result.Diagnostics.Errors);
         Assert.Equal(DiagnosticCode.EditionUnknown, error.Code);
         Assert.Contains("No edition has been declared yet", error.Message);
-        Assert.Equal(2, error.Span.Line);
-        Assert.Empty(result.GeneratedCode);
     }
 
     [Fact]
