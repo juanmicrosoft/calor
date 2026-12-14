@@ -63,7 +63,7 @@ public class ConverterCompoundAssignmentTests
         yield return ("O-increment-indexer-statements", "public static class Probe { " + Log + "static int[] a = { 0, 10 }; public static string Run() { a[I()]++; a[I()]--; ++a[I()]; --a[I()]; a[I()]++; return log + a[1]; } }", "native");
         yield return ("O-coalesce-hoisted-rhs", "#nullable enable\npublic class C { public string N() => \"n\"; } public static class Probe { public static string log = \"\"; static C F() { log += \"F\"; return new C(); } public static string Run() { string? s = \"x\"; s ??= F().N(); string? t = null; t ??= F().N(); return log + s + t; } }", "native-or-preserved");
         yield return ("O-coalesce-receiver-call", "#nullable enable\npublic class B { public string? S; } public static class Probe { public static string log = \"\"; static B b = new B(); static B Get() { log += \"get\"; return b; } public static string Run() { Get().S ??= \"v\"; Get().S ??= \"w\"; return log + b.S; } }", "native-or-preserved");
-        yield return ("O-compound-as-value-hoisted-rhs", "public class C { public int N() => 3; } public static class Probe { static int x = 1; static C F() { x = 10; return new C(); } public static string Run() { int y = x += F().N(); return x + \":\" + y; } }", "preserved");
+        yield return ("O-compound-as-value-hoisted-rhs", "public class C { public int N() => 3; } public static class Probe { static int x = 1; static C F() { x = 10; return new C(); } public static string Run() { int y = x += F().N(); return x + \":\" + y; } }", "native");
         yield return ("O-expression-bodied-method", "public class C { public int N() => 3; } public class Probe { int x = 1; C F() { x = 10; return new C(); } void Bump() => x += F().N(); public static string Run() { var p = new Probe(); p.Bump(); return p.x.ToString(); } }", "native-or-preserved");
         yield return ("O-expression-bodied-setter", "public class C { public int N() => 3; } public class Probe { int x = 1; C F() { x = 10; return new C(); } public int P { set => x += F().N() + value; } public static string Run() { var p = new Probe(); p.P = 0; return p.x.ToString(); } }", "native-or-preserved");
         yield return ("O-for-incrementor", "public class C { public int N() => 3; } public static class Probe { static int i; static C F() { i += 100; return new C(); } public static string Run() { string r = \"\"; for (i = 0; i < 400; i += F().N()) { r += i + \",\"; } return r; } }", "native-or-preserved");
@@ -197,12 +197,43 @@ public class ConverterCompoundAssignmentTests
         Assert.True(allowed.Split("-or-").Contains(interop ? "preserved" : "native"), $"{id} on {surface}: expected {allowed}, losses [{string.Join(", ", losses)}]\n{calor}");
     }
 
-    // #1633: the target is read into a temp before the call the right-hand side hoists.
-    [Fact]
-    public void HoistedRightHandSide_ReadsTheTargetFirst()
+    [Theory]
+    [InlineData("O-issue-repro")]
+    [InlineData("O-compound-as-value-hoisted-rhs")]
+    public void NestedRightHandSide_ReadsTheTargetFirst(string id)
     {
-        var calor = Convert(Rows().Single(r => r.Id == "O-issue-repro").Source);
-        Assert.Matches(@"let (_asg\d+) = x\s+let (_chain\w*) = F\(\)\s+set x \(\1 \+ \2\.N\(\)\)", calor);
+        var calor = Convert(Rows().Single(r => r.Id == id).Source);
+        Assert.Contains("set x (x + (F()).N())", calor);
+    }
+
+    [Fact]
+    public void NestedReceivers_KeepEvaluationOrderAndSkipUntakenBranches()
+    {
+        const string source = """
+            public class Box {
+                public Box Self => this;
+                public Box Next(int n) { Probe.Mark(n); return this; }
+            }
+            public static class Probe {
+                static string log = "";
+                public static int Mark(int n) { log += n; return 0; }
+                static void Take(int first, Box second) { Mark(5); }
+                public static string Run() {
+                    var boxes = new[] { new Box() };
+                    bool skip = false;
+                    Box b = new Box();
+                    b = skip ? boxes[Mark(9)].Next(8) : boxes[Mark(1)].Self.Next(2).Next(3);
+                    Take(Mark(4), new Box());
+                    b.Next(6);
+                    return log;
+                }
+            }
+            """;
+        var calor = Convert(source);
+        Assert.DoesNotMatch(@"_(chain|new|elem|idx)|raw ", calor);
+        var compiled = Program.Compile(calor, null, new CompilationOptions { EnforceEffects = false });
+        Assert.False(compiled.HasErrors, $"{calor}\n{string.Join("\n", compiled.Diagnostics.Errors)}");
+        Assert.Equal(RefOutImplementationTests.Run(source), RefOutImplementationTests.Run(compiled.GeneratedCode));
     }
 
     // #1633: an index with an effect runs once, bound before the statement.
@@ -250,7 +281,6 @@ public class ConverterCompoundAssignmentTests
 
     [Theory]
     [InlineData("A-postfix-argument-order", "compound-assignment-order")]
-    [InlineData("O-compound-as-value-hoisted-rhs", "embedded-assignment")]
     public void KeptShapes_AreReportedAsLosses(string id, string feature)
     {
         var result = new CSharpToCalorConverter(new ConversionOptions()).Convert(Rows().Single(r => r.Id == id).Source);
