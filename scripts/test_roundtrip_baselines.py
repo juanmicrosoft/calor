@@ -130,7 +130,7 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(SOURCE_COMMIT, result["_writeback"]["source_commit"])
         self.assertEqual(SOURCE_RUN, result["_source_run"])
         self.assertEqual(UPDATED_AT, result["_updated_at"])
-        self.assertEqual(10, len(result["_writeback"]["report_sha256"]))
+        self.assertEqual(len(gate.PROJECTS) * len(gate.MODES), len(result["_writeback"]["report_sha256"]))
         self.assertEqual(hashlib.sha256(self.report_path().read_bytes()).hexdigest(),
                          result["_writeback"]["report_sha256"]["lossy/MediatR-roundtrip.json"])
         self.assertEqual(self.baseline, gate.load_baseline(self.path))
@@ -287,6 +287,13 @@ class BaselineTests(unittest.TestCase):
             self.update()
         with self.assertRaisesRegex(ValueError, "directory is missing"):
             gate.load_reports(self.root / "absent", "lossy")
+
+    def test_both_sdk_legs_require_shared_projects(self):
+        for mode in gate.MODES:
+            self.report_path(mode, "Synthetic").unlink()
+            for sdk in (10, 11):
+                with self.assertRaisesRegex(ValueError, "missing .*Synthetic"):
+                    gate.load_reports(self.reports / mode, mode, sdk)
 
     def test_rejects_duplicate_project_even_with_another_filename(self):
         duplicate = self.report_path().with_name("zz-duplicate-roundtrip.json")

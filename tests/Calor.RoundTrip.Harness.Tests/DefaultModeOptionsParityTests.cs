@@ -131,6 +131,9 @@ public class DefaultModeOptionsParityTests
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(ProjectConfigs.KnownProjects, expected);
+        var net11 = Assert.Single(workflow, l => l.TrimStart().StartsWith("NET11_ONLY_PROJECTS:", StringComparison.Ordinal));
+        Assert.Equal(ProjectConfigs.Net11Projects, net11.Split(':')[1].Trim().Trim('"')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     [Fact]

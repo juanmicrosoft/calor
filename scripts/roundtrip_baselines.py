@@ -18,6 +18,7 @@ import tempfile
 
 MODES = ("lossy", "default")
 PROJECTS = ("FluentValidation", "MediatR", "Serilog", "Synthetic", "Synthetic2")
+NET11_PROJECTS = ()
 COUNTS = ("round_trip_passed", "round_trip_total")
 FRACTIONS = ("native_fraction", "coverage_fraction")
 METRICS = COUNTS + FRACTIONS
@@ -78,7 +79,10 @@ def load_baseline(path: Path) -> dict:
     return baseline
 
 
-def load_reports(directory: Path, mode: str) -> tuple[dict, dict]:
+def load_reports(directory: Path, mode: str, sdk: int = 11) -> tuple[dict, dict]:
+    expected = set(PROJECTS)
+    if sdk == 10:
+        expected.difference_update(NET11_PROJECTS)
     require(directory.is_dir(), f"{mode}: report directory is missing: {directory}")
     reports, hashes = {}, {}
     for path in sorted(directory.glob("*-roundtrip.json")):
@@ -113,14 +117,15 @@ def load_reports(directory: Path, mode: str) -> tuple[dict, dict]:
         validate_metrics(metrics, f"{mode}/{project}")
         reports[project] = metrics
         hashes[f"{mode}/{path.name}"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    require(set(reports) == set(PROJECTS),
-            f"{mode}: incomplete project inventory; missing {sorted(set(PROJECTS) - set(reports))}")
+    require(set(reports) == expected,
+            f"{mode}: incomplete project inventory; missing {sorted(expected - reports.keys())}, "
+            f"unexpected {sorted(reports.keys() - expected)}")
     return reports, hashes
 
 
 def check_floors(baseline: dict, reports: dict, mode: str) -> None:
     failures = []
-    for project in PROJECTS:
+    for project in reports:
         for metric in METRICS:
             floor = baseline["blocking_floors"][mode][project][metric]
             actual = reports[project][metric]
@@ -170,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline", type=Path, default=Path("eng/roundtrip-baselines.json"))
     parser.add_argument("--reports", type=Path, required=True)
     parser.add_argument("--mode", choices=MODES)
+    parser.add_argument("--sdk", type=int, choices=(10, 11), default=11)
     parser.add_argument("--source-run")
     parser.add_argument("--source-commit")
     parser.add_argument("--updated-at")
@@ -178,10 +184,13 @@ def main(argv: list[str] | None = None) -> int:
         baseline = load_baseline(args.baseline)
         if args.command == "check":
             require(args.mode in MODES, "check requires --mode")
-            reports, _ = load_reports(args.reports, args.mode)
+            reports, _ = load_reports(args.reports, args.mode, args.sdk)
             check_floors(baseline, reports, args.mode)
-            print(f"{args.mode}: all five projects meet the committed blocking floors")
+            for project in sorted(set(PROJECTS) - reports.keys()):
+                print(f"{project}: N/A (requires .NET 11 SDK)")
+            print(f"{args.mode}: all {len(reports)} applicable projects meet the committed blocking floors")
         else:
+            require(args.sdk == 11, "update requires the complete .NET 11 inventory")
             require(all((args.source_run, args.source_commit, args.updated_at)),
                     "update requires --source-run, --source-commit and --updated-at")
             result = updated_baseline(baseline, args.reports, args.source_run,

@@ -37,16 +37,21 @@ jobs:
           dotnet-version: |
             10.0.x
             8.0.x
+            11.0.x
       - uses: ./.github/actions/bootstrap-z3
       - name: Test baseline controls
         run: python3 scripts/test_roundtrip_baselines.py
       - name: Measure and check committed floors
         run: |
           set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP"
+          sdk=$(cd "$TMPDIR" && dotnet --version)
+          echo "Corpus SDK: $sdk"
+          [[ "$sdk" == 11.* ]]
           dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release -- \
             run --all --mode '${{ matrix.mode }}' --dotnet dotnet --output reports/
           python3 scripts/roundtrip_baselines.py check \
-            --reports reports --mode '${{ matrix.mode }}'
+            --reports reports --mode '${{ matrix.mode }}' --sdk 11
       - uses: actions/upload-artifact@v4
         with:
           name: baseline-${{ matrix.mode }}
