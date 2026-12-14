@@ -1,4 +1,5 @@
 """Three-condition epoch driver with a spend stop (#1815 part 3), product-free."""
+import hashlib
 import json
 import os
 import shutil
@@ -335,6 +336,16 @@ class DriverTests(unittest.TestCase):
         self.assertEqual([self.opt(c, "--arm-label") for c in self.runs()], ["csharp", "calor"])
         collection = json.loads((self.epochs / "d/collection.json").read_text())
         self.assertEqual(collection["status"], "stopped-isolation")
+
+    def test_prompt_preamble_is_passed_and_pinned(self):
+        preamble = self.root / "preamble.md"
+        preamble.write_text("probe first")
+        run = self.drive("--epoch", "pp", "--arms", "csharp", "--pairs", "W5A-001", "--null-agent",
+                         "--prompt-preamble", str(preamble))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(all(self.opt(c, "--prompt-preamble") == str(preamble) for c in self.runs()))
+        pins = json.loads((self.epochs / "pp/pins.json").read_text())
+        self.assertEqual(pins["promptPreambleSha256"], hashlib.sha256(b"probe first").hexdigest())
 
     def test_two_consecutive_invalid_slots_stop_the_collection(self):
         run = self.drive("--epoch", "ci", "--arms", "csharp calor", "--pairs", "W5A-001 W5B-001", "--runs", "2",

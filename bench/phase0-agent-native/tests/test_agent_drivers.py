@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 BENCH = Path(__file__).resolve().parents[1]
@@ -159,6 +160,10 @@ class ContractTests(unittest.TestCase):
             self.assertIn('mcp_servers.calor.args=["mcp", "--stdio"]', codex)
             self.assertEqual(codex[-2:], ["--", "P"])
             self.assertNotIn('model_reasoning_effort="medium"', codex)
+            self.assertNotIn("--dangerously-bypass-hook-trust", codex)
+            with patch.dict(os.environ, {"CODEX_TRUST_PROJECT_HOOKS": "1"}):
+                self.assertIn("--dangerously-bypass-hook-trust", drivers.build_argv("codex", "P", "gpt-x", mcp))
+                self.assertNotIn("--dangerously-bypass-hook-trust", drivers.build_argv("claude", "P", "m1", mcp))
             effort = drivers.build_argv("codex", "P", "gpt-x", mcp, effort="medium")
             self.assertEqual(effort[effort.index("-m"):effort.index("-m") + 4],
                              ["-m", "gpt-x", "-c", 'model_reasoning_effort="medium"'])
