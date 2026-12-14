@@ -177,7 +177,6 @@ def write_tool_shim(shim, tool, real, count, port):
         "#!" + str(Path(sys.executable).resolve()) + "\n"
         "import datetime,json,os,pathlib,subprocess,sys,time,urllib.request\n"
         "real=" + repr(str(Path(real).resolve())) + "\n"
-        "if os.environ.get('CALOR_P0_SHIM_OFF')=='1': os.execv(real,[real]+sys.argv[1:])\n"
         "start=time.monotonic_ns()\n"
         "stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')\n"
         "rc=subprocess.call([real]+sys.argv[1:])\n"
@@ -409,7 +408,10 @@ def prepare(workspace, output, product, roots, client=None, config=None, isolate
             raise ValueError("client install tree must be a directory outside every checkout")
         trees.append(str(resolved))
     # Toolchain executables of a command arm type (#1827), with their libraries.
+    # A symlinked launcher (and each link on its chain) stays readable by its own
+    # path: the checks run it by that name, as the agent's PATH does.
     for executable in executables:
+        files.append(str(Path(executable).absolute()))
         files.extend(library_closure(executable))
     writable = []
     if config:

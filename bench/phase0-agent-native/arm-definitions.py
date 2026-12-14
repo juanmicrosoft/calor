@@ -160,12 +160,32 @@ def _grader(grader, toolchain, base, runner):
     return resolved
 
 
+def _link_chain(found):
+    """Every path a symlinked executable passes through, ending at its target.
+
+    The check runs the PATH name (a multiplexing launcher such as rustup's
+    cargo proxy dispatches on argv[0]), so each link on the way must be
+    readable inside the boundary, not only the final target."""
+    path = Path(found).absolute()
+    chain = [str(path)]
+    for _ in range(40):
+        if not path.is_symlink():
+            break
+        # Each hop, with its directory resolved: the profile matches literal paths.
+        path = Path(os.path.realpath(path.parent / Path(os.readlink(path)).parent)) / Path(os.readlink(path)).name
+        chain.append(str(path))
+    resolved = str(Path(found).resolve())
+    if resolved not in chain:
+        chain.append(resolved)
+    return chain
+
+
 def resolve_isolation(name, root=None):
     """What arm isolation must admit for a command toolchain, resolved on this machine (#1827).
 
     executables -> resolved files (and their libraries, added by arm-isolation.py);
-    readTrees   -> directories from a command's first output line or an environment
-                   variable (else its default); passEnv -> variables forwarded to the
+    readTrees   -> directories from a command's first output line, a fixed path, or
+                   an environment variable (else its default); passEnv -> variables forwarded to the
                    agent; checks -> commands that must succeed inside the boundary."""
     arm_type = load_arm_type(name, root)
     spec = arm_type.get("isolation")
@@ -176,12 +196,14 @@ def resolve_isolation(name, root=None):
         found = shutil.which(command)
         if not found:
             raise ValueError("toolchain executable %r is not installed" % command)
-        executables.append(str(Path(found).resolve()))
+        executables.extend(_link_chain(found))
     trees, env = [], {}
     for tree in spec.get("readTrees", []):
         if "command" in tree:
             run = subprocess.run(tree["command"], capture_output=True, text=True, timeout=60)
             path = run.stdout.strip().splitlines()[0] if run.returncode == 0 and run.stdout.strip() else ""
+        elif "path" in tree:
+            path = os.path.expanduser(tree["path"])
         else:
             path = os.environ.get(tree["env"]) or os.path.expanduser(tree.get("default", ""))
             if path:
@@ -195,7 +217,9 @@ def resolve_isolation(name, root=None):
     checks = []
     for check in spec.get("checks", []):
         found = shutil.which(check[0])
-        checks.append([str(Path(found).resolve()) if found else check[0], *check[1:]])
+        # Not resolved: a multiplexing launcher (rustup's cargo and rustc proxies)
+        # dispatches on argv[0], so the check runs the name as found on PATH.
+        checks.append([str(Path(found).absolute()) if found else check[0], *check[1:]])
     return {"executables": executables, "trees": sorted(set(trees)), "env": env, "checks": checks}
 
 
@@ -327,8 +351,9 @@ def load_arm_type(name, root=None):
         _strings(spec.get("passEnv", []), "isolation.passEnv", allow_empty=True)
         for tree in spec.get("readTrees", []):
             if not isinstance(tree, dict) or not ({"command"} == set(tree) or set(tree) <= {"env", "default"}
-                                                  and "env" in tree):
-                raise ValueError('isolation.readTrees entries are {"command": [...]} or {"env", "default"}')
+                                                  and "env" in tree
+                                                  or set(tree) == {"path"} and isinstance(tree["path"], str)):
+                raise ValueError('isolation.readTrees entries are {"command": [...]}, {"path"} or {"env", "default"}')
         for check in spec.get("checks", []):
             _strings(check, "isolation.checks entry")
     elif toolchain != "dotnet":

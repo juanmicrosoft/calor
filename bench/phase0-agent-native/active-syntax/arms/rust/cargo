@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# The rust arm type's shim executable (#1828): the real cargo that the generated
+# iteration shims (named `cargo`, first on PATH) wrap. It is staged outside the
+# checkout under isolation, so it refers to nothing in the repository.
+#
+# It must never reach a shim, or itself, again: that recursion forks without
+# bound. So it (1) refuses to run nested inside itself (a depth guard in the
+# environment), (2) prefers the absolute $CARGO_HOME/bin/cargo, and (3) on PATH
+# skips its own directory, anything that resolves to itself, and any
+# harness-generated shim; if nothing is left it fails closed.
+set -euo pipefail
+
+if [[ -n "${RUST_ARM_CARGO_LAUNCHER:-}" ]]; then
+    echo "cargo launcher: refusing to run nested inside itself (from ${RUST_ARM_CARGO_LAUNCHER}); no real cargo was found" >&2
+    exit 126
+fi
+
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+self="$self_dir/$(basename "${BASH_SOURCE[0]}")"
+self_target="$(realpath "$self" 2>/dev/null || echo "$self")"
+
+is_real_cargo() {  # <candidate>
+    local candidate="$1" dir target
+    [[ -x "$candidate" && ! -d "$candidate" ]] || return 1
+    dir="$(cd "$(dirname "$candidate")" && pwd -P)"
+    [[ "$dir" != "$self_dir" ]] || return 1
+    target="$(realpath "$candidate" 2>/dev/null || echo "$candidate")"
+    [[ "$target" != "$self_target" && "$dir/$(basename "$candidate")" != "$self" ]] || return 1
+    # The journalling shim (bash) and the isolated agent-side shim (python).
+    if head -c 8192 "$candidate" 2>/dev/null | grep -qE 'CALOR_P0_SHIM_OFF|benchmark observation failed|RUST_ARM_CARGO_LAUNCHER'; then
+        return 1
+    fi
+    return 0
+}
+
+real=""
+for candidate in "${CARGO_HOME:-${HOME:-/nonexistent}/.cargo}/bin/cargo"; do
+    if is_real_cargo "$candidate"; then real="$candidate"; fi
+done
+if [[ -z "$real" ]]; then
+    IFS=: read -r -a dirs <<< "${PATH:-}"
+    for dir in "${dirs[@]}"; do
+        [[ -n "$dir" ]] || continue
+        if is_real_cargo "$dir/cargo"; then real="$dir/cargo"; break; fi
+    done
+fi
+if [[ -z "$real" ]]; then
+    echo "cargo: no real Rust toolchain found (looked in \$CARGO_HOME/bin and on PATH, skipping shims)" >&2
+    exit 127
+fi
+
+# macOS: /usr/bin/cc is an xcrun launcher, and xcrun cannot write its cache under
+# the arm's isolation profile. Link with the selected developer directory's
+# clang and SDK directly; the same choice applies harness-side.
+if [[ "$(uname -s)" == "Darwin" && -z "${SDKROOT:-}" ]]; then
+    developer="${DEVELOPER_DIR:-$(readlink /var/select/developer_dir 2>/dev/null || true)}"
+    [[ -n "$developer" ]] || developer="/Library/Developer/CommandLineTools"
+    sdk="$developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+    [[ -d "$sdk" ]] || sdk="$developer/SDKs/MacOSX.sdk"
+    clang="$developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"
+    [[ -x "$clang" ]] || clang="$developer/usr/bin/clang"
+    if [[ -d "$sdk" && -x "$clang" ]]; then
+        export SDKROOT="$sdk"
+        case "$(uname -m)" in
+            arm64) export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="${CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER:-$clang}" ;;
+            x86_64) export CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER="${CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER:-$clang}" ;;
+        esac
+    fi
+fi
+
+export RUST_ARM_CARGO_LAUNCHER="$self"
+exec "$real" "$@"

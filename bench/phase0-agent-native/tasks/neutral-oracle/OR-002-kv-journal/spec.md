@@ -57,5 +57,6 @@ How each arm declares them:
 |---|---|
 | csharp | `public static class KvJournal` in namespace `KvJournalLib`: `void Set(string, string, string)`, `string Get(string, string)`, `int CountKeys(string)`, `void Compact(string)` |
 | calor | module `KvJournalModule` in `module KvJournal KvJournal block`: `Set (string, string, string) → void`, `Get (string, string) → string`, `CountKeys (string) → int`, `Compact (string) → void` |
+| rust | crate `kv-journal` (library `kv_journal`): `pub fn set(path: &str, key: &str, value: &str) -> std::io::Result<()>`, `pub fn get(path: &str, key: &str) -> std::io::Result<String>`, `pub fn count_keys(path: &str) -> std::io::Result<usize>`, `pub fn compact(path: &str) -> std::io::Result<()>`; an `Err` counts as a failed call |
 
 The adapter is provided by the harness and is not editable by the agent.
