@@ -75,7 +75,7 @@ See [Adding Benchmarks](/calor/contributing/adding-benchmarks/).
 
 ### 2. Documentation
 
-- More code examples
+- More code examples (see [Public Calor](/calor/contributing/public-calor/) for the conditions every published example meets)
 - Tutorial content
 - API documentation
 
@@ -92,6 +92,7 @@ The Calor parser needs testing with:
 
 - [Development Setup](/calor/contributing/development-setup/) - Set up your environment
 - [Adding Benchmarks](/calor/contributing/adding-benchmarks/) - Add evaluation programs
+- [Public Calor](/calor/contributing/public-calor/) - Which Calor source the project publishes
 - [GitHub Repository](https://github.com/juanmicrosoft/calor) - Source code
 - [Issues](https://github.com/juanmicrosoft/calor/issues) - Bug reports and feature requests
 

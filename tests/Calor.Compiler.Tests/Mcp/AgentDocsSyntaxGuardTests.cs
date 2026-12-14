@@ -264,10 +264,6 @@ public class AgentDocsSyntaxGuardTests
     // Complete-module compile check
     // ----------------------------------------------------------------------------------
 
-    /// <summary>Test sources that call a library module in another file (#1825's teaching
-    /// example). ValidationLoopTests compiles and runs each beside that module.</summary>
-    private static readonly HashSet<string> CompiledWithCompanionModule = new(StringComparer.Ordinal) { "module MathTests" };
-
     public static IEnumerable<object[]> CompleteModules()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -275,7 +271,7 @@ public class AgentDocsSyntaxGuardTests
         {
             foreach (var module in ExtractCompleteModules(surface.PositiveText))
             {
-                if (seen.Add(module) && !CompiledWithCompanionModule.Contains(module.Split('\n')[0].Trim()))
+                if (seen.Add(module))
                 {
                     var header = module.Split('\n')[0].Trim();
                     yield return new object[] { surface.Name, header, module };
@@ -299,6 +295,8 @@ public class AgentDocsSyntaxGuardTests
             EnforceEffects = false,
             StrictEffects = false,
             VerifyContracts = false,
+            // A test module (using Xunit) compiles against the shipped test framework.
+            ReferencedAssemblyPaths = Calor.Compiler.Commands.TestCommand.ShippedTestFrameworkFor(source),
         };
 
         var result = Program.Compile(source, "agent-doc-example.calr", options);

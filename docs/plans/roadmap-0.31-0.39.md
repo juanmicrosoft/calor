@@ -18,7 +18,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 2. Before adding or tightening a hard error, report the conversion scorecard's native file count, Calor:C# token density, and the number of files newly preserved whole as C#. Neither native count nor density may regress.
 3. Before adding a guarantee, measure the defect class in agent output. Specify the hold branch for a zero or unmeasurable base rate.
 4. Before a paid agent run, register one pinned model, a spend ceiling, abort triggers, a zero-cost `--null-agent` pass, and the reading for each possible outcome.
-5. No acceptance criterion assumes that models have learned Calor.
+5. No acceptance criterion assumes that models have learned Calor. Which Calor the project publishes, and why converted open-source code is not part of it, is in [Public Calor](../contributing/public-calor.md) (#1839).
 6. After the edition declaration (#1805), do not remove or reinterpret accepted syntax, change a compiling program's meaning, or add a default-on hard error. #1805 decides whether soundness corrections are exempt. Additive syntax is allowed. A later breaking edition ships a rewriter and migrates fixtures, pairs, and documentation in that change.
 7. Through 0.37 the gating comparators are conventional C# and equipped C# (executable specifications and analyzers). Rust may be reported; it does not decide a gate.
 8. File outreach, spend and edition choices as maintainer decisions, with their options written down.
@@ -406,7 +406,7 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | A run that fails unless contracts are proven | None. `calor verify` exits 0 on unknown, timeout and unsupported (`Commands/VerifyCommand.cs:150-154`); obligation verification has no CLI surface. | #1868 (0.35) |
 | A check that fails when a change alters what a function promises | None. `calor verify --weakening-check` compares two files, one top-level function per call, and returns 0 whatever it finds (`Commands/VerifyCommand.cs:725-1006`). The fix offered with an undeclared-effect error adds the effect to the row (`Effects/EffectEnforcementPass.cs:1068-1094`). No command compares two revisions. | #1702, pilot-independent half (0.34) |
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
-| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
+| A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). 0.33: the example bank (#1835) serves 104 compiler-checked programs through `calor_help`, 16 of them whole-task programs; its effect on agents is not measured. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
 | Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Not measured for Rust. | #1605 (0.31), #1831 (0.33) |
 
 ## 4. Adopter fallback

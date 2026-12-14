@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Semantics.Tests/Calor.Semantics.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1846: edition 2026 is declared; one test replaced by three"
+}

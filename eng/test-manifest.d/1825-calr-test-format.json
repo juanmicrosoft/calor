@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1825 follow-up: tests/*.calr passes calor format --check; the teaching test program compiles standalone in self-check; AgentDocsSyntaxGuardTests.CompleteModule_Compiles again runs its module MathTests row"
+}

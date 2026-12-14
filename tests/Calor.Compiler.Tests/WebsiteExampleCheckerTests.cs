@@ -747,7 +747,8 @@ public sealed class WebsiteExampleCheckerTests
     // examples in syntax-reference/effects.mdx; both are also executed by MarkdownReferenceTests.
     // 0.32 docs: complete 277 -> 282, negative 23 -> 28, the Calor0126/Calor0127 (structure-tags),
     // Calor0303/Calor0304 (contracts) and extern Calor0410 (effects) negatives.
-    private const string Pinned = "pages=101 complete=282 negative=28 grouped=3 checkedOutputs=2 illustrative=31";
+    // #1839: pages 101 -> 102, contributing/public-calor.mdx (no Calor programs).
+    private const string Pinned = "pages=102 complete=282 negative=28 grouped=3 checkedOutputs=2 illustrative=31";
 
     [Theory]
     [InlineData("guides/nullability-and-dotnet-interop.mdx", "```calor expect=Calor0272\n", "```calor\n")]

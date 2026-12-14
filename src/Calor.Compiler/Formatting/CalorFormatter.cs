@@ -119,9 +119,12 @@ public sealed class CalorFormatter
 
         // Classify generated-C# failures separately below instead of folding them
         // into the semantic-error fallback.
+        // A test file (using Xunit) binds and validates against the shipped test framework.
+        var references = Commands.TestCommand.ShippedTestFrameworkFor(original);
         var structuralOptions = new CompilationOptions
         {
-            DeferGeneratedOutputValidation = true
+            DeferGeneratedOutputValidation = true,
+            ReferencedAssemblyPaths = references
         };
         var originalCompilation = Program.Compile(original, filePath, structuralOptions);
         // Program.Compile is deterministic in its inputs, so text the formatter left unchanged
@@ -159,7 +162,8 @@ public sealed class CalorFormatter
         }
 
         var generatedValidation = GeneratedCSharpCompiler.Validate(
-            formattedCompilation.GeneratedCode);
+            [new GeneratedCSharpSource(formattedCompilation.GeneratedCode, "generated-0.g.cs")],
+            references);
         if (!generatedValidation.CompilationSuccess)
         {
             return SourceValidationResult.Unsupported(
