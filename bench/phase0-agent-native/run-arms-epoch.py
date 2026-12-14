@@ -526,7 +526,10 @@ def run_slot(out, arm, pair, k, args, ledger, ceiling, run_limit):
                 argv += ["--agent-config-dir", args.agent_config_dir]
         if args.oauth_token_file:
             argv += ["--oauth-token-file", args.oauth_token_file]
-        proc = subprocess.run(argv, env=arm_env(arm), stdout=subprocess.PIPE, text=True)
+        env = arm_env(arm)
+        if initialized:
+            env["CALOR_P0_ARMS_EPOCH_DIR"] = str(out)
+        proc = subprocess.run(argv, env=env, stdout=subprocess.PIPE, text=True)
         if initialized:
             staged = staging / pair_id / arm["label"] / ("run-%d" % k)
             if staged.is_dir():
