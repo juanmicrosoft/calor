@@ -787,13 +787,46 @@ public sealed class ValidationLoopTests : IDisposable
     }
 
     [Fact]
+    public void CalorTestFile_PassesFormatCheck()
+    {
+        // The formatter validates one file without a project; a test file binds against the
+        // xUnit assemblies shipped with the compiler, including arithmetic under using Xunit.
+        Directory.CreateDirectory(Path.Combine(_directory, "tests"));
+        var test = Path.Combine(_directory, "tests", "MathTests.calr");
+        File.WriteAllText(test, """
+            module MathTests
+              using Xunit
+              class MathTests
+                func Sum [@Fact] public () → void
+                  ! unknown
+                  let int:sum = 2 + 3
+                  Assert.Equal(5, sum)
+
+            """.Replace("\r\n", "\n"));
+        var format = CliTestHarness.RunCli(_directory, "format", "--check", test);
+        Assert.True(format.ExitCode == 0, format.StdOut + format.StdErr);
+    }
+
+    [Fact]
+    public void TeachingTestExample_CompilesStandaloneInSelfCheck()
+    {
+        var root = CliTestHarness.FindRepoRoot();
+        var source = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(
+                Path.Combine(root, ExemplarCompileChecker.TeachingSourcePath)))!["programs"]!.AsArray()
+            .Single(p => p!["id"]!.GetValue<string>() == "complete_unit_test")!["calor"]!.GetValue<string>();
+        var findings = new List<Diagnostic>();
+        ExemplarCompileChecker.CheckCompletePrograms(new DocFile("complete_unit_test.calr", "```calor\n" + source + "\n```\n"), findings);
+        Assert.True(findings.Count == 0, string.Join(Environment.NewLine, findings));
+    }
+
+    [Fact]
     public async Task HelpQueryTest_ReturnsCalorTestExample()
     {
         var help = await new HelpTool().ExecuteAsync(JsonSerializer.SerializeToElement(new { action = "syntax", query = "test" }));
         Assert.False(help.IsError);
         var text = help.Content[0].Text!;
         Assert.Contains("[@Fact]", text);
-        Assert.Contains("MathUtil.Add(2, 3)", text);
+        Assert.Contains("Assert.Equal(5, sum)", text);
     }
 
     [Fact]

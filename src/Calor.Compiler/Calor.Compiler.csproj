@@ -148,6 +148,25 @@
     <PackageReference Include="DiffPlex" />
   </ItemGroup>
 
+  <!-- #1825: test files (tests/*.calr) import Xunit. The formatter and the documentation
+       self-check validate such a file against these compile assemblies, the versions the
+       generated test project of `calor test` and `calor check` restores (TestCommand.cs).
+       They are downloaded, not referenced, and ship as files in test-framework/. -->
+  <ItemGroup>
+    <PackageDownload Include="xunit.assert" Version="[2.9.2]" />
+    <PackageDownload Include="xunit.extensibility.core" Version="[2.9.2]" />
+    <PackageDownload Include="xunit.abstractions" Version="[2.0.3]" />
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- NuGetPackageRoot has no trailing slash when NUGET_PACKAGES is set without one. -->
+    <_CalorTestFrameworkPackages>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</_CalorTestFrameworkPackages>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(_CalorTestFrameworkPackages)xunit.assert/2.9.2/lib/net6.0/xunit.assert.dll" Link="test-framework/xunit.assert.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_CalorTestFrameworkPackages)xunit.extensibility.core/2.9.2/lib/netstandard1.1/xunit.core.dll" Link="test-framework/xunit.core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_CalorTestFrameworkPackages)xunit.abstractions/2.0.3/lib/netstandard2.0/xunit.abstractions.dll" Link="test-framework/xunit.abstractions.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Exclude golden .g.cs files from C# compilation — they are only embedded resources -->
     <Compile Remove="Resources\SelfTest\*.g.cs" />

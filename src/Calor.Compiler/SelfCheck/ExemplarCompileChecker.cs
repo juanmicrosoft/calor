@@ -306,10 +306,15 @@ public static class ExemplarCompileChecker
             }
 
             // Stage 1: Calor → C#. A failure here is a genuine Calor-level error.
+            // A test program (using Xunit) binds and validates against the shipped test framework.
+            var references = Commands.TestCommand.ShippedTestFrameworkFor(program.Source);
             CompilationResult result;
             try
             {
-                result = Program.Compile(program.Source, exemplar.Path);
+                result = references == null
+                    ? Program.Compile(program.Source, exemplar.Path)
+                    : Program.Compile(program.Source, exemplar.Path,
+                        new CompilationOptions { ReferencedAssemblyPaths = references });
             }
             catch (Exception ex)
             {
@@ -337,7 +342,7 @@ public static class ExemplarCompileChecker
 
             // Stage 2: the generated C# through Roslyn's semantic model. This is
             // the only layer that catches type errors like the List<str>/[str] trap.
-            foreach (var message in RoslynErrors(result.GeneratedCode))
+            foreach (var message in RoslynErrors(result.GeneratedCode, references))
             {
                 diagnostics.Add(new Diagnostic(
                     DiagnosticCode.DocDriftExampleCompileError, DiagnosticSeverity.Error,
@@ -552,9 +557,10 @@ public static class ExemplarCompileChecker
     /// (TPA reference set + Calor.Runtime + the SDK's implicit global usings),
     /// so the self-check, migration, and test compiles cannot drift apart (#761).
     /// </summary>
-    public static IReadOnlyList<string> RoslynErrors(string generatedCSharp)
+    public static IReadOnlyList<string> RoslynErrors(string generatedCSharp, IEnumerable<string>? references = null)
     {
-        return CodeGen.GeneratedCSharpCompiler.Validate(generatedCSharp)
+        return CodeGen.GeneratedCSharpCompiler.Validate(
+                [new CodeGen.GeneratedCSharpSource(generatedCSharp, "generated-0.g.cs")], references)
             .CompilationErrors
             .Select(d => $"{d.Id}: {d.GetMessage()}")
             .ToList();
