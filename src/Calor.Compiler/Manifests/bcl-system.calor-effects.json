@@ -565,6 +565,9 @@
       "type": "System.Text.StringBuilder",
       "defaultEffects": [],
       "methods": {
+        "GetRuneAt": ["throw"],
+        "TryGetRuneAt": ["mut"],
+        "MoveChunks": ["mut"],
         "Append": ["mut"],
         "AppendLine": ["mut"],
         "Insert": ["mut"],

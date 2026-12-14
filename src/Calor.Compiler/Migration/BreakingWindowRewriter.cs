@@ -377,15 +377,45 @@ internal static class BreakingWindowRules
         new CrossModuleOverloadRowReportRule(),
     ];
 
+    public static IReadOnlyList<BatchRule> Batch034 { get; } = [new BclAdditionsReportRule()];
+
     public static IReadOnlyDictionary<string, IReadOnlyList<BatchRule>> Batches { get; } =
         new Dictionary<string, IReadOnlyList<BatchRule>>(StringComparer.Ordinal)
         {
             ["0.32"] = Batch032,
             ["0.33"] = Batch033,
+            ["0.34"] = Batch034,
         };
 
     /// <summary>Every rule of every batch.</summary>
-    public static IReadOnlyList<BatchRule> All { get; } = [.. Batch032, .. Batch033];
+    public static IReadOnlyList<BatchRule> All { get; } = [.. Batch032, .. Batch033, .. Batch034];
+}
+
+internal sealed class BclAdditionsReportRule : BatchRule
+{
+    public override string Id => "bcl-additions-net11";
+    public override string Row => "BCL members that read pure through a type default or wildcard";
+    public override string Owner => "#1640; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id, Changed,
+            callee => $"'{callee}' read pure through a 0.33 default or wildcard");
+
+    private static bool Changed(Effects.EffectResolverKey key) => (key.Kind, key.DeclaringType, key.MemberName) switch
+    {
+        (Effects.EffectMemberKind.Setter, "System.Net.Http.HttpRequestMessage", "ConnectionId") => true,
+        (Effects.EffectMemberKind.Setter, "System.Text.Json.JsonSerializerOptions", "InferClosedTypePolymorphism") => true,
+        (Effects.EffectMemberKind.Method, "System.Net.IPEndPoint", "TryFormat") => true,
+        (Effects.EffectMemberKind.Method, "System.Net.IPEndPoint", "Parse" or "TryParse") =>
+            key.ParameterTypes is ["System.ReadOnlySpan`1<Byte>", ..],
+        (Effects.EffectMemberKind.Method, "System.Security.Cryptography.Aes",
+            "EncryptKeyWrap" or "DecryptKeyWrap" or "TryDecryptKeyWrap" or "GetKeyWrapLength") => true,
+        (Effects.EffectMemberKind.Method, "System.Security.Cryptography.HMACSHA256", "Verify" or "VerifyAsync") => true,
+        (Effects.EffectMemberKind.Method, "System.Text.Json.JsonSerializerOptions", "GetTypeInfo" or "TryGetTypeInfo") => true,
+        (Effects.EffectMemberKind.Method, "System.Text.StringBuilder", "MoveChunks" or "GetRuneAt" or "TryGetRuneAt") => true,
+        _ => false
+    };
 }
 
 /// <summary>

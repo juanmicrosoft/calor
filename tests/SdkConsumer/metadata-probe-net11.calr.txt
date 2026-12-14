@@ -1,0 +1,5 @@
+module Installed Installed block
+  func Probe public (string?:mediaType) → void
+    ! unknown
+    let string:value = System.Net.Mime.MediaTypeMap.GetExtension("text/plain")
+    let string?:result = System.Net.Mime.MediaTypeMap.GetExtension(mediaType)
