@@ -1,0 +1,149 @@
+{
+  "agent": "claude",
+  "agentVersion": "2.1.332 (Claude Code)",
+  "armDefinitions": null,
+  "arms": [
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": null,
+      "definitionSha256": null,
+      "key": "csharp",
+      "label": "csharp",
+      "language": "csharp",
+      "projectSha256": null,
+      "projectSource": "inline",
+      "syntax": null,
+      "verify": false
+    },
+    {
+      "binding": {
+        "initializedWorkspace": true,
+        "syntax": "0.30"
+      },
+      "canary": {
+        "activeSyntax": {
+          "arm": "calor",
+          "canary": "<harness-H-B1>/bench/phase0-agent-native/templates/calor-arm/active-syntax-canary.calr.txt",
+          "canarySha256": "4d897f7a9d08abb9d96526c948bb581261cd0c4b2aa87dc2593accd914b586aa",
+          "pair": "OR-001-csv-row",
+          "reference": "reference/calor",
+          "referenceRoot": "bench/phase0-agent-native/tasks/neutral-oracle/OR-001-csv-row/reference/calor",
+          "referenceSha256": {
+            "CsvRow.calr": "894eeb71e8526edbd35f74bfd6700f7d51de23a1bd105dac8bbfabd6823e794b"
+          },
+          "root": "bench/phase0-agent-native/tasks/neutral-oracle/OR-001-csv-row",
+          "smokeShim": null,
+          "spec": "<harness-H-B1>/bench/phase0-agent-native/tasks/neutral-oracle/OR-001-csv-row/spec.md",
+          "specSha256": "524b7a52a0e569f9b097e299937209f2f539360809cd274f00be35b7e552b872",
+          "specSource": "pair",
+          "starter": "<harness-H-B1>/bench/phase0-agent-native/tasks/neutral-oracle/OR-001-csv-row/calor",
+          "starterSha256": {
+            "CsvRow.calr": "b9ef9478ae1f81169cfff9f6374db1db51e3f0313190c5d332c9046ffb676e55"
+          },
+          "syntax": "0.30",
+          "testShim": null
+        },
+        "arm": "calor",
+        "armCanary": "strict-ok",
+        "armConfigKey": "calor",
+        "compilerHash": "3f8548212b77889240cf01e407da3069e372bc55215e6dbcf6bf9ba0b936f8a7",
+        "controlArmKind": null,
+        "repoRoot": "<harness-H-B1>"
+      },
+      "catchChannels": {
+        "build-block": [
+          "Calor0410"
+        ],
+        "build-proof": [
+          "Calor0711",
+          "Calor0712"
+        ],
+        "runtime-guard": [
+          "ContractViolationException"
+        ]
+      },
+      "definition": "<harness-H-B1>/bench/phase0-agent-native/active-syntax/arms/calor-init/arm.json",
+      "definitionSha256": "84300bc2452b080422f9f04d31e69ecddc1385ef3bc140a10d2d101188745469",
+      "key": "calor-init",
+      "label": "calor+initialized",
+      "language": "calor",
+      "projectSha256": null,
+      "projectSource": "calor-template",
+      "sideFilesSha256": {},
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": null,
+      "definitionSha256": null,
+      "key": "rust",
+      "label": "rust",
+      "language": "rust",
+      "projectSha256": null,
+      "projectSource": "arm-type",
+      "syntax": null,
+      "verify": false
+    }
+  ],
+  "billingRoute": "subscription-oauth",
+  "compilerCommit": "b79971693ce53ac30d2788e656fe29a64a805a66",
+  "epochId": "rust-b1-033",
+  "executionOrder": "round-pair-arm",
+  "heuristicOutsideRead": "flag",
+  "invalidRetries": 2,
+  "kind": "arms-epoch",
+  "mode": "live",
+  "modelPin": "claude-opus-5-5",
+  "pairArms": {
+    "OR-001-csv-row": [
+      "csharp",
+      "calor-init",
+      "rust"
+    ],
+    "OR-002-kv-journal": [
+      "csharp",
+      "calor-init",
+      "rust"
+    ]
+  },
+  "pairRoot": "tasks/neutral-oracle",
+  "pairRuns": {
+    "OR-001-csv-row": 10,
+    "OR-002-kv-journal": 10
+  },
+  "productCommit": "b79971693ce53ac30d2788e656fe29a64a805a66",
+  "reasoningEffort": null,
+  "runCostLimitUsd": 0.55,
+  "runCountLimit": null,
+  "runsPerArm": 10,
+  "sdkVersion": "10.0.405",
+  "seededFunctions": {},
+  "spendCeilingUsd": 248.160781,
+  "startedAt": "2026-12-14T09:46:04Z",
+  "stopConsecutiveInvalid": true,
+  "stopOnDenial": true,
+  "suite": [
+    "OR-001-csv-row",
+    "OR-002-kv-journal"
+  ],
+  "suiteDirtyFiles": 2,
+  "syntax": null,
+  "telemetrySchema": "loop-telemetry/4",
+  "billingAdmission": {
+    "method": "oauth_token_fd",
+    "subscription": "maintainer-attested Max",
+    "creditsOff": "maintainer-attested",
+    "cliVersion": "2.1.332 (Claude Code)"
+  }
+}

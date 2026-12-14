@@ -100,6 +100,7 @@ After freezing, this document may be superseded only for a **documented empirica
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
 **Annex version: A-1.16 (additive A-1.16, 2026-12-13 — registers the optimization pilot (PP-O1, Stage 1, equipped C# only); authorises no spend by itself;
+additive A-1.15.1, 2026-12-14 — records the #1831 Rust cost reading (Rust against C# mixed; Calor costs more than Rust on both tasks), its client patch-version deviation, and client pinning by install path;
 additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
 additive A-1.14.3, 2026-12-13 — records the PP-W7 outcome of #1810: S, specifications were present (d = 0; the July hit did not replicate on the post-rewrite language and this model);
 additive A-1.14.2, 2026-12-12 — voids the shakedown round of `w5-replication-033` for a Seatbelt profile defect (client read of `/private/etc/auto_master`), allowlists that file and moves the harness commit to *H*₂, the head commit of #2079; changes no count, ceiling, model or reading;
@@ -412,6 +413,27 @@ decision lines authorise a paid run, and none may start while its displaced-issu
 
 **Rules.** The zero-cost pass comes first. Ceilings are cumulative and include pilot runs, retries and
 voided attempts. No figure is compared across epochs.
+
+**A-1.15.1 — records the A-1.15 Part B Rust cost reading (#1831), its client deviation, and client pinning by install path (2026-12-14).**
+Additive outcome record. It edits no registered row, entry or reading, including A-1.15. The
+report is [`epochs/rust-b1-033/REPORT.md`](../../bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md).
+
+- **Collection.** Epoch `rust-b1-033` at `b79971693`, `claude-opus-5-5` on the A-1.13
+  subscription route: 60 of 60 slots valid, no Seatbelt denial, no abort trigger.
+- **Reading.** Rust against C#, cost per accepted task: "Rust costs less than C# here" on
+  `OR-001-csv-row` and "Rust costs more than C# here" on `OR-002-kv-journal`, so **mixed**, with no
+  pooled figure. Calor against Rust: "Calor costs more than Rust here" on both tasks. Reported,
+  not adjudicated; no figure is compared with any other epoch.
+- **Client deviation.** Part B registers Claude Code `2.1.326`. Every Part B run used `2.1.332`,
+  because the operator's Homebrew client had auto-updated. The model and billing checks are
+  unchanged. This was found after the outcomes were read, so the epoch is published as collected
+  and not re-collected. The reading is conditional on this patch-version deviation.
+- **Spend.** $11.828503 API-price-equivalent of the $250 ceiling, including both pilots. The
+  actual charge was $0.
+- **Note for later registrations.** Pin every agent client by an exact install path outside
+  Homebrew and every checkout, as A-1.15 Part A did for `codex-cli 0.172.0`. Record that path
+  and the version it prints in the pin line. A package-manager client may update between the pin
+  and the runs.
 
 **A-1.15 — registers the 0.33 paid runs of #1832: Part A per-agent runs (#1811), Part B the Rust cost reading (#1831), Part C the smoke runs and the example bank (2026-12-12).**
 Additive registration, not a result and not a spend authorisation. Every prior frozen row,
