@@ -502,6 +502,7 @@ public class FeatureCheckCommandTests
     [InlineData("file-scoped-type", SupportLevel.NotSupported)]
     [InlineData("scoped-parameter", SupportLevel.NotSupported)]
     [InlineData("standalone-block", SupportLevel.NotSupported)]
+    [InlineData("checked-block", SupportLevel.NotSupported)]
     public void FeatureCheck_NotSupported_ReturnsNotSupportedLevel(string feature, SupportLevel expected)
     {
         var info = FeatureSupport.GetFeatureInfo(feature);

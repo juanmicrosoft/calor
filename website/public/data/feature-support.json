@@ -229,10 +229,6 @@
           "description": "in parameters and in arguments convert natively (a C# ref argument to an in parameter becomes an in argument). A call statement that omits in, or whose by-reference operand contains a call, creation, assignment or \u002B\u002B/-- or indexes a non-array, stays converter-owned C# interop; in indexer parameters preserve the member"
         },
         {
-          "name": "checked-block",
-          "description": "checked/unchecked wrapper stripped, body statements fully preserved"
-        },
-        {
           "name": "checked-expression",
           "description": "checked expressions retain their lexical overflow scope, including nested overrides and casts"
         },
@@ -579,6 +575,11 @@
           "name": "event-subscription",
           "description": "Event subscription and unsubscription (e \u002B= h, e -= h) have no native Calor statement; the statement is preserved as C# interop",
           "workaround": "Keep the subscription as a raw C# statement"
+        },
+        {
+          "name": "checked-block",
+          "description": "Default conversion preserves the entire checked or unchecked statement as raw C# to retain its overflow semantics",
+          "workaround": "Keep the converter-preserved statement or use native checked(expr) or unchecked(expr) where equivalent"
         },
         {
           "name": "static-abstract-member",
