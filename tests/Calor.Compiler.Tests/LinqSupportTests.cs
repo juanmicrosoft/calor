@@ -407,14 +407,15 @@ module TestMod TestMod block
             var numbers = new[] { 3, 1, 2 };
             var evens = from n in numbers
                         where n % 2 == 0
-                        select n;
+                        select n + 1;
             """;
 
         var result = _converter.Convert(csharpSource);
 
         Assert.True(result.Success, GetErrorMessage(result));
         Assert.NotNull(result.CalorSource);
-        Assert.Contains("numbers.Where((int:n) => ((n % 2) == 0))", result.CalorSource);
+        Assert.Contains("(numbers.Where((int:n) => ((n % 2) == 0))).Select((int:n) => (n + 1))", result.CalorSource);
+        Assert.DoesNotContain("_chain", result.CalorSource);
         Assert.Contains("linq-query", result.Context.UsedFeatures);
         Assert.DoesNotContain(result.Losses, loss => loss.Kind == ConversionLossKind.InteropPreserved);
     }

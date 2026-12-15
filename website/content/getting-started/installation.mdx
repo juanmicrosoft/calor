@@ -9,7 +9,7 @@ This guide covers installing the Calor compiler and setting up your development 
 
 ## Before you start
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), not just the runtime. Calor prefers the .NET 10 runtime when both are installed. You do not need to install .NET 10 alongside .NET 11.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), not just the runtime. The `calor` CLI and `Calor.Sdk` work with the .NET 11 SDK alone. The CLI prefers the .NET 10 runtime when both runtimes are installed.
 Check `dotnet --version` before the commands below.
 
 - [Get started with your coding agent](/docs/getting-started/) — initialize a new or existing project, then ask for a change.
@@ -56,7 +56,7 @@ Calor provides first-class support for AI coding agents. The `calor init` comman
 
 | Agent | Flag | What Gets Created |
 |:------|:-----|:------------------|
-| Claude Code | `--ai claude` | Skills in `.claude/skills/`, `CLAUDE.md` project docs |
+| Claude Code | `--ai claude` | `CLAUDE.md` with the syntax primer, hooks and MCP configuration |
 | OpenAI Codex | `--ai codex` | Codex-optimized configuration |
 | Google Gemini | `--ai gemini` | Gemini-optimized configuration |
 | GitHub Copilot | `--ai github` | Copilot-optimized configuration |
@@ -73,18 +73,13 @@ This creates:
 
 | File | Purpose |
 |:-----|:--------|
-| `.claude/skills/calor/SKILL.md` | Calor code writing skill with YAML frontmatter |
-| `.claude/skills/calor-convert/SKILL.md` | C# to Calor conversion skill |
-| `CLAUDE.md` | Project documentation (creates new or updates Calor section) |
+| `CLAUDE.md` | Project documentation with the syntax primer (creates new or updates Calor section) |
+| `.claude/settings.json` | Calor write/edit checks and post-write lint hooks |
+| `~/.claude.json` | The project's `calor` MCP server configuration |
 
-### Claude Code Commands
-
-After initialization, use these commands in Claude Code:
-
-| Command | Description |
-|:--------|:------------|
-| `/calor` | Write new Calor code with Claude's assistance |
-| `/calor-convert` | Convert existing C# code to Calor syntax |
+The command installs no `/calor` or `/calor-convert` slash skills. Since 0.32
+the syntax primer is in `CLAUDE.md` by default; pass `--primer pointer` for a
+shorter file. See [Claude integration](/docs/getting-started/claude-integration/).
 
 ### MSBuild Integration
 
@@ -106,7 +101,11 @@ See [`calor init`](/docs/cli/init/) for complete documentation.
 
 ## Editor Support
 
-Calor ships a **language server** (`calor lsp`) speaking standard LSP over stdio:
+`calor lsp` starts the separate `calor-lsp` executable on your `PATH`.
+It requires the **.NET 10.x runtime**. If you have only the .NET 11 SDK,
+install the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) alongside it. You don't need a second SDK.
+
+The **language server** supports standard LSP over stdio:
 diagnostics, go-to-definition, references, symbol-exact rename, formatting, and
 semantic tokens. Any LSP-capable editor can use it.
 
@@ -134,19 +133,19 @@ brew install dotnet-sdk
 ```
 
 **Windows:**
-Download from [dotnet.microsoft.com](https://dotnet.microsoft.com/download/dotnet/10.0)
+Download the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
 
 **Linux (Ubuntu/Debian):**
 ```bash
 sudo apt-get update
-sudo apt-get install -y dotnet-sdk-10.0
+sudo apt-get install -y dotnet-sdk-10.0  # or use dotnet-sdk-11.0
 ```
 
 ---
 
 ## For Contributors
 
-The sections below are for developers who want to contribute to Calor or build from source. **End users can skip this**—the global tool install above is all you need.
+Building Calor from source requires the **.NET 10 SDK**. The repository's `global.json` selects `10.0.100` with `latestMinor`, so the .NET 11 SDK alone won't work. **End users can skip this section.**
 
 ---
 
@@ -295,7 +294,7 @@ current user.
 # Verify .NET is installed
 dotnet --info
 
-# If missing, install the .NET 10 or .NET 11 SDK
+# Use SDK 10 or 11 for your project. Building Calor itself requires SDK 10.
 ```
 
 **"Project not found":**

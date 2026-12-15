@@ -189,4 +189,168 @@ public class RoundTripTests
             validation.FormattedCompilationErrors,
             error => error.Contains("CS0246", StringComparison.Ordinal));
     }
+
+    private const string ExplicitInterfaceMembers = """
+        using System;
+
+        public interface IHas
+        {
+            int X { get; }
+            int this[int i] { get; }
+            event EventHandler E;
+        }
+
+        public class Holder : IHas
+        {
+            public int Subscriptions;
+            public int X => 1;
+            int IHas.X => 5;
+            int IHas.this[int i] => i * 2;
+            event EventHandler IHas.E { add { Subscriptions = Subscriptions + 1; } remove { } }
+        }
+
+        public static class Probe
+        {
+            public static string Run()
+            {
+                var holder = new Holder();
+                IHas has = holder;
+                has.E += (sender, args) => { };
+                return holder.X + "," + has.X + "," + has[3] + "," + holder.Subscriptions;
+            }
+        }
+        """;
+
+    /// <summary>
+    /// #1647: an explicit interface property, indexer or event has no Calor form. The
+    /// converter used to drop its qualifier, which collides with a same-named member (the
+    /// whole file then fell back to C#) or silently makes the member public. Each is now
+    /// preserved as member C# interop, like an explicit interface method.
+    /// </summary>
+    [Fact]
+    public void ExplicitInterfaceMembers_ArePreservedPerMember()
+    {
+        Assert.Equal("1,5,6,1", EmptyClauseRoundTripTests.Run(ExplicitInterfaceMembers, "original_explicit"));
+
+        var conversion = TestHelpers.ConvertCSharp(ExplicitInterfaceMembers, "Explicit");
+        Assert.True(conversion.Success, string.Join("; ", conversion.Issues.Select(issue => issue.Message)));
+        Assert.Equal(3, conversion.Losses.Count(loss => loss.Feature == "explicit-interface"));
+        Assert.DoesNotContain(conversion.Losses, loss => loss.Feature == "whole-file-preservation");
+
+        var result = TestHelpers.FullRoundTrip(ExplicitInterfaceMembers, "Explicit");
+        Assert.True(result.RoslynSuccess, string.Join("\n", result.RoslynErrors) + "\n" + result.CalorSource);
+        Assert.Equal("1,5,6,1", EmptyClauseRoundTripTests.Run(result.EmittedCSharp!, "roundtrip_explicit"));
+    }
+
+    private const string ElseOnlyIf = """
+        public static class Probe
+        {
+            private static string Classify(int x)
+            {
+                if (x > 10)
+                {
+                    return "big";
+                }
+                else
+                {
+                    if (x > 5)
+                    {
+                        return "mid";
+                    }
+                }
+                return "small";
+            }
+
+            public static string Run()
+            {
+                return Classify(20) + "," + Classify(7) + "," + Classify(1);
+            }
+        }
+        """;
+
+    private const string ElseOnlyIfElse = """
+        public static class Probe
+        {
+            private static string Classify(int x)
+            {
+                var result = "";
+                if (x > 10)
+                {
+                    result = "big";
+                }
+                else
+                {
+                    if (x > 5)
+                    {
+                        result = "mid";
+                    }
+                    else
+                    {
+                        result = "sm";
+                        result = result + "all";
+                    }
+                }
+                return result;
+            }
+
+            public static string Run()
+            {
+                return Classify(20) + "," + Classify(7) + "," + Classify(1);
+            }
+        }
+        """;
+
+    private const string ElseOnlyPatternIf = """
+        public static class Probe
+        {
+            private static string Describe(object o)
+            {
+                if (o is int i)
+                {
+                    return "int" + i;
+                }
+                else
+                {
+                    if (o is string s)
+                    {
+                        return "str" + s;
+                    }
+                    else
+                    {
+                        return "other";
+                    }
+                }
+            }
+
+            public static string Run()
+            {
+                return Describe(4) + "," + Describe("x") + "," + Describe(2.5);
+            }
+        }
+        """;
+
+    /// <summary>
+    /// #1743: an else body that is only an if is written as an else-if clause, because the
+    /// parser rejects the nested form (Calor0100). The round-tripped program must still reach
+    /// every branch the C# reaches.
+    /// </summary>
+    [Theory]
+    [InlineData("else-only-if", ElseOnlyIf, "big,mid,small")]
+    [InlineData("else-only-if-else", ElseOnlyIfElse, "big,mid,small")]
+    [InlineData("else-only-pattern-if", ElseOnlyPatternIf, "int4,strx,other")]
+    public void ElseBodyOnlyIf_EmitsElseIfClause(string name, string csharp, string expected)
+    {
+        Assert.Equal(expected, EmptyClauseRoundTripTests.Run(csharp, $"original_{name}"));
+
+        var result = TestHelpers.FullRoundTrip(csharp, "ElseOnlyIf");
+        _output.WriteLine(result.CalorSource ?? "");
+        Assert.True(result.ConversionSuccess, string.Join("; ", result.ConversionIssues));
+        Assert.True(result.CalorParseSuccess,
+            string.Join("\n", result.CalorDiagnostics) + "\n" + result.CalorSource);
+        Assert.DoesNotContain(result.CalorDiagnostics, d => d.Contains("Calor0100", StringComparison.Ordinal));
+        Assert.Contains("else if ", result.CalorSource!, StringComparison.Ordinal);
+        Assert.True(result.RoslynSuccess, string.Join("\n", result.RoslynErrors));
+
+        Assert.Equal(expected, EmptyClauseRoundTripTests.Run(result.EmittedCSharp!, $"roundtrip_{name}"));
+    }
 }

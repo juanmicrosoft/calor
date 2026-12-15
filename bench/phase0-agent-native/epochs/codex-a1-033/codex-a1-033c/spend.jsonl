@@ -1,0 +1,2 @@
+{"at": "2026-12-14T05:01:34Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "N1-003-csv-row", "run": 1}
+{"at": "2026-12-14T05:02:38Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": true, "label": "calor+initialized", "pair": "N1-003-csv-row", "run": 1}

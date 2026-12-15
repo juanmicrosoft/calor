@@ -1,0 +1,247 @@
+{
+  "method": {
+    "model": "claude-opus-5-5",
+    "seed": 1831,
+    "resamples": 10000,
+    "interval": 0.9,
+    "percentile": "type 7",
+    "validShareFloor": 0.8,
+    "tokens": [
+      "inputTokens",
+      "cacheCreationInputTokens",
+      "cacheReadInputTokens",
+      "outputTokens"
+    ],
+    "statement": "This reading measures cost distance only: how far apart C#, Calor and Rust are in tokens and dollars per accepted task on two green-field tasks, with one agent and one model. It is not a benefit test. It is reported, not adjudicated, and no issue waits on its value."
+  },
+  "cells": [
+    {
+      "task": "OR-001-csv-row",
+      "arm": "calor+initialized",
+      "slots": 10,
+      "valid": 10,
+      "accepted": 10,
+      "costPerAccepted": 0.24955180000000002,
+      "tokensPerAccepted": 199677.4,
+      "meanIterationsToGreen": 1.0,
+      "firstBuildPassRate": 1.0,
+      "totalCostUsd": 2.495518,
+      "measurable": true
+    },
+    {
+      "task": "OR-001-csv-row",
+      "arm": "csharp",
+      "slots": 10,
+      "valid": 10,
+      "accepted": 10,
+      "costPerAccepted": 0.12542140000000002,
+      "tokensPerAccepted": 87765.9,
+      "meanIterationsToGreen": 1.0,
+      "firstBuildPassRate": 1.0,
+      "totalCostUsd": 1.2542140000000002,
+      "measurable": true
+    },
+    {
+      "task": "OR-001-csv-row",
+      "arm": "rust",
+      "slots": 10,
+      "valid": 10,
+      "accepted": 10,
+      "costPerAccepted": 0.11867094,
+      "tokensPerAccepted": 80114.2,
+      "meanIterationsToGreen": 1.0,
+      "firstBuildPassRate": 1.0,
+      "totalCostUsd": 1.1867094,
+      "measurable": true
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "arm": "calor+initialized",
+      "slots": 10,
+      "valid": 10,
+      "accepted": 10,
+      "costPerAccepted": 0.2526532,
+      "tokensPerAccepted": 204403.3,
+      "meanIterationsToGreen": 1.0,
+      "firstBuildPassRate": 1.0,
+      "totalCostUsd": 2.526532,
+      "measurable": true
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "arm": "csharp",
+      "slots": 10,
+      "valid": 10,
+      "accepted": 10,
+      "costPerAccepted": 0.12145304000000001,
+      "tokensPerAccepted": 80416.7,
+      "meanIterationsToGreen": 1.0,
+      "firstBuildPassRate": 1.0,
+      "totalCostUsd": 1.2145304000000001,
+      "measurable": true
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "arm": "rust",
+      "slots": 10,
+      "valid": 10,
+      "accepted": 10,
+      "costPerAccepted": 0.13117801999999998,
+      "tokensPerAccepted": 80825.0,
+      "meanIterationsToGreen": 1.0,
+      "firstBuildPassRate": 1.0,
+      "totalCostUsd": 1.3117801999999998,
+      "measurable": true
+    }
+  ],
+  "ratios": [
+    {
+      "task": "OR-001-csv-row",
+      "numerator": "rust",
+      "denominator": "csharp",
+      "measure": "costPerAccepted",
+      "ratio": 0.9461777655168894,
+      "lower90": 0.9047123730420193,
+      "upper90": 0.9900376753329777,
+      "replicasWithoutRatio": 0,
+      "reading": "less"
+    },
+    {
+      "task": "OR-001-csv-row",
+      "numerator": "rust",
+      "denominator": "csharp",
+      "measure": "tokensPerAccepted",
+      "ratio": 0.9128169368741162,
+      "lower90": 0.8279288866806567,
+      "upper90": 1.0098228913188239,
+      "replicasWithoutRatio": 0,
+      "reading": "equal"
+    },
+    {
+      "task": "OR-001-csv-row",
+      "numerator": "calor+initialized",
+      "denominator": "rust",
+      "measure": "costPerAccepted",
+      "ratio": 2.10288887911396,
+      "lower90": 1.962117127797067,
+      "upper90": 2.2648137976771903,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-001-csv-row",
+      "numerator": "calor+initialized",
+      "denominator": "rust",
+      "measure": "tokensPerAccepted",
+      "ratio": 2.49240958531696,
+      "lower90": 2.2417414782181426,
+      "upper90": 2.8033590357152502,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-001-csv-row",
+      "numerator": "calor+initialized",
+      "denominator": "csharp",
+      "measure": "costPerAccepted",
+      "ratio": 1.9897067007703628,
+      "lower90": 1.8611572058586352,
+      "upper90": 2.1369775139754297,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-001-csv-row",
+      "numerator": "calor+initialized",
+      "denominator": "csharp",
+      "measure": "tokensPerAccepted",
+      "ratio": 2.275113683104714,
+      "lower90": 2.0252916294253236,
+      "upper90": 2.5767218396515794,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "numerator": "rust",
+      "denominator": "csharp",
+      "measure": "costPerAccepted",
+      "ratio": 1.0800719356221957,
+      "lower90": 1.0464140766277543,
+      "upper90": 1.1172688205701515,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "numerator": "rust",
+      "denominator": "csharp",
+      "measure": "tokensPerAccepted",
+      "ratio": 1.0050773035949,
+      "lower90": 0.9107139766456234,
+      "upper90": 1.1207144063880916,
+      "replicasWithoutRatio": 0,
+      "reading": "equal"
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "numerator": "calor+initialized",
+      "denominator": "rust",
+      "measure": "costPerAccepted",
+      "ratio": 1.926033035107559,
+      "lower90": 1.8510365800065742,
+      "upper90": 2.0036000466698716,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "numerator": "calor+initialized",
+      "denominator": "rust",
+      "measure": "tokensPerAccepted",
+      "ratio": 2.528961336220229,
+      "lower90": 2.3833822325041423,
+      "upper90": 2.6840659634831083,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "numerator": "calor+initialized",
+      "denominator": "csharp",
+      "measure": "costPerAccepted",
+      "ratio": 2.0802542283009138,
+      "lower90": 1.980849007971568,
+      "upper90": 2.1824408579638153,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    },
+    {
+      "task": "OR-002-kv-journal",
+      "numerator": "calor+initialized",
+      "denominator": "csharp",
+      "measure": "tokensPerAccepted",
+      "ratio": 2.541801640703983,
+      "lower90": 2.256762666123765,
+      "upper90": 2.873202015033568,
+      "replicasWithoutRatio": 0,
+      "reading": "more"
+    }
+  ],
+  "readings": {
+    "rust/csharp": {
+      "perTask": {
+        "OR-001-csv-row": "Rust costs less than C# here.",
+        "OR-002-kv-journal": "Rust costs more than C# here."
+      },
+      "acrossTasks": "mixed"
+    },
+    "calor+initialized/rust": {
+      "perTask": {
+        "OR-001-csv-row": "Calor costs more than Rust here.",
+        "OR-002-kv-journal": "Calor costs more than Rust here."
+      },
+      "acrossTasks": "more"
+    }
+  }
+}

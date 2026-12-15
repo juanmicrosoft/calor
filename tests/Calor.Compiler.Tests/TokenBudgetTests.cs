@@ -47,6 +47,11 @@ public sealed class TokenBudgetTests
     /// instructions became a pointer and the rules stay in the agent file only. 2026-12-10:
     /// 317 + 54 = 371 (as written by <c>calor init</c>: 319 + 54 = 373), so the pointer form's
     /// budget is 420. The headroom is divided in the record; it is not free space.
+    /// #1650 manual count, Anthropic <c>count_tokens</c> (Claude Opus 5.5), 2026-12-14, run
+    /// 49183187368 at main 05d0865a2: the pointer <c>CLAUDE.md</c> that <c>calor init --ai claude</c>
+    /// writes plus the server instructions is 611 tokens (545 + 73 counted alone; each count
+    /// includes API message framing). o200k counts the same text as 347 + 48 = 395. CI keeps the
+    /// o200k proxy as Claude's gate.
     /// </summary>
     private const int TemplatePlusInstructionsBudget = 420;
 
@@ -54,6 +59,8 @@ public sealed class TokenBudgetTests
     /// #1823 (docs/plans/0.32-delivery-and-budget-record.md, decision 4): the agent file in the
     /// inlined form (<c>calor init --primer inline</c>) plus the server instructions. 2026-12-10:
     /// 1,906 + 54 = 1,960 for each of the four agents, so the budget is 2,010.
+    /// #1650 manual count, Anthropic <c>count_tokens</c>, 2026-12-14, run 49183187368: the inline
+    /// <c>CLAUDE.md</c> plus the server instructions is 2,999 tokens; o200k counts 1,942 + 48 = 1,990.
     /// </summary>
     private const int InlinedAgentFilePlusInstructionsBudget = 2010;
 
@@ -67,11 +74,16 @@ public sealed class TokenBudgetTests
     /// <summary>
     /// #1603: no-growth ratchet on the full generated reference
     /// (<c>calor://reference</c>). 2026-11-20: 16,750, so the ratchet is 17,000.
-    /// #1597 estimated a 6–7K target; it is <b>not met</b>. Reaching it needs the
-    /// conversion-limit material moved out of the reference into <c>calor_help</c>
-    /// <c>action=features</c> (follow-up). Lower this ratchet as the reference shrinks.
+    /// #1734, measured 2026-12-12 on 0.32.0 (e699f7397): 16,851 before (introduction 267,
+    /// overview 300, construct sections 10,377, the 87 example programs 5,910) and 10,389 after
+    /// (183, 300, 3,999, 5,910), so the ratchet is 10,500. The rendered construct sections now
+    /// carry summaries and syntax; <c>details</c> and C# equivalents answer through
+    /// <c>calor_help action=syntax</c> and hover, and conversion limits through
+    /// <c>action=features</c>. #1597's 6–7K estimate is not reachable without cutting examples:
+    /// the examples alone are 5,910. o200k only; no Claude calibration count was taken.
+    /// Lower this ratchet as the reference shrinks.
     /// </summary>
-    private const int FullReferenceRatchet = 17000;
+    private const int FullReferenceRatchet = 10500;
 
     /// <summary>
     /// #1614: always-on MCP surface = the serialized <c>tools/list</c> result (names,
@@ -89,6 +101,18 @@ public sealed class TokenBudgetTests
     /// (116) and calor_query (113).
     /// </summary>
     private const int ToolDescriptionCeiling = 200;
+
+    /// <summary>
+    /// #1835: <c>calor_help action=example list=true</c> returns the id, title, shape and constructs
+    /// of every example-bank entry. 2026-12-14: 2,890 for 104 entries, so the ceiling is 3,000 (the next multiple of 250).
+    /// </summary>
+    private const int ExampleListCeiling = 3000;
+
+    /// <summary>
+    /// #1835: the largest single <c>calor_help action=example name=&lt;id&gt;</c> response (one
+    /// program with its expectations). 2026-12-12: 719 (bank_event_log), so the ceiling is 750 (the next multiple of 250).
+    /// </summary>
+    private const int SingleExampleCeiling = 750;
 
     private readonly ITestOutputHelper _output;
 
@@ -116,9 +140,27 @@ public sealed class TokenBudgetTests
     }
 
     /// <summary>
+    /// #1650 part 2: the tokenizer that gates each agent's always-loaded text in CI. The #1785
+    /// tokenizer set is Anthropic <c>count_tokens</c> and o200k_base; Gemini and Copilot are not
+    /// measurable (maintainer, 2026-12-12; <c>docs/design/0.32-spelling-confirmation.md</c>). Only
+    /// o200k_base runs offline (#1799), so it gates every agent in CI: as the set's own tokenizer for
+    /// Codex, and as a proxy for the others. Claude's count needs a key, so its one manual count is
+    /// recorded next to the budget constants (2026-12-14, run 49183187368).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> GatingTokenizer = new Dictionary<string, string>
+    {
+        ["claude"] = "o200k_base (proxy; Anthropic count_tokens: 611 pointer, 2,999 inline, 2026-12-14)",
+        ["codex"] = "o200k_base (the set's OpenAI tokenizer)",
+        ["gemini"] = "o200k_base (proxy; Gemini is not measurable in the #1785 set)",
+        ["github"] = "o200k_base (proxy; Copilot is not measurable in the #1785 set)",
+    };
+
+    /// <summary>
     /// #1823: what <c>calor init --ai &lt;agent&gt;</c> writes as the agent file, in both primer
     /// forms, plus the server instructions. The default form is the one
-    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects.
+    /// <see cref="AiInitializerFactory.DefaultInlinePrimer"/> selects. #1650: the file is the
+    /// agent's <c>instructionFile</c> in the teaching reference, and the output names the tokenizer
+    /// that gates each agent (<see cref="GatingTokenizer"/>).
     /// </summary>
     [Fact]
     public async Task InitWrittenAgentFilePlusServerInstructions_FitsBudget()
@@ -137,19 +179,13 @@ public sealed class TokenBudgetTests
                         claude.ClaudeJsonPathOverride = Path.Combine(directory, ".claude.json");
                     var result = await initializer.InitializeAsync(directory, force: false);
                     Assert.True(result.Success, string.Join("\n", result.Messages));
-                    var agentFile = Path.Combine(directory, agent switch
-                    {
-                        "claude" => "CLAUDE.md",
-                        "codex" => "AGENTS.md",
-                        "gemini" => "GEMINI.md",
-                        _ => Path.Combine(".github", "copilot-instructions.md")
-                    });
+                    var agentFile = Path.Combine(directory, AiInitializerFactory.InstructionFile(agent));
                     var fileTokens = ProxyTokenizer.Count(await File.ReadAllTextAsync(agentFile));
                     var total = fileTokens + instructionTokens;
                     var budget = inline ? InlinedAgentFilePlusInstructionsBudget : TemplatePlusInstructionsBudget;
                     var form = (inline ? "inline" : "pointer") +
                         (inline == AiInitializerFactory.DefaultInlinePrimer(agent) ? ", default" : "");
-                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}");
+                    _output.WriteLine($"{agent} ({form}): {fileTokens} + instructions {instructionTokens} = {total} of {budget}; gated by {GatingTokenizer[agent]}");
                     if (total > budget)
                         over.Add($"{agent} ({form}) = {total} > {budget}");
                 }
@@ -225,6 +261,34 @@ public sealed class TokenBudgetTests
         Assert.True(over.Count == 0,
             $"Tool descriptions over the #1614 per-tool ceiling of {ToolDescriptionCeiling} o200k tokens: " +
             string.Join(", ", over));
+    }
+
+    [Fact]
+    public async Task ExampleBankResponses_FitTheirCeilings()
+    {
+        var tool = new Calor.Compiler.Mcp.Tools.HelpTool();
+        async Task<string> Call(object arguments)
+        {
+            var result = await tool.ExecuteAsync(JsonSerializer.SerializeToElement(arguments));
+            Assert.False(result.IsError, result.Content[0].Text);
+            return result.Content[0].Text!;
+        }
+
+        var listTokens = ProxyTokenizer.Count(await Call(new { action = "example", list = true }));
+        var largest = 0;
+        var largestId = "";
+        foreach (var (id, _, _, _) in Calor.Compiler.Mcp.Tools.HelpTool.GetExampleBankForTesting())
+        {
+            var tokens = ProxyTokenizer.Count(await Call(new { action = "example", name = id }));
+            if (tokens > largest)
+                (largest, largestId) = (tokens, id);
+        }
+        _output.WriteLine($"example list: {listTokens}; largest single example: {largestId} {largest}");
+
+        Assert.True(listTokens <= ExampleListCeiling,
+            $"calor_help action=example list=true measures {listTokens} o200k tokens; the #1835 ceiling is {ExampleListCeiling}.");
+        Assert.True(largest <= SingleExampleCeiling,
+            $"calor_help action=example name={largestId} measures {largest} o200k tokens; the #1835 ceiling is {SingleExampleCeiling}.");
     }
 
     /// <summary>The exact <c>tools/list</c> result a client receives, serialized as the server writes it.</summary>

@@ -267,6 +267,12 @@ parameter it mentions, as in `(int:lo, int:hi | (# > lo))`.
 `Positive(1)` returns `1`. `Positive(0)` and `Positive(-1)` throw
 `ArgumentOutOfRangeException` in `debug`, `release`, and `off` modes.
 
+A method that implements an interface method or overrides a base method, and
+states no contracts of its own, inherits that method's refinements. Since 0.32
+an inherited refinement follows the same four rules, and the exception names
+the implementation's parameter. Before 0.32 it threw `ContractViolationException`
+and `off` removed it.
+
 **Test:** `S10` in `tests/Calor.Semantics.Tests/ContractTests.cs`
 
 ### 5.2 Postconditions (ENSURES)
@@ -292,7 +298,7 @@ module CoreEnsures
 
 Precondition guards are emitted in every contract mode. `debug` and `release`
 both emit supported postcondition checks; `release` uses leaner exceptions.
-`off` removes postcondition and invariant guards only. Explicit `proof`
+`off` removes postcondition guards only. Explicit `proof`
 statements retain their separate runtime checks unless eligible obligation verification discharges them. Optional
 verification may remove only eligible clean proven postcondition guards;
 it never removes preconditions based on satisfiability. Unsupported runtime

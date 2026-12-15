@@ -19,7 +19,7 @@ EPOCH = Path(__file__).resolve().parents[1] / "epochs" / "eval-030-stage1-c6"
 FILES = {
     "README.md", "compare.py", "comparisons.json", "cost-guard.json", "extract-metrics.py",
     "pins.json", "render-tables.py", "report.json", "report.md", "rollup.json", "runs.csv",
-    "tables.md", "token-budget.md",
+    "tables.md", "token-budget.md", "unknown-effects.json", "unknown-effects.md",
 }
 PRIVATE = ("/Users/", "/home/", "/private/", "/tmp/claude", ".copilot", "session-state",
            "authorizationMessageId", "sk-ant", "CLAUDE_CODE_OAUTH")
@@ -62,6 +62,16 @@ class Stage1C6ArchiveTests(unittest.TestCase):
             replayed.write_bytes(fresh)
             self.assertEqual(run("render-tables.py", "runs.csv", "cost-guard.json", str(replayed)),
                              (EPOCH / "tables.md").read_bytes())
+
+    def test_unknown_effect_table_renders_from_its_counts(self):
+        sys.path.insert(0, str(EPOCH.parents[1]))
+        import eval_unknown
+        data = json.loads((EPOCH / "unknown-effects.json").read_text())
+        table = "\n".join(eval_unknown.markdown(data["unknownEffects"]))
+        self.assertTrue((EPOCH / "unknown-effects.md").read_text().endswith(table + "\n"))
+        self.assertEqual({"A", "B", "B-prime"}, data["unknownEffects"].keys())
+        self.assertEqual(150, sum(arm["summary"]["runs"] for arm in data["unknownEffects"].values()))
+        self.assertEqual(0, data["unknownEffects"]["A"]["summary"]["measuredRuns"])
 
     def test_runs_match_cost_guard(self):
         guard = json.loads((EPOCH / "cost-guard.json").read_text(), parse_float=Decimal)

@@ -136,17 +136,17 @@ public class EffectSubtypingTests
     [Fact]
     public void LegacyInternalValues_AreOutsideTheFamilyTable_AndThatIsE3s()
     {
-        // Review round 1, MINOR 8. The registry carries LEGACY internal values
-        // whose compact code duplicates a modern one — ("io","dbr") and
-        // ("io","dbw") both spell db:r / db:w — and EffectRow.FamilySubtypes
-        // does not list them, so the family widening does not reach them.
+        // Review round 1, MINOR 8. #1741 removed the legacy internal values
+        // ("io","dbr") and ("io","dbw") from the registry; db:r and db:w each have
+        // one entry. EffectRow.FamilySubtypes still does not list an unregistered
+        // value, so the family widening does not reach it.
+        Assert.DoesNotContain(EffectCodes.Registry, entry => entry.Value is "dbr" or "dbw");
         Assert.False(EffectSubtyping.Encompasses(
             (EffectKind.IO, "database"), (EffectKind.IO, "dbr")));
         Assert.False(EffectSubtyping.Encompasses(
             (EffectKind.IO, "filesystem_readwrite"), (EffectKind.IO, "file_write")));
 
-        // It is not reachable by PARSING: EffectCodes groups by compact code and
-        // prefers the non-legacy entry, so §E{db:r} and EffectSet.From("db:r")
+        // It is not reachable by PARSING: ! db:r and EffectSet.From("db:r")
         // both produce ("io","database_read"), which the table does cover.
         Assert.True(EffectSet.From("db:r").IsSubsetOf(EffectSet.From("db")));
         Assert.True(EffectSubtyping.Encompasses(

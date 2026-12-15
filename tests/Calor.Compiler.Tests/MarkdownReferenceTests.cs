@@ -12,7 +12,7 @@ public class MarkdownReferenceTests
         new[] { "GlobalModule.Main()", "GlobalModule.Main()" }, new[] { "150", "16" })]
     [InlineData("calls", 3, 1,
         new[] { "GlobalModule.Main()", "GlobalModule.Main()" }, new[] { "9", "44" })]
-    [InlineData("contracts", 8, 0,
+    [InlineData("contracts", 10, 2,
         new[] { "GlobalModule.Divide(9, 2)", "GlobalModule.Abs(-5)", "GlobalModule.Main()",
             "GlobalModule.First(new int[] { 42 })", "GlobalModule.Identity(1)",
             "GlobalModule.CheckSymmetric(new int[,] { { 1, 2 }, { 2, 3 } }, 2)",
@@ -29,7 +29,7 @@ public class MarkdownReferenceTests
     // Accessors: the getter's declared `! throw` admits the throw that a corrupt balance reaches.
     // Settings: reading Defaults.Text runs the type's static initializer, which reads the file;
     // with no settings.txt the initializer's FileNotFoundException surfaces through Show.
-    [InlineData("effects", 6, 0,
+    [InlineData("effects", 7, 1,
         new[] {
             "((System.Func<string>)(() => { var account = new Account(); var before = account.Balance; typeof(Account).GetField(\"balance\", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(account, -1); try { return before + \":\" + account.Balance; } catch (System.InvalidOperationException e) { return before + \":\" + e.Message; } }))()",
             "GlobalModule.Apply(x => x + 1, 41)", "GlobalModule.Use(x => x + 1, 41)(1)",
@@ -56,7 +56,7 @@ public class MarkdownReferenceTests
             "GlobalModule.Main()" },
         new[] { "(11, HELLO WORLD, e, hello world!)", "True:True:6:True", "True:True:Cat", "hello Calor:${x}",
             "coffee  |      3.50|7.0:${x}" })]
-    [InlineData("structure-tags", 23, 1,
+    [InlineData("structure-tags", 25, 3,
         new[] { "GlobalModule.Find(\"k\") ?? \"null\"", "Demo.DemoModule.Main()", "new Demo.Tools.Box().Read()", "GlobalModule.Main()",
             "GlobalModule.Read().GetAwaiter().GetResult() + \":\" + GlobalModule.ExplicitTask().GetAwaiter().GetResult() + \":\" + GlobalModule.ExplicitValueTask().GetAwaiter().GetResult()",
             "GlobalModule.Main().GetAwaiter().GetResult()", "GlobalModule.Main().GetAwaiter().GetResult()",

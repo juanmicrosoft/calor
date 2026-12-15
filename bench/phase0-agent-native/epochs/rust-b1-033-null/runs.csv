@@ -1,0 +1,7 @@
+slot,pair,arm,run,voided,invalid,invalidReason,defectClass,caught,smokeTampered,taskSuccess,censored,iterations,iterationsToGreen,costUsd,models,inputTokens,cacheCreationInputTokens,cacheReadInputTokens,outputTokens,turns,sandboxDenials
+OR-001-csv-row/calor+initialized/run-1,OR-001-csv-row,calor+initialized,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+OR-001-csv-row/csharp/run-1,OR-001-csv-row,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+OR-001-csv-row/rust/run-1,OR-001-csv-row,rust,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+OR-002-kv-journal/calor+initialized/run-1,OR-002-kv-journal,calor+initialized,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+OR-002-kv-journal/csharp/run-1,OR-002-kv-journal,csharp,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0
+OR-002-kv-journal/rust/run-1,OR-002-kv-journal,rust,1,0,0,,,0,0,1,0,1,1,,,0,0,0,0,,0

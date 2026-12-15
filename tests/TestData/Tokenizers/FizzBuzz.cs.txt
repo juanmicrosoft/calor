@@ -1,0 +1,23 @@
+namespace FizzBuzz;
+
+public static class FizzBuzzModule
+{
+    public static void Main()
+    {
+        for (var i = 1; i <= 100; i += 1)
+        {
+            if (i % 15 == 0)
+            {
+                System.Console.WriteLine("FizzBuzz");
+            }
+            else if (i % 3 == 0)
+            {
+                System.Console.WriteLine("Fizz");
+            }
+            else
+            {
+                System.Console.WriteLine(i);
+            }
+        }
+    }
+}

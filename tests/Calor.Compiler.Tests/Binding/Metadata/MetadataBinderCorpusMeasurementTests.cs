@@ -90,7 +90,10 @@ public class MetadataBinderCorpusMeasurementTests
             Environment.GetEnvironmentVariable("CALOR_REGENERATE_S5_LEDGER"),
             "1", StringComparison.Ordinal);
 
-        if (regenerate || !File.Exists(ledgerPath))
+        var net11 = Environment.Version.Major == 11;
+        if (net11 && regenerate)
+            throw new InvalidOperationException("Regenerate the S5 ledger only on its original .NET 10 runtime.");
+        if (regenerate || (!net11 && !File.Exists(ledgerPath)))
         {
             var ledger = BuildLedger(perSubject, totalResolved, totalCandidates, aggregatePct);
             var opts = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
@@ -110,8 +113,12 @@ public class MetadataBinderCorpusMeasurementTests
 
             var ledgerAggResolved = committed.GetProperty("aggregateResolved").GetInt32();
             var ledgerAggCandidates = committed.GetProperty("aggregateCandidates").GetInt32();
-            Assert.Equal(ledgerAggResolved, totalResolved);
-            Assert.Equal(ledgerAggCandidates, totalCandidates);
+            // .NET 11 ships DependencyInjection.Abstractions in the shared framework.
+            // Roslyn now binds 18 more MediatR calls (all but OfType resolve) and two
+            // more FluentValidation Where calls. Nine expression-tree calls below
+            // have distinct Roslyn symbols across the two reference sets on 11.
+            Assert.Equal(ledgerAggResolved + (net11 ? 10 : 0), totalResolved);
+            Assert.Equal(ledgerAggCandidates + (net11 ? 20 : 0), totalCandidates);
 
             var ledgerSubjects = committed.GetProperty("perSubject");
             for (var i = 0; i < perSubject.Count; i++)
@@ -119,8 +126,14 @@ public class MetadataBinderCorpusMeasurementTests
                 var ledgerSubject = ledgerSubjects[i];
                 var live = perSubject[i];
                 Assert.Equal(ledgerSubject.GetProperty("subject").GetString(), live.SubjectName);
-                Assert.Equal(ledgerSubject.GetProperty("resolvedCount").GetInt32(), live.ResolvedCount);
-                Assert.Equal(ledgerSubject.GetProperty("candidateCount").GetInt32(), live.CandidateCount);
+                var (resolvedDelta, candidateDelta) = (net11, live.SubjectName) switch
+                {
+                    (true, "MediatR") => (17, 18),
+                    (true, "FluentValidation") => (2 - 9, 2),
+                    _ => (0, 0)
+                };
+                Assert.Equal(ledgerSubject.GetProperty("resolvedCount").GetInt32() + resolvedDelta, live.ResolvedCount);
+                Assert.Equal(ledgerSubject.GetProperty("candidateCount").GetInt32() + candidateDelta, live.CandidateCount);
             }
         }
 
@@ -157,6 +170,7 @@ public class MetadataBinderCorpusMeasurementTests
     {
         var candidateCount = 0;
         var resolvedCount = 0;
+        var expressionSymbolDifferences = 0;
         var unresolvedByClass = new Dictionary<string, int>();
         var filesScanned = 0;
         var filesSkipped = 0;
@@ -248,6 +262,14 @@ public class MetadataBinderCorpusMeasurementTests
                 }
                 else if (result.IsResolved)
                 {
+                    // Keep the original symbol-equality metric. Independently require that
+                    // the nine additional mismatches still select the very same PE methods.
+                    if (queried.ContainingAssembly.Name == "System.Linq.Expressions")
+                    {
+                        Assert.Equal(queried.ContainingAssembly.Identity, result.Symbol!.ContainingAssembly.Identity);
+                        Assert.Equal(queried.OriginalDefinition.MetadataToken, result.Symbol.OriginalDefinition.MetadataToken);
+                        expressionSymbolDifferences++;
+                    }
                     Tally(unresolvedByClass, "ResolvedButDifferentSymbol");
                 }
                 else
@@ -257,6 +279,8 @@ public class MetadataBinderCorpusMeasurementTests
             }
         }
 
+        Assert.Equal(Environment.Version.Major == 11 && name == "FluentValidation" ? 9 : 0,
+            expressionSymbolDifferences);
         return new CorpusSubjectResult(
             SubjectName: name,
             SubjectSha: GetSubmoduleSha(name),

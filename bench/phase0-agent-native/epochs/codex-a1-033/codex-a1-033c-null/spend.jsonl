@@ -1,0 +1,6 @@
+{"at": "2026-12-14T04:57:16Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "N1-003-csv-row", "run": 1}
+{"at": "2026-12-14T04:57:35Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "calor+initialized", "pair": "N1-003-csv-row", "run": 1}
+{"at": "2026-12-14T04:57:48Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "W3-003-kv-journal", "run": 1}
+{"at": "2026-12-14T04:58:07Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "calor+initialized", "pair": "W3-003-kv-journal", "run": 1}
+{"at": "2026-12-14T04:58:20Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "W2-003-window-stats", "run": 1}
+{"at": "2026-12-14T04:58:38Z", "attempt": 1, "costUsd": null, "exitCode": 0, "invalid": false, "label": "calor+initialized", "pair": "W2-003-window-stats", "run": 1}

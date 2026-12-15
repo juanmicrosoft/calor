@@ -1871,18 +1871,12 @@ public class ArrayExpressionConversionTests
         Assert.Equal(Run(source), Run(permissive.GeneratedCode));
     }
 
-    [Fact]
-    public void InAddressBeforeAHoistedArgument_IsPreserved_AndRunsLikeTheOriginal()
-    {
-        var result = new CSharpToCalorConverter().Convert(Round3Preserved);
-        Assert.True(result.Success, string.Join("\n", result.Issues));
-        Assert.Single(result.Losses, loss => loss.Feature == "conditional-expression-hoisting");
-        var compilation = Program.Compile(result.CalorSource!, "round3.calr",
-            new CompilationOptions { StatusWriter = TextWriter.Null, EnforceEffects = false });
-        Assert.False(compilation.HasErrors, string.Join("\n", compilation.Diagnostics.Errors));
-        Assert.Equal("3,45,10,6,123|scsc|12", Run(Round3Preserved));
-        Assert.Equal(Run(Round3Preserved), Run(compilation.GeneratedCode));
-    }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InAddressBeforeLaterArgument_RunsLikeTheOriginal(bool staged) =>
+        AssertArgumentOrder(Round3Preserved, staged, staged ? ["conditional-expression-hoisting"] : ["in-parameter"],
+            "3,45,10,6,123|scsc|12");
 
     // PR 2 Codex round 2: an earlier argument bound to an untyped temp (because a later
     // one is hoisted) loses its target typing (an overloaded method group, CS8917) or runs
@@ -1978,17 +1972,30 @@ public class ArrayExpressionConversionTests
         }
         """;
 
-    [Fact]
-    public void RetypedEarlierArguments_ArePreserved_AndRunLikeTheOriginal()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetypedEarlierArguments_RunLikeTheOriginal(bool staged) =>
+        AssertArgumentOrder(Pr2Retyped, staged, staged ? Enumerable.Repeat("conditional-expression-hoisting", 3) : [],
+            "3,4,1,2|csys");
+
+    private static void AssertArgumentOrder(string source, bool staged, IEnumerable<string> losses, string expected)
     {
-        var result = new CSharpToCalorConverter().Convert(Pr2Retyped);
+        // Stage the address and target-typed arguments with a block-lambda conditional.
+        // Keep the constant overload probe inline in both variants.
+        if (staged)
+            source = source.Replace("Cell c)", "Func<int> c)")
+                .Replace("L.UseB(L.C, new int[] { 1 }, new Cell())", "L.UseB(L.C, new int[] { 1 }, () => 1)")
+                .Replace("new Cell()", "true ? () => { return 1; } : () => { return 2; }");
+
+        var result = new CSharpToCalorConverter().Convert(source);
         Assert.True(result.Success, string.Join("\n", result.Issues));
-        Assert.Equal(3, result.Losses.Count(loss => loss.Feature == "conditional-expression-hoisting"));
-        var compilation = Program.Compile(result.CalorSource!, "retyped.calr",
+        Assert.Equal(losses, result.Losses.Select(loss => loss.Feature));
+        var compilation = Program.Compile(result.CalorSource!, "arguments.calr",
             new CompilationOptions { StatusWriter = TextWriter.Null, EnforceEffects = false });
         Assert.False(compilation.HasErrors, string.Join("\n", compilation.Diagnostics.Errors));
-        Assert.Equal("3,4,1,2|csys", Run(Pr2Retyped));
-        Assert.Equal(Run(Pr2Retyped), Run(compilation.GeneratedCode));
+        Assert.Equal(expected, Run(source));
+        Assert.Equal(expected, Run(compilation.GeneratedCode));
     }
 
     [Fact]

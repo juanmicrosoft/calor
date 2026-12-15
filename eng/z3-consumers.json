@@ -107,6 +107,7 @@
       {"path": "tools/Calor.RoundTrip.Harness/Calor.RoundTrip.Harness.csproj", "role": "Tool; its gen-tasks addressability probe uses Z3. Its library is tested through Calor.RoundTrip.Harness.Tests (guarded test host, linux-x64)."},
       {"path": "tools/Calor.IndentMigrator/Calor.IndentMigrator.csproj", "role": "Developer tool; no verification path and no CI job. Not a registered Z3 consumer."},
       {"path": "tools/calor-allowlist-audit/CalorAllowlistAudit.csproj", "role": "Dogfood utility built through Calor.Tasks in the test job (linux-x64) after the bootstrap."},
+      {"path": "tools/calor-o200k-count/CalorO200kCount.csproj", "role": "Offline o200k counter (#1799), built through Calor.Tasks with the solution in the test job (linux-x64) after the bootstrap."},
       {"path": "samples/SdkSample/SdkSample.csproj", "role": "Sample built through Calor.Tasks in solution builds after the bootstrap; not a registered Z3 consumer."},
       {"path": "bench/ILAnalysisBench/ILAnalysisBench.csproj", "role": "Benchmark harness outside G1 scope; builds only after the bootstrap. Not a registered Z3 consumer."},
       {"path": "bench/IncrementalBuildBench/IncrementalBuildBench.csproj", "role": "Benchmark harness outside G1 scope; builds only after the bootstrap. Not a registered Z3 consumer."},
@@ -155,6 +156,7 @@
       "rid": "linux-arm64",
       "workflow": ".github/workflows/test.yml",
       "job": "z3-consumer-matrix",
+      "runtimeMajors": [10, 11],
       "coverage": "All 13 registered test hosts built and their four guard facts run (exactly 4 passing results each); the full Calor.Verification.Tests suite with zero skips and an exact count (minus registered platform divergences); the Calor.Tasks.Tests task-root native check by name."
     },
     {
@@ -162,6 +164,7 @@
       "rid": "osx-arm64",
       "workflow": ".github/workflows/test.yml",
       "job": "z3-consumer-matrix",
+      "runtimeMajors": [10, 11],
       "coverage": "All 13 registered test hosts built and their four guard facts run (exactly 4 passing results each); the full Calor.Verification.Tests suite with zero skips and an exact count (minus registered platform divergences); the Calor.Tasks.Tests task-root native check by name."
     },
     {
@@ -169,6 +172,7 @@
       "rid": "win-x64",
       "workflow": ".github/workflows/test.yml",
       "job": "z3-consumer-matrix",
+      "runtimeMajors": [10, 11],
       "coverage": "All 13 registered test hosts built and their four guard facts run (exactly 4 passing results each); the full Calor.Verification.Tests suite with zero skips and an exact count (minus registered platform divergences); the Calor.Tasks.Tests task-root native check by name."
     },
     {
@@ -176,7 +180,36 @@
       "rid": "win-arm64",
       "workflow": ".github/workflows/test.yml",
       "job": "z3-consumer-matrix",
+      "runtimeMajors": [10, 11],
       "coverage": "All 13 registered test hosts built and their four guard facts run (exactly 4 passing results each); the full Calor.Verification.Tests suite with zero skips and an exact count (minus registered platform divergences); the Calor.Tasks.Tests task-root native check by name."
+    },
+    {
+      "consumer": "sdk-package",
+      "rid": "linux-x64",
+      "workflow": ".github/workflows/test.yml",
+      "job": "net11-packaging",
+      "coverage": "SDK 11 pack from a disposable copy, verify all pinned natives and inspect the SDK, then run the packaged task canary."
+    },
+    {
+      "consumer": "cli-tool-package",
+      "rid": "linux-x64",
+      "workflow": ".github/workflows/test.yml",
+      "job": "net11-packaging",
+      "coverage": "SDK 11 pack from a disposable copy, verify all pinned natives, then install and run the packaged CLI."
+    },
+    {
+      "consumer": "sdk-package",
+      "rid": "*",
+      "workflow": ".github/workflows/test.yml",
+      "job": "net11-only-consumer",
+      "coverage": "SDK 10 pack, .NET 11-only SDK consumer with all-RID inspection and task canary. Linux x64 on every PR; all five on workflow PRs, main and dispatch."
+    },
+    {
+      "consumer": "cli-tool-package",
+      "rid": "*",
+      "workflow": ".github/workflows/test.yml",
+      "job": "net11-only-consumer",
+      "coverage": "SDK 10 pack, .NET 11-only global install, solver verdict, init, build and check. Same split as the SDK consumer."
     },
     {
       "consumer": "sdk-package",

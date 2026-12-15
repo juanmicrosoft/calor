@@ -8,7 +8,7 @@ namespace Calor.Compiler.Tests;
 
 /// <summary>
 /// Validates that CLAUDE.md.template, AGENTS.md.template, GEMINI.md.template,
-/// and server instructions only reference MCP tools and resources that actually exist.
+/// copilot-instructions.md.template and server instructions only reference MCP tools and resources that actually exist.
 /// Prevents tool-name drift when tools are renamed or consolidated.
 /// </summary>
 public class McpRegistryValidationTests
@@ -37,10 +37,18 @@ public class McpRegistryValidationTests
         AssertNoPhantomTools(template, "GEMINI.md.template");
     }
 
+    [Fact]
+    public void CopilotInstructionsTemplate_ReferencesOnlyRegisteredTools()
+    {
+        var template = LoadEmbeddedTemplate("copilot-instructions.md.template");
+        AssertNoPhantomTools(template, "copilot-instructions.md.template");
+    }
+
     [Theory]
     [InlineData("CLAUDE.md.template")]
     [InlineData("AGENTS.md.template")]
     [InlineData("GEMINI.md.template")]
+    [InlineData("copilot-instructions.md.template")]
     public void Templates_ReferenceOnlyRegisteredResources(string templateName)
     {
         var template = LoadEmbeddedTemplate(templateName);

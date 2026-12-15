@@ -1,0 +1,18 @@
+[
+  {
+    "label": "calor",
+    "arm": "calor+initialized",
+    "runs": 5,
+    "successRate": 1,
+    "meanEscaped": 0,
+    "censoredFraction": 0
+  },
+  {
+    "label": "csharp",
+    "arm": "csharp",
+    "runs": 5,
+    "successRate": 1,
+    "meanEscaped": 0,
+    "censoredFraction": 0
+  }
+]

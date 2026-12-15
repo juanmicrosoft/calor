@@ -2086,7 +2086,7 @@ public class Demo
     }
 
     [Fact]
-    public void Convert_NewInCallArgument_HoistedToTempBinding()
+    public void Convert_NewInCallArgument_StaysInline()
     {
         var csharp = @"
 public class Args { public Args(string ctx) { } }
@@ -2104,9 +2104,8 @@ public class Demo
         Assert.NotNull(result.CalorSource);
         var calor = result.CalorSource!;
 
-        // The §NEW should be hoisted to a temp binding, not inlined in §C
-        Assert.Contains("_new", calor);
-        Assert.Contains("new Args(ctx)", calor);
+        Assert.DoesNotContain("_new", calor);
+        Assert.Contains("Process(new Args(ctx))", calor);
 
         // Compile round-trip
         var compiled = Compile(calor);

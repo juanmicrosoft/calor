@@ -1,0 +1,8 @@
+module JsonSites
+  func Read public (System.Text.Json.JsonSerializerOptions:options, System.Type:target) → void
+    ! unknown
+    options.GetTypeInfo(target)
+
+  func Indent public (System.Text.Json.JsonSerializerOptions:options) → bool
+    !
+    return options.WriteIndented

@@ -404,7 +404,7 @@ public class InitializerConversionTests
             "public int M() { var o = new Outer { V = Next(), W = Next() }; return o.V; }" => (94, 4, 15),
             "public int M() { var l = new List<int> { Next(), Next() }; return l[1]; }" => (98, 4, 15),
             "public Outer O = new Outer { V = Next() };" => (87, 4, 15),
-            "public int M() { return Take(Next(), new Outer { V = Next() }); }" => (96, 4, 15),
+            "public int M() { return Take(Next(), new Outer { V = Next() }); }" => (92, 4, 15),
             "public List<int> L = new List<int> { Next(), Take(Next(), null) };" => (93, 4, 15),
             _ => throw new InvalidOperationException(member)
         };

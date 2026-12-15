@@ -8,6 +8,11 @@
 #   ./run-epoch.sh --epoch <id> --arm-list <arms.json> [--runs N] [--null-agent] [--pairs ...]
 #                  [--stage1-cost-guards]
 #                  [--oauth-token-file /private/dedicated/token]
+#   ... [--agent claude|codex|gemini|copilot]
+#
+# --agent (#1651) selects the agent driver (agent-drivers.py); default claude,
+# whose runs are unchanged. pins.json records the agent, its CLI version and the
+# model from the driver's model variable. Stage-1 guards are claude-only.
 #
 # --syntax 0.30 passes `run-pair.sh --syntax 0.30` to every run (#1766): the
 # Calor arm takes its starter, null-agent reference and arm canary from the
@@ -55,6 +60,7 @@ EPOCH=""; RUNS=1; NULL_FLAG=""; PAIR_FILTER=""; EDIT_MECHANISM="raw"; ARMS="csha
 ARMS_SET=0; SYNTAX=""; ARM_LIST=""
 STAGE1_COST_GUARDS=0
 OAUTH_TOKEN_FILE=""
+AGENT="claude"
 RUN_PAIR="${CALOR_P0_RUN_PAIR:-$SCRIPT_DIR/run-pair.sh}"
 EPOCHS_DIR="${CALOR_P0_EPOCHS_DIR:-$SCRIPT_DIR/epochs}"
 while [[ $# -gt 0 ]]; do
@@ -67,6 +73,7 @@ while [[ $# -gt 0 ]]; do
             [[ -z "$OAUTH_TOKEN_FILE" && -n "${2:-}" ]] || { echo "Missing or duplicate --oauth-token-file" >&2; exit 2; }
             OAUTH_TOKEN_FILE="$2"; shift 2 ;;
         --pairs) PAIR_FILTER="$2"; shift 2 ;;
+        --agent) AGENT="$2"; shift 2 ;;
         --edit-mechanism) EDIT_MECHANISM="$2"; shift 2 ;;
         --arms) ARMS="$2"; ARMS_SET=1; shift 2 ;;
         --syntax)
@@ -79,6 +86,15 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 [[ -n "$EPOCH" ]] || { echo "--epoch <id> required" >&2; exit 2; }
+AGENT_JSON="$(python3 "$SCRIPT_DIR/agent-drivers.py" describe "$AGENT" 2>&1)" \
+    || { echo "--agent $AGENT: $AGENT_JSON" >&2; exit 2; }
+AGENT_MODEL_ENV="$(jq -r .modelEnv <<<"$AGENT_JSON")"
+AGENT_ARGS=()
+[[ "$AGENT" == "claude" ]] || AGENT_ARGS=(--agent "$AGENT")
+if [[ "$AGENT" != "claude" && ( $STAGE1_COST_GUARDS -eq 1 || -n "$OAUTH_TOKEN_FILE" ) ]]; then
+    echo "--agent $AGENT: Stage-1 cost guards and OAuth token files belong to the claude driver" >&2
+    exit 2
+fi
 case "$EDIT_MECHANISM" in raw|mcp-file|mcp-node) ;; *) echo "--edit-mechanism must be raw|mcp-file|mcp-node" >&2; exit 2 ;; esac
 [[ -z "$SYNTAX" || "$SYNTAX" == "0.30" ]] || { echo "--syntax accepts only 0.30 (got '$SYNTAX')" >&2; exit 2; }
 [[ "$RUNS" =~ ^[1-9][0-9]*$ ]] || { echo "--runs must be a positive integer" >&2; exit 2; }
@@ -110,20 +126,22 @@ local agent_version
 if [[ $STAGE1_COST_GUARDS -eq 1 && -z "$NULL_FLAG" ]]; then
     agent_version="pending-in-sandbox-admission"
 else
-    agent_version="$(claude --version 2>/dev/null || echo unavailable)"
+    agent_version="$(python3 "$SCRIPT_DIR/agent-drivers.py" version "$AGENT" | jq -r '.version // "unavailable"')"
 fi
 jq -n \
     --arg compiler_commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
     --arg suite_dirty "$SUITE_DIRTY" \
     --arg agent_version "$agent_version" \
     --arg sdk "$CALOR_P0_EPOCH_SDK" \
-    --arg model "${CLAUDE_MODEL:-default}" \
+    --arg model "${!AGENT_MODEL_ENV:-default}" \
+    --arg agent "$AGENT" \
     --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg null "${NULL_FLAG:-live}" \
     --arg mech "$EDIT_MECHANISM" \
     '{compilerCommit:$compiler_commit, suiteDirtyFiles:($suite_dirty|tonumber),
       sdkVersion:$sdk, agentVersion:$agent_version, modelPin:$model, startedAt:$date, mode:$null,
-      editMechanism:$mech, telemetrySchema:"loop-telemetry/4"}'
+      editMechanism:$mech, telemetrySchema:"loop-telemetry/4"}
+     | if $agent == "claude" then . else . + {agent:$agent} end'
 }
 
 selected_pairs() {
@@ -291,6 +309,7 @@ if [[ -n "$ARM_LIST" ]]; then
         slot="$OUT/arms/$label/$pair_id/run-$k"
         "$RUN_PAIR" --pair "$pair_dir" --arm "$arm" --runs 1 --run-offset "$((k - 1))" \
             --edit-mechanism "$EDIT_MECHANISM" \
+            ${AGENT_ARGS[@]+"${AGENT_ARGS[@]}"} \
             ${entry_args[@]+"${entry_args[@]}"} \
             $NULL_FLAG --out "$slot" \
             | jq -c --unbuffered --arg label "$label" \
@@ -369,6 +388,7 @@ for pair_json in "$SCRIPT_DIR"/pairs/*/pair.json; do
         # appeared while every result line sat invisible in the buffer).
         "$RUN_PAIR" --pair "$pair_dir" --arm "$arm" --runs "$RUNS" \
             --edit-mechanism "$EDIT_MECHANISM" \
+            ${AGENT_ARGS[@]+"${AGENT_ARGS[@]}"} \
             ${SYNTAX_ARGS[@]+"${SYNTAX_ARGS[@]}"} \
             $NULL_FLAG --out "$OUT" | jq -c --unbuffered '{pair,arm,run,taskSuccess,escapedBugs,iterationsToGreen,censored}'
     done

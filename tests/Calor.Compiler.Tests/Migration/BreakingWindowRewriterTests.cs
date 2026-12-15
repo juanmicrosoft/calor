@@ -37,8 +37,26 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         return data;
     }
 
+    /// <summary>
+    /// A project directory holding every rule's <c>siblings/*.calr.txt</c> as <c>.calr</c>, so a
+    /// rule that reads the other modules of the project (cross-module-overload-row) sees them.
+    /// </summary>
+    private static readonly Lazy<string> ProjectDirectory = new(() =>
+    {
+        var directory = Directory.CreateTempSubdirectory("calor-batch-project-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { Directory.Delete(directory, recursive: true); } catch (IOException) { }
+        };
+        foreach (var sibling in Directory.EnumerateFiles(FixtureRoot, "*.calr.txt", SearchOption.AllDirectories)
+                     .Where(path => Path.GetFileName(Path.GetDirectoryName(path)) == "siblings"))
+            File.Copy(sibling, Path.Combine(directory, Path.GetFileNameWithoutExtension(sibling)));
+        return directory;
+    });
+
     private static BatchFileResult Run(string source, IReadOnlyList<BatchRule> rules, BatchOptions? options = null)
-        => BreakingWindowRewriter.Rewrite(source, "fixture.calr", rules, options ?? new BatchOptions());
+        => BreakingWindowRewriter.Rewrite(source, Path.Combine(ProjectDirectory.Value, "fixture.calr"), rules,
+            options ?? new BatchOptions());
 
     /// <summary>The compiler's diagnostics for the old forms the cut-over (#1803) rejects.</summary>
     private static readonly HashSet<string> CutOverCodes = new(StringComparer.Ordinal)
@@ -159,8 +177,11 @@ public sealed class BreakingWindowRewriterTests : IDisposable
             Assert.DoesNotContain(rewritten.Diagnostics.Errors, d => CutOverCodes.Contains(d.Code));
             return;
         }
-        // A report-only rule edits nothing; its site is itself an error since the cut-over.
-        Assert.Contains(old.Diagnostics.Errors, d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
+        // A report-only rule edits nothing and still lists its sites. The unbound-old site is
+        // itself an error since the cut-over; the namespace-default site is not.
+        Assert.NotEmpty(result.Sites);
+        Assert.Contains(old.Diagnostics.Errors, d => d.Code == (id == "old-in-postcondition"
+            ? DiagnosticCode.UnboundOldInPostcondition : DiagnosticCode.ForbiddenEffect));
         Assert.Equal(ErrorSignature(old), ErrorSignature(rewritten));
     }
 
@@ -205,9 +226,79 @@ public sealed class BreakingWindowRewriterTests : IDisposable
         if (rule.Kind == BatchRuleKind.ReportOnly)
         {
             Assert.NotEmpty(result.Sites);
-            Assert.Contains(Program.Compile(before, "fixture.calr", new CompilationOptions()).Diagnostics.Errors,
-                d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
+            // The namespace-default rule lists sites whose contract changed; its fixture
+            // already declares the new rows, so the compiler rejects nothing there.
+            if (id == "old-in-postcondition")
+                Assert.Contains(Program.Compile(before, "fixture.calr", new CompilationOptions()).Diagnostics.Errors,
+                    d => d.Code == DiagnosticCode.UnboundOldInPostcondition);
         }
+    }
+
+    [Fact]
+    public void CrossModuleOverloadRow_ListsCallsWhoseChargeGrew()
+    {
+        var before = Fixture("cross-module-overload-row", "before.calr.txt");
+        var result = Run(before, [Rule("cross-module-overload-row")]);
+        Assert.Equal(before, result.Text);
+        Assert.Equal(0, result.Edits);
+        var expected = Fixture("cross-module-overload-row", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(expected, result.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        // Exact(int) selects the console-writing overload; 0.32 charged the bare name nothing.
+        Assert.Contains("'Format'", result.Sites[0].Message, StringComparison.Ordinal);
+        Assert.Contains("0.32: 'nothing'", result.Sites[0].Message, StringComparison.Ordinal);
+        // Widened(short) matches no overload exactly, so every row is charged; 0.32 took the first.
+        Assert.Contains("'Orders.Format'", result.Sites[1].Message, StringComparison.Ordinal);
+        // Pure(string) selects the pure overload: nothing to report.
+        Assert.DoesNotContain(result.Sites, s => s.Message.Contains("'Pure'", StringComparison.Ordinal));
+
+        // Without the other module there is nothing to compare against.
+        Assert.Empty(BreakingWindowRewriter.Rewrite(before, Path.Combine(_directory, "alone.calr"),
+            [Rule("cross-module-overload-row")], new BatchOptions()).Sites);
+    }
+
+    [Fact]
+    public void NamespaceDefaultUnknown_ListsTheSitesTheNewContractsCharge()
+    {
+        var before = Fixture("namespace-default-unknown", "before.calr.txt");
+        var result = Run(before, BreakingWindowRules.Batches["0.33"]);
+        Assert.Equal(before, result.Text);
+        Assert.Equal(0, result.Edits);
+        var expected = Fixture("namespace-default-unknown", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(expected, result.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        Assert.Contains("Assembly.LoadFrom", result.Sites[0].Message, StringComparison.Ordinal);
+        Assert.Contains("ThrowIfCancellationRequested", result.Sites[1].Message, StringComparison.Ordinal);
+        // Thread.Sleep kept its 0.32 row and a pure CancellationToken read stays pure: not listed.
+        Assert.DoesNotContain(result.Sites, s => s.Message.Contains("Thread.Sleep", StringComparison.Ordinal)
+            || s.Message.Contains("IsCancellationRequested", StringComparison.Ordinal));
+        var cancel = Run(Fixture("cancellation-source-cancel-unknown", "before.calr.txt"), BreakingWindowRules.Batches["0.33"]);
+        Assert.Equal(Fixture("cancellation-source-cancel-unknown", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            cancel.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        Assert.All(cancel.Sites, s => Assert.Equal("cancellation-source-cancel-unknown", s.RuleId));
+        var helpers = Run(Fixture("exception-throw-helpers", "before.calr.txt"), BreakingWindowRules.Batches["0.33"]);
+        Assert.Equal(Fixture("exception-throw-helpers", "sites.txt")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            helpers.Sites.Select(s => $"{s.Line}:{s.Column}"));
+        Assert.All(helpers.Sites, s => Assert.Equal("exception-throw-helpers", s.RuleId));
+        Assert.Equal(2, CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "invalid").ExitCode);
+        File.WriteAllText(Path.Combine(_directory, "a.calr"), before);
+        var (exit, json, error) = CliTestHarness.RunCli(_directory, "fix", _directory, "--migrate", "0.33",
+            "--dry-run", "--format", "json");
+        Assert.True(exit == 0, error);
+        Assert.Contains("namespace-default-unknown", json, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(_directory, "a.calr")));
+    }
+
+    [Fact]
+    public void BclAdditions_ReportsResolverCallbacksButNotUnchangedOptionReads()
+    {
+        var before = Fixture("bcl-additions-net11", "before.calr.txt");
+        var result = Run(before, BreakingWindowRules.Batches["0.34"]);
+        Assert.Equal(Fixture("bcl-additions-net11", "sites.txt").Trim(),
+            string.Join("\n", result.Sites.Select(s => $"{s.Line}:{s.Column}")));
+        Assert.Contains("JsonSerializerOptions.GetTypeInfo", Assert.Single(result.Sites).Message, StringComparison.Ordinal);
     }
 
     [Fact]

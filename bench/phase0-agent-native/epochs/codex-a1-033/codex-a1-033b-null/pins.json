@@ -1,0 +1,127 @@
+{
+  "agent": "codex",
+  "agentVersion": "codex-cli 0.172.0",
+  "armDefinitions": null,
+  "arms": [
+    {
+      "binding": {},
+      "catchChannels": {
+        "build-block": [],
+        "build-proof": [],
+        "runtime-guard": []
+      },
+      "definition": null,
+      "definitionSha256": null,
+      "key": "csharp",
+      "label": "csharp",
+      "language": "csharp",
+      "projectSha256": null,
+      "projectSource": "inline",
+      "syntax": "0.30",
+      "verify": false
+    },
+    {
+      "binding": {
+        "initializedWorkspace": true,
+        "syntax": "0.30"
+      },
+      "canary": {
+        "activeSyntax": {
+          "arm": "calor",
+          "canary": "<harness-H2>/bench/phase0-agent-native/templates/calor-arm/active-syntax-canary.calr.txt",
+          "canarySha256": "4d897f7a9d08abb9d96526c948bb581261cd0c4b2aa87dc2593accd914b586aa",
+          "pair": "N1-003-csv-row",
+          "reference": "../../../../tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row/reference/calor",
+          "referenceRoot": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row/reference/calor",
+          "referenceSha256": {
+            "CsvRow.calr": "894eeb71e8526edbd35f74bfd6700f7d51de23a1bd105dac8bbfabd6823e794b"
+          },
+          "root": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row",
+          "smokeShim": null,
+          "spec": "<harness-H2>/bench/phase0-agent-native/pairs/N1-003-csv-row/spec.md",
+          "specSha256": "c46050428ed634007584d0a4cb6c2ba7df51e2ea45481343a249f0a306e603c9",
+          "specSource": "pair",
+          "starter": "<harness-H2>/tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/N1-003-csv-row/calor",
+          "starterSha256": {
+            "CsvRow.calr": "b9ef9478ae1f81169cfff9f6374db1db51e3f0313190c5d332c9046ffb676e55"
+          },
+          "syntax": "0.30",
+          "testShim": null
+        },
+        "arm": "calor",
+        "armCanary": "strict-ok",
+        "armConfigKey": "calor",
+        "compilerHash": "9b9a08f0c1e0c8b6fa14141568561220477a7817db76784c7688306368fe2d01",
+        "controlArmKind": null,
+        "repoRoot": "<harness-H2>"
+      },
+      "catchChannels": {
+        "build-block": [
+          "Calor0410"
+        ],
+        "build-proof": [
+          "Calor0711",
+          "Calor0712"
+        ],
+        "runtime-guard": [
+          "ContractViolationException"
+        ]
+      },
+      "definition": "<harness-H2>/bench/phase0-agent-native/active-syntax/arms/calor-init/arm.json",
+      "definitionSha256": "84300bc2452b080422f9f04d31e69ecddc1385ef3bc140a10d2d101188745469",
+      "key": "calor-init",
+      "label": "calor+initialized",
+      "language": "calor",
+      "projectSha256": null,
+      "projectSource": "calor-template",
+      "sideFilesSha256": {},
+      "syntax": "0.30",
+      "verify": false
+    }
+  ],
+  "billingRoute": null,
+  "compilerCommit": "c57f3b63286a41d1c0dc2afa463108257e020329",
+  "epochId": "codex-a1-033b-null",
+  "executionOrder": "round-pair-arm",
+  "heuristicOutsideRead": "flag",
+  "invalidRetries": 2,
+  "kind": "arms-epoch",
+  "mode": "null-agent",
+  "modelPin": "gpt-6.2-sol",
+  "pairArms": {
+    "N1-003-csv-row": [
+      "csharp",
+      "calor-init"
+    ],
+    "W2-003-window-stats": [
+      "csharp",
+      "calor-init"
+    ],
+    "W3-003-kv-journal": [
+      "csharp",
+      "calor-init"
+    ]
+  },
+  "pairRuns": {
+    "N1-003-csv-row": 1,
+    "W2-003-window-stats": 1,
+    "W3-003-kv-journal": 1
+  },
+  "productCommit": "c57f3b63286a41d1c0dc2afa463108257e020329",
+  "reasoningEffort": "medium",
+  "runCostLimitUsd": null,
+  "runCountLimit": null,
+  "runsPerArm": 1,
+  "sdkVersion": "10.0.405",
+  "seededFunctions": {},
+  "spendCeilingUsd": null,
+  "startedAt": "2026-12-14T04:23:55Z",
+  "suite": [
+    "N1-003-csv-row",
+    "W3-003-kv-journal",
+    "W2-003-window-stats"
+  ],
+  "suiteDirtyFiles": 0,
+  "syntax": "0.30",
+  "telemetrySchema": "loop-telemetry/4"
+}

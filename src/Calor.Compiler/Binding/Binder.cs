@@ -24,6 +24,9 @@ internal interface ISourceBindingContext
     // The operator bindings the pass already resolved, by request (null when not shared).
     CallGraphAnalysis.OperatorBindingsMemo? OperatorBindingsMemo => null;
     SourceCallable? FindCallable(AstNode declaration);
+    // #1511: true only when no other module of the pass declares a part of this partial
+    // class, natively or in preserved C#. A context that cannot tell keeps it open.
+    bool PartialTypeIsClosed(ClassDefinitionNode type, ModuleNode module, string? sourcePath) => false;
 }
 
 /// <summary>
@@ -2489,6 +2492,8 @@ public sealed class Binder
                 System.Text.Json.JsonSerializer.Serialize(writer, initializers.Select(initializer => initializer.PropertyName)); break;
             case IReadOnlyList<CalorAttributeArgument> arguments:
                 System.Text.Json.JsonSerializer.Serialize(writer, arguments.Select(argument => new { argument.Name, Value = argument.GetCalorFormattedValue() })); break;
+            case ModuleEditionDeclaration edition:
+                System.Text.Json.JsonSerializer.Serialize(writer, new { edition.Edition, edition.OptIns, edition.PrecedesSemanticsVersion }); break;
             case InlineRefinementInfo refinement:
                 System.Text.Json.JsonSerializer.Serialize(writer, refinement.BaseTypeName); break;
             case TextSpan span:
@@ -4048,7 +4053,7 @@ public sealed class Binder
         }
 
         // v0.14 §S6 (task #7 Phase-C) — array-shape targets. Surface forms
-        // accepted here mirror what ExpandType and IsLikelyType emit:
+        // accepted here mirror what ExpandType emits:
         //   :[str] / :[string]                 -> "ARRAY[element=STRING]"    (non-null elements)
         //   :[?str] / :[?string]               -> "ARRAY[element=NULLABLE[inner=STRING]]" (nullable elements)
         //   :str[] / :string[]                 -> "STRING[]"                 (postfix; non-null elements)

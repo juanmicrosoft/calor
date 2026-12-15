@@ -11,11 +11,17 @@ writes one unknown-effect record per .calr into UNKNOWN_EFFECTS inside the copy 
 The build forces effect checking on with the strict unknown-call policy and uses the
 project's own references; its status does not affect the records. They are archived under
 unknown-effects/<project>/ with the full unknown-callee list.
+
+The code_density column (#1746) counts every written .calr and the C# file it replaces with
+the offline o200k_base counter of #1799 (an o200k proxy, not a Claude count), on these
+buildable default-migrated copies. Files with contracts are those `calor index build` lists
+in its Contracts section. The release-time Anthropic figure is a separate maintainer dispatch.
 """
 
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -86,6 +92,7 @@ def classify(envelope, copy, library):
         counts["verified"] += int(written and round_trip == "verified")
         per_file.append({
             "path": path, "class": kind, "round_trip": round_trip,
+            "output": str(output.relative_to(copy)) if written and output.is_relative_to(copy) else None,
             "trigger": sorted({loss["trigger"] for loss in losses if loss.get("trigger")}),
             "diagnostic_ids": sorted({code for issue in row["issues"]
                                       for code in DIAGNOSTIC.findall(issue["message"])}),
@@ -141,7 +148,148 @@ def unknown_effect_share(copy, per_file):
     }
 
 
-COLUMNS = {"unknown_effect_share": unknown_effect_share}
+DENSITY_CLASSES = ("native", "partly_preserved", "whole_file_preserved")
+PROXY = "o200k proxy"
+
+
+def count_o200k(paths):
+    """#1799's offline counter (tools/calor-o200k-count, built with the solution): {path: tokens}."""
+    counter = ROOT / "tools/calor-o200k-count/bin/Release/net10.0/calor-o200k-count.dll"
+    if not counter.is_file():
+        raise ValueError(f"o200k counter not built: {counter.relative_to(ROOT)}")
+    with tempfile.NamedTemporaryFile("w", suffix=".list", delete=False, encoding="utf-8") as listing:
+        listing.write("".join(f"{path}\n" for path in paths))
+    try:
+        out = subprocess.run(["dotnet", str(counter), "--list", listing.name], capture_output=True,
+                             text=True, encoding="utf-8", check=True).stdout.splitlines()
+    finally:
+        Path(listing.name).unlink()
+    if not out or out[0] != "encoding\to200k_base" or len(out) != len(paths) + 1:
+        raise ValueError("o200k counter output is malformed")
+    counts = {}
+    for line, path in zip(out[1:], paths):
+        count, _, name = line.partition("\t")
+        if name != str(path) or not count.isdigit():
+            raise ValueError("o200k counter output is malformed")
+        counts[path] = int(count)
+    return counts
+
+
+def index_contracts(directory):
+    """`calor index build` over the migrated sources: (files with a refinement or postcondition,
+    files the index could not read). The index's Contracts list records parameter refinements as
+    `precondition` and `=>` clauses as `postcondition`, with the file they sit in."""
+    compiler = ROOT / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
+    subprocess.run(["dotnet", str(compiler), "index", "build", str(directory)], capture_output=True,
+                   check=True)
+    index = json.loads((directory / "obj/calor/.calor-index.json").read_text(encoding="utf-8"))
+    with_contracts = {row["File"] for row in index["Contracts"]
+                      if row["Kind"] in ("precondition", "postcondition")}
+    unread = {row if isinstance(row, str) else row.get("File", str(row))
+              for row in index["Residual"]["UnreadableFiles"]}
+    return with_contracts, unread
+
+
+def nullable_oblivious(copy, per_file):
+    """#1834: probe only the outer module header, never text inside a preserved payload."""
+    project = f"src/{copy.name}/{copy.name}.csproj"
+    framework = PROJECTS[copy.name][1]
+    nullable = subprocess.check_output(
+        ["dotnet", "msbuild", project, f"-p:TargetFramework={framework}", "-getProperty:Nullable"],
+        cwd=copy, text=True).strip()
+    classes = {kind: {"modules": 0, "oblivious": 0} for kind in ("native", "partly_preserved")}
+    excluded = Counter()
+    headers = {}
+    suffix = b" nullable oblivious"
+    for row in per_file:
+        kind = row["class"]
+        if kind not in classes:
+            excluded[kind] += 1
+            continue
+        path = row["output"]
+        source = (copy / path).read_bytes()
+        header = re.search(rb"^(?:\xef\xbb\xbf)?module [^\r\n]+", source, re.MULTILINE)
+        if not header:
+            raise ValueError(f"Missing module header: {path}")
+        classes[kind]["modules"] += 1
+        if header.group().endswith(suffix):
+            classes[kind]["oblivious"] += 1
+            headers[path] = header.end()
+
+    column = {"project_nullable": nullable or None, **classes,
+              "unwritten": excluded["unwritten"], "whole_file_preserved": excluded["whole_file_preserved"],
+              "probe": {}}
+    # Stay under the same global.json, but force fresh compilation and fresh per-file records.
+    with tempfile.TemporaryDirectory(dir=copy.parent) as temp:
+        scratch = Path(temp) / copy.name
+        shutil.copytree(copy, scratch, ignore=shutil.ignore_patterns("bin", "obj", UNKNOWN_EFFECTS))
+        for path, end in headers.items():
+            source = (scratch / path).read_bytes()
+            (scratch / path).write_bytes(source[:end - len(suffix)] + source[end:])
+        log = Path(temp) / "probe.log"
+        result = build(scratch, project, framework, False, log)
+        column["probe_build"] = result["status"]
+        library = (scratch / project).parent
+        diagnostics = {path: Counter() for path in headers}
+        # build.errors stops at 20 and omits warnings. MSBuild replays lines in its summary.
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        for line in dict.fromkeys(line.strip() for line in lines):
+            match = re.match(r"^\s*(.+?\.calr)(?:\([\d,]+\))?: (?:Calor )?(?:error|warning) (\w+\d+):", line)
+            if match:
+                file, code = match.groups()
+                path = (library / file).relative_to(scratch).as_posix()
+                if path in diagnostics:
+                    diagnostics[path][code] += 1
+        for path, counts in diagnostics.items():
+            relative = (scratch / path).relative_to(library)
+            record = scratch / UNKNOWN_EFFECTS / f"{relative}.unknown-effects.json"
+            if not record.is_file():
+                raise ValueError(f"No scratch compile record for {path}: {result['errors'][:1]}")
+            data = json.loads(record.read_text(encoding="utf-8"))
+            if not data["measured"] and (not counts or data["reason"].startswith("exception:")):
+                raise ValueError(f"Incomplete scratch compile for {path}: {data['reason']}")
+            column["probe"][path] = dict(sorted(counts.items())) or "compiles clean"
+    return column
+
+
+def code_density(copy, per_file):
+    """#1746: migrated .calr tokens over the tokens of the C# file each replaces, o200k proxy."""
+    written = [row for row in per_file if row["class"] in DENSITY_CLASSES]
+    if not written:
+        raise ValueError("no written .calr files to measure")
+    paths = sorted({copy / row["path"] for row in written} | {copy / row["output"] for row in written})
+    tokens = count_o200k(paths)
+    library = Path(os.path.commonpath([str((copy / row["output"]).parent) for row in written]))
+    with_contracts, unread = index_contracts(library)
+    relative = lambda row: (copy / row["output"]).relative_to(library).as_posix()
+
+    def ratio(rows):
+        calor = sum(tokens[copy / row["output"]] for row in rows)
+        csharp = sum(tokens[copy / row["path"]] for row in rows)
+        return {"files": len(rows), "calor_tokens": calor, "csharp_tokens": csharp,
+                "ratio": round(calor / csharp, 4) if rows and csharp else None}
+
+    native = [row for row in written if row["class"] == "native"]
+    contracts = [row for row in native if relative(row) in with_contracts]
+    return {
+        "tokenizer": f"o200k_base ({PROXY})",
+        "native_file_fraction": share(len(native), len(per_file)),
+        "files_total": len(per_file),
+        "overall": ratio(written),
+        "native": ratio(native),
+        "preserved": ratio([row for row in written if row["class"] != "native"]),
+        "partly_preserved": ratio([row for row in written if row["class"] == "partly_preserved"]),
+        "whole_file_preserved": ratio([row for row in written if row["class"] == "whole_file_preserved"]),
+        "with_contracts": {**ratio(contracts),
+                           "detection": "calor index build: Contracts entries of kind precondition "
+                                        "(parameter refinement) or postcondition",
+                           "native_files_unread_by_index": sorted(
+                               relative(row) for row in native if relative(row) in unread)},
+    }
+
+
+COLUMNS = {"unknown_effect_share": unknown_effect_share, "code_density": code_density,
+           "nullable_oblivious": nullable_oblivious}
 # #1647 decision 2 (b): native files each project must keep, at the counts measured when #1647
 # closes. A fall fails the scheduled job. Only a reviewed pull request may lower a floor, naming
 # the files and the reason, as `_update_workflow.lowering` in eng/roundtrip-baselines.json says.
@@ -273,6 +421,23 @@ def markdown(results):
             f"({column['unknown_charged_site_share']})",
             len(column["not_measured_files"]),
             f"`{top[0]['callee']}` ({top[0]['sites']})" if top else "none"))) + " |")
+    lines += ["", f"## Code density (#1746, {PROXY})", "",
+              "Migrated `.calr` tokens over the tokens of the C# file each replaces, counted offline with "
+              f"`o200k_base` ({PROXY}, not a Claude count). Unwritten files are excluded from ratios.", "",
+              "| Project | Native file fraction | Overall | Native | Preserved | With contracts |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for result in results:
+        column = result["columns"].get("code_density", {})
+        if "error" in column or not column:
+            lines.append(f"| {result['project']} | error | {column.get('error', 'missing')} | | | |")
+            continue
+        cell = lambda part: (f"{part['ratio']} ({part['files']} files)" if part["files"]
+                             else "n/a (0 files)")
+        lines.append("| " + " | ".join(map(str, (
+            result["project"],
+            f"{column['native_file_fraction']} ({result['files']['native']} / {column['files_total']})",
+            cell(column["overall"]), cell(column["native"]), cell(column["preserved"]),
+            cell(column["with_contracts"])))) + " |")
     return "\n".join(lines) + "\n"
 
 

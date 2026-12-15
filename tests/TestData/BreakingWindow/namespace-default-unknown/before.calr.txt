@@ -1,0 +1,16 @@
+module NamespaceDefaults
+  func Load public (string:path) → object
+    ! unknown
+    return System.Reflection.Assembly.LoadFrom(path)
+
+  func Check public (System.Threading.CancellationToken:token) → void
+    ! throw
+    token.ThrowIfCancellationRequested()
+
+  func Cancelled public (System.Threading.CancellationToken:token) → bool
+    !
+    return token.IsCancellationRequested
+
+  func Pause public (int:milliseconds) → void
+    !
+    System.Threading.Thread.Sleep(milliseconds)

@@ -170,8 +170,10 @@ public sealed class SharedProjectionImageTests
     /// qualifies calls differently projects different text and is resolved afresh,
     /// exactly as its own compilation resolves it.
     /// </summary>
-    [Fact]
-    public void RequestWhoseProjectionDiffers_IsResolvedAfresh()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RequestWhoseProjectionDiffers_IsResolvedAfresh(bool singleEdit)
     {
         const ContractMode mode = ContractMode.Debug;
         var directory = Path.Combine(Path.GetTempPath(), $"calor-memo-{Guid.NewGuid():N}");
@@ -181,7 +183,9 @@ public sealed class SharedProjectionImageTests
             File.WriteAllText(Path.Combine(directory, "a.calr"),
                 "module Alpha\n  func Helper public (int:x) → int\n    !\n    return x + 1\n");
             File.WriteAllText(Path.Combine(directory, "b.calr"),
-                "module Beta\n  func Use public (int:x) → int\n    !\n    return Alpha.Helper(x) * 2\n");
+                "module Beta\n  func Use public (int:x) → int\n    !\n    return Alpha.Helper(x) * Gamma.Scale(x)\n");
+            File.WriteAllText(Path.Combine(directory, "c.calr"),
+                "module Gamma\n  func Scale public (int:x) → int\n    !\n    return x * 2\n");
             var project = LoadDirectory(directory);
             var fresh = LoadDirectory(directory);
             static Dictionary<string, CodeGen.CrossModuleFunctionTarget> Redirect(
@@ -195,13 +199,22 @@ public sealed class SharedProjectionImageTests
                 CompilationDriver.BuildCrossModuleFunctionMap(fresh.Modules.Select(module => module.Ast).ToList()));
             var index = project.Modules.FindIndex(module => module.Ast.Name == "Beta");
             var (ast, path) = project.Modules[index];
-            var markers = project.Registry.SharedImage(path, mode)!.Markers;
+            if (singleEdit)
+                project.Registry.OperatorBindingsMemo.PreferOwnCompilation(path);
+            var markers = singleEdit
+                ? project.Registry.OperatorBindingsMemo.OwnMarkers(path)!
+                : project.Registry.SharedImage(path, mode)!.Markers;
             Assert.NotEqual(CallGraphAnalysis.EmitAnnotatedProjection(ast, mode, map, markers).Source,
                 CallGraphAnalysis.EmitAnnotatedProjection(ast, mode, redirected, markers).Source);
 
             var plain = CallGraphAnalysis.ResolveOperatorCalls(ast, new DiagnosticBag(), mode,
                 singleModuleContext: false, crossModuleTypes: project.Registry, sourcePath: path,
                 crossModuleFunctions: map);
+            Assert.Equal(new[] { "Helper", "Scale", "Use" },
+                plain.SourceDeclarations.Values.OfType<FunctionNode>().Select(function => function.Name));
+            Assert.Same(plain, CallGraphAnalysis.ResolveOperatorCalls(ast, new DiagnosticBag(), mode,
+                singleModuleContext: false, crossModuleTypes: project.Registry, sourcePath: path,
+                crossModuleFunctions: map.ToDictionary()));
             var moved = CallGraphAnalysis.ResolveOperatorCalls(ast, new DiagnosticBag(), mode,
                 singleModuleContext: false, crossModuleTypes: project.Registry, sourcePath: path,
                 crossModuleFunctions: redirected);

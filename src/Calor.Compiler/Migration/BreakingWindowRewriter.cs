@@ -78,6 +78,12 @@ internal sealed class BatchDocument
 
     public string Source { get; }
 
+    /// <summary>The file the source was read from; set by the rewriter for rules that compile it.</summary>
+    public string FilePath { get; internal set; } = "module.calr";
+
+    /// <summary>The batch's compilation options; set by the rewriter for rules that compile the source.</summary>
+    public CompilationOptions CompilationOptions { get; internal set; } = new();
+
     /// <summary>Parser tokens in source order, including tokens inside <c>${...}</c> holes.</summary>
     public IReadOnlyList<Token> Tokens { get; }
 
@@ -212,6 +218,8 @@ internal static class BreakingWindowRewriter
         var original = options.Reader.Read(source, out var lexError);
         if (original is null)
             return Skip($"fails to lex before the rewrite ({lexError})");
+        original.FilePath = filePath;
+        original.CompilationOptions = options.CompilationOptions;
         // The 0.30 reading: every reserved word of the batch is an identifier. Escaping a
         // word changes only its token kind, so the escaped text parses exactly when the
         // file parses under that reading.
@@ -350,16 +358,64 @@ internal static class BreakingWindowRewriter
     }
 }
 
-/// <summary>The rule table of the 0.32 batch.</summary>
+/// <summary>The rule tables of the breaking-change batches, one per release.</summary>
 internal static class BreakingWindowRules
 {
-    public const string Batch = "0.32";
-
-    public static IReadOnlyList<BatchRule> All { get; } =
+    /// <summary>The 0.32 breaking window (docs/design/0.32-breaking-window.md).</summary>
+    public static IReadOnlyList<BatchRule> Batch032 { get; } =
     [
         new ReserveDecreasesRule(),
         new OldInPostconditionReportRule(),
     ];
+
+    /// <summary>0.33: soundness fixes admitted under point 6 of the compatibility promise (#1805).</summary>
+    public static IReadOnlyList<BatchRule> Batch033 { get; } =
+    [
+        new NamespaceDefaultUnknownReportRule(),
+        new CancellationSourceCancelReportRule(),
+        new ExceptionThrowHelpersReportRule(),
+        new CrossModuleOverloadRowReportRule(),
+    ];
+
+    public static IReadOnlyList<BatchRule> Batch034 { get; } = [new BclAdditionsReportRule()];
+
+    public static IReadOnlyDictionary<string, IReadOnlyList<BatchRule>> Batches { get; } =
+        new Dictionary<string, IReadOnlyList<BatchRule>>(StringComparer.Ordinal)
+        {
+            ["0.32"] = Batch032,
+            ["0.33"] = Batch033,
+            ["0.34"] = Batch034,
+        };
+
+    /// <summary>Every rule of every batch.</summary>
+    public static IReadOnlyList<BatchRule> All { get; } = [.. Batch032, .. Batch033, .. Batch034];
+}
+
+internal sealed class BclAdditionsReportRule : BatchRule
+{
+    public override string Id => "bcl-additions-net11";
+    public override string Row => "BCL members that read pure through a type default or wildcard";
+    public override string Owner => "#1640; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id, Changed,
+            callee => $"'{callee}' read pure through a 0.33 default or wildcard");
+
+    private static bool Changed(Effects.EffectResolverKey key) => (key.Kind, key.DeclaringType, key.MemberName) switch
+    {
+        (Effects.EffectMemberKind.Setter, "System.Net.Http.HttpRequestMessage", "ConnectionId") => true,
+        (Effects.EffectMemberKind.Setter, "System.Text.Json.JsonSerializerOptions", "InferClosedTypePolymorphism") => true,
+        (Effects.EffectMemberKind.Method, "System.Net.IPEndPoint", "TryFormat") => true,
+        (Effects.EffectMemberKind.Method, "System.Net.IPEndPoint", "Parse" or "TryParse") =>
+            key.ParameterTypes is ["System.ReadOnlySpan`1<Byte>", ..],
+        (Effects.EffectMemberKind.Method, "System.Security.Cryptography.Aes",
+            "EncryptKeyWrap" or "DecryptKeyWrap" or "TryDecryptKeyWrap" or "GetKeyWrapLength") => true,
+        (Effects.EffectMemberKind.Method, "System.Security.Cryptography.HMACSHA256", "Verify" or "VerifyAsync") => true,
+        (Effects.EffectMemberKind.Method, "System.Text.Json.JsonSerializerOptions", "GetTypeInfo" or "TryGetTypeInfo") => true,
+        (Effects.EffectMemberKind.Method, "System.Text.StringBuilder", "MoveChunks" or "GetRuneAt" or "TryGetRuneAt") => true,
+        _ => false
+    };
 }
 
 /// <summary>
@@ -433,5 +489,225 @@ internal sealed class OldInPostconditionReportRule : BatchRule
                 return true;
         }
         return false;
+    }
+}
+
+/// <summary>
+/// Row "Namespace defaults that read pure" (#1731, group 6; point 6 of #1805): members of
+/// <c>System.Reflection</c>, <c>System.Threading</c> and <c>System.Threading.Tasks</c> with
+/// no manifest entry used to read pure through their namespace default, which is now
+/// <c>unknown</c>, and the members code reached got exact rows. Which call sites change
+/// depends on effect resolution, so the rule compiles the file and lists every site whose
+/// contract the change made non-pure. It edits nothing: the fix is a row entry on the
+/// enclosing callable or a project manifest entry. A single-file compile has no project
+/// references or other modules, so <c>Calor0410</c> from the project build is authoritative.
+/// </summary>
+internal sealed class NamespaceDefaultUnknownReportRule : BatchRule
+{
+    public override string Id => "namespace-default-unknown";
+    public override string Row => "Namespace defaults that read pure: `System.Reflection`, `System.Threading`, `System.Threading.Tasks`";
+    public override string Owner => "#1731; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    private static readonly HashSet<string> Namespaces = new(StringComparer.Ordinal)
+    {
+        "System.Reflection", "System.Threading", "System.Threading.Tasks",
+    };
+
+    // The 0.32 entries of types in those namespaces (bcl-runtime.calor-effects.json at
+    // 0.32.0). A member they named kept its row; every other member read the pure
+    // namespace default. CancellationTokenSource had a pure type default.
+    private static readonly Dictionary<string, HashSet<string>> ExplicitAt032 = new(StringComparer.Ordinal)
+    {
+        ["System.Threading.Thread"] =
+        [
+            "Method:Sleep", "Method:Start", "Method:Join", "Method:Abort", "Method:Interrupt", "Method:Yield",
+            "Getter:CurrentThread", "Getter:ManagedThreadId", "Getter:IsAlive", "Getter:IsBackground",
+            "Getter:Priority", "Getter:Name", "Setter:IsBackground", "Setter:Priority", "Setter:Name",
+        ],
+        ["System.Threading.Tasks.Task"] =
+        [
+            "Method:Delay", "Method:Run", "Method:Wait", "Method:WaitAll", "Method:WaitAny", "Method:WhenAll",
+            "Method:WhenAny", "Method:FromResult", "Method:FromException", "Method:FromCanceled",
+            "Method:ContinueWith", "Method:ConfigureAwait", "Getter:Result", "Getter:IsCompleted",
+            "Getter:IsCompletedSuccessfully", "Getter:IsFaulted", "Getter:IsCanceled", "Getter:Exception",
+            "Getter:Status", "Getter:CompletedTask",
+        ],
+        ["System.Threading.Tasks.Task`1"] = ["Method:ContinueWith", "Method:ConfigureAwait", "Getter:Result"],
+    };
+
+    private const string TypeDefaultAt032 = "System.Threading.CancellationTokenSource";
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id, ChangedByTheNewDefaults,
+            callee => $"'{callee}' read pure through its 0.32 namespace default");
+
+    internal static bool ChangedByTheNewDefaults(Effects.EffectResolverKey key)
+    {
+        if (key.Kind == Effects.EffectMemberKind.Extension)
+            return false;
+        var lastDot = key.DeclaringType.LastIndexOf('.');
+        if (lastDot <= 0 || !Namespaces.Contains(key.DeclaringType[..lastDot]))
+            return false;
+        if (key.DeclaringType == TypeDefaultAt032)
+            return false;
+        return !(ExplicitAt032.TryGetValue(key.DeclaringType, out var members)
+            && members.Contains($"{key.Kind}:{key.MemberName}"));
+    }
+}
+
+/// <summary>
+/// The sites of one built-in contract change, found by compiling the file: every call
+/// whose key the change touched and whose contract is now non-pure.
+/// </summary>
+internal static class ContractChangeSites
+{
+    public static IReadOnlyList<BatchSite> Report(BatchDocument document, string ruleId,
+        Func<Effects.EffectResolverKey, bool> changed, Func<string, string> before)
+    {
+        var recorder = new Effects.UnknownEffectRecorder();
+        var options = document.CompilationOptions;
+        Program.Compile(document.Source, document.FilePath, new CompilationOptions
+        {
+            EnforceEffects = true,
+            UnknownEffects = recorder,
+            IncludeImplicitSystemUsing = options.IncludeImplicitSystemUsing,
+            ReferencedAssemblyPaths = options.ReferencedAssemblyPaths,
+            ProjectDirectory = options.ProjectDirectory,
+        });
+        var sites = new List<BatchSite>();
+        var seen = new HashSet<(int, int, string)>();
+        foreach (var (span, key, resolution) in recorder.Resolutions)
+        {
+            if (!changed(key) || resolution.Effects.IsEmpty)
+                continue;
+            var callee = $"{key.DeclaringType}.{key.MemberName}";
+            if (!seen.Add((span.Line, span.Column, callee)))
+                continue;
+            sites.Add(new BatchSite(ruleId, span.Line, span.Column,
+                $"{before(callee)} and is now charged '{resolution.Effects}'. "
+                + "Declare that effect on the enclosing callable, or add a .calor-effects.json entry. Calor0410 from the project build is authoritative"));
+        }
+        return sites;
+    }
+}
+
+/// <summary>
+/// <c>CancellationTokenSource.Cancel</c> runs the token's registered callbacks synchronously
+/// on the calling thread, so its 0.32 pure contract admitted arbitrary code in a pure
+/// function. It is now <c>unknown</c> (point 6 of #1805). <c>CancelAsync</c> and the timer
+/// overloads run callbacks on another thread and keep their contracts.
+/// </summary>
+internal sealed class CancellationSourceCancelReportRule : BatchRule
+{
+    public override string Id => "cancellation-source-cancel-unknown";
+    public override string Row => "`CancellationTokenSource.Cancel` read pure although it runs registered callbacks";
+    public override string Owner => "#1731; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id,
+            key => key.Kind == Effects.EffectMemberKind.Method
+                && key.DeclaringType == "System.Threading.CancellationTokenSource"
+                && key.MemberName == "Cancel",
+            callee => $"'{callee}' was pure in 0.32 although it runs registered callbacks");
+}
+
+/// <summary>
+/// The static <c>ThrowIf*</c> helpers of the BCL argument exceptions and
+/// <c>ObjectDisposedException.ThrowIf</c> throw, but they read pure in 0.32 through their
+/// types' pure default, so a call laundered the <c>throw</c> a <c>throw</c> statement is
+/// charged. They are now <c>throw</c> (point 6 of #1805).
+/// </summary>
+internal sealed class ExceptionThrowHelpersReportRule : BatchRule
+{
+    public override string Id => "exception-throw-helpers";
+    public override string Row => "The static `ThrowIf*` helpers of the BCL exception types read pure although they throw";
+    public override string Owner => "#1731; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    private static readonly HashSet<string> Types = new(StringComparer.Ordinal)
+    {
+        "System.ArgumentNullException", "System.ArgumentException",
+        "System.ArgumentOutOfRangeException", "System.ObjectDisposedException",
+    };
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+        => ContractChangeSites.Report(document, Id,
+            key => key.Kind == Effects.EffectMemberKind.Method
+                && Types.Contains(key.DeclaringType)
+                && key.MemberName.StartsWith("ThrowIf", StringComparison.Ordinal),
+            callee => $"'{callee}' was pure in 0.32 although it throws");
+}
+
+/// <summary>
+/// Cross-module overloads charged nothing (#2060; point 6 of #1805). A call into an overloaded
+/// function of another file used to be charged nothing (bare name) or its first overload's row
+/// (qualified name). It is now charged the overload whose parameter types equal the argument
+/// types exactly, or every overload's row. The rule reads the other <c>.calr</c> files under
+/// the project directory (the file's directory when none is set), builds the cross-module
+/// registry the compiler builds, and lists every call whose charge grew. Effect summaries
+/// carry no call positions, so each site is the calling declaration. It edits nothing;
+/// <c>Calor0410</c> from the project build is authoritative.
+/// </summary>
+internal sealed class CrossModuleOverloadRowReportRule : BatchRule
+{
+    public override string Id => "cross-module-overload-row";
+    public override string Row => "Cross-module overloads charged nothing: calls into another file's overloaded function";
+    public override string Owner => "#2060; promise point 6 #1805";
+    public override BatchRuleKind Kind => BatchRuleKind.ReportOnly;
+
+    public override IReadOnlyList<BatchSite> Report(BatchDocument document)
+    {
+        var path = Path.GetFullPath(document.FilePath);
+        var directory = document.CompilationOptions.ProjectDirectory ?? Path.GetDirectoryName(path);
+        if (directory is null || !Directory.Exists(directory) || Parse(document.Source) is not { } module)
+            return [];
+        var comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var modules = new List<(Ast.ModuleNode Ast, string FilePath)> { (module, path) };
+        foreach (var sibling in Directory.EnumerateFiles(directory, "*.calr", SearchOption.AllDirectories))
+        {
+            var full = Path.GetFullPath(sibling);
+            if (comparer.Equals(full, path) || full.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+                continue;
+            if (Parse(File.ReadAllText(full)) is { } other)
+                modules.Add((other, full));
+        }
+        if (modules.Count < 2)
+            return [];
+
+        var summaries = Effects.EffectSummaryBuilder.BuildAll(modules);
+        var registry = Effects.CrossModuleEffectRegistry.Build(summaries);
+        var own = summaries[0].Summary;
+        var internalNames = own.InternalFunctionNames.Concat(own.InternalMethodNames).ToHashSet(StringComparer.Ordinal);
+        var sites = new List<BatchSite>();
+        foreach (var caller in own.Callers)
+        {
+            foreach (var call in caller.Calls.Where(call => !call.IsConstructor))
+            {
+                if (!call.Target.Contains('.') && internalNames.Contains(call.Target))
+                    continue;
+                var now = registry.TryResolve(call.Target, call.ArgumentTypes);
+                if (now is null || comparer.Equals(now.ModulePath, path) || now.DeclaredEffects.IsEmpty)
+                    continue;
+                var before = registry.TryResolveAt032(call.Target)?.DeclaredEffects;
+                if (before is not null && now.DeclaredEffects.IsSubsetOf(before))
+                    continue;
+                sites.Add(new BatchSite(Id, caller.DiagnosticLine, caller.DiagnosticColumn,
+                    $"'{caller.DisplayName}' calls '{call.Target}', an overloaded function in module '{now.ModuleName}', "
+                    + $"which is now charged '{now.DeclaredEffects}' (0.32: '{before?.ToString() ?? "nothing"}') (#2060). "
+                    + "Declare that effect on the caller, or call an overload with exactly matching argument types. "
+                    + "Other modules are the .calr files under the file's directory; Calor0410 from the project build is authoritative"));
+            }
+        }
+        return sites;
+    }
+
+    private static Ast.ModuleNode? Parse(string source)
+    {
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        return diagnostics.HasErrors ? null : module;
     }
 }

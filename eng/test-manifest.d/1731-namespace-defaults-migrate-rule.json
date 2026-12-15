@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 9,
+  "note": "#1731: report-only rule namespace-default-unknown in calor fix --migrate 0.33 — 8 rule-contract theory rows over BreakingWindowRules.All plus NamespaceDefaultUnknown_ListsTheSitesTheNewContractsCharge"
+}

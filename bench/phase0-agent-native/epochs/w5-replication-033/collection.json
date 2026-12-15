@@ -1,0 +1,9 @@
+{
+  "attempts": 28,
+  "finishedAt": "2026-12-12T23:36:04Z",
+  "reason": "Round-1 operator check: W5A-003-config-echo/calor/run-1 isolation.sandboxDenials records one Seatbelt denial (tool claude, file-read-data /private/etc/auto_master, failed). A-1.14 defines an isolation violation as a recorded Seatbelt denial, an abort trigger. The driver was stopped by the operator during round 2; the run in flight (W5A-002-inventory-log, round 2) was killed and is unpriced.",
+  "spentUsd": 3.717732,
+  "status": "stopped-operator-isolation-trigger",
+  "unpricedAttempts": 1,
+  "writtenBy": "operator (driver killed)"
+}

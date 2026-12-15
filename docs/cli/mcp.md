@@ -206,9 +206,45 @@ capabilities; preserved C# is not native authoring syntax.
 | `calor://id-prefixes` | Tooling-owned identity guidance; source ID prefixes are retired |
 | `calor://workflows` | Agent editing workflows |
 
+### Example bank
+
+`{"action":"example","list":true}` lists every program in the example bank:
+its `id`, `title`, `shape` and `constructs`, plus `starter`, the id of the
+program `calor init --starter` writes. `{"action":"example","name":"bank_todo_file"}`
+returns one program: its exact `calor` source and either its `expectations`
+(a call with its arguments and the expected return value, exception type or
+console output) or a one-line `cannotRun` reason. A `name` that is not an id
+is matched word by word against ids, titles, lookup queries and shapes. One
+match returns that program; several return a list.
+
+The bank holds 104 programs. 88 are the teaching programs, including the test example that
+the full reference does not render.
+16 are whole-task programs of 20 to 60 lines, two for each task shape:
+`file-journal`, `delimited-text`, `integer-rules`, `array-window`, `keyed-state`,
+`class-state`, `async-io` and `match-enum`. A program that shows one construct
+rather than a task has the shape `construct-only`. The whole-task programs are
+served only on request. None of them is rendered into `calor://reference`.
+
+Every program has a lookup query, a task phrased in words. `action=syntax` returns
+a bank program first, with its `shape`, when the query is that program's lookup
+query. It also does so when a query of three or more significant words shares at
+least three of them, and at least half, with the program's lookup query and title.
+Ties prefer programs that demonstrate the best-matching construct. A query that
+names a construct or keyword, such as `dictionary`, keeps the construct lookup
+described above. The response still holds at most two programs.
+
+CI holds every bank program to four checks. It compiles to valid C#. It runs
+against each recorded expectation, or carries a `cannotRun` reason. It passes
+`calor format --check` and `calor lint --check` unchanged. It shares fewer than
+two function names with any benchmark pair's reference solution, so no example
+is the answer to an evaluation task. The ten code-generation scenarios that
+`action=example` returned before 0.33 remain `calor self-test` fixtures.
+
 `src/Calor.Compiler/Resources/Teaching/reference.json` authors the generated
-teaching resources. `calor self-check docs --teaching-only --fix` regenerates
-them; without `--fix`, it rejects stale output.
+teaching resources, and `src/Calor.Compiler/Resources/Teaching/example-bank.json`
+authors the bank index and the bank-only programs.
+`calor self-check docs --teaching-only --fix` regenerates both;
+without `--fix`, it rejects stale output.
 `CALOR_REFERENCE_FILE` overrides only explicit full-reference requests.
 It cannot inject examples into normal topic lookup.
 
@@ -229,8 +265,41 @@ Desktop configuration can contain:
 ```
 
 For VS Code, use the same entry under `servers` in `.vscode/mcp.json`.
-`calor init --ai claude` and `calor init --ai gemini` generate their respective
-client configuration.
+
+### What `calor init` registers, per client
+
+Each row names the file `calor init --ai <agent>` writes and the recorded
+`initialize` request that `McpClientCompatibilityTests` replays against a real
+`calor mcp --stdio` process (#1652). A fixture's `source` field says whether it was
+recorded from the client, built from the client's installed source, or built
+from documentation.
+
+| Client | `--ai` | Registration written | Handshake fixture | Known limits |
+|---|---|---|---|---|
+| Claude Code 2.1.326 | `claude` | `~/.claude.json`, under the project's entry | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/claude-code.json) from `claude mcp list` (no model call); [#1820 session](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/client-resource-check/evidence/claude.attempt-1.journal.jsonl) lists the tools and gets a `calor_help` result | Sends `server/discover` first and falls back to `initialize` on the error. Schema limits below. |
+| Codex CLI 0.172.0 | `codex` | `.codex/config.toml` | [recorded](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/codex.json) from one `codex exec` session; [#1820 session](https://github.com/juanmicrosoft/calor/blob/main/bench/phase0-agent-native/client-resource-check/evidence/codex.attempt-2.journal.jsonl) lists the tools and gets a `calor_help` result | Ignores the project's `.codex/config.toml` until the project is trusted (`codex exec --trust`). |
+| Gemini CLI 0.73.0 | `gemini` | `.gemini/settings.json` | [built from the client's installed source](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/gemini-cli.json) | Disables the stdio server of an untrusted folder. No session recorded. |
+| GitHub Copilot in VS Code agent mode | `github` | `.vscode/mcp.json` | [built from documentation](https://github.com/juanmicrosoft/calor/blob/main/tests/TestData/Mcp/ClientHandshakes/vscode-copilot.json) | No session recorded. GitHub Copilot CLI reads `.mcp.json` or `.github/mcp.json`, not `.vscode/mcp.json`, and passes server instructions to the model only for allowlisted servers. |
+
+### Tool schema limits by client
+
+A lint checks every tool's `inputSchema` against each client's sourced rules:
+the tool-name pattern of the client's model API, an `object` input schema
+([MCP tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)),
+Gemini's parameter-name pattern, and the 128-tool limits of Gemini and VS Code.
+These findings are the known limits:
+
+| Client | Tool | Rule | Source |
+|---|---|---|---|
+| Claude Code | `calor_check` | `anthropic-top-level-combiner` | [Messages API rejection reported in opencode#38616](https://github.com/anomalyco/opencode/issues/38616) |
+| Claude Code | `calor_file_write` | `anthropic-top-level-combiner` | [Messages API rejection reported in opencode#38616](https://github.com/anomalyco/opencode/issues/38616) |
+
+`calor_check` has a top-level `anyOf` and `calor_file_write` a top-level `allOf`.
+The Anthropic Messages API is reported to reject a tool `input_schema` with a
+top-level `anyOf`, `oneOf` or `allOf`. Claude Code 2.1.326 lists both tools. Whether
+it rewrites them before calling the API is not verified. A client that forwards
+MCP schemas to the Messages API unchanged may fail on them. The server checks
+these requirements itself, so the combiners only document them.
 
 ### Resource reads by client
 
@@ -238,16 +307,16 @@ Can each client that `calor init` configures list MCP resources and read
 `calor://primer` when asked to? Each row is one short session per client, run
 with the script in `bench/phase0-agent-native/client-resource-check/` (#1820).
 The Copilot client checked is GitHub Copilot in VS Code agent mode, which reads
-the `.vscode/mcp.json` that `calor init --ai github` writes. "Pending" means no
-session has run yet.
+the `.vscode/mcp.json` that `calor init --ai github` writes. "Pending" means the
+client has no outcome yet; the Limits column says why.
 
 | Client | Version | Date | Calor commit | Outcome | Limits |
 |---|---|---|---|---|---|
-| Codex CLI | | | | pending | |
-| Gemini CLI | | | | pending | |
-| GitHub Copilot in VS Code agent mode | | | | pending | |
-| Claude Code | | | | pending | |
-| GitHub Copilot CLI (optional) | | | | pending | |
+| Codex CLI | 0.172.0 | 2026-12-12 | `f2de281077d3` | reads | Codex ignores the `.codex/config.toml` that `calor init` writes until the project is trusted. Attempt 1 (untrusted) did not load the server; the model then started `calor mcp` from a shell, which the check does not count. Attempt 2 trusted only the disposable project (`codex exec --trust`); the entry was removed afterwards. |
+| Gemini CLI | | 2026-12-12 | | not checked | No unattended subscription login on the checking host, and only $0 runs were allowed. Gemini CLI 0.73.0 also disables a project stdio server until the folder is trusted. |
+| GitHub Copilot in VS Code agent mode | | 2026-12-12 | | not checked | VS Code is not installed on the checking host; the session needs an operator in the editor. |
+| Claude Code | 2.1.326 | 2026-12-12 | `f2de281077d3` | reads | |
+| GitHub Copilot CLI (optional) | 1.0.124 | 2026-12-12 | | not checked | Premium requests may bill, and only $0 runs were allowed. It reads `.mcp.json` or `.github/mcp.json`, not the `.vscode/mcp.json` that `calor init` writes. |
 
 Outcomes: **reads** (the client read `calor://primer` after the prompt alone),
 **cannot read** (the server initialized, but no read in two attempts),

@@ -1,0 +1,35 @@
+{"argv": ["mcp", "--stdio"], "cwd": "<project>", "effectiveArgv": ["mcp", "--stdio", "--verbose"], "kind": "start", "parent": {"command": "codex", "pid": 33725}, "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"experimental\":{\"codex/auth-change\":{}},\"elicitation\":{\"form\":{},\"url\":{}}},\"clientInfo\":{\"name\":\"codex-mcp-client\",\"title\":\"Codex\",\"version\":\"0.172.0\"}}}", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP Server] MCP server starting...", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 257 bytes", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP] Received request: initialize", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP] Handling initialize", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 459 bytes", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"progressToken\":0}}}", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 54 bytes", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP] Received request: notifications/initialized", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 85 bytes", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP] Received request: tools/list", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP] Handling tools/list (19 tools)", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 34217 bytes", "pid": 33872, "time": "2026-12-12T06:00:22Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\",\"params\":{\"_meta\":{\"progressToken\":1},\"uri\":\"calor://primer\"}}", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 112 bytes", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP] Received request: resources/read", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/list\",\"params\":{\"_meta\":{\"progressToken\":2}}}", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP] Handling resources/read: calor://primer", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 7533 bytes", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 89 bytes", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP] Received request: resources/list", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP] Handling resources/list (9 resources)", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 1728 bytes", "pid": 33872, "time": "2026-12-12T06:00:29Z"}
+{"kind": "request", "line": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"_meta\":{\"callId\":\"exec-0552869c-4708-4ec6-bb3f-0ca7d0e818fd\",\"x-codex-turn-metadata\":{\"session_id\":\"01a268d6-8d96-7180-81af-1279fb7d2650\",\"thread_id\":\"01a268d6-8d96-7180-81af-1279fb7d2650\",\"reasoning_effort\":\"medium\",\"turn_id\":\"01a268d6-913f-7003-8cb9-166f9036f309\",\"model\":\"gpt-6.2-sol\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seatbelt\",\"sandbox_mode\":\"workspace-write\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":true,\"node_repl_disabled\":false,\"workspaces\":{\"<project>\":{\"has_changes\":true}},\"turn_started_at_unix_ms\":1797055222091,\"codex_version\":\"0.172.0\"},\"threadId\":\"01a268d6-8d96-7180-81af-1279fb7d2650\",\"sessionId\":\"01a268d6-8d96-7180-81af-1279fb7d2650\",\"windowId\":\"01a268d6-8d96-7180-81af-1279fb7d2650:0\",\"itemId\":\"ctc_0d3f87e07820898f016b1ce2feeed087d1aa065fb956cb2acf\",\"progressToken\":3},\"name\":\"calor_help\",\"arguments\":{\"action\":\"syntax\",\"query\":\"overview\"}}}", "pid": 33872, "time": "2026-12-12T06:00:32Z"}
+{"kind": "log", "line": "[MCP Server] Read message: 1043 bytes", "pid": 33872, "time": "2026-12-12T06:00:32Z"}
+{"kind": "log", "line": "[MCP] Received request: tools/call", "pid": 33872, "time": "2026-12-12T06:00:32Z"}
+{"kind": "log", "line": "[MCP] Handling tools/call: calor_help", "pid": 33872, "time": "2026-12-12T06:00:32Z"}
+{"kind": "log", "line": "[MCP] Tool calor_help completed in 19ms (isError: False)", "pid": 33872, "time": "2026-12-12T06:00:32Z"}
+{"kind": "log", "line": "[MCP Server] Sending response: 2481 bytes", "pid": 33872, "time": "2026-12-12T06:00:32Z"}
+{"kind": "stdin-eof", "pid": 33872, "time": "2026-12-12T06:00:38Z"}
+{"kind": "log", "line": "[MCP Server] End of input stream, shutting down", "pid": 33872, "time": "2026-12-12T06:00:38Z"}
+{"kind": "log", "line": "[MCP Server] MCP server stopped", "pid": 33872, "time": "2026-12-12T06:00:38Z"}
+{"code": 0, "kind": "exit", "pid": 33872, "time": "2026-12-12T06:00:38Z"}

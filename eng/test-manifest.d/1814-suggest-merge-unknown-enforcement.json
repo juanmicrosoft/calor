@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Enforcement.Tests/Calor.Enforcement.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1814: suggested manifest has no empty effect list; MergeManifest throws on unparseable JSON"
+}

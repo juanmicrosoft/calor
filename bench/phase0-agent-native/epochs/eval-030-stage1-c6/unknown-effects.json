@@ -1,0 +1,697 @@
+{
+  "issue": 1802,
+  "epoch": "eval-030-stage1-c6",
+  "measuringCompilerCommit": "e699f73973a57d6bc73b648b3895f6b0420765a6",
+  "sdkVersion": "10.0.404",
+  "command": "python3 bench/phase0-agent-native/eval-report.py <private eval-030-stage1-c6 epoch> --unknown-effects-root <checkout at measuringCompilerCommit>",
+  "unknownEffects": {
+    "A": {
+      "summary": {
+        "runs": 50,
+        "measuredRuns": 0,
+        "notMeasurable": [
+          {
+            "run": 1,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 10,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 2,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 3,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 4,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 5,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 6,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 7,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 8,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 9,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 1,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 10,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 2,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 3,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 4,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 5,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 6,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 7,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 8,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 9,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 1,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 10,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 2,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 3,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 4,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 5,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 6,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 7,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 8,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 9,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 1,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 10,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 2,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 3,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 4,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 5,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 6,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 7,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 8,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 9,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 1,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 10,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 2,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 3,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 4,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 5,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 6,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 7,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 8,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          },
+          {
+            "run": 9,
+            "reason": "compile stopped before the effect pass at Calor0006"
+          }
+        ],
+        "unknownDeclaredShare": "not measurable",
+        "unknownChargedSiteShare": "not measurable"
+      },
+      "pairs": {
+        "N1-003-csv-row": {
+          "runs": 10,
+          "measuredRuns": 0,
+          "notMeasurable": [
+            {
+              "run": 1,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 10,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 2,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 3,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 4,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 5,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 6,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 7,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 8,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 9,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            }
+          ],
+          "unknownDeclaredShare": "not measurable",
+          "unknownChargedSiteShare": "not measurable"
+        },
+        "W1-002-usage-billing": {
+          "runs": 10,
+          "measuredRuns": 0,
+          "notMeasurable": [
+            {
+              "run": 1,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 10,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 2,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 3,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 4,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 5,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 6,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 7,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 8,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 9,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            }
+          ],
+          "unknownDeclaredShare": "not measurable",
+          "unknownChargedSiteShare": "not measurable"
+        },
+        "W2-003-window-stats": {
+          "runs": 10,
+          "measuredRuns": 0,
+          "notMeasurable": [
+            {
+              "run": 1,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 10,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 2,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 3,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 4,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 5,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 6,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 7,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 8,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 9,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            }
+          ],
+          "unknownDeclaredShare": "not measurable",
+          "unknownChargedSiteShare": "not measurable"
+        },
+        "W2-004-interval-clip": {
+          "runs": 10,
+          "measuredRuns": 0,
+          "notMeasurable": [
+            {
+              "run": 1,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 10,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 2,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 3,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 4,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 5,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 6,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 7,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 8,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 9,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            }
+          ],
+          "unknownDeclaredShare": "not measurable",
+          "unknownChargedSiteShare": "not measurable"
+        },
+        "W3-003-kv-journal": {
+          "runs": 10,
+          "measuredRuns": 0,
+          "notMeasurable": [
+            {
+              "run": 1,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 10,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 2,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 3,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 4,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 5,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 6,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 7,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 8,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            },
+            {
+              "run": 9,
+              "reason": "compile stopped before the effect pass at Calor0006"
+            }
+          ],
+          "unknownDeclaredShare": "not measurable",
+          "unknownChargedSiteShare": "not measurable"
+        }
+      }
+    },
+    "B": {
+      "summary": {
+        "runs": 50,
+        "measuredRuns": 50,
+        "notMeasurable": [],
+        "files": 50,
+        "unknownDeclaredShare": {
+          "numerator": 0,
+          "denominator": 210,
+          "share": 0.0
+        },
+        "unknownChargedSiteShare": {
+          "numerator": 0,
+          "denominator": 575,
+          "share": 0.0
+        },
+        "effectsAssumedCallables": 0,
+        "unknownChargedBodyCallables": 0,
+        "topUnknownCallees": []
+      },
+      "pairs": {
+        "N1-003-csv-row": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 143,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W1-002-usage-billing": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 50,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 0,
+            "share": "not available"
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W2-003-window-stats": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 60,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W2-004-interval-clip": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 120,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W3-003-kv-journal": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 252,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        }
+      }
+    },
+    "B-prime": {
+      "summary": {
+        "runs": 50,
+        "measuredRuns": 50,
+        "notMeasurable": [],
+        "files": 50,
+        "unknownDeclaredShare": {
+          "numerator": 0,
+          "denominator": 210,
+          "share": 0.0
+        },
+        "unknownChargedSiteShare": {
+          "numerator": 0,
+          "denominator": 552,
+          "share": 0.0
+        },
+        "effectsAssumedCallables": 0,
+        "unknownChargedBodyCallables": 0,
+        "topUnknownCallees": []
+      },
+      "pairs": {
+        "N1-003-csv-row": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 134,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W1-002-usage-billing": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 50,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 0,
+            "share": "not available"
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W2-003-window-stats": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 53,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W2-004-interval-clip": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 120,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        },
+        "W3-003-kv-journal": {
+          "runs": 10,
+          "measuredRuns": 10,
+          "notMeasurable": [],
+          "files": 10,
+          "unknownDeclaredShare": {
+            "numerator": 0,
+            "denominator": 40,
+            "share": 0.0
+          },
+          "unknownChargedSiteShare": {
+            "numerator": 0,
+            "denominator": 245,
+            "share": 0.0
+          },
+          "effectsAssumedCallables": 0,
+          "unknownChargedBodyCallables": 0,
+          "topUnknownCallees": []
+        }
+      }
+    }
+  }
+}

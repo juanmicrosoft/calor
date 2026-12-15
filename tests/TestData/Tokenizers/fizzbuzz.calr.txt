@@ -1,0 +1,10 @@
+module FizzBuzz
+  func Main public () → void
+    ! cw
+    for i from 1 to 100 step 1
+      if i % 15 == 0
+        System.Console.WriteLine("FizzBuzz")
+      else if i % 3 == 0
+        System.Console.WriteLine("Fizz")
+      else
+        System.Console.WriteLine(i)

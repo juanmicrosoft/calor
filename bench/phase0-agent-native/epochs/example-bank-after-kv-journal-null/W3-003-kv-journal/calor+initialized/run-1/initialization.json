@@ -1,0 +1,41 @@
+{
+  "ai": "claude",
+  "archive": "initialized-inputs",
+  "command": [
+    "dotnet",
+    "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-urban-doodle/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+    "init",
+    "--ai",
+    "claude",
+    "--project",
+    "src/Src.csproj"
+  ],
+  "compiler": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-urban-doodle/src/Calor.Compiler/bin/Release/net10.0/calor.dll",
+  "compilerSha256": "9a51f2251204d82eaffc8801737d020abd1110622dd6e2b0632a8094e23b63b2",
+  "inputIdentitySha256": "485e430d4f6351ce0eb4e2f651eddb0d2f5648e4db64be299e67c90b739d012c",
+  "inputs": {
+    ".calor/config.json": "6dbeb1c32e92c0a24d39b6d27bdcbd48aed7500359b803a1a54056c95d7f56c4",
+    ".claude/settings.json": "f6a85cf78b481f80ed57f2d6685695d4e9a4b27589caba129c8747aaa1dafb85",
+    ".gitattributes": "5e49cd3e31947f8a270972c64a934bef3aadaca9313e1903d07e3f56862c6b16",
+    ".gitignore": "2e86d7b8775685bf74d65bacd040012a64c675709f971e3d104b6a4f286a89a7",
+    "CLAUDE.md": "195d68847bf4b6491a2826e36c457bfab76ec87d553615be94d4f30b7073a479",
+    "Directory.Build.props": "17284cb74605517cbec8a8153505da71a685b28694b67b5ef80608cd79b1c0ea",
+    "Directory.Build.targets": "17284cb74605517cbec8a8153505da71a685b28694b67b5ef80608cd79b1c0ea",
+    "Directory.Packages.props": "a927bac7a1b524f48ffd80dc82ab3014d84b8894c59d82e58263a37e582f3e40",
+    "arm-template.csproj": "03e4a7d35b55daedce5966bc7655c4fd7b953a0ec9c85cc72020c4d308c88d6f",
+    "bound-Src.csproj": "27744c279e3955652daf8e845e9586d2710bcac451a96078fac7a001ef918b5b",
+    "claude-home.json": "380b2717f6483030aeca92476895d1c37d10255c62275a011bf3a393a874b7fb",
+    "init.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "init.stdout.txt": "546535b3b29791f562642a4d99dcb1387ca23af2efab53094e0b7bc30808ea86",
+    "primer.jsonl": "84d5dd3ee5ff61649a1b099a0f4c40879eb7dbac22c9ffcc16c8c29743a161e5",
+    "primer.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "spec.md": "dd9d90c18dd06a8605517d6917afb232ed9d8853ee4eb2158988aea1ec3a7104",
+    "src/KvJournal.calr": "a014d082afddfd82df456a86454043fd74c196b491d8d92d43a41cd5fdc3f401",
+    "src/Src.csproj": "de0d23311ab59224a263c539959f6eaf0440c4cdfac9776404203e32b64a1605",
+    "src/Src.csproj.bak": "4beb318c51456042bccbfd95eeacd62fa290557e1b7db572434f227cb5b91803"
+  },
+  "mode": "calor-init",
+  "repoCommit": "a350d316e565610f86bb8d34f6962681e0b9ec98",
+  "repoRoot": "/Users/juanrivera/repos/juanmicrosoft/copilot-worktrees/calor/juanmicrosoft-urban-doodle",
+  "version": "0.32.0"
+}

@@ -1,4 +1,5 @@
 using Calor.Compiler.Ast;
+using Calor.Compiler.Binding;
 using Calor.Compiler.Parsing;
 
 namespace Calor.Compiler.Effects;
@@ -61,7 +62,8 @@ public static class EffectSummaryBuilder
                     name: function.Name,
                     className: null,
                     effectsNode: function.Effects,
-                    span: function.Span));
+                    span: function.Span,
+                    parameterTypes: ParameterTypes(function.TypeParameters.Count, function.Parameters)));
             }
         }
 
@@ -77,7 +79,8 @@ public static class EffectSummaryBuilder
                         name: method.Name,
                         className: cls.Name,
                         effectsNode: method.Effects,
-                        span: method.Span));
+                        span: method.Span,
+                        parameterTypes: ParameterTypes(method.TypeParameters.Count, method.Parameters)));
                 }
             }
         }
@@ -168,14 +171,34 @@ public static class EffectSummaryBuilder
     /// (callers can verify against it as EffectSet.Empty); only the absence of §E
     /// is treated as missing a declaration.
     /// </summary>
+    private static List<string>? ParameterTypes(int typeParameterCount, IReadOnlyList<ParameterNode> parameters)
+    {
+        if (typeParameterCount != 0 || parameters.Any(parameter => parameter.DefaultValue != null
+                || (parameter.Modifier & (ParameterModifier.This | ParameterModifier.Params)) != 0
+                || string.IsNullOrWhiteSpace(parameter.TypeName)))
+            return null;
+        return parameters.Select(parameter => Signature(parameter.Modifier, parameter.TypeName)).ToList();
+    }
+
+    /// <summary>One canonical parameter or argument type, prefixed by its by-reference modifier.</summary>
+    internal static string Signature(ParameterModifier modifier, string typeName)
+    {
+        var prefix = (modifier & ParameterModifier.Ref) != 0 ? "ref "
+            : (modifier & ParameterModifier.Out) != 0 ? "out "
+            : (modifier & ParameterModifier.In) != 0 ? "in " : "";
+        return prefix + TypeIdentity.Canonicalize(typeName);
+    }
+
     private static EffectFunctionSummary BuildFunctionLikeSummary(
         string name,
         string? className,
         EffectsNode? effectsNode,
-        TextSpan span)
+        TextSpan span,
+        List<string>? parameterTypes)
     {
         return new EffectFunctionSummary
         {
+            ParameterTypes = parameterTypes,
             Name = name,
             ClassName = className,
             HasEffectDeclaration = effectsNode != null,
@@ -211,7 +234,8 @@ public static class EffectSummaryBuilder
             callerSummary.Calls.Add(new EffectCallSummary
             {
                 Target = call.Target,
-                IsConstructor = call.IsConstructor
+                IsConstructor = call.IsConstructor,
+                ArgumentTypes = call.ArgumentTypes?.ToList()
             });
         }
 

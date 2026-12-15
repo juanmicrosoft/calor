@@ -246,11 +246,14 @@ public static int MyFunction(int x)
 
 | Mode | Behavior |
 |:-----|:---------|
-| `debug` | Precondition guards, plus postcondition and invariant checks with detailed `ContractViolationException` messages |
-| `release` | The same guards and checks; postcondition and invariant failures carry leaner messages |
-| `off` | Precondition guards only; no postcondition or invariant checks |
+| `debug` | Precondition guards, plus postcondition checks with detailed `ContractViolationException` messages |
+| `release` | The same guards and checks; postcondition failures carry leaner messages |
+| `off` | Precondition guards only; no postcondition checks |
 
-A precondition is a parameter refinement, so `off` does not remove it.
+A precondition is a parameter refinement, so `off` does not remove it. That
+includes a refinement a method inherits from the interface or base method it
+implements (since 0.32). A module-level `invariant` is emitted only as a C#
+comment in every mode and reports `Calor0303`.
 
 With optional verification, only eligible clean proven postcondition guards
 may be removed; use `--keep-proven-guards` to retain them. Unsupported runtime

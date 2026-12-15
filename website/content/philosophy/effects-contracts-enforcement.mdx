@@ -215,7 +215,7 @@ The condition does not prevent every arithmetic exception:
 The generated check throws `System.ArgumentOutOfRangeException` with
 `ParamName` `b` and the message
 `Violation of inline refinement for parameter 'b'`. The guard is the same in
-`debug`, `release`, and `off` modes. Postconditions and invariants still throw
+`debug`, `release`, and `off` modes. Postconditions still throw
 `Calor.Runtime.ContractViolationException`. An explicit body check is the
 alternative when an API needs its own exception type or message.
 

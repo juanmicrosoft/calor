@@ -209,6 +209,8 @@ those files and choose a new destination. It also checks for changed inputs and
 generation bases before committing. Cooperating writers hold generation locks.
 Dry runs and cancellation or validation refusal before commit write neither
 output nor receipt.
+To change C# that migration preserved in a `raw` frame, follow
+[Changing preserved C#](https://calor.dev/docs/guides/csharp-interoperability/#changing-preserved-c); migration then refuses to overwrite the file it wrote.
 
 Calor outputs and declaration identities commit together, but receipts are
 separate writes. If a final receipt cannot be saved, migration reports an error
@@ -389,6 +391,15 @@ The effects-default build also sets `CalorUnknownEffectReport` (#1802). The
 the files the effect pass did not reach, and the 20 most frequent unknown callees.
 The artifact keeps every per-file record and the full callee list under
 `unknown-effects/<project>/`. Whole-file preserved files contain no callables.
+
+`columns.nullable_oblivious` reports the evaluated MSBuild `Nullable` property
+(`null` if unset) and counts native and partly preserved module headers carrying
+`nullable oblivious`. It lists whole-file preservation and unwritten inputs
+separately. The job removes the suffix only in a scratch copy of each project
+and repeats the effects-default build. `probe` maps each affected
+`.calr` path to warning and error counts by code or `compiles clean`. These are
+all diagnostics at that path, not just new ones. A clean result does not prove
+that the module's public nullability metadata stayed the same.
 
 ### Markdown Report
 

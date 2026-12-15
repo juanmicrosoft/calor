@@ -38,6 +38,13 @@ public sealed class FeatureInfo
 /// </summary>
 public static class FeatureSupport
 {
+    internal const string DefaultLambdaParameterDescription =
+        "For a C# 12 lambda with a default parameter, the converter preserves the enclosing statement or member " +
+        "as raw C# even when every call supplies the argument.";
+    internal const string UsingTypeAliasDescription =
+        "The migration analyzer flags type aliases, but default conversion round-trips the C# 12 tuple alias " +
+        "using Point = (int X, int Y) and its field access without raw C#. Other alias targets are not guaranteed.";
+
     /// <summary>
     /// All feature support information indexed by feature name.
     /// </summary>
@@ -428,7 +435,7 @@ public static class FeatureSupport
         {
             Name = "operator-overload",
             Support = SupportLevel.Full,
-            Description = "Operator overload declarations generate op_ CIL-convention methods"
+            Description = "Operator overload declarations generate op_ CIL-convention methods. The converter writes each operator's required explicit effect row, synthesized from the emitted native body"
         },
         ["implicit-conversion"] = new FeatureInfo
         {
@@ -827,7 +834,7 @@ public static class FeatureSupport
         {
             Name = "namespace-topology",
             Support = SupportLevel.Partial,
-            Description = "Several or nested namespaces, types both inside and outside a namespace, or a namespace with its own using directives. For one namespace with its own using directives the converter tries a native projection of those imports and keeps it only when the generated C# compiles and declares the same types; otherwise, and for every other layout, the whole file is preserved as C# (whole-file interop)",
+            Description = "Several or nested namespaces, types both inside and outside a namespace, or a namespace with its own using directives. For one namespace with its own using directives the converter tries a native projection of those imports and keeps it only when the generated C# compiles and declares the same types; otherwise, and for every other layout, the whole file is preserved as C# (whole-file interop). For separate native files per split-safe top-level namespace, use ConvertProject or calor migrate --split-namespaces",
             Workaround = "No action needed: the file is still written, and the recorded namespace-topology loss shows which files kept their original C#"
         },
 
@@ -876,8 +883,8 @@ public static class FeatureSupport
         {
             Name = "default-lambda-parameter",
             Support = SupportLevel.NotSupported,
-            Description = "default lambda parameters (C# 12) are not supported",
-            Workaround = "Use method overloads or null checks inside lambda"
+            Description = DefaultLambdaParameterDescription,
+            Workaround = "Pass the default value explicitly at each call that omits the argument before removing the default"
         },
         ["file-scoped-type"] = new FeatureInfo
         {
@@ -946,7 +953,7 @@ public static class FeatureSupport
         {
             Name = "using-type-alias",
             Support = SupportLevel.NotSupported,
-            Description = "using type aliases for tuples/complex types (C# 12) are not supported",
+            Description = UsingTypeAliasDescription,
             Workaround = "Define explicit record or class types"
         },
 
@@ -1255,7 +1262,7 @@ public static class FeatureSupport
         {
             Name = "explicit-interface",
             Support = SupportLevel.Full,
-            Description = "Explicit interface implementations preserved as IInterface.MethodName"
+            Description = "Explicit interface implementations (methods, properties, indexers and events) are preserved as member C# interop with their IInterface. qualifier"
         },
         ["verbatim-identifier"] = new FeatureInfo
         {
@@ -1402,7 +1409,7 @@ public static class FeatureSupport
             "conditional-expression-hoisting", "conditional-interface-member",
             "conditional-interface-placement", "conditional-top-level-statement",
             "conditional-type-placement", "conditional-unmodeled-placement",
-            "conversion-error", "csharp-script", "default-expression", "default-member-collision",
+            "conversion-error", "csharp-script", "default-expression", "default-lambda-parameter", "default-member-collision",
             "delegate", "dictionary-initializer", "embedded-assignment", "enum", "event-definition",
             "event-subscription", "pointer", "stackalloc",
             "explicit-interface", "extern-alias", "foreach-collection-order", "in-parameter",

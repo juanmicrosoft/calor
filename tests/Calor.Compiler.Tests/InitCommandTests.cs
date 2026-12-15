@@ -65,11 +65,12 @@ public class InitCommandTests : IDisposable
     /// <summary>
     /// #1823 decisions 1 and 2 (<c>docs/plans/0.32-delivery-and-budget-record.md</c>): the primer form
     /// <c>calor init --ai &lt;agent&gt;</c> writes without <c>--primer</c>, the other form stays selectable,
-    /// and no starter file is written by default.
+    /// and no starter file is written by default. Claude and Codex default to the pointer form since #1820
+    /// recorded both reading <c>calor://primer</c> (the record's 2026-12-12 line).
     /// </summary>
     [Theory]
-    [InlineData("claude", "CLAUDE.md", true)]
-    [InlineData("codex", "AGENTS.md", true)]
+    [InlineData("claude", "CLAUDE.md", false)]
+    [InlineData("codex", "AGENTS.md", false)]
     [InlineData("gemini", "GEMINI.md", true)]
     [InlineData("github", ".github/copilot-instructions.md", true)]
     public void Init_WritesRecordedDefaultPrimerFormAndKeepsTheOtherSelectable(string agent, string file, bool inlineByDefault)
@@ -509,13 +510,13 @@ Run `dotnet build` to compile.
     {
         var template = EmbeddedResourceHelper.ReadTemplate(name);
 
-        Assert.Contains("You may create and edit C# test files under `tests/`.", template);
+        Assert.Contains("You may create and edit `.calr` or C# test files under `tests/`.", template);
     }
 
     [Fact]
     public void Primer_SaysWhereTestsGoAndWhatRunsThem()
     {
-        Assert.Contains("Tests are xUnit C# files in `tests/`; `calor check <dir>` runs them.",
+        Assert.Contains("Tests are xUnit `.calr` or C# files in `tests/`; `calor check <dir>` runs them.",
             McpMessageHandler.GetPrimerContentPublic());
     }
 

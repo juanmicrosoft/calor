@@ -11,7 +11,7 @@
     "pooledMeanDifference": "mean(all treatment runs) - mean(all control runs); exact over every within-pair relabelling",
     "medianOverPairsOfPairedMeanDelta": "median over pairs of (mean treatment - mean control); even pair count -> mean of the two middle deltas; Monte Carlo, 100000 label-vector shuffles per metric, seed 4537"
   },
-  "entries": 43,
+  "entries": 66,
   "analyzedEpochs": [
     "e1-rows-parity-001",
     "w5-parity-001",
@@ -37,8 +37,38 @@
       "shapeEligibleRuns": 0
     },
     {
+      "epoch": "agent-driver-codex-null",
+      "reason": "pins.json kind=None is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "agent-driver-copilot-null",
+      "reason": "pins.json kind=None is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "agent-driver-gemini-null",
+      "reason": "pins.json kind=None is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
       "epoch": "arms-harness-030-null",
       "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "authoring-validation-converted-null",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "authoring-validation-neutral-oracle",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "authoring-validation-rust-null",
+      "reason": "no pins.json (not a harness epoch)",
       "shapeEligibleRuns": 0
     },
     {
@@ -48,6 +78,21 @@
     },
     {
       "epoch": "authoring-validation-wave3",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "b1-profile-pilot-1",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "check-journal-033-null",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "codex-a1-033",
       "reason": "no pins.json (not a harness epoch)",
       "shapeEligibleRuns": 0
     },
@@ -94,6 +139,26 @@
     {
       "epoch": "eval-030-stage1-null",
       "reason": "pins.json kind=None is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "example-bank-after-csv-row-null",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "example-bank-after-kv-journal-null",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "example-bank-before-csv-row-null",
+      "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "example-bank-before-kv-journal-null",
+      "reason": "no pins.json (not a harness epoch)",
       "shapeEligibleRuns": 0
     },
     {
@@ -144,6 +209,36 @@
     {
       "epoch": "m5-compare-001.driver.log",
       "reason": "not a directory (driver log or stray file)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "rerun-1645-033",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "rerun-1645-033-null",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "rerun-1645-033-pilot",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "rust-b1-033",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "rust-b1-033-null",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "rust-b1-033-pilot",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
       "shapeEligibleRuns": 0
     },
     {
@@ -199,6 +294,26 @@
     {
       "epoch": "w4-dryrun-001",
       "reason": "no pins.json (not a harness epoch)",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "w5-replication-033",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "w5-replication-033b",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "w5-replication-033b-null",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
+      "shapeEligibleRuns": 0
+    },
+    {
+      "epoch": "w5-replication-033b-pilot",
+      "reason": "pins.json kind='arms-epoch' is not a PP-E1/W5 epoch kind ['pp-e1-rows-parity', 'pp-w5-parity']",
       "shapeEligibleRuns": 0
     },
     {

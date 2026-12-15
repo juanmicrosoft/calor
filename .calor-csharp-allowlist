@@ -143,3 +143,11 @@ src/Calor.Compiler/Effects/CrossModuleTypeRegistry.cs
 # application source cannot inspect its own tokens or AST. Approve only this
 # exact path on protected main before the #1806 implementation PR.
 src/Calor.Compiler/Migration/BreakingWindowRewriter.cs
+
+# #1702 — pilot-independent base-to-head obligation classification.
+# The CLI command drives the compiler's parser and declaration identity store
+# over Git snapshots. The comparison reads compiler AST nodes and lexer tokens
+# to match member contracts and effect rows without comparing method bodies.
+# Pre-register only these compiler-internal paths before implementation.
+src/Calor.Compiler/Commands/ClassifyChangeCommand.cs
+src/Calor.Compiler/Reporting/ObligationComparison.cs

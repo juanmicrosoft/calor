@@ -1,0 +1,40 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class DanishLanguage internal
+    field string?:Culture const = "da"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      return match key
+        case "EmailValidator" → "'{PropertyName}' er ikke en gyldig e-mail-adresse."
+        case "GreaterThanOrEqualValidator" → "'{PropertyName}' skal være større end eller lig med '{ComparisonValue}'."
+        case "GreaterThanValidator" → "'{PropertyName}' skal være større end '{ComparisonValue}'."
+        case "LengthValidator" → "'{PropertyName}' skal være mellem {MinLength} og {MaxLength} tegn. Du har indtastet {TotalLength} tegn."
+        case "MinimumLengthValidator" → "'{PropertyName}' skal være større end eller lig med {MinLength} tegn. Du indtastede {TotalLength} tegn."
+        case "MaximumLengthValidator" → "'{PropertyName}' skal være mindre end eller lig med {MaxLength} tegn. Du indtastede {TotalLength} tegn."
+        case "LessThanOrEqualValidator" → "'{PropertyName}' skal være mindre end eller lig med '{ComparisonValue}'."
+        case "LessThanValidator" → "'{PropertyName}' skal være mindre end '{ComparisonValue}'."
+        case "NotEmptyValidator" → "'{PropertyName}' må ikke være tom."
+        case "NotEqualValidator" → "'{PropertyName}' må ikke være lig med '{ComparisonValue}'."
+        case "NotNullValidator" → "'{PropertyName}' må ikke være tom."
+        case "PredicateValidator" → "Den angivne betingelse var ikke opfyldt for '{PropertyName}'."
+        case "AsyncPredicateValidator" → "Den angivne betingelse var ikke opfyldt for '{PropertyName}'."
+        case "RegularExpressionValidator" → "'{PropertyName}' er ikke i det rigtige format."
+        case "EqualValidator" → "'{PropertyName}' skal være lig med '{ComparisonValue}'."
+        case "ExactLengthValidator" → "'{PropertyName}' skal være {MaxLength} tegn langt. Du har indtastet {TotalLength} tegn."
+        case "InclusiveBetweenValidator" → "'{PropertyName}' skal være mellem {From} og {To}. Du har indtastet {PropertyValue}."
+        case "ExclusiveBetweenValidator" → "'{PropertyName}' skal være mellem {From} og {To} (eksklusiv). Du har indtastet {PropertyValue}."
+        case "CreditCardValidator" → "'{PropertyName}' er ikke et gyldigt kreditkortnummer."
+        case "ScalePrecisionValidator" → "'{PropertyName}' må ikke være mere end {ExpectedPrecision} cifre i alt, med hensyn til {ExpectedScale} decimaler. {Digits} cifre og {ActualScale} decimaler blev fundet."
+        case "EmptyValidator" → "'{PropertyName}' skal være tomt."
+        case "NullValidator" → "'{PropertyName}' skal være tomt."
+        case "EnumValidator" → "'{PropertyName}' har en række værdier, der ikke indeholder '{PropertyValue}'."
+        case "Length_Simple" → "'{PropertyName}' skal være mellem {MinLength} og {MaxLength} tegn."
+        case "MinimumLength_Simple" → "'{PropertyName}' skal være større end eller lig med {MinLength} tegn."
+        case "MaximumLength_Simple" → "'{PropertyName}' skal være mindre end eller lig med {MaxLength} tegn."
+        case "ExactLength_Simple" → "'{PropertyName}' skal være {MaxLength} tegn langt."
+        case "InclusiveBetween_Simple" → "'{PropertyName}' skal være mellem {From} og {To}."
+        case _ → null
+
+

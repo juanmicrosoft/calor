@@ -1,0 +1,6 @@
+{
+  "files": ["Cargo.toml.template", "rust-toolchain.toml", "main.rs", "oracle:rust/wire.rs"],
+  "build": ["__CARGO__", "build", "--offline", "--quiet", "--manifest-path", "__WORK__/Cargo.toml",
+            "--target-dir", "__WORK__/target"],
+  "run": ["__WORK__/target/debug/oracle-adapter"]
+}

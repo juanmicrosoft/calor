@@ -121,6 +121,10 @@ original-source association, stale inputs or a concurrent change are explicit
 errors, not permission to overwrite user work. Changing the original C# is
 allowed only while the destination still matches its previous generation.
 
+To change C# the converter preserved in a `raw` frame, follow
+[Changing preserved C#](/docs/guides/csharp-interoperability/#changing-preserved-c). It uses the MCP tool `calor_convert`; this
+command then refuses to overwrite the file it wrote.
+
 The output/identity commit and final receipt write are **separate artifacts,
 not one atomic transaction**. A final receipt error can happen after the output
 is written. The command then exits `1`, reports that output was already written
@@ -460,6 +464,20 @@ does not turn into a second, auto-implemented property. It is reported as
   names that reason. An interface whose iterator getter has a default body is kept
   whole as `interface-property-semantics`, and a record as `record`.
 - Iterators in ordinary methods can convert natively using `yield`.
+
+### Effect rows in converted code (0.32)
+
+Since 0.32 the converter writes an effect row for a callback parameter whose
+delegate type is declared in another file. Before, converted MediatR and
+Serilog code failed with `Calor0407` (a callback parameter with no row). With
+effect checking off (`--no-enforce-effects`), both migrated libraries now
+build. With the default checks on, they still fail on effect errors; that work
+continues in 0.33.
+
+A converted `[DllImport]` method gets a pure row (`!`). Since 0.32 callers of an
+`extern` method are charged its declared row, so converted code compiles as
+before, but the row is only as accurate as you make it. See
+[Effects](/docs/syntax-reference/effects/).
 
 ### What Changed in 0.17
 

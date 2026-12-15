@@ -17,7 +17,8 @@ namespace Calor.Tasks.Tests;
 /// state) and check, file by file, that they skip the same files (criterion 4),
 /// and that each skip is one the independence proof can justify (criterion 3):
 /// <list type="bullet">
-///   <item>a body-only edit recompiles only the edited module and its callers;</item>
+///   <item>a body-only edit recompiles only the edited module when its declaration
+///     surface is unchanged (#1836); otherwise the edited module and its callers;</item>
 ///   <item>renaming a public function, changing a signature or changing an effect
 ///     row invalidates the callers;</item>
 ///   <item>a corrupted or missing output is a miss;</item>
@@ -79,13 +80,13 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
     public static TheoryData<string, string[], string[]> Edits() => new()
     {
         // edit, files expected to compile, files expected to skip.
-        // The proof checks a reused output against the names of EVERY other
-        // module, edited or not, so an output that calls any companion is
-        // recompiled whenever any source changes: the caller here, even for an
-        // edit to the bystander it never calls. Conservative, not a soundness gap.
-        { "bystander-body", ["bystander", "caller"], ["library"] },
+        // Body-only edits (#1836, declaration-surface tier): the edited file's
+        // surface is unchanged, so every other file is reused, callers included.
+        // Signature, row and rename edits change the surface and fall back to the
+        // independence proof, which spares only outputs naming no companion.
+        { "bystander-body", ["bystander"], ["caller", "library"] },
         { "caller-body", ["caller"], ["bystander", "library"] },
-        { "library-body", ["caller", "library"], ["bystander"] },
+        { "library-body", ["library"], ["bystander", "caller"] },
         { "library-signature", ["caller", "library"], ["bystander"] },
         { "library-row-unused", ["caller", "library"], ["bystander"] },
         { "library-rename", ["bystander", "caller", "library"], [] },
@@ -94,6 +95,8 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
         { "corrupt-output-and-edit", ["bystander", "caller", "library"], [] },
         // The sibling shares Library's partial wrapper, so library is not spared;
         // the caller names that wrapper (global::Library.LibraryModule.Save).
+        // Kept under #1836: nothing is cut from a shared wrapper's functions, so
+        // the sibling's surface changes and the independence proof decides.
         { "sibling-body", ["caller", "library", "sibling"], ["bystander"] },
     };
 
@@ -252,6 +255,145 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
     }
 
     [Fact]
+    public void BodyEditThatChangesAnInferredRow_RecompilesTheDependent_OnBothSurfaces()
+    {
+        // #1836: an internal function's row is inferred from its body and visible to
+        // other files, so its body stays in the declaration surface. Editing it
+        // recompiles the caller; the warm result equals a cold build.
+        var files = new Dictionary<string, string>(Baseline)
+        {
+            ["library"] = Library + "\n\n  func Helper internal () → int\n    return 1\n",
+            ["caller"] = Caller + "\n\n  func Use public () → int\n    ! cw\n    return Library.Helper()\n",
+        };
+        foreach (var surface in new[] { Surface.Cli, Surface.Task })
+        {
+            var root = NewWorkspace(files);
+            var cold = Build(root, surface);
+            Assert.True(cold.Success, cold.Describe());
+            Write(root, "library", files["library"].Replace("    return 1\n",
+                "    System.Console.WriteLine(\"inferred\")\n    return 1\n", StringComparison.Ordinal));
+            var warm = Build(root, surface);
+            _output.WriteLine($"{surface}: " + warm.Describe());
+            Assert.Equal(new[] { "caller", "library" }, warm.Compiled);
+            Assert.Equal(new[] { "bystander" }, warm.Skipped);
+            var outputs = Outputs(root, surface);
+            var fresh = Build(root, surface, clear: true);
+            Assert.Equal(fresh.ErrorCodes, warm.ErrorCodes);
+            Assert.Equal(outputs, Outputs(root, surface));
+        }
+    }
+
+    [Fact]
+    public void SharedWrapperPrivateBody_StaysInTheSurface_OnBothSurfaces()
+    {
+        // #1836: nothing is cut from the functions of a wrapper that another module
+        // emits into, private ones included (they are visible to that module).
+        var files = new Dictionary<string, string>(Baseline)
+        {
+            ["sibling"] = Sibling + "\n\n  func Hidden private () → int\n    return 3\n",
+        };
+        foreach (var surface in new[] { Surface.Cli, Surface.Task })
+        {
+            var root = NewWorkspace(files);
+            var cold = Build(root, surface);
+            Assert.True(cold.Success, cold.Describe());
+            Write(root, "sibling", files["sibling"].Replace("return 3", "return 4", StringComparison.Ordinal));
+            var warm = Build(root, surface);
+            _output.WriteLine($"{surface}: " + warm.Describe());
+            Assert.Equal(new[] { "caller", "library", "sibling" }, warm.Compiled);
+            Assert.Equal(new[] { "bystander" }, warm.Skipped);
+        }
+    }
+
+    [Fact]
+    public void WarmCaches_ReturnTheColdResult_ForBodyAndDeclarationEdits_OnBothSurfaces()
+    {
+        // #1836 warm-build caches: companion projections are reused across builds and
+        // generated-output validation is limited to changed C# trees when the others are
+        // proven unaffected. Each warm build must equal a cold build of the same sources
+        // (no state, no projection cache), diagnostics and generated output alike,
+        // including an edit to a declaration a dependent uses.
+        var steps = new (string Name, string Library)[]
+        {
+            ("body", Library.Replace("return 1", "return 2", StringComparison.Ordinal)),
+            ("declaration-used-by-caller", Library.Replace("func Save public ()", "func Save public (int:n)",
+                StringComparison.Ordinal)),
+            ("repair", Library),
+            ("second-body", Library.Replace("return 1", "return 3", StringComparison.Ordinal)),
+        };
+        foreach (var surface in new[] { Surface.Cli, Surface.Task })
+        {
+            var root = NewWorkspace(Baseline);
+            Assert.True(Build(root, surface).Success);
+            Assert.True(Build(root, surface).Success);
+            foreach (var (name, library) in steps)
+            {
+                Write(root, "library", library);
+                CrossModuleTypeRegistry.LastProjectionCacheHits = 0;
+                var warm = Build(root, surface);
+                // The edited library is emitted again; its unedited companions come from the cache.
+                Assert.Equal(2, CrossModuleTypeRegistry.LastProjectionCacheHits);
+                if (name is "body" or "second-body")
+                    Assert.Equal(1, Calor.Compiler.CodeGen.GeneratedCSharpCompiler.LastLimitedTreeCount);
+                var warmOutputs = Outputs(root, surface);
+                ClearProjectionCache(root, surface);
+                var cold = Build(root, surface, clear: true);
+                _output.WriteLine($"{surface} {name} warm: " + warm.Describe());
+                Assert.Equal(cold.Success, warm.Success);
+                Assert.Equal(cold.ErrorCodes, warm.ErrorCodes);
+                // A failed build publishes no outputs either way; what it leaves on disk is
+                // not a result (the CLI keeps unrelated cached outputs).
+                if (warm.Success)
+                    Assert.Equal(Outputs(root, surface), warmOutputs);
+                if (name == "declaration-used-by-caller")
+                    Assert.Contains("caller", warm.Compiled);
+                // Leave the warm state as the next step's prior state.
+                Assert.Equal(cold.Success, Build(root, surface).Success);
+            }
+            Assert.NotEmpty(Directory.GetFiles(ProjectionCacheDirectory(root, surface), "*.json"));
+        }
+    }
+
+    [Fact]
+    public void HandWrittenBodyError_IsReportedByLimitedValidation_AsInAColdBuild()
+    {
+        // #1836: when only bodies changed, validation checks just the changed C# trees.
+        // A body error in a hand-written file is one of them and fails the build exactly
+        // as a cold build does; fixing it passes again.
+        var root = NewWorkspace(Baseline);
+        var handWritten = Path.Combine(root, "Handwritten.cs");
+        const string valid = "public static class Helper { public static int Get() { return 1; } }";
+        File.WriteAllText(handWritten, valid);
+        Assert.True(BuildTask(root, clear: false, projectSources: [handWritten]).Success);
+        Assert.True(BuildTask(root, clear: false, projectSources: [handWritten]).Success);
+        Assert.True(File.Exists(Path.Combine(root, "obj", ".calor-warm", "validation.json")));
+
+        File.WriteAllText(handWritten, valid.Replace("return 1;", "int x = \"text\"; return x;", StringComparison.Ordinal));
+        var warm = BuildTask(root, clear: false, projectSources: [handWritten]);
+        Assert.Equal(1, Calor.Compiler.CodeGen.GeneratedCSharpCompiler.LastLimitedTreeCount);
+        var cold = BuildTask(root, clear: true, projectSources: [handWritten]);
+        Assert.Null(Calor.Compiler.CodeGen.GeneratedCSharpCompiler.LastLimitedTreeCount);
+        _output.WriteLine(warm.Describe());
+        Assert.False(warm.Success);
+        Assert.Equal(cold.ErrorCodes, warm.ErrorCodes);
+        Assert.Equal(cold.Messages.Where(m => m.Contains("CS0029", StringComparison.Ordinal)).Order(),
+            warm.Messages.Where(m => m.Contains("CS0029", StringComparison.Ordinal)).Order());
+
+        File.WriteAllText(handWritten, valid);
+        Assert.True(BuildTask(root, clear: false, projectSources: [handWritten]).Success);
+    }
+
+    private static string ProjectionCacheDirectory(string root, Surface surface) => surface == Surface.Cli
+        ? CrossModuleCacheReuse.ProjectionCacheFor(root)
+        : Path.Combine(root, "obj", ".calor-warm");
+
+    private static void ClearProjectionCache(string root, Surface surface)
+    {
+        if (Directory.Exists(ProjectionCacheDirectory(root, surface)))
+            Directory.Delete(ProjectionCacheDirectory(root, surface), recursive: true);
+    }
+
+    [Fact]
     public void HandWrittenPartialOfASkippedWrapper_StillFailsTheBuild()
     {
         // The soundness argument for namespaced partial wrappers (#1732) does not
@@ -274,7 +416,8 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
         Write(root, "library", Library.Replace("return 1", "return 2", StringComparison.Ordinal));
         var run = BuildTask(root, clear: false, projectSources: [handWritten]);
         _output.WriteLine(run.Describe());
-        Assert.Equal(new[] { "bystander" }, run.Skipped);
+        // #1836: the body-only library edit spares the caller too.
+        Assert.Equal(new[] { "bystander", "caller" }, run.Skipped);
         Assert.False(run.Success);
         Assert.NotEmpty(run.ErrorCodes);
 

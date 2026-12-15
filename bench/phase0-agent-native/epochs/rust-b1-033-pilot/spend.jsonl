@@ -1,0 +1,3 @@
+{"at": "2026-12-14T09:44:46Z", "attempt": 1, "costUsd": 0.1266514, "exitCode": 0, "invalid": false, "label": "csharp", "pair": "OR-001-csv-row", "run": 1}
+{"at": "2026-12-14T09:45:28Z", "attempt": 1, "costUsd": 0.2892024, "exitCode": 0, "invalid": false, "label": "calor+initialized", "pair": "OR-001-csv-row", "run": 1}
+{"at": "2026-12-14T09:45:47Z", "attempt": 1, "costUsd": 0.1102468, "exitCode": 0, "invalid": false, "label": "rust", "pair": "OR-001-csv-row", "run": 1}

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 10,
+  "note": "#1734: lookup carries the rules left out of the rendered reference, eight moved conversion limits answered by features, conversion-only marking"
+}

@@ -145,6 +145,12 @@ LOGIN_MARKERS = ("nuget/login", LOGIN_ID)
 OTHER_ENVIRONMENTS = [
     {"name": "github-pages", "url": "${{ steps.deployment.outputs.page_url }}"},
 ]
+# Count-only token workflows (#1597, #1799): each environment is recognized only in the `count`
+# job of its own workflow, never as a value anywhere else.
+COUNT_ENVIRONMENTS = {
+    ("syntax-token-count.yml", "count"): "anthropic-count-tokens",
+    ("syntax-token-count-gemini.yml", "count"): "google-count-tokens",
+}
 LOCAL_WORKFLOW = re.compile(r"\./\.github/workflows/[A-Za-z0-9._-]+\.ya?ml")
 
 
@@ -244,8 +250,9 @@ def check_workflows(workflow_dir: Path) -> list[str]:
 
     nuget.org issues a key only to a job of publish-nuget.yml that runs in nuget-release (module
     docstring), so every job-level environment must be the publish job's exact `nuget-release`
-    or one of OTHER_ENVIRONMENTS, or exactly `anthropic-count-tokens` in the `count`
-    job of syntax-token-count.yml. Every job-level `uses` must be a local
+    or one of OTHER_ENVIRONMENTS, or exactly the COUNT_ENVIRONMENTS value of its own workflow
+    and job (`anthropic-count-tokens` in the `count` job of syntax-token-count.yml,
+    `google-count-tokens` in the `count` job of syntax-token-count-gemini.yml). Every job-level `uses` must be a local
     ./.github/workflows/ file with no @ref (its own jobs are checked here too). Codes:
       W001 publish-nuget.yml is missing.
       W002 a workflow names NUGET_API_KEY or NUGET_RELEASE_API_KEY anywhere other than the exact
@@ -316,8 +323,7 @@ def check_workflows(workflow_dir: Path) -> list[str]:
                 problems.append(f"W003: {path.name} job '{job}' uses NuGet/login or names its output; only "
                                 "the gated publish job may")
             for environment in environments:
-                count_environment = (path.name == "syntax-token-count.yml" and job == "count"
-                                     and environment == "anthropic-count-tokens")
+                count_environment = COUNT_ENVIRONMENTS.get((path.name, job)) == environment
                 if (environment not in OTHER_ENVIRONMENTS and not count_environment) \
                         or mentions(environment, ENVIRONMENT):
                     problems.append(f"W004: {path.name} job '{job}' declares an environment the check does not "

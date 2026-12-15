@@ -31,6 +31,36 @@ public class Program
             _ = Binding.Metadata.MetadataContext.StartWarmUp();
         }
 
+        var (rootCommand, noTelemetryOption, telemetryPreviewOption) = CreateRootCommand();
+
+        // Parse telemetry options through System.CommandLine so every accepted
+        // delimiter/form has the same behavior as command execution.
+        var earlyParseResult = rootCommand.Parse(args);
+        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption)
+            || earlyParseResult.CommandResult.Command.Name == "classify-change";
+        var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
+        if (!CalorTelemetry.IsInitialized || telemetryPreviewEarly)
+        {
+            CalorTelemetry.Initialize(noTelemetryEarly, telemetryPreviewEarly);
+        }
+        if (CalorTelemetry.IsInitialized)
+        {
+            CalorTelemetry.Instance.TrackSessionStarted();
+        }
+
+        var result = await earlyParseResult.InvokeAsync();
+
+        if (CalorTelemetry.IsInitialized)
+        {
+            CalorTelemetry.Instance.TrackSessionEnded();
+            CalorTelemetry.Instance.Flush();
+        }
+
+        return result;
+    }
+
+    internal static (RootCommand Root, Option<bool> NoTelemetry, Option<bool> TelemetryPreview) CreateRootCommand()
+    {
         var inputOption = new Option<FileInfo[]>("--input", "-i")
         {
             Description = "The Calor source file(s) to compile. Pass multiple files to enable cross-module effect enforcement.",
@@ -391,6 +421,7 @@ public class Program
         rootCommand.Subcommands.Add(ImportCommand.Create());
         rootCommand.Subcommands.Add(VerifyCommand.Create());
         rootCommand.Subcommands.Add(ReviewPacketCommand.Create());
+        rootCommand.Subcommands.Add(ClassifyChangeCommand.Create());
         rootCommand.Subcommands.Add(LspCommand.Create());
         rootCommand.Subcommands.Add(McpCommand.Create());
         var primer = new Command("primer", "Print the Calor syntax primer");
@@ -406,29 +437,7 @@ public class Program
         rootCommand.Subcommands.Add(TestCommand.CreateLoop());
         rootCommand.Subcommands.Add(WatchCommand.Create());
 
-        // Parse telemetry options through System.CommandLine so every accepted
-        // delimiter/form has the same behavior as command execution.
-        var earlyParseResult = rootCommand.Parse(args);
-        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption);
-        var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
-        if (!CalorTelemetry.IsInitialized || telemetryPreviewEarly)
-        {
-            CalorTelemetry.Initialize(noTelemetryEarly, telemetryPreviewEarly);
-        }
-        if (CalorTelemetry.IsInitialized)
-        {
-            CalorTelemetry.Instance.TrackSessionStarted();
-        }
-
-        var result = await earlyParseResult.InvokeAsync();
-
-        if (CalorTelemetry.IsInitialized)
-        {
-            CalorTelemetry.Instance.TrackSessionEnded();
-            CalorTelemetry.Instance.Flush();
-        }
-
-        return result;
+        return (rootCommand, noTelemetryOption, telemetryPreviewOption);
     }
 
     private static Task<int> CompileAsync(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings = false, string[]? experimentalFlags = null, bool strictBindInference = true, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable)
@@ -817,6 +826,8 @@ public class Program
         // into its metadata view, next to the manifest's System.* set.
         using var metadataReferences = Binding.Metadata.MetadataContext.UseReferences(
             options.ReferencedAssemblyPaths);
+        using var buildConfiguration = Analysis.CallGraphAnalysis.UseBuildConfiguration(
+            options.PreprocessorSymbols);
         var diagnostics = new DiagnosticBag();
         diagnostics.SetFilePath(filePath);
         var telemetry = CalorTelemetry.IsInitialized ? CalorTelemetry.Instance : null;
@@ -1507,6 +1518,15 @@ public sealed class CompilationOptions
     /// Populated from MSBuild @(ReferencePath) items.
     /// </summary>
     public IReadOnlyList<string>? ReferencedAssemblyPaths { get; init; }
+
+    /// <summary>
+    /// The preprocessor symbols the generated C# is built with (MSBuild
+    /// <c>DefineConstants</c> for one target framework). When set, the effect pass binds
+    /// source calls in that one configuration. Null (the default) binds every
+    /// configuration of the condition symbols, up to eight, and fails effect checking
+    /// beyond that.
+    /// </summary>
+    public IReadOnlyList<string>? PreprocessorSymbols { get; init; }
 
     /// <summary>
     /// Whether generated C# validation accepts unsafe code. Standalone compilation

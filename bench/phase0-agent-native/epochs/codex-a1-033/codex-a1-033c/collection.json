@@ -1,0 +1,9 @@
+{
+  "attempts": 2,
+  "finishedAt": "2026-12-14T05:02:38Z",
+  "reason": "N1-003-csv-row/calor+initialized/run-1 attempt 1: a Seatbelt denial was recorded (abort trigger)",
+  "results": 2,
+  "spentUsd": 0.0,
+  "status": "stopped-isolation",
+  "unpricedAttempts": 2
+}

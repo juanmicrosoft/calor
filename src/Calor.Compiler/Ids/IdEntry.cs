@@ -77,7 +77,7 @@ public sealed class DeclarationIdentityStore
     public sealed record SourceChange(string File, string? Before, string? After);
     public sealed record SidecarEdit(string File, string Before, string After);
     private sealed record Journal(string? BeforeSidecar, string AfterSidecar, IReadOnlyList<SourceChange> Changes);
-    private sealed record ParsedDeclaration(DeclarationIdentity Identity, AstNode Node);
+    internal sealed record ParsedDeclaration(DeclarationIdentity Identity, AstNode Node);
 
     public string Root { get; }
     public string SidecarPath => Path.Combine(Root, ".calor", "ids.json");
@@ -187,7 +187,165 @@ public sealed class DeclarationIdentityStore
         foreach (var group in files.GroupBy(RootFor, StringComparer.Ordinal))
         {
             if (!IsAmbientRoot(group.Key))
-                new DeclarationIdentityStore(group.Key).Sync(group);
+                new DeclarationIdentityStore(group.Key).SyncActive(group);
+        }
+    }
+
+    // A build syncs every active input before compiling. Most builds change no
+    // declaration, and the sync then re-parses every registered source to find that the
+    // sidecar is already reconciled (#1836). This skips that work only when it is
+    // proven to produce the sidecar unchanged; see FixedPointStamp.
+    /// <summary>Whether the last active-input sync of a store root was skipped (tests).</summary>
+    internal static bool LastActiveSyncSkipped(string root) =>
+        ActiveSyncSkipped.TryGetValue(Path.GetFullPath(root), out var skipped) && skipped;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> ActiveSyncSkipped =
+        new(StringComparer.Ordinal);
+
+    private void SyncActive(IEnumerable<string> register)
+    {
+        var registered = register.Select(Relative).ToArray();
+        using (Acquire())
+        {
+            if (!File.Exists(JournalPath))
+            {
+                var sidecar = File.Exists(SidecarPath) ? File.ReadAllText(SidecarPath) : null;
+                var stamp = FixedPointStamp.Load(this);
+                if (stamp is not null && stamp.SidecarHash == FixedPointStamp.Hash(sidecar)
+                    && registered.All(stamp.Files.ContainsKey))
+                {
+                    var sources = stamp.Files.Keys.Where(file => File.Exists(ValidatePath(file)))
+                        .ToDictionary(file => file, file => File.ReadAllText(ValidatePath(file)), StringComparer.Ordinal);
+                    if (stamp.Proves(this, sidecar, sources))
+                    {
+                        ActiveSyncSkipped[Root] = true;
+                        return;
+                    }
+                }
+            }
+        }
+        ActiveSyncSkipped[Root] = false;
+        Sync(registered.Select(file => Path.Combine(Root, file)));
+    }
+
+    /// <summary>
+    /// Evidence that the sidecar is a fixed point of reconciliation (#1836). Written after a
+    /// sync whose reconciliation returned the sidecar unchanged: S = Reconcile(S, D), where S
+    /// is the sidecar and D the declarations parsed from every registered source.
+    /// Reconciliation is a pure function of S and, per source, the parsed identities and
+    /// partial-declaration shape (it reads nothing else of a source). So if the sidecar
+    /// bytes are the same and every source's parsed declarations are the same (by equal
+    /// text, or by parsing a changed source and comparing), a sync would return S and write
+    /// nothing; it is skipped, and attaching identities may use S directly. A parse that
+    /// fails, a missing or added source, a pending transaction or a different compiler
+    /// build falls back to the full sync. The stamp lives under the system temp directory.
+    /// </summary>
+    private sealed class FixedPointStamp
+    {
+        public string Compiler { get; set; } = "";
+        public string SidecarHash { get; set; } = "";
+        // Relative file -> (text hash, declarations hash).
+        public Dictionary<string, string[]> Files { get; set; } = [];
+
+        private static readonly string CompilerBuild =
+            typeof(DeclarationIdentityStore).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+
+        internal static string Hash(string? text) => text == null ? "none"
+            : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+
+        internal static string DeclarationsHash(IReadOnlyList<ParsedDeclaration> parsed) =>
+            Hash(JsonSerializer.Serialize(parsed.Select(declaration => new
+            {
+                declaration.Identity,
+                Partial = declaration.Node switch
+                {
+                    ClassDefinitionNode { IsPartial: true } => "class",
+                    MethodNode { IsPartial: true } method => method.Body.Count == 0 ? "method-declaration" : "method",
+                    _ => ""
+                }
+            })));
+
+        private static string PathFor(DeclarationIdentityStore store) =>
+            Path.Combine(Path.GetTempPath(), "calor-ids-stamp",
+                Incremental.BuildStateCache.ComputePathHash(store.Root)[..16] + ".json");
+
+        internal static FixedPointStamp? Load(DeclarationIdentityStore store)
+        {
+            try
+            {
+                var stamp = JsonSerializer.Deserialize<FixedPointStamp>(File.ReadAllText(PathFor(store)));
+                return stamp?.Compiler == CompilerBuild ? stamp : null;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        internal static void Delete(DeclarationIdentityStore store)
+        {
+            try { File.Delete(PathFor(store)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
+        internal static void Save(DeclarationIdentityStore store, string? sidecar,
+            IReadOnlyDictionary<string, string> sources, IReadOnlyDictionary<string, IReadOnlyList<ParsedDeclaration>> parsed)
+        {
+            var stamp = new FixedPointStamp
+            {
+                Compiler = CompilerBuild,
+                SidecarHash = Hash(sidecar),
+                Files = sources.ToDictionary(pair => pair.Key,
+                    pair => new[] { Hash(pair.Value), DeclarationsHash(parsed[pair.Key]) }, StringComparer.Ordinal)
+            };
+            stamp.Write(store);
+        }
+
+        private void Write(DeclarationIdentityStore store)
+        {
+            try
+            {
+                var path = PathFor(store);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(this));
+                File.Move(temp, path, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
+        /// <summary>
+        /// True when <paramref name="sources"/> (relative path -> text, every existing
+        /// registered source) yield the stamped declarations under the stamped sidecar.
+        /// A changed text is parsed; when its declarations are equal the stamp is updated.
+        /// </summary>
+        internal bool Proves(DeclarationIdentityStore store, string? sidecar, IReadOnlyDictionary<string, string> sources)
+        {
+            if (Hash(sidecar) != SidecarHash || sources.Count != Files.Count
+                || !sources.Keys.All(Files.ContainsKey))
+                return false;
+            var updated = false;
+            foreach (var (file, text) in sources)
+            {
+                var hash = Hash(text);
+                if (Files[file][0] == hash)
+                    continue;
+                try
+                {
+                    if (DeclarationsHash(ParseDeclarations(file, text, store.ValidatePath(file))) != Files[file][1])
+                        return false;
+                }
+                catch (Exception ex) when (ex is DeclarationIdentityParseException or InvalidOperationException
+                    or InvalidDataException or IOException)
+                {
+                    return false;
+                }
+                Files[file] = [hash, Files[file][1]];
+                updated = true;
+            }
+            if (updated)
+                Write(store);
+            return true;
         }
     }
 
@@ -257,11 +415,16 @@ public sealed class DeclarationIdentityStore
         return relative;
     }
 
-    private string ValidatePath(string relative)
+    private static void ValidateRelativePath(string relative)
     {
         if (string.IsNullOrWhiteSpace(relative) || relative.Contains('\\') || Path.IsPathRooted(relative)
             || relative.Split('/').Any(part => part is "" or "." or ".."))
             throw new InvalidDataException($"Invalid identity path: '{relative}'.");
+    }
+
+    private string ValidatePath(string relative)
+    {
+        ValidateRelativePath(relative);
         var full = Path.GetFullPath(Path.Combine(Root, relative));
         for (var part = full; part != Root; part = Path.GetDirectoryName(part)!)
         {
@@ -315,11 +478,23 @@ public sealed class DeclarationIdentityStore
         return CanonicalizeState(state);
     }
 
-    private State CanonicalizeState(State state)
+    internal static State ParseSnapshotState(string text, string prefix)
     {
-        ValidateState(state);
+        var state = JsonSerializer.Deserialize<State>(text, JsonOptions) ?? throw new InvalidDataException("Empty identity sidecar.");
+        return CanonicalizeState(state, file =>
+        {
+            ValidateRelativePath(file);
+            return prefix + file;
+        });
+    }
+
+    private State CanonicalizeState(State state) => CanonicalizeState(state, ValidatePath, resolveLinks: true);
+
+    private static State CanonicalizeState(State state, Func<string, string> validatePath, bool resolveLinks = false)
+    {
+        ValidateState(state, validatePath, resolveLinks);
         state = state with { Declarations = state.Declarations.Select(CanonicalizeIdentity).ToArray() };
-        ValidateState(state);
+        ValidateState(state, validatePath, resolveLinks);
         return state;
     }
 
@@ -402,13 +577,15 @@ public sealed class DeclarationIdentityStore
         return (left.ToString(), right.ToString());
     }
 
-    private void ValidateState(State state)
+    private void ValidateState(State state) => ValidateState(state, ValidatePath, resolveLinks: true);
+
+    private static void ValidateState(State state, Func<string, string> validatePath, bool resolveLinks)
     {
         if (state.Version != SchemaVersion || state.Files == null || state.Declarations == null)
             throw new InvalidDataException("Unsupported or incomplete identity sidecar.");
         foreach (var file in state.Files)
         {
-            ValidatePath(file);
+            validatePath(file);
             if (!file.EndsWith(".calr", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Not a Calor identity source: {file}");
         }
@@ -418,19 +595,22 @@ public sealed class DeclarationIdentityStore
             || state.Declarations.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count() != state.Declarations.Count
             || state.Declarations.Select(d => d.Key).Distinct(StringComparer.Ordinal).Count() != state.Declarations.Count
             || state.Declarations.Any(d => !state.Files.Contains(d.File, StringComparer.Ordinal)
-                || !Enum.IsDefined(d.Kind) || !IsValidPersistedIdentity(d)
+                || !Enum.IsDefined(d.Kind) || !IsValidPersistedIdentity(d, validatePath, resolveLinks)
                 || d.Container == null || string.IsNullOrEmpty(d.Name) || d.Signature == null))
             throw new InvalidDataException("Identity sidecar contains duplicate or invalid declarations. Resolve conflicts with ids sync, not by choosing an ID.");
     }
 
-    private bool IsValidPersistedIdentity(DeclarationIdentity declaration)
+    private static bool IsValidPersistedIdentity(DeclarationIdentity declaration, Func<string, string> validatePath, bool resolveLinks)
     {
         var allocationKind = declaration.AllocationKind ?? declaration.Kind;
         if (declaration.AllocationKind != null && !IsSupportedKindMigration(allocationKind, declaration.Kind))
             return false;
         if (IdValidator.IsTestId(declaration.Id))
+        {
+            var path = validatePath(declaration.File);
             return IdValidator.Validate(declaration.Id, allocationKind,
-                IdValidator.IsTestPath(CanonicalPath.Resolve(ValidatePath(declaration.File)))) == IdValidationResult.Valid;
+                IdValidator.IsTestPath(resolveLinks ? CanonicalPath.Resolve(path) : path)) == IdValidationResult.Valid;
+        }
         return IdValidator.IsCanonicalId(declaration.Id)
             && IdGenerator.GetKindFromId(declaration.Id) == allocationKind;
     }
@@ -458,9 +638,14 @@ public sealed class DeclarationIdentityStore
             ? File.ReadAllText(ValidatePath(file)) : null, StringComparer.Ordinal);
         var sources = expected.Where(pair => pair.Value != null)
             .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.Ordinal);
-        var next = Reconcile(previous, sources, []);
+        var parsed = new Dictionary<string, IReadOnlyList<ParsedDeclaration>>(StringComparer.Ordinal);
+        var next = Reconcile(previous, sources, [], parsed);
         ValidateSnapshot(expected);
         Commit(next, [], beforeSidecar);
+        if (JsonSerializer.Serialize(next, JsonOptions) == beforeSidecar)
+            FixedPointStamp.Save(this, beforeSidecar, sources, parsed);
+        else
+            FixedPointStamp.Delete(this);
         return next;
     }
 
@@ -685,16 +870,22 @@ public sealed class DeclarationIdentityStore
     }
 
     private State Reconcile(State previous, IReadOnlyDictionary<string, string> sources,
-        IReadOnlyList<DeclarationRelocation> relocations)
+        IReadOnlyList<DeclarationRelocation> relocations,
+        Dictionary<string, IReadOnlyList<ParsedDeclaration>>? parsedFiles = null)
     {
         // Each source's path check and declaration parse read that source alone (and the
         // file system), so they run concurrently (#1738); the declarations are then taken
         // in path order, and the first source in that order that fails throws what the
         // sequential loop threw.
-        var current = Analysis.CallGraphAnalysis.ForEachModule(
-                sources.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray(),
+        var ordered = sources.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
+        var parsedResults = Analysis.CallGraphAnalysis.ForEachModule(ordered,
                 p => ParseDeclarations(p.Key, p.Value, ValidatePath(p.Key)))
-            .SelectMany(parsed => parsed.Value)
+            .Select(parsed => parsed.Value).ToArray();
+        if (parsedFiles != null)
+            for (var index = 0; index < ordered.Length; index++)
+                parsedFiles[ordered[index].Key] = parsedResults[index];
+        var current = parsedResults
+            .SelectMany(parsed => parsed)
             .GroupBy(d => d.Identity.Key, StringComparer.Ordinal).Select(group =>
             {
                 var parts = group.ToArray();
@@ -961,7 +1152,11 @@ public sealed class DeclarationIdentityStore
                 StringComparer.Ordinal);
         foreach (var (relative, source) in inMemory)
             sources[relative] = source;
-        var projected = Reconcile(state, sources, []);
+        // A proven fixed point (FixedPointStamp) means Reconcile(state, sources) is state.
+        var projected = FixedPointStamp.Load(this) is { } stamp
+            && stamp.Proves(this, File.Exists(SidecarPath) ? File.ReadAllText(SidecarPath) : null, sources)
+            ? state
+            : Reconcile(state, sources, []);
         var identities = projected.Declarations.ToDictionary(d => d.Key, StringComparer.Ordinal);
         var persisted = state.Declarations.Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var (_, _, parsed) in batch)
@@ -1076,7 +1271,7 @@ public sealed class DeclarationIdentityStore
                 AllocationKind = d.Node.ToolingIdAllocationKind
             });
 
-    private static IReadOnlyList<ParsedDeclaration> Describe(string file, ModuleNode module)
+    internal static IReadOnlyList<ParsedDeclaration> Describe(string file, ModuleNode module)
     {
         var result = new List<ParsedDeclaration>();
         void Add(AstNode node, string container, IdKind kind, string name, string signature)
