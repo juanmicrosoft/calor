@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Tasks.Tests/Calor.Tasks.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1836: task base-method edits calling a companion match cold builds"
+}
