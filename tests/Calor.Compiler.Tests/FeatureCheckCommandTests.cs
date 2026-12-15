@@ -485,6 +485,7 @@ public class FeatureCheckCommandTests
     [InlineData("dynamic", SupportLevel.Partial)]
     [InlineData("interface", SupportLevel.Partial)]
     [InlineData("linq-query", SupportLevel.Partial)]
+    [InlineData("checked-block", SupportLevel.Partial)]
     [InlineData("local-function", SupportLevel.Partial)] // 0.25 F3 (#847): the non-capturing slice
     [InlineData("using-declaration", SupportLevel.Partial)]
     public void FeatureCheck_PartiallySupported_ReturnsPartialLevel(string feature, SupportLevel expected)
@@ -502,7 +503,6 @@ public class FeatureCheckCommandTests
     [InlineData("file-scoped-type", SupportLevel.NotSupported)]
     [InlineData("scoped-parameter", SupportLevel.NotSupported)]
     [InlineData("standalone-block", SupportLevel.NotSupported)]
-    [InlineData("checked-block", SupportLevel.NotSupported)]
     public void FeatureCheck_NotSupported_ReturnsNotSupportedLevel(string feature, SupportLevel expected)
     {
         var info = FeatureSupport.GetFeatureInfo(feature);

@@ -1158,11 +1158,12 @@ public class MigrationAnalyzerTests
     }
 
     [Fact]
-    public void AnalyzeSource_OverflowBlocksAreBlockersButExpressionsAreNot()
+    public void AnalyzeSource_OverflowBlocksWithAssignmentsButNotValueReturnsAreBlockers()
     {
         var source = """
             public class Calculator
             {
+                public int Wrap(int x) { unchecked { return x + 1; } }
                 public int Add(int a, int b)
                 {
                     checked { a += b; }

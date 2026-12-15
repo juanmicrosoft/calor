@@ -481,6 +481,10 @@
           "workaround": "Declare the variable before the statement and pass it with out"
         },
         {
+          "name": "checked-block",
+          "description": "A single in-place value return becomes return checked(expr) or return unchecked(expr). Other blocks, including declarations, nested functions and directives, stay raw C# by default."
+        },
+        {
           "name": "using-declaration",
           "description": "Synchronous using declarations become nested using blocks around the rest of the scope. Blocks with directives or later local functions may stay in C#.",
           "workaround": "Write explicit using blocks with the same lifetime"
@@ -575,11 +579,6 @@
           "name": "event-subscription",
           "description": "Event subscription and unsubscription (e \u002B= h, e -= h) have no native Calor statement; the statement is preserved as C# interop",
           "workaround": "Keep the subscription as a raw C# statement"
-        },
-        {
-          "name": "checked-block",
-          "description": "Default conversion preserves the entire checked or unchecked statement as raw C# to retain its overflow semantics",
-          "workaround": "Keep the converter-preserved statement or use native checked(expr) or unchecked(expr) where equivalent"
         },
         {
           "name": "static-abstract-member",

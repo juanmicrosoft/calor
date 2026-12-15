@@ -377,6 +377,45 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
     }
 
     [Fact]
+    public void OverflowReturns_DisposeUsingDeclarationOnThrowAndWrap()
+    {
+        const string source = """
+            using System;
+            public class Resource : IDisposable
+            {
+                private static int disposed;
+                public void Dispose() { disposed = disposed + 1; }
+                private static int Increment(int value, bool trap)
+                {
+                    using var resource = new Resource();
+                    if (trap)
+                        checked { return value + 1; }
+                    unchecked { return value + 1; }
+                }
+                public static int Run()
+                {
+                    disposed = 0;
+                    try { return Increment(int.MaxValue, true); }
+                    catch (OverflowException)
+                    {
+                        if (disposed != 1) return -1;
+                        int wrapped = Increment(int.MaxValue, false);
+                        return wrapped == int.MinValue ? disposed : -2;
+                    }
+                }
+            }
+            """;
+        var converted = new CSharpToCalorConverter().Convert(source, "Resource.cs");
+        Assert.True(converted.Success, string.Join("; ", converted.Issues.Select(issue => issue.Message)));
+        Assert.Empty(converted.Losses);
+        var compiled = Program.Compile(converted.CalorSource!, "Resource.calr",
+            new Calor.Compiler.CompilationOptions { EnforceEffects = false });
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
+        foreach (var code in new[] { source, compiled.GeneratedCode })
+            AssertValueTestPasses("checked-block", code, "Run", 2, [], "Resource");
+    }
+
+    [Fact]
     public void AllFixtures_AreCompleteConvertExactlyAndCompile()
     {
         // A single fact rather than a MemberData theory: the registry is legitimately
@@ -483,7 +522,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
         // 3. Compare the single output or the explicit current project projection.
         var converter = new CSharpToCalorConverter(new ConversionOptions
         {
-            Fidelity = name == "namespace-topology" ? ConversionFidelity.Lossless : ConversionFidelity.Lossy,
+            Fidelity = name is "namespace-topology" or "checked-block" ? ConversionFidelity.Lossless : ConversionFidelity.Lossy,
             ModuleName = "Fixture",
             GracefulFallback = true,
             AutoGenerateIds = true,
@@ -730,6 +769,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
             ? "InterpolationToStringTest.InterpolationToStringTestModule" : "InterpolationToString",
         "record" => valueFixture ? "RecordTest.RecordFixture" : "RecordFixture",
         "checked-expression" => valueFixture ? "CheckedExpressionTest.CheckedFixture" : "CheckedFixture",
+        "checked-block" => valueFixture ? "OverflowTest.OverflowFixture" : "OverflowFixture",
         "unchecked-expression" => valueFixture ? "UncheckedExpressionTest.UncheckedFixture" : "UncheckedFixture",
         "using-declaration" => "Resource",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unregistered fixture owner.")

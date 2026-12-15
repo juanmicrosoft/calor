@@ -362,7 +362,7 @@ public sealed class MigrationAnalyzer
             result.Add(new UnsupportedConstruct
             {
                 Name = "checked-block",
-                Description = "Default conversion preserves checked and unchecked blocks as raw C#",
+                Description = "Only a single in-place value return converts to a native checked or unchecked expression",
                 Count = visitor.CheckedBlockCount,
                 Examples = visitor.CheckedBlockExamples
             });
@@ -1633,9 +1633,11 @@ internal sealed class MigrationAnalysisVisitor : CSharpSyntaxWalker
     // Track checked/unchecked blocks
     public override void VisitCheckedStatement(CheckedStatementSyntax node)
     {
-        CheckedBlockCount++;
-        var keyword = node.Keyword.Text;
-        AddExample(CheckedBlockExamples, $"{keyword} {{ ... }}");
+        if (Migration.FeatureSupport.SyntaxCapabilityClassifier.OverflowReturn(node) is null)
+        {
+            CheckedBlockCount++;
+            AddExample(CheckedBlockExamples, $"{node.Keyword.Text} {{ ... }}");
+        }
         base.VisitCheckedStatement(node);
     }
 

@@ -570,9 +570,8 @@ public static class FeatureSupport
         ["checked-block"] = new FeatureInfo
         {
             Name = "checked-block",
-            Support = SupportLevel.NotSupported,
-            Description = "Default conversion preserves the entire checked or unchecked statement as raw C# to retain its overflow semantics",
-            Workaround = "Keep the converter-preserved statement or use native checked(expr) or unchecked(expr) where equivalent"
+            Support = SupportLevel.Partial,
+            Description = "A single in-place value return becomes return checked(expr) or return unchecked(expr). Other blocks, including declarations, nested functions and directives, stay raw C# by default."
         },
         ["checked-expression"] = new FeatureInfo
         {
@@ -1669,6 +1668,24 @@ public static class FeatureSupport
     /// </summary>
     public static class SyntaxCapabilityClassifier
     {
+        internal static ExpressionSyntax? OverflowReturn(CheckedStatementSyntax statement)
+        {
+            if (statement.ContainsDirectives ||
+                statement.Block.Statements is not [ReturnStatementSyntax { Expression: { } value }])
+                return null;
+
+            // Removing the braces must not widen a variable's scope or apply the
+            // overflow context to a separately evaluated function body.
+            return value.DescendantNodesAndSelf().Any(node => node is VariableDesignationSyntax
+                or AnonymousFunctionExpressionSyntax or QueryExpressionSyntax or RefExpressionSyntax
+                or AssignmentExpressionSyntax || IsUpdate(node))
+                ? null : value;
+        }
+
+        internal static bool IsUpdate(SyntaxNode node) => node.Kind() is
+            SyntaxKind.PreIncrementExpression or SyntaxKind.PostIncrementExpression
+            or SyntaxKind.PreDecrementExpression or SyntaxKind.PostDecrementExpression;
+
         /// <summary>The syntax features this classifier guarantees to detect.</summary>
         public static IReadOnlySet<string> RequiredUnsupportedFeatures { get; } =
             new HashSet<string>(StringComparer.Ordinal)

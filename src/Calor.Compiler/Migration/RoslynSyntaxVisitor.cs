@@ -7234,8 +7234,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             return lowered;
         }
 
-        // Handle checked/unchecked statements: comment before body
-        if (statement is CheckedStatementSyntax checkedStmt)
+        // Only the lossy fallback expands into several statements.
+        if (statement is CheckedStatementSyntax checkedStmt && !_context.ShouldPreserveCSharp
+            && FeatureSupport.SyntaxCapabilityClassifier.OverflowReturn(checkedStmt) is null)
         {
             // #1632: anything the header hoisted runs before the statement.
             var produced = ConvertCheckedStatements(checkedStmt);
@@ -7521,7 +7522,20 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private StatementNode ConvertCheckedStatement(CheckedStatementSyntax node)
     {
-        // Delegate to multi-statement version; return first element for backward compat
+        if (FeatureSupport.SyntaxCapabilityClassifier.OverflowReturn(node) is { } value)
+        {
+            _context.TrackFeatureUsage("checked-block");
+            var mark = _pendingStatements.Count;
+            var operand = ConvertInPlace(value, always: true);
+            if (_pendingStatements.Count != mark || !CalorEmitter.WritesInPlace(operand))
+                throw EscalateExpression(node, "checked-block");
+
+            _context.IncrementConverted();
+            var span = GetTextSpan(node);
+            return new ReturnStatementNode(span,
+                new OverflowContextExpressionNode(GetTextSpan(value), operand, node.IsKind(SyntaxKind.CheckedStatement)));
+        }
+
         var results = ConvertCheckedStatements(node);
         return results[0];
     }
@@ -8385,8 +8399,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private static bool ContainsUpdateExpression(SyntaxNode expression) =>
         expression.DescendantNodesAndSelf(node => node is not AnonymousFunctionExpressionSyntax)
-            .Any(node => node.Kind() is SyntaxKind.PreIncrementExpression or SyntaxKind.PostIncrementExpression
-                or SyntaxKind.PreDecrementExpression or SyntaxKind.PostDecrementExpression);
+            .Any(FeatureSupport.SyntaxCapabilityClassifier.IsUpdate);
 
     private ExpressionNode CaptureEvaluatedOperand(ExpressionSyntax operand, ExpressionNode? value = null)
     {
