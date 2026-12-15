@@ -313,6 +313,7 @@ def _self_test() -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--baseline", help="Path to baseline JSON")
+    parser.add_argument("--sdk", type=int, choices=(10, 11), default=11)
     parser.add_argument("--reports", help="Directory containing *-roundtrip.json")
     parser.add_argument("--output-markdown",
                         help="Write PR comment body here (only if regressions found)")
@@ -331,6 +332,10 @@ def main(argv: list[str]) -> int:
         return 2
 
     baseline = load_baseline(args.baseline)
+    if args.sdk == 10:
+        from roundtrip_baselines import NET11_PROJECTS
+        for project in NET11_PROJECTS:
+            baseline.pop(project, None)
     current = load_reports(args.reports)
     deltas = compute_deltas(baseline, current)
 

@@ -396,8 +396,7 @@ public sealed class RoundTripPipeline
             if (string.Equals(fileName, ".git", StringComparison.Ordinal))
                 continue;
             // Neutralize corpus SDK pins: a vendored subject may pin its own SDK via
-            // global.json (e.g. FluentValidation pins 9.0.0). We build every subject on
-            // Calor's pinned .NET 10 SDK (D-W4.2), so the working copy drops global.json
+            // global.json (e.g. FluentValidation pins 9.0.0). The working copy drops global.json
             // and lets the ambient SDK resolve. The vendored source stays verbatim; only
             // the throwaway working copy is affected.
             if (string.Equals(fileName, "global.json", StringComparison.OrdinalIgnoreCase))
