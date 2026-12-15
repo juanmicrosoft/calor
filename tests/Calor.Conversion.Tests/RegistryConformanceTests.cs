@@ -1254,7 +1254,7 @@ public class RegistryConformanceTests
         "await-using",
         "await using var owned")]
     [InlineData(
-        "public void Use(System.IDisposable resource) { using var owned = resource; System.Console.WriteLine(owned); }",
+        "public void Use(System.IDisposable resource) { using var owned = resource; void Local() { } Local(); }",
         "using-declaration",
         "using var owned")]
     [InlineData(
@@ -1287,6 +1287,66 @@ public class RegistryConformanceTests
         Assert.Contains(originalSyntax, roundTrip.EmittedCSharp);
         Assert.True(roundTrip.RoslynSuccess,
             string.Join("; ", roundTrip.RoslynErrors));
+    }
+
+    [Theory]
+    [InlineData("using var owned = resource;")]
+    [InlineData("using System.IDisposable first = resource, second = first; System.Console.WriteLine(second);")]
+    [InlineData("if (resource != null) { using var owned = resource; System.Console.WriteLine(owned); } System.Console.WriteLine(resource);")]
+    public void UsingDeclarations_NestRemainingStatements(string body)
+    {
+        var source = $"public class Container {{ public void Use(System.IDisposable resource) {{ {body} }} }}";
+        var conversion = new CSharpToCalorConverter(new ConversionOptions()).Convert(source);
+        Assert.Empty(conversion.Losses);
+        Assert.Contains("using ", conversion.CalorSource);
+        var roundTrip = RoundTrip(source);
+        Assert.True(roundTrip.RoslynSuccess, string.Join("; ", roundTrip.RoslynErrors));
+        Assert.NotNull(roundTrip.EmittedCSharp);
+        var method = CSharpSyntaxTree.ParseText(roundTrip.EmittedCSharp).GetRoot()
+            .DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
+        var resources = method.DescendantNodes().OfType<UsingStatementSyntax>().ToArray();
+        Assert.Equal(body.Contains("second") ? 2 : 1, resources.Length);
+        if (resources.Length == 2)
+            Assert.Same(resources[0], resources[1].Ancestors().OfType<UsingStatementSyntax>().Single());
+        if (body.StartsWith("if", StringComparison.Ordinal))
+            Assert.IsType<ExpressionStatementSyntax>(method.Body!.Statements.Last());
+    }
+
+    [Fact]
+    public void UsingDeclaration_TopLevelStatementsStayInsideTheResourceScope()
+    {
+        const string source = """
+            using var stream = new System.IO.MemoryStream();
+            stream.ToArray().GetLength(0);
+            """;
+        var conversion = new CSharpToCalorConverter(new ConversionOptions()).Convert(source);
+        Assert.Empty(conversion.Losses);
+        var main = Assert.Single(conversion.Ast!.Functions);
+        var resource = Assert.IsType<UsingStatementNode>(Assert.Single(main.Body));
+        var statement = Assert.IsType<ExpressionStatementNode>(Assert.Single(resource.Body));
+        Assert.IsType<ExpressionCallNode>(statement.Expression);
+    }
+
+    [Fact]
+    public void UsingDeclaration_ConditionalAcquisitionPreservesTheEnclosingScope()
+    {
+        const string source = """
+            public class C
+            {
+                public void Use(System.IDisposable resource)
+                {
+            #if !DISABLED
+                    using var owned = resource;
+            #endif
+                    System.Console.WriteLine(resource);
+                }
+            }
+            """;
+        var conversion = new CSharpToCalorConverter(new ConversionOptions()).Convert(source);
+        var block = Assert.Single(Assert.Single(conversion.Ast!.Classes).InteropBlocks);
+        var method = CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
+        Assert.Equal(method.ToFullString(), block.CSharpCode);
+        Assert.Contains(conversion.Losses, loss => loss.Feature == "using-declaration");
     }
 
     [Theory]

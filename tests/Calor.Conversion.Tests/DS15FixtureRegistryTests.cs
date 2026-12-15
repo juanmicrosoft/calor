@@ -686,6 +686,7 @@ public class DS15FixtureRegistryTests(Xunit.Abstractions.ITestOutputHelper outpu
         "record" => valueFixture ? "RecordTest.RecordFixture" : "RecordFixture",
         "checked-expression" => valueFixture ? "CheckedExpressionTest.CheckedFixture" : "CheckedFixture",
         "unchecked-expression" => valueFixture ? "UncheckedExpressionTest.UncheckedFixture" : "UncheckedFixture",
+        "using-declaration" => "Resource",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unregistered fixture owner.")
     };
 

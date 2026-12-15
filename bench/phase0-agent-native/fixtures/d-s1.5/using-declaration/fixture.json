@@ -1,0 +1,12 @@
+{
+  "featureKey": "using-declaration",
+  "supportLevel": "Partial",
+  "lossKindCertifiedAbsent": "InteropPreserved",
+  "expectedLossKinds": [],
+  "allowedLossKinds": [],
+  "runtimeEntryPoint": "Run",
+  "runtimeExpectedInt": 321321,
+  "convertedRuntimeEntryPoint": "Run",
+  "convertedExpectedUndefinedInt": 321321,
+  "convertedExpectedDefinedInt": 321321
+}

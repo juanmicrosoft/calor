@@ -1,0 +1,32 @@
+module UsingDeclarationTest
+  using System
+
+  class Resource
+    implements IDisposable
+
+    field int:trace private static
+    field int:digit private
+
+    ctor (int:value)
+      set digit value
+
+    func Dispose ()
+      ! mut
+      set trace ((trace * 10) + digit)
+
+    func Run static () → int
+      ! throw, alloc, mut
+      set trace 0
+      using Resource:first = new Resource(1)
+        using Resource:second = new Resource(2)
+          set trace 3
+      if trace != 321
+        return 0
+      try
+        using Resource:third = new Resource(1)
+          using Resource:fourth = new Resource(2)
+            set trace ((trace * 10) + 3)
+            throw new InvalidOperationException()
+      catch InvalidOperationException
+        return trace
+      return 0

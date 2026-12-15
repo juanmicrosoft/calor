@@ -213,8 +213,8 @@ public class BinderIncompleteRatchetTests
     private const string CurrentConversionNote =
         "Current fixture for the 0.30 conversion leg (schema 2). This file pins the native leg "
         + "(206 converted records, with diagnostic sites in binder-current-diagnostic-sites.json) and the "
-        + "preserve-mode leg exactly: 291 opaque boundaries / 76752 opaque expressions, the 0.30 opacity "
-        + "budget the maintainer accepted on 2026-11-18. The 158 refused files have no record; their names "
+        + "preserve-mode leg exactly: 290 opaque boundaries / 76730 opaque expressions after #1655 "
+        + "converted MessageTemplate.Render (previously 291 / 76752). The 158 refused files have no record; their names "
         + "and causes are pinned in current-source-carrier-dispositions.json. The historical cap is "
         + "bench/phase0-agent-native/binder-incomplete-baseline.json (preserve at most 914 boundaries / "
         + "17068 expressions); it is immutable and is checked only by its original-compiler replay "
@@ -590,6 +590,9 @@ public class BinderIncompleteRatchetTests
     /// MessageTemplate gain two and one exact source spans respectively. Eight files' diagnostic
     /// positions move; their codes, messages and span texts are unchanged.</item>
     /// </list>
+    /// <para>#1655: MessageTemplate.Render adds nine binder visits and seven exact source
+    /// spans. Of 22 formerly opaque expressions, 15 are now unmapped. The single-file
+    /// binder lacks ReusableStringWriter's definition, adding one raw Calor0200.</para>
     /// <para>Every source identity (SourceHash, SelectedSourceHash, SourceExpressions) still equals
     /// the immutable binder-source-coverage.json, and incomplete diagnostics stay zero.</para>
     /// </summary>

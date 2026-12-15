@@ -485,6 +485,11 @@
           "workaround": "Declare the variable before the statement and pass it with out"
         },
         {
+          "name": "using-declaration",
+          "description": "Synchronous using declarations become nested using blocks around the rest of the scope. Blocks with directives or later local functions may stay in C#.",
+          "workaround": "Write explicit using blocks with the same lifetime"
+        },
+        {
           "name": "collection-expression",
           "description": "Array-targeted collection expressions convert natively; other targets preserve C# to retain their runtime collection type"
         },
@@ -594,11 +599,6 @@
           "name": "scoped-parameter",
           "description": "Members with scoped parameters are preserved whole as counted C# interop so ref-safety semantics are not stripped",
           "workaround": "Keep the containing member as exact C# interop until scoped ref-safety is modeled"
-        },
-        {
-          "name": "using-declaration",
-          "description": "Using declarations are preserved with their complete containing member because resource lifetime extends to the containing scope",
-          "workaround": "Keep the containing member as exact C# interop or rewrite it as an explicit using statement with the same lifetime"
         },
         {
           "name": "standalone-block",

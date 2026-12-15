@@ -205,6 +205,8 @@ public class ConverterRobustnessTests
             """);
 
         Assert.True(success, $"Should not crash. Error: {error}");
+        Assert.Contains("using reader = new StreamReader(path)", calor);
+        Assert.DoesNotContain("using var reader", calor);
     }
 
     // ── 2.7: Explicit interface implementation ─────────────────────────

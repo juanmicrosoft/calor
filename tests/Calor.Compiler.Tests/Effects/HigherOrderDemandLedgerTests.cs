@@ -109,11 +109,12 @@ public class HigherOrderDemandLedgerTests
         + "All seven #901 benchmark subjects now reach the effect pass.";
 
     private const string CurrentNotReachingEffectPassNote =
-        "Current compiler over 961 logical subjects (the original 952, the six D-S1.5 "
+        "Current compiler over 963 logical subjects (the original 952, the six D-S1.5 "
         + "checked/unchecked/record fixtures and the three ES-04 bystander steps, less 27 "
         + "retired-syntax inputs the 0.30 legacy cleanup deleted or moved out of .calr, plus "
         + "the four starter and reference files of the two #1830 neutral-oracle tasks and the "
-        + "22 files of the two #1789 converted-module pairs, and the #1799 o200k counter tool), "
+        + "22 files of the two #1789 converted-module pairs, the #1799 o200k counter tool "
+        + "and the two #1655 using-declaration fixtures), "
         + "resolving explicitly registered active copies. 36 files fail before the effect "
         + "pass; the w5-parity-002 treatment run-3 CSV subject now reaches it with "
         + "authoritative List<str> indexed element typing. The surviving MCP benchmark "

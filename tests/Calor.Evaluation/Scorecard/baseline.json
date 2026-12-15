@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-14T15:02:59.034638Z",
-  "commitHash": "ab93dc287",
+  "timestamp": "2026-12-14T15:02:30.492347Z",
+  "commitHash": "2ce70771d",
   "version": "1.0",
-  "total": 100,
-  "fullyConverted": 100,
+  "total": 101,
+  "fullyConverted": 101,
   "partiallyConverted": 0,
   "blocked": 0,
   "crashed": 0,
-  "roundTripPassing": 100,
+  "roundTripPassing": 101,
   "byLevel": {
     "1": {
       "total": 20,
@@ -30,8 +30,8 @@
       "rate": 1
     },
     "5": {
-      "total": 20,
-      "passed": 20,
+      "total": 21,
+      "passed": 21,
       "rate": 1
     }
   },
@@ -1027,6 +1027,11 @@
       "rate": 1
     },
     "computed_property": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "using-declaration": {
       "total": 1,
       "passed": 1,
       "rate": 1
@@ -3724,6 +3729,33 @@
       "cSharpCompilationSuccess": true,
       "conversionDuration": "00:00:00.4726065",
       "compilationDuration": "00:00:00.0878507",
+      "semanticLossCount": 0,
+      "semanticLossDiagnostics": [],
+      "interopPreservationCount": 0,
+      "interopPreservationDiagnostics": [],
+      "roundTripSuccess": true
+    },
+    {
+      "id": "101",
+      "fileName": "Level5_Advanced/101_UsingDeclaration.cs",
+      "level": 5,
+      "features": [
+        "using-declaration"
+      ],
+      "status": "FullyConverted",
+      "conversionSuccess": true,
+      "conversionErrors": 0,
+      "conversionWarnings": 1,
+      "conversionIssues": [
+        "Warning [using-declaration]: Feature \u0027using-declaration\u0027 is partially supported. "
+      ],
+      "compilationSuccess": true,
+      "compilationErrors": 0,
+      "compilationDiagnostics": [],
+      "cSharpSyntaxSuccess": true,
+      "cSharpCompilationSuccess": true,
+      "conversionDuration": "00:00:00.0882721",
+      "compilationDuration": "00:00:00.0098150",
       "semanticLossCount": 0,
       "semanticLossDiagnostics": [],
       "interopPreservationCount": 0,
