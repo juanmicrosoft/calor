@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.RoundTrip.Harness.Tests/Calor.RoundTrip.Harness.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1747: canonical lint rejection and whole-unit coverage on SDK 10 and 11"
+}

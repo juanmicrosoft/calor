@@ -21,6 +21,18 @@ switch (command)
 {
     case "run":
         return await RunCommand(cliArgs.Skip(1).ToArray());
+    case "lint-canonical":
+        try
+        {
+            return ReportGenerator.LintCanonical(
+                RequiredOption(cliArgs, "--reports"), RequiredOption(cliArgs, "--sdk"), Console.Out);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException
+            or System.Text.Json.JsonException or ArgumentException or KeyNotFoundException)
+        {
+            Console.Error.WriteLine($"Canonical lint failed: {ex.Message}");
+            return 2;
+        }
     case "compare-evidence":
         return await CompareEvidenceCommand(cliArgs.Skip(1).ToArray());
     case "gen-tasks":
@@ -1123,6 +1135,8 @@ static void PrintUsage()
           calor-roundtrip guard-census <project.csproj> <framework> <source-commit>  Read per_file JSON from stdin in a restored copy
           calor-roundtrip run <project> [options]        Run round-trip for a project
           calor-roundtrip run --all [options]             Run for all known projects
+          calor-roundtrip lint-canonical --reports <dir> --sdk <10|11>
+                                                          Check default candidates before recovery; fail on any canonical finding
           calor-roundtrip compare-evidence [options]      Join baseline/candidate evidence (not acceptance)
           calor-roundtrip gen-tasks <project...> [options] Generate real-scale task bundles (WS-W4 Slice C)
           calor-roundtrip gen-tasks --synthetic [options]  Generate against the in-repo synthetic subjects
