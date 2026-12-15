@@ -2,12 +2,12 @@
   "timestamp": "2026-12-14T15:02:30.492347Z",
   "commitHash": "2ce70771d",
   "version": "1.0",
-  "total": 101,
-  "fullyConverted": 101,
+  "total": 102,
+  "fullyConverted": 102,
   "partiallyConverted": 0,
   "blocked": 0,
   "crashed": 0,
-  "roundTripPassing": 101,
+  "roundTripPassing": 102,
   "byLevel": {
     "1": {
       "total": 20,
@@ -30,8 +30,8 @@
       "rate": 1
     },
     "5": {
-      "total": 21,
-      "passed": 21,
+      "total": 22,
+      "passed": 22,
       "rate": 1
     }
   },
@@ -807,8 +807,8 @@
       "rate": 1
     },
     "lambda": {
-      "total": 1,
-      "passed": 1,
+      "total": 2,
+      "passed": 2,
       "rate": 1
     },
     "func": {
@@ -1032,6 +1032,11 @@
       "rate": 1
     },
     "using-declaration": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "conditional-unmodeled-placement": {
       "total": 1,
       "passed": 1,
       "rate": 1
@@ -3756,6 +3761,34 @@
       "cSharpCompilationSuccess": true,
       "conversionDuration": "00:00:00.0882721",
       "compilationDuration": "00:00:00.0098150",
+      "semanticLossCount": 0,
+      "semanticLossDiagnostics": [],
+      "interopPreservationCount": 0,
+      "interopPreservationDiagnostics": [],
+      "roundTripSuccess": true
+    },
+    {
+      "id": "102",
+      "fileName": "Level5_Advanced/102_ConditionalReceiver.cs",
+      "level": 5,
+      "features": [
+        "conditional-unmodeled-placement",
+        "lambda"
+      ],
+      "status": "FullyConverted",
+      "conversionSuccess": true,
+      "conversionErrors": 0,
+      "conversionWarnings": 1,
+      "conversionIssues": [
+        "Warning [conditional-unmodeled-placement]: Feature \u0027conditional-unmodeled-placement\u0027 is partially supported. Review preserved C# for placements that cannot lift to complete statements"
+      ],
+      "compilationSuccess": true,
+      "compilationErrors": 0,
+      "compilationDiagnostics": [],
+      "cSharpSyntaxSuccess": true,
+      "cSharpCompilationSuccess": true,
+      "conversionDuration": "00:00:00.2033328",
+      "compilationDuration": "00:00:00.0256701",
       "semanticLossCount": 0,
       "semanticLossDiagnostics": [],
       "interopPreservationCount": 0,

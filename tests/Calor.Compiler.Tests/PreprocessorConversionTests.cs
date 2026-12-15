@@ -4190,6 +4190,73 @@ public class Test
         Assert.DoesNotContain("#nullable enable", generated);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConditionalReceiver_BindsBothLambdaReturnsRegardlessOfInitialSymbols(bool defined)
+    {
+        const string source = """
+            using System;
+            public static class Filter
+            {
+                public static Func<string, bool> Match(string prefix)
+                {
+                    return Wrap(s => s != null && s
+            #if SPAN
+                        .AsSpan()
+            #endif
+                        .StartsWith(prefix));
+                }
+                private static Func<string, bool> Wrap(Func<string, bool> f) => f;
+            }
+            """;
+        var result = new CSharpToCalorConverter(new ConversionOptions
+        {
+            DefinedSymbols = defined ? ["SPAN"] : []
+        }).Convert(source, "Filter.cs");
+        Assert.True(result.Success, GetErrorMessage(result));
+        Assert.Empty(result.Losses);
+        Assert.Contains("pp SPAN", result.CalorSource);
+        var generated = CompileCalorToCSharp(result.CalorSource!);
+        foreach (var symbols in new[] { Array.Empty<string>(), new[] { "SPAN" } })
+        {
+            var validation = GeneratedCSharpCompiler.Validate(
+                [new GeneratedCSharpSource(generated, "Filter.g.cs")],
+                new GeneratedCSharpCompilationContext { PreprocessorSymbols = symbols });
+            Assert.True(validation.CompilationSuccess, string.Join("\n", validation.FormattedCompilationErrors));
+            var root = CSharpSyntaxTree.ParseText(generated,
+                new CSharpParseOptions(preprocessorSymbols: symbols)).GetRoot();
+            var calls = root.DescendantNodes().OfType<InvocationExpressionSyntax>().ToList();
+            Assert.Equal(symbols.Length, calls.Count(c => c.Expression.ToString().EndsWith(".AsSpan")));
+            Assert.Single(calls, c => c.Expression.ToString().EndsWith(".StartsWith"));
+        }
+    }
+
+    [Fact]
+    public void ConditionalReceiver_UnmodeledFragmentRetainsWholeMethod()
+    {
+        const string source = """
+            using System;
+            public class Filter
+            {
+                public Func<string, bool> Match()
+                {
+                    return s => s
+            #if FEATURE
+                        .Replace("x", "y")
+            #endif
+                        .StartsWith("y");
+                }
+            }
+            """;
+        var result = new CSharpToCalorConverter().Convert(source, "Filter.cs");
+        Assert.True(result.Success, GetErrorMessage(result));
+        Assert.Contains(result.Losses, loss => loss.Feature == "conditional-unmodeled-placement");
+        Assert.Contains("#if FEATURE", result.CalorSource);
+        Assert.Contains(".Replace(\"x\", \"y\")", result.CalorSource);
+        Assert.Contains("#endif", result.CalorSource);
+    }
+
     [Fact]
     public void Converter_LineDirective_UsesWholeUnitPassthroughForExactPosition()
     {

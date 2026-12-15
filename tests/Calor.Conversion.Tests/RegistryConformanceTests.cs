@@ -243,6 +243,9 @@ public class RegistryConformanceTests
             SupportLevel.NotSupported,
             FeatureSupport.GetSupportLevel("conditional-statement"));
         Assert.Equal(
+            SupportLevel.Partial,
+            FeatureSupport.GetSupportLevel("conditional-unmodeled-placement"));
+        Assert.Equal(
             SupportLevel.NotSupported,
             FeatureSupport.GetSupportLevel("conditional-namespace"));
         Assert.Equal(SupportLevel.Partial, FeatureSupport.GetSupportLevel("pragma"));

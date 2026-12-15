@@ -46,6 +46,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private readonly HashSet<int> _conditionalInteropMemberStarts = new();
     private readonly HashSet<int> _conditionalInteropTypeStarts = new();
     private readonly HashSet<int> _conditionalInteropStatementStarts = new();
+    private readonly Dictionary<int, IfDirectiveTriviaSyntax> _conditionalLambdaReturns = new();
     private readonly HashSet<int> _compilerDirectiveInteropStatementStarts = new();
     private readonly HashSet<int> _nullableResolutionWarningStarts = new();
     private bool _preserveWholeCompilationUnitForConditionalTopLevel;
@@ -157,6 +158,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         _conditionalInteropMemberStarts.Clear();
         _conditionalInteropTypeStarts.Clear();
         _conditionalInteropStatementStarts.Clear();
+        _conditionalLambdaReturns.Clear();
         _compilerDirectiveInteropStatementStarts.Clear();
         _nullableResolutionWarningStarts.Clear();
         _preserveWholeCompilationUnitForConditionalTopLevel = false;
@@ -462,6 +464,20 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                         or LocalFunctionStatementSyntax);
                 if (unsupportedBlockPlacement)
                 {
+                    if (_semanticModel != null
+                        && directive.Condition is IdentifierNameSyntax
+                        && ancestors.OfType<SimpleLambdaExpressionSyntax>().FirstOrDefault()
+                            is { ExpressionBody: not null } lambda
+                        && lambda.ExpressionBody.Span.Contains(directive.SpanStart)
+                        && ancestors.OfType<StatementSyntax>().FirstOrDefault()
+                            is ReturnStatementSyntax { Parent: BlockSyntax { Parent: MethodDeclarationSyntax } } ret
+                        && member.DescendantTrivia().Count(t => t.IsDirective) == 2
+                        && directive.GetRelatedDirectives() is [_, EndIfDirectiveTriviaSyntax end]
+                        && lambda.ExpressionBody.Span.Contains(end.SpanStart))
+                    {
+                        _conditionalLambdaReturns.Add(ret.SpanStart, directive);
+                        continue;
+                    }
                     _conditionalInteropMemberStarts.Add(member.SpanStart);
                     continue;
                 }
@@ -6258,7 +6274,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     private static string? GetRequiredCapabilityFeature(Exception exception)
         => exception is MemberInteropEscalationException escalation
             && (escalation.FeatureName is "tuple-deconstruction" or "iterator-accessor" or "partial-property"
-                or "alias-qualified-value" or "using-declaration"
+                or "alias-qualified-value" or "using-declaration" or "conditional-unmodeled-placement"
                 or "explicit-interface" or "null-forgiving-expression"
                 or "conditional-expression-hoisting" or "initializer-interop" or "linq-query"
                 or "dictionary-initializer" or "default-expression" or "default-lambda-parameter"
@@ -7029,12 +7045,16 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             if (ppCoveredIndices.Contains(stmtIndex))
                 continue;
 
-            if (block.Statements[stmtIndex] is LocalDeclarationStatementSyntax { UsingKeyword.RawKind: not 0 } declaration)
+            var statement = block.Statements[stmtIndex];
+            if (statement is LocalDeclarationStatementSyntax { UsingKeyword.RawKind: not 0 } declaration)
             {
                 destination = OpenUsingDeclaration(destination, declaration);
                 continue;
             }
-            ConvertStatementInto(destination, block.Statements[stmtIndex]);
+            if (statement is ReturnStatementSyntax ret && _conditionalLambdaReturns.TryGetValue(ret.SpanStart, out var opening))
+                destination.Add(ConvertConditionalLambdaReturn(ret, opening));
+            else
+                ConvertStatementInto(destination, statement);
         }
 
 
@@ -7075,6 +7095,66 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         }
         ordered.AddRange(compilerDirectives.Skip(directiveIndex));
         return ordered;
+    }
+
+    // Lift only an optional .Call() in a receiver chain. Bind each complete return in
+    // its own tree: the next call can resolve to a different overload in each branch.
+    private PreprocessorDirectiveNode ConvertConditionalLambdaReturn(
+        ReturnStatementSyntax statement, IfDirectiveTriviaSyntax opening)
+    {
+        var tree = statement.SyntaxTree;
+        var source = tree.GetText(_cancellationToken);
+        var end = opening.GetRelatedDirectives()[1];
+        var start = opening.FullSpan.End;
+        var finish = end.FullSpan.Start;
+        var enabled = BindBranch(true);
+        var disabled = BindBranch(false);
+        var call = enabled.Statement.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .FirstOrDefault(node => node is
+            {
+                Expression: MemberAccessExpressionSyntax { Name: IdentifierNameSyntax } access,
+                ArgumentList.Arguments.Count: 0,
+                Parent: MemberAccessExpressionSyntax
+            } && access.OperatorToken.SpanStart >= start && node.Span.End <= finish);
+        if (call?.Expression is not MemberAccessExpressionSyntax receiver
+            || !SyntaxFactory.AreEquivalent(enabled.Statement.ReplaceNode(call, receiver.Expression), disabled.Statement))
+            throw EscalateExpression(statement, "conditional-unmodeled-placement", preserveMember: true);
+
+        _context.RecordFeatureUsage("conditional-unmodeled-placement");
+        return new PreprocessorDirectiveNode(GetTextSpan(statement), opening.Condition.ToString(),
+            ConvertBranch(enabled), ConvertBranch(disabled));
+
+        (SemanticModel Model, ReturnStatementSyntax Statement) BindBranch(bool include)
+        {
+            // Keep offsets stable for diagnostics and replace only this directive pair.
+            var region = Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(opening.FullSpan.Start, end.FullSpan.End);
+            var text = source.ToString(region).ToCharArray();
+            for (var i = 0; i < text.Length; i++)
+                if ((!include || region.Start + i < start || region.Start + i >= finish)
+                    && text[i] is not ('\r' or '\n'))
+                    text[i] = ' ';
+            var updated = tree.WithChangedText(source.WithChanges(
+                new Microsoft.CodeAnalysis.Text.TextChange(region, new string(text))));
+            var model = _semanticModel!.Compilation.ReplaceSyntaxTree(tree, updated).GetSemanticModel(updated);
+            if (updated.GetRoot(_cancellationToken).FindNode(statement.Span) is not ReturnStatementSyntax ret
+                || ret.Span != statement.Span || ret.ContainsDiagnostics || ret.ContainsDirectives
+                || model.GetDiagnostics(ret.Span, _cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error)
+                || SyntaxCapabilityClassifier.FindFirst(ret) != null)
+                throw EscalateExpression(statement, "conditional-unmodeled-placement", preserveMember: true);
+            return (model, ret);
+        }
+
+        List<StatementNode> ConvertBranch((SemanticModel Model, ReturnStatementSyntax Statement) branch)
+        {
+            var visitor = new RoslynSyntaxVisitor(_context, branch.Model, _cancellationToken, _hasEvaluatedNullableContext)
+            {
+                PreserveObliviousDeclarations = PreserveObliviousDeclarations,
+                _parseOptions = _parseOptions
+            };
+            var statements = new List<StatementNode>();
+            visitor.ConvertStatementInto(statements, branch.Statement);
+            return statements;
+        }
     }
 
     /// <summary>
