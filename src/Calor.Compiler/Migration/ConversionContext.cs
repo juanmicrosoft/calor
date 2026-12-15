@@ -282,7 +282,7 @@ public sealed record ConversionReference(
     IReadOnlyList<string> Aliases);
 
 // Generation records are context associations and edit bases, not authenticated
-// provenance or permission to compile raw C#. Semantic replay is not implemented.
+// provenance or permission to compile raw C#.
 internal sealed record ConversionReceipt(
     int Version,
     string ConverterIdentity,
@@ -377,13 +377,16 @@ internal sealed record ConversionReceipt(
         VerifyInputs(Inputs);
         if (!string.Equals(currentCalor, GeneratedCalor, StringComparison.Ordinal))
             throw new InvalidDataException("Generated Calor was edited. Keep those edits; do not refresh it automatically.");
+        return ResolveBoundary(frameIndex, Original.Parse().GetRoot());
+    }
+
+    private SyntaxNode ResolveBoundary(int frameIndex, SyntaxNode node)
+    {
         if ((uint)frameIndex >= (uint)Frames.Count)
             throw new InvalidDataException("Conversion frame index is outside the saved generation.");
         var frame = Frames[frameIndex];
         if (frame.BoundaryPath == null)
             throw new InvalidDataException(frame.Unresolved ?? "Original preservation boundary is unavailable. Reconvert the original C#.");
-        // Parse the COMPLETE saved original tree, with its own options, never the payload.
-        var node = Original.Parse().GetRoot();
         foreach (var index in frame.BoundaryPath)
         {
             var children = node.ChildNodesAndTokens();
@@ -394,6 +397,99 @@ internal sealed record ConversionReceipt(
         if (node.RawKind != frame.RawKind || node.SpanStart != frame.Start || node.Span.Length != frame.Length)
             throw new InvalidDataException("Original preservation boundary kind or span does not match.");
         return node;
+    }
+
+    // Receipt and reference changes don't invalidate generated C#. Run this
+    // advisory pass independently of output caches, including on cache hits.
+    internal static IReadOnlyList<Diagnostics.Diagnostic> StaleWarnings(string path, string? snapshot = null)
+        => StaleWarnings(path, out _, snapshot);
+
+    internal static IReadOnlyList<Diagnostics.Diagnostic> StaleWarnings(
+        string path, out string source, string? snapshot = null)
+    {
+        source = "";
+        var receiptPath = path + ".conversion.json";
+        if (!File.Exists(receiptPath)) return [];
+        try
+        {
+            source = File.ReadAllText(snapshot ?? path);
+            if (!source.Contains("using-declaration", StringComparison.Ordinal)) return [];
+            var receipt = Deserialize(File.ReadAllText(receiptPath));
+            if (source != receipt.GeneratedCalor) return [];
+            return receipt.CheckUsings(snapshot ?? path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+            or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException
+            or JsonException or BadImageFormatException or NotSupportedException)
+        {
+            // Missing, stale or malformed optional evidence cannot disprove a marker.
+            return [];
+        }
+    }
+
+    private IReadOnlyList<Diagnostics.Diagnostic> CheckUsings(string path)
+    {
+        var tokens = new Parsing.Lexer(GeneratedCalor, new Diagnostics.DiagnosticBag()).TokenizeAllForParser()
+            .Where(token => token.Value is Parsing.RawCSharpFrame { IsCompilerDirective: false }).ToArray();
+        if (!tokens.Any(token => token.Value is Parsing.RawCSharpFrame { FeatureName: "using-declaration" })
+            || string.IsNullOrEmpty(ConverterIdentity)
+            || string.IsNullOrEmpty(Original.Path) || !Path.IsPathFullyQualified(Original.Path)
+            || !Inputs.Any(input => input?.Path == Original.Path)
+            || Metadata.References == null || Metadata.References.Any(reference => reference?.Aliases == null
+                || !Path.IsPathFullyQualified(reference.Path) || !Inputs.Any(input => input?.Path == reference.Path))
+            || Siblings.Any(sibling => sibling?.Path == null || sibling.Text == null)
+            || Settings.GetProperty("Fidelity").GetInt32() != (int)ConversionFidelity.Lossless)
+            return [];
+
+        if (!File.Exists(Original.Path) || File.ReadAllText(Original.Path) != Original.Text
+            || Siblings.Any(sibling => Path.IsPathFullyQualified(sibling.Path)
+                && (!Inputs.Any(input => input?.Path == sibling.Path) || File.ReadAllText(sibling.Path) != sibling.Text)))
+            return [];
+        var tree = Original.Parse();
+        var root = tree.GetRoot();
+        var options = new ConversionOptions
+        {
+            ParseOptions = (CSharpParseOptions)tree.Options,
+            AdditionalSemanticSyntaxTrees = Siblings.Select(sibling => sibling.Parse()).ToArray(),
+            References = Metadata.References, ReferencesAreComplete = Metadata.ReferencesAreComplete,
+            IncludeImplicitSystemUsing = Metadata.IncludeImplicitSystemUsing,
+            PreprocessorMode = Metadata.PreprocessorMode, Configuration = Metadata.Configuration,
+            TargetFramework = Metadata.TargetFramework, OutputKind = Enum.Parse<OutputKind>(Metadata.OutputKind),
+            NullableContextOptions = Metadata.NullableContextOptions == "Unspecified"
+                ? null : Enum.Parse<NullableContextOptions>(Metadata.NullableContextOptions),
+            ModuleName = Settings.GetProperty("ModuleName").GetString(),
+            Mode = Settings.GetProperty("Mode").Deserialize<ConversionMode>(),
+            ProjectDirectory = Settings.GetProperty("ProjectDirectory").GetString(),
+            SolutionDirectory = Settings.GetProperty("SolutionDirectory").GetString(),
+            PreserveDocumentationComments = Settings.GetProperty("PreserveDocumentationComments").GetBoolean(),
+            AutoGenerateIds = Settings.GetProperty("AutoGenerateIds").GetBoolean(),
+            GracefulFallback = Settings.GetProperty("GracefulFallback").GetBoolean(),
+            PassthroughOnError = Settings.GetProperty("PassthroughOnError").GetBoolean(),
+            RescueUnusableMembers = Settings.GetProperty("RescueUnusableMembers").GetBoolean(),
+            ValidateRoundTripCSharp = Settings.GetProperty("ValidateRoundTripCSharp").GetBoolean()
+        };
+        var converter = new CSharpToCalorConverter(options);
+        if (!Enum.IsDefined(options.Mode) || !Enum.IsDefined(options.OutputKind)
+            || !Enum.IsDefined(options.PreprocessorMode)
+            || converter.ResolveUserManifestRoot() != Settings.GetProperty("UserManifestRoot").GetString()
+            || !CaptureInputs(Original.Path, converter.GetSemanticMetadataReferences(), options).SequenceEqual(Inputs))
+            return [];
+        var replay = converter.ConvertWithPreservationContext(Original.Text, Original.Path);
+        if (JsonSerializer.Serialize(replay.Metadata) != JsonSerializer.Serialize(Metadata)) return [];
+        var warnings = new List<Diagnostics.Diagnostic>();
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            if (tokens[i].Value is not Parsing.RawCSharpFrame { FeatureName: "using-declaration" } frame
+                || Frames[i].BoundaryPath == null) continue;
+            var boundary = ResolveBoundary(i, root);
+            if (frame.Code != boundary.ToFullString()
+                || frame.Reason != RoslynSyntaxVisitor.MemberPreservationReason(boundary, frame.MemberKind)) continue;
+            var decision = FeatureSupport.AssessUsingDeclaration(boundary, replay);
+            if (decision.Kind == FeatureSupport.PreservationDecisionKind.NowNative)
+                warnings.Add(new(Diagnostics.DiagnosticCode.StaleCSharpInteropReason, decision.Explanation,
+                    tokens[i].Span, Diagnostics.DiagnosticSeverity.Warning, path));
+        }
+        return warnings;
     }
 
     internal static IReadOnlyList<ConversionInputSnapshot> CaptureInputs(
@@ -505,6 +601,7 @@ public sealed class ConversionContext
     internal Microsoft.CodeAnalysis.SyntaxTree? OriginalSyntaxTree { get; set; }
     private readonly Dictionary<Ast.AstNode, Microsoft.CodeAnalysis.SyntaxNode> _preservationOrigins = new();
     internal List<(Parsing.RawCSharpFrame Frame, Microsoft.CodeAnalysis.SyntaxNode? Boundary)> EmittedPreservations { get; } = [];
+    internal HashSet<(int Start, int Length)> EmittedUsings { get; } = [];
 
     internal T AssociatePreservation<T>(T emitted, Microsoft.CodeAnalysis.SyntaxNode? boundary)
         where T : Ast.AstNode
@@ -1160,6 +1257,7 @@ public sealed class ConversionContext
         OriginalSyntaxTree = null;
         _preservationOrigins.Clear();
         EmittedPreservations.Clear();
+        EmittedUsings.Clear();
         _issues.Clear();
         _losses.Clear();
         _branchSelectionLosses.Clear();

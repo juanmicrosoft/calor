@@ -16935,6 +16935,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         return new FallbackCommentNode(GetTextSpan(node), node.ToString(), featureName, suggestion);
     }
 
+    internal static string MemberPreservationReason(SyntaxNode node, InteropMemberKind kind)
+    {
+        var text = node.ToString();
+        return $"Unsupported {kind}: {(text.Length > 80 ? text[..77] + "..." : text)}";
+    }
+
     /// <summary>
     /// Creates a CSharpInteropBlockNode wrapping an unsupported member's source code.
     /// Used in Interop conversion mode.
@@ -17001,7 +17007,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         // Determine feature name from syntax kind if not provided
         featureName ??= FeatureSupport.GetMemberFallbackFeature(node.Kind());
 
-        var reason = $"Unsupported {kind}: {(node.ToString().Length > 80 ? node.ToString().Substring(0, 77) + "..." : node.ToString())}";
+        var reason = MemberPreservationReason(node, kind);
 
         _context.RecordUnsupportedFeature(featureName, node.ToString(), line);
         _context.Stats.InteropBlocksEmitted++;

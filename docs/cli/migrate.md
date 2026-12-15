@@ -220,8 +220,12 @@ pair; the error does not mean the output was unchanged.
 
 Receipts detect generation changes, not converter authenticity or native
 support. They do not capture the complete evaluated-project, generator or
-effect-manifest closure. Lossy partial-class merging and build/LSP/cache
-validation do not use these receipts yet.
+effect-manifest closure. `calor --input`, `calor check` and MSBuild warn
+(`Calor1013`) when replay of a matching receipt shows that a preserved
+synchronous `using` declaration now converts natively. `check --format json`
+lists these warnings separately from failures. Missing or outdated evidence
+does not trigger a warning. Builds never rewrite the block. Run `calor migrate`
+again on the original inputs to apply current conversion and fallback rules.
 
 ---
 
