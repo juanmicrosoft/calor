@@ -756,7 +756,7 @@ public static class FeatureSupport
         {
             Name = "interface-semantics",
             Support = SupportLevel.NotSupported,
-            Description = "Non-public, partial, or otherwise modified interface declarations preserve the complete interface as exact C# interop",
+            Description = "Accessibility modifiers are native; partial and other non-accessibility modifiers preserve the complete interface as exact C# interop",
             Workaround = "Keep the interface as C# interop until declaration modifiers are represented natively"
         },
         ["interface-property-semantics"] = new FeatureInfo

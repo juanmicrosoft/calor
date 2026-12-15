@@ -648,7 +648,7 @@
         },
         {
           "name": "interface-semantics",
-          "description": "Non-public, partial, or otherwise modified interface declarations preserve the complete interface as exact C# interop",
+          "description": "Accessibility modifiers are native; partial and other non-accessibility modifiers preserve the complete interface as exact C# interop",
           "workaround": "Keep the interface as C# interop until declaration modifiers are represented natively"
         },
         {

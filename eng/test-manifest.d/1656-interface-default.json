@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1656: dispatch through a generic interface with an optional struct parameter"
+}
