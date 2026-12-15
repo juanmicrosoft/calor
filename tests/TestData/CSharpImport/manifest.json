@@ -817,6 +817,14 @@
       "features": ["conditional-unmodeled-placement", "lambda"],
       "expectedResult": "success",
       "notes": "Conditional receiver call in a returned lambda"
+    },
+    {
+      "id": "107",
+      "file": "Level5_Advanced/107_OverflowBlocks.cs",
+      "level": 5,
+      "features": ["checked-block"],
+      "expectedResult": "success",
+      "notes": "Checked and unchecked blocks returning a single value"
     }
   ]
 }

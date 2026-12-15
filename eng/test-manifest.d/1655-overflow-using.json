@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Conversion.Tests/Calor.Conversion.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1655: disposal on checked throw and unchecked return"
+}

@@ -1,0 +1,10 @@
+module OverflowTest OverflowTest overflow unchecked
+  module OverflowFixture
+    func Run () → int
+      !
+      => result == 42
+      let int:max = 2147483647
+      try
+        return checked((max + 1))
+      catch System.OverflowException
+        return unchecked((((max + 1) == -2147483648) ? 42 : 0))

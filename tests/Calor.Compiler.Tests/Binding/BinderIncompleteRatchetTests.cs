@@ -213,8 +213,8 @@ public class BinderIncompleteRatchetTests
     private const string CurrentConversionNote =
         "Current fixture for the 0.30 conversion leg (schema 2). This file pins the native leg "
         + "(206 converted records, with diagnostic sites in binder-current-diagnostic-sites.json) and the "
-        + "preserve-mode leg exactly: 283 opaque boundaries / 76690 opaque expressions after #1655 "
-        + "converted MessageTemplate.Render and #1656 restored optional struct defaults in interface signatures. "
+        + "preserve-mode leg exactly: 282 opaque boundaries / 76666 opaque expressions after #1655 "
+        + "converted MessageTemplate.Render and EventProperty.GetHashCode and #1656 restored optional struct defaults in interface signatures. "
         + "The 158 refused files have no record; their names "
         + "and causes are pinned in current-source-carrier-dispositions.json. The historical cap is "
         + "bench/phase0-agent-native/binder-incomplete-baseline.json (preserve at most 914 boundaries / "
@@ -547,7 +547,8 @@ public class BinderIncompleteRatchetTests
     /// <summary>
     /// <para><b>0.30 refresh (schema 2).</b> The fixture was pinned on 2026-11-09 at 9e1160ad2:
     /// 364 converted, 25865 binder visits, preserve 909 / 17054. Now: 206 converted, 158 refused,
-    /// 6470 visits, preserve 283 / 76690. Measured by running this leg's converter and binder
+    /// 6471 visits, preserve 282 / 76666. #1655 adds one overflow expression visit in EventProperty
+    /// and removes its preserved block (24 expressions). Measured by running this leg's converter and binder
     /// (Lossy/SelectActiveBranchLossy, module Leg2, LF input) at 9e1160ad2, which reproduces
     /// the old fixture, and at later commits, file by file. Change points inside a phase were
     /// found by bisecting the per-file state (refusal cause, visits, raw error count,

@@ -1306,7 +1306,7 @@ public class Example
     }
 
     [Fact]
-    public void Convert_OverflowBlocks_PreservesOnlyStatementsByDefault()
+    public void Convert_OverflowBlocks_UsesNativeExpressionsForSingleReturns()
     {
         const string csharp = """
             public class Calculator
@@ -1322,21 +1322,15 @@ public class Example
         Assert.Equal(ConversionRoundTrip.Verified, result.Paths.RoundTrip);
         Assert.Equal(0, result.Paths.Rescue);
         Assert.Equal(0, result.DropCount);
-        Assert.Equal(2, result.Losses.Count);
-        Assert.All(result.Losses, loss =>
-        {
-            Assert.Equal(ConversionLossKind.InteropPreserved, loss.Kind);
-            Assert.Equal(ConversionPath.Interop, loss.Path);
-            Assert.Equal("checked-block", loss.Feature);
-        });
-        Assert.Contains("raw member:checked-block:", result.CalorSource);
-        Assert.Contains("checked { return x + 1; }", result.CalorSource);
-        Assert.Contains("unchecked { return x - 1; }", result.CalorSource);
+        Assert.Empty(result.Losses);
+        Assert.DoesNotContain("raw ", result.CalorSource);
+        Assert.Contains("return checked((x + 1))", result.CalorSource);
+        Assert.Contains("return unchecked((x - 1))", result.CalorSource);
         Assert.Contains("return checked((x + unchecked((x + 1))))", result.CalorSource);
 
         var lossy = _converter.Convert(csharp);
-        Assert.Contains("return (x + 1)", lossy.CalorSource);
-        Assert.Contains("return (x - 1)", lossy.CalorSource);
+        Assert.Contains("return checked((x + 1))", lossy.CalorSource);
+        Assert.Contains("return unchecked((x - 1))", lossy.CalorSource);
     }
 
     [Fact]
