@@ -10,9 +10,8 @@ const blocks = [...html.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)].map(match 
 const mounted = Object.entries(snippets).filter(([, snippet]) =>
   new RegExp(`<${snippet.component}\\b`).test(page));
 const codes = mounted.map(([, snippet]) => snippet.code);
-// The landing page has not mounted <FeatureGrid> (the only snippet consumer) since #1352,
-// so zero mounted snippets is valid. The guard that matters still runs: any Calor code the
-// exported page displays must be one of the shared checked snippets.
+assert.ok(mounted.some(([, snippet]) => snippet.expectedDiagnostics.some(d => d.code === 'Calor0410')),
+  'The homepage must show the checked console-write example');
 
 function check(displayed) {
   for (const [id, snippet] of mounted) {

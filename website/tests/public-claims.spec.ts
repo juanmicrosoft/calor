@@ -328,7 +328,7 @@ for (const width of [1366, 390]) {
     await expect(pill).toHaveAttribute('title', `Docs describe compiler v${currentRelease}`);
     if (width >= 640) await expect(pill).toBeVisible();
     await expect(page.getByText(
-      'Edition 2026 is declared, tests can be written in Calor, and corrected effect checks stop a pure function from reaching effects it does not declare.',
+      'Write tests in Calor and see what Edition 2026 means for upgrades.',
       { exact: true },
     )).toBeVisible();
     await page.getByRole('link', { name: "See what's new", exact: true }).click();
@@ -954,9 +954,14 @@ test('homepage describes benefits without implying that checks prove the whole p
   await page.route('https://**/*', route => route.abort());
   const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
   await page.goto(`${base}/`);
-  const benefits = page.getByRole('heading', { name: 'What changes for your team?' }).locator('..');
-  await expect(benefits).toContainText('not to ask you to read unfamiliar symbols all day');
-  await expect(benefits).toContainText('does not guarantee that software is bug-free');
+  const example = page.locator('#discount-example');
+  await expect(example).toContainText('Calor0410');
+  await expect(example).toContainText("Function 'Discount' uses effect 'cw' but does not declare it");
+  await expect(example).toContainText('Only the first keeps the original rule');
+  const benefits = page.getByRole('region', { name: 'What this check misses' });
+  await expect(benefits).toContainText('a $50 order should get a $5 discount');
+  await expect(benefits).toContainText('Static contract verification is opt-in');
+  await expect(page.getByRole('main')).toContainText('do not show that Calor makes AI agents more productive');
   await benefits.getByRole('link', { name: 'guide to checks and their limits' }).click();
   await expect(page).toHaveURL(/\/verification-guarantees\/$/);
   const article = page.locator('article');

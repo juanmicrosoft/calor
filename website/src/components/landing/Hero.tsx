@@ -4,9 +4,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Github, ArrowRight, Pause, Play } from 'lucide-react';
+import { ArrowRight, Pause, Play } from 'lucide-react';
 import { getBasePath } from '@/lib/utils';
-import { trackCtaClick, trackOutboundLink } from '@/lib/analytics';
+import { trackCtaClick } from '@/lib/analytics';
 
 const basePath = getBasePath();
 
@@ -136,7 +136,7 @@ export function Hero() {
   // version must not fade opacity either. Per-element delays are set below.
 
   return (
-    <section className="relative overflow-hidden py-8 sm:py-12">
+    <section className="relative overflow-hidden py-4 sm:py-8">
       {/* The poster paints first and sits behind the video, so the hero is never blank
           while the video loads — and it stays the only asset fetched wherever the gate
           above says no. */}
@@ -197,49 +197,50 @@ export function Hero() {
         }}
       />
 
-      <div className="mx-auto max-w-7xl px-6 lg:px-8" ref={heroRef}>
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8" ref={heroRef}>
         <div className="mx-auto max-w-3xl text-center">
           {/* Frosted glass card */}
           <div className="rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 px-4 py-6 sm:px-10 sm:py-8 shadow-2xl">
-            <div className="flex justify-center mb-4" data-hero-animate style={{ animationDelay: '200ms' }}>
+            <div className="flex justify-center mb-2" data-hero-animate style={{ animationDelay: '200ms' }}>
               <Image
                 src={`${basePath}/calor-logo-256.webp`}
                 alt="Calor logo"
                 width={120}
                 height={120}
-                className="h-16 w-16 sm:h-24 sm:w-24 drop-shadow-[0_0_30px_rgba(250,61,111,0.4)]"
+                className="h-12 w-12 sm:h-20 sm:w-20 drop-shadow-[0_0_30px_rgba(250,61,111,0.4)]"
                 priority
               />
             </div>
             <h1 className="text-4xl font-bold tracking-tight text-white sm:text-6xl font-display" data-hero-animate style={{ animationDelay: '350ms' }}>
               Calor
             </h1>
-            <p className="mt-3 text-base font-medium text-white/90 sm:text-xl font-body" data-hero-animate style={{ animationDelay: '500ms' }}>
-              Make AI-written .NET code easier to check and review.
+            <p className="mt-3 text-balance text-xl font-bold leading-tight text-white sm:text-3xl font-display" data-hero-animate style={{ animationDelay: '500ms' }}>
+              A programming language designed for AI coding agents.
             </p>
-            <p className="mt-3 text-sm leading-6 text-white/80 font-body" data-hero-animate style={{ animationDelay: '650ms' }}>
-              State what code should do, check supported rules, and run your application on .NET.
-            </p>
+            <div className="mx-auto mt-3 max-w-xl text-sm leading-5 text-white/90 sm:text-base font-body" data-hero-animate style={{ animationDelay: '650ms' }}>
+              <p className="font-semibold text-balance">
+                What if we designed a programming language around how AI understands, writes, and changes software?
+              </p>
+              <p className="mt-2">
+                Calor makes intent, constraints, and side effects part of the language itself.
+                Give your coding agent explicit rules to work within, and let the compiler check its work.
+              </p>
+            </div>
 
-            <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3" data-hero-animate style={{ animationDelay: '800ms' }}>
+            <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2" data-hero-animate style={{ animationDelay: '800ms' }}>
               <Button asChild size="lg" className="bg-gradient-to-r from-calor-pink to-calor-salmon hover:from-calor-pink/90 hover:to-calor-salmon/90 text-white border-0 shadow-lg shadow-calor-pink/25">
-                <Link href="/docs/getting-started/" onClick={() => trackCtaClick('get_started')}>
-                  Get started with your agent
+                <Link href="#explore" onClick={() => trackCtaClick('explore')}>
+                  Explore the language
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
-              <Button variant="outline" size="lg" asChild className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm">
-                <a
-                  href="https://github.com/juanmicrosoft/calor"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => { trackCtaClick('github'); trackOutboundLink('https://github.com/juanmicrosoft/calor'); }}
-                >
-                  <Github className="mr-2 h-4 w-4" />
-                  GitHub
-                </a>
+              <Button variant="outline" size="lg" asChild className="px-3 sm:px-6 bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm">
+                <Link href="/docs/getting-started/" onClick={() => trackCtaClick('get_started')}>Get started with your agent</Link>
               </Button>
             </div>
+            <p className="mt-4 text-xs font-medium text-white/90 sm:text-sm">
+              Compiles to C# · Runs on .NET · Open source
+            </p>
           </div>
         </div>
       </div>

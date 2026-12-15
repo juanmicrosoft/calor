@@ -15,6 +15,8 @@ for (const width of [1366, 390]) {
     await expect(summary).not.toContainText('wins');
     await summary.getByRole('link', { name: 'Read about the research and its limits' }).click();
     await expect(page).toHaveURL(/\/docs\/benchmarking\/$/);
+    await expect(page.locator('article')).toContainText('9 of 9 seeded defects');
+    await expect(page.locator('article')).toContainText('Neither study measured human review time');
     await page.locator('article a[href$="/docs/benchmarking/results/"]').click();
     const article = page.locator('article');
     await expect(article).not.toContainText('demonstrating advantages');
@@ -105,8 +107,9 @@ test('keyboard sort and filter expose state while preserving focus and membershi
 test('homepage explains benefits before showing technical details', async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
   await page.goto(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/`);
-  await expect(page.getByText('Make AI-written .NET code easier to check and review.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What changes for your team?' })).toBeVisible();
+  await expect(page).toHaveTitle('Calor - A programming language designed for AI coding agents');
+  await expect(page.getByText('A programming language designed for AI coding agents.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Why not just use C#?' })).toBeVisible();
   const hero = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Calor', exact: true }) });
   await expect(hero).not.toContainText('§F{');
   await expect(page.getByRole('region', { name: 'Set up once, then ask your agent', exact: true })).toContainText('calor init --ai');

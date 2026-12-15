@@ -1215,9 +1215,8 @@ public static class WebsiteExampleChecker
     private static readonly IReadOnlyDictionary<string, string[]> LandingCodeDisplays =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            // #1722 removed the code samples from these three; the inline-Calor guard still applies.
             ["CodeComparison"] = [],
-            ["FirstProgram"] = [],
+            ["FirstProgram"] = ["{landingSnippets.discountLog.code}", "{landingSnippets.consolePermission.code}"],
             ["CatchBugs"] = [],
             ["FeatureGrid"] = ["{feature.code}"],
             ["CompetitivePositioning"] = [],

@@ -7,10 +7,18 @@ description: "What Calor's research has measured so far, what it has not establi
 ---
 
 
-This section describes experiments that compare Calor with C#. The results are
-limited: they do not prove that Calor makes software better, safer, or faster
-to build. The details below explain how the numbers were collected and what
-they can—and cannot—tell us.
+In [December 2026](https://github.com/juanmicrosoft/calor/blob/2ce70771dedde565128198e1b0c9dbbd8e1515d8/bench/phase0-agent-native/epochs/w5-replication-033b/VERDICT.md),
+agents caught all **9 of 9 seeded defects** in each setup: Calor, C# with
+executable specifications, and conventional C#. This tie does not establish
+equal safety on real projects.
+
+In a [separate comparison](https://github.com/juanmicrosoft/calor/blob/2ce70771dedde565128198e1b0c9dbbd8e1515d8/bench/phase0-agent-native/epochs/rerun-1645-033/REPORT.md),
+estimated agent cost at API prices was 51% higher for Calor than conventional
+C# across three selected new-code tasks and 22% and 32% higher on two tasks
+editing converted code. Neither study measured human review time or the
+long-term cost of maintaining a component.
+
+## Earlier research
 
 The static dashboard, recorded on **2026-09-15** for v0.22.0, covers **217 source pairs
 across eight deterministic metrics**, with **30 repetitions**. Its recorded

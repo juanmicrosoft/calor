@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile, readdir } from 'node:fs/promises';
+import { EOL } from 'node:os';
 
 test('source fences identify Calor examples rather than defaulting to plain text', async () => {
   const files = await readdir('content', { recursive: true });
@@ -36,12 +37,12 @@ for (const dark of [false, true]) {
     await page.evaluate(dark => document.documentElement.classList.toggle('dark', dark), dark);
     const block = page.getByRole('group', { name: 'Calor code example' }).first();
     await expect(block.getByText('Calor', { exact: true })).toBeVisible();
-    const doc = await readFile('content/getting-started/hello-world.mdx', 'utf8');
+    const doc = (await readFile('content/getting-started/hello-world.mdx', 'utf8')).replace(/\r\n/g, '\n');
     const source = doc.match(/```calor\n([\s\S]*?)```/)![1];
     await expect(block.locator('pre code')).toHaveText(source);
     await block.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(block.getByRole('button')).toHaveText('Copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source.replaceAll('\n', EOL));
     const colors = await block.evaluate(element => ({
       label: getComputedStyle(element.querySelector('span')!).color,
       code: getComputedStyle(element.querySelector('code')!).color,
