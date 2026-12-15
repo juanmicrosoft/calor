@@ -664,7 +664,8 @@ internal static class CompilationDriver
         IReadOnlyDictionary<string, CrossModuleFunctionTarget>? crossModuleMap = null;
         CrossModuleTypeRegistry? crossModuleTypes = null;
         if (sources.Count > 1)
-            crossModuleMap = BuildCrossModuleFunctionMap(sources, out crossModuleTypes);
+            crossModuleMap = BuildCrossModuleFunctionMap(sources, out crossModuleTypes,
+                parallelSnapshots: cache?.IsCheckSnapshot == true);
         if (crossModuleTypes != null && fullStateDir != null)
             crossModuleTypes.ProjectionCacheDirectory = CrossModuleCacheReuse.ProjectionCacheFor(fullStateDir);
         // The reuse decision (both fingerprints, ValidatedOutputs evidence, the
@@ -1095,24 +1096,35 @@ internal static class CompilationDriver
 
     internal static IReadOnlyDictionary<string, CrossModuleFunctionTarget> BuildCrossModuleFunctionMap(
         IReadOnlyList<FileInfo> sources,
-        out CrossModuleTypeRegistry types)
+        out CrossModuleTypeRegistry types, bool parallelSnapshots = false)
     {
+        static (string Hash, string Text, ModuleNode? Module) Parse(FileInfo file)
+        {
+            var bytes = File.ReadAllBytes(file.FullName);
+            var hash = BuildStateCache.ComputeContentHash(bytes);
+            var text = DecodeSource(bytes);
+            var diagnostics = new DiagnosticBag();
+            var lexer = new Parsing.Lexer(text, diagnostics);
+            var parser = new Parsing.Parser(lexer.TokenizeAllForParser(), diagnostics);
+            var module = parser.Parse();
+            return (hash, text, diagnostics.HasErrors ? null : module);
+        }
+
+        // Only check owns frozen snapshots. Consume results in input order and
+        // keep even malformed sources' hashes so they still disqualify reuse.
+        var parsed = parallelSnapshots ? Analysis.CallGraphAnalysis.ForEachModule(sources, Parse) : null;
         var modules = new List<ModuleNode>();
         var parsedSources = new List<(ModuleNode Module, string Path)>();
         var sourceHashes = new Dictionary<string, string>(BuildStateCache.GetPathComparer());
         var texts = new List<string>();
-        foreach (var file in sources)
+        for (var index = 0; index < sources.Count; index++)
         {
+            var file = sources[index];
             try
             {
-                var bytes = File.ReadAllBytes(file.FullName);
-                sourceHashes[file.FullName] = BuildStateCache.ComputeContentHash(bytes);
-                var text = DecodeSource(bytes);
-                var diagnostics = new Diagnostics.DiagnosticBag();
-                var lexer = new Parsing.Lexer(text, diagnostics);
-                var parser = new Parsing.Parser(lexer.TokenizeAllForParser(), diagnostics);
-                var module = parser.Parse();
-                if (module == null || diagnostics.HasErrors)
+                var (hash, text, module) = parsed == null ? Parse(file) : parsed[index].Value;
+                sourceHashes[file.FullName] = hash;
+                if (module == null)
                 {
                     continue;
                 }
