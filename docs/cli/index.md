@@ -103,7 +103,8 @@ codes are preserved. CLI cancellation exits 130; MCP cancellation propagates.
 Compilation failure skips building and testing. Build failure skips testing;
 verification findings already computed from the snapshot remain in the result.
 
-Text mode prints only failures, or one concise success line. `--timeout` sets
+Text mode prints failures or one concise success line, plus any stale conversion
+warnings (`Calor1013`). JSON lists these in `warnings`, not `failures`. `--timeout` sets
 the per-build/test timeout in seconds (1–600, default 600).
 `--verification-timeout` sets the solver timeout per contract in milliseconds
 (positive, default 5000). These are not a total-call deadline.

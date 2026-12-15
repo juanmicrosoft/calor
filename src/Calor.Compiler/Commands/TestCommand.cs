@@ -73,7 +73,7 @@ public static class TestCommand
         var noImplicitSystem = new Option<bool>("--no-implicit-system") { Description = "Validate without the implicit System project import" };
         foreach (var option in new[] { timeout, solverTimeout })
             option.Validators.Add(r => { if (r.GetValueOrDefault<int>() <= 0) r.AddError("Timeout must be positive."); });
-        var command = new Command("check", "Build, test and verify one source snapshot; return only failures")
+        var command = new Command("check", "Build, test and verify one source snapshot; report failures and stale conversions")
         {
             path, format, timeout, solverTimeout, noImplicitSystem
         };
@@ -119,10 +119,13 @@ public static class TestCommand
         public int ExitCode { get; set; }
         public List<LoopStage> Stages { get; } = [];
         public List<LoopFailure> Failures { get; } = [];
+        public List<EnvelopeDiagnostic> Warnings { get; } = [];
         public int TestsRun { get; set; }
         public int ContractsChecked { get; set; }
 
-        internal string ToText() => Success
+        internal string ToText() => string.Concat(Warnings.Select(d =>
+            new Diagnostic(d.Code, d.Message, new TextSpan(0, d.Location.Length, d.Location.Line, d.Location.Column),
+                DiagnosticSeverity.Warning, d.Location.File) + Environment.NewLine)) + (Success
             ? $"Validation passed: build succeeded, {TestsRun} tests passed, {ContractsChecked} contracts proven."
             : string.Join(Environment.NewLine, Failures.Select(f => f.Diagnostic is { } d
                 ? new Diagnostic(d.Code, d.Message,
@@ -134,7 +137,7 @@ public static class TestCommand
                             _ => DiagnosticSeverity.Error
                         }, d.Location.File).ToString()
                     + (d.Verification?.Counterexample is { } counterexample ? $" {DiagnosticText.OneLine(counterexample.Rendered)}" : "")
-                : $"{f.Stage}: {DiagnosticText.OneLine(f.Message)}"));
+                : $"{f.Stage}: {DiagnosticText.OneLine(f.Message)}")));
     }
 
     /// <summary>
@@ -351,6 +354,8 @@ public static class TestCommand
             // of what a reused result was compiled against.
             reuseToken += $"|test-references={string.Join(';', testReferences)}";
             var diagnostics = new DiagnosticBag();
+            foreach (var (snapshot, original) in originals)
+                diagnostics.AddRange(Migration.ConversionReceipt.StaleWarnings(original, snapshot));
             var resolver = new DeclarationIdResolver();
             var options = new List<CompilationOptions>();
             var compileClock = System.Diagnostics.Stopwatch.StartNew();
@@ -425,6 +430,8 @@ public static class TestCommand
                 .ToList();
             var compileMs = compileClock.ElapsedMilliseconds;
             var entries = DiagnosticEnvelope.Build(diagnostics, resolver);
+            output.Warnings.AddRange(entries.Where(d => d.Code == DiagnosticCode.StaleCSharpInteropReason)
+                .Select(d => Remap(d)));
             foreach (var entry in entries.Where(d => d.Severity == "error"))
                 output.Failures.Add(new("compile", entry.Message, Remap(entry)));
             output.Stages.Add(new("compile", compiled.AnyErrors ? "failed" : "passed", compiled.AnyErrors ? 1 : 0, compileMs));

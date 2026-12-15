@@ -1448,6 +1448,28 @@ public static class FeatureSupport
             || featureName is "binary pattern (and)" or "binary pattern (or)"
             || SyntaxDerivedPreservationReasons.Contains(featureName);
 
+    internal static PreservationDecision AssessUsingDeclaration(SyntaxNode boundary, ConversionResult replay)
+    {
+        var declarations = boundary.DescendantNodes().OfType<LocalDeclarationStatementSyntax>()
+            .Where(local => local.UsingKeyword.IsKind(SyntaxKind.UsingKeyword)).ToArray();
+        if (declarations.Length == 0 || declarations.Any(local => !local.AwaitKeyword.IsKind(SyntaxKind.None))
+            || boundary.SyntaxTree.GetRoot().ContainsDiagnostics || boundary.ContainsDirectives)
+            return new(PreservationDecisionKind.InsufficientContext, "No unconditional synchronous using declaration.");
+
+        if (!replay.Success || replay.CalorSource == null || replay.HasErrors
+            || replay.Losses.Any(loss => loss.IsSemanticLoss)
+            || replay.Context.EmittedPreservations.Any(item =>
+                item.Boundary == null || item.Boundary.Span.IntersectsWith(boundary.Span)))
+            return new(PreservationDecisionKind.StillRequired, "The member did not convert cleanly.");
+
+        // The emitter must have visited each lowered declaration at its original
+        // coordinates. A removed guard or a native using in another method is not proof.
+        return declarations.All(local => replay.Context.EmittedUsings.Contains((local.SpanStart, local.Span.Length)))
+            ? new(PreservationDecisionKind.NowNative,
+                "The 'using-declaration' preservation reason no longer applies. Run calor migrate on the original C# to refresh this block.")
+            : new(PreservationDecisionKind.InsufficientContext, "Native lowering was not established.");
+    }
+
     /// <summary>
     /// Rechecks an existing pure guard at caller-resolved original syntax, not at
     /// a reparsed payload. This is not marker authentication or a complete native
