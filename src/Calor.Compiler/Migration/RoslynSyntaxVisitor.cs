@@ -7236,8 +7236,9 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             return lowered;
         }
 
-        // Handle checked/unchecked statements: comment before body
-        if (statement is CheckedStatementSyntax checkedStmt)
+        // Only the lossy fallback expands into several statements.
+        if (statement is CheckedStatementSyntax checkedStmt && !_context.ShouldPreserveCSharp
+            && FeatureSupport.SyntaxCapabilityClassifier.OverflowReturn(checkedStmt) is null)
         {
             // #1632: anything the header hoisted runs before the statement.
             var produced = ConvertCheckedStatements(checkedStmt);
@@ -7523,14 +7524,27 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private StatementNode ConvertCheckedStatement(CheckedStatementSyntax node)
     {
-        // Delegate to multi-statement version; return first element for backward compat
+        if (FeatureSupport.SyntaxCapabilityClassifier.OverflowReturn(node) is { } value)
+        {
+            _context.TrackFeatureUsage("checked-block");
+            var mark = _pendingStatements.Count;
+            var operand = ConvertInPlace(value, always: true);
+            if (_pendingStatements.Count != mark || !CalorEmitter.WritesInPlace(operand))
+                throw EscalateExpression(node, "checked-block");
+
+            _context.IncrementConverted();
+            var span = GetTextSpan(node);
+            return new ReturnStatementNode(span,
+                new OverflowContextExpressionNode(GetTextSpan(value), operand, node.IsKind(SyntaxKind.CheckedStatement)));
+        }
+
         var results = ConvertCheckedStatements(node);
         return results[0];
     }
 
     private List<StatementNode> ConvertCheckedStatements(CheckedStatementSyntax node)
     {
-        _context.RecordFeatureUsage("checked-block");
+        _context.TrackFeatureUsage("checked-block");
         _context.IncrementConverted();
 
         var result = new List<StatementNode>();
@@ -8387,8 +8401,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private static bool ContainsUpdateExpression(SyntaxNode expression) =>
         expression.DescendantNodesAndSelf(node => node is not AnonymousFunctionExpressionSyntax)
-            .Any(node => node.Kind() is SyntaxKind.PreIncrementExpression or SyntaxKind.PostIncrementExpression
-                or SyntaxKind.PreDecrementExpression or SyntaxKind.PostDecrementExpression);
+            .Any(FeatureSupport.SyntaxCapabilityClassifier.IsUpdate);
 
     private ExpressionNode CaptureEvaluatedOperand(ExpressionSyntax operand, ExpressionNode? value = null)
     {
@@ -12755,19 +12768,23 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
     {
         if (DefaultNameCollides(at))
             throw EscalateExpression(at, "default-member-collision");
-        if (at is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.DefaultLiteralExpression)
-            && _semanticModel?.GetTypeInfo(literal).ConvertedType is
-                { IsValueType: true, SpecialType: not SpecialType.None } convertedType
-            && PrimitiveDefaultValue(convertedType.ToDisplayString(
-                SymbolDisplayFormat.MinimallyQualifiedFormat), span) is { } primitive)
-            return primitive;
-        // Native source has no bare `default` (types.mdx): a reference target takes `null`, and
-        // any other target (struct, enum, type parameter) keeps its member as C#.
         if (at is LiteralExpressionSyntax defaultLiteral)
         {
-            if (_semanticModel?.GetTypeInfo(defaultLiteral).ConvertedType is
-                { IsReferenceType: true, TypeKind: not (TypeKind.Error or TypeKind.Dynamic) })
+            var target = _semanticModel?.GetTypeInfo(defaultLiteral).ConvertedType;
+            if (defaultLiteral.IsKind(SyntaxKind.DefaultLiteralExpression)
+                && target is { IsValueType: true, SpecialType: not SpecialType.None }
+                && PrimitiveDefaultValue(target.ToDisplayString(
+                    SymbolDisplayFormat.MinimallyQualifiedFormat), span) is { } primitive)
+                return primitive;
+            if (target is { IsReferenceType: true, TypeKind: not (TypeKind.Error or TypeKind.Dynamic) })
                 return new ReferenceNode(span, "null");
+            // The signature fixes the target type. Keep the literal, not new T():
+            // a struct can have a user-written parameterless constructor.
+            if (target is { TypeKind: TypeKind.Struct }
+                && defaultLiteral.IsKind(SyntaxKind.DefaultLiteralExpression)
+                && defaultLiteral.Parent is EqualsValueClauseSyntax { Parent: ParameterSyntax parameter }
+                && parameter.Parent?.Parent is MethodDeclarationSyntax { Parent: InterfaceDeclarationSyntax })
+                return new ReferenceNode(span, "default");
             throw EscalateExpression(defaultLiteral, "default-expression");
         }
         if (at is LocalDeclarationStatementSyntax local)
@@ -16937,6 +16954,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         return new FallbackCommentNode(GetTextSpan(node), node.ToString(), featureName, suggestion);
     }
 
+    internal static string MemberPreservationReason(SyntaxNode node, InteropMemberKind kind)
+    {
+        var text = node.ToString();
+        return $"Unsupported {kind}: {(text.Length > 80 ? text[..77] + "..." : text)}";
+    }
+
     /// <summary>
     /// Creates a CSharpInteropBlockNode wrapping an unsupported member's source code.
     /// Used in Interop conversion mode.
@@ -17003,7 +17026,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         // Determine feature name from syntax kind if not provided
         featureName ??= FeatureSupport.GetMemberFallbackFeature(node.Kind());
 
-        var reason = $"Unsupported {kind}: {(node.ToString().Length > 80 ? node.ToString().Substring(0, 77) + "..." : node.ToString())}";
+        var reason = MemberPreservationReason(node, kind);
 
         _context.RecordUnsupportedFeature(featureName, node.ToString(), line);
         _context.Stats.InteropBlocksEmitted++;

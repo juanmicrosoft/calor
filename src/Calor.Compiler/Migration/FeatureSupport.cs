@@ -570,8 +570,8 @@ public static class FeatureSupport
         ["checked-block"] = new FeatureInfo
         {
             Name = "checked-block",
-            Support = SupportLevel.Full,
-            Description = "checked/unchecked wrapper stripped, body statements fully preserved"
+            Support = SupportLevel.Partial,
+            Description = "A single in-place value return becomes return checked(expr) or return unchecked(expr). Other blocks, including declarations, nested functions and directives, stay raw C# by default."
         },
         ["checked-expression"] = new FeatureInfo
         {
@@ -755,7 +755,7 @@ public static class FeatureSupport
         {
             Name = "interface-semantics",
             Support = SupportLevel.NotSupported,
-            Description = "Non-public, partial, or otherwise modified interface declarations preserve the complete interface as exact C# interop",
+            Description = "Accessibility modifiers are native; partial and other non-accessibility modifiers preserve the complete interface as exact C# interop",
             Workaround = "Keep the interface as C# interop until declaration modifiers are represented natively"
         },
         ["interface-property-semantics"] = new FeatureInfo
@@ -1448,6 +1448,28 @@ public static class FeatureSupport
             || featureName is "binary pattern (and)" or "binary pattern (or)"
             || SyntaxDerivedPreservationReasons.Contains(featureName);
 
+    internal static PreservationDecision AssessUsingDeclaration(SyntaxNode boundary, ConversionResult replay)
+    {
+        var declarations = boundary.DescendantNodes().OfType<LocalDeclarationStatementSyntax>()
+            .Where(local => local.UsingKeyword.IsKind(SyntaxKind.UsingKeyword)).ToArray();
+        if (declarations.Length == 0 || declarations.Any(local => !local.AwaitKeyword.IsKind(SyntaxKind.None))
+            || boundary.SyntaxTree.GetRoot().ContainsDiagnostics || boundary.ContainsDirectives)
+            return new(PreservationDecisionKind.InsufficientContext, "No unconditional synchronous using declaration.");
+
+        if (!replay.Success || replay.CalorSource == null || replay.HasErrors
+            || replay.Losses.Any(loss => loss.IsSemanticLoss)
+            || replay.Context.EmittedPreservations.Any(item =>
+                item.Boundary == null || item.Boundary.Span.IntersectsWith(boundary.Span)))
+            return new(PreservationDecisionKind.StillRequired, "The member did not convert cleanly.");
+
+        // The emitter must have visited each lowered declaration at its original
+        // coordinates. A removed guard or a native using in another method is not proof.
+        return declarations.All(local => replay.Context.EmittedUsings.Contains((local.SpanStart, local.Span.Length)))
+            ? new(PreservationDecisionKind.NowNative,
+                "The 'using-declaration' preservation reason no longer applies. Run calor migrate on the original C# to refresh this block.")
+            : new(PreservationDecisionKind.InsufficientContext, "Native lowering was not established.");
+    }
+
     /// <summary>
     /// Rechecks an existing pure guard at caller-resolved original syntax, not at
     /// a reparsed payload. This is not marker authentication or a complete native
@@ -1644,6 +1666,24 @@ public static class FeatureSupport
     /// </summary>
     public static class SyntaxCapabilityClassifier
     {
+        internal static ExpressionSyntax? OverflowReturn(CheckedStatementSyntax statement)
+        {
+            if (statement.ContainsDirectives ||
+                statement.Block.Statements is not [ReturnStatementSyntax { Expression: { } value }])
+                return null;
+
+            // Removing the braces must not widen a variable's scope or apply the
+            // overflow context to a separately evaluated function body.
+            return value.DescendantNodesAndSelf().Any(node => node is VariableDesignationSyntax
+                or AnonymousFunctionExpressionSyntax or QueryExpressionSyntax or RefExpressionSyntax
+                or AssignmentExpressionSyntax || IsUpdate(node))
+                ? null : value;
+        }
+
+        internal static bool IsUpdate(SyntaxNode node) => node.Kind() is
+            SyntaxKind.PreIncrementExpression or SyntaxKind.PostIncrementExpression
+            or SyntaxKind.PreDecrementExpression or SyntaxKind.PostDecrementExpression;
+
         /// <summary>The syntax features this classifier guarantees to detect.</summary>
         public static IReadOnlySet<string> RequiredUnsupportedFeatures { get; } =
             new HashSet<string>(StringComparer.Ordinal)

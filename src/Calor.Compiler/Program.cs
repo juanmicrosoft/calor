@@ -575,6 +575,14 @@ public class Program
             }
 
             Ids.DeclarationIdentityStore.SyncActiveInputs(input.Select(file => file.FullName));
+            foreach (var file in input)
+            {
+                foreach (var warning in Migration.ConversionReceipt.StaleWarnings(file.FullName))
+                {
+                    if (diagnosticSink == null) Console.Error.WriteLine(warning);
+                    else diagnosticSink.Add(warning);
+                }
+            }
             var driverResult = CompilationDriver.CompileAll(
                 input,
                 file =>

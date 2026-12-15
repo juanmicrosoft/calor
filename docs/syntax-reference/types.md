@@ -78,8 +78,9 @@ as preserved C#, without claiming native constructor-effect analysis.
 
 C# migration resolves a primitive `default` literal from its contextual type
 and emits the corresponding zero or `false`, retaining its numeric width and
-overload selection. In authored native code, use `default(int)` or another
-supported primitive type rather than a bare `default` identifier.
+overload selection. An optional struct parameter in an interface method can
+retain its C# default, as in `CancellationToken:token = default`. For primitive
+expressions, use `default(int)` or another supported primitive type.
 
 Integer literals accept decimal or hexadecimal digits and `_` separators.
 Use `L`, `U`, or `UL` to request signed 64-bit, unsigned 32-bit or unsigned

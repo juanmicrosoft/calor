@@ -102,7 +102,7 @@ Commands:
   evaluation                     Evaluation harness for the Calor-native type-system research plan (Phase 0+).
   run <path>                     Compile and execute a Calor program (no project file required)
   test <path>                    Compile Calor sources and run tests against them (no project file required)
-  check <path>                   Build, test and verify one source snapshot; return only failures
+  check <path>                   Build, test and verify one source snapshot; report failures and stale conversions
   watch <paths>                  Watch Calor sources and recompile incrementally on change (compile-only)
 
 Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
@@ -1539,7 +1539,7 @@ Option --timeout aliases=[] arity=1..1 required=False recursive=False default=60
 Option --verification-timeout aliases=[] arity=1..1 required=False recursive=False default=5000
 Option --no-implicit-system aliases=[] arity=0..1 required=False recursive=False default=false
 Description:
-  Build, test and verify one source snapshot; return only failures
+  Build, test and verify one source snapshot; report failures and stale conversions
 
 Usage:
   calor check <path> [options]

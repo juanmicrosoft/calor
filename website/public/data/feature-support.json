@@ -229,10 +229,6 @@
           "description": "in parameters and in arguments convert natively (a C# ref argument to an in parameter becomes an in argument). A call statement that omits in, or whose by-reference operand contains a call, creation, assignment or \u002B\u002B/-- or indexes a non-array, stays converter-owned C# interop; in indexer parameters preserve the member"
         },
         {
-          "name": "checked-block",
-          "description": "checked/unchecked wrapper stripped, body statements fully preserved"
-        },
-        {
           "name": "checked-expression",
           "description": "checked expressions retain their lexical overflow scope, including nested overrides and casts"
         },
@@ -485,6 +481,10 @@
           "workaround": "Declare the variable before the statement and pass it with out"
         },
         {
+          "name": "checked-block",
+          "description": "A single in-place value return becomes return checked(expr) or return unchecked(expr). Other blocks, including declarations, nested functions and directives, stay raw C# by default."
+        },
+        {
           "name": "using-declaration",
           "description": "Synchronous using declarations become nested using blocks around the rest of the scope. Blocks with directives or later local functions may stay in C#.",
           "workaround": "Write explicit using blocks with the same lifetime"
@@ -647,7 +647,7 @@
         },
         {
           "name": "interface-semantics",
-          "description": "Non-public, partial, or otherwise modified interface declarations preserve the complete interface as exact C# interop",
+          "description": "Accessibility modifiers are native; partial and other non-accessibility modifiers preserve the complete interface as exact C# interop",
           "workaround": "Keep the interface as C# interop until declaration modifiers are represented natively"
         },
         {

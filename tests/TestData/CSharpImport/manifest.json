@@ -825,6 +825,14 @@
       "features": ["record", "struct", "readonly-struct"],
       "expectedResult": "success",
       "notes": "Readonly positional record struct and mutable nominal record struct"
+    },
+    {
+      "id": "107",
+      "file": "Level5_Advanced/107_OverflowBlocks.cs",
+      "level": 5,
+      "features": ["checked-block"],
+      "expectedResult": "success",
+      "notes": "Checked and unchecked blocks returning a single value"
     }
   ]
 }

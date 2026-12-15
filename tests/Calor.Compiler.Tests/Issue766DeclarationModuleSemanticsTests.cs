@@ -554,6 +554,39 @@ public class Issue766DeclarationModuleSemanticsTests
     }
 
     [Fact]
+    public void InterfaceOptionalStructDefault_DispatchesWithOmittedAndExplicitArguments()
+    {
+        var conversion = new CSharpToCalorConverter().Convert(
+            """
+            using System.Threading;
+            public interface ISender
+            {
+                int Send<T>(T message, CancellationToken token = default) where T : class;
+            }
+            """, "Sender.cs");
+        Assert.Empty(conversion.Losses);
+        Assert.Contains("CancellationToken:token = default", conversion.CalorSource);
+        var generated = CompileConvertedCalor(conversion);
+        var assembly = CompileAssembly(generated + """
+
+            public sealed class Sender : ISender
+            {
+                public int Send<T>(T message, CancellationToken token) where T : class
+                    => token.CanBeCanceled ? 2 : 1;
+            }
+            public static class InterfaceHarness
+            {
+                public static int Run()
+                {
+                    ISender sender = new Sender();
+                    return 10 * sender.Send("a") + sender.Send("b", new CancellationToken(true));
+                }
+            }
+            """);
+        Assert.Equal(12, InvokeStaticInt(assembly, "InterfaceHarness", "Run"));
+    }
+
+    [Fact]
     public void InterfaceDefaultPrivateAndStaticMethods_PreserveBodiesAndRuntime()
     {
         var conversion = new CSharpToCalorConverter().Convert(
@@ -1324,10 +1357,9 @@ public class Issue766DeclarationModuleSemanticsTests
         Assert.True(
             conversion.Success,
             string.Join("; ", conversion.Issues.Select(issue => issue.Message)));
-        // 0.30: `CancellationToken cancellationToken = default` has no native spelling
-        // (a non-primitive `default`, af5d914ab), so each of these members is preserved as
-        // its original C#. The constraints must still survive the round trip verbatim.
+        // Only the interface signatures are native; the class methods remain preserved.
         Assert.NotNull(conversion.Ast);
+        Assert.Equal(3, CountOccurrences(conversion.CalorSource!, "CancellationToken:cancellationToken = default"));
 
         Assert.Contains("where TRequest : IRequest", conversion.CalorSource);
         Assert.Contains(

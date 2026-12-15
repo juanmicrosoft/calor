@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Compatibility note
 
+- **Stale conversion warnings (#1733).** `calor --input`, `calor check` and
+  MSBuild now warn when a matching conversion receipt shows that a preserved
+  C# `using` declaration can convert to native Calor. Run `calor migrate` again
+  on the original C# to refresh it. `calor check` can print `Calor1013` even
+  on success. Its JSON output and the `calor_check` MCP `loop` action list
+  these warnings in `warnings`, separate from `failures`.
+
 - **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
   changed how the parser prints help and errors. Help omits boolean default
   labels and can end with fewer blank lines. On a parse error, the help on

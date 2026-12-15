@@ -213,8 +213,9 @@ public class BinderIncompleteRatchetTests
     private const string CurrentConversionNote =
         "Current fixture for the 0.30 conversion leg (schema 2). This file pins the native leg "
         + "(206 converted records, with diagnostic sites in binder-current-diagnostic-sites.json) and the "
-        + "preserve-mode leg exactly: 290 opaque boundaries / 76730 opaque expressions after #1655 "
-        + "converted MessageTemplate.Render (previously 291 / 76752). The 158 refused files have no record; their names "
+        + "preserve-mode leg exactly: 282 opaque boundaries / 76666 opaque expressions after #1655 "
+        + "converted MessageTemplate.Render and EventProperty.GetHashCode and #1656 restored optional struct defaults in interface signatures. "
+        + "The 158 refused files have no record; their names "
         + "and causes are pinned in current-source-carrier-dispositions.json. The historical cap is "
         + "bench/phase0-agent-native/binder-incomplete-baseline.json (preserve at most 914 boundaries / "
         + "17068 expressions); it is immutable and is checked only by its original-compiler replay "
@@ -546,7 +547,8 @@ public class BinderIncompleteRatchetTests
     /// <summary>
     /// <para><b>0.30 refresh (schema 2).</b> The fixture was pinned on 2026-11-09 at 9e1160ad2:
     /// 364 converted, 25865 binder visits, preserve 909 / 17054. Now: 206 converted, 158 refused,
-    /// 6496 visits, preserve 291 / 76752. Measured by running this leg's converter and binder
+    /// 6471 visits, preserve 282 / 76666. #1655 adds one overflow expression visit in EventProperty
+    /// and removes its preserved block (24 expressions). Measured by running this leg's converter and binder
     /// (Lossy/SelectActiveBranchLossy, module Leg2, LF input) at 9e1160ad2, which reproduces
     /// the old fixture, and at later commits, file by file. Change points inside a phase were
     /// found by bisecting the per-file state (refusal cause, visits, raw error count,
@@ -593,6 +595,9 @@ public class BinderIncompleteRatchetTests
     /// <para>#1655: MessageTemplate.Render adds nine binder visits and seven exact source
     /// spans. Of 22 formerly opaque expressions, 15 are now unmapped. The single-file
     /// binder lacks ReusableStringWriter's definition, adding one raw Calor0200.</para>
+    /// <para>#1656: Seven optional struct defaults in IPublisher and ISender remove seven
+    /// preserved methods and 40 opaque expressions. The native leg now maps seven literal
+    /// spans exactly; 33 more syntax expressions are unmapped. Binder visits do not change.</para>
     /// <para>Every source identity (SourceHash, SelectedSourceHash, SourceExpressions) still equals
     /// the immutable binder-source-coverage.json, and incomplete diagnostics stay zero.</para>
     /// </summary>
