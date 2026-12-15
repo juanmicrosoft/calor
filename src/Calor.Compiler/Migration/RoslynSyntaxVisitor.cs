@@ -7528,7 +7528,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
 
     private List<StatementNode> ConvertCheckedStatements(CheckedStatementSyntax node)
     {
-        _context.RecordFeatureUsage("checked-block");
+        _context.TrackFeatureUsage("checked-block");
         _context.IncrementConverted();
 
         var result = new List<StatementNode>();

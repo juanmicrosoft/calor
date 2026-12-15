@@ -570,8 +570,9 @@ public static class FeatureSupport
         ["checked-block"] = new FeatureInfo
         {
             Name = "checked-block",
-            Support = SupportLevel.Full,
-            Description = "checked/unchecked wrapper stripped, body statements fully preserved"
+            Support = SupportLevel.NotSupported,
+            Description = "Default conversion preserves the entire checked or unchecked statement as raw C# to retain its overflow semantics",
+            Workaround = "Keep the converter-preserved statement or use native checked(expr) or unchecked(expr) where equivalent"
         },
         ["checked-expression"] = new FeatureInfo
         {

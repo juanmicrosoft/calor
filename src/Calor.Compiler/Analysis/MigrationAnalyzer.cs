@@ -362,7 +362,7 @@ public sealed class MigrationAnalyzer
             result.Add(new UnsupportedConstruct
             {
                 Name = "checked-block",
-                Description = "checked/unchecked blocks not yet supported",
+                Description = "Default conversion preserves checked and unchecked blocks as raw C#",
                 Count = visitor.CheckedBlockCount,
                 Examples = visitor.CheckedBlockExamples
             });

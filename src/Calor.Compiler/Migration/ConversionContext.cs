@@ -987,12 +987,15 @@ public sealed class ConversionContext
         return new string(chars, 0, length);
     }
 
+    // For conversions that already report their outcome through RecordLoss.
+    internal void TrackFeatureUsage(string feature) => _usedFeatures.Add(feature);
+
     /// <summary>
-    /// Records usage of a feature.
+    /// Records usage of a feature and reports registry diagnostics.
     /// </summary>
     public void RecordFeatureUsage(string feature)
     {
-        _usedFeatures.Add(feature);
+        TrackFeatureUsage(feature);
 
         var info = FeatureSupport.GetFeatureInfo(feature);
         if (info == null)

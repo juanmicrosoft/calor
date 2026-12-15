@@ -1158,17 +1158,16 @@ public class MigrationAnalyzerTests
     }
 
     [Fact]
-    public void AnalyzeSource_CheckedBlock_NowFullySupported()
+    public void AnalyzeSource_OverflowBlocksAreBlockersButExpressionsAreNot()
     {
         var source = """
             public class Calculator
             {
                 public int Add(int a, int b)
                 {
-                    checked
-                    {
-                        return a + b;
-                    }
+                    checked { a += b; }
+                    unchecked { b += a; }
+                    return checked(a + unchecked(b + 1));
                 }
             }
             """;
@@ -1176,7 +1175,11 @@ public class MigrationAnalyzerTests
         var result = _analyzer.AnalyzeSource(source, "test.cs", "test.cs");
 
         Assert.False(result.WasSkipped);
-        Assert.DoesNotContain(result.UnsupportedConstructs, c => c.Name == "checked-block");
+        var blocker = Assert.Single(result.UnsupportedConstructs);
+        Assert.Equal("checked-block", blocker.Name);
+        Assert.Equal(2, blocker.Count);
+        Assert.Contains("checked { ... }", blocker.Examples);
+        Assert.Contains("unchecked { ... }", blocker.Examples);
     }
 
     [Fact]
