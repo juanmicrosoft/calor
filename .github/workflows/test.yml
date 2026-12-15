@@ -1771,37 +1771,123 @@ jobs:
         run: bash .github/scripts/test-cli-tool-consumer.sh
 
   net11-only-consumer:
-    runs-on: ubuntu-latest
+    # Keep the original Linux x64 probe on every PR. Expand on the #1641 split.
+    needs: detect-changes
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || needs.detect-changes.outputs.net11_ci == 'true') &&
+          '[
+            {"runner":"ubuntu-latest","rid":"linux-x64"},
+            {"runner":"ubuntu-24.04-arm","rid":"linux-arm64"},
+            {"runner":"macos-15","rid":"osx-arm64"},
+            {"runner":"windows-latest","rid":"win-x64"},
+            {"runner":"windows-11-arm","rid":"win-arm64"}
+          ]' || '[{"runner":"ubuntu-latest","rid":"linux-x64"}]') }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-release-sdk
       - uses: ./.github/actions/bootstrap-z3
       - name: Pack both packages with the release SDK
+        shell: bash
         run: |
           dotnet pack src/Calor.Compiler -c Release -o "$RUNNER_TEMP/feed"
           dotnet pack src/Calor.Sdk -c Release -o "$RUNNER_TEMP/feed"
+      # setup-dotnet@v4 also installs the LTS runtime, even in a fresh root.
       - name: Install only the .NET 11 SDK into a separate root
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
           bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$RUNNER_TEMP/dotnet11" --no-path
+      - name: Install only the .NET 11 SDK into a separate Windows root
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:RUNNER_TEMP/dotnet-install.ps1" -MaximumRetryCount 3
+          & "$env:RUNNER_TEMP/dotnet-install.ps1" -Channel 11.0 -Architecture "${{ matrix.rid == 'win-arm64' && 'arm64' || 'x64' }}" -InstallDir "$env:RUNNER_TEMP/dotnet11" -NoPath
       - name: Run both packaged consumers outside the checkout
+        shell: bash
         working-directory: ${{ runner.temp }}
         env:
-          DOTNET_ROOT: ${{ runner.temp }}/dotnet11
           CALOR_PACKAGE_FEED: ${{ runner.temp }}/feed
           CALOR_CONSUMER_TFM: net11.0
-          CALOR_EXPECTED_RID: linux-x64
-          CALOR_SDK_EXPECTED_RID: linux-x64
+          CALOR_EXPECTED_RID: ${{ matrix.rid }}
+          CALOR_SDK_EXPECTED_RID: ${{ matrix.rid }}
+          CALOR_SDK_REQUIRE_ALL_RIDS: '1'
         run: |
-          export PATH="$DOTNET_ROOT:$PATH"
-          unset DOTNET_ROLL_FORWARD
+          # Bash needs a POSIX PATH even on Windows; apphosts need a native root.
+          export PATH="$PWD/dotnet11:$PATH"
+          export DOTNET_ROOT="$RUNNER_TEMP/dotnet11"
+          unset DOTNET_ROLL_FORWARD DOTNET_ROOT_X64 DOTNET_ROOT_ARM64 DOTNET_HOST_PATH
+          [[ "$(dotnet --version)" == 11.* ]]
           dotnet --list-sdks | tee sdks.txt
           dotnet --list-runtimes | tee runtimes.txt
           awk '$1 !~ /^11\./ {bad=1} END {exit (bad || !NR)}' sdks.txt
           awk '$2 !~ /^11\./ {bad=1} $1 == "Microsoft.NETCore.App" {core=1} END {exit (bad || !core)}' runtimes.txt
           bash "$GITHUB_WORKSPACE/.github/scripts/test-cli-tool-consumer.sh"
           bash "$GITHUB_WORKSPACE/.github/scripts/test-sdk-package.sh"
+
+  net11-packaging:
+    # Compatibility only (#1855): never promote these packages or change the release SDK.
+    needs: detect-changes
+    if: github.event_name != 'pull_request' || needs.detect-changes.outputs.net11_ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # The installed CLI's MediaTypeMap probe needs runtime 11. With both
+      # runtimes installed, its Major roll-forward policy would prefer 10.
+      - name: Install a private SDK 11 for packaging and consumption
+        run: |
+          curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 11.0 --install-dir "$RUNNER_TEMP/dotnet11" --no-path
+          echo "$RUNNER_TEMP/dotnet11" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet11" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Admit SDK 11 only in a copy of the bootstrapped checkout
+        run: |
+          rsync -a --exclude=/.git/ ./ "$RUNNER_TEMP/pack11/"
+          cd "$RUNNER_TEMP/pack11"
+          jq '.sdk.version = "11.0.100"' global.json > global.json.new
+          mv global.json.new global.json
+      - name: Restore locked and require ValidateZ3Assets during both packs
+        working-directory: ${{ runner.temp }}/pack11
+        run: |
+          sdk=$(dotnet --version)
+          echo "Packaging SDK: $sdk"
+          [[ "$sdk" == 11.0.* ]]
+          dotnet --list-sdks | tee "$RUNNER_TEMP/sdks.txt"
+          awk '$1 !~ /^11\./ {bad=1} END {exit (bad || !NR)}' "$RUNNER_TEMP/sdks.txt"
+          dotnet --list-runtimes | tee "$RUNNER_TEMP/runtimes.txt"
+          awk '$2 !~ /^11\./ {bad=1} $1 == "Microsoft.NETCore.App" {core=1} END {exit (bad || !core)}' "$RUNNER_TEMP/runtimes.txt"
+          # Calor.Sdk references Tasks -> Compiler -> Runtime.
+          dotnet restore src/Calor.Sdk --locked-mode
+          for project in Calor.Compiler Calor.Sdk; do
+            dotnet pack "src/$project" -c Release --no-restore -o "$RUNNER_TEMP/feed11" | tee "$RUNNER_TEMP/$project.log"
+            grep -F 'Verified Z3 managed and native assets against committed size/hash pins.' "$RUNNER_TEMP/$project.log"
+          done
+      - name: Inspect both packages and consume the same feed on Linux x64
+        working-directory: ${{ runner.temp }}/pack11
+        env:
+          CALOR_PACKAGE_FEED: ${{ runner.temp }}/feed11
+          CALOR_CONSUMER_TFM: net11.0
+          CALOR_EXPECTED_RID: linux-x64
+          CALOR_SDK_EXPECTED_RID: linux-x64
+          CALOR_SDK_REQUIRE_ALL_RIDS: '1'
+        run: |
+          unset DOTNET_ROLL_FORWARD DOTNET_ROOT_X64 DOTNET_HOST_PATH
+          python3 scripts/check-packaged-z3.py "$CALOR_PACKAGE_FEED"/calor.*.nupkg --prefix tools/net10.0/any --all-rids
+          python3 scripts/check-packaged-z3.py "$CALOR_PACKAGE_FEED"/Calor.Sdk.*.nupkg --prefix tasks/net10.0 --all-rids
+          bash .github/scripts/inspect-sdk-nupkg.sh "$CALOR_PACKAGE_FEED"/Calor.Sdk.*.nupkg --all-rids
+          bash .github/scripts/test-cli-tool-consumer.sh
+          bash .github/scripts/test-sdk-package.sh
 
   z3-consumer-matrix:
     # 0.24 G1 (#1420): a bootstrapped checkout must load the pinned Z3 in test
@@ -1811,10 +1897,13 @@ jobs:
     # its four guard facts; Calor.Tasks.Tests also runs the task-root native
     # check, which covers the MSBuild-task consumer. Z3ConsumerGuardTests fails, never
     # skips, when Z3 is missing, wrong, or on an unsupported RID.
-    name: z3-consumer-matrix (${{ matrix.rid }})
+    needs: detect-changes
+    name: z3-consumer-matrix (${{ matrix.rid }})${{ matrix.runtime == 11 && ' .NET 11' || '' }}
     strategy:
       fail-fast: false
       matrix:
+        runtime: ${{ fromJSON((github.event_name != 'pull_request' || needs.detect-changes.outputs.net11_ci == 'true') && '[10,11]' || '[10]') }}
+        rid: [linux-arm64, osx-arm64, win-x64, win-arm64]
         include:
           - runner: ubuntu-24.04-arm
             rid: linux-arm64
@@ -1841,10 +1930,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup .NET
+      - name: Setup .NET 10 and the selected test runtime
         uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet-z3
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: |
+            10.0.x
+            ${{ matrix.runtime == 11 && '11.0.x' || '' }}
 
       - name: Bootstrap verified Z3 assets
         uses: ./.github/actions/bootstrap-z3
@@ -1852,6 +1945,8 @@ jobs:
       - name: Build every registered test host
         run: |
           set -euo pipefail
+          [[ "$(dotnet --version)" == 10.* ]]
+          dotnet --list-runtimes
           py="$(command -v python3 || command -v python)"
           for project in $("$py" scripts/test_z3_hermetic.py --list-test-projects | tr -d '\r'); do
             dotnet build "$project" -c Release
@@ -1860,8 +1955,12 @@ jobs:
       - name: Run Z3 test hosts
         env:
           CALOR_Z3_EXPECTED_RID: ${{ matrix.rid }}
+          CALOR_EXPECTED_RUNTIME_MAJOR: ${{ matrix.runtime }}
         run: |
           set -euo pipefail
+          if [[ "$CALOR_EXPECTED_RUNTIME_MAJOR" == 11 ]]; then
+            export VSTestSetting="$GITHUB_WORKSPACE/eng/net11.runsettings"
+          fi
           py="$(command -v python3 || command -v python)"
           # Every registered test host on this RID: the four guard facts.
           for project in $("$py" scripts/test_z3_hermetic.py --list-test-projects | tr -d '\r'); do

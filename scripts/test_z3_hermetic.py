@@ -310,6 +310,30 @@ class Z3HermeticTests(unittest.TestCase):
                 job = workflow_jobs(workflows[cell["workflow"]])[cell["job"]]
                 self.assertIn(ACTION_USE, job)
                 pairs = matrix_pairs(job)
+                if cell["job"] in ("net11-only-consumer", "z3-consumer-matrix"):
+                    strategy = job.split("runs-on:", 1)[0]
+                    self.assertIn("github.event_name != 'pull_request' || needs.detect-changes.outputs.net11_ci == 'true'", strategy)
+                    full, ordinary_pr = map(json.loads, re.findall(r"'(\[[^']+\])'", strategy))
+                if cell["job"] == "net11-only-consumer":
+                    self.assertEqual([{"runner": "ubuntu-latest", "rid": "linux-x64"}], ordinary_pr)
+                    pairs = [(entry["runner"], entry["rid"]) for entry in full]
+                    self.assertEqual(len(supported), len(pairs))
+                if cell["job"] in ("net11-only-consumer", "net11-packaging"):
+                    self.assertIn("CALOR_CONSUMER_TFM: net11.0", job)
+                    self.assertIn("dotnet --list-sdks", job)
+                    self.assertIn("dotnet --list-runtimes", job)
+                    self.assertIn("unset DOTNET_ROLL_FORWARD", job)
+                    self.assertIn("test-sdk-package.sh", job)
+                    self.assertIn("test-cli-tool-consumer.sh", job)
+                if cell["job"] == "z3-consumer-matrix":
+                    self.assertEqual([10, 11], cell["runtimeMajors"])
+                    self.assertEqual(cell["runtimeMajors"], full)
+                    self.assertEqual([10], ordinary_pr)
+                    axis = re.search(r"^ +rid: \[(.+)\]$", job, re.M)
+                    self.assertIsNotNone(axis)
+                    self.assertCountEqual([rid for _, rid in pairs], axis[1].split(", "))
+                    self.assertIn("CALOR_EXPECTED_RUNTIME_MAJOR: ${{ matrix.runtime }}", job)
+                    self.assertIn("eng/net11.runsettings", job)
                 for runner, rid in pairs:
                     self.assertEqual(RUNNER_RIDS[runner], rid, f"runner {runner} is not {rid}")
                 rids = {rid for _, rid in pairs}
