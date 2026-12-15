@@ -697,6 +697,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         if (!globalInvalidation && priorCache?.Files != null && !RecordsUnknownEffects)
         {
             priorFiles = new Dictionary<string, BuildFileEntry>(priorCache.Files, pathComparer);
+            if (crossModuleTypes != null && crossModuleReuse.SingleBodyEdit is { } edit)
+                crossModuleTypes.OperatorBindingsMemo.PreferOwnCompilation(edit);
         }
 
         // 4. Process each source file
@@ -1249,7 +1251,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         {
             if (!TranspileOnly && !generatedValidationFailed)
             {
-                BuildStateCache.Save(newState, OutputDirectory);
+                BuildStateCache.Save(newState, OutputDirectory, batchWrites: true);
             }
         }
         catch (Exception ex)

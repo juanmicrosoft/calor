@@ -355,6 +355,49 @@ public sealed class IncrementalSurfaceAgreementTests : IDisposable
     }
 
     [Fact]
+    public void BaseMethodBodyEdit_BindsAgainstCompanionsLikeAColdTask()
+    {
+        const string baseSource = """
+            module Shapes Shapes block
+              class Base
+                func Area virtual (int:x) → int
+                  !
+                  return x * 2
+            """;
+        var root = NewWorkspace(new Dictionary<string, string>
+        {
+            ["base"] = baseSource,
+            ["derived"] = """
+                module Shapes Shapes block
+                  class Derived
+                    extends Base
+                    func Area override (int:x) → int
+                      !
+                      return x * 4
+                """,
+            ["library"] = Library
+        });
+        Assert.True(BuildTask(root, clear: false).Success);
+        foreach (var body in new[] { "x * Library.Value()", "x * Library.Missing()" })
+        {
+            Write(root, "base", baseSource.Replace("x * 2", body, StringComparison.Ordinal));
+            var warm = BuildTask(root, clear: false);
+            var outputs = Outputs(root, Surface.Task);
+            var cold = BuildTask(root, clear: true);
+            Assert.Equal(cold.Success, warm.Success);
+            Assert.Equal(cold.ErrorCodes, warm.ErrorCodes);
+            if (body == "x * Library.Value()")
+            {
+                Assert.True(warm.Success, warm.Describe());
+                Assert.Equal(new[] { "derived", "library" }, warm.Skipped);
+                Assert.Equal(Outputs(root, Surface.Task), outputs);
+            }
+            else
+                Assert.False(warm.Success, warm.Describe());
+        }
+    }
+
+    [Fact]
     public void HandWrittenBodyError_IsReportedByLimitedValidation_AsInAColdBuild()
     {
         // #1836: when only bodies changed, validation checks just the changed C# trees.

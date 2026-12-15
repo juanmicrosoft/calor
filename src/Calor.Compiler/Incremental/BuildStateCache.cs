@@ -254,7 +254,7 @@ internal static class BuildStateCache
                 if (File.Exists(tmpPath))
                     File.Delete(tmpPath);
                 var json = JsonSerializer.Serialize(state, BuildStateJsonContext.Default.BuildState);
-                // WriteThrough synchronizes each buffer. Batch the check snapshot's JSON
+                // WriteThrough synchronizes each buffer. Batch large state files
                 // without relaxing the final disk flush or atomic replacement.
                 var bufferSize = batchWrites ? Math.Clamp(json.Length, 4096, 1024 * 1024) : 4096;
                 using (var stream = new FileStream(
