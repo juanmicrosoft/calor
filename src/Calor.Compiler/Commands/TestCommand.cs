@@ -354,11 +354,11 @@ public static class TestCommand
             // of what a reused result was compiled against.
             reuseToken += $"|test-references={string.Join(';', testReferences)}";
             var diagnostics = new DiagnosticBag();
-            foreach (var (snapshot, original) in originals)
-                diagnostics.AddRange(Migration.ConversionReceipt.StaleWarnings(original, snapshot));
             var resolver = new DeclarationIdResolver();
             var options = new List<CompilationOptions>();
             var compileClock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var (snapshot, original) in originals)
+                diagnostics.AddRange(Migration.ConversionReceipt.StaleWarnings(original, snapshot));
             var generated = new Dictionary<string, string>(StringComparer.Ordinal);
             var compiled = CompilationDriver.CompileAll(snapshots, file =>
             {

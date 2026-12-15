@@ -150,6 +150,12 @@ public class CompileCalorIntegrationTests : IDisposable
             AssertStale(Assert.Single(Run("check", _projectDir, "--format", "json")
                 .GetProperty("warnings").EnumerateArray()));
         }
+        var loop = await new Calor.Compiler.Mcp.Tools.CheckTool().ExecuteAsync(
+            JsonSerializer.SerializeToElement(new { action = "loop", path = _projectDir }));
+        Assert.False(loop.IsError);
+        using var response = JsonDocument.Parse(Assert.Single(loop.Content).Text!);
+        Assert.Empty(response.RootElement.GetProperty("failures").EnumerateArray());
+        AssertStale(Assert.Single(response.RootElement.GetProperty("warnings").EnumerateArray()));
         Assert.Equal(original, File.ReadAllText(source));
         File.Delete(Path.ChangeExtension(source, ".g.cs"));
         var directory = Path.GetDirectoryName(source)!;
