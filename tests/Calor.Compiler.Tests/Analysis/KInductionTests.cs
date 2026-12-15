@@ -535,6 +535,28 @@ module Test Test block
     }
 
     [Fact]
+    public void KInductionProver_EntryCounterexample_PrintsTheSignedLoopVariable()
+    {
+        // The loop variable is a signed 32-bit value; -3 used to print as 4294967293.
+        Assert.True(Z3ContextFactory.IsAvailable, "this witness needs Z3");
+        var source = @"
+module Test Test block
+  func Probe () → int
+    !
+    for i from -3 to 10 step 1
+      let int:t = i
+    return 0";
+        var func = GetFunction(source, out var parseDiag);
+        Assert.False(parseDiag.HasErrors, string.Join(Environment.NewLine, parseDiag.Select(d => d.Message)));
+        var loop = Assert.Single(func.Body.OfType<BoundForStatement>());
+
+        var result = new KInductionProver(new KInductionOptions()).ProveInvariant(loop, "i >= 0", func);
+
+        Assert.Equal(KInductionStatus.Disproven, result.Status);
+        Assert.Equal("Invariant fails at loop entry: i=-3", result.CounterexampleDescription);
+    }
+
+    [Fact]
     public void KInductionProver_RefusesUnrepresentableBoundsAndSteps()
     {
         // #1413 (S2 R-NUM review round 2): an oversized step was replaced by 1, and a wrapped

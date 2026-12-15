@@ -48,6 +48,17 @@ to list affected calls. Add the indicated effect to the enclosing public row:
 `File.CreateHardLink` and `FileInfo.CreateAsHardLink` now charge `fs:w`.
 The new `Dns.Resolve*` queries charge `net:r` instead of an unknown call.
 
+### Fixed
+
+- **A counterexample prints a negative integer as a negative number** (#1971). When
+  `calor --verify` refutes a contract (`Calor0712`: some input violates a postcondition), it
+  prints that input. A negative `int` was printed as its unsigned 32-bit pattern: `-1073676270` appeared
+  as `3221291026`, which is not an `int`. Values of signed types (`sbyte`, `short`, `int`,
+  `long`) now print signed, so the printed inputs can be pasted into a test. Unsigned types
+  print as before. The same applies to the loop variable in a loop-invariant
+  counterexample. Only the printed text was wrong: which contracts are reported did not
+  change. Cached verification results are recomputed once (cache format 1.25).
+
 ## [0.33.0] - 2026-12-14
 
 Calor 0.33 declares the first edition, **edition 2026**. An *edition* is a named set of
