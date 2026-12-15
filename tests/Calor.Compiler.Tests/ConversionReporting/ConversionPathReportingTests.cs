@@ -261,12 +261,29 @@ public class ConversionPathReportingTests : IDisposable
         Assert.Equal(ConversionTrigger.UnsupportedConstruct, kept.Trigger);
         Assert.Equal(ConversionEnabledBy.PassthroughOnError, kept.EnabledBy);
 
-        // A preservation that happens without passthrough stays interop under lossy plus passthrough.
-        var usingDecl = Convert("public class S { public int M() { using var d = new System.IO.MemoryStream(); return 1; } }",
-            new ConversionOptions { Fidelity = ConversionFidelity.Lossy, PassthroughOnError = true });
-        var usingKept = usingDecl.Losses.Where(l => l.Kind == ConversionLossKind.InteropPreserved).ToList();
-        Assert.NotEmpty(usingKept);
-        Assert.All(usingKept, l => Assert.Equal(ConversionPath.Interop, l.Path));
+        // A later local function can change scope when the declaration becomes a using block.
+        const string plain = "public class S { public int M() { using var d = new System.IO.MemoryStream(); return 1; } }";
+        const string scoped = "public class S { public int M() { using var d = new System.IO.MemoryStream(); int Local() => 1; return Local(); } }";
+        foreach (var passthrough in new[] { false, true })
+        {
+            var options = new ConversionOptions { Fidelity = ConversionFidelity.Lossy, PassthroughOnError = passthrough };
+            var native = Convert(plain, options);
+            Assert.True(native.Success);
+            Assert.Empty(native.Losses);
+            Assert.Equal("native", native.Paths.Outcome);
+            Assert.Contains("using d =", native.CalorSource);
+
+            var preserved = Convert(scoped, options);
+            var usingKept = preserved.Losses.Where(l => l.Kind == ConversionLossKind.InteropPreserved).ToList();
+            Assert.NotEmpty(usingKept);
+            Assert.All(usingKept, l =>
+            {
+                Assert.Equal("using-declaration", l.Feature);
+                Assert.Equal(ConversionPath.Interop, l.Path);
+                Assert.Null(l.Trigger);
+                Assert.Null(l.EnabledBy);
+            });
+        }
 
         // An escalated expression is preserved without passthrough too (at the member
         // boundary), so passthrough moving it to the statement boundary is not passthrough.
