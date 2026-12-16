@@ -6,6 +6,13 @@ module RecordTest RecordTest overflow unchecked
       return (X + Y)
 
 
+  record Offset struct readonly (int:X, int:Y)
+
+  record Position struct
+    property int:X
+      get public
+      set public
+
   module RecordFixture
     func Run () → int
       ! unknown
@@ -21,4 +28,10 @@ module RecordTest RecordTest overflow unchecked
       let _preToString009 = a.ToString()
       if (_preToString009 != "Point { X = 3, Y = 4 }")
         return (-3)
+      let offset = new Offset(2, 3)
+      let position = new Position() { X = offset.X }
+      var copy = position
+      set copy.X offset.Y
+      if ((position.X != 2) || (copy.X != 3))
+        return (-4)
       return (((c . X * 1000) + (c . Y * 10)) + a.Sum())

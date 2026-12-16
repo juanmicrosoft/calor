@@ -6043,7 +6043,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         if (node.IsReadOnly) modifiers += " readonly";
         if (node.IsPartial) modifiers += " partial";
 
-        var keyword = node.IsRecord ? "record" : node.IsStruct ? "struct" : "class";
+        var keyword = node.IsRecord ? (node.IsStruct ? "record struct" : "record")
+            : node.IsStruct ? "struct" : "class";
 
         // Build type parameters
         var typeParams = "";

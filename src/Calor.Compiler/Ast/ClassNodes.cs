@@ -575,8 +575,8 @@ public sealed class ClassDefinitionNode : TypeDefinitionNode
         IsRecord = isRecord;
         RecordParameters = recordParameters;
         RecordBaseArguments = recordBaseArguments;
-        if (isRecord && (isStruct || isStatic || isModule || isReadOnly))
-            throw new ArgumentException("A native record declaration represents a C# record class.");
+        if (isRecord && (isStatic || isModule || (isReadOnly && !isStruct)))
+            throw new ArgumentException("Records cannot be static; only record structs can be readonly.");
         if (!isRecord && (recordParameters != null || recordBaseArguments != null))
             throw new ArgumentException("Positional record metadata requires a record declaration.");
         IsStatic = isStatic || isModule;
@@ -606,11 +606,12 @@ public sealed class ClassDefinitionNode : TypeDefinitionNode
         RecordPositionalProperties = Array.Empty<PropertyNode>();
         var recordSelfType = typeParameters.Count == 0 ? name
             : $"{name}<{string.Join(",", typeParameters.Select(parameter => parameter.Name))}>";
-        bool IsCopyConstructor(ConstructorNode constructor) => !constructor.IsStatic
+        bool IsCopyConstructor(ConstructorNode constructor) => !isStruct && !constructor.IsStatic
             && constructor.Parameters.Count == 1 && constructor.Parameters[0].TypeName == recordSelfType;
         if (recordParameters != null || isRecord && constructors.All(constructor => constructor.IsStatic || IsCopyConstructor(constructor)))
         {
             var primaryParameters = recordParameters ?? [];
+            var mutable = isStruct && !isReadOnly;
             // Synthesized declarations participate in binding and effect inference,
             // but emission leaves their implementation to the C# record compiler.
             RecordPositionalProperties = primaryParameters
@@ -621,8 +622,9 @@ public sealed class ClassDefinitionNode : TypeDefinitionNode
                     parameter.TypeName, Visibility.Public, MethodModifiers.None,
                     new PropertyAccessorNode(parameter.Span, PropertyAccessorNode.AccessorKind.Get,
                         null, [], [], new AttributeCollection()),
-                    null,
-                    new PropertyAccessorNode(parameter.Span, PropertyAccessorNode.AccessorKind.Init,
+                    mutable ? new PropertyAccessorNode(parameter.Span, PropertyAccessorNode.AccessorKind.Set,
+                        null, [], [], new AttributeCollection()) : null,
+                    mutable ? null : new PropertyAccessorNode(parameter.Span, PropertyAccessorNode.AccessorKind.Init,
                         null, [], [], new AttributeCollection()),
                     null, new AttributeCollection(), [],
                     identifierSpan: parameter.IdentifierSpan,
@@ -641,7 +643,7 @@ public sealed class ClassDefinitionNode : TypeDefinitionNode
                 new AttributeCollection());
             Constructors = constructors.Append(RecordPrimaryConstructor).ToArray();
         }
-        if (isRecord && !constructors.Any(IsCopyConstructor))
+        if (isRecord && !isStruct && !constructors.Any(IsCopyConstructor))
         {
             var copySpan = IdentifierSpan;
             var original = new ParameterNode(copySpan, "original", recordSelfType, new AttributeCollection());

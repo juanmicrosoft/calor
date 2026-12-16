@@ -245,7 +245,7 @@ public class CSharpInteropBlockTests
 
     [Theory]
     [InlineData("public class C { ~C() { } }", false)]
-    [InlineData("public record struct C(int Value);", false)]
+    [InlineData("public partial record struct C(int Value);", false)]
     [InlineData("#if NEVER\r\nmalformed \" \u03c0\r\n#endif\r\npublic class C { }", false)]
     [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\")]", true)]
     [InlineData("namespace A { class C { } }\r\nnamespace B { class D { } }", true)]

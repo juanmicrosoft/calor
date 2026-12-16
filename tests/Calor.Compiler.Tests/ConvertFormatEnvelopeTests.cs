@@ -422,11 +422,10 @@ public class ConvertFormatEnvelopeTests : IDisposable
     [Fact]
     public void Convert_TextMode_WithLosses_PrintsLossSummary_NotSuccessLine()
     {
-        // Record structs remain exact, counted interop rather than record classes.
         var csFile = WriteFile("Rec.cs", """
             namespace N
             {
-                public record struct Person(string Name, int Age);
+                public partial record struct Person(string Name, int Age);
             }
             """);
 
@@ -438,7 +437,7 @@ public class ConvertFormatEnvelopeTests : IDisposable
         Assert.Contains("InteropPreserved", stdOut);
         // The loss line carries a file:line location.
         Assert.Contains("Rec.cs:", stdOut);
-        Assert.Contains("[record-struct]", stdOut);
+        Assert.Contains("[record-partial]", stdOut);
     }
 
     [Fact]
@@ -447,7 +446,7 @@ public class ConvertFormatEnvelopeTests : IDisposable
         var csFile = WriteFile("Rec2.cs", """
             namespace N
             {
-                public record struct Point(int X, int Y);
+                public partial record struct Point(int X, int Y);
             }
             """);
 
@@ -462,7 +461,7 @@ public class ConvertFormatEnvelopeTests : IDisposable
         Assert.Equal(0, data.GetProperty("dropCount").GetInt32());
 
         var loss = data.GetProperty("losses").EnumerateArray()
-            .Single(l => l.GetProperty("feature").GetString() == "record-struct");
+            .Single(l => l.GetProperty("feature").GetString() == "record-partial");
         Assert.Equal("InteropPreserved", loss.GetProperty("kind").GetString());
         Assert.True(loss.GetProperty("line").GetInt32() >= 1);
 
@@ -681,7 +680,7 @@ public class ConvertFormatEnvelopeTests : IDisposable
     {
         // #1609: the injected error rejects every output, so whole-file preservation (the
         // last rung) fails the check too. Only then is the conversion refused.
-        var input = WriteFile("Validation.cs", "public record struct R(int X);");
+        var input = WriteFile("Validation.cs", "public partial record struct R(int X);");
         var output = Path.ChangeExtension(input, ".calr");
         if (existing) Assert.Equal(0, RunCli("convert", input).ExitCode);
         var before = ArtifactBytes(output);
@@ -768,7 +767,7 @@ public class ConvertFormatEnvelopeTests : IDisposable
     [InlineData("receipt")]
     public async Task Convert_Receipt_RefusesStalePreparedInputsOrGenerationBases(string changed)
     {
-        var input = WriteFile("Stale.cs", "public record struct R(int X);");
+        var input = WriteFile("Stale.cs", "public partial record struct R(int X);");
         var output = Path.ChangeExtension(input, ".calr");
         var receiptPath = output + ".conversion.json";
         Assert.Equal(0, RunCli("convert", input).ExitCode);
@@ -818,7 +817,7 @@ public class ConvertFormatEnvelopeTests : IDisposable
     [Fact]
     public async Task Convert_Receipt_FinalReceiptFailureReportsAlreadyWrittenOutput()
     {
-        var input = WriteFile("FinalReceipt.cs", "public record struct R(int X);");
+        var input = WriteFile("FinalReceipt.cs", "public partial record struct R(int X);");
         var output = Path.ChangeExtension(input, ".calr");
         var receiptPath = output + ".conversion.json";
         var run = await InvokeReceiptCommandAsync([input, "--format", "json"],
