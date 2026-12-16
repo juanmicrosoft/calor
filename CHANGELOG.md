@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Compatibility note
 
+- **Stale conversion warnings (#1733).** `calor --input`, `calor check` and
+  MSBuild now warn when a matching conversion receipt shows that a preserved
+  C# `using` declaration can convert to native Calor. Run `calor migrate` again
+  on the original C# to refresh it. `calor check` can print `Calor1013` even
+  on success. Its JSON output and the `calor_check` MCP `loop` action list
+  these warnings in `warnings`, separate from `failures`.
+
 - **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
   changed how the parser prints help and errors. Help omits boolean default
   labels and can end with fewer blank lines. On a parse error, the help on
@@ -61,6 +68,14 @@ The new `Dns.Resolve*` queries charge `net:r` instead of an unknown call.
   `char` cases reported `Calor0502`. The generated `switch` was correct each time. A
   repeated case, and a case after `case _`, are still reported. A repeated literal is now
   reported once; it used to be reported twice.
+- **A counterexample prints a negative integer as a negative number** (#1971). When
+  `calor --verify` refutes a contract (`Calor0712`: some input violates a postcondition), it
+  prints that input. A negative `int` was printed as its unsigned 32-bit pattern: `-1073676270` appeared
+  as `3221291026`, which is not an `int`. Values of signed types (`sbyte`, `short`, `int`,
+  `long`) now print signed, so the printed inputs can be pasted into a test. Unsigned types
+  print as before. The same applies to the loop variable in a loop-invariant
+  counterexample. Only the printed text was wrong: which contracts are reported did not
+  change. Cached verification results are recomputed once (cache format 1.25).
 
 ## [0.33.0] - 2026-12-14
 

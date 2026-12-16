@@ -1,0 +1,11 @@
+{
+  "featureKey": "conditional-unmodeled-placement",
+  "supportLevel": "Partial",
+  "lossKindCertifiedAbsent": "InteropPreserved",
+  "runtimeEntryPoint": "Get",
+  "runtimeExpectedInt": 0,
+  "convertedRuntimeEntryPoint": "Get",
+  "convertedExpectedUndefinedInt": 0,
+  "convertedExpectedDefinedInt": 1,
+  "definedSymbols": ["FEATURE"]
+}

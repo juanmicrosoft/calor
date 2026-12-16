@@ -49,7 +49,7 @@ const sectionOrder: Record<string, number> = {
 };
 
 function getSlugFromPath(filePath: string): string {
-  const relativePath = path.relative(DOCS_DIR, filePath);
+  const relativePath = path.relative(DOCS_DIR, filePath).split(path.sep).join('/');
   let slug = relativePath.replace(/\.mdx?$/, '');
 
   // Handle index files

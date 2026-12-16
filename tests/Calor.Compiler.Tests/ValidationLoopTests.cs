@@ -322,6 +322,13 @@ public sealed class ValidationLoopTests : IDisposable
                 => (result == x)
                 return x
             """);
+        var companionPath = Path.Combine(_directory, "companion.calr");
+        File.WriteAllText(companionPath, """
+            module Companion Companion block
+              func Twice public (int:x) → int
+                !
+                return x * 2
+            """);
         var stateDirectory = Calor.Compiler.Commands.TestCommand.CheckReuseState.DirectoryFor(_directory)!;
         if (Directory.Exists(stateDirectory))
             Directory.Delete(stateDirectory, recursive: true);
@@ -332,13 +339,14 @@ public sealed class ValidationLoopTests : IDisposable
 
         var unchanged = await RunAsync(mcp);
         Assert.Equal(Comparable(first), Comparable(unchanged));
-        Assert.Equal(new[] { Path.GetFullPath(SourcePath), Path.GetFullPath(otherPath) }.Order(StringComparer.Ordinal),
+        Assert.Equal(new[] { SourcePath, otherPath, companionPath }.Select(Path.GetFullPath).Order(StringComparer.Ordinal),
             Calor.Compiler.Commands.TestCommand.CheckReuseState.LastReused(_directory)!.Select(Path.GetFullPath));
 
         File.WriteAllText(otherPath, File.ReadAllText(otherPath).Replace("    return x", "    let int:y = x\n    return y"));
         var edited = await RunAsync(mcp);
         var reused = Calor.Compiler.Commands.TestCommand.CheckReuseState.LastReused(_directory)!.Select(Path.GetFullPath).ToArray();
         Assert.Contains(Path.GetFullPath(SourcePath), reused);
+        Assert.Contains(Path.GetFullPath(companionPath), reused);
         Assert.DoesNotContain(Path.GetFullPath(otherPath), reused);
         Directory.Delete(stateDirectory, recursive: true);
         var fresh = await RunAsync(mcp);

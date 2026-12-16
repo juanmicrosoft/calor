@@ -5,8 +5,22 @@ converts and round-trips are **vendored here as git submodules pinned at exact
 commits**. This ends the former un-pinned external dependency
 (`~/sources/repos/experimental/github-top10`) — an un-pinned corpus is an
 unreproducible epoch (wedge plan v0.11 §2 D-W4.2, `docs/plans/wedge-w4-prereqs.md`
-§4). The fourth corpus member, **Synthetic**, stays in-repo at
-`tests/Calor.RoundTrip.Synthetic` (not a submodule).
+§4). Three more subjects live in the repository, outside `Calor.sln`:
+
+| Subject | Path | Target | SDK 10 | SDK 11 |
+|---------|------|--------|--------|--------|
+| Synthetic | `tests/Calor.RoundTrip.Synthetic` | net10.0 | Required | Required |
+| Synthetic2 | `tests/Calor.RoundTrip.Synthetic2` | net10.0 | Required | Required |
+| Synthetic3 | `tests/Calor.RoundTrip.Synthetic3` | net11.0 | N/A | Required |
+
+The harness probes `dotnet --version` in the temporary directory, not the checkout.
+Use `--dotnet dotnet` for PATH selection and pass the same SDK major to
+`scripts/roundtrip_baselines.py check --sdk 10` or `--sdk 11`. Nightly updates
+require the full SDK 11 inventory. Synthetic3 builds its library and tests as
+C# 15. Only the nested `Memory` project enables preview and
+`updated-memory-safety-rules` for `safe` and `unsafe(...)` (#1638, CS8652).
+Both modes provisionally measured 7/7 passing tests on SDK 11.0.101 locally;
+all five files converted with losses. Confirm the floors on hosted main.
 
 ## Pinned subjects
 
@@ -40,7 +54,7 @@ stage. As of this vendoring, all three pass (see "First fidelity measurement").
 ## Build/measurement caveats (recorded honestly)
 
 The vendored sources are kept **verbatim at their pinned commit** — we never edit
-the subjects. To build them on Calor's pinned SDK the harness applies these
+the subjects. To build them on the leg's SDK the harness applies these
 **working-copy-only** transforms (the submodule tree is untouched):
 
 1. **No source retargeting.** Each subject is built/tested at a TFM it declares at
@@ -52,8 +66,7 @@ the subjects. To build them on Calor's pinned SDK the harness applies these
    `net9.0` test leg is not run.)
 2. **`global.json` neutralized in the working copy.** A subject may pin its own SDK
    (FluentValidation pins `9.0.0`, which is not installed); the harness drops
-   `global.json` from the throwaway working copy so every subject builds on Calor's
-   pinned SDK.
+   `global.json` from the throwaway working copy so the temporary directory's SDK applies.
 3. **`NuGetAudit=false` and `TreatWarningsAsErrors=false`** are passed to the
    subject builds. The subjects are measurement targets, **not** held to Calor's
    own zero-warning policy: `NuGetAudit=false` stops a NuGet advisory (`NU1903`,
@@ -127,7 +140,8 @@ conversion refuses any recorded semantic loss, so it keeps fewer files than the
 Lossy leg. `DefaultModeOptionsParityTests` parses a flagless `convert` command
 line and fails if the harness's default-mode options ever differ from it.
 
-CI runs the two legs as parallel matrix entries of `roundtrip-verification`.
+CI runs both modes in `roundtrip-verification` (SDK 10) and `net11-roundtrip`
+(SDK 11, on main, manual runs and PRs changing `test.yml`).
 Each leg blocks on its own floors (below). In both legs, a file whose converted
 output does not build keeps its original C#. It stays in the denominator as a
 failure, but its behavior is not tested through Calor. The
@@ -142,7 +156,7 @@ the harness's `ProjectConfigs.cs` limits.
 
 `roundtrip-baselines.yml` measures both modes nightly (or by manual dispatch)
 on main. Measurement jobs have read-only credentials. Only after both jobs
-succeed does a separate job validate all ten reports and propose a PR. It
+succeed does a separate job validate all twelve reports and propose a PR. It
 never pushes to main or merges a PR. The repository must allow GitHub Actions
 to create pull requests; branch protection and required review still apply.
 PRs opened with `GITHUB_TOKEN` do not automatically trigger other workflows;
@@ -432,7 +446,8 @@ dropped. Each project writes `<Project>-member-oracle.json`, which lists every
 member with its status, skip reason, input count and witnesses, plus a Markdown
 summary.
 
-CI runs this as the `member-oracle` job, one matrix entry per subject.
+CI runs this as the `member-oracle` job. It has no SDK 11 leg, so Synthetic3
+is not part of the oracle inventory.
 When it landed (2026-10-22), it exercised 92 of 289 files:
 
 | Subject | Files exercised | Distinct members compared | Never compared |
@@ -483,6 +498,7 @@ The blocking thresholds are explicit and overridable with `--min-coverage` and
 |---------|---------------|----------------|----------------|----------------|
 | Synthetic | 62.5% | 62.5% | 100% (5/5) | 100% (5/5) |
 | Synthetic2 | 25.0% | 25.0% | 100% (1/1) | 100% (1/1) |
+| Synthetic3 (SDK 11 only) | 100% (5/5) | 0% (0/5) | 100% (5/5) | 0% (0/5) |
 | MediatR | 55.0% | 40.0% | 25.0% (8/32) | 15.6% (5/32) |
 | Serilog | 30.0% | 25.0% | 12.5% (14/112) | 8.9% (10/112) |
 | FluentValidation | 50.0% | 48.0% | 46.0% (64/139) | 3.6% (5/139) |

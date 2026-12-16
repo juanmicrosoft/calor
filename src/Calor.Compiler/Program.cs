@@ -36,7 +36,8 @@ public class Program
         // Parse telemetry options through System.CommandLine so every accepted
         // delimiter/form has the same behavior as command execution.
         var earlyParseResult = rootCommand.Parse(args);
-        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption);
+        var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption)
+            || earlyParseResult.CommandResult.Command.Name == "classify-change";
         var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
         if (!CalorTelemetry.IsInitialized || telemetryPreviewEarly)
         {
@@ -420,6 +421,7 @@ public class Program
         rootCommand.Subcommands.Add(ImportCommand.Create());
         rootCommand.Subcommands.Add(VerifyCommand.Create());
         rootCommand.Subcommands.Add(ReviewPacketCommand.Create());
+        rootCommand.Subcommands.Add(ClassifyChangeCommand.Create());
         rootCommand.Subcommands.Add(LspCommand.Create());
         rootCommand.Subcommands.Add(McpCommand.Create());
         var primer = new Command("primer", "Print the Calor syntax primer");
@@ -573,6 +575,14 @@ public class Program
             }
 
             Ids.DeclarationIdentityStore.SyncActiveInputs(input.Select(file => file.FullName));
+            foreach (var file in input)
+            {
+                foreach (var warning in Migration.ConversionReceipt.StaleWarnings(file.FullName))
+                {
+                    if (diagnosticSink == null) Console.Error.WriteLine(warning);
+                    else diagnosticSink.Add(warning);
+                }
+            }
             var driverResult = CompilationDriver.CompileAll(
                 input,
                 file =>

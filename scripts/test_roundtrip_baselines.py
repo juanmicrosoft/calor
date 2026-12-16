@@ -130,7 +130,7 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(SOURCE_COMMIT, result["_writeback"]["source_commit"])
         self.assertEqual(SOURCE_RUN, result["_source_run"])
         self.assertEqual(UPDATED_AT, result["_updated_at"])
-        self.assertEqual(10, len(result["_writeback"]["report_sha256"]))
+        self.assertEqual(len(gate.PROJECTS) * len(gate.MODES), len(result["_writeback"]["report_sha256"]))
         self.assertEqual(hashlib.sha256(self.report_path().read_bytes()).hexdigest(),
                          result["_writeback"]["report_sha256"]["lossy/MediatR-roundtrip.json"])
         self.assertEqual(self.baseline, gate.load_baseline(self.path))
@@ -287,6 +287,34 @@ class BaselineTests(unittest.TestCase):
             self.update()
         with self.assertRaisesRegex(ValueError, "directory is missing"):
             gate.load_reports(self.root / "absent", "lossy")
+
+    def test_both_sdk_legs_require_shared_projects(self):
+        for mode in gate.MODES:
+            self.report_path(mode, "Synthetic").unlink()
+            for sdk in (10, 11):
+                with self.assertRaisesRegex(ValueError, "missing .*Synthetic"):
+                    gate.load_reports(self.reports / mode, mode, sdk)
+
+    def test_synthetic3_is_required_only_on_net11(self):
+        for mode in gate.MODES:
+            directory = self.reports / mode
+            with self.assertRaisesRegex(ValueError, "unexpected .*Synthetic3"):
+                gate.load_reports(directory, mode, 10)
+            self.report_path(mode, "Synthetic3").unlink()
+            args = ("--reports", str(directory), "--mode", mode)
+            ten = self.cli("check", *args, "--sdk", "10")
+            self.assertEqual(0, ten.returncode, ten.stderr)
+            self.assertIn("Synthetic3: N/A", ten.stdout)
+            eleven = self.cli("check", *args, "--sdk", "11")
+            self.assertNotEqual(0, eleven.returncode)
+            self.assertIn("missing ['Synthetic3']", eleven.stderr)
+
+    def test_synthetic3_coverage_regression_blocks_both_modes(self):
+        for mode in gate.MODES:
+            reports, _ = gate.load_reports(self.reports / mode, mode, 11)
+            reports["Synthetic3"]["coverage_fraction"] -= 0.01
+            with self.assertRaisesRegex(ValueError, "Synthetic3: coverage_fraction"):
+                gate.check_floors(self.baseline, reports, mode)
 
     def test_rejects_duplicate_project_even_with_another_filename(self):
         duplicate = self.report_path().with_name("zz-duplicate-roundtrip.json")

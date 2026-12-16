@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.RoundTrip.Harness.Tests/Calor.RoundTrip.Harness.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1856: Synthetic3 C# 15 syntax-kind inventory and coverage thresholds"
+}

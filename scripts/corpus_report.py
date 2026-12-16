@@ -190,6 +190,68 @@ def index_contracts(directory):
     return with_contracts, unread
 
 
+def nullable_oblivious(copy, per_file):
+    """#1834: probe only the outer module header, never text inside a preserved payload."""
+    project = f"src/{copy.name}/{copy.name}.csproj"
+    framework = PROJECTS[copy.name][1]
+    nullable = subprocess.check_output(
+        ["dotnet", "msbuild", project, f"-p:TargetFramework={framework}", "-getProperty:Nullable"],
+        cwd=copy, text=True).strip()
+    classes = {kind: {"modules": 0, "oblivious": 0} for kind in ("native", "partly_preserved")}
+    excluded = Counter()
+    headers = {}
+    suffix = b" nullable oblivious"
+    for row in per_file:
+        kind = row["class"]
+        if kind not in classes:
+            excluded[kind] += 1
+            continue
+        path = row["output"]
+        source = (copy / path).read_bytes()
+        header = re.search(rb"^(?:\xef\xbb\xbf)?module [^\r\n]+", source, re.MULTILINE)
+        if not header:
+            raise ValueError(f"Missing module header: {path}")
+        classes[kind]["modules"] += 1
+        if header.group().endswith(suffix):
+            classes[kind]["oblivious"] += 1
+            headers[path] = header.end()
+
+    column = {"project_nullable": nullable or None, **classes,
+              "unwritten": excluded["unwritten"], "whole_file_preserved": excluded["whole_file_preserved"],
+              "probe": {}}
+    # Stay under the same global.json, but force fresh compilation and fresh per-file records.
+    with tempfile.TemporaryDirectory(dir=copy.parent) as temp:
+        scratch = Path(temp) / copy.name
+        shutil.copytree(copy, scratch, ignore=shutil.ignore_patterns("bin", "obj", UNKNOWN_EFFECTS))
+        for path, end in headers.items():
+            source = (scratch / path).read_bytes()
+            (scratch / path).write_bytes(source[:end - len(suffix)] + source[end:])
+        log = Path(temp) / "probe.log"
+        result = build(scratch, project, framework, False, log)
+        column["probe_build"] = result["status"]
+        library = (scratch / project).parent
+        diagnostics = {path: Counter() for path in headers}
+        # build.errors stops at 20 and omits warnings. MSBuild replays lines in its summary.
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        for line in dict.fromkeys(line.strip() for line in lines):
+            match = re.match(r"^\s*(.+?\.calr)(?:\([\d,]+\))?: (?:Calor )?(?:error|warning) (\w+\d+):", line)
+            if match:
+                file, code = match.groups()
+                path = (library / file).relative_to(scratch).as_posix()
+                if path in diagnostics:
+                    diagnostics[path][code] += 1
+        for path, counts in diagnostics.items():
+            relative = (scratch / path).relative_to(library)
+            record = scratch / UNKNOWN_EFFECTS / f"{relative}.unknown-effects.json"
+            if not record.is_file():
+                raise ValueError(f"No scratch compile record for {path}: {result['errors'][:1]}")
+            data = json.loads(record.read_text(encoding="utf-8"))
+            if not data["measured"] and (not counts or data["reason"].startswith("exception:")):
+                raise ValueError(f"Incomplete scratch compile for {path}: {data['reason']}")
+            column["probe"][path] = dict(sorted(counts.items())) or "compiles clean"
+    return column
+
+
 def code_density(copy, per_file):
     """#1746: migrated .calr tokens over the tokens of the C# file each replaces, o200k proxy."""
     written = [row for row in per_file if row["class"] in DENSITY_CLASSES]
@@ -226,7 +288,8 @@ def code_density(copy, per_file):
     }
 
 
-COLUMNS = {"unknown_effect_share": unknown_effect_share, "code_density": code_density}
+COLUMNS = {"unknown_effect_share": unknown_effect_share, "code_density": code_density,
+           "nullable_oblivious": nullable_oblivious}
 # #1647 decision 2 (b): native files each project must keep, at the counts measured when #1647
 # closes. A fall fails the scheduled job. Only a reviewed pull request may lower a floor, naming
 # the files and the reason, as `_update_workflow.lowering` in eng/roundtrip-baselines.json says.

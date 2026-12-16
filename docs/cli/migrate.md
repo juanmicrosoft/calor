@@ -220,8 +220,12 @@ pair; the error does not mean the output was unchanged.
 
 Receipts detect generation changes, not converter authenticity or native
 support. They do not capture the complete evaluated-project, generator or
-effect-manifest closure. Lossy partial-class merging and build/LSP/cache
-validation do not use these receipts yet.
+effect-manifest closure. `calor --input`, `calor check` and MSBuild warn
+(`Calor1013`) when replay of a matching receipt shows that a preserved
+synchronous `using` declaration now converts natively. `check --format json`
+lists these warnings separately from failures. Missing or outdated evidence
+does not trigger a warning. Builds never rewrite the block. Run `calor migrate`
+again on the original inputs to apply current conversion and fallback rules.
 
 ---
 
@@ -391,6 +395,15 @@ The effects-default build also sets `CalorUnknownEffectReport` (#1802). The
 the files the effect pass did not reach, and the 20 most frequent unknown callees.
 The artifact keeps every per-file record and the full callee list under
 `unknown-effects/<project>/`. Whole-file preserved files contain no callables.
+
+`columns.nullable_oblivious` reports the evaluated MSBuild `Nullable` property
+(`null` if unset) and counts native and partly preserved module headers carrying
+`nullable oblivious`. It lists whole-file preservation and unwritten inputs
+separately. The job removes the suffix only in a scratch copy of each project
+and repeats the effects-default build. `probe` maps each affected
+`.calr` path to warning and error counts by code or `compiles clean`. These are
+all diagnostics at that path, not just new ones. A clean result does not prove
+that the module's public nullability metadata stayed the same.
 
 ### Markdown Report
 

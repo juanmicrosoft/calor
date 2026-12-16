@@ -17,7 +17,7 @@ function sendEvent({ action, category, label, value }: GTagEvent) {
 
 // --- High Priority ---
 
-export function trackCtaClick(button: 'get_started' | 'github') {
+export function trackCtaClick(button: 'get_started' | 'github' | 'explore') {
   sendEvent({ action: 'cta_click', category: 'engagement', label: button });
 }
 

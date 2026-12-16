@@ -99,7 +99,10 @@ public sealed class VerificationCacheEntry
     // translation. Their REF keys can match older entries produced with literal-name semantics.
     // 1.24: non-scalar type names retain case. Recheck verdicts produced with merged
     // user-type field registries and solver sorts.
-    public const string CurrentFormatVersion = "1.24";
+    // 1.25: counterexample bindings print signed integer values in two's complement. Older
+    // refuted entries store the rendered text with the unsigned numeral (a negative int as a
+    // number above int.MaxValue); the bump evicts them so a warm cache shows the fixed text.
+    public const string CurrentFormatVersion = "1.25";
 
     /// <summary>#778: the compiler-semantics ledger version that produced this entry.
     /// A verdict computed under different compile semantics must not be served, even

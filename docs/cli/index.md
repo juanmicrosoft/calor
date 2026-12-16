@@ -49,6 +49,7 @@ dotnet tool update -g calor
 | [`calor fix`](/calor/cli/fix/) | Bulk, reversible source rewrites (e.g. drop legacy closing-tag IDs) |
 | `calor import` | Generate effect manifests (and assumed-provenance contract facts) for a package's public surface |
 | `calor review-packet` | Assemble a per-change review packet that leads with the unproven remainder |
+| [`calor classify-change`](/calor/cli/classify-change/) | Compare obligations in two local Git commits against the base policy |
 | [`calor mcp`](/calor/cli/mcp/) | Start MCP server for AI agent tool integration |
 | `calor primer` | Print the bundled syntax primer to stdout. No project, MCP server, or network connection is required. |
 | [`calor self-check docs`](/calor/cli/self-check/) | Verify agent-facing docs against the implementation (keywords, diagnostic codes, effect codes, parseable examples, version); exits nonzero on drift |
@@ -102,7 +103,8 @@ codes are preserved. CLI cancellation exits 130; MCP cancellation propagates.
 Compilation failure skips building and testing. Build failure skips testing;
 verification findings already computed from the snapshot remain in the result.
 
-Text mode prints only failures, or one concise success line. `--timeout` sets
+Text mode prints failures or one concise success line, plus any stale conversion
+warnings (`Calor1013`). JSON lists these in `warnings`, not `failures`. `--timeout` sets
 the per-build/test timeout in seconds (1–600, default 600).
 `--verification-timeout` sets the solver timeout per contract in milliseconds
 (positive, default 5000). These are not a total-call deadline.

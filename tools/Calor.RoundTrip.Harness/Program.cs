@@ -26,7 +26,7 @@ switch (command)
     case "gen-tasks":
         return await GenTasksCommand(cliArgs.Skip(1).ToArray());
     case "mine":
-        return MineCommand(cliArgs.Skip(1).ToArray());
+        return await MineCommand(cliArgs.Skip(1).ToArray());
     case "enumerate-supply":
         return await EnumerateSupplyCommand(cliArgs.Skip(1).ToArray());
     case "screen-determinism":
@@ -116,7 +116,7 @@ async Task<int> OracleCommand(string[] args)
         if (!args[i].StartsWith("--", StringComparison.Ordinal)) names.Add(args[i]);
     }
     if (args.Contains("--all"))
-        names = ProjectConfigs.KnownProjects.ToList();
+        names = await ProjectConfigs.DefaultProjectsAsync(dotnetPath);
     if (names.Count == 0)
     {
         Console.Error.WriteLine("oracle requires a project name or --all.");
@@ -247,8 +247,8 @@ async Task<int> RunCommand(string[] runArgs)
     var projectsDir = GetOption(runArgs, "--projects-dir")
         ?? ProjectConfigs.DefaultCorpusDir;
     var outputDir = GetOption(runArgs, "--output") ?? "conversion-reports";
-    var dotnetPath = GetOption(runArgs, "--dotnet")
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet/dotnet");
+    var localDotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet/dotnet");
+    var dotnetPath = GetOption(runArgs, "--dotnet") ?? (File.Exists(localDotnet) ? localDotnet : "dotnet");
     var runAll = runArgs.Contains("--all");
     var enableBisect = runArgs.Contains("--bisect");
     // Optional build-timeout override (minutes) — mainly for CI/large cold-cache runs
@@ -310,7 +310,7 @@ async Task<int> RunCommand(string[] runArgs)
     var projectNames = new List<string>();
     if (runAll)
     {
-        projectNames = ProjectConfigs.KnownProjects.ToList();
+        projectNames = await ProjectConfigs.DefaultProjectsAsync(dotnetPath);
     }
     else
     {
@@ -370,8 +370,7 @@ async Task<int> RunCommand(string[] runArgs)
         // We do NOT pre-restore OriginalProjectPath here — a vendored corpus project
         // may pin its own SDK via global.json (e.g. FluentValidation pins 9.0.0),
         // which would make `dotnet` refuse to start in that directory. The working
-        // copy neutralizes corpus global.json so every subject builds on Calor's
-        // pinned .NET 10 SDK.
+        // copy neutralizes corpus global.json so the temporary SDK applies.
         using var cancellation = new CancellationTokenSource();
         ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
         {
@@ -507,9 +506,9 @@ async Task<int> GenTasksCommand(string[] genArgs)
         { "--projects-dir", "--output", "--dotnet", "--native-bar", "--max-candidates", "--target", "--source", "--stratum", "--scan-commits" };
     var projectNames = new List<string>();
     if (genArgs.Contains("--synthetic"))
-        projectNames = ProjectConfigs.SyntheticProjects.ToList();
+        projectNames = await ProjectConfigs.DefaultProjectsAsync(dotnetPath, syntheticOnly: true);
     else if (genArgs.Contains("--all"))
-        projectNames = ProjectConfigs.KnownProjects.ToList();
+        projectNames = await ProjectConfigs.DefaultProjectsAsync(dotnetPath);
     else
     {
         for (int i = 0; i < genArgs.Length; i++)
@@ -865,7 +864,7 @@ async Task<int> EnumerateSupplyCommand(string[] args)
         // expressible candidates, so including them would inflate the very ceiling the plan §4
         // go/no-go consumes. Opt in explicitly if you want them.
         projectNames = args.Contains("--include-synthetic")
-            ? ProjectConfigs.KnownProjects.ToList()
+            ? await ProjectConfigs.DefaultProjectsAsync("dotnet")
             : ProjectConfigs.KnownProjects.Where(p => !ProjectConfigs.SyntheticProjects.Contains(p)).ToList();
     }
     else
@@ -1021,7 +1020,7 @@ RoundTripConfig CloneForSupply(RoundTripConfig c, string workDir) => new()
 // Cheap diagnostic: mine the revert-upstream-bugfix SUPPLY per project (git-only, no build/test).
 // Reports the raw fix-shaped supply, the source+covering-test subset (the "candidates" number), and
 // how many yield a clean source-hunk-only revert vs. are excluded (multi-source / inseparable).
-int MineCommand(string[] mineArgs)
+async Task<int> MineCommand(string[] mineArgs)
 {
     var projectsDir = GetOption(mineArgs, "--projects-dir") ?? ProjectConfigs.DefaultCorpusDir;
     projectsDir = Path.GetFullPath(projectsDir.Replace("~", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
@@ -1030,7 +1029,7 @@ int MineCommand(string[] mineArgs)
 
     var optionsWithValues = new HashSet<string> { "--projects-dir", "--scan-commits", "--samples" };
     var projectNames = new List<string>();
-    if (mineArgs.Contains("--all")) projectNames = ProjectConfigs.KnownProjects.ToList();
+    if (mineArgs.Contains("--all")) projectNames = await ProjectConfigs.DefaultProjectsAsync("dotnet");
     else
     {
         for (int i = 0; i < mineArgs.Length; i++)

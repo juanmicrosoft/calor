@@ -225,7 +225,7 @@ public sealed class CallGraphAnalysis
 
         var core = compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly;
         var handler = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler");
-        if (core.Identity.Version.Major != 10
+        if (core.Identity.Version.Major is not (10 or 11)
             || compilation.GetMetadataReference(core) is not PortableExecutableReference reference
             || reference.FilePath != typeof(int).Assembly.Location
             || handler is not { IsRefLikeType: true }
@@ -236,7 +236,7 @@ public sealed class CallGraphAnalysis
             || !HasAppendFormat(aligned: false) || !HasAppendFormat(aligned: true))
             return false;
 
-        // .NET 10's two-argument default handler disables custom providers and rents
+        // The .NET 10 and 11 two-argument default handlers disable custom providers and rent
         // at least 256 chars. Bound the whole interpolation so neither hex writing
         // nor alignment can grow it; X/x with 0-2 digits uses the nonthrowing parser.
         var length = 0L;
@@ -1414,8 +1414,16 @@ public sealed class CallGraphAnalysis
                 companionTrees.Select(companion => (SyntaxTree)companion.Tree).Prepend(tree),
                 Binding.Metadata.MetadataContext.ProjectionReferences(),
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
-            BindTree(tree, compilation, companionTrees.SelectMany(companion => DeclaredCompanionMethods(
-                compilation, companion.Tree, companion.Projection.Marker, companion.Projection.Callables)));
+            IEnumerable<(IMethodSymbol Method, AstNode Origin)> Methods((SourceProjection Projection, SyntaxTree Tree) companion) =>
+                DeclaredCompanionMethods(compilation, companion.Tree, companion.Projection.Marker, companion.Projection.Callables);
+
+            // Each worker reads one immutable tree and its semantic model. Keep
+            // registration sequential in companion order, including duplicate symbols.
+            var methods = singleEdit != null && companionTrees.Length > 1
+                ? ForEachModule(companionTrees, companion => Methods(companion).ToArray())
+                    .SelectMany(result => result.Value)
+                : companionTrees.SelectMany(Methods);
+            BindTree(tree, compilation, methods);
         }
         memo?.Record(memoKey, source, bindings);
         if (repeat is not null)

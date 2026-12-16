@@ -801,6 +801,30 @@
       "features": ["record", "with_expression", "computed_property"],
       "expectedResult": "partial",
       "notes": "Record with methods and with-expression"
+    },
+    {
+      "id": "101",
+      "file": "Level5_Advanced/101_UsingDeclaration.cs",
+      "level": 5,
+      "features": ["using-declaration"],
+      "expectedResult": "success",
+      "notes": "Keep the stream alive through the return expression"
+    },
+    {
+      "id": "102",
+      "file": "Level5_Advanced/102_ConditionalReceiver.cs",
+      "level": 5,
+      "features": ["conditional-unmodeled-placement", "lambda"],
+      "expectedResult": "success",
+      "notes": "Conditional receiver call in a returned lambda"
+    },
+    {
+      "id": "107",
+      "file": "Level5_Advanced/107_OverflowBlocks.cs",
+      "level": 5,
+      "features": ["checked-block"],
+      "expectedResult": "success",
+      "notes": "Checked and unchecked blocks returning a single value"
     }
   ]
 }

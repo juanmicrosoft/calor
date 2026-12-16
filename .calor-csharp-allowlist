@@ -149,7 +149,5 @@ src/Calor.Compiler/Migration/BreakingWindowRewriter.cs
 # over Git snapshots. The comparison reads compiler AST nodes and lexer tokens
 # to match member contracts and effect rows without comparing method bodies.
 # Pre-register only these compiler-internal paths before implementation.
-# pending
 src/Calor.Compiler/Commands/ClassifyChangeCommand.cs
-# pending
 src/Calor.Compiler/Reporting/ObligationComparison.cs

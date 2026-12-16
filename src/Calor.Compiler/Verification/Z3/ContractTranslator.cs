@@ -2592,7 +2592,7 @@ public sealed class ContractTranslator
     /// <summary>
     /// Gets the bit width and signedness for a type name.
     /// </summary>
-    private (uint Width, bool IsSigned) GetTypeWidthAndSignedness(string typeName)
+    private static (uint Width, bool IsSigned) GetTypeWidthAndSignedness(string typeName)
     {
         var normalizedType = NormalizeTypeName(typeName);
         return normalizedType switch
@@ -2607,6 +2607,17 @@ public sealed class ContractTranslator
             "u64" or "ulong" => (64, false),
             _ => (0, false) // Unsupported type
         };
+    }
+
+    /// <summary>
+    /// The width and signedness this translator gives a variable declared with
+    /// <paramref name="typeName"/>, or false when the type is not a modeled integer. Model
+    /// rendering uses it so a printed value matches the declared type.
+    /// </summary>
+    internal static bool TryGetIntegerType(string typeName, out uint width, out bool isSigned)
+    {
+        (width, isSigned) = GetTypeWidthAndSignedness(typeName);
+        return width != 0;
     }
 
     // ===========================================

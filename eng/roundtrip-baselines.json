@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "_synthetic3": "Provisional local SDK 11.0.101 measurement (#1856), both modes: 7/7 tests, 5/5 files with losses. Confirm on hosted main with the full .NET 11 inventory; the previous writeback does not cover Synthetic3.",
   "_comment": "projects retains the historical Lossy advisory high-water marks (#1005), not known-good results. blocking_floors gates both CI legs in addition to ProjectConfigs.cs (#1586). Initial coverage/native floors equal the existing ProjectConfigs limits. Initial Lossy counts retain the historical baseline; default counts start at zero (no measured pass-count baseline yet) and ratchet on the first successful nightly update. Automatic updates never lower any metric or remove a project/mode (#1030).",
   "_update_workflow": {
     "automatic": "roundtrip-baselines.yml runs nightly or by workflow_dispatch on main only. Read-only jobs measure both modes; a separate publication job proposes an auditable PR only if every report passes all existing floors and main still equals the measured commit. Review and merge the PR normally; no direct push to main.",
@@ -40,6 +41,12 @@
         "round_trip_total": 20,
         "native_fraction": 1,
         "coverage_fraction": 1
+      },
+      "Synthetic3": {
+        "round_trip_passed": 7,
+        "round_trip_total": 7,
+        "native_fraction": 0,
+        "coverage_fraction": 1
       }
     },
     "default": {
@@ -71,6 +78,12 @@
         "round_trip_passed": 20,
         "round_trip_total": 20,
         "native_fraction": 1,
+        "coverage_fraction": 1
+      },
+      "Synthetic3": {
+        "round_trip_passed": 7,
+        "round_trip_total": 7,
+        "native_fraction": 0,
         "coverage_fraction": 1
       }
     }
@@ -105,6 +118,12 @@
       "round_trip_total": 20,
       "native_fraction": 1.0,
       "coverage_fraction": 1.0
+    },
+    "Synthetic3": {
+      "round_trip_passed": 7,
+      "round_trip_total": 7,
+      "native_fraction": 0,
+      "coverage_fraction": 1
     }
   },
   "_writeback": {

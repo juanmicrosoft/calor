@@ -17,7 +17,7 @@ export function WhatsNewBanner() {
           <p className="text-center">
             <span className="font-semibold text-calor-cerulean">v0.33.0</span>
             <span className="text-muted-foreground mx-1.5">&mdash;</span>
-            <span className="text-foreground">Edition 2026 is declared, tests can be written in Calor, and corrected effect checks stop a pure function from reaching effects it does not declare.</span>
+            <span className="text-foreground">Write tests in Calor and see what Edition 2026 means for upgrades.</span>
             <Link
               href="/docs/changelog/"
               className="ml-2 font-medium text-calor-cerulean hover:text-calor-cerulean/80 underline underline-offset-4"

@@ -697,6 +697,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         if (!globalInvalidation && priorCache?.Files != null && !RecordsUnknownEffects)
         {
             priorFiles = new Dictionary<string, BuildFileEntry>(priorCache.Files, pathComparer);
+            if (crossModuleTypes != null && crossModuleReuse.SingleBodyEdit is { } edit)
+                crossModuleTypes.OperatorBindingsMemo.PreferOwnCompilation(edit);
         }
 
         // 4. Process each source file
@@ -751,6 +753,21 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                 return;
             }
             outputPaths[normalizedOutput] = inputPath;
+
+            if (surfaceTier == null)
+            {
+                var warnings = Calor.Compiler.Migration.ConversionReceipt.StaleWarnings(inputPath, out var snapshot);
+                if (warnings.Count > 0)
+                {
+                    var lines = Microsoft.CodeAnalysis.Text.SourceText.From(snapshot).Lines;
+                    foreach (var warning in warnings)
+                    {
+                        var end = lines.GetLinePosition(warning.Span.End);
+                        Log.LogWarning("Calor", warning.Code, null, inputPath, warning.Span.Line, warning.Span.Column,
+                            end.Line + 1, end.Character + 1, warning.Message);
+                    }
+                }
+            }
 
             // 4b. Check cache: can we skip this file?
             if (!globalInvalidation && priorFiles != null)
@@ -1249,7 +1266,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
         {
             if (!TranspileOnly && !generatedValidationFailed)
             {
-                BuildStateCache.Save(newState, OutputDirectory);
+                BuildStateCache.Save(newState, OutputDirectory, batchWrites: true);
             }
         }
         catch (Exception ex)

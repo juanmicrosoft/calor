@@ -570,8 +570,8 @@ public static class FeatureSupport
         ["checked-block"] = new FeatureInfo
         {
             Name = "checked-block",
-            Support = SupportLevel.Full,
-            Description = "checked/unchecked wrapper stripped, body statements fully preserved"
+            Support = SupportLevel.Partial,
+            Description = "A single in-place value return becomes return checked(expr) or return unchecked(expr). Other blocks, including declarations, nested functions and directives, stay raw C# by default."
         },
         ["checked-expression"] = new FeatureInfo
         {
@@ -655,9 +655,9 @@ public static class FeatureSupport
         ["using-declaration"] = new FeatureInfo
         {
             Name = "using-declaration",
-            Support = SupportLevel.NotSupported,
-            Description = "Using declarations are preserved with their complete containing member because resource lifetime extends to the containing scope",
-            Workaround = "Keep the containing member as exact C# interop or rewrite it as an explicit using statement with the same lifetime"
+            Support = SupportLevel.Partial,
+            Description = "Synchronous using declarations become nested using blocks around the rest of the scope. Blocks with directives or later local functions may stay in C#.",
+            Workaround = "Write explicit using blocks with the same lifetime"
         },
         ["standalone-block"] = new FeatureInfo
         {
@@ -712,9 +712,9 @@ public static class FeatureSupport
         ["conditional-unmodeled-placement"] = new FeatureInfo
         {
             Name = "conditional-unmodeled-placement",
-            Support = SupportLevel.NotSupported,
-            Description = "Conditional expressions, accessors, lambdas, switch sections, local functions, and similar unmodeled placements preserve the complete enclosing C# boundary as scoped interop",
-            Workaround = "The source is lossless but non-native; review the counted interop boundary"
+            Support = SupportLevel.Partial,
+            Description = "An optional parameterless receiver call inside a returned expression lambda can lift to two pp return branches. Other expression fragments, parameter lists, accessors, switch sections and local functions retain their enclosing C# boundary.",
+            Workaround = "Review preserved C# for placements that cannot lift to complete statements"
         },
         ["conditional-top-level-statement"] = new FeatureInfo
         {
@@ -755,7 +755,7 @@ public static class FeatureSupport
         {
             Name = "interface-semantics",
             Support = SupportLevel.NotSupported,
-            Description = "Non-public, partial, or otherwise modified interface declarations preserve the complete interface as exact C# interop",
+            Description = "Accessibility modifiers are native; partial and other non-accessibility modifiers preserve the complete interface as exact C# interop",
             Workaround = "Keep the interface as C# interop until declaration modifiers are represented natively"
         },
         ["interface-property-semantics"] = new FeatureInfo
@@ -1427,7 +1427,7 @@ public static class FeatureSupport
             "unsupported-compound-assignment", "unsupported-initializer",
             "unsupported-pattern-operator", "unsupported-prefix-operator",
             "unsupported-slice-subpattern", "unsupported-switch-label", "untyped-block-lambda",
-            "whole-file-preservation", "updated-memory-safety"
+            "using-declaration", "whole-file-preservation", "updated-memory-safety"
         };
 
     private static readonly IReadOnlySet<string> SyntaxDerivedPreservationReasons =
@@ -1447,6 +1447,28 @@ public static class FeatureSupport
                 or "record-positional-parameter-metadata" or "unsafe" or "for" or "tuple-deconstruction"
             || featureName is "binary pattern (and)" or "binary pattern (or)"
             || SyntaxDerivedPreservationReasons.Contains(featureName);
+
+    internal static PreservationDecision AssessUsingDeclaration(SyntaxNode boundary, ConversionResult replay)
+    {
+        var declarations = boundary.DescendantNodes().OfType<LocalDeclarationStatementSyntax>()
+            .Where(local => local.UsingKeyword.IsKind(SyntaxKind.UsingKeyword)).ToArray();
+        if (declarations.Length == 0 || declarations.Any(local => !local.AwaitKeyword.IsKind(SyntaxKind.None))
+            || boundary.SyntaxTree.GetRoot().ContainsDiagnostics || boundary.ContainsDirectives)
+            return new(PreservationDecisionKind.InsufficientContext, "No unconditional synchronous using declaration.");
+
+        if (!replay.Success || replay.CalorSource == null || replay.HasErrors
+            || replay.Losses.Any(loss => loss.IsSemanticLoss)
+            || replay.Context.EmittedPreservations.Any(item =>
+                item.Boundary == null || item.Boundary.Span.IntersectsWith(boundary.Span)))
+            return new(PreservationDecisionKind.StillRequired, "The member did not convert cleanly.");
+
+        // The emitter must have visited each lowered declaration at its original
+        // coordinates. A removed guard or a native using in another method is not proof.
+        return declarations.All(local => replay.Context.EmittedUsings.Contains((local.SpanStart, local.Span.Length)))
+            ? new(PreservationDecisionKind.NowNative,
+                "The 'using-declaration' preservation reason no longer applies. Run calor migrate on the original C# to refresh this block.")
+            : new(PreservationDecisionKind.InsufficientContext, "Native lowering was not established.");
+    }
 
     /// <summary>
     /// Rechecks an existing pure guard at caller-resolved original syntax, not at
@@ -1646,13 +1668,30 @@ public static class FeatureSupport
     /// </summary>
     public static class SyntaxCapabilityClassifier
     {
+        internal static ExpressionSyntax? OverflowReturn(CheckedStatementSyntax statement)
+        {
+            if (statement.ContainsDirectives ||
+                statement.Block.Statements is not [ReturnStatementSyntax { Expression: { } value }])
+                return null;
+
+            // Removing the braces must not widen a variable's scope or apply the
+            // overflow context to a separately evaluated function body.
+            return value.DescendantNodesAndSelf().Any(node => node is VariableDesignationSyntax
+                or AnonymousFunctionExpressionSyntax or QueryExpressionSyntax or RefExpressionSyntax
+                or AssignmentExpressionSyntax || IsUpdate(node))
+                ? null : value;
+        }
+
+        internal static bool IsUpdate(SyntaxNode node) => node.Kind() is
+            SyntaxKind.PreIncrementExpression or SyntaxKind.PostIncrementExpression
+            or SyntaxKind.PreDecrementExpression or SyntaxKind.PostDecrementExpression;
+
         /// <summary>The syntax features this classifier guarantees to detect.</summary>
         public static IReadOnlySet<string> RequiredUnsupportedFeatures { get; } =
             new HashSet<string>(StringComparer.Ordinal)
             {
                 "await-foreach",
                 "await-using",
-                "using-declaration",
                 "union",
                 "closed-hierarchy",
                 "collection-expression-arguments",
@@ -1744,13 +1783,9 @@ public static class FeatureSupport
                         Add(detections, usingStatement, "await-using");
                         break;
                     case LocalDeclarationStatementSyntax declaration
-                        when !declaration.UsingKeyword.IsKind(SyntaxKind.None):
-                        Add(
-                            detections,
-                            declaration,
-                            declaration.AwaitKeyword.IsKind(SyntaxKind.None)
-                                ? "using-declaration"
-                                : "await-using");
+                        when !declaration.UsingKeyword.IsKind(SyntaxKind.None)
+                            && !declaration.AwaitKeyword.IsKind(SyntaxKind.None):
+                        Add(detections, declaration, "await-using");
                         break;
                     case ParameterSyntax parameter
                         when parameter.Modifiers.Any(SyntaxKind.ScopedKeyword):

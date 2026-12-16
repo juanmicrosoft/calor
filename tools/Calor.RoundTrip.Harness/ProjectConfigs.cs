@@ -11,11 +11,10 @@ namespace Calor.RoundTrip.Harness;
 /// the default corpus location.
 ///
 /// Each project's <see cref="RoundTripConfig.TargetFramework"/> is set to a TFM the
-/// project declares at its pinned tag AND that the pinned .NET 10 SDK
-/// (<c>global.json</c>) can build/run with the runtimes on hand — no source
+/// project declares at its pinned tag — no source
 /// retargeting, so the vendored subjects stay verbatim. The corpus's own
 /// <c>global.json</c> SDK pins are neutralized in the working copy so every subject
-/// builds on Calor's pinned SDK (see <c>RoundTripPipeline</c>).
+/// builds on the temporary directory's SDK (see <c>RoundTripPipeline</c>).
 ///
 /// Floors (#1586): <c>Minimum*Fraction</c> gate the historical Lossy leg;
 /// <c>DefaultModeMinimum*Fraction</c> gate the default-mode leg, which converts with
@@ -40,6 +39,7 @@ public static class ProjectConfigs
         {
             "synthetic" => Synthetic(projectsDir, dotnetPath),
             "synthetic2" => Synthetic2(projectsDir, dotnetPath),
+            "synthetic3" => Synthetic3(dotnetPath),
             "mediatr" => MediatR(projectsDir, dotnetPath),
             "serilog" => Serilog(projectsDir, dotnetPath),
             "fluentvalidation" => FluentValidation(projectsDir, dotnetPath),
@@ -49,13 +49,32 @@ public static class ProjectConfigs
         return config;
     }
 
-    public static IReadOnlyList<string> KnownProjects => ["Synthetic", "Synthetic2", "MediatR", "Serilog", "FluentValidation"];
+    public static IReadOnlyList<string> KnownProjects => [.. SyntheticProjects, "MediatR", "Serilog", "FluentValidation"];
 
     /// <summary>
     /// In-repo synthetic corpus subjects (offline-buildable, no submodules) — the set the Slice-C
     /// task-generation demonstration runs against when the OSS corpus is not checked out.
     /// </summary>
-    public static IReadOnlyList<string> SyntheticProjects => ["Synthetic", "Synthetic2"];
+    public static IReadOnlyList<string> SyntheticProjects => ["Synthetic", "Synthetic2", "Synthetic3"];
+
+    internal static IReadOnlyList<string> Net11Projects => ["Synthetic3"];
+
+    internal static async Task<List<string>> DefaultProjectsAsync(string dotnetPath, bool syntheticOnly = false)
+    {
+        // The checkout's global.json selects the harness SDK, not the subject SDK.
+        var (exit, stdout, stderr) = await ProcessRunner.RunAsync(
+            dotnetPath, "--version", Path.GetTempPath(), TimeSpan.FromSeconds(30));
+        if (exit != 0 || !Version.TryParse(stdout.Trim().Split('-')[0], out var sdk))
+            throw new InvalidOperationException($"Cannot determine corpus SDK ({exit}): {stdout} {stderr}");
+
+        Console.WriteLine($"Corpus SDK: {sdk}");
+        var projects = syntheticOnly ? SyntheticProjects : KnownProjects;
+        if (sdk.Major >= 11)
+            return projects.ToList();
+        foreach (var project in projects.Intersect(Net11Projects))
+            Console.WriteLine($"{project}: N/A (requires .NET 11 SDK)");
+        return projects.Except(Net11Projects).ToList();
+    }
 
     /// <summary>
     /// Default corpus directory: the vendored, SHA-pinned OSS submodules under
@@ -64,6 +83,20 @@ public static class ProjectConfigs
     /// still overrides it.
     /// </summary>
     public static string DefaultCorpusDir => Path.Combine(FindCalorRoot(), "bench", "corpus");
+
+    private static RoundTripConfig Synthetic3(string dotnetPath) => new()
+    {
+        ProjectName = "Synthetic3",
+        OriginalProjectPath = Path.Combine(FindCalorRoot(), "tests", "Calor.RoundTrip.Synthetic3"),
+        LibrarySourceRelativePath = "Features",
+        SolutionOrProjectFile = "Features.Tests/Features.Tests.csproj",
+        DotnetPath = dotnetPath,
+        TargetFramework = "net11.0",
+        MinimumCoverageFraction = 1,
+        MinimumNativeFraction = 0,
+        DefaultModeMinimumCoverageFraction = 1,
+        DefaultModeMinimumNativeFraction = 0,
+    };
 
     private static RoundTripConfig Synthetic(string projectsDir, string dotnetPath)
     {

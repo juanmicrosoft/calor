@@ -1155,6 +1155,8 @@ public static class DiagnosticCode
     /// </summary>
     public const string InvalidCSharpInteropReason = "Calor1012";
 
+    public const string StaleCSharpInteropReason = "Calor1013";
+
     // Refinement type diagnostics (Calor1100-1109)
 
     /// <summary>

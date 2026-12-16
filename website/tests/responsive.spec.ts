@@ -8,13 +8,14 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     await page.goto(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/`);
     const hero = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Calor', exact: true }) });
     const action = hero.getByRole('link', { name: 'Get started with your agent' });
-    await expect(hero.getByText('Make AI-written .NET code easier to check and review.')).toBeInViewport();
+    await expect(hero.getByText('A programming language designed for AI coding agents.')).toBeInViewport();
+    await expect(hero.getByRole('link', { name: 'Explore the language' })).toBeInViewport({ ratio: 1 });
     const box = await action.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-    const benefits = page.getByRole('heading', { name: 'A clearer way to work with AI-written code' });
+    const benefits = page.locator('#first-program-title');
     const benefitsBox = await benefits.boundingBox();
     expect(benefitsBox!.y).toBeLessThanOrEqual(viewport.height * 2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
@@ -33,7 +34,14 @@ for (const width of [1366, 390, 320]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route('https://**/*', route => route.abort());
     await page.goto(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/`);
-    for (const name of ['What changes for your team?', 'Catch mismatches before you rely on a change',
+    await page.getByRole('link', { name: 'Explore the language' }).click();
+    await expect(page.locator('#explore-title')).toBeInViewport();
+    await expect(page.locator('#explore h3')).toHaveText([
+      'Code that explains its intent', 'Freedom within boundaries', 'A compiler in the feedback loop',
+    ]);
+    await page.getByRole('link', { name: 'See a change Calor rejects' }).click();
+    await expect(page.locator('#explore + #discount-example #first-program-title')).toBeInViewport();
+    for (const name of ['Why not just use C#?', 'What this check misses',
       'An early project, with honest limits', 'Get started with your coding agent', 'Keep exploring']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
@@ -56,7 +64,10 @@ for (const width of [1366, 390, 320]) {
     await expect(page.getByRole('heading', { name: 'Step 4: Ask your agent to build something', exact: true })).toBeVisible();
     await page.goBack();
     await expect(page.locator('main')).not.toContainText('generated C#');
-    await page.getByRole('link', { name: 'Follow the phased conversion guide' }).click();
+    await page.getByRole('link', { name: 'Run Calor without an agent' }).click();
+    await expect(page).toHaveURL(/\/docs\/getting-started\/hello-world\/$/);
+    await page.goBack();
+    await page.getByRole('link', { name: 'Try one file in a C# project' }).click();
     await expect(page.getByRole('heading', { name: 'Your journey, one phase at a time' })).toBeVisible();
     await expect(page.locator('article')).toContainText('no requirement to convert the project in one pass');
     await page.goBack();

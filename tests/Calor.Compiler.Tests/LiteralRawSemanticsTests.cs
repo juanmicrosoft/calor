@@ -219,12 +219,10 @@ public sealed class LiteralRawSemanticsTests
     }
 
     [Theory]
-    [InlineData("1_234.5_6", 1234.56)]
-    [InlineData("FLOAT:1_234.5_6", 1234.56)]
-    [InlineData("DEC:1_234.5_6", 1234.56)]
-    public void NumericSeparators_WorkInTypedAndBareFractionalLiterals(
-        string source,
-        double expected)
+    [InlineData("1_234.5_6")]
+    [InlineData("FLOAT:1_234.5_6")]
+    [InlineData("DEC:1_234.5_6")]
+    public void NumericSeparators_WorkInTypedAndBareFractionalLiterals(string source)
     {
         var current = source switch
         {
@@ -242,11 +240,11 @@ public sealed class LiteralRawSemanticsTests
             case FloatLiteralNode floating:
                 Assert.False(floating.IsSingle);
                 Assert.False(source.StartsWith("DEC:", StringComparison.Ordinal));
-                Assert.Equal(expected, floating.Value, precision: 8);
+                Assert.Equal(1234.56, floating.Value, precision: 8);
                 break;
             case DecimalLiteralNode decimalLiteral:
                 Assert.StartsWith("DEC:", source);
-                Assert.Equal((decimal)expected, decimalLiteral.Value);
+                Assert.Equal(1234.56m, decimalLiteral.Value);
                 break;
             default:
                 Assert.Fail($"Unexpected literal node: {expression.GetType().Name}");

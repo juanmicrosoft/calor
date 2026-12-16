@@ -45,6 +45,7 @@ class CorpusReportTests(unittest.TestCase):
                 (report, "PROJECTS", {"MediatR": report.PROJECTS["MediatR"]}),
                 (report, "NATIVE_FLOORS", {"MediatR": 2}),
                 (report, "git", self.fake_git),
+                (report.subprocess, "check_output", lambda *args, **kwargs: "enable\n"),
                 (report, "run_logged", self.fake_run),
                 (report, "count_o200k", self.fake_count),
                 (report, "index_contracts", self.fake_index)):
@@ -153,7 +154,10 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("failed", rows["Unverified"]["round_trip"])
         self.assertEqual(["fixture"], rows["Member"]["trigger"])
         self.assertEqual("unwritten", rows["linked"]["class"])
-        self.assertEqual({"unknown_effect_share", "code_density"}, set(data["columns"]))
+        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious"}, set(data["columns"]))
+        self.assertEqual({}, data["columns"]["nullable_oblivious"]["probe"])
+        self.assertEqual("failed", data["columns"]["nullable_oblivious"]["probe_build"])
+        self.assertEqual(3, len(self.build_commands))
         self.assertEqual({"unknown_effect_share": {
             "unknown_declared_share": 0.1, "unknown_charged_site_share": 0.2,
             "measured_files": 2,
@@ -180,6 +184,45 @@ class CorpusReportTests(unittest.TestCase):
         self.assertFalse(any("CalorUnknownEffectReport" in arg for arg in self.build_commands[0]))
         self.assertEqual(4, len(list((self.output / "migrated").rglob("*.calr"))))
         self.assertIn("#1782 (32a0d1f64)", (self.output / "summary.md").read_text())
+
+    def test_nullable_probe_uses_fresh_copy_and_full_log(self):
+        copy = self.root / "bench/corpus/MediatR"
+        library = copy / "src/MediatR"
+        rows = []
+        original = b"\xef\xbb\xbfmodule X N block nullable oblivious\r\nmodule Payload nullable oblivious\r\n"
+        for name, kind in (("Native", "native"), ("nested/Member", "partly_preserved"),
+                           ("Whole", "whole_file_preserved")):
+            path = library / f"{name}.calr"
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(original)
+            rows.append({"output": str(path.relative_to(copy)), "class": kind})
+        rows.append({"output": None, "class": "unwritten"})
+        self.write_unknown_effects(copy / report.UNKNOWN_EFFECTS)
+
+        def probe(command, scratch, log):
+            self.assertNotEqual(copy, scratch)
+            self.assertFalse((scratch / report.UNKNOWN_EFFECTS).exists())
+            self.assertIn(f"-p:CalorUnknownEffectReport={scratch / report.UNKNOWN_EFFECTS}", command)
+            self.assertEqual(original.replace(b" nullable oblivious", b"", 1),
+                             (scratch / rows[1]["output"]).read_bytes())
+            self.assertEqual(original, (scratch / rows[2]["output"]).read_bytes())
+            self.write_unknown_effects(scratch / report.UNKNOWN_EFFECTS)
+            lines = [f"nested/Member.calr({i},1): Calor error Calor0272: bad" for i in range(22)]
+            lines.append(f"{scratch / rows[1]['output']}(24,2): Calor warning Calor0711: warning")
+            log.write_text("\n".join(lines + ["Build FAILED."] + lines))
+            return 1
+
+        with patch.object(report, "run_logged", probe):
+            column = report.nullable_oblivious(copy, rows)
+        self.assertEqual({"project_nullable": "enable", "native": {"modules": 1, "oblivious": 1},
+                          "partly_preserved": {"modules": 1, "oblivious": 1},
+                          "unwritten": 1, "whole_file_preserved": 1, "probe_build": "failed",
+                          "probe": {rows[0]["output"]: "compiles clean",
+                                    rows[1]["output"]: {"Calor0272": 22, "Calor0711": 1}}}, column)
+        self.assertEqual(original, (copy / rows[1]["output"]).read_bytes())
+        self.no_records = True
+        with patch.object(report, "run_logged", probe), self.assertRaisesRegex(ValueError, "No scratch"):
+            report.nullable_oblivious(copy, rows)
 
     def test_code_density_ratios_per_class_and_contracts(self):
         self.contracts = frozenset({"Unverified.calr"})

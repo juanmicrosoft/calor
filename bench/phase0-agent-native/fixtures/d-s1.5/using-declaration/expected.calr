@@ -1,0 +1,32 @@
+module Fixture overflow unchecked
+  using System
+
+  class Resource
+    implements IDisposable
+
+    field int:trace private static
+    field int:digit private
+
+    ctor (int:value)
+      set digit value
+
+    func Dispose ()
+      ! mut
+      set trace ((trace * 10) + digit)
+
+    func Use private static (bool:fail)
+      using first = new Resource(1)
+        using second = new Resource(2)
+          set trace ((trace * 10) + 3)
+          if fail
+            throw new InvalidOperationException()
+
+    func Run static () → int
+      ! throw, alloc, mut
+      set trace 0
+      Use(false)
+      try
+        Use(true)
+      catch InvalidOperationException
+        return trace
+      return (-1)

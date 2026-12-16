@@ -45,6 +45,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
     public string Emit(ModuleNode module)
     {
         _context.EmittedPreservations.Clear();
+        _context.EmittedUsings.Clear();
         _builder.Clear();
         _indentLevel = 0;
         _pendingHoistedLines.Clear();
@@ -1627,6 +1628,8 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     public string Visit(UsingStatementNode node)
     {
+        if (_context.CapturePreservationContext)
+            _context.EmittedUsings.Add((node.Span.Start, node.Span.Length));
         var resource = node.Resource.Accept(this);
         var binder = node.VariableType == null || node.VariableType == "var" ? node.VariableName
             : $"{TypeMapper.ToSurfaceType(node.VariableType)}:{node.VariableName}";

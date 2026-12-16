@@ -1539,37 +1539,37 @@
     "RawErrors": [
       {
         "Code": "Calor0200",
-        "Start": 7729,
-        "End": 7796,
-        "Line": 124,
+        "Start": 7543,
+        "End": 7610,
+        "Line": 121,
         "Column": 75,
         "Message": "Undefined variable \u0027RequestExceptionActionProcessorStrategy.ApplyForUnhandledExceptions\u0027",
         "SpanText": "RequestExceptionActionProcessorStrategy.ApplyForUnhandledExceptions"
       },
       {
         "Code": "Calor0200",
-        "Start": 8625,
-        "End": 8650,
-        "Line": 132,
-        "Column": 134,
+        "Start": 8434,
+        "End": 8459,
+        "Line": 129,
+        "Column": 129,
         "Message": "Undefined variable \u0027ServiceLifetime.Transient\u0027",
         "SpanText": "ServiceLifetime.Transient"
       },
       {
         "Code": "Calor0200",
-        "Start": 9035,
-        "End": 9060,
-        "Line": 137,
-        "Column": 135,
+        "Start": 8780,
+        "End": 8805,
+        "Line": 133,
+        "Column": 130,
         "Message": "Undefined variable \u0027ServiceLifetime.Transient\u0027",
         "SpanText": "ServiceLifetime.Transient"
       },
       {
         "Code": "Calor0200",
-        "Start": 10156,
-        "End": 10181,
-        "Line": 149,
-        "Column": 107,
+        "Start": 9837,
+        "End": 9862,
+        "Line": 144,
+        "Column": 102,
         "Message": "Undefined variable \u0027ServiceLifetime.Transient\u0027",
         "SpanText": "ServiceLifetime.Transient"
       }
@@ -1648,27 +1648,27 @@
       },
       {
         "Code": "Calor0200",
-        "Start": 4444,
-        "End": 4449,
-        "Line": 78,
+        "Start": 4376,
+        "End": 4381,
+        "Line": 77,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 5497,
-        "End": 5502,
+        "Start": 5429,
+        "End": 5434,
+        "Line": 90,
+        "Column": 7,
+        "Message": "Undefined variable \u0027Guard\u0027",
+        "SpanText": "Guard"
+      },
+      {
+        "Code": "Calor0200",
+        "Start": 5464,
+        "End": 5469,
         "Line": 91,
-        "Column": 7,
-        "Message": "Undefined variable \u0027Guard\u0027",
-        "SpanText": "Guard"
-      },
-      {
-        "Code": "Calor0200",
-        "Start": 5532,
-        "End": 5537,
-        "Line": 92,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
@@ -1761,36 +1761,36 @@
       },
       {
         "Code": "Calor0200",
-        "Start": 3203,
-        "End": 3208,
-        "Line": 59,
+        "Start": 3097,
+        "End": 3102,
+        "Line": 57,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 3238,
-        "End": 3243,
-        "Line": 60,
+        "Start": 3132,
+        "End": 3137,
+        "Line": 58,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 4100,
-        "End": 4105,
-        "Line": 71,
+        "Start": 3994,
+        "End": 3999,
+        "Line": 69,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 5042,
-        "End": 5047,
-        "Line": 82,
+        "Start": 4936,
+        "End": 4941,
+        "Line": 80,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
@@ -1997,8 +1997,17 @@
     "RawErrors": [
       {
         "Code": "Calor0200",
-        "Start": 2715,
-        "End": 2720,
+        "Start": 2677,
+        "End": 2682,
+        "Line": 42,
+        "Column": 7,
+        "Message": "Undefined variable \u0027Guard\u0027",
+        "SpanText": "Guard"
+      },
+      {
+        "Code": "Calor0200",
+        "Start": 2722,
+        "End": 2727,
         "Line": 43,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
@@ -2006,117 +2015,108 @@
       },
       {
         "Code": "Calor0200",
-        "Start": 2760,
-        "End": 2765,
-        "Line": 44,
+        "Start": 4815,
+        "End": 4820,
+        "Line": 65,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 4943,
-        "End": 4948,
-        "Line": 68,
-        "Column": 7,
-        "Message": "Undefined variable \u0027Guard\u0027",
-        "SpanText": "Guard"
-      },
-      {
-        "Code": "Calor0200",
-        "Start": 5037,
-        "End": 5055,
-        "Line": 69,
+        "Start": 4909,
+        "End": 4927,
+        "Line": 66,
         "Column": 60,
         "Message": "Undefined variable \u0027LevelAlias.Minimum\u0027",
         "SpanText": "LevelAlias.Minimum"
       },
       {
         "Code": "Calor0200",
-        "Start": 5165,
-        "End": 5172,
-        "Line": 73,
+        "Start": 5037,
+        "End": 5044,
+        "Line": 70,
         "Column": 9,
         "Message": "Undefined variable \u0027SelfLog\u0027",
         "SpanText": "SelfLog"
       },
       {
         "Code": "Calor0200",
-        "Start": 6953,
-        "End": 6958,
-        "Line": 94,
+        "Start": 6825,
+        "End": 6830,
+        "Line": 91,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 6988,
-        "End": 6993,
-        "Line": 95,
+        "Start": 6860,
+        "End": 6865,
+        "Line": 92,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 7846,
-        "End": 7851,
-        "Line": 105,
+        "Start": 7718,
+        "End": 7723,
+        "Line": 102,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 7885,
-        "End": 7890,
-        "Line": 106,
+        "Start": 7757,
+        "End": 7762,
+        "Line": 103,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 10340,
-        "End": 10345,
-        "Line": 133,
+        "Start": 10212,
+        "End": 10217,
+        "Line": 130,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 10374,
-        "End": 10379,
+        "Start": 10246,
+        "End": 10251,
+        "Line": 131,
+        "Column": 7,
+        "Message": "Undefined variable \u0027Guard\u0027",
+        "SpanText": "Guard"
+      },
+      {
+        "Code": "Calor0200",
+        "Start": 10411,
+        "End": 10442,
         "Line": 134,
-        "Column": 7,
-        "Message": "Undefined variable \u0027Guard\u0027",
-        "SpanText": "Guard"
-      },
-      {
-        "Code": "Calor0200",
-        "Start": 10539,
-        "End": 10570,
-        "Line": 137,
         "Column": 33,
         "Message": "Undefined variable \u0027OptionalInterfaceForwardingSink\u0027",
         "SpanText": "OptionalInterfaceForwardingSink"
       },
       {
         "Code": "Calor0200",
-        "Start": 10596,
-        "End": 10627,
-        "Line": 137,
+        "Start": 10468,
+        "End": 10499,
+        "Line": 134,
         "Column": 90,
         "Message": "Undefined variable \u0027OptionalInterfaceForwardingSink\u0027",
         "SpanText": "OptionalInterfaceForwardingSink"
       },
       {
         "Code": "Calor0200",
-        "Start": 11282,
-        "End": 11287,
-        "Line": 148,
+        "Start": 11154,
+        "End": 11159,
+        "Line": 145,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
@@ -2150,72 +2150,72 @@
     "RawErrors": [
       {
         "Code": "Calor0200",
-        "Start": 2525,
-        "End": 2530,
-        "Line": 34,
+        "Start": 2465,
+        "End": 2470,
+        "Line": 33,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 3366,
-        "End": 3371,
-        "Line": 47,
+        "Start": 3306,
+        "End": 3311,
+        "Line": 46,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 4909,
-        "End": 4914,
-        "Line": 70,
+        "Start": 4849,
+        "End": 4854,
+        "Line": 69,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 5995,
-        "End": 6014,
-        "Line": 91,
+        "Start": 5935,
+        "End": 5954,
+        "Line": 90,
         "Column": 21,
         "Message": "Undefined variable \u0027EnricherStack.Empty\u0027",
         "SpanText": "EnricherStack.Empty"
       },
       {
         "Code": "Calor0200",
-        "Start": 6193,
-        "End": 6212,
-        "Line": 97,
+        "Start": 6133,
+        "End": 6152,
+        "Line": 96,
         "Column": 48,
         "Message": "Undefined variable \u0027EnricherStack.Empty\u0027",
         "SpanText": "EnricherStack.Empty"
       },
       {
         "Code": "Calor0200",
-        "Start": 6237,
-        "End": 6256,
-        "Line": 98,
+        "Start": 6177,
+        "End": 6196,
+        "Line": 97,
         "Column": 23,
         "Message": "Undefined variable \u0027EnricherStack.Empty\u0027",
         "SpanText": "EnricherStack.Empty"
       },
       {
         "Code": "Calor0200",
-        "Start": 6418,
-        "End": 6437,
-        "Line": 104,
+        "Start": 6358,
+        "End": 6377,
+        "Line": 103,
         "Column": 23,
         "Message": "Undefined variable \u0027EnricherStack.Empty\u0027",
         "SpanText": "EnricherStack.Empty"
       },
       {
         "Code": "Calor0200",
-        "Start": 6676,
-        "End": 6695,
-        "Line": 111,
+        "Start": 6616,
+        "End": 6635,
+        "Line": 110,
         "Column": 48,
         "Message": "Undefined variable \u0027EnricherStack.Empty\u0027",
         "SpanText": "EnricherStack.Empty"
@@ -2307,9 +2307,9 @@
     "RawErrors": [
       {
         "Code": "Calor0200",
-        "Start": 1333,
-        "End": 1351,
-        "Line": 21,
+        "Start": 1225,
+        "End": 1243,
+        "Line": 19,
         "Column": 28,
         "Message": "Undefined variable \u0027LevelAlias.Minimum\u0027",
         "SpanText": "LevelAlias.Minimum"
@@ -2625,27 +2625,36 @@
     "RawErrors": [
       {
         "Code": "Calor0200",
-        "Start": 3702,
-        "End": 3707,
-        "Line": 78,
+        "Start": 3588,
+        "End": 3608,
+        "Line": 76,
+        "Column": 22,
+        "Message": "Undefined variable \u0027ReusableStringWriter\u0027",
+        "SpanText": "ReusableStringWriter"
+      },
+      {
+        "Code": "Calor0200",
+        "Start": 4480,
+        "End": 4485,
+        "Line": 88,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 3738,
-        "End": 3743,
-        "Line": 79,
+        "Start": 4516,
+        "End": 4521,
+        "Line": 89,
         "Column": 7,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 3770,
-        "End": 3793,
-        "Line": 80,
+        "Start": 4548,
+        "End": 4571,
+        "Line": 90,
         "Column": 7,
         "Message": "Undefined variable \u0027MessageTemplateRenderer\u0027",
         "SpanText": "MessageTemplateRenderer"
@@ -2661,18 +2670,18 @@
       },
       {
         "Code": "Calor0200",
-        "Start": 1695,
-        "End": 1700,
+        "Start": 1684,
+        "End": 1689,
         "Line": 36,
-        "Column": 34,
+        "Column": 23,
         "Message": "Undefined variable \u0027Guard\u0027",
         "SpanText": "Guard"
       },
       {
         "Code": "Calor0200",
-        "Start": 2255,
-        "End": 2262,
-        "Line": 51,
+        "Start": 2203,
+        "End": 2210,
+        "Line": 50,
         "Column": 13,
         "Message": "Undefined variable \u0027SelfLog\u0027",
         "SpanText": "SelfLog"
@@ -3465,9 +3474,9 @@
       },
       {
         "Code": "Calor0200",
-        "Start": 865,
-        "End": 889,
-        "Line": 20,
+        "Start": 823,
+        "End": 847,
+        "Line": 19,
         "Column": 40,
         "Message": "Undefined variable \u0027AlignmentDirection.Right\u0027",
         "SpanText": "AlignmentDirection.Right"

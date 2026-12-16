@@ -1306,24 +1306,31 @@ public class Example
     }
 
     [Fact]
-    public void Convert_CheckedBlock_PreservesBody()
+    public void Convert_OverflowBlocks_UsesNativeExpressionsForSingleReturns()
     {
-        var csharp = @"
-public class Calculator
-{
-    public int Safe(int x, int y)
-    {
-        checked
-        {
-            return x + y;
-        }
-    }
-}";
-        var result = _converter.Convert(csharp);
-        Assert.NotNull(result.CalorSource);
-        var calor = result.CalorSource!;
+        const string csharp = """
+            public class Calculator
+            {
+                public int Safe(int x) { checked { return x + 1; } }
+                public int Wrap(int x) { unchecked { return x - 1; } }
+                public int Native(int x) => checked(x + unchecked(x + 1));
+            }
+            """;
+        var result = new CSharpToCalorConverter().Convert(csharp);
 
-        Assert.Contains("return", calor);
+        Assert.True(result.Success, string.Join("\n", result.Issues.Select(issue => issue.Message)));
+        Assert.Equal(ConversionRoundTrip.Verified, result.Paths.RoundTrip);
+        Assert.Equal(0, result.Paths.Rescue);
+        Assert.Equal(0, result.DropCount);
+        Assert.Empty(result.Losses);
+        Assert.DoesNotContain("raw ", result.CalorSource);
+        Assert.Contains("return checked((x + 1))", result.CalorSource);
+        Assert.Contains("return unchecked((x - 1))", result.CalorSource);
+        Assert.Contains("return checked((x + unchecked((x + 1))))", result.CalorSource);
+
+        var lossy = _converter.Convert(csharp);
+        Assert.Contains("return checked((x + 1))", lossy.CalorSource);
+        Assert.Contains("return unchecked((x - 1))", lossy.CalorSource);
     }
 
     [Fact]
@@ -2086,7 +2093,7 @@ public class Demo
     }
 
     [Fact]
-    public void Convert_NewInCallArgument_HoistedToTempBinding()
+    public void Convert_NewInCallArgument_StaysInline()
     {
         var csharp = @"
 public class Args { public Args(string ctx) { } }
@@ -2104,9 +2111,8 @@ public class Demo
         Assert.NotNull(result.CalorSource);
         var calor = result.CalorSource!;
 
-        // The §NEW should be hoisted to a temp binding, not inlined in §C
-        Assert.Contains("_new", calor);
-        Assert.Contains("new Args(ctx)", calor);
+        Assert.DoesNotContain("_new", calor);
+        Assert.Contains("Process(new Args(ctx))", calor);
 
         // Compile round-trip
         var compiled = Compile(calor);

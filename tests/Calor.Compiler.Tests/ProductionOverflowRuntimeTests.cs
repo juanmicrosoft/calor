@@ -60,6 +60,7 @@ public class ProductionOverflowRuntimeTests
         var module = new RoslynSyntaxVisitor(context, compilation.GetSemanticModel(tree))
             .Convert(tree.GetCompilationUnitRoot(), "Migrated");
         Assert.False(context.HasErrors, string.Join("; ", context.Issues.Select(issue => issue.Message)));
+        Assert.Empty(context.Losses);
         var compiled = Program.Compile(new CalorEmitter().Emit(module), "checked.calr", Options());
         Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
         var actual = InvokeCSharp(compiled.GeneratedCode, int.MaxValue);
@@ -96,6 +97,10 @@ public class ProductionOverflowRuntimeTests
     [InlineData("int", "return unchecked(value + 1);", int.MaxValue)]
     [InlineData("int", "checked { return value + 1; }", int.MaxValue)]
     [InlineData("int", "unchecked { return value + 1; }", int.MaxValue)]
+    [InlineData("int", "checked { return unchecked(value + 1) - 1; }", int.MaxValue)]
+    [InlineData("int", "checked { return new int[1] { value + 1 }[0]; }", int.MaxValue)]
+    [InlineData("int", "checked { return ((byte)value).GetHashCode(); }", int.MaxValue)]
+    [InlineData("int", "if (value < 0) checked { return value - 1; } return value + 1;", int.MaxValue)]
     [InlineData("int", "return checked(unchecked(value + 1) - 1);", int.MaxValue)]
     public void LosslessMigration_PreservesCSharpOverflowContext(string type, string body, object input)
     {
@@ -107,7 +112,7 @@ public class ProductionOverflowRuntimeTests
             """;
         var conversion = new CSharpToCalorConverter().Convert(csharp);
         Assert.True(conversion.Success, string.Join("; ", conversion.Issues.Select(issue => issue.Message)));
-        Assert.DoesNotContain(conversion.Losses, loss => loss.Kind == ConversionLossKind.Dropped);
+        Assert.Empty(conversion.Losses);
         Assert.Contains("overflow unchecked", conversion.CalorSource);
         var compiled = Program.Compile(conversion.CalorSource!, "migration.calr", Options());
         Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
@@ -116,6 +121,84 @@ public class ProductionOverflowRuntimeTests
         Assert.True(expected.Error?.GetType() == actual.Error?.GetType(),
             $"Expected {expected.Error?.GetType().Name ?? "no exception"}; actual: {actual.Error}\n{conversion.CalorSource}");
         Assert.Equal(expected.Value, actual.Value);
+    }
+
+    [Fact]
+    public void OverflowReturns_KeepPatternAndOutVariableScopesSeparate()
+    {
+        const string source = """
+            public static class Migrated
+            {
+                public static int Probe(int value)
+                {
+                    if (value < 0)
+                        checked { return int.TryParse("9", out var n) ? n : 0; }
+                    unchecked { return (object)value is int n ? n + 1 : 0; }
+                }
+            }
+            """;
+        var conversion = new CSharpToCalorConverter().Convert(source);
+        Assert.True(conversion.Success, string.Join("; ", conversion.Issues));
+        Assert.Equal(2, conversion.Losses.Count);
+        Assert.All(conversion.Losses, loss => Assert.Equal("checked-block", loss.Feature));
+        var compiled = Program.Compile(conversion.CalorSource!, "scopes.calr", Options());
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
+        Assert.Equal(9, InvokeCSharp(compiled.GeneratedCode, -1).Value);
+        Assert.Equal(int.MinValue, InvokeCSharp(compiled.GeneratedCode, int.MaxValue).Value);
+    }
+
+    [Theory]
+    [InlineData("value++")]
+    [InlineData("value += 1")]
+    [InlineData("((System.Func<int>)(() => value + 1))()")]
+    public void OverflowReturns_DoNotLiftUpdatesOrNestedFunctions(string expression)
+    {
+        var source = $$"""
+            public static class Migrated
+            {
+                public static int Probe(int value)
+                {
+                    checked { return {{expression}}; }
+                }
+            }
+            """;
+        var conversion = new CSharpToCalorConverter().Convert(source);
+        Assert.True(conversion.Success, string.Join("; ", conversion.Issues));
+        var loss = Assert.Single(conversion.Losses);
+        Assert.Equal(ConversionLossKind.InteropPreserved, loss.Kind);
+        Assert.Equal("checked-block", loss.Feature);
+        Assert.Contains($"checked {{ return {expression}; }}", conversion.CalorSource);
+        var compiled = Program.Compile(conversion.CalorSource!, "preserved.calr", Options());
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
+        var actual = InvokeCSharp(compiled.GeneratedCode, int.MaxValue);
+        var expected = InvokeCSharp(source, int.MaxValue);
+        Assert.Equal(expected.Error?.GetType(), actual.Error?.GetType());
+        Assert.Equal(expected.Value, actual.Value);
+    }
+
+    [Fact]
+    public void OverflowBlocks_PreserveLocalScopesAndDoNotChangeCalledArithmetic()
+    {
+        const string source = """
+            public static class Migrated
+            {
+                private static int Add(int x) => x + 1;
+                public static int Probe(int value)
+                {
+                    checked { int temp = value; value = temp; }
+                    unchecked { int temp = value; value = temp; }
+                    checked { return Add(value); }
+                }
+            }
+            """;
+        var conversion = new CSharpToCalorConverter().Convert(source);
+        Assert.True(conversion.Success, string.Join("; ", conversion.Issues));
+        Assert.Equal(2, conversion.Losses.Count);
+        Assert.All(conversion.Losses, loss => Assert.Equal("checked-block", loss.Feature));
+        Assert.Contains("return checked(Add(value))", conversion.CalorSource);
+        var compiled = Program.Compile(conversion.CalorSource!, "scope.calr", Options());
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Errors));
+        Assert.Equal(int.MinValue, InvokeCSharp(compiled.GeneratedCode, int.MaxValue).Value);
     }
 
     [Theory]
@@ -678,12 +761,9 @@ public class ProductionOverflowRuntimeTests
             """;
         var result = Program.Compile(source, "overflow.calr", Options());
         Assert.False(result.HasErrors, string.Join("; ", result.Diagnostics.Errors));
-        var directory = Path.Combine(AppContext.BaseDirectory, "overflow-workspace-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
+        var directory = ExecutionWorkspace.CreateWorkspace("overflow-workspace");
         try
         {
-            File.WriteAllText(Path.Combine(directory, "Directory.Build.props"), "<Project />");
-            File.WriteAllText(Path.Combine(directory, "Directory.Build.targets"), "<Project />");
             File.WriteAllText(Path.Combine(directory, "overflow.calr"), source);
             var project = ExecutionWorkspace.WriteProject(directory, "OverflowWorkspace", true,
             [

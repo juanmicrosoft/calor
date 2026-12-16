@@ -1,0 +1,8 @@
+module ReceiverTest
+  module ConditionalReceiver
+    func Get () → int
+      !
+      pp FEATURE
+        return (" x".Trim().StartsWith("x") ? 1 : 0)
+      pp else
+        return (" x".StartsWith("x") ? 1 : 0)

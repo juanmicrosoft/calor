@@ -2,6 +2,9 @@ using Xunit;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
 using Calor.Tasks;
+using Calor.Compiler.Migration;
+using Calor.Compiler.Tests;
+using System.Text.Json;
 
 namespace Calor.Tasks.Tests;
 
@@ -15,6 +18,7 @@ internal sealed class TestBuildEngine : IBuildEngine
     /// of band, so message text alone cannot tell Calor0410 from Calor1002).</summary>
     public List<string> ErrorCodes { get; } = [];
     public List<string> Warnings { get; } = [];
+    public List<BuildWarningEventArgs> WarningEvents { get; } = [];
     public List<string> Messages { get; } = [];
 
     public bool ContinueOnError => false;
@@ -32,12 +36,153 @@ internal sealed class TestBuildEngine : IBuildEngine
         ErrorCodes.Add(e.Code ?? "");
     }
     public void LogMessageEvent(BuildMessageEventArgs e) => Messages.Add(e.Message ?? "");
-    public void LogWarningEvent(BuildWarningEventArgs e) => Warnings.Add(e.Message ?? "");
+    public void LogWarningEvent(BuildWarningEventArgs e)
+    {
+        WarningEvents.Add(e);
+        Warnings.Add(e.Message ?? "");
+    }
 }
 
 [Xunit.Collection(ProcessStateCollection.Name)]
 public class CompileCalorIntegrationTests : IDisposable
 {
+    private async System.Threading.Tasks.Task<string> EntryUsingDeclaration()
+    {
+        // Exact output and boundary from 2ce70771d; capture machine-specific
+        // source paths and reference hashes locally.
+        var original = CreateSourceFile("src/C.cs", "public class C { public void M(System.IDisposable d) { using var item = d; } }\n");
+        var output = Path.ChangeExtension(original, ".calr");
+        var converter = new CSharpToCalorConverter(new() { ValidateRoundTripCSharp = false });
+        await converter.ConvertFileAndSaveAsync(original, output);
+        var receipt = ConversionReceipt.Deserialize(File.ReadAllText(output + ".conversion.json"));
+        const string marker = "member:using-declaration:Method:Unsupported%20Method%3A%20public%20void%20M%28System.IDisposable%20d%29%20%7B%20using%20var%20item%20%3D%20d%3B%20%7D";
+        const string payload = "public void M(System.IDisposable d) { using var item = d; } ";
+        var entry = receipt with
+        {
+            GeneratedCalor = $"module C overflow unchecked\n  class C\n    raw {marker} 60\n{payload}\n\n\n",
+            Frames = [new(marker, payload, [0, 4], 8875, 17, 59, null)]
+        };
+        File.WriteAllText(output, entry.GeneratedCalor);
+        File.WriteAllText(output + ".conversion.json", entry.Serialize());
+        return output;
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task StaleUsing_WarmTaskRechecksExternalEvidence()
+    {
+        var source = await EntryUsingDeclaration();
+        var receipt = File.ReadAllText(source + ".conversion.json");
+        File.Delete(source + ".conversion.json");
+        void Build(bool stale)
+        {
+            var task = CreateTask(source);
+            var engine = (TestBuildEngine)task.BuildEngine;
+            Assert.True(task.Execute(), string.Join("\n", engine.Errors));
+            var warnings = engine.WarningEvents.Where(e => e.Code == "Calor1013");
+            if (!stale) Assert.Empty(warnings);
+            else
+            {
+                var warning = Assert.Single(warnings);
+                Assert.Equal((source, 3, 5), (warning.File, warning.LineNumber, warning.ColumnNumber));
+                Assert.Equal((4, 61), (warning.EndLineNumber, warning.EndColumnNumber));
+                Assert.Contains("using-declaration", warning.Message);
+                Assert.Contains(engine.Messages, message => message.Contains("up-to-date"));
+            }
+        }
+        Build(false);
+        // The first build may create the project's identity manifest.
+        Build(false);
+        File.WriteAllText(source + ".conversion.json", receipt);
+        Build(true);
+        var evidence = ConversionReceipt.Deserialize(receipt);
+        File.WriteAllText(source + ".conversion.json", (evidence with { Inputs = [] }).Serialize());
+        Build(false);
+        File.WriteAllText(source + ".conversion.json", (evidence with
+        {
+            Frames = [evidence.Frames[0] with { Start = 0 }]
+        }).Serialize());
+        Build(false);
+        File.WriteAllText(source + ".conversion.json", receipt);
+        File.AppendAllText(Path.ChangeExtension(source, ".cs"), "\n");
+        Build(false);
+        File.WriteAllText(source + ".conversion.json", "{");
+        Build(false);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task StaleUsing_CliAndCheckWarnUntilSafeMigrationAndDisposalTestPasses()
+    {
+        var source = await EntryUsingDeclaration();
+        var original = File.ReadAllText(source);
+        CreateSourceFile("tests/Disposal.cs", """
+            public class Disposal
+            {
+                [Xunit.Fact]
+                public void Disposed()
+                {
+                    var stream = new System.IO.MemoryStream();
+                    new C().M(stream);
+                    Xunit.Assert.False(stream.CanRead);
+                }
+            }
+            """);
+        JsonElement Run(params string[] args)
+        {
+            var result = CliTestHarness.RunCli(_projectDir, args);
+            Assert.True(result.ExitCode == 0, result.StdOut + result.StdErr);
+            return JsonDocument.Parse(result.StdOut).RootElement.Clone();
+        }
+        void AssertStale(JsonElement warning)
+        {
+            Assert.Equal("Calor1013", warning.GetProperty("code").GetString());
+            Assert.Equal("warning", warning.GetProperty("severity").GetString());
+            Assert.Contains("using-declaration", warning.GetProperty("message").GetString());
+            var location = warning.GetProperty("location");
+            Assert.Equal(source, location.GetProperty("file").GetString());
+            Assert.Equal(3, location.GetProperty("line").GetInt32());
+            Assert.Equal(5, location.GetProperty("column").GetInt32());
+            Assert.Equal(217, location.GetProperty("length").GetInt32());
+        }
+        for (var i = 0; i < 2; i++)
+        {
+            AssertStale(Assert.Single(Run("--input", source, "--cache", "--format", "json")
+                .GetProperty("diagnostics").EnumerateArray()));
+            AssertStale(Assert.Single(Run("check", _projectDir, "--format", "json")
+                .GetProperty("warnings").EnumerateArray()));
+        }
+        var loop = await new Calor.Compiler.Mcp.Tools.CheckTool().ExecuteAsync(
+            JsonSerializer.SerializeToElement(new { action = "loop", path = _projectDir }));
+        Assert.False(loop.IsError);
+        using var response = JsonDocument.Parse(Assert.Single(loop.Content).Text!);
+        Assert.Empty(response.RootElement.GetProperty("failures").EnumerateArray());
+        AssertStale(Assert.Single(response.RootElement.GetProperty("warnings").EnumerateArray()));
+        Assert.Equal(original, File.ReadAllText(source));
+        File.Delete(Path.ChangeExtension(source, ".g.cs"));
+        var directory = Path.GetDirectoryName(source)!;
+        File.AppendAllText(source, "\n");
+        Assert.Empty(ConversionReceipt.StaleWarnings(source));
+        Assert.NotEqual(0, CliTestHarness.RunCli(_projectDir, "migrate", directory).ExitCode);
+        Assert.Equal(original + "\n", File.ReadAllText(source));
+        File.WriteAllText(source, original);
+        var refresh = CliTestHarness.RunCli(_projectDir, "migrate", directory);
+        Assert.True(refresh.ExitCode == 0, refresh.StdOut + refresh.StdErr);
+        Assert.Contains("using item = d", File.ReadAllText(source));
+        var check = Run("check", _projectDir, "--format", "json");
+        Assert.Empty(check.GetProperty("warnings").EnumerateArray());
+        Assert.Equal(1, check.GetProperty("testsRun").GetInt32());
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task StaleUsing_LocalFunctionStillRequiresPreservation()
+    {
+        var original = CreateSourceFile("C.cs",
+            "public class C { public void Use(System.IDisposable resource) { using var owned = resource; void Local() { } Local(); } }");
+        var source = Path.ChangeExtension(original, ".calr");
+        await new CSharpToCalorConverter(new() { ValidateRoundTripCSharp = false }).ConvertFileAndSaveAsync(original, source);
+        Assert.Contains("member:using-declaration:", File.ReadAllText(source));
+        Assert.Empty(ConversionReceipt.StaleWarnings(source));
+    }
+
     [Theory]
     [InlineData("module Gate\n  func Run () \u2192 void\n    !\n    ", "statement", "return;")]
     [InlineData("module Gate\n  class Host\n    ", "member", "public int Value => 7;")]

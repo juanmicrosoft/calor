@@ -485,7 +485,9 @@ public class FeatureCheckCommandTests
     [InlineData("dynamic", SupportLevel.Partial)]
     [InlineData("interface", SupportLevel.Partial)]
     [InlineData("linq-query", SupportLevel.Partial)]
+    [InlineData("checked-block", SupportLevel.Partial)]
     [InlineData("local-function", SupportLevel.Partial)] // 0.25 F3 (#847): the non-capturing slice
+    [InlineData("using-declaration", SupportLevel.Partial)]
     public void FeatureCheck_PartiallySupported_ReturnsPartialLevel(string feature, SupportLevel expected)
     {
         var info = FeatureSupport.GetFeatureInfo(feature);
@@ -500,7 +502,6 @@ public class FeatureCheckCommandTests
     [InlineData("await-foreach", SupportLevel.NotSupported)]
     [InlineData("file-scoped-type", SupportLevel.NotSupported)]
     [InlineData("scoped-parameter", SupportLevel.NotSupported)]
-    [InlineData("using-declaration", SupportLevel.NotSupported)]
     [InlineData("standalone-block", SupportLevel.NotSupported)]
     public void FeatureCheck_NotSupported_ReturnsNotSupportedLevel(string feature, SupportLevel expected)
     {
@@ -728,7 +729,6 @@ public class FeatureCheckCommandTests
     [InlineData("await foreach (var item in items) { }", "await-foreach")]
     [InlineData("await using (resource) { }", "await-using")]
     [InlineData("await using var resource = value;", "await-using")]
-    [InlineData("using var resource = value;", "using-declaration")]
     [InlineData("public ref struct Buffer { }", "ref-struct")]
     [InlineData("file class LocalType { }", "file-scoped-type")]
     [InlineData("public void M(scoped ref int value) { }", "scoped-parameter")]
@@ -796,7 +796,7 @@ public class FeatureCheckCommandTests
     [InlineData("file class C { }", "file-scoped-type", SyntaxKind.ClassDeclaration)]
     [InlineData("public class C { public void M(scoped ref int x) { } }", "scoped-parameter", SyntaxKind.MethodDeclaration)]
     [InlineData("public class C { public void M() { { int x = 1; } } }", "standalone-block", SyntaxKind.MethodDeclaration)]
-    [InlineData("public class C { public void M(System.IDisposable d) { using var item = d; } }", "using-declaration", SyntaxKind.MethodDeclaration)]
+    [InlineData("public class C { public async System.Threading.Tasks.Task M(System.IAsyncDisposable d) { await using var item = d; } }", "await-using", SyntaxKind.MethodDeclaration)]
     [InlineData("public class C { public async System.Threading.Tasks.Task M() { await foreach (var x in xs) { } } }", "await-foreach", SyntaxKind.MethodDeclaration)]
     [InlineData("public class C { public async System.Threading.Tasks.Task M() { await using (resource) { } } }", "await-using", SyntaxKind.MethodDeclaration)]
     [InlineData("public record struct R(int X);", "record-struct", SyntaxKind.RecordStructDeclaration)]
@@ -948,17 +948,25 @@ public class FeatureCheckCommandTests
     }
 
     [Fact]
+    public void SyntaxCapabilityClassifier_SynchronousUsingIsNotAnUnsupportedFeature()
+    {
+        var root = CSharpSyntaxTree.ParseText("using var resource = value;").GetRoot();
+        Assert.Empty(SyntaxCapabilityClassifier.Detect(root));
+        Assert.DoesNotContain("using-declaration", SyntaxCapabilityClassifier.RequiredUnsupportedFeatures);
+    }
+
+    [Fact]
     public void PreservationAuthority_ChangedBoundaryIsNotAValidReasonOrNativeProof()
     {
         var root = CSharpSyntaxTree.ParseText(
-            "public class C { public void M(System.IDisposable d) { using var item = d; } }").GetRoot();
+            "public class C { public async System.Threading.Tasks.Task M(System.IAsyncDisposable d) { await using var item = d; } }").GetRoot();
         var guard = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
         var oldBoundary = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
 
-        var decision = FeatureSupport.AssessPreservation("using-declaration", guard, oldBoundary);
+        var decision = FeatureSupport.AssessPreservation("await-using", guard, oldBoundary);
 
         Assert.Equal(FeatureSupport.PreservationDecisionKind.ChangedBoundary, decision.Kind);
-        Assert.Equal("using-declaration", decision.RequiredFeature);
+        Assert.Equal("await-using", decision.RequiredFeature);
         Assert.Contains("calor convert", decision.Explanation);
     }
 

@@ -2,8 +2,8 @@
   "Volume": {
     "Scope": "Calor0270 (SignatureUnresolved) emitted by Binder.Bind over the three A-1.5.3 conversion subjects at their pinned submodule commits, converted in-process with Lossy/SelectActiveBranchLossy and genuinely empty default preprocessor symbols; modules that fail conversion or whose converted output fails to parse are excluded from the denominator and counted separately",
     "BindRule": "parsed",
-    "AggregateDiagnostics": 13,
-    "AggregateModulesWithDiagnostics": 6,
+    "AggregateDiagnostics": 14,
+    "AggregateModulesWithDiagnostics": 7,
     "AggregateModulesBound": 206,
     "PerSubject": [
       {
@@ -15,8 +15,8 @@
       },
       {
         "Subject": "serilog",
-        "Diagnostics": 11,
-        "ModulesWithDiagnostics": 5,
+        "Diagnostics": 12,
+        "ModulesWithDiagnostics": 6,
         "ModulesBound": 111,
         "ModulesNotMeasured": 1
       },
@@ -1271,9 +1271,9 @@
       "Sites": [
         {
           "Code": "Calor0270",
-          "Start": 5113,
-          "End": 5115,
-          "Line": 71,
+          "Start": 4985,
+          "End": 4987,
+          "Line": 68,
           "Column": 23,
           "Message": "Receiver \u0027lc\u0027 is an inferred local whose type the binder could not determine, so the call\u0027s receiver type is unresolved. Analyses that need the type report the call as unresolved rather than guess one; give the binding an explicit type, or call through the declaring type.",
           "SpanText": "lc"
@@ -1289,9 +1289,9 @@
       "Sites": [
         {
           "Code": "Calor0270",
-          "Start": 6762,
-          "End": 6770,
-          "Line": 114,
+          "Start": 6702,
+          "End": 6710,
+          "Line": 113,
           "Column": 9,
           "Message": "Receiver \u0027enricher\u0027 is an inferred local whose type the binder could not determine, so the call\u0027s receiver type is unresolved. Analyses that need the type report the call as unresolved rather than guess one; give the binding an explicit type, or call through the declaring type.",
           "SpanText": "enricher"
@@ -1522,7 +1522,17 @@
     },
     "serilog/src/Serilog/Events/MessageTemplate.cs": {
       "SourceHash": "5904291364112f709999288921442a123e0169d9546140eb9ec373d18c282a25",
-      "Sites": []
+      "Sites": [
+        {
+          "Code": "Calor0270",
+          "Start": 3711,
+          "End": 3717,
+          "Line": 78,
+          "Column": 16,
+          "Message": "Receiver \u0027writer\u0027 is an inferred local whose type the binder could not determine, so the call\u0027s receiver type is unresolved. Analyses that need the type report the call as unresolved rather than guess one; give the binding an explicit type, or call through the declaring type.",
+          "SpanText": "writer"
+        }
+      ]
     },
     "serilog/src/Serilog/Events/ScalarValue.cs": {
       "SourceHash": "d797704241cbcdcea0ecb408372434da43296ce482ef63fe112f5138c8d3af34",

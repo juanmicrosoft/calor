@@ -87,6 +87,24 @@ public class IncrementalCliBuildTests : IDisposable
         return (a, b);
     }
 
+    [Fact]
+    public void CheckSnapshotParsing_PreservesInputOrderAndRejectsReuseForMalformedFiles()
+    {
+        var (a, b) = WriteIndependentPair();
+        var broken = WriteSource("broken.calr", "module Broken\n  func Missing public (\n");
+        FileInfo[] files = [new(b), new(broken), new(a)];
+        var sequential = CompilationDriver.BuildCrossModuleFunctionMap(files, out var original);
+        var parallel = CompilationDriver.BuildCrossModuleFunctionMap(files, out var snapshots, parallelSnapshots: true);
+
+        Assert.NotEmpty(sequential);
+        Assert.Equal(sequential.ToArray(), parallel.ToArray());
+        Assert.Equal(original.Fingerprint, snapshots.Fingerprint);
+        Assert.False(snapshots.AllSourcesNative);
+        snapshots.EnsureSourceSnapshots();
+        File.AppendAllText(broken, "// changed after collection\n");
+        Assert.Throws<IOException>(() => snapshots.EnsureSourceSnapshots());
+    }
+
     private sealed record RunOutcome(
         CompilationDriver.DriverResult Result,
         List<string> CompiledFiles,

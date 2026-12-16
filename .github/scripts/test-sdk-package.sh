@@ -79,7 +79,8 @@ if [ -n "${CALOR_SDK_EXPECTED_RID:-}" ]; then
       ;;
   esac
 
-  if ! zip_list "$NUPKG" | grep -qxF "$NATIVE_ENTRY"; then
+  # Drain the listing: grep -q can SIGPIPE unzip under pipefail on macOS.
+  if ! zip_list "$NUPKG" | grep -xF "$NATIVE_ENTRY" >/dev/null; then
     echo "ERROR: package is missing current runner native: $NATIVE_ENTRY" >&2
     exit 1
   fi

@@ -1,4 +1,24 @@
 {
+  "discountLog": {
+    "component": "FirstProgram",
+    "code": "System.Console.WriteLine(total)",
+    "before": "module Pricing\n  func Discount public (int:total | (# >= 0)) → int\n    !\n    => result >= 0\n",
+    "after": "    return total / 10\n",
+    "indent": 4,
+    "inputs": [],
+    "expectedDiagnostics": [
+      { "code": "Calor0410", "severity": "Error", "message": "Function 'Discount' uses effect 'cw' but does not declare it" }
+    ]
+  },
+  "consolePermission": {
+    "component": "FirstProgram",
+    "code": "! cw",
+    "before": "module Pricing\n  func Discount public (int:total | (# >= 0)) → int\n",
+    "after": "    => result >= 0\n    System.Console.WriteLine(total)\n    return total / 10\n",
+    "indent": 4,
+    "inputs": [],
+    "expectedDiagnostics": []
+  },
   "contracts": {
     "component": "FeatureGrid",
     "code": "func Identity (int:x | (# >= 0)) → int\n  !\n  => result >= 0",
