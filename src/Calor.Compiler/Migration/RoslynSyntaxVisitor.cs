@@ -15959,6 +15959,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                         param.Identifier.Text,
                         typeName));
                 }
+                // C# requires consistent parameter typing. EventHandler, for example,
+                // can infer EventArgs while leaving the object sender implicit.
+                if (parameters.Any(p => p.TypeName == null) && parameters.Any(p => p.TypeName != null)
+                    && parenParams.All(p => p.Type == null))
+                    parameters = parenParams.Select(p =>
+                        new LambdaParameterNode(GetTextSpan(p), p.Identifier.Text, null)).ToList();
                 break;
         }
 

@@ -2674,6 +2674,8 @@ public sealed class CalorEmitter : IAstVisitor<string>
         if (node.ExpressionBody is not null)
             return head + " " + AcceptInConditionalRegion(node.ExpressionBody);
         var statements = CaptureLambdaStatements(node);
+        if (statements.Count == 0)
+            return head + "\n  return";
         return head + "\n" + string.Join("\n", statements.Select(statement =>
             RawCSharpFrame.RewriteOutsideFrames(statement,
                 text => "  " + text.Replace("\n", "\n  ", StringComparison.Ordinal))));
