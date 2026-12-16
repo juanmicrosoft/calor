@@ -1120,7 +1120,7 @@ static void PrintUsage()
         Calor Round-Trip Verification Harness
 
         Usage:
-          calor-roundtrip guard-census <project.csproj> <framework>  Read per_file JSON from stdin in a restored copy
+          calor-roundtrip guard-census <project.csproj> <framework> <source-commit>  Read per_file JSON from stdin in a restored copy
           calor-roundtrip run <project> [options]        Run round-trip for a project
           calor-roundtrip run --all [options]             Run for all known projects
           calor-roundtrip compare-evidence [options]      Join baseline/candidate evidence (not acceptance)

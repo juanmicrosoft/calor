@@ -56,7 +56,8 @@ class CorpusReportTests(unittest.TestCase):
 
     contracts = frozenset()
 
-    def fake_guards(self, copy, rows):
+    def fake_guards(self, copy, rows, pin):
+        self.assertEqual("fixture-commit", pin)
         self.assertEqual(5, len(rows))
         self.assertFalse(ET.parse(copy / "src/MediatR/MediatR.csproj").findall(".//Compile[@Remove]"))
         return {"records": [], "liftable": 0}

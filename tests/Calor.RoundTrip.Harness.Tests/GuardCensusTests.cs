@@ -208,14 +208,67 @@ public class GuardCensusTests
     [Fact]
     public void Join_rejects_incomplete_library_but_reports_external_rows()
     {
-        string[] inputs = ["src/A/File.cs"];
-        var row = new FileRow(inputs[0], "native");
+        var inputs = new Dictionary<string, SyntaxTree> { ["src/A/File.cs"] = CSharpSyntaxTree.ParseText("class A {}") };
+        var row = new FileRow("src/A/File.cs", "native");
         var linked = new FileRow("src/Common.cs", "unwritten");
-        var classes = Join(inputs, [row, linked], "src/A", out var outside);
-        Assert.Equal("native", classes[inputs[0]]);
+        var classes = Join(inputs, [row, linked], "src/A", "fixture", out var outside, out _);
+        Assert.Equal("native", classes[row.Path]);
         Assert.Equal(linked, Assert.Single(outside));
-        Assert.Throws<InvalidDataException>(() => Join(inputs, [], "src/A", out _));
-        Assert.Throws<InvalidDataException>(() => Join(inputs, [row, row], "src/A", out _));
-        Assert.Throws<InvalidDataException>(() => Join(inputs, [row with { Class = "unwritten" }], "src/A", out _));
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [], "src/A", "fixture", out _, out _));
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [row, row], "src/A", "fixture", out _, out _));
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [row with { Class = "unwritten" }], "src/A", "fixture", out _, out _));
+    }
+
+    private const string Pin = "0597ddfbd4ec594d9c42edd745fe728a2198bad9";
+    private const string Imports = "src/Serilog/GlobalUsings.cs";
+    private const string Metadata = "src/Serilog/Properties/AssemblyInfo.cs";
+
+    private static Dictionary<string, SyntaxTree> MetadataFixture() => new()
+    {
+        [Imports] = CSharpSyntaxTree.ParseText("global using System;"),
+        [Metadata] = CSharpSyntaxTree.ParseText("using System.Reflection; [assembly: AssemblyTitle(\"fixture\")]")
+    };
+
+    [Fact]
+    public void Only_verified_omissions_at_the_registered_pin_are_listed_without_classes()
+    {
+        var inputs = MetadataFixture();
+        var classes = Join(inputs, [], "src/Serilog", Pin, out var outside, out var exclusions);
+        Assert.Empty(classes);
+        Assert.Empty(outside);
+        Assert.Equal([Imports, Metadata], exclusions);
+        var compilation = CSharpCompilation.Create("Fixture", inputs.Values,
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        Assert.Empty(GuardCensus.Scan(compilation, inputs, classes));
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [], "src/Serilog", "different", out _, out _));
+        var row = new FileRow(Imports, "native");
+        Assert.Single(Join(inputs, [row], "src/Serilog", Pin, out _, out exclusions));
+        Assert.Equal([Metadata], exclusions);
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [row, row], "src/Serilog", Pin, out _, out _));
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [new(Metadata, "unwritten")], "src/Serilog", Pin, out _, out _));
+        inputs["src/Serilog/Nested/GlobalUsings.cs"] = inputs[Imports];
+        Assert.Throws<InvalidDataException>(() => Join(inputs, [], "src/Serilog", Pin, out _, out _));
+    }
+
+    [Fact]
+    public void Both_metadata_originals_are_required_and_checked_even_with_rows()
+    {
+        FileRow[] rows = [new(Imports, "native"), new(Metadata, "native")];
+        foreach (var path in new[] { Imports, Metadata })
+        {
+            var inputs = MetadataFixture();
+            var valid = inputs[path].ToString();
+            inputs.Remove(path);
+            Assert.Throws<InvalidDataException>(() => Join(inputs, [], "src/Serilog", Pin, out _, out _));
+            foreach (var invalid in new[] { "", "using ;", valid + "\nclass C {}",
+                         valid + "\n#if NEVER\nclass Hidden {}\n#endif",
+                         valid + "\nvoid F(int x) { if (x < 0) throw new Exception(); }",
+                         path == Imports ? "[assembly: CLSCompliant(true)]" : "[module: CLSCompliant(true)]" })
+            {
+                inputs[path] = CSharpSyntaxTree.ParseText(invalid);
+                Assert.Throws<InvalidDataException>(() => Join(inputs, rows, "src/Serilog", Pin, out _, out _));
+            }
+        }
     }
 }

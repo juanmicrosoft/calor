@@ -292,10 +292,10 @@ def code_density(copy, per_file):
     }
 
 
-def guards(copy, per_file):
+def guards(copy, per_file, pin):
     harness = ROOT / "tools/Calor.RoundTrip.Harness/bin/Release/net10.0/Calor.RoundTrip.Harness.dll"
     project = f"src/{copy.name}/{copy.name}.csproj"
-    result = subprocess.run(["dotnet", harness, "guard-census", project, PROJECTS[copy.name][1]],
+    result = subprocess.run(["dotnet", harness, "guard-census", project, PROJECTS[copy.name][1], pin],
                             cwd=copy, text=True, input=json.dumps(per_file), capture_output=True)
     if result.returncode:
         raise ValueError(result.stderr.strip() or f"guard-census exited {result.returncode}")
@@ -415,7 +415,7 @@ def measure(name, compiler, tasks, output, commit):
             shutil.copyfile(calr, archived)
         # Capture the original project's compiler inputs before wire_build removes Compile items.
         try:
-            census = guards(copy, per_file)
+            census = guards(copy, per_file, pin)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             census = {"error": f"{type(error).__name__}: {error}"}
         wire_build(library, pairs, tasks)
