@@ -68,7 +68,7 @@ public static class FeatureSupport
         {
             Name = "record",
             Support = SupportLevel.Full,
-            Description = "Record classes and mutable or readonly record structs preserve positional constructors, property mutability, record identity, copying, equality and member bodies. Partial or nested declarations, unsafe records, positional parameter attributes/modifiers, unclassified bases, named or by-reference base arguments, conditional and unrepresented members preserve exact C# with an explicit reason.",
+            Description = "Record classes and mutable or readonly record structs, including those nested in classes and structs, preserve positional constructors, property mutability, record identity, copying, equality and member bodies. Partial or unsafe records, records nested in interfaces, records or conditional member branches, explicit new hiding, positional parameter attributes/modifiers, unclassified bases, named or by-reference base arguments, conditional and unrepresented members preserve exact C# with an explicit reason.",
             Workaround = null
         },
         ["struct"] = new FeatureInfo
@@ -1519,7 +1519,7 @@ public static class FeatureSupport
         {
             if (record.Parent is TypeDeclarationSyntax)
                 return new(PreservationDecisionKind.InsufficientContext,
-                    $"Nested records use a different preservation producer. {guidance}");
+                    $"Nested records require their enclosing member context. {guidance}");
             requiredFeature = GetRecordHeaderPreservationFeature(record);
         }
         else if (originalGuardNode is ForStatementSyntax loop

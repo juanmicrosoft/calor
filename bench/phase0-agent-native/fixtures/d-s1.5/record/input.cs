@@ -12,6 +12,8 @@ public record struct Position
 
 public static class RecordFixture
 {
+    private record struct Info(int Scale, int Precision);
+
     public static int Run()
     {
         var a = new Point(3, 4);
@@ -25,6 +27,8 @@ public static class RecordFixture
         var copy = position;
         copy.X = offset.Y;
         if (position.X != 2 || copy.X != 3) return -4;
+        var info = new Info(position.X, copy.X);
+        if (info.Scale != 2 || info.Precision != 3) return -5;
         return c.X * 1000 + c.Y * 10 + a.Sum();
     }
 }

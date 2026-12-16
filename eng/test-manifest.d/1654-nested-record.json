@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 7,
+  "note": "#1654: nested record runtime, generic effects and five member-preservation cases"
+}

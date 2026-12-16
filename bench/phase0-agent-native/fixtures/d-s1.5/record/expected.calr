@@ -21,13 +21,13 @@ module Fixture overflow unchecked
       let a = new Point(3, 4)
       let b = new Point(3, 4)
       let c = (a with { Y = 10 })
-      let _preCondition009 = (((!(a == b)) || (!a.Equals(b))) || (a.GetHashCode() != b.GetHashCode()))
-      if _preCondition009
+      let _preCondition010 = (((!(a == b)) || (!a.Equals(b))) || (a.GetHashCode() != b.GetHashCode()))
+      if _preCondition010
         return (-1)
       if (((a == c) || (c.X != 3)) || (c.Y != 10))
         return (-2)
-      let _preToString012 = a.ToString()
-      if (_preToString012 != "Point { X = 3, Y = 4 }")
+      let _preToString013 = a.ToString()
+      if (_preToString013 != "Point { X = 3, Y = 4 }")
         return (-3)
       let offset = new Offset(2, 3)
       let position = new Position() { X = offset.X }
@@ -35,4 +35,9 @@ module Fixture overflow unchecked
       set copy.X offset.Y
       if ((position.X != 2) || (copy.X != 3))
         return (-4)
+      let info = new Info(position.X, copy.X)
+      if ((info.Scale != 2) || (info.Precision != 3))
+        return (-5)
       return (((c.X * 1000) + (c.Y * 10)) + a.Sum())
+
+    record Info private struct (int:Scale, int:Precision)

@@ -132,6 +132,90 @@ public sealed class NativeRecordTests
     }
 
     [Fact]
+    public void NestedRecordStruct_MatchesIndependentGenericOwnerOracle()
+    {
+        var source = File.ReadAllText(Path.Combine(FindRoot(),
+            "tests/TestData/CSharpImport/Level3_Types/104_NestedRecord.cs"));
+        var conversion = Convert(source);
+        Assert.Empty(conversion.Losses);
+        RawFrameAssertions.AssertFramed(conversion.CalorSource, present: false);
+        var inner = Assert.Single(Assert.Single(conversion.Ast!.Classes).NestedClasses);
+        Assert.True(inner.IsRecord && inner.IsStruct);
+        Assert.Equal(Visibility.Private, inner.Visibility);
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, conversion.CalorSource + "\n" + string.Join("\n", result.Diagnostics));
+
+        static (object? Scale, string? Text, bool Equal) Probe(Assembly assembly)
+        {
+            var owner = assembly.GetType("RecordValues.PrecisionScaleValidator`1")!;
+            var nested = owner.GetNestedType("Info", BindingFlags.NonPublic)!.MakeGenericType(typeof(string));
+            Assert.True(nested.IsNestedPrivate && nested.IsValueType);
+            var info = Activator.CreateInstance(nested, 2, 7)!;
+            var validator = Activator.CreateInstance(owner.MakeGenericType(typeof(string)))!;
+            return (validator.GetType().GetMethod("GetScale")!.Invoke(validator, [7]),
+                info.ToString(), info.Equals(Activator.CreateInstance(nested, 2, 7)));
+        }
+        Assert.Equal(Probe(Emit(source)), Probe(Emit(result.GeneratedCode)));
+    }
+
+    [Fact]
+    public void NestedRecord_UsesOuterTypeParameterAndEnforcesMethodRow()
+    {
+        const string source = """
+            public class Outer<T> {
+                record Inner(T Value) {
+                    public void Log() { System.Console.WriteLine(1); }
+                }
+            }
+            """;
+        var conversion = Convert(source);
+        Assert.Empty(conversion.Losses);
+        var text = conversion.CalorSource!;
+        var result = Compile(text);
+        Assert.False(result.HasErrors, text + "\n" + string.Join("\n", result.Diagnostics));
+        var inner = Emit(result.GeneratedCode).GetType("Outer`1+Inner")!.MakeGenericType(typeof(string));
+        Assert.True(inner.IsNestedPrivate);
+        Assert.Equal(typeof(string), inner.GetProperty("Value")!.PropertyType);
+        Assert.Contains("! cw", text);
+        Assert.Contains(Compile(text.Replace("! cw", "!")).Diagnostics.Errors,
+            diagnostic => diagnostic.Code == DiagnosticCode.ForbiddenEffect);
+    }
+
+    [Theory]
+    [InlineData("partial record Inner(int Value);", "record-partial")]
+    [InlineData("record Inner([property: System.Obsolete] int Value);", "record-positional-parameter-metadata")]
+    [InlineData("record Inner {\n#if FEATURE\npublic int Value;\n#endif\n}", "record-conditional-members")]
+    [InlineData("record Inner { public event System.Action Changed; }", "record-member-EventFieldDeclaration")]
+    public void UnsupportedNestedRecord_PreservesOnlyMember(string declaration, string reason)
+    {
+        var conversion = Convert($"public class Outer {{ {declaration} public int Count() => 1; }}");
+        var outer = Assert.Single(conversion.Ast!.Classes);
+        Assert.Empty(outer.NestedClasses);
+        Assert.Equal(declaration, Assert.Single(outer.InteropBlocks).CSharpCode.Trim());
+        Assert.Equal(reason, Assert.Single(conversion.Losses).Feature);
+        Assert.Equal("Count", Assert.Single(outer.Methods).Name);
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        Emit(result.GeneratedCode);
+    }
+
+    [Fact]
+    public void NestedRecord_ExplicitHidingIsNotDiscarded()
+    {
+        const string source = """
+            public class Base { public record Inner(int Value); }
+            public class Derived : Base { public new record Inner(string Value); }
+            """;
+        var conversion = Convert(source);
+        Assert.Equal("record-nested-declaration", Assert.Single(conversion.Losses).Feature);
+        var derived = conversion.Ast!.Classes.Single(node => node.Name == "Derived");
+        Assert.Equal("public new record Inner(string Value);", Assert.Single(derived.InteropBlocks).CSharpCode.Trim());
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        Emit(result.GeneratedCode);
+    }
+
+    [Fact]
     public void PositionalRecord_ClrIdentityEqualityCloneDeconstructionAndDefaultsMatchIndependentOracle()
     {
         const string declarations = "namespace Records { public record P(int X, int Y = 2); }";

@@ -18,7 +18,7 @@
         },
         {
           "name": "record",
-          "description": "Record classes and mutable or readonly record structs preserve positional constructors, property mutability, record identity, copying, equality and member bodies. Partial or nested declarations, unsafe records, positional parameter attributes/modifiers, unclassified bases, named or by-reference base arguments, conditional and unrepresented members preserve exact C# with an explicit reason."
+          "description": "Record classes and mutable or readonly record structs, including those nested in classes and structs, preserve positional constructors, property mutability, record identity, copying, equality and member bodies. Partial or unsafe records, records nested in interfaces, records or conditional member branches, explicit new hiding, positional parameter attributes/modifiers, unclassified bases, named or by-reference base arguments, conditional and unrepresented members preserve exact C# with an explicit reason."
         },
         {
           "name": "struct",
