@@ -308,7 +308,25 @@ public sealed class SubjectBuild
             var old = compilation.SyntaxTrees.Single(t => PathComparer.Equals(Path.GetFullPath(t.FilePath), path));
             compilation = compilation.ReplaceSyntaxTree(old, CSharpSyntaxTree.ParseText(text, ParseOptions, old.FilePath, Encoding.UTF8, cancellationToken));
         }
-        var generatorErrors = new List<string>();
+        compilation = WithGenerators(compilation, out var generatorErrors, cancellationToken);
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream, manifestResources: _resources, cancellationToken: cancellationToken);
+        errors = generatorErrors.Concat(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())).Take(10).ToList();
+        return result.Success && generatorErrors.Count == 0 ? new ArmImage(name, stream.ToArray(), DependencyPaths) : null;
+    }
+
+    internal CSharpCompilation OriginalCompilation()
+    {
+        var compilation = WithGenerators(_compilation, out var errors, CancellationToken.None);
+        if (errors.Count != 0)
+            throw new InvalidDataException(string.Join("\n", errors));
+        return compilation;
+    }
+
+    private CSharpCompilation WithGenerators(CSharpCompilation compilation, out List<string> generatorErrors,
+        CancellationToken cancellationToken)
+    {
+        generatorErrors = [];
         if (_generators.Length > 0)
         {
             var driver = CSharpGeneratorDriver.Create(_generators, _additionalFiles, ParseOptions, _generatorOptions);
@@ -316,10 +334,7 @@ public sealed class SubjectBuild
             compilation = (CSharpCompilation)generated;
             generatorErrors.AddRange(diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => "generator: " + d));
         }
-        using var stream = new MemoryStream();
-        var result = compilation.Emit(stream, manifestResources: _resources, cancellationToken: cancellationToken);
-        errors = generatorErrors.Concat(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())).Take(10).ToList();
-        return result.Success && generatorErrors.Count == 0 ? new ArmImage(name, stream.ToArray(), DependencyPaths) : null;
+        return compilation;
     }
 
     /// <summary>

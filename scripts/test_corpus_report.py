@@ -47,6 +47,7 @@ class CorpusReportTests(unittest.TestCase):
                 (report, "git", self.fake_git),
                 (report.subprocess, "check_output", lambda *args, **kwargs: "enable\n"),
                 (report, "run_logged", self.fake_run),
+                (report, "guards", self.fake_guards),
                 (report, "count_o200k", self.fake_count),
                 (report, "index_contracts", self.fake_index)):
             patcher = patch.object(module, attribute, replacement)
@@ -54,6 +55,11 @@ class CorpusReportTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     contracts = frozenset()
+
+    def fake_guards(self, copy, rows):
+        self.assertEqual(5, len(rows))
+        self.assertFalse(ET.parse(copy / "src/MediatR/MediatR.csproj").findall(".//Compile[@Remove]"))
+        return {"records": [], "liftable": 0}
 
     @staticmethod
     def fake_count(paths):
@@ -154,7 +160,8 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("failed", rows["Unverified"]["round_trip"])
         self.assertEqual(["fixture"], rows["Member"]["trigger"])
         self.assertEqual("unwritten", rows["linked"]["class"])
-        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious"}, set(data["columns"]))
+        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious", "guards"}, set(data["columns"]))
+        self.assertEqual({"records": [], "liftable": 0}, data["columns"]["guards"])
         self.assertEqual({}, data["columns"]["nullable_oblivious"]["probe"])
         self.assertEqual("failed", data["columns"]["nullable_oblivious"]["probe_build"])
         self.assertEqual(3, len(self.build_commands))
@@ -312,6 +319,36 @@ class CorpusReportTests(unittest.TestCase):
                 self.assertEqual(1, self.run_report())
                 self.assertIn(message, self.errors)
                 self.assertFalse((self.output / "MediatR.json").exists())
+
+
+    def test_guard_errors_retain_other_columns_and_suppress_reading(self):
+        with patch.object(report, "guards", side_effect=ValueError("unwritten library file")):
+            self.assertEqual(1, self.run_report())
+        columns = self.result()["columns"]
+        self.assertIn("unwritten library file", columns["guards"]["error"])
+        self.assertNotIn("error", columns["code_density"])
+        self.assertFalse((self.output / "guards.json").exists())
+
+
+class GuardReadingTests(unittest.TestCase):
+    @staticmethod
+    def pooled(native, first, second):
+        def column(total, liftable):
+            return {"liftable": liftable, "records": [
+                dict(file_status="native", liftable=i < liftable, liftable_wide=i < liftable,
+                     null_guard=False, dominating=True, dispatch="static", shape="if-throw",
+                     custom_message=False, exception="E", param_types=["int", "int"]) for i in range(total)]}
+        return report.guard_summary([column(first, first), column(second, second), column(native-first-second, 0)])
+
+    def test_registered_order_and_unrounded_boundaries(self):
+        for n, a, b, expected in [(99, 0, 0, "not measurable"), (100, 9, 0, "drop"),
+                                  (100, 10, 0, "hold"), (100, 25, 0, "hold"), (100, 23, 1, "hold"),
+                                  (250, 24, 1, "go"), (251, 24, 1, "hold")]:
+            with self.subTest(n=n, a=a, b=b):
+                summary = self.pooled(n, a, b)
+                self.assertEqual(expected, summary["reading"])
+                self.assertEqual(n, summary["dominating"][0]["sites"])
+        self.assertIsNone(self.pooled(0, 0, 0)["null_share"])
 
 
 if __name__ == "__main__":
