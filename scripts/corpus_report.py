@@ -16,6 +16,10 @@ The code_density column (#1746) counts every written .calr and the C# file it re
 the offline o200k_base counter of #1799 (an o200k proxy, not a Claude count), on these
 buildable default-migrated copies. Files with contracts are those `calor index build` lists
 in its Contracts section. The release-time Anthropic figure is a separate maintainer dispatch.
+
+The guards column (#1848) uses the original library build before rewiring. Each report
+lists external rows separately. Only a successful three-project run writes guards.json
+with the pooled reading and splits; no agent observations enter that file.
 """
 
 import argparse
@@ -288,6 +292,50 @@ def code_density(copy, per_file):
     }
 
 
+def guards(copy, per_file, pin):
+    harness = ROOT / "tools/Calor.RoundTrip.Harness/bin/Release/net10.0/Calor.RoundTrip.Harness.dll"
+    project = f"src/{copy.name}/{copy.name}.csproj"
+    result = subprocess.run(["dotnet", harness, "guard-census", project, PROJECTS[copy.name][1], pin],
+                            cwd=copy, text=True, input=json.dumps(per_file), capture_output=True)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or f"guard-census exited {result.returncode}")
+    column = json.loads(result.stdout)
+    if (not isinstance(column, dict) or not isinstance(column.get("records"), list)
+            or column.get("total") != len(column["records"])
+            or column.get("liftable") != sum(g["liftable"] for g in column["records"])
+            or column.get("liftable_wide") != sum(g["liftable_wide"] for g in column["records"])):
+        raise ValueError("Incomplete guard census")
+    return column
+
+
+def guard_summary(columns):
+    records = [record for column in columns for record in column["records"]]
+    native = sum(g["file_status"] == "native" for g in records)
+    liftable = sum(g["liftable"] for g in records)
+    projects = sum(column["liftable"] > 0 for column in columns)
+    wide = [g for g in records if g["liftable_wide"]]
+    if native < 100:
+        reading = "not measurable"
+    elif liftable >= 25 and projects >= 2 and 10 * liftable >= native:
+        reading = "go"
+    elif liftable < 10:
+        reading = "drop"
+    else:
+        reading = "hold"
+    dominating = Counter((g["exception"], t) for g in records if g["dominating"]
+                         for t in set(g["param_types"]))
+    nulls = [g for g in records if g["null_guard"]]
+    return {"reading": reading, "native": native, "liftable": liftable, "projects_with_liftable": projects,
+            "liftable_wide": len(wide), "wide_splits": {
+                key: Counter(str(g[key]).lower() for g in wide)
+                for key in ("dispatch", "shape", "custom_message")},
+            "total": len(records), "null_guards": len(nulls),
+            "null_share": len(nulls) / len(records) if records else None,
+            "dominating_native_null": sum(g["dominating"] and g["file_status"] == "native" for g in nulls),
+            "dominating": [{"exception": e, "param_type": t, "sites": n}
+                           for (e, t), n in sorted(dominating.items())]}
+
+
 COLUMNS = {"unknown_effect_share": unknown_effect_share, "code_density": code_density,
            "nullable_oblivious": nullable_oblivious}
 # #1647 decision 2 (b): native files each project must keep, at the counts measured when #1647
@@ -365,6 +413,11 @@ def measure(name, compiler, tasks, output, commit):
             archived = output / "migrated" / name / calr.relative_to(copy)
             archived.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(calr, archived)
+        # Capture the original project's compiler inputs before wire_build removes Compile items.
+        try:
+            census = guards(copy, per_file, pin)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            census = {"error": f"{type(error).__name__}: {error}"}
         wire_build(library, pairs, tasks)
         result = {
             "schema_version": 1, "project": name, "source_commit": pin, "calor_commit": commit,
@@ -373,7 +426,7 @@ def measure(name, compiler, tasks, output, commit):
             "build": build(copy, project, framework, True, output / f"{name}-effects-off.log"),
             "build_effects_default": build(copy, project, framework, False,
                                            output / f"{name}-effects-default.log"),
-            "tests": {"status": "not-run"}, "columns": {},
+            "tests": {"status": "not-run"}, "columns": {"guards": census},
         }
         for key, function in COLUMNS.items():
             try:
@@ -471,6 +524,9 @@ def main(argv=None):
                                 f"of {NATIVE_FLOORS[name]} (NATIVE_FLOORS in scripts/corpus_report.py)")
         except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
             failures.append(f"{name}: {error}")
+    if not failures and len(results) == 3:
+        pooled = guard_summary([result["columns"]["guards"] for result in results])
+        (output / "guards.json").write_text(json.dumps(pooled, indent=2) + "\n", encoding="utf-8")
     (output / "summary.md").write_text(markdown(results), encoding="utf-8")
     for failure in failures:
         print(failure, file=sys.stderr)
