@@ -99,6 +99,8 @@ public class PatternCheckerTests(Xunit.Abstractions.ITestOutputHelper output)
     [InlineData("(or Cat _ Dog _)", "Bird")]
     [InlineData("(or Cat _ Dog _) when (false)", "Cat, Dog, Bird")]
     [InlineData("(or (or Cat _ Dog _) Bird _)", null)]
+    [InlineData("(or Cat _ _)", null)]
+    [InlineData("(or Cat _ _) when (false)", "Cat, Dog, Bird")]
     public void Union_DisjunctiveArmCoversOnlyUnguardedAlternatives(string arm, string? missing)
     {
         var result = CompileNativeUnion(Pets + "\n" + $$"""

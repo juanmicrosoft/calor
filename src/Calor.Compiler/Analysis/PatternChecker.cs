@@ -333,6 +333,9 @@ public sealed class PatternChecker
             patterns.Push(matchCase.Pattern);
             while (patterns.TryPop(out var pattern))
             {
+                if (pattern is WildcardPatternNode)
+                    return new CoverageResult(true, Array.Empty<string>());
+
                 if (pattern is OrPatternNode alternative)
                 {
                     patterns.Push(alternative.Left);
