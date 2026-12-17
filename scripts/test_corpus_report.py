@@ -24,6 +24,8 @@ class CorpusReportTests(unittest.TestCase):
         subject = self.root / "bench/corpus/MediatR"
         library = subject / "src/MediatR"
         library.mkdir(parents=True)
+        self.references = subject.parent / "density-references.json"
+        self.references.write_text(json.dumps({"MediatR": {"calor_tokens": 1, "csharp_tokens": 1}}))
         (library / "MediatR.csproj").write_text("<Project><PropertyGroup><Nullable>enable</Nullable>"
                                                 "</PropertyGroup></Project>")
         for name in ("Native", "Member", "Whole", "Unverified"):
@@ -254,6 +256,52 @@ class CorpusReportTests(unittest.TestCase):
         self.assertIn("## Code density (#1746, o200k proxy)", summary)
         self.assertIn("| MediatR | 0.4 (2 / 5) | ", summary)
         self.assertIn("(1 files) |\n", summary)
+
+    def test_density_ceiling_uses_exact_totals_and_reports_signed_delta(self):
+        self.references.write_text(json.dumps({"MediatR": {"calor_tokens": 750003, "csharp_tokens": 1000000}}))
+        for change, expected, delta in ((-1, 0, "-1e-06"), (0, 0, "+0"), (1, 1, "+1e-06")):
+            def count(paths):
+                return {p: 250000 if p.suffix == ".cs" else
+                        187500 + (3 + change if p.name == "Native.calr" else 0) for p in paths}
+
+            with self.subTest(change=change), patch.object(report, "count_o200k", count):
+                self.output = self.root / f"delta-{change}"
+                self.assertEqual(expected, self.run_report(), self.errors)
+                density = self.result()["columns"]["code_density"]
+                self.assertEqual(0.75, density["overall"]["ratio"])
+                self.assertEqual(change / 1000000, density["delta"])
+                self.assertIn(f"| {(750003 + change) / 1000000:.9g} (4 files) | 0.750003 | {delta} |",
+                              (self.output / "summary.md").read_text())
+                if change > 0:
+                    self.assertIn("MediatR: overall proxy density 0.750004 exceeds ceiling 0.750003", self.errors)
+
+    def test_missing_reference_file_stops_before_measurement(self):
+        self.references.unlink()
+        with patch.object(report, "measure") as measure, contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(SystemExit) as exit_status:
+                report.main(["--output", str(self.output)])
+            self.assertNotEqual(0, exit_status.exception.code)
+            self.assertIn("density-references.json", errors.getvalue())
+            measure.assert_not_called()
+
+    def test_missing_or_invalid_density_reference_fails_without_losing_measurement(self):
+        for i, references in enumerate(({}, {"MediatR": {"calor_tokens": 1, "csharp_tokens": 0}},
+                                        {"MediatR": {"calor_tokens": True, "csharp_tokens": 1}})):
+            with self.subTest(references=references):
+                self.output = self.root / f"reference-{i}"
+                self.references.write_text(json.dumps(references))
+                self.assertEqual(1, self.run_report())
+                self.assertIn("Invalid density reference for MediatR", self.errors)
+                self.assertIn("overall", self.result()["columns"]["code_density"])
+
+    def test_missing_density_or_zero_denominator_fails_the_job(self):
+        for i, columns in enumerate(({}, {"code_density": lambda *_: {
+                "overall": {"calor_tokens": 1, "csharp_tokens": 0}}})):
+            with self.subTest(case=i), patch.object(report, "COLUMNS", columns):
+                self.output = self.root / f"missing-{i}"
+                self.assertEqual(1, self.run_report())
+                self.assertIn("Invalid overall density", self.errors)
+                self.assertIn("| MediatR | error | Invalid overall density", (self.output / "summary.md").read_text())
 
     def test_code_density_without_contracts_reads_not_applicable(self):
         self.assertEqual(0, self.run_report(), self.errors)
