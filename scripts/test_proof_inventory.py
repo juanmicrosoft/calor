@@ -58,6 +58,7 @@ class InventoryTests(unittest.TestCase):
         return json.loads(run.stdout) if run.stdout else None
 
     def test_directory_and_optional_entry_calibration(self):
+        self.measure(HOST, "--project", "missing.csproj", self.source, expected=2)
         (self.root / "broken.calr").write_text("not a module")
         result = self.measure(HOST, ".")
         self.assertTrue(result["complete"])
@@ -96,6 +97,32 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(result["counts"], self.measure(host, fixture)["counts"])
         fixture.write_bytes(b"changed")
         self.measure(HOST, "--manifest", "manifest.json", expected=2)
+
+    def test_same_signature_abstract_and_out_guard_sites(self):
+        self.source.write_text("""module Guards
+  class A public
+    func Check public (int:x | (# > 0)) → int
+      !
+      return x
+  class B public
+    func Check public (int:x | (# > 0)) → int
+      !
+      return x
+  class C abstract
+    func Check public abstract (int:x | (# > 0)) → int
+      !
+  func SetBad public (out int:value | (# > 0)) → void
+    ! mut
+    set value -1
+""")
+        for host in filter(None, (HOST, ENTRY)):
+            report = self.measure(host, self.source)
+            file = report["files"][0]
+            self.assertTrue(file["verified"], file["diagnostics"])
+            self.assertCountEqual(["emitted", "emitted", "none"],
+                                  [s["guard"] for s in file["sites"] if s["kind"] == "RefinementEntry"])
+            self.assertCountEqual(["none", "emitted"],
+                                  [s["guard"] for s in file["sites"] if s["kind"] == "Subtype"])
 
     def test_policy_is_read_from_committed_base_and_invalid_policy_fails_closed(self):
         def git(*args):

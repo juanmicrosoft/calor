@@ -73,7 +73,11 @@ internal static class Program
                             inputs.Add(row with { Path = Path.GetFullPath(row.Path, Path.GetDirectoryName(file)!) });
                         }
                         break;
-                    case "--project": project = Path.GetFullPath(arguments.Dequeue()); break;
+                    case "--project":
+                        project = Path.GetFullPath(arguments.Dequeue());
+                        if (!File.Exists(project) || !project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+                            throw new ArgumentException($"Expected an existing .csproj file: {project}");
+                        break;
                     case "--framework": framework = arguments.Dequeue(); break;
                     case "--policy":
                         if (policy != null) throw new ArgumentException("Specify only one policy.");

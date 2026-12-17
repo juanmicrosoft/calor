@@ -31,7 +31,8 @@ public static class ProofObservations
         if (ast == null && (contracts != null || tracker != null))
             errors.Add("Verification results without a source tree.");
         var guards = new Guards(result.GeneratedCode, forcedCode, options);
-        var declarations = ast == null ? null : Census(ast, contracts, tracker).ToArray();
+        var bodies = new Dictionary<string, Body>();
+        var declarations = ast == null ? null : Census(ast, contracts, tracker, bodies).ToArray();
         if (ast != null && contracts != null)
         {
             var bearers = Bearers(ast).ToDictionary(f => f.Id);
@@ -65,7 +66,7 @@ public static class ProofObservations
                     _ => o.Outcome?.StatusName
                 };
                 Add(o.FunctionId, o.Id, "obligation", o.Kind.ToString(), o.Span, status,
-                    guards.Observe(o, declarations!), o.Outcome, o.SourceProofId);
+                    guards.Observe(o, bodies.GetValueOrDefault(o.FunctionId)), o.Outcome, o.SourceProofId);
             }
         }
         return new(input, result.GeneratedCode.Length == 0 ? null :
@@ -80,7 +81,7 @@ public static class ProofObservations
                 ? "unavailable" : raw.Outcome?.StatusName;
             Add(owner, (entry ? "entry:" : "post:") + index, "contract",
                 entry ? "RefinementSatisfiability" : "Postcondition", span, status,
-                entry ? null : guards.Postcondition(owner, span.Start), raw.Outcome);
+                entry ? null : guards.Postcondition(owner, span.Start, bodies.GetValueOrDefault(owner)), raw.Outcome);
         }
 
         void Add(string owner, string id, string channel, string kind, TextSpan span,
@@ -139,8 +140,11 @@ public static class ProofObservations
 #endif
     }
 
+    private sealed record Body(IReadOnlyList<ParameterNode> Parameters, IReadOnlyList<StatementNode> Statements,
+        bool SignatureOnly);
+
     private static IEnumerable<ProofDeclaration> Census(ModuleNode module, ModuleVerificationResult? contracts,
-        ObligationTracker? tracker)
+        ObligationTracker? tracker, Dictionary<string, Body> bodies)
     {
         var contractOwners = Bearers(module).Select(f => f.Id).ToHashSet();
         // E visits top-level classes only in the obligation channel. Keep omitted
@@ -166,6 +170,15 @@ public static class ProofObservations
                 _ => null
             };
             if (callable is not { } item) continue;
+            bodies[item.Id] = new(item.Parameters, node switch
+            {
+                FunctionNode f => f.Body,
+                MethodNode m => m.Body,
+                ConstructorNode c => c.Body,
+                OperatorOverloadNode o => o.Body,
+                PropertyAccessorNode a => a.Body,
+                _ => []
+            }, node is MethodNode { IsAbstract: true } or MethodNode { IsExtern: true } or MethodSignatureNode);
             var raw = contracts?.GetFunctionResult(item.Id);
             yield return new(item.Id, node.GetType().Name, item.Name, node.Span.Start, node.Span.Length, item.Visibility?.ToString(),
                 item.Parameters.Count(p => p.InlineRefinement != null && p.Modifier != ParameterModifier.Out),
@@ -198,9 +211,9 @@ public static class ProofObservations
         private static bool Literal(ArgumentSyntax arg, string value) =>
             arg.Expression is LiteralExpressionSyntax literal && literal.Token.ValueText == value;
 
-        public string? Postcondition(string owner, int start)
+        public string? Postcondition(string owner, int start, Body? body)
         {
-            if (_actual == null || _forced == null) return null;
+            if (_actual == null || _forced == null || body == null) return null;
             if (_options.ContractMode != ContractMode.Debug) return null;
             bool Matches(ObjectCreationExpressionSyntax creation) =>
                 creation.Type.ToString() == "Calor.Runtime.ContractViolationException"
@@ -210,7 +223,7 @@ public static class ProofObservations
                 && Literal(args[3], start.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var forced = Throws(_forced).Count(Matches);
             var actual = Throws(_actual).Count(Matches);
-            if (forced == 0) return null;
+            if (forced == 0) return actual == 0 && body.SignatureOnly ? "none" : null;
             if (actual == forced) return "emitted";
             if (actual != 0) return null;
             // An absent throw alone is not evidence of elision. Require E's
@@ -241,13 +254,18 @@ public static class ProofObservations
             return checks.Concat(markers).OrderBy(Math.Abs);
         }
 
-        public string? Observe(Obligation o, ProofDeclaration[] declarations)
+        public string? Observe(Obligation o, Body? body)
         {
-            if (_actual == null || _forced == null) return null;
+            if (_actual == null || _forced == null || body == null) return null;
+            if (body.SignatureOnly) return "none";
+            if (o.Kind == ObligationKind.Subtype && body.Parameters.Any(p => p.Modifier == ParameterModifier.Out
+                && p.Span == o.Span && p.Name == o.ParameterName))
+                return "none"; // Writes have their own sites, not a check on the uninitialized parameter.
             if (o.Kind == ObligationKind.IndexBounds && o.ParameterName == null)
             {
                 // Plain arrays have a CLR bounds check, not an emitted Calor guard.
-                return Throws(_actual).Any(IsIndexed) || Throws(_forced).Any(IsIndexed) ? null : "none";
+                bool SameSite(ObjectCreationExpressionSyntax n) => IsIndexed(n) && AtStatement(n, o);
+                return Throws(_actual).Any(SameSite) || Throws(_forced).Any(SameSite) ? null : "none";
             }
             if (o.Kind == ObligationKind.Subtype && o.ParameterName == null)
             {
@@ -255,8 +273,7 @@ public static class ProofObservations
                 // checks, when present, have their own distinct evidence sites.
                 return Throws(_forced).Any(n => AtStatement(n, o) && IsWrite(n)) ? null : "none";
             }
-            var owner = declarations.FirstOrDefault(d => d.Id == o.FunctionId);
-            if (owner == null || o.Kind == ObligationKind.ProofObligation && o.SourceProofId == null) return null;
+            if (o.Kind == ObligationKind.ProofObligation && o.SourceProofId == null) return null;
             bool Matches(ObjectCreationExpressionSyntax n)
             {
                 if (n.ArgumentList?.Arguments is not { Count: > 0 } args) return false;
@@ -266,7 +283,8 @@ public static class ProofObservations
                         && (message.Token.ValueText == $"Proof obligation [{o.SourceProofId}] violated"
                             || message.Token.ValueText.StartsWith($"Proof obligation [{o.SourceProofId}: ", StringComparison.Ordinal));
                 if (o.Kind == ObligationKind.IndexBounds) return IsIndexed(n) && AtStatement(n, o);
-                if (o.Kind == ObligationKind.Subtype) return IsWrite(n) && AtStatement(n, o);
+                if (o.Kind == ObligationKind.Subtype)
+                    return IsWrite(n) && AtStatement(n, o) && NamesTarget(args[0], o.ParameterName);
                 if (o.Kind == ObligationKind.RefinementReturn)
                 {
                     if (n.Type.ToString() != "InvalidOperationException" || args.Count != 1
@@ -276,22 +294,19 @@ public static class ProofObservations
                         return false;
                 }
                 else if (o.Kind != ObligationKind.RefinementEntry || n.Type.ToString() != "ArgumentOutOfRangeException"
-                    || args.Count != 2 || args[0].Expression is not InvocationExpressionSyntax name
-                    || name.Expression.ToString() != "nameof" || name.ArgumentList.Arguments.Count != 1
-                    || name.ArgumentList.Arguments[0].Expression.GetFirstToken().ValueText != o.ParameterName
+                    || args.Count != 2 || !NamesTarget(args[0], o.ParameterName)
                     || args[1].Expression is not LiteralExpressionSyntax text
                     || !text.Token.ValueText.StartsWith("Violation of ", StringComparison.Ordinal)) return false;
-                return n.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() switch
-                {
-                    MethodDeclarationSyntax m => m.Identifier.ValueText == owner.Name,
-                    ConstructorDeclarationSyntax => owner.Kind == nameof(ConstructorNode),
-                    OperatorDeclarationSyntax => owner.Kind == nameof(OperatorOverloadNode),
-                    _ => false
-                };
+                // A mapped body statement identifies a specific overload even across
+                // nested classes, constructors and operators with identical signatures.
+                var method = n.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault();
+                return method != null && method.DescendantTrivia().Any(t =>
+                    t.GetStructure() is LineDirectiveTriviaSyntax directive && directive.Line.Value is int line
+                    && body.Statements.Any(s => s.Span.Line == line));
             }
             var forced = Throws(_forced).Count(Matches);
             var actual = Throws(_actual).Count(Matches);
-            if (forced != 1) return null;
+            if (forced == 0 || forced != 1 && o.Kind != ObligationKind.RefinementReturn) return null;
             if (o.Kind == ObligationKind.ProofObligation && actual == 0)
             {
                 var prefix = $"// PROVEN: proof obligation [{o.SourceProofId}";
@@ -299,8 +314,13 @@ public static class ProofObservations
                     || t.ToString().StartsWith(prefix + ": ", StringComparison.Ordinal)) != 1)
                     return null;
             }
-            return actual switch { 1 => "emitted", 0 => "elided", _ => null };
+            return actual == forced ? "emitted" : actual == 0 ? "elided" : null;
         }
+
+        private static bool NamesTarget(ArgumentSyntax argument, string? target) =>
+            argument.Expression is InvocationExpressionSyntax name && name.Expression.ToString() == "nameof"
+            && name.ArgumentList.Arguments.Count == 1
+            && name.ArgumentList.Arguments[0].Expression.GetFirstToken().ValueText == target;
 
         private static bool AtStatement(ObjectCreationExpressionSyntax n, Obligation o) =>
             n.SyntaxTree.GetLineMappings().Any(m => m.Span.Start.Line <= n.GetLocation().GetLineSpan().StartLinePosition.Line
