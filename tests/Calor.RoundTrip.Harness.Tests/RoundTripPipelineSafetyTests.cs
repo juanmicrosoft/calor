@@ -1896,13 +1896,13 @@ public sealed class RoundTripPipelineSafetyTests
         [Fact]
         public async Task InteropPreservedFile_IsCountedAsNonNative()
         {
-            // Event subscription has no native Calor statement, so it is preserved as C# interop.
+            // An initialized event is still preserved as member interop.
             var root = CreateProject("""
                 public class Source
                 {
-                    public event System.Action? Changed;
+                    public event System.Action Changed = OnChanged;
                     public void Hook() { Changed += OnChanged; }
-                    private void OnChanged() { }
+                    private static void OnChanged() { }
                 }
                 """);
             try

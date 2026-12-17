@@ -896,7 +896,7 @@ public sealed class Lexer
         Add("Use a bare 'throw' inside 'catch'.", "RT");
         Add("Use 'event DelegateType:Name'.", "EVT");
         Add("Use indented 'add' and 'remove' accessors under 'event'.", "EADD", "EREM");
-        Add("Event subscription has no 0.30 source form.", "SUB", "UNSUB");
+        Add("Use add or remove followed by the event and handler.", "SUB", "UNSUB");
         Add("Write 'async' after the function name: 'func Name async'.", "ASYNC");
         Add("Use a plain string with '${expression}' holes.", "INTERP");
         Add("Use infix 'left ?? fallback'.", "??");

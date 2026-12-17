@@ -190,7 +190,7 @@ public sealed class EventDefinitionNode : AstNode
 
 /// <summary>
 /// Represents event subscription.
-/// §SUB §REF[name=button.Click] §REF[name=handler]
+/// <c>add button.Click handler</c>
 /// </summary>
 public sealed class EventSubscribeNode : StatementNode
 {
@@ -209,7 +209,7 @@ public sealed class EventSubscribeNode : StatementNode
 
 /// <summary>
 /// Represents event unsubscription.
-/// §UNSUB §REF[name=button.Click] §REF[name=handler]
+/// <c>remove button.Click handler</c>
 /// </summary>
 public sealed class EventUnsubscribeNode : StatementNode
 {

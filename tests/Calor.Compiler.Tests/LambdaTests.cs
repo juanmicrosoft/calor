@@ -224,7 +224,7 @@ public class LambdaTests
     }
 
     [Fact]
-    public void Convert_EventSubscription_PreservesTheStatementAsCSharp()
+    public void Convert_EventSubscription_UsesNativeAdd()
     {
         var csharpSource = """
             using System;
@@ -252,14 +252,12 @@ public class LambdaTests
         var setupMethod = handlerClass.Methods.FirstOrDefault(m => m.Name == "Setup");
         Assert.NotNull(setupMethod);
 
-        // 0.30 has no native event-subscription statement: it is preserved as C#.
-        var raw = Assert.IsType<RawCSharpNode>(Assert.Single(setupMethod.Body));
-        Assert.Equal("button.Click += OnClick;", raw.CSharpCode.Trim());
-        Assert.StartsWith("member:event-subscription:", raw.FramingReason);
+        Assert.IsType<EventSubscribeNode>(Assert.Single(setupMethod.Body));
+        Assert.Contains("add button.Click OnClick", result.CalorSource);
     }
 
     [Fact]
-    public void Convert_EventUnsubscription_PreservesTheStatementAsCSharp()
+    public void Convert_EventUnsubscription_UsesNativeRemove()
     {
         var csharpSource = """
             using System;
@@ -286,10 +284,8 @@ public class LambdaTests
         var cleanupMethod = handlerClass.Methods.FirstOrDefault(m => m.Name == "Cleanup");
         Assert.NotNull(cleanupMethod);
 
-        // 0.30 has no native event-unsubscription statement: it is preserved as C#.
-        var raw = Assert.IsType<RawCSharpNode>(Assert.Single(cleanupMethod.Body));
-        Assert.Equal("button.Click -= OnClick;", raw.CSharpCode.Trim());
-        Assert.StartsWith("member:event-subscription:", raw.FramingReason);
+        Assert.IsType<EventUnsubscribeNode>(Assert.Single(cleanupMethod.Body));
+        Assert.Contains("remove button.Click OnClick", result.CalorSource);
     }
 
     #endregion

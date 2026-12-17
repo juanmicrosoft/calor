@@ -438,7 +438,7 @@
       "open": "event DelegateType:Name",
       "close": "(none)",
       "tag": "event",
-      "description": "Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=. Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. The complete example demonstrates declaration only. Do not write retired section markers. Conversion of subscriptions: calor_help action=features (event-subscription).",
+      "description": "Declares an event with optional add and remove bodies. Use add target.Event handler or remove target.Event handler. Preserve the delegate type, visibility and supported modifiers. Named-module events are static; ordinary classes may explicitly declare a static event. The complete example demonstrates declaration only. Do not write retired section markers. Conversion of subscriptions: calor_help action=features (event-subscription).",
       "csharpEquivalent": "public event EventHandler OnDataReceived;"
     },
     {

@@ -1,0 +1,10 @@
+{
+  "featureKey": "event-subscription",
+  "supportLevel": "Partial",
+  "lossKindCertifiedAbsent": "InteropPreserved",
+  "runtimeEntryPoint": "Run",
+  "runtimeExpectedInt": 123124,
+  "convertedRuntimeEntryPoint": "Run",
+  "convertedExpectedUndefinedInt": 123124,
+  "convertedExpectedDefinedInt": 123124
+}

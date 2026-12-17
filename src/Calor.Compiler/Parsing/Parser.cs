@@ -2237,6 +2237,15 @@ public sealed class Parser
             var expr = ParseAwaitExpression();
             return new ExpressionStatementNode(expr.Span, expr);
         }
+        else if (Check(TokenKind.Identifier) && Current.Text is "add" or "remove" && IsEventTargetAhead())
+        {
+            var keyword = Advance();
+            var target = ParsePositionalExpression();
+            var handler = ParseInfixOperand(PreviousToken, 0);
+            var span = keyword.Span.Union(handler.Span);
+            return keyword.Text == "add" ? new EventSubscribeNode(span, target, handler)
+                : new EventUnsubscribeNode(span, target, handler);
+        }
         // Expression statement: bare lisp expression like (inc x), (post-dec y)
         else if (Check(TokenKind.OpenParen))
         {
@@ -2980,10 +2989,27 @@ public sealed class Parser
         return true;
     }
 
-    private bool IsNativeLambdaAt(int position)
+    internal bool IsEventTargetAhead()
     {
-        if (position >= _tokens.Count || _tokens[position].Kind != TokenKind.OpenParen)
+        if (Lookahead.Span.Line != Current.Span.Line)
             return false;
+        if (Lookahead.Kind != TokenKind.OpenParen)
+            return Lookahead.Kind is TokenKind.Identifier or TokenKind.At or TokenKind.This or TokenKind.Base or TokenKind.New;
+
+        // Distinguish `add ((IHub)hub).Changed handler` from `add (hub).Method()`.
+        var close = ClosingParenthesis(_position + 1);
+        var handler = close + 3;
+        return handler < _tokens.Count && _tokens[close + 1].Kind == TokenKind.Dot
+            && _tokens[close + 2].Kind == TokenKind.Identifier
+            && _tokens[handler].Span.Line == TokenEndLine(_tokens[close + 2])
+            && _tokens[handler].Span.Start > _tokens[close + 2].Span.End
+            && (_tokens[handler].Kind == TokenKind.OpenParen
+                ? IsNativeLambdaAt(handler)
+                : ExpressionParsers.ContainsKey(_tokens[handler].Kind));
+    }
+
+    private int ClosingParenthesis(int position)
+    {
         var depth = 0;
         var close = position;
         for (; close < _tokens.Count; close++)
@@ -2993,6 +3019,14 @@ public sealed class Parser
             else if (_tokens[close].Kind == TokenKind.CloseParen && --depth == 0)
                 break;
         }
+        return close;
+    }
+
+    private bool IsNativeLambdaAt(int position)
+    {
+        if (position >= _tokens.Count || _tokens[position].Kind != TokenKind.OpenParen)
+            return false;
+        var close = ClosingParenthesis(position);
         if (close + 1 >= _tokens.Count)
             return false;
         var arrow = close + 1;
@@ -3012,15 +3046,7 @@ public sealed class Parser
     private bool TryParseNativeCast(out ExpressionNode expression)
     {
         expression = null!;
-        var depth = 0;
-        var close = _position;
-        for (; close < _tokens.Count; close++)
-        {
-            if (_tokens[close].Kind == TokenKind.OpenParen)
-                depth++;
-            else if (_tokens[close].Kind == TokenKind.CloseParen && --depth == 0)
-                break;
-        }
+        var close = ClosingParenthesis(_position);
         if (close + 1 >= _tokens.Count)
             return false;
         var following = _tokens[close + 1];

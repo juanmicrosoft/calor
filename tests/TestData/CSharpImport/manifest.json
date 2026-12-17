@@ -835,6 +835,14 @@
       "notes": "Private positional record struct in a generic class"
     },
     {
+      "id": "105",
+      "file": "Level5_Advanced/105_EventSubscription.cs",
+      "level": 5,
+      "features": ["event-subscription"],
+      "expectedResult": "success",
+      "notes": "Add and remove a handler without reading the event"
+    },
+    {
       "id": "107",
       "file": "Level5_Advanced/107_OverflowBlocks.cs",
       "level": 5,

@@ -1941,9 +1941,9 @@ public sealed class CanonicalEnumDelegateEventTests
     [InlineData("set Changed later", "Changed", true)]
     [InlineData("set this.Changed later", "this.Changed", true)]
     [InlineData("set other.Changed later", "other.Changed", true)]
-    [InlineData("subscribe", "Changed", true)]
-    [InlineData("subscribe", "this.Changed", true)]
-    [InlineData("unsubscribe", "Changed", true)]
+    [InlineData("add Changed later", "Changed", true)]
+    [InlineData("add this.Changed later", "this.Changed", true)]
+    [InlineData("add Changed later\n        remove Changed later", "Changed", true)]
     [InlineData("compound", "Changed", true)]
     public void FieldLikeEventWritesRetainCapturedMutationUntilInvocation(string write, string read, bool invoke)
     {
@@ -1958,26 +1958,20 @@ public sealed class CanonicalEnumDelegateEventTests
                   if value != null
                     let System.Action:later ! mut = () =>
                       set value null
-                    {{(write.StartsWith("set ", StringComparison.Ordinal) ? write : $"set {read} later")}}
+                    {{(write == "compound" ? $"set {read} later" : write)}}
                     let copy = {{read}}
                     {{(invoke ? "copy()" : "")}}
                     Take(value)
             """;
         var diagnostics = new DiagnosticBag();
         var ast = Parse(source);
-        if (!write.StartsWith("set ", StringComparison.Ordinal))
+        if (write == "compound")
         {
-            // Subscription has no native textual spelling. Exercise the existing
-            // AST operations without adding syntax or claiming public admission.
             var conditional = Assert.IsType<IfStatementNode>(ast.Classes.Single().Methods.Single().Body.Single());
             var body = Assert.IsType<List<StatementNode>>(conditional.ThenBody);
             var assignment = Assert.IsType<AssignmentStatementNode>(body[1]);
-            body[1] = write == "compound"
-                ? new CompoundAssignmentStatementNode(assignment.Span, assignment.Target,
-                    CompoundAssignmentOperator.Add, assignment.Value)
-                : new EventSubscribeNode(assignment.Span, assignment.Target, assignment.Value);
-            if (write == "unsubscribe")
-                body.Insert(2, new EventUnsubscribeNode(assignment.Span, assignment.Target, assignment.Value));
+            body[1] = new CompoundAssignmentStatementNode(assignment.Span, assignment.Target,
+                CompoundAssignmentOperator.Add, assignment.Value);
         }
         var bound = new Binder(diagnostics).Bind(ast);
         Assert.DoesNotContain(diagnostics.Errors,

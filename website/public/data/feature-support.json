@@ -461,6 +461,11 @@
           "workaround": "Consider using generics or interfaces"
         },
         {
+          "name": "event-subscription",
+          "description": "Resolved event statements use add and remove without reading the event. Unresolved targets, ambiguous parenthesized operands and handlers requiring statement hoists are preserved as C# interop.",
+          "workaround": "Supply the event declaration when converting and keep handler evaluation inline."
+        },
+        {
           "name": "generic-method-expression",
           "description": "Generic method calls like Factory\u003CT\u003E.Create() in expressions may have issues",
           "workaround": "Assign generic method results to intermediate variables before use"
@@ -574,11 +579,6 @@
           "name": "stackalloc",
           "description": "stackalloc has no native Calor form yet; the containing member is preserved as C# interop",
           "workaround": "Keep the stackalloc in a C# member, or allocate an array"
-        },
-        {
-          "name": "event-subscription",
-          "description": "Event subscription and unsubscription (e \u002B= h, e -= h) have no native Calor statement; the statement is preserved as C# interop",
-          "workaround": "Keep the subscription as a raw C# statement"
         },
         {
           "name": "static-abstract-member",
