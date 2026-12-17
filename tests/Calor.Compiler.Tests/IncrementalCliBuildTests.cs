@@ -446,6 +446,31 @@ public class IncrementalCliEndToEndTests : IDisposable
     }
 
     [Fact]
+    public void LanguageVersion_ChangesCacheIdentityAndControlsUnionEmission()
+    {
+        var path = Path.Combine(_tempDir, "scalar.calr");
+        File.WriteAllText(path, "module Scalars\n  record Value (int:X)\n");
+        var args = new[] { "--input", path, "--cache", "--language-version", "15" };
+        var cold = CliTestHarness.RunCli(_tempDir, args);
+        Assert.True(cold.ExitCode == 0, cold.StdErr);
+        Assert.Contains("Up-to-date (cached)", CliTestHarness.RunCli(_tempDir, args).StdOut);
+        var changed = CliTestHarness.RunCli(_tempDir, "--input", path, "--cache", "--language-version", "14");
+        Assert.True(changed.ExitCode == 0, changed.StdErr);
+        Assert.DoesNotContain("Up-to-date (cached)", changed.StdOut);
+
+        File.WriteAllText(path, "module Scalars\n  union Scalar (int, string)\n");
+        var native = CliTestHarness.RunCli(_tempDir, "--input", path, "--language-version", "15", "--transpile-only");
+        Assert.True(native.ExitCode == 0, native.StdErr);
+        Assert.Contains("public union Scalar(int, string);", File.ReadAllText(Path.ChangeExtension(path, ".g.cs")));
+        var unsupported = CliTestHarness.RunCli(_tempDir, "--input", path);
+        Assert.NotEqual(0, unsupported.ExitCode);
+        Assert.Contains("Calor1007", unsupported.StdErr);
+        var invalid = CliTestHarness.RunCli(_tempDir, "--input", path, "--language-version", "invalid");
+        Assert.NotEqual(0, invalid.ExitCode);
+        Assert.Contains("--language-version must be", invalid.StdErr);
+    }
+
+    [Fact]
     public void SecondRun_WithCacheFlag_ReportsUpToDate_AndNoCacheOverrides()
     {
         var a = Path.Combine(_tempDir, "a.calr");

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 29,
+  "note": "#1643: contextual unions, formatting, typed match coverage, native dispatch, host boundaries and CLI cache identity"
+}

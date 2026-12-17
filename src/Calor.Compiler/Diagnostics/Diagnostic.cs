@@ -1136,6 +1136,7 @@ public static class DiagnosticCode
     /// Error: an expression-match arm cannot be lowered without discarding statements.
     /// </summary>
     public const string ExpressionMatchBlockUnsupported = "Calor1006";
+    public const string UnionEmissionUnsupported = "Calor1007";
 
     // C# Interop diagnostics (Calor1010-1019)
 

@@ -465,6 +465,14 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             return true;
         }
 
+        var languageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion.Default;
+        if (!string.IsNullOrWhiteSpace(LanguageVersion)
+            && !Microsoft.CodeAnalysis.CSharp.LanguageVersionFacts.TryParse(LanguageVersion, out languageVersion))
+        {
+            Log.LogError($"Unrecognized C# LangVersion '{LanguageVersion}'.");
+            return false;
+        }
+
         // Ensure output directory exists
         if (!Directory.Exists(OutputDirectory))
         {
@@ -901,6 +909,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                     ElideProvenGuards = ElideProvenGuards,
                     ContractMode = CompileContractMode,
                     ProjectNullableContext = ParseNullableContextOptions(Nullable),
+                    TargetLanguageVersion = languageVersion,
                     PreprocessorSymbols = DefineConstants.Split(
                         [';', ','],
                         StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -1052,7 +1061,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                     AdditionalSources = projectSources,
                     AllowUnsafe = AllowUnsafeBlocks,
                     OutputKind = ParseOutputKind(ProjectOutputType),
-                    LanguageVersion = ParseLanguageVersion(LanguageVersion),
+                    LanguageVersion = languageVersion,
                     IncludeImplicitGlobalUsings = IsImplicitUsingsEnabled(ImplicitUsings),
                     IncludeImplicitSystemUsing = ImplicitSystem,
                     AnalyzerPaths = AnalyzerAssemblies
@@ -1372,14 +1381,6 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             "winexe" => Microsoft.CodeAnalysis.OutputKind.WindowsApplication,
             _ => Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary
         };
-
-    private static Microsoft.CodeAnalysis.CSharp.LanguageVersion ParseLanguageVersion(
-        string languageVersion)
-        => Microsoft.CodeAnalysis.CSharp.LanguageVersionFacts.TryParse(
-            languageVersion,
-            out var parsed)
-            ? parsed
-            : Microsoft.CodeAnalysis.CSharp.LanguageVersion.Default;
 
     private static bool IsImplicitUsingsEnabled(string value)
         => value.Equals("enable", StringComparison.OrdinalIgnoreCase)

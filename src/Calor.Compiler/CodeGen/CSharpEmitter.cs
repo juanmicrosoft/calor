@@ -775,6 +775,10 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     /// Roslyn gives a <c>*.g.cs</c> file. Disable (the default) emits the original unchanged.
     /// </summary>
     public Microsoft.CodeAnalysis.NullableContextOptions ProjectNullableContext { get; init; }
+    public LanguageVersion TargetLanguageVersion { get; init; }
+
+    private bool SupportsUnions => TargetLanguageVersion != LanguageVersion.Default
+        && TargetLanguageVersion.MapSpecifiedToEffectiveVersion() >= LanguageVersion.CSharp15;
 
     /// <summary>The <c>.calr</c> path, used to keep a generated-named original generated.</summary>
     public string? PreservedSourcePath { get; init; }
@@ -1681,6 +1685,11 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(ModuleNode node)
     {
+        // Annotated projections support semantic analysis; only final output needs a lowering.
+        if (AnnotateSource is null && !SupportsUnions
+            && node.Items.OfType<UnionTypeDefinitionNode>().FirstOrDefault() is { } union)
+            return Visit(union);
+
         _overflowContext = node.ShouldCheckIntegerOverflow() ? "checked" : "unchecked";
         var compilationUnitInterop =
             GetWholeCompilationUnitInterop(node);
@@ -1936,6 +1945,10 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         switch (item)
         {
+            case UnionTypeDefinitionNode union:
+                Visit(union);
+                AppendLine();
+                break;
             case UsingDirectiveNode directive:
                 if (!_compilationUnitUsings.Contains(directive))
                 {
@@ -4820,35 +4833,19 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(UnionTypeDefinitionNode node)
     {
-        // Generate as abstract base class with derived classes for each variant
-        var typeName = SanitizeIdentifier(node.Name);
-
-        AppendLine($"public abstract record {typeName};");
-        AppendLine();
-
-        foreach (var variant in node.Variants)
+        if (AnnotateSource is null && !SupportsUnions)
         {
-            var variantName = SanitizeIdentifier(variant.Name);
-            if (variant.Fields.Count == 0)
-            {
-                AppendLine($"public sealed record {variantName}() : {typeName};");
-            }
-            else
-            {
-                var fields = string.Join(", ", variant.Fields.Select(f =>
-                    $"{MapTypeName(f.TypeName)} {SanitizeIdentifier(f.Name)}"));
-                AppendLine($"public sealed record {variantName}({fields}) : {typeName};");
-            }
+            EmissionDiagnostics.ReportError(node.IdentifierSpan, Diagnostics.DiagnosticCode.UnionEmissionUnsupported,
+                $"Union '{node.Name}' requires C# 15 or later. Set LangVersion or pass --language-version 15; " +
+                "older targets cannot represent the union by redeclaring its existing case types.");
+            return "";
         }
 
+        AppendLine($"public union {SanitizeIdentifier(node.Name)}({string.Join(", ", node.Variants.Select(Visit))});");
         return "";
     }
 
-    public string Visit(VariantDefinitionNode node)
-    {
-        var fields = string.Join(", ", node.Fields.Select(Visit));
-        return $"{SanitizeIdentifier(node.Name)}({fields})";
-    }
+    public string Visit(VariantDefinitionNode node) => MapTypeName(node.Name);
 
     public string Visit(TypeReferenceNode node)
     {

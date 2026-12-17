@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Tasks.Tests/Calor.Tasks.Tests.csproj",
+  "totalDelta": 2,
+  "note": "#1643: MSBuild language version selects union output and invalidates warm results"
+}

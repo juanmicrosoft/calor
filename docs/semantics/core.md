@@ -420,6 +420,12 @@ NonExhaustiveMatch` reports non-exhaustiveness where the checker can establish
 it. Include a fallback unless the covered cases are known to be exhaustive;
 do not assume complete reasoning about arbitrary guarded patterns.
 
+For a declared union such as `union Pet (Cat, Dog)`, both statement and
+expression matches must cover every alternative. An unguarded `case Cat c`
+covers `Cat`; a guard or a restrictive property pattern does not. An
+unguarded `case _` covers all remaining alternatives. `Calor0500` names
+the missing alternatives and stops generation.
+
 ### 8.2 Evaluation
 
 ```calor

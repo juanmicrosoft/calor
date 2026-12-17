@@ -193,7 +193,7 @@ Syntax: `ctor (type:param, ...)` Examples: task_33.
 
 ## switch expression
 
-match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one. Branching on one value against 3 or more constants uses match; otherwise use if.
+Use return match; indent statement arms. Branching on one value against 3 or more constants uses match; otherwise use if. Module-level union Pet (Cat, Dog) names existing types (C# 15, .NET 11). Cover each with unguarded typed arms or case _.
 
 Syntax: `match expression with indented case pattern → result arms` Examples: complex_enum.
 
