@@ -1,0 +1,10 @@
+{
+  "featureKey": "compilation-unit-attribute",
+  "supportLevel": "Partial",
+  "lossKindCertifiedAbsent": "InteropPreserved",
+  "runtimeEntryPoint": "Run",
+  "runtimeExpectedInt": 11,
+  "convertedRuntimeEntryPoint": "Run",
+  "convertedExpectedUndefinedInt": 11,
+  "convertedExpectedDefinedInt": 11
+}

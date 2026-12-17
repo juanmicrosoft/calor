@@ -514,6 +514,11 @@
           "workaround": "Review preserved C# for placements that cannot lift to complete statements"
         },
         {
+          "name": "compilation-unit-attribute",
+          "description": "Assembly and module attributes support ordinary dotted names, bool, int, string and simple or open-generic typeof arguments, including named assignments. Directives, constructor labels, complex names and other values preserve the whole unit.",
+          "workaround": "Keep unsupported metadata in the original compilation unit"
+        },
+        {
           "name": "namespace",
           "description": "One namespace scope with no using directives of its own converts natively. Other namespace layouts are recorded as namespace-topology and are usually preserved as whole-file C# interop",
           "workaround": "No action needed: calor convert and calor migrate still write the file, with the original C# preserved exactly inside the .calr output"
@@ -674,11 +679,6 @@
           "name": "csharp-script",
           "description": "Script compilation units, including #r and #load, are preserved by exact whole-unit passthrough",
           "workaround": "Use whole-unit C# script passthrough until native script lowering exists"
-        },
-        {
-          "name": "compilation-unit-attribute",
-          "description": "Assembly/module attributes preserve the complete compilation unit verbatim",
-          "workaround": "Preserve the compilation unit as C# interop"
         },
         {
           "name": "extern-alias",

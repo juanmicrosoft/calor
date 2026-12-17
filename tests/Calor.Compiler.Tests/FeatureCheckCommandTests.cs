@@ -21,7 +21,7 @@ public class FeatureCheckCommandTests
     [InlineData("public class C { ~C() { } }", SyntaxKind.DestructorDeclaration)]
     [InlineData("public partial record struct R(int X);", SyntaxKind.RecordStructDeclaration)]
     [InlineData("namespace A { class C { } }\r\nnamespace B { class D { } }", SyntaxKind.CompilationUnit)]
-    [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\")]", SyntaxKind.CompilationUnit)]
+    [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\" + \"!\")]", SyntaxKind.CompilationUnit)]
     public void PreservationReceipt_ResolvesActualOriginalStatementMemberAndUnit(string source, SyntaxKind kind)
     {
         var options = ReceiptOptions();

@@ -796,9 +796,9 @@ public static class FeatureSupport
         ["compilation-unit-attribute"] = new FeatureInfo
         {
             Name = "compilation-unit-attribute",
-            Support = SupportLevel.NotSupported,
-            Description = "Assembly/module attributes preserve the complete compilation unit verbatim",
-            Workaround = "Preserve the compilation unit as C# interop"
+            Support = SupportLevel.Partial,
+            Description = "Assembly and module attributes support ordinary dotted names, bool, int, string and simple or open-generic typeof arguments, including named assignments. Directives, constructor labels, complex names and other values preserve the whole unit.",
+            Workaround = "Keep unsupported metadata in the original compilation unit"
         },
         ["extern-alias"] = new FeatureInfo
         {

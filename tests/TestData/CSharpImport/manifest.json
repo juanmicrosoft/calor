@@ -843,6 +843,14 @@
       "notes": "Add and remove a handler without reading the event"
     },
     {
+      "id": "106",
+      "file": "Level5_Advanced/106_CompilationUnitAttributes.cs",
+      "level": 5,
+      "features": ["compilation-unit-attribute"],
+      "expectedResult": "success",
+      "notes": "Assembly and module metadata before a type declaration"
+    },
+    {
       "id": "107",
       "file": "Level5_Advanced/107_OverflowBlocks.cs",
       "level": 5,

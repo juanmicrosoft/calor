@@ -85,7 +85,7 @@ public class CSharpInteropBlockTests
     [Theory]
     [InlineData("public class C { public void Run() { checked { int n = 1; } } }")]
     [InlineData("public class C { ~C() { } }")]
-    [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\")]")]
+    [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\" + \"!\")]")]
     public void InteropReasonGate_AcceptsRealConverterOutputWithoutChangingPayloads(string source)
     {
         var converted = new CSharpToCalorConverter(new ConversionOptions
@@ -247,7 +247,7 @@ public class CSharpInteropBlockTests
     [InlineData("public class C { ~C() { } }", false)]
     [InlineData("public partial record struct C(int Value);", false)]
     [InlineData("#if NEVER\r\nmalformed \" \u03c0\r\n#endif\r\npublic class C { }", false)]
-    [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\")]", true)]
+    [InlineData("using System.Reflection;\r\n[assembly: AssemblyTitle(\"\u03c0\" + \"!\")]", true)]
     [InlineData("namespace A { class C { } }\r\nnamespace B { class D { } }", true)]
     public void ConverterMarkers_MemberAndUnitFallbacksKeepNonemptyMetadata(string source, bool wholeUnit)
     {
