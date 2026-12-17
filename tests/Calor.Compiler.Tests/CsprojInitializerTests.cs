@@ -147,7 +147,8 @@ public class CsprojInitializerTests : IDisposable
         // Assert
         var content = await File.ReadAllTextAsync(csprojPath);
         // Check for proper incremental build support (XML encodes quotes as &gt; for > in attribute values)
-        Assert.Contains("Inputs=\"@(CalorCompile)\"", content);
+        Assert.Contains("Inputs=\"@(CalorCompile);$(CalorOutputDirectory)language-version.txt\"", content);
+        Assert.Contains("--language-version &quot;$(LangVersion)&quot;", content);
         Assert.Contains("CalorCompile-&gt;", content); // -> is encoded as -&gt;
         Assert.Contains("%(RecursiveDir)%(Filename).g.cs", content);
     }
@@ -306,7 +307,8 @@ public class CsprojInitializerTests : IDisposable
         Assert.Contains("CleanCalorFiles", xml);
         Assert.Contains("$(BaseIntermediateOutputPath)$(Configuration)", xml);
         Assert.Contains("calor", xml);
-        Assert.Contains("Inputs=\"@(CalorCompile)\"", xml);
+        Assert.Contains("Inputs=\"@(CalorCompile);$(CalorOutputDirectory)language-version.txt\"", xml);
+        Assert.Contains("--language-version &quot;$(LangVersion)&quot;", xml);
         Assert.Contains("Outputs=\"@(CalorCompile->'$(CalorOutputDirectory)%(RecursiveDir)%(Filename).g.cs')\"", xml);
         Assert.Contains("CalorCompilerOverride", xml);
     }

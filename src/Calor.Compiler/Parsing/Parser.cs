@@ -1169,6 +1169,11 @@ public sealed class Parser
                 usings.Add(node);
                 moduleItems.Add(node);
             }
+            else if (Current.Text == "union" && Peek(1).Kind == TokenKind.Identifier
+                && Peek(2).Kind == TokenKind.OpenParen && Peek(2).Span.Line == Current.Span.Line)
+            {
+                moduleItems.Add(ParseUnionDefinition());
+            }
             else if (Check(TokenKind.Interface))
             {
                 var node = ParseInterfaceDefinition();
@@ -1263,6 +1268,7 @@ public sealed class Parser
         if (namespaceScopes.Count > 0)
         {
             var namespaceDeclarations = interfaces.Cast<AstNode>()
+                         .Concat(moduleItems.OfType<UnionTypeDefinitionNode>())
                          .Concat(classes)
                          .Concat(enums)
                          .Concat(enumExtensions)
@@ -9455,16 +9461,36 @@ public sealed class Parser
 
     #endregion
 
-    #region Enum and Enum Extensions
+    #region Union and Enum Definitions
 
-    /// <summary>
-    /// Parses an enum definition.
-    /// §EN{id:Name} or §EN{id:Name:underlyingType}
-    ///   Red
-    ///   Green = 1
-    ///   Blue = 2
-    /// §/EN{id}
-    /// </summary>
+    private UnionTypeDefinitionNode ParseUnionDefinition()
+    {
+        var start = Advance();
+        var name = Expect(TokenKind.Identifier);
+        if (name.Text.Contains('.'))
+            _diagnostics.ReportError(name.Span, DiagnosticCode.UnexpectedToken, "Expected a simple union name.");
+        Expect(TokenKind.OpenParen);
+        var variants = new List<VariantDefinitionNode>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        do
+        {
+            if (!Check(TokenKind.Identifier))
+            {
+                _diagnostics.ReportUnexpectedToken(Current.Span, TokenKind.Identifier, Current.Kind);
+                break;
+            }
+            var type = ParseLispTypeName(out var span);
+            if (SyntaxFactory.ParseTypeName(type).ContainsDiagnostics || type == "void")
+                _diagnostics.ReportError(span, DiagnosticCode.UnexpectedToken, $"Invalid union case type '{type}'.");
+            if (!names.Add(type))
+                _diagnostics.ReportError(span, DiagnosticCode.DuplicateDefinition, $"Duplicate union case '{type}'.");
+            variants.Add(new VariantDefinitionNode(span, type, [], new AttributeCollection()));
+        } while (Match(TokenKind.Comma));
+        var end = Expect(TokenKind.CloseParen);
+        return WithDocumentation(new UnionTypeDefinitionNode(start.Span.Union(end.Span),
+            GenerateParserAutoId("u"), TokenIdentifier(name), variants, new AttributeCollection(), name.Span), start);
+    }
+
     private EnumDefinitionNode ParseEnumDefinition()
     {
         var startToken = Expect(TokenKind.Enum);

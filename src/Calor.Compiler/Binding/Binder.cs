@@ -122,6 +122,9 @@ public sealed class Binder
     private readonly Dictionary<AwaitExpressionNode, BoundStructuralExpression> _boundAwaits =
         new(ReferenceEqualityComparer.Instance);
     internal IReadOnlyDictionary<AwaitExpressionNode, BoundStructuralExpression> BoundAwaits => _boundAwaits;
+    private readonly Dictionary<TypeSymbol, UnionTypeDefinitionNode> _unions = new();
+    private readonly Dictionary<AstNode, UnionTypeDefinitionNode> _unionMatches = new();
+    internal IReadOnlyDictionary<AstNode, UnionTypeDefinitionNode> UnionMatches => _unionMatches;
     private readonly Dictionary<ExpressionNode, BoundFieldAccessExpression> _boundSourceEnumConstants =
         new(ReferenceEqualityComparer.Instance);
     internal IReadOnlyDictionary<ExpressionNode, BoundFieldAccessExpression> BoundSourceEnumConstants =>
@@ -1342,6 +1345,8 @@ public sealed class Binder
         _scope = new Scope();
         _functionSymbols.Clear();
         _boundAwaits.Clear();
+        _unions.Clear();
+        _unionMatches.Clear();
         _boundSourceEnumConstants.Clear();
         _boundSourceStaticFieldReads.Clear();
         _sourceFieldConstants.Clear();
@@ -1526,6 +1531,13 @@ public sealed class Binder
 
     private void RegisterAdditionalTypes(ModuleNode module)
     {
+        foreach (var union in module.Items.OfType<UnionTypeDefinitionNode>())
+        {
+            var symbol = RegisterTypeSymbol(_moduleSymbolId, "union", union.Id, union.Name,
+                GetQualifiedTypeName(union), Visibility.Public, union.IdentifierSpan, union.Span);
+            _unions.Add(symbol, union);
+        }
+
         foreach (var @interface in module.Interfaces)
         {
             RegisterInterface(@interface, _moduleSymbolId, GetQualifiedTypeName(@interface));
@@ -6838,9 +6850,20 @@ public sealed class Binder
         };
     }
 
+    private void TrackUnionMatch(AstNode match, BoundExpression target)
+    {
+        if (_unions.Count == 0 || GetTypeParameterConstraints(target.Type.DisplayString) is not null)
+            return;
+        var symbol = ResolveSourceType(target.Type.DisplayString, _currentClassName,
+            _currentNamespaceIdentity, _currentNamespaceScopeId).Type;
+        if (symbol is not null && _unions.TryGetValue(symbol, out var union))
+            _unionMatches[match] = union;
+    }
+
     private BoundExpression BindMatchExpression(MatchExpressionNode match)
     {
         var target = BindExpression(match.Target);
+        TrackUnionMatch(match, target);
         var cases = BindMatchCases(match.Cases, target);
         var resultType = GetCommonType(
                 cases.Where(matchCase => matchCase.Result != null)
@@ -11283,6 +11306,7 @@ public sealed class Binder
     private BoundMatchStatement BindMatchStatement(MatchStatementNode matchStmt)
     {
         var target = BindExpression(matchStmt.Target);
+        TrackUnionMatch(matchStmt, target);
         return new BoundMatchStatement(matchStmt.Span, target, BindMatchCases(matchStmt.Cases, target));
     }
 

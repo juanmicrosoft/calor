@@ -63,6 +63,7 @@ narrowing, even when the foreign call remains unresolved.
 | `--output` | `-o` | Yes | Output C# file path |
 | `--reference` | `-r` | No | Assembly reference used by Roslyn validation; repeat for multiple project or package assemblies |
 | `--nullable` | | No | The project's `Nullable` value (`enable`, `warnings`, `annotations`, `disable`; empty means `disable`). Whole-file preserved C# is compiled in this context; the targets `calor init` writes pass `$(Nullable)` |
+| `--language-version` | | No | C# version for generation and validation. `union Pet (Cat, Dog)` emits `public union Pet(Cat, Dog);` with `15` and needs .NET 11 references. Older or unspecified versions report `Calor1007`. Calor SDK projects pass `$(LangVersion)`. |
 | `--verbose` | `-v` | No | Show detailed compilation output |
 | `--verify` | | No | Enable static contract verification with Z3 |
 | `--analyze` | | No | Enable static analysis (dataflow, bug patterns, taint tracking) |

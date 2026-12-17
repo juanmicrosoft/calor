@@ -348,6 +348,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     private static IEnumerable<AstNode> EnumerateModuleDeclarations(ModuleNode node)
         => node.Interfaces.Cast<AstNode>()
+            .Concat(node.Items.OfType<UnionTypeDefinitionNode>())
             .Concat(node.Enums)
             .Concat(node.EnumExtensions)
             .Concat(node.Delegates)
@@ -389,6 +390,10 @@ public sealed class CalorEmitter : IAstVisitor<string>
                 AppendLine();
                 break;
             case ClassDefinitionNode node:
+                Visit(node);
+                AppendLine();
+                break;
+            case UnionTypeDefinitionNode node:
                 Visit(node);
                 AppendLine();
                 break;
@@ -2873,13 +2878,16 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return $"{TypeMapper.ToSurfaceType(node.TypeName)}:{node.Name}{defaultValue}";
     }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(UnionTypeDefinitionNode node)
-        => throw new InvalidOperationException("UnionTypeDefinitionNode has no 0.30 source form.");
+    {
+        EmitDocComment(node);
+        AppendLine($"union {EscapeCalorIdentifier(node.Name)} ({string.Join(", ", node.Variants.Select(Visit))})");
+        return "";
+    }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(VariantDefinitionNode node)
-        => throw new InvalidOperationException("VariantDefinitionNode has no 0.30 source form.");
+        => node.Fields.Count == 0 ? node.Name
+            : throw new InvalidOperationException("A union case references an existing type, not a field declaration.");
 
     public string Visit(TypeReferenceNode node)
     {

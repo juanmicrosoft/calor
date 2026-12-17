@@ -151,6 +151,14 @@ public sealed class TypeChecker
                 _env.DefineType(name, new ExternalType(name));
             }
         }
+        foreach (var union in module.Items.OfType<UnionTypeDefinitionNode>())
+        {
+            if (!_moduleDeclaredTypes.Add(union.Name) || _env.LookupType(union.Name) != null)
+                _diagnostics.ReportError(union.IdentifierSpan, DiagnosticCode.DuplicateDefinition,
+                    $"Duplicate type '{union.Name}'.");
+            else
+                _env.DefineType(union.Name, UnionType.FromDeclaration(union));
+        }
         _moduleDeclaredReferenceTypes.Clear();
         _moduleDeclaredReferenceTypes.UnionWith(Parsing.AttributeHelper.GetDeclaredReferenceTypeNames(module));
 

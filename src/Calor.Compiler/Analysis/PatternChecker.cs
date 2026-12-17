@@ -1,4 +1,5 @@
 using Calor.Compiler.Ast;
+using Calor.Compiler.Binding;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.TypeChecking;
 
@@ -23,6 +24,34 @@ public sealed class PatternChecker
     /// Check all match expressions and statements in a module for exhaustiveness.
     /// </summary>
     public void Check(ModuleNode module)
+    {
+        if (!module.Items.Any(item => item is UnionTypeDefinitionNode))
+        {
+            CheckFunctions(module);
+            return;
+        }
+        var binder = new Binder(new DiagnosticBag());
+        binder.Bind(module);
+        Check(module, binder.UnionMatches);
+    }
+
+    internal void Check(ModuleNode module, IReadOnlyDictionary<AstNode, UnionTypeDefinitionNode> unionMatches)
+    {
+        CheckFunctions(module);
+        // Use the binder's scoped target for both forms, without enabling new bool checks.
+        foreach (var (match, declaration) in unionMatches)
+        {
+            var cases = match switch
+            {
+                MatchStatementNode statement => statement.Cases,
+                MatchExpressionNode expression => expression.Cases,
+                _ => throw new InvalidOperationException("Expected a match node.")
+            };
+            CheckTypeExhaustiveness(UnionType.FromDeclaration(declaration), cases, match.Span);
+        }
+    }
+
+    private void CheckFunctions(ModuleNode module)
     {
         foreach (var func in module.Functions)
         {
@@ -248,7 +277,8 @@ public sealed class PatternChecker
         {
             if (matchCase.Guard != null) continue;
 
-            if (matchCase.Pattern is WildcardPatternNode or VariablePatternNode or VarPatternNode)
+            if (IsUnconditional(matchCase.Pattern)
+                || targetType is not UnionType && matchCase.Pattern is VariablePatternNode)
             {
                 return new CoverageResult(true, Array.Empty<string>());
             }
@@ -293,22 +323,32 @@ public sealed class PatternChecker
 
     private CoverageResult CheckUnionCoverage(UnionType unionType, IReadOnlyList<MatchCaseNode> cases)
     {
-        var coveredVariants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var coveredVariants = new HashSet<string>(StringComparer.Ordinal);
+        var patterns = new Stack<PatternNode>();
 
         foreach (var matchCase in cases)
         {
             if (matchCase.Guard != null) continue;
 
-            var variantName = matchCase.Pattern switch
+            patterns.Push(matchCase.Pattern);
+            while (patterns.TryPop(out var pattern))
             {
-                PositionalPatternNode pos => pos.TypeName,
-                PropertyPatternNode prop => prop.TypeName,
-                _ => null
-            };
+                if (pattern is OrPatternNode alternative)
+                {
+                    patterns.Push(alternative.Left);
+                    patterns.Push(alternative.Right);
+                    continue;
+                }
 
-            if (variantName != null)
-            {
-                coveredVariants.Add(variantName);
+                var variantName = pattern switch
+                {
+                    TypePatternNode typed => typed.TypeName,
+                    PositionalPatternNode pos when pos.Patterns.All(IsUnconditional) => pos.TypeName,
+                    PropertyPatternNode prop when prop.Matches.All(m => IsUnconditional(m.Pattern)) => prop.TypeName,
+                    _ => null
+                };
+                if (variantName != null)
+                    coveredVariants.Add(variantName);
             }
         }
 
@@ -319,6 +359,11 @@ public sealed class PatternChecker
 
         return new CoverageResult(missing.Count == 0, missing);
     }
+
+    // The parser also represents dotted constants as VariablePatternNode.
+    private static bool IsUnconditional(PatternNode pattern) =>
+        pattern is WildcardPatternNode or VarPatternNode
+        || pattern is VariablePatternNode variable && !variable.Name.Contains('.');
 
     private sealed class CoverageResult
     {

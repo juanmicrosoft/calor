@@ -978,6 +978,7 @@ public class CompileCalorIntegrationTests : IDisposable
     [InlineData("elideProvenGuards")]
     [InlineData("ilAnalysis")]
     [InlineData("experimental")]
+    [InlineData("languageVersion")]
     public void OptionsHash_FlippingAnyDiagnosticsAffectingOption_InvalidatesWarmCache(string option)
     {
         var src = CreateSourceFile("OptFlip.calr", ValidCalorSource);
@@ -1006,6 +1007,7 @@ public class CompileCalorIntegrationTests : IDisposable
             case "elideProvenGuards": flipped.ElideProvenGuards = false; break;
             case "ilAnalysis": flipped.EnableILAnalysis = true; break;
             case "experimental": flipped.ExperimentalFlags = "pilot-hello-world"; break;
+            case "languageVersion": flipped.LanguageVersion = "14.0"; break;
         }
         Assert.True(flipped.Execute());
         Assert.True(compiled);
@@ -1015,6 +1017,28 @@ public class CompileCalorIntegrationTests : IDisposable
             Assert.Contains("Compiling", msgs);
         var cache = BuildStateCache.Load(_outputDir);
         Assert.NotNull(cache);
+    }
+
+    [Fact]
+    public void LanguageVersion_SelectsNativeUnionAndRejectsDowngrade()
+    {
+        var path = CreateSourceFile("Scalar.calr", "module Scalars\n  union Scalar (int, string)\n");
+        var native = CreateTask(path);
+        native.LanguageVersion = "15.0";
+        native.TranspileOnly = Environment.Version.Major < 11;
+        Assert.True(native.Execute(), string.Join("\n", ((TestBuildEngine)native.BuildEngine).Errors));
+        Assert.Contains("public union Scalar(int, string);", File.ReadAllText(Path.Combine(_outputDir, "Scalar.g.cs")));
+        var older = CreateTask(path);
+        older.LanguageVersion = "14.0";
+        Assert.False(older.Execute());
+        Assert.Contains("Calor1007", ((TestBuildEngine)older.BuildEngine).ErrorCodes);
+        Assert.Empty(older.GeneratedFiles);
+        var invalid = CreateTask(path);
+        invalid.LanguageVersion = "invalid";
+        Assert.False(invalid.Execute());
+        Assert.Contains(((TestBuildEngine)invalid.BuildEngine).Errors,
+            message => message.Contains("Unrecognized C# LangVersion 'invalid'"));
+        Assert.Empty(invalid.GeneratedFiles);
     }
 
     // PR #1088 review: CalorElideProvenGuards is a codegen-affecting option (v0.15

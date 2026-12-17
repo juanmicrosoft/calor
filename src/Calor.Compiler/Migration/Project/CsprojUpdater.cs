@@ -151,14 +151,15 @@ public sealed class CsprojUpdater
                     <Warning Text="CalorCompilerOverride is set — using local compiler from '$(CalorCompilerOverride)'" />
                   </Target>
 
+                  {Init.CsprojInitializer.LanguageVersionTarget()}
                   <!-- Compile Calor files before C# compilation -->
                   <Target Name="CompileCalorFiles"
                           BeforeTargets="BeforeCompile"
-                          Inputs="@(CalorCompile)"
+                          Inputs="{Init.CsprojInitializer.CompileInputs}"
                           Outputs="@(CalorCompile->'$(CalorOutputDirectory)%(RecursiveDir)%(Filename).g.cs')"
                           Condition="'@(CalorCompile)' != ''">
                     <MakeDir Directories="$(CalorOutputDirectory)" />
-                    <Exec Command="&quot;$(CalorCompilerPath)&quot; --input &quot;%(CalorCompile.FullPath)&quot; --output &quot;$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs&quot; $(_CalorSystemContextOption) --nullable &quot;$(Nullable)&quot;" />
+                    <Exec Command="&quot;$(CalorCompilerPath)&quot; --input &quot;%(CalorCompile.FullPath)&quot; --output &quot;$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs&quot; $(_CalorSystemContextOption) --nullable &quot;$(Nullable)&quot; --language-version &quot;$(LangVersion)&quot;" />
                   </Target>
 
                   <!-- Include generated files in compilation -->
@@ -279,19 +280,20 @@ public sealed class CsprojUpdater
                 new XAttribute("Text", "CalorCompilerOverride is set — using local compiler from '$(CalorCompilerOverride)'")));
 
         root.Add(validateTarget);
+        root.Add(Init.CsprojInitializer.LanguageVersionTarget());
 
         // Add CompileCalorFiles target with proper incremental build support
         var compileTarget = new XElement("Target",
             new XAttribute("Name", CompileCalorFilesTargetName),
             new XAttribute("BeforeTargets", "BeforeCompile"),
-            new XAttribute("Inputs", "@(CalorCompile)"),
+            new XAttribute("Inputs", Init.CsprojInitializer.CompileInputs),
             new XAttribute("Outputs", @"@(CalorCompile->'$(CalorOutputDirectory)%(RecursiveDir)%(Filename).g.cs')"),
             new XAttribute("Condition", "'@(CalorCompile)' != ''"),
             new XElement("MakeDir",
                 new XAttribute("Directories", "$(CalorOutputDirectory)")),
             new XElement("Exec",
                 new XAttribute("Command",
-                    @"""$(CalorCompilerPath)"" --input ""%(CalorCompile.FullPath)"" --output ""$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs"" $(_CalorSystemContextOption) --nullable ""$(Nullable)""")));
+                    @"""$(CalorCompilerPath)"" --input ""%(CalorCompile.FullPath)"" --output ""$(CalorOutputDirectory)%(CalorCompile.RecursiveDir)%(CalorCompile.Filename).g.cs"" $(_CalorSystemContextOption) --nullable ""$(Nullable)"" --language-version ""$(LangVersion)""")));
 
         root.Add(compileTarget);
 

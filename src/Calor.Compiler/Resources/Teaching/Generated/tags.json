@@ -249,7 +249,7 @@
       "open": "match expression with indented case pattern → result arms",
       "close": "(none)",
       "tag": "match",
-      "description": "match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one. Branching on one value against 3 or more constants uses match; otherwise use if. Preserve pattern guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch.",
+      "description": "Use return match for expressions; indent statement arms. Use match for 3+ constants, otherwise if. Module-level union Pet (Cat, Dog) names existing types. Cover each with unguarded typed arms or case _. Requires C# 15 and .NET 11. match tests patterns in order. Preserve guards. Calor1306 reports such if chains without a patch: a statement match lowers to a C# switch. For a Pet target, case Cat c and case Dog d cover the union. Calor0500 names missing cases. To emit unions, set LangVersion in a Calor SDK project or pass --language-version 15 with .NET 11 references. Older or unspecified versions report Calor1007.",
       "csharpEquivalent": "x switch { 1 => \"one\", 2 => \"two\", _ => \"other\" }\nshape switch { Circle c => c.Area(), Rectangle r => r.Width * r.Height }"
     },
     {
