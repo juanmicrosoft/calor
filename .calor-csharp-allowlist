@@ -151,3 +151,14 @@ src/Calor.Compiler/Migration/BreakingWindowRewriter.cs
 # Pre-register only these compiler-internal paths before implementation.
 src/Calor.Compiler/Commands/ClassifyChangeCommand.cs
 src/Calor.Compiler/Reporting/ObligationComparison.cs
+
+# #1853 — proof inventory. The compiler owns the typed evidence projection
+# and reads its AST, verification results and generated guard sites. The
+# standalone host must also bind the unchanged entry compiler's internal
+# cross-module and contract APIs, which Calor application code cannot access.
+# pending
+src/Calor.Compiler/Reporting/ProofInventory.cs
+# pending
+src/Calor.Compiler/Reporting/ProofObservations.cs
+# pending
+tools/Calor.ProofInventory/Program.cs
