@@ -129,7 +129,7 @@ internal static class ObligationComparison
     private static void InspectSource(AstNode node, ref bool preserved, ref bool hasExtern)
     {
         // Interpolation holes are lexed separately, outside the file token stream.
-        preserved |= node is RawCSharpNode or RawCSharpExpressionNode or CSharpInteropBlockNode;
+        preserved |= node is RawCSharpNode or RawCSharpExpressionNode or CSharpInteropBlockNode or CompilerDirectiveNode;
         var modifiers = node switch
         {
             MethodNode m => m.Modifiers,

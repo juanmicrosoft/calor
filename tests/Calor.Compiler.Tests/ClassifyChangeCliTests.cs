@@ -300,17 +300,19 @@ public sealed class ClassifyChangeCliTests : IDisposable
         LockedRun(baseline, baseline, 1, reason);
     }
 
-    [Fact]
-    public void InterpolationLambdaCannotHidePreservedCSharp()
+    [Theory]
+    [InlineData("statement 9", "return 1;")]
+    [InlineData("directive:nullable-directive 17", "#nullable disable")]
+    public void InterpolationLambdaCannotHidePreservedCSharp(string frame, string payload)
     {
-        Write(FileName, """"
+        Write(FileName, $$""""
             module Sorting
               func Outer () → string
                 !
                 let Inner = () =>
                   return """${() =>
-                                    raw statement 9
-            return 1;
+                                    raw {{frame}}
+            {{payload}}
             }"""
                 return Inner()
             """".ReplaceLineEndings("\n"));
