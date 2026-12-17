@@ -34,33 +34,42 @@ internal static class ClassifyChangeCommand
 
     private static int Run(string baseline, string proposed, FileInfo? approval)
     {
+        string? from = null, to = null;
+        ObligationComparison.Policy? policy = null;
+        var reason = "policy-unavailable";
         try
         {
-            var from = Resolve(baseline);
-            var to = Resolve(proposed);
+            from = Resolve(baseline);
+            to = Resolve(proposed);
             var before = Tree(from);
-            var after = Tree(to);
             if (!before.TryGetValue(ObligationComparison.PolicyPath, out var entry))
                 throw new InvalidDataException($"Missing base policy {ObligationComparison.PolicyPath}.");
-            var policy = JsonSerializer.Deserialize<ObligationComparison.Policy>(Read(entry), Json)
+            policy = JsonSerializer.Deserialize<ObligationComparison.Policy>(Decode(Read(entry)), Json)
                 ?? throw new InvalidDataException("Empty base policy.");
-            var findings = ObligationComparison.Compare(before, after, Read, policy);
+            reason = "comparison-unavailable";
+            var result = ObligationComparison.Compare(before, Tree(to), Read, policy);
+            reason = "approval-unavailable";
             var approved = approval != null && Verify(approval, policy, from, to);
+            var findings = result.Findings;
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                @base = from, head = to, trustRoots = "unlocked",
+                @base = from, head = to, result.TrustRoots, result.LockedPaths, result.LockedSources,
+                result.TrustFindings, result.TrustRootReasonCodes,
                 classification = findings.Count == 0 ? "implementation-only" : "obligation-changing",
                 findings, approved
             }, Json));
-            return approved || (approval == null && findings.Count == 0) ? 0 : 1;
+            return result.TrustRoots != "violated" && (approved || (approval == null && findings.Count == 0)) ? 0 : 1;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or InvalidOperationException
             or ArgumentException or UnauthorizedAccessException or CryptographicException or FormatException
-            or System.ComponentModel.Win32Exception)
+            or System.ComponentModel.Win32Exception or System.Xml.XmlException or NotSupportedException)
         {
+            var unlocked = policy?.TrustRoots == "unlocked" && policy.LockedPaths == null && policy.ManifestPins == null;
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                classification = "indeterminate", trustRoots = "unlocked", approved = false, error = ex.Message
+                @base = from, head = to, classification = "indeterminate", approved = false, error = ex.Message,
+                trustRoots = unlocked ? "unlocked" : "violated", lockedPaths = policy?.LockedPaths ?? [],
+                lockedSources = Array.Empty<object>(), trustRootReasonCodes = unlocked ? Array.Empty<string>() : [reason]
             }, Json));
             return 2;
         }
@@ -99,14 +108,18 @@ internal static class ClassifyChangeCommand
         return tree;
     }
 
-    private static string Read(ObligationComparison.Entry entry)
+    private static byte[] Read(ObligationComparison.Entry entry)
     {
         if (entry.Mode is not ("100644" or "100755"))
             throw new InvalidDataException("Expected a regular Git blob.");
-        return Git("cat-file", "blob", entry.Oid);
+        return GitBytes("cat-file", "blob", entry.Oid);
     }
 
-    private static string Git(params string[] args)
+    private static string Decode(byte[] bytes) => new UTF8Encoding(false, true).GetString(bytes);
+
+    private static string Git(params string[] args) => Decode(GitBytes(args));
+
+    private static byte[] GitBytes(params string[] args)
     {
         var info = new ProcessStartInfo("git")
         {
@@ -123,6 +136,6 @@ internal static class ClassifyChangeCommand
         process.WaitForExit();
         if (process.ExitCode != 0)
             throw new InvalidDataException(error.GetAwaiter().GetResult().Trim());
-        return new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length));
+        return buffer.ToArray();
     }
 }

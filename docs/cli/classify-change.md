@@ -27,6 +27,7 @@ not a pass.
 | 0 | `implementation-only` | No protected difference found. |
 | 0 | `obligation-changing` | The independent signature verified for this pair. |
 | 1 | `obligation-changing` | Approval absent, stale or invalid. An invalid supplied signature also fails an implementation-only comparison. |
+| 1 | either decided classification | A locked-head violation blocks the pair even with a valid signature. |
 | 2 | `indeterminate` | Bad input, unavailable objects, unsupported policy, invalid source or unresolved identities. Approval cannot clear this. |
 
 For a decided comparison, `base` and `head` are full commit IDs. `findings`
@@ -79,10 +80,72 @@ preserved C#, assumptions or proof statements are protected as a whole.
 Private contracts receive the same review; require applicable verification
 and check for new assumptions or demotions separately, even after approval.
 
-This is **change-only** (`trustRoots: "unlocked"`). It does not certify
-existing manifests, enforcement settings, `extern` declarations or C# in
-the head. `locked` is unsupported and fails closed, not a request to fall
-back to change-only. The roadmap's separate locked-state gate remains open.
+Omitting `trustRoots` or setting it to `"unlocked"` selects **change-only**.
+That mode does not inspect existing trust roots. Do not supply lock fields
+in change-only mode.
+
+## Locked head
+
+For a Calor library under `lib/` with independent acceptance tests outside
+it, the trusted base can instead specify:
+
+```json
+{
+  "protectedPaths": ["acceptance/"],
+  "trustRoots": "locked",
+  "lockedPaths": ["lib"],
+  "manifestPins": {}
+}
+```
+
+`lockedPaths` names non-overlapping, case-sensitive project directories
+relative to the Git root (`"."` for a root project). The checker examines
+the **entire proposed state**, including unchanged files. It supports a
+deliberately small subset:
+
+- One direct `.csproj` per directory, with `Sdk="Microsoft.NET.Sdk;Calor.Sdk/V"`
+  where `V` is the exact trusted checker version. Only unconditional
+  `PropertyGroup` elements with unique literal properties are supported.
+  Require `TargetFramework` = `net10.0`. Optional `Nullable` and
+  `ImplicitUsings` take `enable` or `disable`; `CalorVerify` takes `true` or
+  `false`. `CalorEnforceEffects` and `CalorTypeCheck` must be `true` and
+  `CalorPermissiveEffects` and `CalorTranspileOnly` must be `false` if
+  present. Otherwise the pinned SDK defaults apply. Imports, custom tasks,
+  conditions, compiler redirects and ancestor build overrides are not evaluated.
+- One or more direct, non-hidden `.calr` files with matching project-local
+  `.calor/ids.json`. No `extern`, preserved C# or committed `.cs` is
+  supported, even under `obj/` or with a generated-looking name. Keep
+  other inputs outside the project except Markdown, manifests and the root
+  policy. Symlinks and submodules anywhere in the tree are unsupported.
+- Use a stable, private user manifest directory (`CALOR_HOME/manifests`
+  or the normal user default). The checker reads that actual layer and
+  conservatively checks **all** repository `*.calor-effects.json` blobs,
+  including possible solution and project layers. Pin each with
+  `manifestPins`: keys are `user:filename.calor-effects.json` or
+  `repo:lib/.calor-effects.json` (exact Git path after `repo:`). Values
+  are lowercase SHA-256 hex of the original bytes, including any BOM.
+  Missing pins, missing pinned files and digest changes fail. Pins allow
+  only new types, never replacement of an existing type or namespace
+  default. A new member on a built-in type still replaces its whole mapping.
+  External namespace defaults are unsupported.
+
+`trustRoots` is `locked` only for a successful state evaluation, `violated`
+on a violation or unavailable lock evaluation, and `unlocked` for change-only.
+`trustRootReasonCodes` lists distinct reasons such as `manifest-override`,
+`manifest-digest`, `enforcement-disabled`, `permissive-effects`, `extern`,
+`preserved-csharp`, `csharp` or `comparison-unavailable`. Decided reports
+include per-path `trustFindings`, separate from diff `findings`. A signature
+can approve only the diff. Changing scope requires a separately governed
+base policy change.
+
+For evidence, require exit 0, the requested commit pair, `locked` and an
+exact match in `lockedSources` for **both** the Git-relative `path` and the
+lowercase `sha256` of the raw source bytes. `lockedPaths` describes scope,
+not proof that a particular file was checked. No sources are certified on
+failure of the lock check. A lock neither proves correctness nor attests
+the build host. Use the same trusted SDK, clean byte-identical inputs and
+user catalogs, isolated from outside imports, property overrides, untracked
+files and package substitutions. The caller must enforce those conditions.
 
 ## Independent approval
 
