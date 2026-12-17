@@ -141,7 +141,32 @@ public static class ProofObservations
     }
 
     private sealed record Body(IReadOnlyList<ParameterNode> Parameters, IReadOnlyList<StatementNode> Statements,
-        bool SignatureOnly);
+        bool SignatureOnly, string Container, string Name)
+    {
+        public bool Owns(BaseMethodDeclarationSyntax method)
+        {
+            // Statement mappings distinguish overloads even when type spellings change in C#.
+            if (Statements.Count != 0)
+                return method.DescendantTrivia().Any(t => t.GetStructure() is LineDirectiveTriviaSyntax directive
+                    && directive.Line.Value is int line && Statements.Any(s => s.Span.Line == line));
+
+            // Empty concrete bodies have no #line directive. Require an exact signature
+            // instead; ambiguous or rewritten signatures cannot establish ownership.
+            if (method.Parent is not TypeDeclarationSyntax type || type.Identifier.ValueText != Container
+                || method.Body == null || method.DescendantTrivia().Any(t => t.GetStructure() is LineDirectiveTriviaSyntax)
+                || method.ParameterList.Parameters.Count != Parameters.Count)
+                return false;
+            var name = method switch
+            {
+                MethodDeclarationSyntax m => m.Identifier.ValueText,
+                ConstructorDeclarationSyntax => ".ctor",
+                OperatorDeclarationSyntax op => op.OperatorToken.ValueText,
+                _ => null
+            };
+            return name == Name && method.ParameterList.Parameters.Zip(Parameters).All(pair =>
+                pair.First.Identifier.ValueText == pair.Second.Name && pair.First.Type?.ToString() == pair.Second.TypeName);
+        }
+    }
 
     private static IEnumerable<ProofDeclaration> Census(ModuleNode module, ModuleVerificationResult? contracts,
         ObligationTracker? tracker, Dictionary<string, Body> bodies)
@@ -153,12 +178,14 @@ public static class ProofObservations
             .Concat(module.Classes.SelectMany(c => c.Methods.Cast<AstNode>().Concat(c.Constructors)
                 .Concat(c.OperatorOverloads))).ToHashSet(ReferenceEqualityComparer.Instance);
         var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
-        var pending = new Stack<AstNode>();
-        pending.Push(module);
-        while (pending.TryPop(out var node))
+        var pending = new Stack<(AstNode Node, string? Container)>();
+        pending.Push((module, null));
+        while (pending.TryPop(out var next))
         {
+            var (node, container) = next;
             if (!seen.Add(node)) continue;
-            foreach (var child in RecursiveAstWalker.GetAllChildren(node)) pending.Push(child);
+            foreach (var child in RecursiveAstWalker.GetAllChildren(node))
+                pending.Push((child, node is ClassDefinitionNode cls ? cls.Name : container));
             (string Id, string Name, Visibility? Visibility, IReadOnlyList<ParameterNode> Parameters, int Posts)? callable = node switch
             {
                 FunctionNode f => (f.Id, f.Name, f.Visibility, f.Parameters, f.Postconditions.Count),
@@ -178,7 +205,9 @@ public static class ProofObservations
                 OperatorOverloadNode o => o.Body,
                 PropertyAccessorNode a => a.Body,
                 _ => []
-            }, node is MethodNode { IsAbstract: true } or MethodNode { IsExtern: true } or MethodSignatureNode);
+            }, node is MethodNode { IsAbstract: true } or MethodNode { IsExtern: true } or MethodSignatureNode,
+                container ?? (string.IsNullOrEmpty(node.NamespaceIdentity) ? "GlobalModule"
+                    : node.NamespaceIdentity.Split('.').Last() + "Module"), item.Name);
             var raw = contracts?.GetFunctionResult(item.Id);
             yield return new(item.Id, node.GetType().Name, item.Name, node.Span.Start, node.Span.Length, item.Visibility?.ToString(),
                 item.Parameters.Count(p => p.InlineRefinement != null && p.Modifier != ParameterModifier.Out),
@@ -297,12 +326,8 @@ public static class ProofObservations
                     || args.Count != 2 || !NamesTarget(args[0], o.ParameterName)
                     || args[1].Expression is not LiteralExpressionSyntax text
                     || !text.Token.ValueText.StartsWith("Violation of ", StringComparison.Ordinal)) return false;
-                // A mapped body statement identifies a specific overload even across
-                // nested classes, constructors and operators with identical signatures.
                 var method = n.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault();
-                return method != null && method.DescendantTrivia().Any(t =>
-                    t.GetStructure() is LineDirectiveTriviaSyntax directive && directive.Line.Value is int line
-                    && body.Statements.Any(s => s.Span.Line == line));
+                return method != null && body.Owns(method);
             }
             var forced = Throws(_forced).Count(Matches);
             var actual = Throws(_actual).Count(Matches);

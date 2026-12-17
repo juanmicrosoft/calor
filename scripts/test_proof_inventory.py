@@ -111,6 +111,11 @@ class InventoryTests(unittest.TestCase):
   class C abstract
     func Check public abstract (int:x | (# > 0)) → int
       !
+  class D public
+    func Check public (int:x | (# > 0)) → void
+      !
+  func Check public (int:x | (# > 0)) → void
+    !
   func SetBad public (out int:value | (# > 0)) → void
     ! mut
     set value -1
@@ -119,7 +124,7 @@ class InventoryTests(unittest.TestCase):
             report = self.measure(host, self.source)
             file = report["files"][0]
             self.assertTrue(file["verified"], file["diagnostics"])
-            self.assertCountEqual(["emitted", "emitted", "none"],
+            self.assertCountEqual(["emitted"] * 4 + ["none"],
                                   [s["guard"] for s in file["sites"] if s["kind"] == "RefinementEntry"])
             self.assertCountEqual(["none", "emitted"],
                                   [s["guard"] for s in file["sites"] if s["kind"] == "Subtype"])
