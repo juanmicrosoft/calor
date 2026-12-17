@@ -10,7 +10,44 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-17
+
+Calor 0.34 converts more C# directly to Calor instead of keeping the original
+C# inside the output. The CLI and SDK support .NET 10 and .NET 11. The language
+server still requires .NET 10. Some .NET calls now require effects that earlier
+versions missed. Run `calor fix <path> --migrate 0.34` to find affected calls.
+This release publishes no new benchmark results.
+
+### Migration and language support
+
+- `calor migrate` can now convert synchronous `using` declarations, record
+  structs, records nested in classes or structs, event subscriptions and
+  removals, and assembly and module attributes. For a `using` declaration,
+  the converter wraps the rest of the scope in a block so the resource is
+  disposed at the same point as in C#.
+- A `checked` or `unchecked` block containing a single value return can now
+  become a checked or unchecked expression. More complex blocks stay in C#.
+- Declare `union Pet (Cat, Dog)` to combine existing types. A `match` that
+  misses an alternative reports `Calor0500` and names the missing case.
+  Emitting a union requires .NET 11 references and C# 15 or later. Set
+  `LangVersion` in the project or pass `--language-version 15` to the CLI.
+  Older or unspecified versions report `Calor1007`. Migration still preserves
+  C# union declarations and closed hierarchies as C#.
+
+### Release health
+
+- **Silent wrong-output reports since 0.33.0: 0 new reports** in the repository
+  issue inventory checked on 2026-12-17. This does not rule out defects.
+- **Merge-to-publication lag: not measured** for this release.
+
 ### Compatibility note
+
+- **Stale conversion warnings (#1733).** `calor --input`, `calor check` and
+  MSBuild now warn when a matching conversion receipt shows that a preserved
+  C# `using` declaration can convert to native Calor. Run `calor migrate` again
+  on the original C# to refresh it. `calor check` can print `Calor1013` even
+  on success. Its JSON output and the `calor_check` MCP `loop` action list
+  these warnings in `warnings`, separate from `failures`.
 
 - **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
   changed how the parser prints help and errors. Help omits boolean default
