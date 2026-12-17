@@ -36,7 +36,7 @@ internal static class ClassifyChangeCommand
     {
         string? from = null, to = null;
         ObligationComparison.Policy? policy = null;
-        var reason = "policy-unavailable";
+        ObligationComparison.Result? result = null;
         try
         {
             from = Resolve(baseline);
@@ -46,9 +46,7 @@ internal static class ClassifyChangeCommand
                 throw new InvalidDataException($"Missing base policy {ObligationComparison.PolicyPath}.");
             policy = JsonSerializer.Deserialize<ObligationComparison.Policy>(Decode(Read(entry)), Json)
                 ?? throw new InvalidDataException("Empty base policy.");
-            reason = "comparison-unavailable";
-            var result = ObligationComparison.Compare(before, Tree(to), Read, policy);
-            reason = "approval-unavailable";
+            result = ObligationComparison.Compare(before, Tree(to), Read, policy);
             var approved = approval != null && Verify(approval, policy, from, to);
             var findings = result.Findings;
             Console.WriteLine(JsonSerializer.Serialize(new
@@ -65,11 +63,15 @@ internal static class ClassifyChangeCommand
             or System.ComponentModel.Win32Exception or System.Xml.XmlException or NotSupportedException)
         {
             var unlocked = policy?.TrustRoots == "unlocked" && policy.LockedPaths == null && policy.ManifestPins == null;
+            var reason = policy == null ? "policy-unavailable" : "comparison-unavailable";
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 @base = from, head = to, classification = "indeterminate", approved = false, error = ex.Message,
-                trustRoots = unlocked ? "unlocked" : "violated", lockedPaths = policy?.LockedPaths ?? [],
-                lockedSources = Array.Empty<object>(), trustRootReasonCodes = unlocked ? Array.Empty<string>() : [reason]
+                trustRoots = result?.TrustRoots ?? (unlocked ? "unlocked" : "violated"),
+                lockedPaths = result?.LockedPaths ?? policy?.LockedPaths ?? [],
+                lockedSources = result?.LockedSources ?? [], trustFindings = result?.TrustFindings ?? [],
+                trustRootReasonCodes = result?.TrustRootReasonCodes ?? (unlocked ? Array.Empty<string>() : [reason]),
+                findings = result?.Findings
             }, Json));
             return 2;
         }

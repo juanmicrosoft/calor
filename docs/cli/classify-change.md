@@ -136,7 +136,8 @@ on a violation or unavailable lock evaluation, and `unlocked` for change-only.
 `preserved-csharp`, `csharp` or `comparison-unavailable`. Decided reports
 include per-path `trustFindings`, separate from diff `findings`. A signature
 can approve only the diff. Changing scope requires a separately governed
-base policy change.
+base policy change. A malformed approval leaves the completed trust verdict
+intact but still returns `indeterminate` and exit 2.
 
 For evidence, require exit 0, the requested commit pair, `locked` and an
 exact match in `lockedSources` for **both** the Git-relative `path` and the

@@ -339,6 +339,22 @@ public sealed class ClassifyChangeCliTests : IDisposable
     }
 
     [Fact]
+    public void MalformedApprovalCannotReplaceCompletedTrustVerdict()
+    {
+        var baseline = Lock();
+        var approval = Path.Combine(_temp.FullName, "approval.json");
+        File.WriteAllText(approval, "{");
+        var valid = LockedRun(baseline, baseline, 2, approval: approval);
+        Assert.Equal("indeterminate", valid.GetProperty("classification").GetString());
+        Assert.False(valid.GetProperty("approved").GetBoolean());
+        Assert.Single(valid.GetProperty("lockedSources").EnumerateArray());
+        Write(Catalog, Override);
+        var invalid = LockedRun(baseline, Commit(), 2, "manifest-override", approval);
+        Assert.Contains(invalid.GetProperty("trustFindings").EnumerateArray(), f =>
+            f.GetProperty("reason").GetString() == "manifest-override");
+    }
+
+    [Fact]
     public void HeadPolicyAndEvenFreshApprovalCannotOverrideLock()
     {
         var baseline = Lock();
