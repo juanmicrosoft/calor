@@ -4,6 +4,10 @@ using System.Text.Json.Serialization;
 using System.Reflection;
 using System.Security.Cryptography;
 using Calor.Compiler.Binding;
+using Calor.Compiler.CodeGen;
+using Calor.Compiler.Diagnostics;
+using Calor.Compiler.Formatting;
+using Calor.Compiler.Parsing;
 
 namespace Calor.RoundTrip.Harness;
 
@@ -12,6 +16,80 @@ namespace Calor.RoundTrip.Harness;
 /// </summary>
 public static class ReportGenerator
 {
+    internal static int LintCanonical(string directory, string sdk, TextWriter output)
+    {
+        if (sdk is not ("10" or "11"))
+            throw new ArgumentException("Expected --sdk 10 or 11.");
+
+        var failed = false;
+        output.WriteLine("| Default conversion | Linted | Whole-file preserved | Calor1305 | Calor1306 | Excluded before conversion |");
+        output.WriteLine("|---|---:|---:|---:|---:|---:|");
+        foreach (var project in ProjectConfigs.KnownProjects)
+        {
+            if (sdk == "10" && ProjectConfigs.Net11Projects.Contains(project))
+            {
+                output.WriteLine($"| {project} (requires SDK 11) | N/A | N/A | N/A | N/A | N/A |");
+                continue;
+            }
+
+            var path = Path.Combine(directory, $"{project}-roundtrip.json");
+            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            var report = document.RootElement;
+            if (report.GetProperty("project").GetString() != project
+                || report.GetProperty("conversion_mode").GetString() != "default")
+                throw new InvalidDataException($"{path}: expected default conversion for {project}");
+
+            // Recovery and compilation status do not describe the original converter output.
+            var evidence = report.GetProperty("evidence");
+            var inputs = evidence.GetProperty("Inputs");
+            var pending = inputs.EnumerateArray()
+                .Where(input => !input.GetProperty("Excluded").GetBoolean())
+                .ToDictionary(input => input.GetProperty("Path").GetString()!, StringComparer.Ordinal);
+            if (!evidence.GetProperty("InventoryComplete").GetBoolean() || pending.Count == 0)
+                throw new InvalidDataException($"{project}: incomplete conversion inventory");
+            var excluded = inputs.GetArrayLength() - pending.Count;
+
+            int linted = 0, preserved = 0;
+            var counts = new Dictionary<string, int>();
+            foreach (var file in report.GetProperty("file_detail").EnumerateArray())
+            {
+                var name = file.GetProperty("path").GetString()!;
+                var candidate = file.GetProperty("candidate");
+                if (!pending.Remove(name, out var input)
+                    || candidate.GetProperty("FileId").GetString() != input.GetProperty("FileId").GetString()
+                    || !candidate.TryGetProperty("ConvertedCalor", out var converted)
+                    || converted.GetString() is not { } source || string.IsNullOrWhiteSpace(source)
+                    || candidate.GetProperty("ConvertedCalorSha256").GetString() != Hash(source))
+                    throw new InvalidDataException($"{project}/{name}: unexpected or incomplete candidate");
+
+                var diagnostics = new DiagnosticBag();
+                diagnostics.SetFilePath(name);
+                var tokens = new Lexer(source, diagnostics).TokenizeAllForParser();
+                var module = new Parser(tokens, diagnostics).Parse();
+                if (diagnostics.HasErrors)
+                    throw new InvalidDataException($"{project}/{name}: {string.Join("; ", diagnostics.Errors)}");
+                if (CSharpEmitter.GetWholeCompilationUnitInterop(module) != null)
+                {
+                    preserved++;
+                    continue;
+                }
+
+                linted++;
+                foreach (var finding in LosslessSourceDocument.DiagnoseCanonicalUsage(source, name, module))
+                {
+                    Console.Error.WriteLine($"{project}/{name}:{finding.Span.Line}: {finding.Code}: {finding.Message}");
+                    counts[finding.Code] = counts.GetValueOrDefault(finding.Code) + 1;
+                    failed = true;
+                }
+            }
+            if (pending.Count != 0)
+                throw new InvalidDataException($"{project}: missing candidates for {string.Join(", ", pending.Keys)}");
+            output.WriteLine($"| {project} | {linted} | {preserved} | {counts.GetValueOrDefault(DiagnosticCode.LintConditionalReturn)}"
+                + $" | {counts.GetValueOrDefault(DiagnosticCode.LintPreferMatch)} | {excluded} |");
+        }
+        return failed ? 1 : 0;
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,

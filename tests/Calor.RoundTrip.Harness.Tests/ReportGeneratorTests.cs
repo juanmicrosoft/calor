@@ -7,6 +7,78 @@ namespace Calor.RoundTrip.Harness.Tests;
 
 public class ReportGeneratorTests
 {
+    [Theory]
+    [InlineData("10", "Synthetic", "1 | 0")]
+    [InlineData("11", "Synthetic3", "0 | 1")]
+    public void CanonicalLint_ChecksRevertedCandidatesAndSkipsOnlyWholeUnits(string sdk, string target, string counts)
+    {
+        const string choice = """
+            module Choices
+              func Pick public (bool:condition) → int
+                !
+                if condition
+                  return 1
+                else
+                  return 2
+            """;
+        const string chain = """
+            module Choices
+              func Pick public (int:x) → int
+                !
+                if x == 1
+                  return 1
+                else if x == 2
+                  return 2
+                else if x == 3
+                  return 3
+                else
+                  return 0
+            """;
+        var preserved = new CalorEmitter().Emit(CSharpToCalorConverter.PreserveCompilationUnit(
+            "namespace A {} namespace B {}", "namespace-topology", "Multiple namespaces"));
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var project in ProjectConfigs.KnownProjects)
+            {
+                if (sdk == "10" && project == "Synthetic3")
+                    continue;
+                var report = new RoundTripReport
+                {
+                    ProjectName = project,
+                    ConversionMode = HarnessConversionMode.Default,
+                    Evidence = new RunEvidence { InventoryComplete = true },
+                };
+                var native = project == target ? (sdk == "10" ? choice : chain) : "module Empty";
+                foreach (var (path, source) in new[] { ("A.cs", native), ("B.cs", preserved) })
+                {
+                    var id = $"{project}/{path}";
+                    report.Evidence.Inputs.Add(new InputEvidence { FileId = id, Path = path });
+                    report.FileResults.Add(new FileConversionResult
+                    {
+                        FilePath = path, Status = FileStatus.Reverted,
+                        Candidate = new CandidateEvidence
+                        {
+                            FileId = id, ConvertedCalor = source, ConvertedCalorSha256 = ReportGenerator.Hash(source),
+                        },
+                    });
+                }
+                File.WriteAllText(Path.Combine(directory.FullName, $"{project}-roundtrip.json"),
+                    ReportGenerator.GenerateJson(report));
+            }
+
+            using var output = new StringWriter();
+            Assert.Equal(1, ReportGenerator.LintCanonical(directory.FullName, sdk, output));
+            Assert.Contains($"| {target} | 1 | 1 | {counts} |", output.ToString());
+            Assert.Contains("| Synthetic2 | 1 | 1 | 0 | 0 |", output.ToString());
+            Assert.Equal(sdk == "10", output.ToString().Contains("N/A"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void EvidenceComparison_JoinsOriginalInputsAndRetainsBothCandidateAndRecovery()
     {

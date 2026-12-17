@@ -1239,6 +1239,13 @@ jobs:
             --dotnet dotnet \
             --output ./conversion-reports/
 
+      - name: Check canonical usage in default conversion (#1747)
+        if: matrix.mode == 'default'
+        shell: bash
+        run: |
+          dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release --no-build -- \
+            lint-canonical --reports conversion-reports --sdk 10 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Measure default directory-mode migrate (#1604)
         if: always() && matrix.mode == 'default'
         run: |
@@ -1389,6 +1396,12 @@ jobs:
           export TMPDIR="$RUNNER_TEMP"
           dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release -- \
             run --all --mode ${{ matrix.mode }} --dotnet dotnet --output ./conversion-reports/
+      - name: Check canonical usage in default conversion (#1747)
+        if: matrix.mode == 'default'
+        shell: bash
+        run: |
+          dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release --no-build -- \
+            lint-canonical --reports conversion-reports --sdk 11 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Enforce committed round-trip floors
         run: python3 scripts/roundtrip_baselines.py check --reports conversion-reports --mode '${{ matrix.mode }}' --sdk 11
       - uses: actions/upload-artifact@v4
