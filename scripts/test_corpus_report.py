@@ -50,6 +50,7 @@ class CorpusReportTests(unittest.TestCase):
                 (report.subprocess, "check_output", lambda *args, **kwargs: "enable\n"),
                 (report, "run_logged", self.fake_run),
                 (report, "guards", self.fake_guards),
+                (report, "run_inventory", self.fake_inventory),
                 (report, "count_o200k", self.fake_count),
                 (report, "index_contracts", self.fake_index)):
             patcher = patch.object(module, attribute, replacement)
@@ -57,6 +58,11 @@ class CorpusReportTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     contracts = frozenset()
+
+    @staticmethod
+    def fake_inventory(copy, rows):
+        return {"files": [{"input": {"logicalPath": row["output"], "layer": row["class"]}}
+                          for row in rows if row["class"] in ("native", "partly_preserved")]}
 
     def fake_guards(self, copy, rows, pin):
         self.assertEqual("fixture-commit", pin)
@@ -163,7 +169,7 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("failed", rows["Unverified"]["round_trip"])
         self.assertEqual(["fixture"], rows["Member"]["trigger"])
         self.assertEqual("unwritten", rows["linked"]["class"])
-        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious", "guards"}, set(data["columns"]))
+        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious", "guards", "proof_status"}, set(data["columns"]))
         self.assertEqual({"records": [], "liftable": 0}, data["columns"]["guards"])
         self.assertEqual({}, data["columns"]["nullable_oblivious"]["probe"])
         self.assertEqual("failed", data["columns"]["nullable_oblivious"]["probe_build"])
