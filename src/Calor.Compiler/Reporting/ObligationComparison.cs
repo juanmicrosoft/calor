@@ -126,8 +126,10 @@ internal static class ObligationComparison
         }
     }
 
-    private static bool HasExtern(AstNode node)
+    private static void InspectSource(AstNode node, ref bool preserved, ref bool hasExtern)
     {
+        // Interpolation holes are lexed separately, outside the file token stream.
+        preserved |= node is RawCSharpNode or RawCSharpExpressionNode or CSharpInteropBlockNode;
         var modifiers = node switch
         {
             MethodNode m => m.Modifiers,
@@ -136,7 +138,12 @@ internal static class ObligationComparison
             IndexerNode i => i.Modifiers,
             _ => default
         };
-        return modifiers.HasFlag(MethodModifiers.Extern) || RecursiveAstWalker.GetAllChildren(node).Any(HasExtern);
+        hasExtern |= modifiers.HasFlag(MethodModifiers.Extern);
+        // The general walker treats separate callables as leaves.
+        if (node is LocalFunctionStatementNode local)
+            InspectSource(local.Function, ref preserved, ref hasExtern);
+        foreach (var child in RecursiveAstWalker.GetAllChildren(node))
+            InspectSource(child, ref preserved, ref hasExtern);
     }
 
     private static bool InScope(string path, string scope) =>
@@ -311,8 +318,10 @@ internal static class ObligationComparison
             or TokenKind.CSharpInterop or TokenKind.RawCSharpExpression);
         if (violation != null)
         {
+            var hasExtern = false;
+            InspectSource(module, ref preserved, ref hasExtern);
             if (preserved) violation("preserved-csharp");
-            if (HasExtern(module)) violation("extern");
+            if (hasExtern) violation("extern");
         }
         var identities = state.Declarations.Where(d => d.File == file).ToDictionary(d => d.Key);
         var declarations = DeclarationIdentityStore.Describe(file, module);

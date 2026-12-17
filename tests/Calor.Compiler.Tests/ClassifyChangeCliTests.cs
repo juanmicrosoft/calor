@@ -301,6 +301,24 @@ public sealed class ClassifyChangeCliTests : IDisposable
     }
 
     [Fact]
+    public void InterpolationLambdaCannotHidePreservedCSharp()
+    {
+        Write(FileName, """"
+            module Sorting
+              func Outer () → string
+                !
+                let Inner = () =>
+                  return """${() =>
+                                    raw statement 9
+            return 1;
+            }"""
+                return Inner()
+            """".ReplaceLineEndings("\n"));
+        var baseline = Lock();
+        LockedRun(baseline, baseline, 1, "preserved-csharp");
+    }
+
+    [Fact]
     public void UnchangedSourceStillRequiresProjectIdentities()
     {
         var baseline = Lock();
