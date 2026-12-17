@@ -88,6 +88,12 @@ public class NativeEmissionRegressionTests
             {
                 public event System.Action ItemAdded;
                 public void Wire(System.Action handler) { ItemAdded += handler; }
+                public event System.Action Changed;
+                public void Update(int Changed, System.Action handler)
+                {
+                    Changed += 1;
+                    this.Changed -= handler;
+                }
             }
             """;
         var visitor = new RoslynSyntaxVisitor(new ConversionContext());
@@ -95,6 +101,9 @@ public class NativeEmissionRegressionTests
         var calor = new CalorEmitter().Emit(module);
         Assert.Contains("ItemAdded += handler;", calor);
         Assert.DoesNotContain("set ItemAdded", calor);
+        Assert.Contains("this.Changed -= handler;", calor);
+        Assert.DoesNotContain("set this.Changed", calor);
+        Assert.Contains("set Changed (Changed + 1)", calor);
     }
 
     [Fact]

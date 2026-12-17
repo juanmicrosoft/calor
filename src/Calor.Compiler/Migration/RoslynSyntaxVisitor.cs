@@ -7735,9 +7735,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         ExpressionNode ConvertRight() => right != null ? ConvertExpression(right) : new IntLiteralNode(span, 1);
         if (_semanticModel == null || site.SyntaxTree != _semanticModel.SyntaxTree)
         {
-            // Without binding, even a bare name could be an event. Expanding it into
-            // a read/write would bypass the accessor (or produce illegal C#).
-            if (right != null && op is CompoundAssignmentOperator.Add or CompoundAssignmentOperator.Subtract)
+            // Without binding even a bare name could be an event, but a directly
+            // declared numeric parameter cannot be an event accessor.
+            if (right != null && op is CompoundAssignmentOperator.Add or CompoundAssignmentOperator.Subtract
+                && !IsNumericParameterTarget(left))
                 throw EscalateExpression(site, "compound-assignment-order");
             var plainTarget = ConvertExpression(left);
             var plainValue = ConvertRight();
@@ -8312,6 +8313,22 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 or SpecialType.System_Decimal))
             throw EscalateExpression(site, "compound-assignment-narrowing");
         return CalorTypeName(type, site.SpanStart);
+    }
+
+    private static bool IsNumericParameterTarget(ExpressionSyntax left)
+    {
+        if (Unparen(left) is not IdentifierNameSyntax name)
+            return false;
+
+        // Do not look through a nested function that could shadow the parameter.
+        var owner = left.Ancestors().FirstOrDefault(node =>
+            node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax);
+        return owner is BaseMethodDeclarationSyntax method && method.ParameterList.Parameters.Any(parameter =>
+            parameter.Identifier.ValueText == name.Identifier.ValueText
+            && parameter.Type is PredefinedTypeSyntax type
+            && type.Keyword.Kind() is SyntaxKind.IntKeyword or SyntaxKind.UIntKeyword
+                or SyntaxKind.LongKeyword or SyntaxKind.ULongKeyword or SyntaxKind.FloatKeyword
+                or SyntaxKind.DoubleKeyword or SyntaxKind.DecimalKeyword);
     }
 
     private static bool IsSmallIntegral(ITypeSymbol? type) => type?.SpecialType is SpecialType.System_Byte
@@ -15972,6 +15989,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                         param.Identifier.Text,
                         typeName));
                 }
+                // C# requires consistent parameter typing. EventHandler, for example,
+                // can infer EventArgs while leaving the object sender implicit.
+                if (parameters.Any(p => p.TypeName == null) && parameters.Any(p => p.TypeName != null)
+                    && parenParams.All(p => p.Type == null))
+                    parameters = parenParams.Select(p =>
+                        new LambdaParameterNode(GetTextSpan(p), p.Identifier.Text, null)).ToList();
                 break;
         }
 
