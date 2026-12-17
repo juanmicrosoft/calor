@@ -561,7 +561,7 @@
     },
     {
       "id": "task_23",
-      "title": "Event declaration; subscription statements are not yet native",
+      "title": "Event declaration",
       "shape": "construct-only",
       "constructs": [
         "event_definition"

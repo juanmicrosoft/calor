@@ -105,7 +105,7 @@ public class RegistryConformanceTests
     [InlineData(
         "public readonly record struct Point<T>(T X, T Y) where T : unmanaged;",
         "readonly record struct Point<T>",
-        1)]
+        0)]
     [InlineData(
         "[System.Obsolete] public record Base(int X); public record Derived(int X, int Y) : Base(X);",
         "record Derived(int X, int Y) : Base(X)",
@@ -142,17 +142,10 @@ public class RegistryConformanceTests
                 loss.Kind));
     }
 
-    [Theory]
-    [InlineData(
-        "public struct Container { public record Inner(int Value); }",
-        "record Inner(int Value)")]
-    [InlineData(
-        "public interface IContainer { public record Inner(int Value); }",
-        "record Inner(int Value)")]
-    public void RecordNestedInOtherType_IsNeverDropped(
-        string csharp,
-        string expectedText)
+    [Fact]
+    public void RecordNestedInInterface_IsPreserved()
     {
+        const string csharp = "public interface IContainer { public record Inner(int Value); }";
         var conversion = Convert(csharp);
         var result = RoundTrip(csharp);
 
@@ -162,7 +155,7 @@ public class RegistryConformanceTests
         Assert.DoesNotContain(
             conversion.Losses,
             item => item.Kind == ConversionLossKind.Dropped);
-        Assert.Contains(expectedText, result.EmittedCSharp);
+        Assert.Contains("record Inner(int Value)", result.EmittedCSharp);
         Assert.True(
             result.RoslynSuccess,
             "Round-tripped nested record does not compile: "
@@ -203,11 +196,13 @@ public class RegistryConformanceTests
         Assert.True(result.RoslynSuccess);
     }
 
-    [Fact]
-    public void NestedRecord_IsPreservedAsInterop()
+    [Theory]
+    [InlineData("class")]
+    [InlineData("struct")]
+    public void NestedRecord_IsNativeAlongsideOtherMembers(string container)
     {
-        var csharp = """
-            public class Container
+        var csharp = $$"""
+            public {{container}} Container
             {
                 public record Inner(int Value);
                 public int Count() { return 1; }
@@ -217,11 +212,16 @@ public class RegistryConformanceTests
         var result = Convert(csharp);
 
         Assert.True(result.Success, string.Join("; ", result.Issues.Select(i => i.Message)));
-        TestHelpers.AssertRawFraming(result.CalorSource);
-        Assert.Contains("record Inner(int Value)", result.CalorSource);
-        // The rest of the class still converts natively.
+        Assert.Empty(result.Losses);
+        var owner = Assert.Single(result.Ast!.Classes);
+        var inner = Assert.Single(owner.NestedClasses);
+        Assert.True(inner.IsRecord);
+        Assert.Equal(Visibility.Public, inner.Visibility);
         Assert.Contains("func Count ()", result.CalorSource);
-        Assert.Equal("Count", Assert.Single(Assert.Single(result.Ast!.Classes).Methods).Name);
+        Assert.Equal("Count", Assert.Single(owner.Methods).Name);
+        var roundTrip = RoundTrip(csharp);
+        Assert.Contains("public record Inner(int Value)", roundTrip.EmittedCSharp);
+        Assert.True(roundTrip.RoslynSuccess, string.Join("; ", roundTrip.RoslynErrors));
     }
 
     // ------------------------------------------------------------------

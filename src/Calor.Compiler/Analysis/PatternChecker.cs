@@ -1,4 +1,5 @@
 using Calor.Compiler.Ast;
+using Calor.Compiler.Binding;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.TypeChecking;
 
@@ -32,9 +33,11 @@ public sealed class PatternChecker
     }
 
     /// <summary>
-    /// Severity of <see cref="DiagnosticCode.NonExhaustiveMatch"/>. The compile pipeline
-    /// reports a warning: a program that compiled before the check could see a variable's
-    /// type must keep compiling (#1800, docs/design/0.32-breaking-window.md).
+    /// Severity of <see cref="DiagnosticCode.NonExhaustiveMatch"/> for a target whose type
+    /// comes from the type checker or the type environment. The compile pipeline reports a
+    /// warning: a program that compiled before the check could see a variable's type must
+    /// keep compiling (#1800, docs/design/0.32-breaking-window.md). A match over a declared
+    /// union that the binder recorded is always an error.
     /// </summary>
     public DiagnosticSeverity NonExhaustiveSeverity { get; init; } = DiagnosticSeverity.Error;
 
@@ -43,6 +46,23 @@ public sealed class PatternChecker
     /// members and lambdas, and wherever an expression can appear.
     /// </summary>
     public void Check(ModuleNode module)
+    {
+        if (!module.Items.Any(item => item is UnionTypeDefinitionNode))
+        {
+            CheckMatches(module, unionMatches: null);
+            return;
+        }
+        var binder = new Binder(new DiagnosticBag());
+        binder.Bind(module);
+        Check(module, binder.UnionMatches);
+    }
+
+    internal void Check(ModuleNode module, IReadOnlyDictionary<AstNode, UnionTypeDefinitionNode> unionMatches)
+        => CheckMatches(module, unionMatches);
+
+    private void CheckMatches(
+        ModuleNode module,
+        IReadOnlyDictionary<AstNode, UnionTypeDefinitionNode>? unionMatches)
     {
         // An explicit stack, visited in source order: patterns nest deeply in converted code.
         var checkedMatches = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
@@ -54,10 +74,10 @@ public sealed class PatternChecker
             switch (node)
             {
                 case MatchStatementNode match when checkedMatches.Add(match):
-                    CheckMatchExhaustiveness(match, match.Target, match.Cases, match.Span);
+                    CheckMatchExhaustiveness(match, match.Target, match.Cases, match.Span, unionMatches);
                     break;
                 case MatchExpressionNode match when checkedMatches.Add(match):
-                    CheckMatchExhaustiveness(match, match.Target, match.Cases, match.Span);
+                    CheckMatchExhaustiveness(match, match.Target, match.Cases, match.Span, unionMatches);
                     break;
             }
 
@@ -66,27 +86,53 @@ public sealed class PatternChecker
             for (var i = children.Count - 1; i >= 0; i--)
                 pending.Push(children[i]);
         }
+
+        if (unionMatches == null) return;
+
+        // A union match the walk did not reach still gets its union verdict.
+        foreach (var (match, declaration) in unionMatches)
+        {
+            if (checkedMatches.Contains(match)) continue;
+            var cases = match switch
+            {
+                MatchStatementNode statement => statement.Cases,
+                MatchExpressionNode expression => expression.Cases,
+                _ => throw new InvalidOperationException("Expected a match node.")
+            };
+            CheckTypeExhaustiveness(
+                UnionType.FromDeclaration(declaration), cases, match.Span, DiagnosticSeverity.Error);
+        }
     }
 
     /// <summary>
-    /// Check a match for exhaustiveness and unreachable patterns. A non-exhaustive match
-    /// over a known sum type emits <see cref="DiagnosticCode.NonExhaustiveMatch"/> at
-    /// <see cref="NonExhaustiveSeverity"/>.
+    /// Check a match for unreachable patterns and for exhaustiveness. A non-exhaustive match
+    /// over a known sum type emits <see cref="DiagnosticCode.NonExhaustiveMatch"/>.
     /// </summary>
     private void CheckMatchExhaustiveness(
         AstNode match,
         ExpressionNode target,
         IReadOnlyList<MatchCaseNode> cases,
-        Parsing.TextSpan matchSpan)
+        Parsing.TextSpan matchSpan,
+        IReadOnlyDictionary<AstNode, UnionTypeDefinitionNode>? unionMatches)
     {
-        // Step 1: Detect the target type
-        var targetType = InferTargetType(match, target);
-
-        // Step 2: Check for unreachable patterns (patterns after wildcard/catch-all)
+        // Patterns after a catch-all, and repeated patterns.
         CheckUnreachablePatterns(cases);
 
-        // Step 3: Check exhaustiveness based on type
-        CheckTypeExhaustiveness(targetType, cases, matchSpan);
+        // The binder resolves a union target in its scope, so its record decides.
+        if (unionMatches != null && unionMatches.TryGetValue(match, out var declaration))
+        {
+            CheckTypeExhaustiveness(
+                UnionType.FromDeclaration(declaration), cases, matchSpan, DiagnosticSeverity.Error);
+            return;
+        }
+
+        var targetType = InferTargetType(match, target);
+
+        // The type checker names types without the binder's scopes. When the binder ran
+        // and did not record this match, a union-typed target has no verdict.
+        if (unionMatches != null && targetType is UnionType) return;
+
+        CheckTypeExhaustiveness(targetType, cases, matchSpan, NonExhaustiveSeverity);
     }
 
     private CalorType InferTargetType(AstNode match, ExpressionNode target)
@@ -142,7 +188,7 @@ public sealed class PatternChecker
                     "Duplicate pattern: this pattern was already handled above");
             }
 
-            if (IsCatchAll(pattern))
+            if (IsUnconditional(pattern))
                 seenCatchAll = true;
         }
     }
@@ -155,7 +201,8 @@ public sealed class PatternChecker
     private static bool IsMemberConstant(VariablePatternNode pattern)
         => pattern.Name.Contains('.', StringComparison.Ordinal);
 
-    private static bool IsCatchAll(PatternNode pattern)
+    /// <summary>A pattern that matches every value: <c>_</c>, <c>var x</c> or a bare identifier.</summary>
+    private static bool IsUnconditional(PatternNode pattern)
         => pattern switch
         {
             WildcardPatternNode or VarPatternNode => true,
@@ -211,7 +258,8 @@ public sealed class PatternChecker
     private void CheckTypeExhaustiveness(
         CalorType targetType,
         IReadOnlyList<MatchCaseNode> cases,
-        Parsing.TextSpan matchSpan)
+        Parsing.TextSpan matchSpan,
+        DiagnosticSeverity severity)
     {
         // Skip exhaustiveness check for error types
         if (targetType is ErrorType) return;
@@ -230,7 +278,7 @@ public sealed class PatternChecker
                 matchSpan,
                 DiagnosticCode.NonExhaustiveMatch,
                 $"Match is not exhaustive. Missing cases: {missingCases}",
-                NonExhaustiveSeverity);
+                severity);
         }
     }
 
@@ -241,7 +289,7 @@ public sealed class PatternChecker
         {
             if (matchCase.Guard != null) continue;
 
-            if (IsCatchAll(matchCase.Pattern))
+            if (IsUnconditional(matchCase.Pattern))
             {
                 return new CoverageResult(true, Array.Empty<string>());
             }
@@ -300,22 +348,35 @@ public sealed class PatternChecker
 
     private CoverageResult CheckUnionCoverage(UnionType unionType, IReadOnlyList<MatchCaseNode> cases)
     {
-        var coveredVariants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var coveredVariants = new HashSet<string>(StringComparer.Ordinal);
+        var patterns = new Stack<PatternNode>();
 
         foreach (var matchCase in cases)
         {
             if (matchCase.Guard != null) continue;
 
-            var variantName = matchCase.Pattern switch
+            patterns.Push(matchCase.Pattern);
+            while (patterns.TryPop(out var pattern))
             {
-                PositionalPatternNode pos => pos.TypeName,
-                PropertyPatternNode prop => prop.TypeName,
-                _ => null
-            };
+                if (pattern is WildcardPatternNode)
+                    return new CoverageResult(true, Array.Empty<string>());
 
-            if (variantName != null)
-            {
-                coveredVariants.Add(variantName);
+                if (pattern is OrPatternNode alternative)
+                {
+                    patterns.Push(alternative.Left);
+                    patterns.Push(alternative.Right);
+                    continue;
+                }
+
+                var variantName = pattern switch
+                {
+                    TypePatternNode typed => typed.TypeName,
+                    PositionalPatternNode pos when pos.Patterns.All(IsUnconditional) => pos.TypeName,
+                    PropertyPatternNode prop when prop.Matches.All(m => IsUnconditional(m.Pattern)) => prop.TypeName,
+                    _ => null
+                };
+                if (variantName != null)
+                    coveredVariants.Add(variantName);
             }
         }
 

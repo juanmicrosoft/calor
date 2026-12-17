@@ -1517,7 +1517,7 @@ public sealed class CallGraphAnalysis
                             else
                                 bodies?.Add(body);
                         }
-                        if (origin is ConstructorNode copy && method.ContainingType.IsRecord
+                        if (origin is ConstructorNode copy && method.ContainingType is { IsRecord: true, IsValueType: false }
                             && method.Parameters is [var original]
                             && SymbolEqualityComparer.Default.Equals(original.Type, method.ContainingType))
                             bindings.RecordCopyConstructors.Add(copy);

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 10,
+  "note": "#1658: metadata runtime, two alias scopes, four whole-unit fallbacks and three invalid placements"
+}

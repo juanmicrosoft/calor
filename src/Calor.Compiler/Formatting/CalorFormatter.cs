@@ -123,6 +123,9 @@ public sealed class CalorFormatter
         var references = Commands.TestCommand.ShippedTestFrameworkFor(original);
         var structuralOptions = new CompilationOptions
         {
+            TargetLanguageVersion = originalParse.HasUnion
+                ? Microsoft.CodeAnalysis.CSharp.LanguageVersion.CSharp15
+                : Microsoft.CodeAnalysis.CSharp.LanguageVersion.Default,
             DeferGeneratedOutputValidation = true,
             ReferencedAssemblyPaths = references
         };
@@ -161,11 +164,28 @@ public sealed class CalorFormatter
                 "Generated C# changed during formatting.");
         }
 
+        if (originalParse.HasUnion && string.IsNullOrWhiteSpace(originalCompilation.GeneratedCode))
+            return SourceValidationResult.Failed("Union module produced no C#.");
+
         var generatedValidation = GeneratedCSharpCompiler.Validate(
             [new GeneratedCSharpSource(formattedCompilation.GeneratedCode, "generated-0.g.cs")],
-            references);
+            new GeneratedCSharpCompilationContext
+            {
+                LanguageVersion = structuralOptions.TargetLanguageVersion,
+                ReferencePaths = references
+            });
         if (!generatedValidation.CompilationSuccess)
         {
+            // .NET 10 lacks these two compiler dependencies. Do not waive other errors.
+            if (originalParse.HasUnion && generatedValidation.SyntaxSuccess
+                && generatedValidation.CompilationErrors.All(error => error.Id switch
+                {
+                    "CS0518" => error.GetMessage().Contains("'System.Runtime.CompilerServices.IUnion'", StringComparison.Ordinal),
+                    "CS0656" => error.GetMessage().Contains("'System.Runtime.CompilerServices.UnionAttribute..ctor'", StringComparison.Ordinal),
+                    _ => false
+                }))
+                return SourceValidationResult.Passed();
+
             return SourceValidationResult.Unsupported(
                 "Source does not generate Roslyn-clean C#; conservative formatting fallback left it unchanged.");
         }
@@ -205,13 +225,14 @@ public sealed class CalorFormatter
         diagnostics.SetFilePath(filePath);
         var lexer = new Lexer(source, diagnostics);
         var tokens = lexer.TokenizeAllForParser();
+        var hasUnion = false;
         if (!diagnostics.HasErrors)
         {
             var parser = new Parser(tokens, diagnostics);
-            parser.Parse();
+            hasUnion = parser.Parse().Items.Any(item => item is UnionTypeDefinitionNode);
         }
 
-        return new ParsedSource(!diagnostics.HasErrors, tokens, diagnostics);
+        return new ParsedSource(!diagnostics.HasErrors, tokens, diagnostics, hasUnion);
     }
 
     private static bool TokensEqual(IReadOnlyList<Token> left, IReadOnlyList<Token> right)
@@ -241,7 +262,8 @@ public sealed class CalorFormatter
     private sealed record ParsedSource(
         bool Success,
         IReadOnlyList<Token> Tokens,
-        DiagnosticBag Diagnostics);
+        DiagnosticBag Diagnostics,
+        bool HasUnion);
 
     private sealed record CoreFormatResult(
         bool Success,

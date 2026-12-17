@@ -85,11 +85,7 @@ public sealed class FieldDefinitionNode : AstNode
 }
 
 /// <summary>
-/// Represents a discriminated union type definition.
-/// §TYPE[id=xxx][name=Shape]
-///   §VARIANT[name=Circle] §FIELD[name=Radius][type=FLOAT]
-///   §VARIANT[name=Rectangle] §FIELD[name=Width][type=FLOAT] §FIELD[name=Height][type=FLOAT]
-/// §END_TYPE[id=xxx]
+/// A closed set of existing case types: union Pet (Cat, Dog, Bird).
 /// </summary>
 public sealed class UnionTypeDefinitionNode : TypeDefinitionNode
 {
@@ -100,8 +96,9 @@ public sealed class UnionTypeDefinitionNode : TypeDefinitionNode
         string id,
         string name,
         IReadOnlyList<VariantDefinitionNode> variants,
-        AttributeCollection attributes)
-        : base(span, id, name, attributes)
+        AttributeCollection attributes,
+        TextSpan? identifierSpan = null)
+        : base(span, id, name, attributes, identifierSpan)
     {
         Variants = variants ?? throw new ArgumentNullException(nameof(variants));
     }

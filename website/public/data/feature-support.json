@@ -18,7 +18,7 @@
         },
         {
           "name": "record",
-          "description": "Record classes preserve positional constructors, init properties, record identity, copying, equality and member bodies through native record declarations. Record structs, partial or nested declarations, positional parameter attributes/modifiers, conditional and unrepresented members preserve exact C# with an explicit reason."
+          "description": "Record classes and mutable or readonly record structs, including those nested in classes and structs, preserve positional constructors, property mutability, record identity, copying, equality and member bodies. Partial or unsafe records, records nested in interfaces, records or conditional member branches, explicit new hiding, positional parameter attributes/modifiers, unclassified bases, named or by-reference base arguments, conditional and unrepresented members preserve exact C# with an explicit reason."
         },
         {
           "name": "struct",
@@ -461,6 +461,11 @@
           "workaround": "Consider using generics or interfaces"
         },
         {
+          "name": "event-subscription",
+          "description": "Resolved event statements use add and remove without reading the event. Unresolved targets, ambiguous parenthesized operands and handlers requiring statement hoists are preserved as C# interop.",
+          "workaround": "Supply the event declaration when converting and keep handler evaluation inline."
+        },
+        {
           "name": "generic-method-expression",
           "description": "Generic method calls like Factory\u003CT\u003E.Create() in expressions may have issues",
           "workaround": "Assign generic method results to intermediate variables before use"
@@ -507,6 +512,11 @@
           "name": "conditional-unmodeled-placement",
           "description": "An optional parameterless receiver call inside a returned expression lambda can lift to two pp return branches. Other expression fragments, parameter lists, accessors, switch sections and local functions retain their enclosing C# boundary.",
           "workaround": "Review preserved C# for placements that cannot lift to complete statements"
+        },
+        {
+          "name": "compilation-unit-attribute",
+          "description": "Assembly and module attributes support ordinary dotted names, bool, int, string and simple or open-generic typeof arguments, including named assignments. Directives, constructor labels, complex names and other values preserve the whole unit.",
+          "workaround": "Keep unsupported metadata in the original compilation unit"
         },
         {
           "name": "namespace",
@@ -574,11 +584,6 @@
           "name": "stackalloc",
           "description": "stackalloc has no native Calor form yet; the containing member is preserved as C# interop",
           "workaround": "Keep the stackalloc in a C# member, or allocate an array"
-        },
-        {
-          "name": "event-subscription",
-          "description": "Event subscription and unsubscription (e \u002B= h, e -= h) have no native Calor statement; the statement is preserved as C# interop",
-          "workaround": "Keep the subscription as a raw C# statement"
         },
         {
           "name": "static-abstract-member",
@@ -674,11 +679,6 @@
           "name": "csharp-script",
           "description": "Script compilation units, including #r and #load, are preserved by exact whole-unit passthrough",
           "workaround": "Use whole-unit C# script passthrough until native script lowering exists"
-        },
-        {
-          "name": "compilation-unit-attribute",
-          "description": "Assembly/module attributes preserve the complete compilation unit verbatim",
-          "workaround": "Preserve the compilation unit as C# interop"
         },
         {
           "name": "extern-alias",

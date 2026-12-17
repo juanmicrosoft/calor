@@ -12,6 +12,7 @@ Option --no-type-check aliases=[] arity=0..1 required=False recursive=False defa
 Option --transpile-only aliases=[] arity=0..1 required=False recursive=False default=false
 Option --no-implicit-system aliases=[] arity=0..1 required=False recursive=False default=false
 Option --nullable aliases=[] arity=1..1 required=False recursive=False default=""
+Option --language-version aliases=[] arity=1..1 required=False recursive=False default=none
 Option --strict-effects aliases=[] arity=0..1 required=False recursive=False default=false
 Option --permissive-effects aliases=[] arity=0..1 required=False recursive=False default=false
 Option --contract-mode aliases=[] arity=1..1 required=False recursive=False default="debug"
@@ -51,6 +52,7 @@ Options:
   --transpile-only                                UNSAFE: emit C# without type checking or Roslyn validation; no validated-success claim or incremental cache entry is produced
   --no-implicit-system                            Validate standalone, without the default System-only project import
   --nullable <nullable>                           The project's Nullable value (enable, warnings, annotations or disable; empty means disable). Whole-file preserved C# compiles in this context
+  --language-version <language-version>           C# language version for generation and validation (unions require 15 or later)
   --strict-effects                                Promote unknown external call warnings (Calor0411) to errors
   --permissive-effects                            Permissive effect mode: unknown calls assumed pure, forbidden effects demoted to warnings. Designed for converted code.
   --contract-mode <contract-mode>                 Contract enforcement mode: off, debug, or release (default: debug) [default: debug]

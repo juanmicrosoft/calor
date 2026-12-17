@@ -236,6 +236,7 @@ public class RoundTripTests
         Assert.True(conversion.Success, string.Join("; ", conversion.Issues.Select(issue => issue.Message)));
         Assert.Equal(3, conversion.Losses.Count(loss => loss.Feature == "explicit-interface"));
         Assert.DoesNotContain(conversion.Losses, loss => loss.Feature == "whole-file-preservation");
+        Assert.Contains("add has.E (sender, args) =>\n        return", conversion.CalorSource!.ReplaceLineEndings("\n"));
 
         var result = TestHelpers.FullRoundTrip(ExplicitInterfaceMembers, "Explicit");
         Assert.True(result.RoslynSuccess, string.Join("\n", result.RoslynErrors) + "\n" + result.CalorSource);

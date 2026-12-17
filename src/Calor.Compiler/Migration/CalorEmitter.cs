@@ -348,6 +348,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
 
     private static IEnumerable<AstNode> EnumerateModuleDeclarations(ModuleNode node)
         => node.Interfaces.Cast<AstNode>()
+            .Concat(node.Items.OfType<UnionTypeDefinitionNode>())
             .Concat(node.Enums)
             .Concat(node.EnumExtensions)
             .Concat(node.Delegates)
@@ -378,6 +379,9 @@ public sealed class CalorEmitter : IAstVisitor<string>
     {
         switch (item)
         {
+            case CalorAttributeNode attribute:
+                AppendLine(Visit(attribute));
+                break;
             case UsingDirectiveNode node:
                 Visit(node);
                 break;
@@ -386,6 +390,10 @@ public sealed class CalorEmitter : IAstVisitor<string>
                 AppendLine();
                 break;
             case ClassDefinitionNode node:
+                Visit(node);
+                AppendLine();
+                break;
+            case UnionTypeDefinitionNode node:
                 Visit(node);
                 AppendLine();
                 break;
@@ -1593,6 +1601,21 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return probe._builder.Length != 0 || probe._pendingHoistedLines.Count != 0;
     }
 
+    internal static bool CanEmitEventStatement(ExpressionNode target, ExpressionNode handler)
+    {
+        var probe = new CalorEmitter { _memberBodyDepth = 1 };
+        var handlerText = handler.Accept(probe);
+        if (probe._builder.Length != 0 || probe._pendingHoistedLines.Count != 0)
+            return false;
+        var targetText = target.Accept(probe);
+        if (!targetText.StartsWith('('))
+            return true;
+        // Grouped receivers can look like spaced calls to add/remove.
+        var diagnostics = new Diagnostics.DiagnosticBag();
+        var tokens = new Lexer($"add {targetText} {handlerText}", diagnostics).TokenizeAllForParser();
+        return new Parser(tokens, diagnostics).IsEventTargetAhead() && !diagnostics.HasErrors;
+    }
+
     public string Visit(AssignmentStatementNode node)
     {
         var target = node.Target.Accept(this);
@@ -2659,6 +2682,8 @@ public sealed class CalorEmitter : IAstVisitor<string>
         if (node.ExpressionBody is not null)
             return head + " " + AcceptInConditionalRegion(node.ExpressionBody);
         var statements = CaptureLambdaStatements(node);
+        if (statements.Count == 0)
+            return head + "\n  return";
         return head + "\n" + string.Join("\n", statements.Select(statement =>
             RawCSharpFrame.RewriteOutsideFrames(statement,
                 text => "  " + text.Replace("\n", "\n  ", StringComparison.Ordinal))));
@@ -2853,13 +2878,16 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return $"{TypeMapper.ToSurfaceType(node.TypeName)}:{node.Name}{defaultValue}";
     }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(UnionTypeDefinitionNode node)
-        => throw new InvalidOperationException("UnionTypeDefinitionNode has no 0.30 source form.");
+    {
+        EmitDocComment(node);
+        AppendLine($"union {EscapeCalorIdentifier(node.Name)} ({string.Join(", ", node.Variants.Select(Visit))})");
+        return "";
+    }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(VariantDefinitionNode node)
-        => throw new InvalidOperationException("VariantDefinitionNode has no 0.30 source form.");
+        => node.Fields.Count == 0 ? node.Name
+            : throw new InvalidOperationException("A union case references an existing type, not a field declaration.");
 
     public string Visit(TypeReferenceNode node)
     {
@@ -3106,13 +3134,17 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return "";
     }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(EventSubscribeNode node)
-        => throw new InvalidOperationException("EventSubscribeNode has no 0.30 source form.");
+    {
+        AppendLine($"add {node.Event.Accept(this)} {node.Handler.Accept(this)}");
+        return "";
+    }
 
-    // 0.30: no native source form; nothing that reaches the emitter produces this node.
     public string Visit(EventUnsubscribeNode node)
-        => throw new InvalidOperationException("EventUnsubscribeNode has no 0.30 source form.");
+    {
+        AppendLine($"remove {node.Event.Accept(this)} {node.Handler.Accept(this)}");
+        return "";
+    }
 
     // Modern operator nodes
     public string Visit(RangeExpressionNode node)

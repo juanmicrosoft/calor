@@ -819,6 +819,38 @@
       "notes": "Conditional receiver call in a returned lambda"
     },
     {
+      "id": "103",
+      "file": "Level3_Types/103_RecordStruct.cs",
+      "level": 3,
+      "features": ["record", "struct", "readonly-struct"],
+      "expectedResult": "success",
+      "notes": "Readonly positional record struct and mutable nominal record struct"
+    },
+    {
+      "id": "104",
+      "file": "Level3_Types/104_NestedRecord.cs",
+      "level": 3,
+      "features": ["record", "nested-type", "struct"],
+      "expectedResult": "success",
+      "notes": "Private positional record struct in a generic class"
+    },
+    {
+      "id": "105",
+      "file": "Level5_Advanced/105_EventSubscription.cs",
+      "level": 5,
+      "features": ["event-subscription"],
+      "expectedResult": "success",
+      "notes": "Add and remove a handler without reading the event"
+    },
+    {
+      "id": "106",
+      "file": "Level5_Advanced/106_CompilationUnitAttributes.cs",
+      "level": 5,
+      "features": ["compilation-unit-attribute"],
+      "expectedResult": "success",
+      "notes": "Assembly and module metadata before a type declaration"
+    },
+    {
       "id": "107",
       "file": "Level5_Advanced/107_OverflowBlocks.cs",
       "level": 5,

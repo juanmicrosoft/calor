@@ -1,5 +1,8 @@
+using Calor.Compiler.Ast;
 using Calor.Compiler.CodeGen;
+using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Migration;
+using Calor.Compiler.Parsing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -26,6 +29,14 @@ public class NativeEmissionRegressionTests
         var visitor = new RoslynSyntaxVisitor(new ConversionContext(), compilation.GetSemanticModel(tree));
         var module = visitor.Convert((CompilationUnitSyntax)tree.GetRoot(), "Probe");
         return new CalorEmitter().Emit(module);
+    }
+
+    private static ModuleNode Reparse(string calor)
+    {
+        var diagnostics = new DiagnosticBag();
+        var parsed = new Parser(new Lexer(calor, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics.Errors) + "\n" + calor);
+        return parsed;
     }
 
     private static string Convert(string csharp)
@@ -58,14 +69,126 @@ public class NativeEmissionRegressionTests
     }
 
     [Fact]
-    public void EventSubscription_KeepsItsOwnCodeAsCSharpWithANamedReason()
+    public void EventSubscription_UsesAddWithoutReadingTheEvent()
     {
         var result = new CSharpToCalorConverter().Convert(
             "using System; namespace N { public class B { public event EventHandler? Click; public void Wire(EventHandler h) { Click += h; } public int Two() { return 2; } } }", "probe.cs");
         var calor = result.CalorSource!.Replace("\r\n", "\n");
-        Assert.Contains(result.Issues, issue => issue.Feature == "event-subscription");
+        Assert.Empty(result.Losses);
+        Assert.Contains("add Click h", calor);
         Assert.Contains("func Two () → int", calor);
         Assert.DoesNotContain("raw unit:", calor);
+    }
+
+    [Fact]
+    public void EventSubscription_WithoutBindingNeverExpandsToARead()
+    {
+        const string source = """
+            public class Publisher
+            {
+                public event System.Action ItemAdded;
+                public void Wire(System.Action handler) { ItemAdded += handler; }
+                public event System.Action Changed;
+                public void Update(int Changed, System.Action handler)
+                {
+                    Changed += 1;
+                    this.Changed -= handler;
+                }
+            }
+            """;
+        var visitor = new RoslynSyntaxVisitor(new ConversionContext());
+        var module = visitor.Convert(CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot(), "Probe");
+        var calor = new CalorEmitter().Emit(module);
+        Assert.Contains("ItemAdded += handler;", calor);
+        Assert.DoesNotContain("set ItemAdded", calor);
+        Assert.Contains("this.Changed -= handler;", calor);
+        Assert.DoesNotContain("set this.Changed", calor);
+        Assert.Contains("set Changed (Changed + 1)", calor);
+    }
+
+    [Fact]
+    public void EventSubscription_UnresolvedMembersStayIntactRegardlessOfNameOrHandlerShape()
+    {
+        var calor = EmitBeforeFallback("""
+            using System;
+            public class Hook
+            {
+                private void OnTick() { }
+                private Action MakeHandler() { return OnTick; }
+                public void Wire(ExternalHub hub)
+                {
+                    hub.tick += MakeHandler();
+                    hub.tick -= new Action(OnTick);
+                }
+            }
+            """);
+        Assert.Contains("hub.tick += MakeHandler();", calor);
+        Assert.Contains("hub.tick -= new Action(OnTick);", calor);
+        var body = Reparse(calor).Classes.Single().Methods.Single(m => m.Name == "Wire").Body;
+        Assert.Equal(2, body.Count);
+        Assert.All(body, node => Assert.StartsWith("member:event-subscription:", Assert.IsType<RawCSharpNode>(node).FramingReason));
+        Assert.DoesNotContain("set hub.tick", calor);
+    }
+
+    [Fact]
+    public void EventSubscription_CastReceiverReparsesWithoutStealingCalls()
+    {
+        var conversion = new CSharpToCalorConverter().Convert("""
+            using System;
+            public interface IHub { event Action Changed; }
+            public class Hook
+            {
+                public void Wire(object hub, Action handler)
+                {
+                    ((IHub)hub).Changed += handler;
+                    ((IHub)hub).Changed -= handler;
+                }
+            }
+            """, "cast.cs");
+        Assert.Equal("interface-member", Assert.Single(conversion.Losses).Feature);
+        var calor = conversion.CalorSource!;
+        Assert.Contains("add ((IHub)hub).Changed handler", calor);
+        Assert.Contains("remove ((IHub)hub).Changed handler", calor);
+        var compiled = Compile(calor);
+        Assert.False(compiled.HasErrors, Errors(compiled));
+        Assert.Contains(".Changed += handler;", compiled.GeneratedCode);
+        Assert.Contains(".Changed -= handler;", compiled.GeneratedCode);
+        var call = Compile("""
+            module Calls
+              class Hook
+                func add private (Hook:hub) → Hook
+                  return hub
+                func Ping private ()
+                  return
+                func Wire (Hook:hub)
+                  !
+                  add (hub).Ping ()
+            """);
+        Assert.False(call.HasErrors, Errors(call));
+        Assert.Contains("add(hub).Ping()", call.GeneratedCode);
+    }
+
+    [Fact]
+    public void EventSubscription_AmbiguousGroupedOperandsStayCSharp()
+    {
+        var calor = EmitBeforeFallback("""
+            using System;
+            public class Hub { public event Action Changed; public Hub Next() => this; }
+            public class Hook
+            {
+                public void Wire(object hub, bool choose, Action first, Action second)
+                {
+                    ((Hub)hub).Changed += choose ? first : second;
+                    ((Hub)hub).Next().Changed -= first;
+                }
+            }
+            """);
+        Assert.Contains("((Hub)hub).Changed += choose ? first : second;", calor);
+        var hook = Reparse(calor).Classes.Single(c => c.Name == "Hook");
+        var body = hook.Methods.Single().Body;
+        Assert.IsType<RawCSharpNode>(body[0]);
+        Assert.IsType<EventUnsubscribeNode>(body[^1]);
+        Assert.Contains(".Next().Changed -= first;", new CSharpEmitter().Emit(Reparse(calor)));
     }
 
     [Fact]

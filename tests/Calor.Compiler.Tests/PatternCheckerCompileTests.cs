@@ -251,4 +251,73 @@ public class PatternCheckerCompileTests
         new PatternChecker(diagnostics).Check(module);
         return diagnostics.ToList();
     }
+
+    // A declared union (#1643) is checked from the binder's record and stays an error; the
+    // type checker also types the target as the union, and must not add a second report.
+    private const string Pets = """
+        module Pets
+          record Cat (int:Age)
+          record Dog (int:Age)
+          record Bird (int:Age)
+          union Pet (Cat, Dog, Bird)
+
+        """;
+
+    [Theory]
+    [InlineData("  func Identify public (Pet:p) → int\n    !\n    return match p\n      case Cat c → 1\n      case Dog d → 2")]
+    [InlineData("  func Identify public (Pet:p) → int\n    !\n    match p\n      case Cat c\n        return 1\n      case Dog d\n        return 2\n    return 0")]
+    public void MissingUnionCase_IsOneError_WithTheTypeChecker(string function)
+    {
+        var result = Program.Compile(Pets + function, "pets.calr", new CompilationOptions());
+
+        var report = Assert.Single(PatternDiagnostics(result.Diagnostics));
+        Assert.Equal(DiagnosticCode.NonExhaustiveMatch, report.Code);
+        Assert.Equal(DiagnosticSeverity.Error, report.Severity);
+        Assert.EndsWith("Missing cases: Bird", report.Message);
+    }
+
+    [Fact]
+    public void MissingBoolArm_BesideAUnionMatch_IsStillAWarning()
+    {
+        var source = Pets + """
+              func Identify public (Pet:p) → int
+                !
+                return match p
+                  case Cat c → 1
+                  case Dog d → 2
+              func Gate public (bool:open) → string
+                !
+                return match open
+                  case true → "open"
+            """;
+
+        var reports = PatternDiagnostics(
+            Program.Compile(source, "pets.calr", new CompilationOptions()).Diagnostics).ToList();
+
+        Assert.Equal(2, reports.Count);
+        var union = Assert.Single(reports, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.EndsWith("Missing cases: Bird", union.Message);
+        var gate = Assert.Single(reports, d => d.Severity == DiagnosticSeverity.Warning);
+        Assert.Equal(DiagnosticCode.NonExhaustiveMatch, gate.Code);
+        Assert.EndsWith("Missing cases: false", gate.Message);
+    }
+
+    [Fact]
+    public void ClassNamedLikeAUnion_IsNotCheckedAsTheUnion()
+    {
+        // The type checker resolves `Pet` by name alone and sees the module's union; the
+        // binder resolves it in scope, to the nested class. The binder decides.
+        var source = Pets + """
+              class Shelter
+                class Pet
+                  field int:Age public
+                func Describe public (Pet:p) → int
+                  !
+                  return match p
+                    case { Age: 1 } → 1
+            """;
+
+        Assert.Empty(PatternDiagnostics(
+            Program.Compile(source, "pets.calr", new CompilationOptions()).Diagnostics));
+    }
 }

@@ -425,13 +425,19 @@ What the checker can establish today:
 - The target is a `bool`. The type comes from the type checker, so a parameter,
   local, field or any other `bool` expression is checked, in a match statement
   and in a match expression, anywhere in the module. `bool?`, enums and every
-  other type have no verdict.
+  other type except a declared union (below) have no verdict.
 - An unguarded `case _`, `case var x` or bare-identifier case makes the match
   exhaustive. A guarded case covers nothing.
-- A match with an unguarded case the checker does not model (a type test, a
-  negation, a named constant) has no verdict.
-- In a default build the diagnostic is a warning. The check has no verdict
-  under `--no-type-check`.
+- A `bool` match with an unguarded case the checker does not model (a type
+  test, a negation, a named constant) has no verdict.
+- For a `bool` target the diagnostic is a warning in a default build, and the
+  check has no verdict under `--no-type-check`.
+
+For a declared union such as `union Pet (Cat, Dog)`, both statement and
+expression matches must cover every alternative. An unguarded `case Cat c`
+covers `Cat`; a guard or a restrictive property pattern does not. An
+unguarded `case _` covers all remaining alternatives. `Calor0500` names
+the missing alternatives and stops generation.
 
 `Calor0501: UnreachablePattern` reports an unguarded case after a catch-all.
 `Calor0502: DuplicatePattern` reports an unguarded case that repeats an earlier
@@ -573,7 +579,7 @@ framework contract.
 | Calor0300 | InvalidPrecondition | Malformed REQUIRES |
 | Calor0301 | InvalidPostcondition | Malformed ENSURES |
 | Calor0302 | ContractViolation | Runtime contract failure |
-| Calor0500 | NonExhaustiveMatch | Warning: match over a `bool` is not exhaustive |
+| Calor0500 | NonExhaustiveMatch | Error: match over a declared union misses an alternative. Warning: match over a `bool` misses a case |
 | Calor0501 | UnreachablePattern | Warning: case after a catch-all |
 | Calor0502 | DuplicatePattern | Warning: case repeats an earlier one |
 | Calor0700 | SemanticsVersionMismatch | Warning: version mismatch |

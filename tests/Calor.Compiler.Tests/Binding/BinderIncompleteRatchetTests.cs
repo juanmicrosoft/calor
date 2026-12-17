@@ -213,8 +213,8 @@ public class BinderIncompleteRatchetTests
     private const string CurrentConversionNote =
         "Current fixture for the 0.30 conversion leg (schema 2). This file pins the native leg "
         + "(206 converted records, with diagnostic sites in binder-current-diagnostic-sites.json) and the "
-        + "preserve-mode leg exactly: 282 opaque boundaries / 76666 opaque expressions after #1655 "
-        + "converted MessageTemplate.Render and EventProperty.GetHashCode and #1656 restored optional struct defaults in interface signatures. "
+        + "preserve-mode leg exactly: 279 opaque boundaries / 76629 opaque expressions after #1655 "
+        + "converted MessageTemplate.Render and EventProperty.GetHashCode and #1656 restored optional struct defaults in interface signatures. #1658 converted unit metadata. "
         + "The 158 refused files have no record; their names "
         + "and causes are pinned in current-source-carrier-dispositions.json. The historical cap is "
         + "bench/phase0-agent-native/binder-incomplete-baseline.json (preserve at most 914 boundaries / "
@@ -591,6 +591,9 @@ public class BinderIncompleteRatchetTests
     /// temporaries, one staged argument and three chain results. LevelOverrideMap and
     /// MessageTemplate gain two and one exact source spans respectively. Eight files' diagnostic
     /// positions move; their codes, messages and span texts are unchanged.</item>
+    /// <item><b>#1658:</b> CommonAssemblyInfo, AssemblyInfo.FluentValidation and TypeForwardings
+    /// lose three opaque boundaries. Their 37 syntax expressions are now unmapped, not bound:
+    /// attribute values are metadata, not expression nodes. Serilog retains a more specific loss.</item>
     /// </list>
     /// <para>#1655: MessageTemplate.Render adds nine binder visits and seven exact source
     /// spans. Of 22 formerly opaque expressions, 15 are now unmapped. The single-file

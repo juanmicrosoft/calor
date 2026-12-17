@@ -8692,16 +8692,19 @@ public sealed class EffectEnforcementPass
             var type = InferExpressionType(expression.Target);
             if (TryResolveClass(type, out var owner) && owner.IsRecord)
             {
-                effects = effects.Union(EffectSet.From("alloc"));
-                foreach (var runtimeType in _context.ClassesByName.Values.Distinct()
-                    .Where(candidate => candidate.IsRecord && IsSameOrDerived(candidate, owner)))
+                if (!owner.IsStruct)
                 {
-                    var copies = CallGraphAnalysis.EnumerateConstructors(runtimeType)
-                        .Where(constructor => !constructor.IsStatic && constructor.Parameters.Count == 1
-                            && StripGenericArguments(constructor.Parameters[0].TypeName) == runtimeType.Name).ToArray();
-                    effects = effects.Union(copies.Length == 1
-                        ? InferFromInternalFunctions([$"{runtimeType.Name}.{copies[0].Id}"])
-                        : UnknownResolvedOperation($"{runtimeType.Name}.<Clone>$", expression.Span));
+                    effects = effects.Union(EffectSet.From("alloc"));
+                    foreach (var runtimeType in _context.ClassesByName.Values.Distinct()
+                        .Where(candidate => candidate.IsRecord && IsSameOrDerived(candidate, owner)))
+                    {
+                        var copies = CallGraphAnalysis.EnumerateConstructors(runtimeType)
+                            .Where(constructor => !constructor.IsStatic && constructor.Parameters.Count == 1
+                                && StripGenericArguments(constructor.Parameters[0].TypeName) == runtimeType.Name).ToArray();
+                        effects = effects.Union(copies.Length == 1
+                            ? InferFromInternalFunctions([$"{runtimeType.Name}.{copies[0].Id}"])
+                            : UnknownResolvedOperation($"{runtimeType.Name}.<Clone>$", expression.Span));
+                    }
                 }
                 foreach (var assignment in expression.Assignments)
                 {

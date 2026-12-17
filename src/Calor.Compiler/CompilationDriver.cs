@@ -692,6 +692,10 @@ internal static class CompilationDriver
             .Select(options => options.ProjectNullableContext).Distinct().ToList();
         if (nullableProfiles.Count > 1)
             throw new ArgumentException("Files in one compilation must use the same nullable context.");
+        var languageVersions = compilationOptions.Values
+            .Select(options => options.TargetLanguageVersion).Distinct().ToList();
+        if (languageVersions.Count > 1)
+            throw new ArgumentException("Files in one compilation must use the same C# language version.");
 
         // Files only the declaration-surface tier could reuse wait until every other
         // file has compiled: the tier needs every edited file to compile cleanly (#1836).
@@ -895,6 +899,7 @@ internal static class CompilationDriver
                         ReferencePaths = references,
                         IncludeImplicitSystemUsing = systemProfiles.Single(),
                         NullableContextOptions = nullableProfiles.Single(),
+                        LanguageVersion = languageVersions.Single(),
                         AllowUnsafe = compilationOptions.Values.All(options => options.AllowUnsafeCode)
                     }, GeneratedValidationBaseline.Load(crossModuleTypes?.ProjectionCacheDirectory), out validationEvidence)
                 : null;

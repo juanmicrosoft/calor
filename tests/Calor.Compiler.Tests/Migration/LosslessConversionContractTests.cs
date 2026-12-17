@@ -834,7 +834,7 @@ public sealed class LosslessConversionContractTests
             """);
         File.WriteAllText(Path.Combine(directory, "Native.cs"),
             "public class Native { public int Value() => 7; }");
-        const string original = "[assembly: System.Reflection.AssemblyMetadata(\"oracle\", \"exact\")]\r\npublic record Preserved(int Value);\r\n";
+        const string original = "[assembly: System.Reflection.AssemblyMetadata(\"oracle\", \"ex\" + \"act\")]\r\npublic record Preserved(int Value);\r\n";
         File.WriteAllText(Path.Combine(directory, "Preserved.cs"), original);
         try
         {
@@ -877,7 +877,7 @@ public sealed class LosslessConversionContractTests
               </Target>
             </Project>
             """);
-        const string original = "[assembly: System.Reflection.AssemblyMetadata(\"oracle\", \"generated\")]\r\npublic class Consumer { public GeneratedDependency Create() => new GeneratedDependency(); }\r\n";
+        const string original = "[assembly: System.Reflection.AssemblyMetadata(\"oracle\", \"gen\" + \"erated\")]\r\npublic class Consumer { public GeneratedDependency Create() => new GeneratedDependency(); }\r\n";
         var source = Path.Combine(directory, "Consumer.cs");
         File.WriteAllText(source, original);
         try

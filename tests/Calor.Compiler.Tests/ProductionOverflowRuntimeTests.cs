@@ -20,7 +20,7 @@ public class ProductionOverflowRuntimeTests
     public void GloballyCheckedOpaqueCompilation_IsRejectedWithExplicitLoss()
     {
         const string source = """
-            [assembly: System.Reflection.AssemblyTitle("Overflow")]
+            [assembly: System.Reflection.AssemblyTitle("Over" + "flow")]
             public static class Migrated
             {
                 public static int Probe(int value) => value + 1;

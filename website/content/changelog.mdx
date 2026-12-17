@@ -10,7 +10,65 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `match` over a `bool` that misses a case now gets a warning** (#2002).
+  `return match open` with only `case true` compiled with no diagnostic, and the generated
+  C# threw `SwitchExpressionException` when `open` was `false`. The check for this,
+  `Calor0500` (non-exhaustive match), already existed but never reached a verdict on a
+  variable. It was given no types, and it looked only at match statements written directly
+  in a module function. It now reads each target's type from the type checker and visits
+  every match in the file: match expressions, and matches inside class members, lambdas,
+  `try` blocks and loops. In a default build `Calor0500` is a warning, so no program that
+  compiled before is rejected. The MSBuild task reports it as a build warning, so a
+  project that promotes build warnings to errors will fail on it. This changes `bool`
+  targets only. A match over an enum that misses a member is still not reported.
+- **Enum-member and `char` cases no longer get false "unreachable" and "duplicate"
+  warnings** (#2002). In a match statement, the second enum case (`case Signal.Amber`
+  after `case Signal.Red`) reported `Calor0501` (unreachable pattern) and `Calor0502`
+  (duplicate pattern), and a `case _` after them reported `Calor0501`. Two different
+  `char` cases reported `Calor0502`. The generated `switch` was correct each time. A
+  repeated case, and a case after `case _`, are still reported. A repeated literal is now
+  reported once; it used to be reported twice.
+
+## [0.34.0] - 2026-12-17
+
+Calor 0.34 converts more C# directly to Calor instead of keeping the original
+C# inside the output. The CLI and SDK support .NET 10 and .NET 11. The language
+server still requires .NET 10. Some .NET calls now require effects that earlier
+versions missed. Run `calor fix <path> --migrate 0.34` to find affected calls.
+This release publishes no new benchmark results.
+
+### Migration and language support
+
+- `calor migrate` can now convert synchronous `using` declarations, record
+  structs, records nested in classes or structs, event subscriptions and
+  removals, and assembly and module attributes. For a `using` declaration,
+  the converter wraps the rest of the scope in a block so the resource is
+  disposed at the same point as in C#.
+- A `checked` or `unchecked` block containing a single value return can now
+  become a checked or unchecked expression. More complex blocks stay in C#.
+- Declare `union Pet (Cat, Dog)` to combine existing types. A `match` that
+  misses an alternative reports `Calor0500` and names the missing case.
+  Emitting a union requires .NET 11 references and C# 15 or later. Set
+  `LangVersion` in the project or pass `--language-version 15` to the CLI.
+  Older or unspecified versions report `Calor1007`. Migration still preserves
+  C# union declarations and closed hierarchies as C#.
+
+### Release health
+
+- **Silent wrong-output reports since 0.33.0: 0 new reports** in the repository
+  issue inventory checked on 2026-12-17. This does not rule out defects.
+- **Merge-to-publication lag: not measured** for this release.
+
 ### Compatibility note
+
+- **Stale conversion warnings (#1733).** `calor --input`, `calor check` and
+  MSBuild now warn when a matching conversion receipt shows that a preserved
+  C# `using` declaration can convert to native Calor. Run `calor migrate` again
+  on the original C# to refresh it. `calor check` can print `Calor1013` even
+  on success. Its JSON output and the `calor_check` MCP `loop` action list
+  these warnings in `warnings`, separate from `failures`.
 
 - **CLI output since 0.31.** The switch to System.CommandLine 2.0.15 in #1755
   changed how the parser prints help and errors. Help omits boolean default
@@ -49,24 +107,6 @@ The new `Dns.Resolve*` queries charge `net:r` instead of an unknown call.
 
 ### Fixed
 
-- **A `match` over a `bool` that misses a case now gets a warning** (#2002).
-  `return match open` with only `case true` compiled with no diagnostic, and the generated
-  C# threw `SwitchExpressionException` when `open` was `false`. The check for this,
-  `Calor0500` (non-exhaustive match), already existed but never reached a verdict on a
-  variable. It was given no types, and it looked only at match statements written directly
-  in a module function. It now reads each target's type from the type checker and visits
-  every match in the file: match expressions, and matches inside class members, lambdas,
-  `try` blocks and loops. In a default build `Calor0500` is a warning, so no program that
-  compiled before is rejected. The MSBuild task reports it as a build warning, so a
-  project that promotes build warnings to errors will fail on it. Only `bool` targets are
-  checked. A match over an enum that misses a member is still not reported.
-- **Enum-member and `char` cases no longer get false "unreachable" and "duplicate"
-  warnings** (#2002). In a match statement, the second enum case (`case Signal.Amber`
-  after `case Signal.Red`) reported `Calor0501` (unreachable pattern) and `Calor0502`
-  (duplicate pattern), and a `case _` after them reported `Calor0501`. Two different
-  `char` cases reported `Calor0502`. The generated `switch` was correct each time. A
-  repeated case, and a case after `case _`, are still reported. A repeated literal is now
-  reported once; it used to be reported twice.
 - **A counterexample prints a negative integer as a negative number** (#1971). When
   `calor --verify` refutes a contract (`Calor0712`: some input violates a postcondition), it
   prints that input. A negative `int` was printed as its unsigned 32-bit pattern: `-1073676270` appeared

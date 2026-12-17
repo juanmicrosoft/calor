@@ -409,6 +409,9 @@ public sealed class RecordField
 /// </summary>
 public sealed class UnionType : CalorType
 {
+    internal static UnionType FromDeclaration(Ast.UnionTypeDefinitionNode declaration) =>
+        new(declaration.Name, declaration.Variants.Select(v => new UnionVariant(v.Name, [])).ToArray());
+
     public override string Name { get; }
     public IReadOnlyList<UnionVariant> Variants { get; }
 

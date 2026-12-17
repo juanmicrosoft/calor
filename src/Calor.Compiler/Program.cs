@@ -15,6 +15,8 @@ using Calor.Compiler.Verification;
 using Calor.Compiler.Verification.Z3;
 using Calor.Compiler.Verification.Z3.Cache;
 using TelemetrySchema = Calor.Compiler.Telemetry.CalorTelemetry.TelemetrySchema;
+using LanguageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion;
+using LanguageVersionFacts = Microsoft.CodeAnalysis.CSharp.LanguageVersionFacts;
 
 namespace Calor.Compiler;
 
@@ -138,6 +140,16 @@ public class Program
             {
                 result.AddError("--nullable must be enable, warnings, annotations, disable or empty");
             }
+        });
+
+        var languageVersionOption = new Option<string>("--language-version")
+        {
+            Description = "C# language version for generation and validation (unions require 15 or later)"
+        };
+        languageVersionOption.Validators.Add(result =>
+        {
+            if (!LanguageVersionFacts.TryParse(result.GetValueOrDefault<string>(), out _))
+                result.AddError("--language-version must be a recognized C# language version, such as 15.");
         });
 
         var strictEffectsOption = new Option<bool>("--strict-effects")
@@ -264,6 +276,7 @@ public class Program
             transpileOnlyOption,
             noImplicitSystemOption,
             nullableOption,
+            languageVersionOption,
             strictEffectsOption,
             permissiveEffectsOption,
             contractModeOption,
@@ -357,6 +370,7 @@ public class Program
             var format = parseResult.GetValue(formatOption) ?? "text";
             PreservedSourceNullableContext.TryParseProjectValue(
                 parseResult.GetValue(nullableOption), out var projectNullableContext);
+            LanguageVersionFacts.TryParse(parseResult.GetValue(languageVersionOption), out var languageVersion);
 
             telemetry?.TrackEvent("CompileOptions", new Dictionary<string, string>
             {
@@ -377,7 +391,7 @@ public class Program
 
             try
             {
-                exitCode = await CompileAsync(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimental, strictBindInference, format, elideProvenGuards, elisionFlagGiven, !parseResult.GetValue(noImplicitSystemOption), projectNullableContext);
+                exitCode = await CompileAsync(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimental, strictBindInference, format, elideProvenGuards, elisionFlagGiven, !parseResult.GetValue(noImplicitSystemOption), projectNullableContext, languageVersion);
             }
             catch (Exception ex)
             {
@@ -440,10 +454,10 @@ public class Program
         return (rootCommand, noTelemetryOption, telemetryPreviewOption);
     }
 
-    private static Task<int> CompileAsync(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings = false, string[]? experimentalFlags = null, bool strictBindInference = true, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable)
-        => Task.FromResult(CompileCore(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimentalFlags, strictBindInference, format, elideProvenGuards, elisionFlagGiven, includeImplicitSystemUsing, projectNullableContext));
+    private static Task<int> CompileAsync(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings = false, string[]? experimentalFlags = null, bool strictBindInference = true, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable, LanguageVersion languageVersion = LanguageVersion.Default)
+        => Task.FromResult(CompileCore(input, output, references, verbose, strictApi, requireDocs, enforceEffects, noTypeCheck, transpileOnly, strictEffects, permissiveEffects, contractMode, verify, cache, noCache, clearCache, verificationTimeout, analyze, allFindings, experimentalFlags, strictBindInference, format, elideProvenGuards, elisionFlagGiven, includeImplicitSystemUsing, projectNullableContext, languageVersion));
 
-    private static int CompileCore(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings, string[]? experimentalFlags, bool strictBindInference, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable)
+    private static int CompileCore(FileInfo[]? input, FileInfo? output, FileInfo[] references, bool verbose, bool strictApi, bool requireDocs, bool enforceEffects, bool noTypeCheck, bool transpileOnly, bool strictEffects, bool permissiveEffects, string contractMode, bool verify, bool cache, bool noCache, bool clearCache, int verificationTimeout, bool analyze, bool allFindings, string[]? experimentalFlags, bool strictBindInference, string format = "text", bool elideProvenGuards = true, string? elisionFlagGiven = null, bool includeImplicitSystemUsing = true, Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext = Microsoft.CodeAnalysis.NullableContextOptions.Disable, LanguageVersion languageVersion = LanguageVersion.Default)
     {
         // Structured diagnostic output (--format json|sarif): diagnostics are
         // aggregated across files and serialized once through the shared
@@ -564,7 +578,7 @@ public class Program
                             references.Select(reference =>
                                 $"{reference.FullName}:{Incremental.BuildStateCache.ComputeFileHash(reference.FullName)}"),
                             includeImplicitSystemUsing,
-                            projectNullableContext),
+                            projectNullableContext, languageVersion),
                         ClearFirst: clearCache,
                         OutputPathFor: file => Path.ChangeExtension(file.FullName, ".g.cs"));
                 }
@@ -606,6 +620,7 @@ public class Program
                         UnsafeTranspileOnly = transpileOnly,
                         IncludeImplicitSystemUsing = includeImplicitSystemUsing,
                         ProjectNullableContext = projectNullableContext,
+                        TargetLanguageVersion = languageVersion,
                         ReferencedAssemblyPaths = references
                             .Select(reference => reference.FullName)
                             .ToList(),
@@ -750,7 +765,8 @@ public class Program
         IEnumerable<string>? referenceDescriptors = null,
         bool includeImplicitSystemUsing = true,
         Microsoft.CodeAnalysis.NullableContextOptions projectNullableContext =
-            Microsoft.CodeAnalysis.NullableContextOptions.Disable)
+            Microsoft.CodeAnalysis.NullableContextOptions.Disable,
+        LanguageVersion languageVersion = LanguageVersion.Default)
     {
         var experimental = experimentalFlags == null
             ? ""
@@ -762,6 +778,7 @@ public class Program
                $"|enableTypeChecking:{enableTypeChecking}" +
                $"|implicitSystem:{includeImplicitSystemUsing}" +
                $"|nullable:{projectNullableContext}" +
+               $"|languageVersion:{languageVersion}" +
                $"|strictEffects:{strictEffects}|permissiveEffects:{permissiveEffects}" +
                $"|contractMode:{contractMode.ToLowerInvariant()}|verify:{verify}" +
                $"|elideProvenGuards:{elideProvenGuards}" +
@@ -1013,11 +1030,12 @@ public class Program
         phaseSw.Restart();
         var patternChecker = new PatternChecker(diagnostics, matchTargetTypes: matchTargetTypes)
         {
-            // "Warning in this edition": the outcome #1800 recorded for making this check
+            // "Warning in this edition": the outcome #1800 recorded for making the bool check
             // effective (docs/design/0.32-breaking-window.md). It may not become an error.
+            // A declared union the binder recorded stays an error.
             NonExhaustiveSeverity = DiagnosticSeverity.Warning
         };
-        patternChecker.Check(ast);
+        patternChecker.Check(ast, binder.UnionMatches);
         phaseSw.Stop();
         telemetry?.TrackPhase("PatternChecker", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
 
@@ -1322,6 +1340,7 @@ public class Program
         {
             ElideProvenGuards = options.ElideProvenGuards,
             ProjectNullableContext = options.ProjectNullableContext,
+            TargetLanguageVersion = options.TargetLanguageVersion,
             PreservedSourcePath = filePath
         };
         emitter.CrossModuleFunctionModules = options.CrossModuleFunctionModules;
@@ -1331,9 +1350,9 @@ public class Program
         }
         var generatedCode = emitter.Emit(ast);
         phaseSw.Stop();
-        telemetry?.TrackPhase("CodeGen", phaseSw.ElapsedMilliseconds, true);
+        telemetry?.TrackPhase("CodeGen", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
 
-        if (options.Verbose)
+        if (options.Verbose && !diagnostics.HasErrors)
         {
             status.WriteLine("Code generation completed successfully");
         }
@@ -1352,6 +1371,7 @@ public class Program
                     ReferencePaths = options.ReferencedAssemblyPaths,
                     IncludeImplicitSystemUsing = options.IncludeImplicitSystemUsing,
                     AllowUnsafe = options.AllowUnsafeCode,
+                    LanguageVersion = options.TargetLanguageVersion,
                     NullableContextOptions = options.ProjectNullableContext
                 });
             AddGeneratedOutputDiagnostics(validation, diagnostics, generatedPath);
@@ -1450,6 +1470,7 @@ public class Program
 /// </summary>
 public sealed class CompilationOptions
 {
+    public LanguageVersion TargetLanguageVersion { get; init; }
     internal CrossModuleTypeRegistry? CrossModuleTypes { get; set; }
 
     /// <summary>

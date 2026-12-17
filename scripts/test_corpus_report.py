@@ -24,6 +24,8 @@ class CorpusReportTests(unittest.TestCase):
         subject = self.root / "bench/corpus/MediatR"
         library = subject / "src/MediatR"
         library.mkdir(parents=True)
+        self.references = subject.parent / "density-references.json"
+        self.references.write_text(json.dumps({"MediatR": {"calor_tokens": 1, "csharp_tokens": 1}}))
         (library / "MediatR.csproj").write_text("<Project><PropertyGroup><Nullable>enable</Nullable>"
                                                 "</PropertyGroup></Project>")
         for name in ("Native", "Member", "Whole", "Unverified"):
@@ -47,6 +49,7 @@ class CorpusReportTests(unittest.TestCase):
                 (report, "git", self.fake_git),
                 (report.subprocess, "check_output", lambda *args, **kwargs: "enable\n"),
                 (report, "run_logged", self.fake_run),
+                (report, "guards", self.fake_guards),
                 (report, "count_o200k", self.fake_count),
                 (report, "index_contracts", self.fake_index)):
             patcher = patch.object(module, attribute, replacement)
@@ -54,6 +57,12 @@ class CorpusReportTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     contracts = frozenset()
+
+    def fake_guards(self, copy, rows, pin):
+        self.assertEqual("fixture-commit", pin)
+        self.assertEqual(5, len(rows))
+        self.assertFalse(ET.parse(copy / "src/MediatR/MediatR.csproj").findall(".//Compile[@Remove]"))
+        return {"records": [], "liftable": 0}
 
     @staticmethod
     def fake_count(paths):
@@ -154,7 +163,8 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual("failed", rows["Unverified"]["round_trip"])
         self.assertEqual(["fixture"], rows["Member"]["trigger"])
         self.assertEqual("unwritten", rows["linked"]["class"])
-        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious"}, set(data["columns"]))
+        self.assertEqual({"unknown_effect_share", "code_density", "nullable_oblivious", "guards"}, set(data["columns"]))
+        self.assertEqual({"records": [], "liftable": 0}, data["columns"]["guards"])
         self.assertEqual({}, data["columns"]["nullable_oblivious"]["probe"])
         self.assertEqual("failed", data["columns"]["nullable_oblivious"]["probe_build"])
         self.assertEqual(3, len(self.build_commands))
@@ -247,6 +257,52 @@ class CorpusReportTests(unittest.TestCase):
         self.assertIn("| MediatR | 0.4 (2 / 5) | ", summary)
         self.assertIn("(1 files) |\n", summary)
 
+    def test_density_ceiling_uses_exact_totals_and_reports_signed_delta(self):
+        self.references.write_text(json.dumps({"MediatR": {"calor_tokens": 750003, "csharp_tokens": 1000000}}))
+        for change, expected, delta in ((-1, 0, "-1e-06"), (0, 0, "+0"), (1, 1, "+1e-06")):
+            def count(paths):
+                return {p: 250000 if p.suffix == ".cs" else
+                        187500 + (3 + change if p.name == "Native.calr" else 0) for p in paths}
+
+            with self.subTest(change=change), patch.object(report, "count_o200k", count):
+                self.output = self.root / f"delta-{change}"
+                self.assertEqual(expected, self.run_report(), self.errors)
+                density = self.result()["columns"]["code_density"]
+                self.assertEqual(0.75, density["overall"]["ratio"])
+                self.assertEqual(change / 1000000, density["delta"])
+                self.assertIn(f"| {(750003 + change) / 1000000:.9g} (4 files) | 0.750003 | {delta} |",
+                              (self.output / "summary.md").read_text())
+                if change > 0:
+                    self.assertIn("MediatR: overall proxy density 0.750004 exceeds ceiling 0.750003", self.errors)
+
+    def test_missing_reference_file_stops_before_measurement(self):
+        self.references.unlink()
+        with patch.object(report, "measure") as measure, contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(SystemExit) as exit_status:
+                report.main(["--output", str(self.output)])
+            self.assertNotEqual(0, exit_status.exception.code)
+            self.assertIn("density-references.json", errors.getvalue())
+            measure.assert_not_called()
+
+    def test_missing_or_invalid_density_reference_fails_without_losing_measurement(self):
+        for i, references in enumerate(({}, {"MediatR": {"calor_tokens": 1, "csharp_tokens": 0}},
+                                        {"MediatR": {"calor_tokens": True, "csharp_tokens": 1}})):
+            with self.subTest(references=references):
+                self.output = self.root / f"reference-{i}"
+                self.references.write_text(json.dumps(references))
+                self.assertEqual(1, self.run_report())
+                self.assertIn("Invalid density reference for MediatR", self.errors)
+                self.assertIn("overall", self.result()["columns"]["code_density"])
+
+    def test_missing_density_or_zero_denominator_fails_the_job(self):
+        for i, columns in enumerate(({}, {"code_density": lambda *_: {
+                "overall": {"calor_tokens": 1, "csharp_tokens": 0}}})):
+            with self.subTest(case=i), patch.object(report, "COLUMNS", columns):
+                self.output = self.root / f"missing-{i}"
+                self.assertEqual(1, self.run_report())
+                self.assertIn("Invalid overall density", self.errors)
+                self.assertIn("| MediatR | error | Invalid overall density", (self.output / "summary.md").read_text())
+
     def test_code_density_without_contracts_reads_not_applicable(self):
         self.assertEqual(0, self.run_report(), self.errors)
         density = self.result()["columns"]["code_density"]
@@ -312,6 +368,36 @@ class CorpusReportTests(unittest.TestCase):
                 self.assertEqual(1, self.run_report())
                 self.assertIn(message, self.errors)
                 self.assertFalse((self.output / "MediatR.json").exists())
+
+
+    def test_guard_errors_retain_other_columns_and_suppress_reading(self):
+        with patch.object(report, "guards", side_effect=ValueError("unwritten library file")):
+            self.assertEqual(1, self.run_report())
+        columns = self.result()["columns"]
+        self.assertIn("unwritten library file", columns["guards"]["error"])
+        self.assertNotIn("error", columns["code_density"])
+        self.assertFalse((self.output / "guards.json").exists())
+
+
+class GuardReadingTests(unittest.TestCase):
+    @staticmethod
+    def pooled(native, first, second):
+        def column(total, liftable):
+            return {"liftable": liftable, "records": [
+                dict(file_status="native", liftable=i < liftable, liftable_wide=i < liftable,
+                     null_guard=False, dominating=True, dispatch="static", shape="if-throw",
+                     custom_message=False, exception="E", param_types=["int", "int"]) for i in range(total)]}
+        return report.guard_summary([column(first, first), column(second, second), column(native-first-second, 0)])
+
+    def test_registered_order_and_unrounded_boundaries(self):
+        for n, a, b, expected in [(99, 0, 0, "not measurable"), (100, 9, 0, "drop"),
+                                  (100, 10, 0, "hold"), (100, 25, 0, "hold"), (100, 23, 1, "hold"),
+                                  (250, 24, 1, "go"), (251, 24, 1, "hold")]:
+            with self.subTest(n=n, a=a, b=b):
+                summary = self.pooled(n, a, b)
+                self.assertEqual(expected, summary["reading"])
+                self.assertEqual(n, summary["dominating"][0]["sites"])
+        self.assertIsNone(self.pooled(0, 0, 0)["null_share"])
 
 
 if __name__ == "__main__":

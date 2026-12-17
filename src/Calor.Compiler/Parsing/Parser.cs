@@ -1135,12 +1135,27 @@ public sealed class Parser
                 sawEdition = true;
                 declaredEdition ??= marker;
             }
+            else if (IsCSharpAttributeStart())
+            {
+                var attributes = ParseCSharpAttributes();
+                foreach (var attribute in attributes)
+                {
+                    if (attribute.Target is not ("assembly" or "module")
+                        || moduleItems.Any(item => item is not (UsingDirectiveNode { NamespaceScopeId: null } or CalorAttributeNode)))
+                        _diagnostics.ReportError(attribute.Span, DiagnosticCode.UnexpectedToken,
+                            "Only assembly or module attributes may follow file imports before declarations.");
+                    moduleItems.Add(attribute);
+                }
+            }
             else if (Check(TokenKind.Using)
                 || Current.Text == "global" && Peek(1).Kind == TokenKind.Using
                 || Current.Text == "namespace"
                     && Peek(1).Kind == TokenKind.Using && Peek(1).Span.Line == Current.Span.Line)
             {
                 Token? namespacePrefix = Current.Text == "namespace" ? Advance() : null;
+                if (namespacePrefix == null && moduleItems.Any(item => item is CalorAttributeNode))
+                    _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
+                        "File imports must precede assembly and module attributes.");
                 var node = ParseUsingDirective();
                 if (namespacePrefix is { } prefix)
                 {
@@ -1153,6 +1168,11 @@ public sealed class Parser
                 }
                 usings.Add(node);
                 moduleItems.Add(node);
+            }
+            else if (Current.Text == "union" && Peek(1).Kind == TokenKind.Identifier
+                && Peek(2).Kind == TokenKind.OpenParen && Peek(2).Span.Line == Current.Span.Line)
+            {
+                moduleItems.Add(ParseUnionDefinition());
             }
             else if (Check(TokenKind.Interface))
             {
@@ -1248,6 +1268,7 @@ public sealed class Parser
         if (namespaceScopes.Count > 0)
         {
             var namespaceDeclarations = interfaces.Cast<AstNode>()
+                         .Concat(moduleItems.OfType<UnionTypeDefinitionNode>())
                          .Concat(classes)
                          .Concat(enums)
                          .Concat(enumExtensions)
@@ -2237,6 +2258,15 @@ public sealed class Parser
             var expr = ParseAwaitExpression();
             return new ExpressionStatementNode(expr.Span, expr);
         }
+        else if (Check(TokenKind.Identifier) && Current.Text is "add" or "remove" && IsEventTargetAhead())
+        {
+            var keyword = Advance();
+            var target = ParsePositionalExpression();
+            var handler = ParseInfixOperand(PreviousToken, 0);
+            var span = keyword.Span.Union(handler.Span);
+            return keyword.Text == "add" ? new EventSubscribeNode(span, target, handler)
+                : new EventUnsubscribeNode(span, target, handler);
+        }
         // Expression statement: bare lisp expression like (inc x), (post-dec y)
         else if (Check(TokenKind.OpenParen))
         {
@@ -2980,10 +3010,27 @@ public sealed class Parser
         return true;
     }
 
-    private bool IsNativeLambdaAt(int position)
+    internal bool IsEventTargetAhead()
     {
-        if (position >= _tokens.Count || _tokens[position].Kind != TokenKind.OpenParen)
+        if (Lookahead.Span.Line != Current.Span.Line)
             return false;
+        if (Lookahead.Kind != TokenKind.OpenParen)
+            return Lookahead.Kind is TokenKind.Identifier or TokenKind.At or TokenKind.This or TokenKind.Base or TokenKind.New;
+
+        // Distinguish `add ((IHub)hub).Changed handler` from `add (hub).Method()`.
+        var close = ClosingParenthesis(_position + 1);
+        var handler = close + 3;
+        return handler < _tokens.Count && _tokens[close + 1].Kind == TokenKind.Dot
+            && _tokens[close + 2].Kind == TokenKind.Identifier
+            && _tokens[handler].Span.Line == TokenEndLine(_tokens[close + 2])
+            && _tokens[handler].Span.Start > _tokens[close + 2].Span.End
+            && (_tokens[handler].Kind == TokenKind.OpenParen
+                ? IsNativeLambdaAt(handler)
+                : ExpressionParsers.ContainsKey(_tokens[handler].Kind));
+    }
+
+    private int ClosingParenthesis(int position)
+    {
         var depth = 0;
         var close = position;
         for (; close < _tokens.Count; close++)
@@ -2993,6 +3040,14 @@ public sealed class Parser
             else if (_tokens[close].Kind == TokenKind.CloseParen && --depth == 0)
                 break;
         }
+        return close;
+    }
+
+    private bool IsNativeLambdaAt(int position)
+    {
+        if (position >= _tokens.Count || _tokens[position].Kind != TokenKind.OpenParen)
+            return false;
+        var close = ClosingParenthesis(position);
         if (close + 1 >= _tokens.Count)
             return false;
         var arrow = close + 1;
@@ -3012,15 +3067,7 @@ public sealed class Parser
     private bool TryParseNativeCast(out ExpressionNode expression)
     {
         expression = null!;
-        var depth = 0;
-        var close = _position;
-        for (; close < _tokens.Count; close++)
-        {
-            if (_tokens[close].Kind == TokenKind.OpenParen)
-                depth++;
-            else if (_tokens[close].Kind == TokenKind.CloseParen && --depth == 0)
-                break;
-        }
+        var close = ClosingParenthesis(_position);
         if (close + 1 >= _tokens.Count)
             return false;
         var following = _tokens[close + 1];
@@ -5487,9 +5534,7 @@ public sealed class Parser
         var attributes = new List<CalorAttributeNode>();
 
         // Keep parsing while we see [@
-        while (Check(TokenKind.OpenBracket)
-            && (Peek(1).Kind == TokenKind.At
-                || Peek(1).Kind == TokenKind.Identifier && Peek(1).Text.StartsWith('@')))
+        while (IsCSharpAttributeStart())
         {
             var startToken = Advance(); // consume [
             var attachedMarker = !Check(TokenKind.At);
@@ -5584,6 +5629,10 @@ public sealed class Parser
 
         return attributes;
     }
+
+    private bool IsCSharpAttributeStart() => Check(TokenKind.OpenBracket)
+        && (Peek(1).Kind == TokenKind.At
+            || Peek(1).Kind == TokenKind.Identifier && Peek(1).Text.StartsWith('@'));
 
     /// <summary>
     /// Parses the arguments inside a C# attribute: (arg1, "arg2", Name=value)
@@ -6763,11 +6812,11 @@ public sealed class Parser
         var isPartial = modifierTokens.Any(t => t.Equals("partial", StringComparison.Ordinal));
         var isStruct = modifierTokens.Any(t => t.Equals("struct", StringComparison.Ordinal));
         var isReadOnly = modifierTokens.Any(t => t.Equals("readonly", StringComparison.Ordinal));
-        if (isRecord && (isStruct || isStatic || isReadOnly))
+        if (isRecord && (isStatic || (isReadOnly && !isStruct) || (isStruct && isSealed)))
         {
             _diagnostics.ReportError(startToken.Span, DiagnosticCode.InvalidModifier,
-                "A record declaration represents a C# record class, not a struct or static container.");
-            isStruct = false;
+                "Records cannot be static. Only record structs can be readonly, and only record classes can be sealed.");
+            isSealed = false;
             isStatic = false;
             isReadOnly = false;
         }
@@ -7022,6 +7071,9 @@ public sealed class Parser
         if (staticInitializerEffects != null && constructors.Any(constructor => constructor.IsStatic))
             _diagnostics.ReportError(staticInitializerEffects.Span, DiagnosticCode.EffectRowMisplaced,
                 "This type has an explicit static constructor; declare the static-initialization row on 'ctor static' instead.");
+        if (isRecord && isStruct && baseClass != null)
+            _diagnostics.ReportError(baseClassSpan ?? startToken.Span, DiagnosticCode.InvalidModifier,
+                "Record structs cannot inherit a base class. Use implements for interfaces.");
         var span = startToken.Span.Union(endToken.Span);
         var identifierSpan = GetIdentifierSpan(attrs, classNameKey, name);
         return WithDocumentation(new ClassDefinitionNode(span, id, name, isAbstract, isSealed, isPartial, isStatic, baseClass,
@@ -9409,16 +9461,36 @@ public sealed class Parser
 
     #endregion
 
-    #region Enum and Enum Extensions
+    #region Union and Enum Definitions
 
-    /// <summary>
-    /// Parses an enum definition.
-    /// §EN{id:Name} or §EN{id:Name:underlyingType}
-    ///   Red
-    ///   Green = 1
-    ///   Blue = 2
-    /// §/EN{id}
-    /// </summary>
+    private UnionTypeDefinitionNode ParseUnionDefinition()
+    {
+        var start = Advance();
+        var name = Expect(TokenKind.Identifier);
+        if (name.Text.Contains('.'))
+            _diagnostics.ReportError(name.Span, DiagnosticCode.UnexpectedToken, "Expected a simple union name.");
+        Expect(TokenKind.OpenParen);
+        var variants = new List<VariantDefinitionNode>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        do
+        {
+            if (!Check(TokenKind.Identifier))
+            {
+                _diagnostics.ReportUnexpectedToken(Current.Span, TokenKind.Identifier, Current.Kind);
+                break;
+            }
+            var type = ParseLispTypeName(out var span);
+            if (SyntaxFactory.ParseTypeName(type).ContainsDiagnostics || type == "void")
+                _diagnostics.ReportError(span, DiagnosticCode.UnexpectedToken, $"Invalid union case type '{type}'.");
+            if (!names.Add(type))
+                _diagnostics.ReportError(span, DiagnosticCode.DuplicateDefinition, $"Duplicate union case '{type}'.");
+            variants.Add(new VariantDefinitionNode(span, type, [], new AttributeCollection()));
+        } while (Match(TokenKind.Comma));
+        var end = Expect(TokenKind.CloseParen);
+        return WithDocumentation(new UnionTypeDefinitionNode(start.Span.Union(end.Span),
+            GenerateParserAutoId("u"), TokenIdentifier(name), variants, new AttributeCollection(), name.Span), start);
+    }
+
     private EnumDefinitionNode ParseEnumDefinition()
     {
         var startToken = Expect(TokenKind.Enum);

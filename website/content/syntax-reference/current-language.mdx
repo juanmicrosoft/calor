@@ -198,7 +198,7 @@ Syntax: `ctor (type:param, ...)` Examples: task_33.
 
 ## switch expression
 
-match tests ordered patterns: expression arms use → result, statement arms indent. Use return match to return one. Branching on one value against 3 or more constants uses match; otherwise use if.
+Use return match; indent statement arms. Branching on one value against 3 or more constants uses match; otherwise use if. Module-level union Pet (Cat, Dog) names existing types (C# 15, .NET 11). Cover each with unguarded typed arms or case _.
 
 Syntax: `match expression with indented case pattern → result arms` Examples: complex_enum.
 
@@ -240,7 +240,7 @@ Syntax: `break; continue` Examples: complete_break_continue.
 
 ## record type
 
-Declares a record class; positional parameters become init properties, and members indent beneath the header. Derive with record D (int:X, int:Y) : B(X).
+Record class by default. Use record Point struct or record Point struct readonly for value types. Only mutable structs synthesize set instead of init.
 
 Syntax: `record Point (int:X, int:Y)` Examples: complete_records.
 
@@ -318,7 +318,7 @@ Syntax: `public (default), private, protected, internal, protected internal, pri
 
 ## event definition
 
-Declares an event, optionally with indented add and remove bodies. There are no native subscription statements: do not write +=/-=.
+Declares an event with optional add and remove bodies. Use add target.Event handler or remove target.Event handler.
 
 Syntax: `event DelegateType:Name` Examples: task_23.
 
@@ -397,7 +397,7 @@ Syntax: `if x == null
 
 ## attribute
 
-Attaches metadata after the declaration header it annotates.
+Attach metadata after a declaration header. Put [@assembly:System.CLSCompliant(true)] or [@module:Name] after file imports and before declarations.
 
 Syntax: `Attach [@AttributeName] or [@Attr(arg1, arg2)] after a declaration header` Examples: complete_struct.
 
@@ -903,7 +903,7 @@ module AgentReference22
 
 ## Example task_23
 
-Event declaration; subscription statements are not yet native
+Event declaration
 
 ```calor
 module AgentReference23

@@ -531,7 +531,7 @@ public class InitializerConversionTests
                     return publisher.Log;
                 }
             }
-            """, true },
+            """, false },
         // `(this)` is `this` after its parentheses are stripped: the struct would be copied late.
         { "parenthesized-this", """
             public class X { public int V; }
@@ -614,19 +614,12 @@ public class InitializerConversionTests
         Assert.Equal(expectsLoss, result.Context.Losses.Any(loss => loss.Kind == ConversionLossKind.InteropPreserved));
         if (name == "scorecard-092-delegate-this-argument")
         {
-            // 0.30: the subscription is kept as one raw C# statement and the constructor declares
-            // `! unknown` for it (R1), so Publisher is no longer rescued whole. The delegate
-            // invocation with `this` stays native and must run like the original.
-            var loss = Assert.Single(result.Context.Losses);
-            Assert.Equal(("event-subscription", ConversionLossKind.InteropPreserved, "interop"),
-                (loss.Feature, loss.Kind, loss.Path));
+            Assert.Empty(result.Context.Losses);
             var module = ParseCalor(result.CalorSource!);
             Assert.Empty(AllNodes(module).OfType<CSharpInteropBlockNode>());
             var publisher = Assert.Single(module.Classes, type => type.Name == "Publisher");
             var constructor = Assert.Single(publisher.Constructors);
-            Assert.True(constructor.Effects!.IsUnknown);
-            Assert.Equal("MessageSent += OnSent;",
-                Assert.IsType<RawCSharpNode>(Assert.Single(constructor.Body)).CSharpCode.Trim());
+            Assert.IsType<EventSubscribeNode>(Assert.Single(constructor.Body));
             Assert.NotEmpty(AllNodes(publisher).OfType<ThisExpressionNode>());
             var native = Compile(result.CalorSource!, enforceEffects: true);
             Assert.False(native.HasErrors, string.Join("\n", native.Diagnostics.Errors.Select(e => e.Message)));
@@ -640,22 +633,18 @@ public class InitializerConversionTests
             "ref-receiver" => (43, 2, 0, 5),
             "index-conversion" => (20, 1, 0, 2),
             "struct-this" or "parenthesized-this" => (36, 1, 0, 5),
-            "scorecard-092-delegate-this-argument" => (27, 1, 0, 2),
             "struct-local-mutated-by-call" => (32, 0, 0, 5),
             "constructor-replaces-receiver" => (41, 0, 2, 5),
             "event-then-property" => (51, 2, 0, 7),
             _ => throw new InvalidOperationException(name)
         };
-        var parsed = AssertShape(result, shape.Item1, shape.Item2, shape.Item3, shape.Item4,
-            name == "scorecard-092-delegate-this-argument" ? "post-validation-fallback" : "initializer-interop");
+        var parsed = AssertShape(result, shape.Item1, shape.Item2, shape.Item3, shape.Item4, "initializer-interop");
         AssertFieldAccesses(parsed, name switch
         {
             "ref-receiver" => ["ref(old).Items", "ref(Other).Items"],
             "index-conversion" => ["ref(Probe).N", "ref(Probe).N"],
             "struct-this" or "parenthesized-this" =>
                 ["ref(c).N", "ref(x).V", "new(Counter).Go", "call(new(Counter).Go).ToString"],
-            "scorecard-092-delegate-this-argument" =>
-                ["ref(publisher).Send", "ref(publisher).Send", "ref(publisher).Log"],
             "struct-local-mutated-by-call" => ["ref(x).V", "ref(x).V.N", "ref(x).V", "ref(x).V.N"],
             "constructor-replaces-receiver" => ["ref(Probe).Sink", "ref(Probe).Log", "ref(Probe).Log", "ref(n).Text"],
             "event-then-property" =>
@@ -663,14 +652,6 @@ public class InitializerConversionTests
             _ => throw new InvalidOperationException(name)
         });
         AssertOriginalPayloads(parsed, source);
-        if (name == "scorecard-092-delegate-this-argument")
-        {
-            var block = Assert.Single(parsed.InteropBlocks);
-            Assert.Equal(InteropMemberKind.Other, block.MemberKind);
-            Assert.Equal("Converted Calor for 'global::Publisher' did not parse or did not survive the C# round trip; original C# preserved (#717).", block.Reason);
-            Assert.DoesNotContain(parsed.Classes, type => type.Name == "Publisher");
-            Assert.Equal("parse-failure", Assert.Single(result.Context.Losses).Trigger);
-        }
         var generated = Compile(result.CalorSource!, enforceEffects: false);
         Assert.False(generated.HasErrors, name + ": " + string.Join("\n", generated.Diagnostics.Errors.Select(e => e.Message)));
         Assert.Equal(Run(source), Run(generated.GeneratedCode));

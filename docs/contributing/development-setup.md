@@ -125,6 +125,23 @@ Because CI initializes submodules per-job, dev/CI parity issues show
 up as "corpus tests green in CI, failing locally". Running
 `git submodule update --init` on the outer repo is almost always the fix.
 
+### Check canonical usage on converted output
+
+Run the default round trip once, then lint the candidates saved in its reports:
+
+```bash
+dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release -- run --all --mode default --output conversion-reports
+dotnet run --project tools/Calor.RoundTrip.Harness/ -c Release --no-build -- lint-canonical --reports conversion-reports --sdk 10
+```
+
+Match `--sdk` to the **Corpus SDK** printed by `run`. SDK 10 reports Synthetic3
+as N/A; SDK 11 requires it. The check reads the original Calor output, even if
+the harness later reverted the file. It skips whole-file C# preservation but
+checks native statements in partially preserved files. Missing or unparseable
+candidates fail the check, as does any canonical finding, including `Calor1305`
+(use one conditional return) and `Calor1306` (use `match` for a chain of
+constant comparisons).
+
 See also the "Build & Test" section in the repo root
 [`AGENTS.md`](https://github.com/juanmicrosoft/calor/blob/main/AGENTS.md)
 and `CLAUDE.md` for the terser agent-oriented version of this note.

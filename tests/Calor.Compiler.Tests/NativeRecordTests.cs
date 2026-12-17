@@ -115,6 +115,7 @@ public sealed class NativeRecordTests
     [Theory]
     [InlineData("Level3_Types/044_Record.cs", 1)]
     [InlineData("Level5_Advanced/100_RecordWithMethods.cs", 2)]
+    [InlineData("Level3_Types/103_RecordStruct.cs", 2)]
     public void OriginalScorecardInputs_AreNativeAndReparseWithEffects(string path, int records)
     {
         var root = FindRoot();
@@ -127,6 +128,90 @@ public sealed class NativeRecordTests
         var result = Compile(conversion.CalorSource!);
         Assert.False(result.HasErrors, conversion.CalorSource + "\n" + string.Join("\n", result.Diagnostics));
         Emit(source);
+        Emit(result.GeneratedCode);
+    }
+
+    [Fact]
+    public void NestedRecordStruct_MatchesIndependentGenericOwnerOracle()
+    {
+        var source = File.ReadAllText(Path.Combine(FindRoot(),
+            "tests/TestData/CSharpImport/Level3_Types/104_NestedRecord.cs"));
+        var conversion = Convert(source);
+        Assert.Empty(conversion.Losses);
+        RawFrameAssertions.AssertFramed(conversion.CalorSource, present: false);
+        var inner = Assert.Single(Assert.Single(conversion.Ast!.Classes).NestedClasses);
+        Assert.True(inner.IsRecord && inner.IsStruct);
+        Assert.Equal(Visibility.Private, inner.Visibility);
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, conversion.CalorSource + "\n" + string.Join("\n", result.Diagnostics));
+
+        static (object? Scale, string? Text, bool Equal) Probe(Assembly assembly)
+        {
+            var owner = assembly.GetType("RecordValues.PrecisionScaleValidator`1")!;
+            var nested = owner.GetNestedType("Info", BindingFlags.NonPublic)!.MakeGenericType(typeof(string));
+            Assert.True(nested.IsNestedPrivate && nested.IsValueType);
+            var info = Activator.CreateInstance(nested, 2, 7)!;
+            var validator = Activator.CreateInstance(owner.MakeGenericType(typeof(string)))!;
+            return (validator.GetType().GetMethod("GetScale")!.Invoke(validator, [7]),
+                info.ToString(), info.Equals(Activator.CreateInstance(nested, 2, 7)));
+        }
+        Assert.Equal(Probe(Emit(source)), Probe(Emit(result.GeneratedCode)));
+    }
+
+    [Fact]
+    public void NestedRecord_UsesOuterTypeParameterAndEnforcesMethodRow()
+    {
+        const string source = """
+            public class Outer<T> {
+                record Inner(T Value) {
+                    public void Log() { System.Console.WriteLine(1); }
+                }
+            }
+            """;
+        var conversion = Convert(source);
+        Assert.Empty(conversion.Losses);
+        var text = conversion.CalorSource!;
+        var result = Compile(text);
+        Assert.False(result.HasErrors, text + "\n" + string.Join("\n", result.Diagnostics));
+        var inner = Emit(result.GeneratedCode).GetType("Outer`1+Inner")!.MakeGenericType(typeof(string));
+        Assert.True(inner.IsNestedPrivate);
+        Assert.Equal(typeof(string), inner.GetProperty("Value")!.PropertyType);
+        Assert.Contains("! cw", text);
+        Assert.Contains(Compile(text.Replace("! cw", "!")).Diagnostics.Errors,
+            diagnostic => diagnostic.Code == DiagnosticCode.ForbiddenEffect);
+    }
+
+    [Theory]
+    [InlineData("partial record Inner(int Value);", "record-partial")]
+    [InlineData("record Inner([property: System.Obsolete] int Value);", "record-positional-parameter-metadata")]
+    [InlineData("record Inner {\n#if FEATURE\npublic int Value;\n#endif\n}", "record-conditional-members")]
+    [InlineData("record Inner { public event System.Action Changed; }", "record-member-EventFieldDeclaration")]
+    public void UnsupportedNestedRecord_PreservesOnlyMember(string declaration, string reason)
+    {
+        var conversion = Convert($"public class Outer {{ {declaration} public int Count() => 1; }}");
+        var outer = Assert.Single(conversion.Ast!.Classes);
+        Assert.Empty(outer.NestedClasses);
+        Assert.Equal(declaration, Assert.Single(outer.InteropBlocks).CSharpCode.Trim());
+        Assert.Equal(reason, Assert.Single(conversion.Losses).Feature);
+        Assert.Equal("Count", Assert.Single(outer.Methods).Name);
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        Emit(result.GeneratedCode);
+    }
+
+    [Fact]
+    public void NestedRecord_ExplicitHidingIsNotDiscarded()
+    {
+        const string source = """
+            public class Base { public record Inner(int Value); }
+            public class Derived : Base { public new record Inner(string Value); }
+            """;
+        var conversion = Convert(source);
+        Assert.Equal("record-nested-declaration", Assert.Single(conversion.Losses).Feature);
+        var derived = conversion.Ast!.Classes.Single(node => node.Name == "Derived");
+        Assert.Equal("public new record Inner(string Value);", Assert.Single(derived.InteropBlocks).CSharpCode.Trim());
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
         Emit(result.GeneratedCode);
     }
 
@@ -301,7 +386,81 @@ public sealed class NativeRecordTests
     }
 
     [Theory]
-    [InlineData("public readonly record struct P(int X);", "record-struct")]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RecordStructs_MatchIndependentClrOracle(bool positional, bool readOnly)
+    {
+        var modifier = readOnly ? "readonly " : "";
+        var accessor = readOnly ? "init" : "set";
+        var body = positional ? "(int X, int Y = 2);"
+            : $" {{ public int X {{ get; {accessor}; }} public int Y {{ get; {accessor}; }} }}";
+        var declarations = $"namespace Records {{ public {modifier}record struct P{body} }}";
+        var conversion = Convert(declarations);
+        Assert.Empty(conversion.Losses);
+        RawFrameAssertions.AssertFramed(conversion.CalorSource, present: false);
+        Assert.Contains("record P struct" + (readOnly ? " readonly" : ""), conversion.CalorSource);
+        var record = Assert.Single(conversion.Ast!.Classes);
+        Assert.True(record.IsRecord && record.IsStruct);
+        Assert.Equal(readOnly, record.IsReadOnly);
+        Assert.Null(record.RecordCopyConstructor);
+        Assert.Equal(positional ? 2 : 0, record.RecordPositionalProperties.Count);
+        Assert.All(record.Properties, property =>
+        {
+            Assert.Equal(readOnly, property.Initer != null);
+            Assert.Equal(!readOnly, property.Setter != null);
+        });
+        var result = Compile(conversion.CalorSource!);
+        Assert.False(result.HasErrors, conversion.CalorSource + "\n" + string.Join("\n", result.Diagnostics));
+        var probe = $$"""
+            namespace Records {
+              public static class Probe {
+                public static string Run() {
+                  var a = {{(positional ? "new P(1)" : "new P { X = 1, Y = 2 }")}};
+                  var b = a with { X = 3 };
+                  {{(positional ? "var (x, y) = b;" : "var (x, y) = (b.X, b.Y);")}}
+                  var copy = a;
+                  {{(readOnly ? "" : "copy.X = 5;")}}
+                  var equal = new P { X = 1, Y = 2 };
+                  return $"{a == equal}|{a != b}|{a.GetHashCode()}|{a}|{b}|{x}|{y}|{default(P)}|{copy}|{a.X}";
+                }
+              }
+            }
+            """;
+        var original = Emit(declarations + probe);
+        var generated = Emit(result.GeneratedCode + probe);
+        Assert.Equal(original.GetType("Records.Probe")!.GetMethod("Run")!.Invoke(null, null),
+            generated.GetType("Records.Probe")!.GetMethod("Run")!.Invoke(null, null));
+        var type = generated.GetType("Records.P")!;
+        Assert.True(type.IsValueType);
+        Assert.Equal(readOnly, type.IsDefined(typeof(System.Runtime.CompilerServices.IsReadOnlyAttribute)));
+        Assert.Equal(readOnly, type.GetProperty("X")!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers()
+            .Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)));
+        Assert.Equal(positional, type.GetMethod("Deconstruct") != null);
+        Assert.Null(type.GetMethod("<Clone>$"));
+    }
+
+    [Fact]
+    public void RecordStructWith_CopiesWithoutCallingAConstructorOrAllocating()
+    {
+        const string source = """
+            module Records Records
+              record P struct (int:X)
+              func Copy public (P:p) → P
+                ! mut
+                return p with { X = 2 }
+            """;
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        new EffectEnforcementPass(diagnostics, policy: UnknownCallPolicy.Strict).Enforce(module);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        var result = Compile(source);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        Emit(result.GeneratedCode);
+    }
+
+    [Theory]
     [InlineData("public record P([property: System.Obsolete] int X);", "record-positional-parameter-metadata")]
     [InlineData("public record P { public event System.Action? Changed; }", "record-member-EventFieldDeclaration")]
     [InlineData("public partial record P(int X);", "record-partial")]
@@ -318,7 +477,7 @@ public sealed class NativeRecordTests
     }
 
     [Fact]
-    public void WrongConstructorSignatureAndWrongRecordKind_AreNotSilentlyAccepted()
+    public void WrongConstructorSignature_IsNotSilentlyAccepted()
     {
         var wrongSignature = Compile("""
             module Records Records
@@ -329,10 +488,16 @@ public sealed class NativeRecordTests
             """);
         Assert.True(wrongSignature.HasErrors);
         Assert.NotEmpty(wrongSignature.Diagnostics.Errors);
-        var wrongKind = Compile("""
-            module Records Records
-              record P struct (int:X)
-            """);
+    }
+
+    [Theory]
+    [InlineData("readonly (int:X)")]
+    [InlineData("struct sealed")]
+    [InlineData("struct (int:X) : B(X)")]
+    [InlineData("struct\n    extends B")]
+    public void InvalidRecordHeaders_AreRejected(string header)
+    {
+        var wrongKind = Compile($"module Records Records\n  record P {header}");
         Assert.True(wrongKind.HasErrors);
         Assert.Contains(wrongKind.Diagnostics.Errors, error => error.Code == DiagnosticCode.InvalidModifier);
     }

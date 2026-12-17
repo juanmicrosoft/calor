@@ -191,13 +191,20 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             _wholeCompilationUnitReason =
                 "C# script units, including #r/#load directives, are preserved verbatim until script lowering is modeled";
         }
-        else if (root.AttributeLists.Count > 0 || root.Externs.Count > 0)
+        else if (root.Externs.Count > 0)
         {
-            _wholeCompilationUnitFeature = root.AttributeLists.Count > 0
-                ? "compilation-unit-attribute"
-                : "extern-alias";
-            _wholeCompilationUnitReason =
-                "Compilation-unit attributes and extern aliases are preserved through whole-unit passthrough";
+            _wholeCompilationUnitFeature = "extern-alias";
+            _wholeCompilationUnitReason = "Extern aliases require the original compilation-unit scope";
+        }
+        else if (HasConditionalUnitAttributes(root))
+        {
+            _wholeCompilationUnitFeature = "compilation-unit-attribute";
+            _wholeCompilationUnitReason = "Compilation-unit attributes must retain their original directive context";
+        }
+        else if (!root.AttributeLists.All(CanConvertUnitAttributes))
+        {
+            _wholeCompilationUnitFeature = "compilation-unit-attribute";
+            _wholeCompilationUnitReason = "Compilation-unit attribute name or argument binding is not representable natively";
         }
         else if (HasUsingAfterCompilationUnitContent(root))
         {
@@ -290,7 +297,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         }
         PreserveModuleCompilerDirectives(root);
         NormalizeNamespaceMetadata();
-        if (_typePreprocessorBlocks.Count > 0 && _moduleItems.Count == 0)
+        if (root.AttributeLists.Count > 0)
+        {
+            RebuildModuleItems(ConvertAttributes(root.AttributeLists));
+            _context.RecordFeatureUsage("compilation-unit-attribute");
+        }
+        else if (_typePreprocessorBlocks.Count > 0 && _moduleItems.Count == 0)
             RebuildModuleItems();
 
         // Use a fixed module ID — each file produces exactly one module, and generating
@@ -1536,9 +1548,10 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         RebuildModuleItems();
     }
 
-    private void RebuildModuleItems()
+    private void RebuildModuleItems(IEnumerable<CalorAttributeNode>? unitAttributes = null)
     {
         var items = _usings.Cast<AstNode>()
+            .Concat(unitAttributes ?? [])
             .Concat(_interfaces)
             .Concat(_classes)
             .Concat(_enums)
@@ -3076,10 +3089,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             }
             if (member is RecordDeclarationSyntax nestedRecord)
             {
-                interopBlocks.Add(CreateInteropBlock(
-                    nestedRecord,
-                    "record-nested-declaration",
-                    InteropMemberKind.Class));
+                ConvertNestedRecord(nestedRecord, nestedClasses, interopBlocks);
                 continue;
             }
             if (member is InterfaceDeclarationSyntax nestedIface)
@@ -3349,6 +3359,31 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         }
     }
 
+    private void ConvertNestedRecord(
+        RecordDeclarationSyntax node,
+        List<ClassDefinitionNode> nestedClasses,
+        List<CSharpInteropBlockNode> interopBlocks)
+    {
+        _context.RecordFeatureUsage("nested-type");
+        _context.RecordFeatureUsage("record");
+        _context.EnterType(node.Identifier.Text);
+        try
+        {
+            // ClassDefinitionNode cannot retain explicit member hiding.
+            if (node.Modifiers.Any(SyntaxKind.NewKeyword))
+                throw EscalateExpression(node, "record-nested-declaration");
+            nestedClasses.Add(WithDocComment(ConvertRecord(node), node));
+        }
+        catch (MemberInteropEscalationException ex)
+        {
+            interopBlocks.Add(CreateInteropBlock(node, ex.FeatureName, InteropMemberKind.Class));
+        }
+        finally
+        {
+            _context.ExitType();
+        }
+    }
+
     private ClassDefinitionNode ConvertRecord(RecordDeclarationSyntax node)
     {
         if (FeatureSupport.GetRecordHeaderPreservationFeature(node) is { } headerFeature)
@@ -3464,6 +3499,8 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                     Array.Empty<InterfaceDefinitionNode>(), Array.Empty<EnumDefinitionNode>(),
                     Array.Empty<DelegateDefinitionNode>())
                 : null,
+            isStruct: node.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword),
+            isReadOnly: node.Modifiers.Any(SyntaxKind.ReadOnlyKeyword),
             isRecord: true,
             recordParameters: node.ParameterList == null ? null : ConvertParameters(node.ParameterList),
             recordBaseArguments: baseArguments);
@@ -3678,10 +3715,7 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             }
             if (member is RecordDeclarationSyntax nestedRecord)
             {
-                interopBlocks.Add(CreateInteropBlock(
-                    nestedRecord,
-                    "record-nested-declaration",
-                    InteropMemberKind.Class));
+                ConvertNestedRecord(nestedRecord, nestedClasses, interopBlocks);
                 continue;
             }
             if (member is InterfaceDeclarationSyntax ni)
@@ -7701,6 +7735,11 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         ExpressionNode ConvertRight() => right != null ? ConvertExpression(right) : new IntLiteralNode(span, 1);
         if (_semanticModel == null || site.SyntaxTree != _semanticModel.SyntaxTree)
         {
+            // Without binding even a bare name could be an event, but a directly
+            // declared numeric parameter cannot be an event accessor.
+            if (right != null && op is CompoundAssignmentOperator.Add or CompoundAssignmentOperator.Subtract
+                && !IsNumericParameterTarget(left))
+                throw EscalateExpression(site, "compound-assignment-order");
             var plainTarget = ConvertExpression(left);
             var plainValue = ConvertRight();
             return op is { } plainOperator
@@ -7708,10 +7747,29 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                 : new AssignmentStatementNode(span, plainTarget, plainValue);
         }
 
-        // 0.30: `e += h` / `e -= h` on an event calls its add/remove accessor; native Calor has
-        // no subscription statement, so it stays C#.
-        if (_semanticModel.GetOperation(site) is Microsoft.CodeAnalysis.Operations.IEventAssignmentOperation)
-            throw EscalateExpression(site, "event-subscription");
+        // An event is never read. Keep the receiver in place (including struct storage)
+        // and never move handler evaluation ahead of it.
+        if (right != null && op is CompoundAssignmentOperator.Add or CompoundAssignmentOperator.Subtract)
+        {
+            var operation = _semanticModel.GetOperation(site);
+            if (operation is Microsoft.CodeAnalysis.Operations.IEventAssignmentOperation subscription)
+            {
+                var target = ConvertExpression(left);
+                var markBeforeHandler = _pendingStatements.Count;
+                var handler = ConvertInPlace(right, always: true);
+                if (_pendingStatements.Count != markBeforeHandler || !CalorEmitter.CanEmitEventStatement(target, handler))
+                    throw EscalateExpression(site, "event-subscription");
+                _context.RecordFeatureUsage("event-subscription");
+                return subscription.Adds ? new EventSubscribeNode(span, target, handler)
+                    : new EventUnsubscribeNode(span, target, handler);
+            }
+            // Missing references can leave a compound operation with an invalid target.
+            // Neither the member name nor the handler syntax can rule out an event.
+            var name = Unparen(left);
+            if (name is IdentifierNameSyntax or MemberAccessExpressionSyntax
+                && _semanticModel.GetSymbolInfo(name).Symbol is null or IEventSymbol)
+                throw EscalateExpression(site, "event-subscription");
+        }
         // Codex round 2: a user-defined ++/-- (or a C# 14 instance compound operator such as
         // `operator +=`) is not `x = x + 1`; the lowering would call a different operator.
         if (UsesUserDefinedUpdateOperator(site))
@@ -8257,6 +8315,22 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
         return CalorTypeName(type, site.SpanStart);
     }
 
+    private static bool IsNumericParameterTarget(ExpressionSyntax left)
+    {
+        if (Unparen(left) is not IdentifierNameSyntax name)
+            return false;
+
+        // Do not look through a nested function that could shadow the parameter.
+        var owner = left.Ancestors().FirstOrDefault(node =>
+            node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax);
+        return owner is BaseMethodDeclarationSyntax method && method.ParameterList.Parameters.Any(parameter =>
+            parameter.Identifier.ValueText == name.Identifier.ValueText
+            && parameter.Type is PredefinedTypeSyntax type
+            && type.Keyword.Kind() is SyntaxKind.IntKeyword or SyntaxKind.UIntKeyword
+                or SyntaxKind.LongKeyword or SyntaxKind.ULongKeyword or SyntaxKind.FloatKeyword
+                or SyntaxKind.DoubleKeyword or SyntaxKind.DecimalKeyword);
+    }
+
     private static bool IsSmallIntegral(ITypeSymbol? type) => type?.SpecialType is SpecialType.System_Byte
         or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Char;
 
@@ -8624,27 +8698,6 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                             indexOrKey,
                             value);
                     }
-                }
-            }
-
-            // Check if this looks like an event subscription vs compound assignment
-            // Event handlers typically use method references or lambdas, while compound
-            // assignments use numeric/value expressions
-            var rightIsHandler = assignment.Right is IdentifierNameSyntax ||
-                                 assignment.Right is MemberAccessExpressionSyntax ||
-                                 assignment.Right is LambdaExpressionSyntax;
-
-            // Handle event subscription (+=) and unsubscription (-=) - only for event-like patterns
-            if (rightIsHandler && LooksLikeEventTarget(assignment.Left))
-            {
-                // 0.30: native Calor has no subscription statement (the retired §SUB/§UNSUB
-                // had no native successor), so the statement stays C#.
-                if (assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-                    || assignment.IsKind(SyntaxKind.SubtractAssignmentExpression))
-                {
-                    return PreserveRawStatement(GetTextSpan(node), node.ToFullString(), "event-subscription",
-                        $"Event subscription preserved as C#: {TruncateForMessage(node.ToString().Trim())}",
-                        node.GetLocation().GetLineSpan().StartLinePosition.Line + 1, node);
                 }
             }
 
@@ -15936,6 +15989,12 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
                         param.Identifier.Text,
                         typeName));
                 }
+                // C# requires consistent parameter typing. EventHandler, for example,
+                // can infer EventArgs while leaving the object sender implicit.
+                if (parameters.Any(p => p.TypeName == null) && parameters.Any(p => p.TypeName != null)
+                    && parenParams.All(p => p.Type == null))
+                    parameters = parenParams.Select(p =>
+                        new LambdaParameterNode(GetTextSpan(p), p.Identifier.Text, null)).ToList();
                 break;
         }
 
@@ -17133,37 +17192,56 @@ public sealed class RoslynSyntaxVisitor : CSharpSyntaxWalker
             _ => null
         };
 
-    /// <summary>
-    /// Heuristic to determine if an expression looks like an event target.
-    /// Event targets are typically member accesses ending with an event-like name
-    /// (often capitalized, like Click, Changed, etc.) rather than simple fields.
-    /// </summary>
-    private static bool LooksLikeEventTarget(ExpressionSyntax expr)
+    private bool HasConditionalUnitAttributes(CompilationUnitSyntax root)
     {
-        // Simple heuristic: if it's a member access and the member name looks like an event
-        // (PascalCase, often ending in common event suffixes), treat it as an event
-        if (expr is MemberAccessExpressionSyntax memberAccess)
+        if (_context.UnselectedSource is { } original)
         {
-            var memberName = memberAccess.Name.Identifier.Text;
-            // Common event naming patterns - PascalCase names are often events
-            // This is a heuristic; we don't have type information in this phase
-            return char.IsUpper(memberName.FirstOrDefault()) &&
-                   (memberName.EndsWith("Changed") ||
-                    memberName.EndsWith("Click") ||
-                    memberName.EndsWith("Event") ||
-                    memberName.EndsWith("Handler") ||
-                    memberName.EndsWith("Completed") ||
-                    memberName.EndsWith("Started") ||
-                    memberName.EndsWith("Finished") ||
-                    memberName.EndsWith("Raised") ||
-                    memberName.EndsWith("Occurred") ||
-                    memberName.EndsWith("Triggered") ||
-                    memberName.EndsWith("Request") ||
-                    memberName.EndsWith("Response") ||
-                    memberName.Contains("Event"));
+            if (root.AttributeLists.Count > 0)
+                return true;
+            if (!original.Contains("assembly") && !original.Contains("module"))
+                return false;
+            root = CSharpSyntaxTree.ParseText(original, _parseOptions, cancellationToken: _cancellationToken)
+                .GetCompilationUnitRoot(_cancellationToken);
         }
 
-        return false;
+        // An inactive attribute is trivia, not a member of root.AttributeLists.
+        return root.ContainsDirectives && (root.AttributeLists.Count > 0 ||
+            root.DescendantTrivia().Any(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)
+                && trivia.ToString().Contains('[')
+                && SyntaxFactory.ParseCompilationUnit(trivia.ToString(), options: _parseOptions).AttributeLists.Count > 0));
+    }
+
+    private static bool CanConvertUnitAttributes(AttributeListSyntax list)
+    {
+        // The shared attribute converter treats unknown expressions as strings and
+        // drops constructor argument labels. Neither is safe for assembly metadata.
+        return !list.ContainsDiagnostics && list.Target?.Identifier.Text is "assembly" or "module"
+            && list.Attributes.All(attribute => IsName(attribute.Name)
+                && (attribute.ArgumentList == null || attribute.ArgumentList.Arguments.All(IsArgument)));
+
+        static bool IsArgument(AttributeArgumentSyntax argument) =>
+            argument.NameColon == null && (argument.NameEquals == null || IsName(argument.NameEquals.Name))
+            && argument.Expression switch
+            {
+                LiteralExpressionSyntax { Token.Value: bool or int } => true,
+                LiteralExpressionSyntax { Token.Value: string text } literal =>
+                    literal.IsKind(SyntaxKind.StringLiteralExpression)
+                    && !text.Any(c => char.IsSurrogate(c) || c is '\u0085' or '\u2028' or '\u2029'),
+                TypeOfExpressionSyntax type => IsName(type.Type, allowUnbound: true),
+                _ => false
+            };
+
+        static bool IsName(TypeSyntax type, bool allowUnbound = false) => type switch
+        {
+            IdentifierNameSyntax id => id.Identifier.Text == id.Identifier.ValueText
+                && !Lexer.KeywordNames.Contains(id.Identifier.Text) && id.Identifier.Text != "decreases",
+            QualifiedNameSyntax qualified => IsName(qualified.Left) && IsName(qualified.Right, allowUnbound)
+                && qualified.ToString() == $"{qualified.Left}.{qualified.Right}",
+            GenericNameSyntax generic => allowUnbound && generic.IsUnboundGenericName
+                && generic.Identifier.Text == generic.Identifier.ValueText
+                && generic.ToString() == generic.Identifier.Text + "<" + new string(',', generic.Arity - 1) + ">",
+            _ => false
+        };
     }
 
     /// <summary>
