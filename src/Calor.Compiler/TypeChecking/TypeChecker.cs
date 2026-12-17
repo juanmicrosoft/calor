@@ -21,7 +21,7 @@ public sealed class TypeChecker
     private Analysis.CallGraphAnalysis.OperatorBindings? _sourceBindings;
     internal ContractMode ProjectionContractMode { get; init; } = ContractMode.Debug;
     private readonly Dictionary<IsPatternNode, CalorType> _patternBindingTypes = new();
-    private readonly Dictionary<MatchStatementNode, CalorType> _matchTargetTypes = new();
+    private readonly Dictionary<AstNode, CalorType> _matchTargetTypes = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<string> _moduleDeclaredValueTypes = new(StringComparer.OrdinalIgnoreCase);
     private CalorType? _currentReturnType;
     private bool _validateReturnAssignments;
@@ -106,6 +106,13 @@ public sealed class TypeChecker
     /// <see cref="LambdaParameterNode"/>). Filled by <see cref="Check"/>.
     /// </summary>
     public IReadOnlyDictionary<AstNode, string> InferredRefinements => _inferredRefinements;
+
+    /// <summary>
+    /// The type of the target of each <see cref="MatchStatementNode"/> and
+    /// <see cref="MatchExpressionNode"/> this checker visited. Filled by <see cref="Check"/>;
+    /// read by <see cref="Analysis.PatternChecker"/> to decide exhaustiveness.
+    /// </summary>
+    public IReadOnlyDictionary<AstNode, CalorType> MatchTargetTypes => _matchTargetTypes;
 
     /// <summary>
     /// #1529: a local inferred from a refined value carries the refinement. The type checker is
@@ -2929,7 +2936,7 @@ public sealed class TypeChecker
 
     private const string DefaultCaseKey = "default";
 
-    private static string? GetCaseKey(
+    internal static string? GetCaseKey(
         ExpressionNode expression,
         bool normalizeIntegralAsChar = false)
         => expression switch
@@ -5372,6 +5379,7 @@ public sealed class TypeChecker
             : ((ExpressionNode Match, CalorType Refinement, string Position)?)null;
         _matchArmRefinementTarget = null;
         var targetType = InferExpressionType(match.Target);
+        _matchTargetTypes[match] = targetType;
 
         // Unify the types of all case bodies
         CalorType? unifiedType = null;

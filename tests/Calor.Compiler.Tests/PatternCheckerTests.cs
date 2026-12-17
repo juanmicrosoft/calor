@@ -272,8 +272,10 @@ public class PatternCheckerTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
-    public void Union_IsAnIdentifierAndBoolParameterRemainsUnchecked()
+    public void Union_IsAnIdentifierAndBoolParameterMissingCaseIsAWarning()
     {
+        // #1800 recorded "warning in this edition" for making the bool check effective
+        // (docs/design/0.32-breaking-window.md): the match is reported and still compiles.
         var result = Program.Compile("""
             module BoolProbe
               func union public (bool:union) → void
@@ -283,7 +285,9 @@ public class PatternCheckerTests(Xunit.Abstractions.ITestOutputHelper output)
                     return
             """, "probe.calr", new CompilationOptions());
         Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Select(d => d.Message)));
-        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.NonExhaustiveMatch);
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.NonExhaustiveMatch);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.EndsWith("Missing cases: false", warning.Message);
     }
 
     private static DiagnosticBag Check(string cases)
