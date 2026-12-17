@@ -170,7 +170,24 @@ longer drift apart unnoticed.
 | Use | Consecutive green UTC days on `main` |
 |---|---:|
 | Release 0.31 | 3 |
-| Start 0.35, enter 0.36, or claim a proof in release notes | 14 |
+| Release 0.35, enter 0.36, or claim a proof in release notes | 14 |
+
+**0.35 development/release split, 2026-12-17.** Recorded by the agent from
+the maintainer's explicit approval in the execution session. The 14-day window
+does not block 0.35 development. Before development, record the immutable
+baseline compiler commit and the current soundness history on #1662; the
+replication consequence and #1702 handoff still apply. Complete the required
+corpus and kernel before measurements, including body coverage and actual
+guard observations from that unchanged compiler, before merging any
+proof-affecting change. Missing baseline observations block those merges.
+
+The 0.35 release still requires 14 consecutive qualifying green UTC days and
+must be no earlier than the last freeze that changed an existing sweep verdict
+plus 14 days. Use the later boundary, not 14 days from development kickoff.
+Count days by the actual `sweep` job's UTC completion date, at most once per
+day; never backfill. All restart, finding, control, same-day replacement and
+runtime-guard requirements remain unchanged. This amendment changes no packet,
+expected verdict, oracle or gate implementation.
 
 A release claims a proof if its notes describe a contract or obligation in user code as proven, verified or discharged. Publishing a count by status with a `proven` column also qualifies. Give the count, the date of the last run and its link in the release-health notes.
 
