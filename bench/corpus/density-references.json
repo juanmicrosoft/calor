@@ -1,0 +1,5 @@
+{
+  "MediatR": { "calor_tokens": 18346, "csharp_tokens": 18578 },
+  "Serilog": { "calor_tokens": 108106, "csharp_tokens": 121997 },
+  "FluentValidation": { "calor_tokens": 142042, "csharp_tokens": 146221 }
+}

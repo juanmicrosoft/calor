@@ -24,6 +24,7 @@ with the pooled reading and splits; no agent observations enter that file.
 
 import argparse
 from collections import Counter
+from fractions import Fraction
 import json
 import os
 from pathlib import Path
@@ -442,6 +443,37 @@ def measure(name, compiler, tasks, output, commit):
         return result
 
 
+def density_ratio(counts):
+    if not isinstance(counts, dict) or any(
+            type(counts.get(key)) is not int or counts[key] <= 0
+            for key in ("calor_tokens", "csharp_tokens")):
+        raise ValueError("expected positive integer calor_tokens and csharp_tokens")
+    return Fraction(counts["calor_tokens"], counts["csharp_tokens"])
+
+
+def check_density(name, columns, references):
+    density = columns.get("code_density")
+    if isinstance(density, dict) and "error" in density:
+        return  # Column errors already fail the job.
+    try:
+        current = density_ratio(density.get("overall") if isinstance(density, dict) else None)
+    except ValueError as error:
+        columns["code_density"] = {"error": f"Invalid overall density: {error}"}
+        return
+    try:
+        ceiling = density_ratio(references.get(name))
+    except ValueError as error:
+        density["error"] = f"Invalid density reference for {name}: {error}"
+        return
+    # Subtract before converting to float: even a change hidden by display rounding counts.
+    delta = current - ceiling
+    density["reference"] = references[name]
+    density["delta"] = float(delta)
+    if delta > 0:
+        return (f"{name}: overall proxy density {float(current):.9g} exceeds ceiling "
+                f"{float(ceiling):.9g} ({float(delta):+.9g})")
+
+
 def markdown(results):
     lines = ["## Default project-mode migration", "",
              "| Project | Measurement | Total | Native | Partly preserved | Whole-file preserved "
@@ -477,19 +509,23 @@ def markdown(results):
     lines += ["", f"## Code density (#1746, {PROXY})", "",
               "Migrated `.calr` tokens over the tokens of the C# file each replaces, counted offline with "
               f"`o200k_base` ({PROXY}, not a Claude count). Unwritten files are excluded from ratios.", "",
-              "| Project | Native file fraction | Overall | Native | Preserved | With contracts |",
-              "|---|---:|---:|---:|---:|---:|"]
+              "The job fails above the per-project overall ceiling (#1844). Delta is current minus "
+              "ceiling, calculated before rounding.", "",
+              "| Project | Native file fraction | Overall | Ceiling | Delta | Native | Preserved | With contracts |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for result in results:
         column = result["columns"].get("code_density", {})
         if "error" in column or not column:
-            lines.append(f"| {result['project']} | error | {column.get('error', 'missing')} | | | |")
+            lines.append(f"| {result['project']} | error | {column.get('error', 'missing')} | | | | | |")
             continue
         cell = lambda part: (f"{part['ratio']} ({part['files']} files)" if part["files"]
                              else "n/a (0 files)")
         lines.append("| " + " | ".join(map(str, (
             result["project"],
             f"{column['native_file_fraction']} ({result['files']['native']} / {column['files_total']})",
-            cell(column["overall"]), cell(column["native"]), cell(column["preserved"]),
+            f"{float(density_ratio(column['overall'])):.9g} ({column['overall']['files']} files)",
+            f"{float(density_ratio(column['reference'])):.9g}", f"{column['delta']:+.9g}",
+            cell(column["native"]), cell(column["preserved"]),
             cell(column["with_contracts"])))) + " |")
     return "\n".join(lines) + "\n"
 
@@ -502,6 +538,13 @@ def main(argv=None):
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         parser.error("--output must be empty (a previous report is not evidence)")
+    reference_path = ROOT / "bench/corpus/density-references.json"
+    try:
+        references = json.loads(reference_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        parser.error(f"{reference_path}: {error}")
+    if not isinstance(references, dict):
+        parser.error(f"{reference_path}: expected an object keyed by project")
     compiler = ROOT / "src/Calor.Compiler/bin/Release/net10.0/calor.dll"
     tasks = ROOT / "src/Calor.Tasks/bin/Release/net10.0/Calor.Tasks.dll"
     for binary in (compiler, tasks):
@@ -513,6 +556,9 @@ def main(argv=None):
     for name in PROJECTS:
         try:
             result = measure(name, compiler, tasks, output, commit)
+            violation = check_density(name, result["columns"], references)
+            if violation:
+                failures.append(violation)
             (output / f"{name}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
             results.append(result)
             failures.extend(f"{name}/{row['path']}: CS8669" for row in result["per_file"]

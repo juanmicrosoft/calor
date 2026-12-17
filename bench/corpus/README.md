@@ -203,6 +203,15 @@ The job fails when a project writes fewer native files than its floor in
 `NATIVE_FLOORS` (#1647: MediatR 20, Serilog 66, FluentValidation 61); only a
 reviewed pull request may lower one.
 
+The job also fails if a project's overall `o200k_base` proxy ratio exceeds
+its ceiling in `density-references.json` (#1844). Each project stores the
+original `calor_tokens` and `csharp_tokens` totals for all written pairs from
+[run 49972365433](https://github.com/juanmicrosoft/calor/actions/runs/49972365433).
+The summary shows current ratio, ceiling and signed difference (current
+minus ceiling). Compare the exact fractions, not the rounded `ratio` field:
+equality passes. Missing or invalid totals fail the job. This check is not
+the pooled release measurement.
+
 In the report's `data.fileResults`, a *native* file is a written file with an
 empty `losses` list, a *whole-file preserved* file has a `whole-file-preservation`
 loss, and a *partly preserved* file has other losses only. A file kept as one
