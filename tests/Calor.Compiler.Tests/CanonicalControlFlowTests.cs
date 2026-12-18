@@ -198,6 +198,57 @@ public sealed class CanonicalControlFlowTests
     }
 
     [Fact]
+    public void LoopInvariants_BackEdgesReadTheSameFieldAsEntry()
+    {
+        const string source = """
+            module Loops
+              class Holder
+                field bool:ready public
+                func Probe public (int[]:items, Dictionary<int,int>:pairs, object:value) → void
+                  !
+                  each int:ready in items
+                    invariant ready
+                    continue
+                  each key, ready in pairs
+                    invariant ready
+                    continue
+                  while value is int ready
+                    invariant ready
+                    set value null
+            """;
+        var result = Program.Compile(source, "loops.calr", new CompilationOptions { StatusWriter = TextWriter.Null });
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        LoadAssembly(result.GeneratedCode);
+    }
+
+    [Fact]
+    public void LoopInvariants_InlineLambdasHaveDistinctOwners()
+    {
+        var report = ObserveLoopInvariants("""
+            module Loops
+              func Main public () → void
+                ! mut
+                let System.Action:first ! mut = () =>
+                  while false
+                    invariant true
+                    break
+                let System.Action:second ! mut = () =>
+                  while false
+                    invariant true
+                    break
+                first()
+                second()
+            """);
+        Assert.Empty(report.ObservationErrors);
+        Assert.Equal(2, report.Sites.Select(s => s.FunctionId).Distinct().Count());
+        Assert.All(report.Sites, site =>
+        {
+            Assert.Equal("unsupported", site.Status);
+            Assert.Equal("emitted", site.Guard);
+        });
+    }
+
+    [Fact]
     public void LoopInvariants_AreObservedAtTheirActualUnsupportedGuardSites()
     {
         const string source = """

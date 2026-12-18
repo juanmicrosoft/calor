@@ -210,7 +210,8 @@ public static class ProofObservations
                 MethodSignatureNode s => (s.Id, s.Name, null, s.Parameters, s.Postconditions.Count),
                 PropertyAccessorNode a => ($"accessor:{a.Span.Start}:{a.Kind}", a.Kind.ToString(), a.Visibility, [], 0),
 #if !ENTRY_COMPILER
-                LambdaExpressionNode l when contractOwners.Contains(l.Id) => (l.Id, "lambda", null, [], 0),
+                LambdaExpressionNode l when ContractVerificationPass.GetLoopInvariantOwner(l) is { } lambda
+                    && contractOwners.Contains(lambda.Id) => (lambda.Id, "lambda", null, [], 0),
                 EventDefinitionNode e when contractOwners.Contains(e.Id) => (e.Id, e.Name, e.Visibility, [], 0),
 #endif
                 _ => null

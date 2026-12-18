@@ -408,7 +408,7 @@ public sealed class ContractVerificationPass
             OperatorOverloadNode op => (op.Id, op.OperatorToken, op.Body),
             PropertyAccessorNode accessor =>
                 ($"accessor:{accessor.Span.Start}:{accessor.Kind}", accessor.Kind.ToString(), accessor.Body),
-            LambdaExpressionNode { StatementBody: { } body } lambda => (lambda.Id, "lambda", body),
+            LambdaExpressionNode { StatementBody: { } body } lambda => ($"lambda:{lambda.Span.Start}", "lambda", body),
             EventDefinitionNode { AddBody: not null } ev =>
                 (ev.Id, ev.Name, ev.AddBody.Concat(ev.RemoveBody ?? []).ToArray()),
             EventDefinitionNode { RemoveBody: { } body } ev => (ev.Id, ev.Name, body),

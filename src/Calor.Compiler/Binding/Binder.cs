@@ -11441,6 +11441,7 @@ public sealed class Binder
         var enclosingScope = _scope;
         using var _ = PushScope(_scope.CreateChild());
 
+        var invariants = BindLoopInvariants(forEach, enclosingScope);
         var collection = BindExpression(forEach.Collection);
         var isTypeInferred = string.IsNullOrWhiteSpace(forEach.VariableType)
             || forEach.VariableType.Equals("var", StringComparison.OrdinalIgnoreCase);
@@ -11484,7 +11485,6 @@ public sealed class Binder
         }
 
         PrepareLoopCallableState(forEach, invariantScope: enclosingScope);
-        var invariants = BindLoopInvariants(forEach, enclosingScope);
         var headerCallables = CaptureCallableState();
         var body = BindStatements(forEach.Body);
         JoinCallableState(headerCallables);
@@ -11495,6 +11495,7 @@ public sealed class Binder
     {
         var enclosingScope = _scope;
         using var _ = PushScope(_scope.CreateChild());
+        var invariants = BindLoopInvariants(each, enclosingScope);
         var collection = BindExpression(each.Dictionary);
         string? keyType = null;
         string? valueType = null;
@@ -11518,7 +11519,6 @@ public sealed class Binder
         var key = Declare(each.KeyName, keyType, each.KeySpan);
         var value = Declare(each.ValueName, valueType, each.ValueSpan);
         PrepareLoopCallableState(each, invariantScope: enclosingScope);
-        var invariants = BindLoopInvariants(each, enclosingScope);
         var headerCallables = CaptureCallableState();
         var body = BindStatements(each.Body);
         JoinCallableState(headerCallables);

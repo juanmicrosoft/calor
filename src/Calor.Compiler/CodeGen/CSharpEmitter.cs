@@ -3919,6 +3919,26 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
         RegisterQualifiedNameDependencies(node.Name);
 
+        if (_backEdgeLoop != null && _currentClassName != null)
+        {
+            var name = node.Name.Split('.')[0];
+            var shadowed = _backEdgeLoop switch
+            {
+                ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
+                DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
+                WhileStatementNode loop => ExpressionBindsPatternName(loop.Condition, name),
+                _ => false
+            };
+            if (shadowed && _currentClassMemberNames.Contains(name))
+            {
+                var isStatic = _moduleClasses.SelectMany(DescendantsAndSelf).OfType<ClassDefinitionNode>()
+                    .Any(c => c.Name == _currentClassName
+                        && (c.Fields.Any(f => f.Name == name && (f.IsStatic || f.Modifiers.HasFlag(MethodModifiers.Const)))
+                            || c.Properties.Any(p => p.Name == name && p.IsStatic)));
+                return $"{(isStatic ? _currentClassName : "this")}.{SanitizeQualifiedName(node.Name)}";
+            }
+        }
+
         // v0.17 R4(c) / #1118 — a module-level function referenced AS A VALUE (a
         // method group passed as an argument, or assigned) was emitted bare,
         // while the same function CALLED from the same position was qualified
@@ -3954,6 +3974,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     private bool _redirectContinue;
     private string? _continueLabel;
+    private LoopStatementNode? _backEdgeLoop;
 
     private static bool EndsInTransfer(IReadOnlyList<StatementNode> body) => body.LastOrDefault() switch
     {
@@ -3994,7 +4015,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 if (update != null)
                     AppendLine($"{update};");
                 else
+                {
+                    // Iterator and condition-pattern names are not in scope at entry.
+                    var previousLoop = _backEdgeLoop;
+                    _backEdgeLoop = loop;
                     EmitLoopInvariants(loop);
+                    _backEdgeLoop = previousLoop;
+                }
             }
         }
         _redirectContinue = redirect;
@@ -7710,8 +7737,9 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         var previousIndexedScopes = _indexedBoundScopes;
         var previousOutParameters = _outParameterNames;
         var previousFunctionId = _currentFunctionId;
-        var ownsLoopInvariants = node.StatementBody != null
-            && ContractVerificationPass.GetLoopInvariants(node.StatementBody).Count > 0;
+        var loopOwner = ContractVerificationPass.GetLoopInvariantOwner(node);
+        var ownsLoopInvariants = loopOwner is { } owner
+            && ContractVerificationPass.GetLoopInvariants(owner.Body).Count > 0;
         if (!inheritsScope)
         {
             _declScopes = [new(StringComparer.Ordinal)];
@@ -7721,7 +7749,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             _currentFunctionId = null;
         }
         if (ownsLoopInvariants)
-            _currentFunctionId = node.Id;
+            _currentFunctionId = loopOwner?.Id;
         _parameterTypes = inheritsScope
             ? new Dictionary<string, string>(_parameterTypes, StringComparer.Ordinal)
             : new Dictionary<string, string>(StringComparer.Ordinal);

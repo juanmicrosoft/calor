@@ -357,6 +357,33 @@ public sealed class CallableMutationFlowTests
         Assert.Equal(DiagnosticCode.NullableArgumentToNonNullableParameter, Assert.Single(diagnostics.Errors).Code);
     }
 
+    [Theory]
+    [InlineData("item", "int[]")]
+    [InlineData("key, item", "Dictionary<int,int>")]
+    public void EachEntryInvariant_MayInvalidateCollectionArgument(string names, string type)
+    {
+        var source = $$"""
+            module Loops
+              func Clear public (ref string?:value) → bool
+                ! mut
+                set value null
+                return true
+              func Items public (string:value, {{type}}:items) → {{type}}
+                !
+                return items
+              func Probe public (string?:value, {{type}}:items) → void
+                ! mut
+                if value != null
+                  each {{names}} in Items(value, items)
+                    invariant Clear(ref value)
+                    break
+            """;
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        new Binder(diagnostics).Bind(module);
+        Assert.Equal(DiagnosticCode.NullableArgumentToNonNullableParameter, Assert.Single(diagnostics.Errors).Code);
+    }
+
     public static IEnumerable<object[]> LoopCases()
     {
         foreach (var kind in new[] { "while", "for", "foreach", "do" })
