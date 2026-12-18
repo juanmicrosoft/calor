@@ -262,8 +262,12 @@ class ReportTests(unittest.TestCase):
         repo = Path(tmp.name)
         packet, out = repo / gate.PACKET, repo / "results"
         row = {"id": "A", "title": "A", "classification": "modeled", "releaseCritical": True, "channel": "postcondition"}
-        write(packet / "registration.json", {"registrationVersion": version, "amendmentLog": [{"version": "3.1.0"}],
-                                             "freeze": {"caseCount": 3 if version == "4.0.0" else int(not post_only)},
+        amendments = [{"version": "3.0.0", "kind": "re-registration", "caseCount": int(not post_only)},
+                      {"version": "3.1.0", "kind": "additive"}]
+        if version == "4.0.0":
+            amendments.append({"version": version, "kind": "re-registration", "caseCount": 3})
+        write(packet / "registration.json", {"registrationVersion": version, "amendmentLog": amendments,
+                                             "freeze": {"caseCount": 1},
                                              "generation": {"masterSeed": "1"},
                                              "denominator": {"rows": [row]}})
         template = {"row": "A", "instances": 1, "calor": "", "oracle": {"prop": "true"}}
@@ -341,16 +345,33 @@ class ReportTests(unittest.TestCase):
     def test_untagged_extension_cannot_inflate_major_freeze(self):
         out, _, _ = self.report(post_only=True)
         packet = out.parent / gate.PACKET
-        registration = gate.load_json(packet / "registration.json")
-        registration["amendmentLog"].insert(0, {"version": "3.0.0", "caseCount": 0})
-        registration["freeze"]["caseCount"] = 1  # previous major, not the active freeze
-        write(packet / "registration.json", registration)
         templates = gate.load_json(packet / "templates.json")
         del templates["templates"][1]["addedIn"]
         write(packet / "templates.json", templates)
         with self.assertRaises(subprocess.CalledProcessError) as error:
             self.run_report(out.parent)
         self.assertIn("Original allocation 1 does not match 3.0.0 caseCount 0", error.exception.stderr)
+
+    def test_swapped_tags_cannot_exchange_original_credit(self):
+        out, _, _ = self.report()
+        path = out.parent / gate.PACKET / "templates.json"
+        templates = gate.load_json(path)
+        first, extra, _ = templates["templates"]
+        first["addedIn"] = extra.pop("addedIn")
+        write(path, templates)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_report(out.parent)
+        self.assertIn("Post-registration case in the original 3.0.0 prefix", error.exception.stderr)
+
+    def test_major_freeze_cannot_reuse_matching_legacy_count(self):
+        out, _, _ = self.report()
+        path = out.parent / gate.PACKET / "registration.json"
+        registration = gate.load_json(path)
+        del registration["amendmentLog"][0]
+        write(path, registration)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_report(out.parent)
+        self.assertIn("Missing caseCount for registration freeze 3.0.0", error.exception.stderr)
 
     def test_fourth_major_follows_archived_registration_for_real_second_major_tags(self):
         source = REPO_ROOT / gate.PACKET
@@ -369,7 +390,7 @@ class ReportTests(unittest.TestCase):
             base = gate.load_json(second / "registration.json")
             write(packet / "registration.json", dict(base, registrationVersion="4.0.0",
                   supersedes={"registrationVersion": version, "path": f"{gate.PACKET.as_posix()}/v{version}/"},
-                  amendmentLog=previous["amendmentLog"]))
+                  amendmentLog=[*previous["amendmentLog"], {"version": "4.0.0", "kind": "re-registration", "caseCount": 705}]))
             templates = gate.load_json(second / "templates.json")
             tagged = next(t for t in templates["templates"] if t.get("addedIn") == "2.0.0")
             write(packet / "templates.json", templates)

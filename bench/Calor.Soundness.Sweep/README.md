@@ -36,8 +36,10 @@ The full report is in `<out>/results/`:
 `--compiler DIR` sweeps another build, for example one with a fault injected.
 
 For an additive amendment, set each new template's `addedIn` to its registered
-version (for example `3.1.0`). Unmarked legacy templates belong to the original
-freeze. Until the next major registration, `rows/*.jsonl` labels additions
+version (for example `3.1.0`). The original cases must remain a prefix matching
+the major freeze's `caseCount`. From 3.0.0 onward, the report requires that
+count in the major version's `re-registration` amendment, not the legacy
+top-level freeze. Until the next major registration, `rows/*.jsonl` labels additions
 `post-registration`. Their counts appear under `postRegistration`, outside the
 original allocation, class counts and exhaustive domains. Findings and blockers
 still apply, but new cases cannot satisfy the original #845 discrimination check.

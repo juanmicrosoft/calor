@@ -58,12 +58,17 @@ internal static class Report
             if (added > freeze) additional.Add(id);
         }
         var ids = cases.Where(c => additional.Contains(c.TemplateId)).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-        // The original 1.0.0 packet predates caseCount. Later major freezes live in the amendment log.
-        var record = registration["amendmentLog"]!.AsArray().LastOrDefault(a => S(a!["version"]) == freeze.ToString())
-            ?? registration["freeze"];
-        var expected = record?["caseCount"]?.GetValue<int>();
-        if (version != new Version(1, 0, 0) && expected != cases.Count - ids.Count)
+        // 1.0.0 predates caseCount. The top-level freeze belongs to 2.0.0 even in later packets.
+        if (version == new Version(1, 0, 0)) return ids;
+        var record = version.Major == 2 ? registration["freeze"] : registration["amendmentLog"]!.AsArray()
+            .LastOrDefault(a => S(a!["version"]) == freeze.ToString() && a["kind"]?.GetValue<string>() == "re-registration");
+        var expected = record?["caseCount"]?.GetValue<int>()
+            ?? throw new InvalidDataException($"Missing caseCount for registration freeze {freeze}");
+        if (expected != cases.Count - ids.Count)
             throw new InvalidDataException($"Original allocation {cases.Count - ids.Count} does not match {freeze} caseCount {expected}; check template addedIn tags");
+        // Additive amendments append templates, and the generator preserves template order.
+        if (cases.Take(expected).Any(c => ids.Contains(c.Id)))
+            throw new InvalidDataException($"Post-registration case in the original {freeze} prefix; check template addedIn tags");
         return ids;
     }
 
