@@ -64,6 +64,29 @@ public sealed class QueryScopedDeclarationTests
     }
 
     [Fact]
+    public void UnusedUnsupportedResultDoesNotBlockAnIntegerClause()
+    {
+        var (result, _) = Compile(Source("int:x, double:d", "double", "x == x", "return d"));
+        var outcome = Assert.Single(result.Diagnostics,
+            diagnostic => diagnostic.Code == DiagnosticCode.PostconditionProven).Verification!;
+        Assert.True(outcome.ElisionHeld);
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+    }
+
+    [Fact]
+    public void UnsupportedReadInAnAssertedFactRefusesEvenAnIndependentProof()
+    {
+        var (_, options) = Compile(Source("int:x, double:d", "void", null, """
+            if d > 0
+              proof x == x
+            """));
+        var proof = Assert.Single(options.ObligationResults!.Obligations,
+            item => item.Kind == ObligationKind.ProofObligation);
+        Assert.Equal(ProofStatus.Unsupported, proof.Outcome!.Status);
+        Assert.Equal(ContractTranslator.DiagnoseUnsupportedType("double"), proof.Outcome.Reason);
+    }
+
+    [Fact]
     public void UnsupportedTypeReadOnlyByBodyConditionStillRefuses()
     {
         var (result, _) = Compile(Source("double:extra", "int", "result >= 0", """

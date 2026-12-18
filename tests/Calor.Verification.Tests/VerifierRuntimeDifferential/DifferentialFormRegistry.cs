@@ -44,44 +44,36 @@ internal static class DifferentialFormRegistry
 
     private static DifferentialForm BuildScalarType(string type)
     {
-        // These fixtures read value; assumptions follow its minted sort,
-        // not an unrelated parameter elsewhere in the signature.
+        var predicate = BuildScalarTypePredicate(type, Ref("value"));
         return new DifferentialForm(
             $"scalar-type:{type}",
             "scalar-type",
             true,
             null,
-            IsStringType(type) ? [Z3Verifier.StringModelAssumption] : Array.Empty<string>(),
-            polarity =>
-            {
-                var predicate = BuildScalarTypePredicate(type, Ref("value"));
-                return new FormExpression(
-                    polarity == CasePolarity.Provable
-                        ? predicate
-                        : new UnaryOperationNode(Span, UnaryOperator.Not, predicate),
-                    [Parameter("value", type)]);
-            },
+            IsStringType(type) && ContainsReference(predicate, "value") ? [Z3Verifier.StringModelAssumption] : [],
+            polarity => new FormExpression(
+                polarity == CasePolarity.Provable
+                    ? predicate
+                    : new UnaryOperationNode(Span, UnaryOperator.Not, predicate),
+                [Parameter("value", type)]),
             condition => ContainsReference(condition, "value"));
     }
 
     private static DifferentialForm BuildArrayElementType(string type)
     {
+        var access = new ArrayAccessNode(Span, Ref("values"), Int(0));
+        var predicate = BuildIntegerTypePredicate(type, access);
         return new DifferentialForm(
             $"array-element-type:{type}",
             "array-element-type",
             true,
             null,
-            [Z3Verifier.NullableReferenceModelAssumption],
-            polarity =>
-            {
-                var access = new ArrayAccessNode(Span, Ref("values"), Int(0));
-                var predicate = BuildIntegerTypePredicate(type, access);
-                return new FormExpression(
-                    polarity == CasePolarity.Provable
-                        ? predicate
-                        : new UnaryOperationNode(Span, UnaryOperator.Not, predicate),
-                    [Parameter("values", $"{type}[]")]);
-            },
+            ContainsReference(predicate, "values") ? [Z3Verifier.NullableReferenceModelAssumption] : [],
+            polarity => new FormExpression(
+                polarity == CasePolarity.Provable
+                    ? predicate
+                    : new UnaryOperationNode(Span, UnaryOperator.Not, predicate),
+                [Parameter("values", $"{type}[]")]),
             condition => Contains<ArrayAccessNode>(condition));
     }
 
