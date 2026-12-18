@@ -4,7 +4,7 @@ The seven pre-0.30 `.calr` subjects are `retained-original`. Keep them
 byte-identical; they are not syntax examples. Current copies are under
 `tests/TestData/ActiveSyntax/benchmarks/`.
 
-These seven subjects contain 25 deliberately vulnerable cases and 25 safe controls.
+The seven current subjects contain 30 deliberately vulnerable cases and 26 safe controls.
 They are analysis inputs, not programs to execute against real services: security
 cases include shell execution, file writes, and SQL sinks. SQL runtime regression
 tests use only an injected recording provider; do not run the security subjects
@@ -22,17 +22,16 @@ are no parse-error early returns or missing-file skips. "No warnings" means no
 finding in that subject's bug category, not an absence of unrelated diagnostics
 (for example, unchecked division can also overflow).
 
-All **25 vulnerable cases produce their declared diagnostic**. Twenty safe
-controls have no finding in their category. The remaining five are explicitly
+All **30 vulnerable cases produce their declared diagnostic**. Parameter
+refinements now narrow integer ranges and index bounds at entry. Assigning
+to the index or replacing the array invalidates their relationship.
+24 safe controls have no finding in their category. The remaining two are explicitly
 pinned false-positive limitations, not successful safety proofs:
 
 | Subject | Safe control | Current finding | Limitation |
 |---|---|---|---|
 | command-injection | SafeEscapedCommand | Calor0982 | Taint propagation does not prove POSIX single-quote escaping safe. |
 | path-traversal | SafeSanitizedPath | Calor0983 | The analyzer does not prove that basename extraction plus rejection of `.` and `..` confines the path. This assumes trusted parent directories, not protection against symlink attacks. |
-| overflow | SafeSmallValues | Calor0923 | Numeric precondition ranges are not imported into the typed CFG state. |
-| overflow | SafeBoundedShift | Calor0923 | Same precondition-range limitation. Both operand and shift count must be bounded; bounding only the shift count was not safe. |
-| bounds-violation | SafeWithPrecondition | Calor0921 | Array-length inequalities in preconditions are not imported into the typed CFG state. |
 
 `SafeCaseGaps` in the regression test names these exact controls. Removing a
 warning requires removing its gap entry; an unexpected warning or a missing
@@ -67,7 +66,7 @@ Runtime tests check its actual quote-escaping output and all six subjects' query
 operation, and separate parameter delivery to a recording provider. Default
 analysis intentionally does not infer a sanitizer from a local helper's name or
 implementation: without the explicit contract, `SafeEscapedInput` is also flagged,
-as a separate regression asserts. Thus the 25/25 seeded findings and 20/25 safe
+as a separate regression asserts. Thus the 30/30 seeded findings and 24/26 safe
 controls above describe the benchmark's explicit API model, not an unconditional
 default-analysis proof of SQL escaping.
 

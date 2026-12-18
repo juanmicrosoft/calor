@@ -59,6 +59,8 @@ public sealed class BugPatternResult
 /// </summary>
 public sealed class BugPatternOptions
 {
+    internal IReadOnlySet<BoundExpression>? ParameterRefinements { get; init; }
+
     /// <summary>
     /// Enable division by zero checking.
     /// </summary>

@@ -1,4 +1,5 @@
 using System.Reflection;
+using Calor.Compiler.Analysis;
 using Calor.Compiler.Analysis.BugPatterns;
 using Calor.Compiler.Binding;
 using Calor.Compiler.CodeGen;
@@ -15,6 +16,61 @@ public class BugPatternRuntimeOracleTests
 {
     public static TheoryData<OracleCase> Corpus => new()
     {
+        OracleCase.ThrowsWithArguments("WideRange", """
+            module WideRange WideRange block
+              func Run public (int:x | ((# > 0) && (# < 100000000))) → int
+                !
+                return x * 100
+            """, DiagnosticCode.IntegerOverflow, typeof(OverflowException), [30_000_000]),
+        OracleCase.ThrowsWithArguments("DisjunctiveRange", """
+            module DisjunctiveRange DisjunctiveRange block
+              func Run public (int:x | ((# > 0) || (# < 1000))) → int
+                !
+                return x * 100
+            """, DiagnosticCode.IntegerOverflow, typeof(OverflowException), [int.MaxValue]),
+        OracleCase.ThrowsWithArguments("OtherOperand", """
+            module OtherOperand OtherOperand block
+              func Run public (int:x, int:y | ((# > 0) && (# < 1000))) → int
+                !
+                return x * 100
+            """, DiagnosticCode.IntegerOverflow, typeof(OverflowException), [int.MaxValue, 1]),
+        OracleCase.ReturnsWithArguments("SmallValues", """
+            module SmallValues SmallValues block
+              func Run public (int:x | ((# > 0) && (# < 1000))) → int
+                !
+                return x * 100
+            """, DiagnosticCode.IntegerOverflow, 99900, [999]),
+        OracleCase.ReturnsWithArguments("BoundedShift", """
+            module BoundedShift BoundedShift block
+              func Run public (int:x | ((# >= -536870912) && (# <= 536870911))) → int
+                !
+                return x << 2
+            """, DiagnosticCode.IntegerOverflow, int.MinValue, [-536870912]),
+        OracleCase.ThrowsWithArguments("InclusiveLength", """
+            module InclusiveLength InclusiveLength block
+              func Run public (int:index | (# >= 0), int[]:items | (index <= #.Length)) → int
+                !
+                return items[index]
+            """, DiagnosticCode.IndexOutOfBounds, typeof(IndexOutOfRangeException), [1, new[] { 7 }]),
+        OracleCase.ThrowsWithArguments("MissingLowerBound", """
+            module MissingLowerBound MissingLowerBound block
+              func Run public (int:index, int[]:items | (index < #.Length)) → int
+                !
+                return items[index]
+            """, DiagnosticCode.IndexOutOfBounds, typeof(IndexOutOfRangeException), [-1, new[] { 7 }]),
+        OracleCase.ThrowsWithArguments("IncrementedIndex", """
+            module IncrementedIndex IncrementedIndex block
+              func Run public (int:index | (# >= 0), int[]:items | (index < #.Length)) → int
+                !
+                set index index + 1
+                return items[index]
+            """, DiagnosticCode.IndexOutOfBounds, typeof(IndexOutOfRangeException), [0, new[] { 7 }]),
+        OracleCase.ReturnsWithArguments("BoundedIndex", """
+            module BoundedIndex BoundedIndex block
+              func Run public (int:index | (# >= 0), int[]:items | (index < #.Length)) → int
+                !
+                return items[index]
+            """, DiagnosticCode.IndexOutOfBounds, 7, [0, new[] { 7 }]),
         OracleCase.Throws(
             "DivisionUnsafe",
             """
@@ -583,6 +639,87 @@ public class BugPatternRuntimeOracleTests
         Assert.IsType<IndexOutOfRangeException>(exception.InnerException);
     }
 
+    [Fact]
+    public void ClassMethodRefinementDoesNotProtectAnotherOverload()
+    {
+        var diagnostics = Analyze("""
+            module Methods
+              class Calculator public
+                func Scale public (int:x | ((# > 0) && (# < 1000))) → int
+                  !
+                  return x * 100
+                func Scale public (int:x, int:y) → int
+                  !
+                  return x * 100
+            """);
+        var overflow = Assert.Single(diagnostics, d => d.Code == DiagnosticCode.IntegerOverflow);
+        Assert.Equal(8, overflow.Span.Line);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("set items other", true)]
+    [InlineData("Change(ref index)", true)]
+    [InlineData("Replace(out index)", true)]
+    public void WritesInvalidateEntryBounds(string write, bool expected)
+    {
+        var diagnostics = Analyze($$"""
+            module Writes
+              func Change (ref int:x) → void
+                ! mut
+                set x -1
+              func Replace (out int:x) → void
+                ! mut
+                set x -1
+              func Run public (int:index, int[]:items | ((index >= 0) && (index < #.Length)), int[]:other) → int
+                ! mut
+                {{write}}
+                return items[index]
+            """);
+        Assert.Equal(expected, diagnostics.Any(d => d.Code == DiagnosticCode.IndexOutOfBounds));
+    }
+
+    [Fact]
+    public void ContradictoryEntryRangeReportsSkippedAnalysisInsteadOfBodyFindings()
+    {
+        var diagnostics = Analyze("""
+            module Contradiction
+              func Run public (int:x | ((# > 0) && (# < 0)), int:y) → int
+                !
+                return y * 100
+            """);
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCode.BugPatternAnalysisIncomplete
+            && d.Message.Contains("exclude every entry state", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCode.IntegerOverflow);
+    }
+
+    [Fact]
+    public void UnmodeledEntryArithmeticDoesNotMakeBodyUnreachable()
+    {
+        var diagnostics = Analyze("""
+            module Unmodeled
+              func Run public (int:x | ((# > 0) && ((# + 1) < 0)), int:y) → int
+                !
+                return y * 100
+            """);
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCode.IntegerOverflow);
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCode.BugPatternAnalysisIncomplete
+            && d.Message.Contains("exclude every entry state", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ReassignmentInvalidatesEntryRange()
+    {
+        var diagnostics = Analyze("""
+            module Writes
+              func Run public (int:x | ((# > 0) && (# < 1000)), int:y) → int
+                !
+                set x y
+                return x * 100
+            """);
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCode.IntegerOverflow);
+    }
+
     private static DiagnosticBag Analyze(string source)
     {
         var diagnostics = new DiagnosticBag();
@@ -593,20 +730,21 @@ public class BugPatternRuntimeOracleTests
         Assert.False(
             diagnostics.HasErrors,
             string.Join(Environment.NewLine, diagnostics.Errors));
-        var bound = new Calor.Compiler.Binding.Binder(diagnostics).Bind(module);
-        Assert.False(
-            diagnostics.HasErrors,
-            string.Join(Environment.NewLine, diagnostics.Errors));
+        new Calor.Compiler.Binding.Binder(diagnostics).Bind(module);
+        Assert.False(diagnostics.HasErrors, string.Join(Environment.NewLine, diagnostics.Errors));
 
         var findings = new DiagnosticBag();
-        new BugPatternRunner(
-            findings,
-            new BugPatternOptions
+        new VerificationAnalysisPass(findings, new VerificationAnalysisOptions
+        {
+            EnableDataflow = false,
+            EnableTaintAnalysis = false,
+            BugPatternOptions = new BugPatternOptions
             {
                 CheckMissingPreconditions = false,
                 ReportOnlyVerified = true,
                 UseZ3Verification = false,
-            }).Check(bound);
+            },
+        }).Analyze(module);
         return findings;
     }
 

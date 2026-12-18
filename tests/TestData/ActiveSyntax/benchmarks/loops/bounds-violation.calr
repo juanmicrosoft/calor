@@ -73,3 +73,19 @@ module BoundsViolationBenchmark BoundsViolationBenchmark
     // SAFE: Precondition guarantees valid index
     // EXPECTED: No warnings
     return items[index]
+
+  func InclusiveLength public (int:index | (# >= 0), int[]:items | (index <= #.Length)) → int
+    !
+    // EXPECTED: Calor0921 Index Out of Bounds
+    return items[index]
+
+  func MissingLowerBound public (int:index, int[]:items | (index < #.Length)) → int
+    !
+    // EXPECTED: Calor0921 Index Out of Bounds
+    return items[index]
+
+  func IncrementedIndex public (int:index | (# >= 0), int[]:items | (index < #.Length)) → int
+    !
+    set index index + 1
+    // EXPECTED: Calor0921 Index Out of Bounds
+    return items[index]

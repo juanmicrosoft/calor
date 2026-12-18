@@ -177,10 +177,8 @@ public sealed class VerificationAnalysisPass
         }
 
         // Run analyses on the bound module with contract info
-        var result = AnalyzeBoundCore(
-            boundModule,
-            guardedParams,
-            BuildGuardedParameterIds(module, boundModule));
+        var (guardedIds, refinements) = BuildEntryFacts(module, boundModule, binder.BoundContractExpressions);
+        var result = AnalyzeBoundCore(boundModule, guardedParams, guardedIds, refinements);
 
         // Run contract inference if enabled
         var contractsInferred = 0;
@@ -462,7 +460,8 @@ public sealed class VerificationAnalysisPass
     private VerificationAnalysisResult AnalyzeBoundCore(
         BoundModule module,
         Dictionary<string, HashSet<string>>? preconditionGuardedParams,
-        IReadOnlyDictionary<SymbolId, IReadOnlySet<SymbolId>>? guardedParameterIds)
+        IReadOnlyDictionary<SymbolId, IReadOnlySet<SymbolId>>? guardedParameterIds,
+        IReadOnlySet<BoundExpression>? refinements = null)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var dataflowIssues = 0;
@@ -501,7 +500,8 @@ public sealed class VerificationAnalysisPass
             {
                 var bugOptions = CreateBugPatternOptions(
                     preconditionGuardedParams,
-                    guardedParameterIds);
+                    guardedParameterIds,
+                    refinements);
                 var bugRunner = new BugPatternRunner(_diagnostics, bugOptions);
                 var beforeCount = _diagnostics.Count;
                 bugRunner.CheckFunction(function);
@@ -538,7 +538,8 @@ public sealed class VerificationAnalysisPass
 
     private BugPatternOptions CreateBugPatternOptions(
         Dictionary<string, HashSet<string>>? guardedNames,
-        IReadOnlyDictionary<SymbolId, IReadOnlySet<SymbolId>>? guardedIds)
+        IReadOnlyDictionary<SymbolId, IReadOnlySet<SymbolId>>? guardedIds,
+        IReadOnlySet<BoundExpression>? refinements)
     {
         var configured = _options.BugPatternOptions;
         return new BugPatternOptions
@@ -555,12 +556,16 @@ public sealed class VerificationAnalysisPass
             PreconditionGuardedParams = configured?.PreconditionGuardedParams ?? guardedNames,
             PreconditionGuardedParameterIds =
                 configured?.PreconditionGuardedParameterIds ?? guardedIds,
+            ParameterRefinements = refinements,
         };
     }
 
-    private static IReadOnlyDictionary<SymbolId, IReadOnlySet<SymbolId>>
-        BuildGuardedParameterIds(ModuleNode module, BoundModule boundModule)
+    private static (IReadOnlyDictionary<SymbolId, IReadOnlySet<SymbolId>> GuardedIds,
+        IReadOnlySet<BoundExpression> Refinements) BuildEntryFacts(
+            ModuleNode module, BoundModule boundModule,
+            IReadOnlyDictionary<ExpressionNode, BoundExpression> boundContracts)
     {
+        var refinements = new HashSet<BoundExpression>(ReferenceEqualityComparer.Instance);
         var namesByDeclaration = new Dictionary<TextSpan, HashSet<string>>();
         foreach (var node in DescendantsAndSelf(module))
         {
@@ -617,19 +622,25 @@ public sealed class VerificationAnalysisPass
                 .ToHashSet();
         }
 
-        return result;
+        return (result, refinements);
 
         void Register(
             TextSpan span,
             IReadOnlyList<ParameterNode> parameters,
             IReadOnlyList<RequiresNode> preconditions)
         {
-            preconditions = ContractVerifier.EffectivePreconditions(parameters, preconditions);
-            if (preconditions.Count == 0)
+            var projected = RefinementPreconditions.Effective(parameters, []);
+            if (projected.Count == 0 && preconditions.Count == 0)
                 return;
 
             var parameterNames = parameters.Select(parameter => parameter.Name).ToHashSet();
             var guarded = new HashSet<string>();
+            foreach (var refinement in projected)
+            {
+                if (boundContracts.TryGetValue(refinement.Condition, out var condition))
+                    refinements.Add(condition);
+                CollectProvablyNonZeroNames(refinement.Condition, parameterNames, guarded);
+            }
             foreach (var precondition in preconditions)
                 CollectProvablyNonZeroNames(precondition.Condition, parameterNames, guarded);
             if (guarded.Count > 0)

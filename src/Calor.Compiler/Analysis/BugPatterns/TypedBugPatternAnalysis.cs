@@ -91,18 +91,21 @@ internal sealed class TypedBugPatternAnalysis
             return;
         }
 
-        var entryStates = ComputeEntryStates(cfg);
+        var initial = CreateInitialState();
+        if (!initial.IsReachable)
+            return;
+        var entryStates = ComputeEntryStates(cfg, initial);
         Inspect(cfg, entryStates);
 
         if (_enabled.HasFlag(TypedBugPatternKind.OffByOne))
             CheckOffByOne();
     }
 
-    private Dictionary<BasicBlock, FlowState> ComputeEntryStates(ControlFlowGraph cfg)
+    private Dictionary<BasicBlock, FlowState> ComputeEntryStates(ControlFlowGraph cfg, FlowState initial)
     {
         var entries = new Dictionary<BasicBlock, FlowState>
         {
-            [cfg.Entry] = CreateInitialState(),
+            [cfg.Entry] = initial,
         };
         var queue = new Queue<BasicBlock>();
         var queued = new HashSet<BasicBlock>();
@@ -181,8 +184,46 @@ internal sealed class TypedBugPatternAnalysis
             }
             state = state.StrongUpdate(parameter, value);
         }
+        // ContractConditions also contains postconditions. Only projected entry
+        // predicates identified by the binder may narrow this callable's state.
+        if (_options.ParameterRefinements is { Count: > 0 } refinements)
+        {
+            foreach (var condition in _function.ContractConditions)
+            {
+                if (!refinements.Contains(condition) || !IsEntryComparison(condition))
+                    continue;
+                state = RefineCondition(condition, assumeTrue: true, state);
+                if (!state.IsReachable)
+                {
+                    ReportIncomplete(condition.Span,
+                        "Bug-pattern analysis skipped the body because parameter refinements exclude every entry state");
+                    return state;
+                }
+            }
+        }
         return state;
     }
+
+    private bool IsEntryComparison(BoundExpression condition)
+    {
+        if (condition is not BoundBinaryExpression binary)
+            return false;
+        if (binary.Operator is BinaryOperator.And or BinaryOperator.Or)
+            return binary.Children.All(IsEntryComparison);
+
+        return IsComparison(binary.Operator) && binary.Children.All(IsEntryOperand);
+    }
+
+    private bool IsEntryOperand(BoundExpression operand) =>
+        operand is BoundIntLiteral or BoundUnaryExpression { Operator: UnaryOperator.Negate, Operand: BoundIntLiteral }
+        || (operand is BoundVariableExpression variable && IsParameter(variable)
+            && TryGetIntegralType(variable.Type.DisplayString, out _))
+        || (operand is BoundArrayLength { Array: BoundVariableExpression array } && IsParameter(array)
+            && TryGetSequenceKind(TypeIdentity.Canonicalize(array.Type.DisplayString), out var kind, out _)
+            && kind == SequenceKind.Array);
+
+    private bool IsParameter(BoundVariableExpression variable) =>
+        !variable.SymbolId.IsNone && _function.Symbol.Parameters.Any(p => p.Id == variable.SymbolId);
 
     private FlowState TransferBlock(BasicBlock block, FlowState input)
     {

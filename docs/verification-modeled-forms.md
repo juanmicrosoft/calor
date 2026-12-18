@@ -175,10 +175,11 @@ findings do not use a second Z3 translator. `TypedBugPatternAnalysis` consumes t
 bound tree and shared CFG directly:
 
 - facts are keyed by `SymbolId`; assignments and `ref`/`out` calls are strong updates;
-- authoritative `SymbolId` precondition maps disable the legacy name fallback, so
-  overloads cannot inherit another declaration's guard; the maps contain only
-  constraints that prove nonzero (`!= 0`, strict sign bounds, equality to a
-  nonzero constant, or disjunctions whose every arm excludes zero);
+- authoritative `SymbolId` nonzero guards disable the legacy name fallback, so
+  overloads cannot inherit another declaration's guard. For each callable, the AST
+  analysis pass also applies typed CFG narrowing at entry to supported integral
+  comparisons and one-dimensional array-length bounds in bound parameter
+  refinements, excluding postconditions and `out` refinements;
 - true and false CFG edges receive positive and negated refinements respectively;
 - constant conditions are evaluated before edge propagation, pruning infeasible CFG
   branches rather than analyzing dead bug seeds;

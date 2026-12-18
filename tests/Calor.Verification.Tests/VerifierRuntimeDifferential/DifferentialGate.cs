@@ -19,7 +19,7 @@ internal static class DifferentialGate
     // the whitelist's prose now states the v0.15 default-on elision; the modeled-form
     // inventory (the denominator) is unchanged.
     public const string PinnedWhitelistSha256 =
-        "c296720f268c497cf93e3d27943f3a0a750ed09abce3badcb5822c4e0bd5e932";
+        "a2ae4999d086d18cc09c1b787f7b873308bda9c1192fcd81bd17486f1b30d68f";
     internal const string ProbeFieldType = "u8";
     internal const byte ProbeFieldWitness = byte.MaxValue;
     internal const string RuntimeCultureName = "en-US";

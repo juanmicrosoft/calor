@@ -21,9 +21,6 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
     {
         ["security/command-injection.calr:SafeEscapedCommand"] = DiagnosticCode.CommandInjection,
         ["security/path-traversal.calr:SafeSanitizedPath"] = DiagnosticCode.PathTraversal,
-        ["arithmetic/overflow.calr:SafeSmallValues"] = DiagnosticCode.IntegerOverflow,
-        ["arithmetic/overflow.calr:SafeBoundedShift"] = DiagnosticCode.IntegerOverflow,
-        ["loops/bounds-violation.calr:SafeWithPrecondition"] = DiagnosticCode.IndexOutOfBounds,
     };
 
     [Theory]
@@ -31,8 +28,8 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
     [InlineData("security/sql-injection.calr", 6, 3)]
     [InlineData("security/path-traversal.calr", 6, 3)]
     [InlineData("arithmetic/div-by-zero.calr", 8, 4)]
-    [InlineData("arithmetic/overflow.calr", 8, 4)]
-    [InlineData("loops/bounds-violation.calr", 8, 4)]
+    [InlineData("arithmetic/overflow.calr", 11, 7)]
+    [InlineData("loops/bounds-violation.calr", 11, 7)]
     [InlineData("null-safety/null-deref.calr", 8, 3)]
     public void Subjects_ParseBindCompileAndVerifySeededFindings_WithNamedSafeCaseGaps(
         string relativePath, int functionCount, int seededFindingCount)
