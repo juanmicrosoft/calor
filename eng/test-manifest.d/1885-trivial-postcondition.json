@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1885: informational postcondition lint independence, declared types, conditional proofs and unavailable Z3"
+}

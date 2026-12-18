@@ -1287,6 +1287,9 @@ public static class DiagnosticCode
     /// </summary>
     public const string LintPreferMatch = "Calor1306";
 
+    /// <summary>Info: a postcondition is true without body or precondition assumptions.</summary>
+    public const string LintTrivialPostcondition = "Calor1307";
+
     // Root compile command (Calor1310-1319)
 
     /// <summary>

@@ -5,6 +5,8 @@ using Calor.Compiler.Formatting;
 using Calor.Compiler.Init;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Telemetry;
+using Calor.Compiler.Verification;
+using Calor.Compiler.Verification.Z3;
 
 namespace Calor.Compiler.Commands;
 
@@ -183,6 +185,16 @@ public static class LintCommand
                     suppressedFixFiles++;
                 }
 
+                var hasLintInfo = false;
+                if (!structuredOutput)
+                {
+                    foreach (var info in result.Diagnostics.Where(d => d.Code is DiagnosticCode.LintTrivialPostcondition or DiagnosticCode.Z3Unavailable))
+                    {
+                        hasLintInfo = true;
+                        Console.WriteLine($"{file.Name}:{info.Span.Line}: info {info.Code}: {info.Message}");
+                    }
+                }
+
                 totalIssues += result.Issues.Count;
 
                 if (result.Issues.Count > 0)
@@ -223,7 +235,7 @@ public static class LintCommand
                         Console.WriteLine($"Would fix: {file.Name} ({result.Issues.Count} issues)");
                     }
                 }
-                else if (verbose && !structuredOutput)
+                else if (verbose && !structuredOutput && !hasLintInfo)
                 {
                     Console.WriteLine($"{file.Name}: OK");
                 }
@@ -295,6 +307,38 @@ public static class LintCommand
         return exitCode;
     }
 
+    private static void DiagnoseTrivialPostconditions(
+        Ast.ModuleNode module, IEnumerable<Ast.FunctionNode> subjects, DiagnosticBag diagnostics)
+    {
+        using var context = Z3ContextFactory.Create();
+        using var verifier = new Z3Verifier(context, checkIntegerOverflow: module.ShouldCheckIntegerOverflow());
+        foreach (var function in subjects)
+        {
+            var variables = function.Parameters.Select(p => (p.Name, p.TypeName)).ToList();
+            if (variables.Any(p => p.Name == "result") ||
+                variables.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != variables.Count)
+                continue;
+
+            // Model result as another free input, not an output that the verifier must bind
+            // to a return expression. Neither entry refinements nor sibling clauses are premises.
+            var output = Analysis.ReturnShape.GetAsyncReturnTypes(
+                function.Output?.TypeName ?? "void", function.IsAsync, module,
+                function.TypeParameters.Select(p => p.Name)).BodyType;
+            if (!Analysis.ReturnShape.IsVoidType(output))
+                variables.Add(("result", output));
+
+            foreach (var post in function.Postconditions)
+            {
+                var query = verifier.VerifyPostcondition(variables, outputType: null,
+                    preconditions: [], postcondition: post, body: null);
+                if (query.Outcome is { Status: ProofStatus.Proven, IsVacuous: false } &&
+                    query.Warnings is not { Count: > 0 })
+                    diagnostics.ReportInfo(post.Span, DiagnosticCode.LintTrivialPostcondition,
+                        $"Postcondition in '{function.Name}' is always true without the body or preconditions; it constrains nothing.");
+            }
+        }
+    }
+
     private static async Task<LintResult> LintFileAsync(
         string filePath,
         bool verbose,
@@ -344,6 +388,18 @@ public static class LintCommand
         diagnostics.AddRange(LosslessSourceDocument.DiagnoseCanonicalUsage(source, filePath, ast));
         issues = diagnostics.Select(diagnostic =>
             new LintIssue(diagnostic.Span.Line, diagnostic.Code, diagnostic.Message)).ToList();
+
+        // Informational only: never count this as a format issue or attempt a fix.
+        var subjects = ContractVerificationPass.EnumerateContractBearers(ast)
+            .Where(function => function.Postconditions.Count > 0).ToList();
+        if (subjects.Count > 0)
+        {
+            if (Z3ContextFactory.IsAvailable)
+                DiagnoseTrivialPostconditions(ast, subjects, diagnostics);
+            else
+                diagnostics.ReportInfo(ast.Span, DiagnosticCode.Z3Unavailable,
+                    "Trivial postcondition lint skipped: Z3 is unavailable.");
+        }
 
         if (!attemptFix)
         {
