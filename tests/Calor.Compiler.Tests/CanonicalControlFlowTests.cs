@@ -18,6 +18,56 @@ namespace Calor.Compiler.Tests;
 
 public sealed class CanonicalControlFlowTests
 {
+    [Fact]
+    public void InvariantIdentifierPositions_PreClauseGrammar()
+    {
+        var module = Parse("""
+            module @invariant
+              enum Names
+                invariant
+              class @invariant
+                field int:@invariant public
+                property int:@invariant public
+                  get
+                func @invariant public (int:@invariant) → int
+                  !
+                  return this.@invariant
+              func @invariant (int:@invariant) → int
+                !
+                return @invariant
+              class Box<T>
+                where T: A.invariant
+                field invariant:Value
+              func Probe (invariant:x, A.invariant:y, List<invariant>:z) → invariant
+                !
+                let bool:matches = x is invariant
+                let bool:other = x is Names.invariant
+                let name = nameof(invariant)
+                let item = x.invariant
+                let value = x.invariant()
+                var int:@invariant = 0
+                set @invariant @invariant + 1
+                while true
+                  @invariant(1)
+                  break
+                do
+                  @invariant (2)
+                while false
+                for @invariant from 0 to 1
+                  x.@invariant(@invariant)
+                for @invariant = 0; @invariant < 1; @invariant = @invariant + 1
+                  @invariant(3)
+                each @invariant in z
+                  invariant.Run()
+                  @invariant(4)
+                each key, @invariant in z
+                  @invariant(5)
+                return new invariant()
+            """);
+        var loop = Assert.Single(module.Functions.Last().Body.OfType<WhileStatementNode>());
+        Assert.IsType<ExpressionStatementNode>(loop.Body[0]);
+    }
+
     [Theory]
     [InlineData("int", "7", "7")]
     [InlineData("long", "7", "7")]
