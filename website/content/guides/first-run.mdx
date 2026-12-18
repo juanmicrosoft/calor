@@ -1,0 +1,229 @@
+---
+title: "Run a Pull Request Gate on One C# Rule"
+section: "guides"
+order: 1.25
+description: "Convert a rewards rule, add a contract and see why a wider effect row fails review even when the result is correct."
+---
+
+A customer qualifies for a reward at 100 points. Should a change that lets
+the rule write to the console pass review if it still returns the right
+answer? In this example, **no**. The contract describes the answer. The
+effect row lists what the function may do. The gate compares both across
+commits, even when the implementation doesn't use its new permission.
+
+## Start with the C# solution
+
+Use Bash on Ubuntu 24.04 with Git, Python 3, `curl`, `unzip`, `jq` and the .NET 10 SDK
+selected by `global.json`. Build the checker from the same checkout as
+the [example solution](https://github.com/juanmicrosoft/calor/tree/main/tests/FirstRun).
+The script creates a separate Git repository in a fresh temporary directory.
+
+```bash
+git clone https://github.com/juanmicrosoft/calor.git
+cd calor
+src/Calor.Compiler/scripts/download-z3.sh
+dotnet build src/Calor.Compiler -c Release -p:RestoreLockedMode=true
+export PATH="$PWD/src/Calor.Compiler/bin/Release/net10.0:$PATH"
+work=$(mktemp -d)
+bash tests/FirstRun/prepare.sh "$work"
+cd "$work/repo"
+```
+
+Look for `Eligibility: all four cases passed.` twice. The C# test calls
+`IEligibility.Qualifies` at `int.MinValue`, 99, 100 and `int.MaxValue`.
+The first run uses `Before/Eligibility.cs`. The second uses a Calor project
+called `Kernel` behind the same C# interface. The kernel is just the rule,
+not the rest of the application.
+
+## Read the extraction
+
+Run `git diff baseline^ baseline` to see what the script already did:
+
+1. `calor convert Before/Eligibility.cs --validate -o "$work/Eligibility.calr"`
+   translates the class. `calor migrate` runs on a separate copy and writes
+   `$work/evidence/migrate.json`. Check `data.fileResults[0].losses`: it
+   must be `[]`. The script compares both outputs byte for byte. This rule
+   needs no preserved C#; preserved C# in a locked path would be a finding.
+2. Copy the output to `Kernel/Eligibility.calr`. Keep the converter's `!`
+   (a pure effect row). Write the postcondition by hand: the converter
+   translates the implementation, not the business requirement. Even a C#
+   guard that throws is not a contract it can recover.
+3. Add a `net10.0` project using `Microsoft.NET.Sdk` and the matching
+   `Calor.Sdk`. Run `calor ids sync Kernel --register Kernel/Eligibility.calr`
+   and commit `Kernel/.calor/ids.json` to track declaration identities.
+   Replace the old project in `Rewards.slnx` and the reference in
+   `Acceptance/Acceptance.csproj`, then rebuild and rerun the tests.
+
+Here is the manual edit from
+[`contract.patch`](https://github.com/juanmicrosoft/calor/blob/main/tests/FirstRun/contract.patch):
+
+```diff
+--- a/Kernel/Eligibility.calr
++++ b/Kernel/Eligibility.calr
+@@ -1,5 +1,6 @@
+ module Rewards Rewards overflow unchecked
+   module Eligibility
+     func Qualifies (int:points) → bool
+       !
++      => result == (points >= 100)
+       return (points >= 100)
+```
+
+## Compare two changes
+
+Both branches start at `baseline`. The gate reads
+[`.calor/obligations.json`](https://github.com/juanmicrosoft/calor/blob/main/tests/FirstRun/.calor/obligations.json)
+from that **base commit**, not the proposal. It locks `Kernel` and protects
+the test project, solution and configuration paths.
+
+```bash
+git diff baseline widen
+calor classify-change baseline widen
+```
+
+Expect **exit 1**. Changing `!` to `! cw` permits console writes. No
+write was added. The JSON says `classification: obligation-changing` and
+`approved: false`. The `effect-row` and `signature` findings both refer
+to **one** declaration, `Qualifies`.
+
+```bash
+git diff baseline body
+calor classify-change baseline body
+```
+
+Expect **exit 0**. `points > 99` replaces `points >= 100` in the body
+only. The report says `implementation-only` with `findings: []`. That
+classification alone doesn't establish that the new answer is correct.
+
+## Check the result separately
+
+```bash
+for ref in widen body; do
+  git show "$ref:Kernel/Eligibility.calr" > "$work/Eligibility.calr"
+  (cd "$work" && calor verify Eligibility.calr --obligations --strict --format json)
+done
+```
+
+Download `calor-evidence` from the latest successful
+[First Calor gate run](https://github.com/juanmicrosoft/calor/actions/workflows/first-run.yml).
+Pair each `*-gate.json` with its
+`*-strict.json`. Both gate records report `trustRoots: locked`.
+The SHA-256 in `lockedSources` must match the proof's
+`data.obligations.files[0].evidence.input.sha256` for that revision.
+Under `data.obligations`, both runs report `strict: true`, `complete: true`,
+`exitCode: 0`, `counts.status.proven: 1` and `counts.byKind.Postcondition: 1`.
+The proof covers the result **on normal return**. It doesn't guarantee
+termination, check the C# caller or approve the wider row. The four runtime
+cases exercise the interface; they don't cover every integer.
+
+## Copy the pull request workflow
+
+In [one CI run](https://github.com/juanmicrosoft/calor/actions/runs/50358959500)
+on `ubuntu-24.04`, the first verdict took **77,915 ms** from just before
+clean checkout through the `widen` exit. That includes building the checker
+and preparing the fixture. The `body` verdict arrived **79,502 ms** from
+the same start. These are measurements of that run, not a time estimate
+for your repository.
+
+Save the [workflow](https://github.com/juanmicrosoft/calor/blob/main/.github/workflows/first-run.yml)
+as `.github/workflows/first-run.yml`. In Calor's repository the job expects
+the first rejection, so the demo passes. In another repository it builds a
+pinned checker and compares the actual pull request base and head. Commit
+the policy and baseline kernel first. The sample expects exactly one locked
+source, `Kernel/Eligibility.calr`, with one postcondition. It reads the head
+file from Git without running your project. Keep your build and tests in CI
+as separate steps.
+
+```yaml
+name: First Calor gate
+on:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # In Calor itself replay two fixture commits. Copies check the real PR.
+      DEMO: ${{ github.repository == 'juanmicrosoft/calor' }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Start clone clock
+        run: |
+          echo "CALOR_HOME=$RUNNER_TEMP/calor-home" >> "$GITHUB_ENV"
+          echo "START=$(python3 -c 'import time; print(time.monotonic_ns())')" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          repository: juanmicrosoft/calor
+          ref: ${{ env.DEMO == 'true' && github.sha || 'd3c076f54b14cf7c27553a20540dd06e63b17276' }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Build checker
+        run: |
+          dotnet build src/Calor.Compiler -c Release -p:RestoreLockedMode=true
+          echo "$PWD/src/Calor.Compiler/bin/Release/net10.0" >> "$GITHUB_PATH"
+      - name: Prepare C# and converted fixture revisions
+        if: env.DEMO == 'true'
+        run: bash tests/FirstRun/prepare.sh "$RUNNER_TEMP"
+      - uses: actions/checkout@v4
+        if: env.DEMO != 'true'
+        with:
+          # Fetch the merge ref so both parents are present even on fork PRs.
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          path: repo
+          persist-credentials: false
+      - name: Compare committed inputs and check the head contract
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/evidence"
+          mkdir -p "$out"
+          if [[ $DEMO == true ]]; then
+            cd "$RUNNER_TEMP/repo"
+            BASE=$(git rev-parse baseline)
+            heads=(widen body)
+          else
+            cd repo
+            heads=("$HEAD")
+          fi
+          for ref in "${heads[@]}"; do
+            head=$(git rev-parse --verify "$ref^{commit}")
+            gate="$out/$ref-gate.json"
+            status=0
+            calor classify-change "$BASE" "$head" > "$gate" || status=$?
+            elapsed=$(( ( $(python3 -c 'import time; print(time.monotonic_ns())') - START ) / 1000000 ))
+            echo "$ref: classify-change exit $status at $elapsed ms on ubuntu-24.04" | tee -a "$GITHUB_STEP_SUMMARY"
+            cat "$gate"
+            # Read the blob, never run the proposed project. This sample expects exactly one rule.
+            git show "$head:Kernel/Eligibility.calr" > "$RUNNER_TEMP/Eligibility.calr"
+            digest=$(sha256sum "$RUNNER_TEMP/Eligibility.calr" | cut -d' ' -f1)
+            proof="$out/$ref-strict.json"
+            (cd "$RUNNER_TEMP" && calor verify Eligibility.calr --obligations --strict --format json) > "$proof"
+            jq -e --arg digest "$digest" '.data.obligations |
+              .strict and .complete and .exitCode == 0 and .counts.status.proven == 1 and
+              .counts.byKind.Postcondition == 1 and [.files[].evidence.input.sha256] == [$digest]' "$proof"
+            jq -e --arg base "$BASE" --arg head "$head" --arg digest "$digest" '
+              .base == $base and .head == $head and .trustRoots == "locked" and
+              .lockedSources == [{path:"Kernel/Eligibility.calr", sha256:$digest}]' "$gate"
+            if [[ $DEMO == true && $ref == widen ]]; then
+              [[ $status == 1 ]]
+              jq -e '.classification == "obligation-changing" and .approved == false and
+                any(.findings[]; .reason == "effect-row" and .path == "Kernel/Eligibility.calr")' "$gate"
+            else
+              [[ $status == 0 ]]
+              jq -e '.classification == "implementation-only" and .findings == []' "$gate"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calor-evidence
+          path: ${{ runner.temp }}/evidence/*.json
+          if-no-files-found: error
+```
