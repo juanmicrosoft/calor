@@ -77,7 +77,9 @@ Options:
 Commands:
   convert <input>                Convert a single file between C# and Calor
   migrate <path>                 Migrate an entire project between C# and Calor
-  benchmark <project>            Compare Calor vs C# across 7 evaluation categories
+  ids                            Manage tooling-owned declaration IDs; use ids sync PROJECT --register FILE
+  classify-change <base> <head>  Compare committed Calor obligations offline against the base policy
+  verify <files>                 Verify contracts in Calor files using Z3 SMT solver
   init                           Initialize the current directory for Calor development with AI coding agents
   format <files>                 Format Calor source files to canonical style
   rename <path>                  Rename a symbol and every reference to it
@@ -87,21 +89,13 @@ Commands:
   analyze, assess <path>         Assess C# files for Calor migration potential
   analyze-convertibility <path>  Analyze how likely C# code is to successfully convert to Calor
   hook                           AI agent hook commands for Calor-first enforcement
-  ids                            Manage tooling-owned declaration IDs; use ids sync PROJECT --register FILE
   fix <root>                     Apply safe diagnostic patches, or migrate a breaking-window batch [default: .]
   effects                        Work with effect declarations and manifests
   import <package>               Generate effect manifests (and assumed-provenance contract facts) for a package's public surface
-  verify <files>                 Verify contracts in Calor files using Z3 SMT solver
   review-packet <files>          Assemble a per-change review packet that leads with the unproven remainder
-  classify-change <base> <head>  Compare committed Calor obligations offline against the base policy
   lsp                            Start the Calor Language Server (stdio transport)
   mcp                            Start the Calor MCP server for AI coding agents
   primer                         Print the Calor syntax primer
-  feature-check <feature>        Check if a C# feature is supported in Calor conversion
-  coverage <file>                Analyze a C# file for Calor conversion coverage and blockers
-  self-test                      Verify compiler correctness by compiling embedded reference files and diffing output against golden files
-  self-check                     Verify that agent-facing artifacts stay in sync with the implementation
-  evaluation                     Evaluation harness for the Calor-native type-system research plan (Phase 0+).
   run <path>                     Compile and execute a Calor program (no project file required)
   test <path>                    Compile Calor sources and run tests against them (no project file required)
   check <path>                   Build, test and verify one source snapshot; report failures and stale conversions
@@ -217,6 +211,156 @@ Options:
 
 Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
 Missing argument: exit=1 stderr="Required argument missing for command: \u0027migrate\u0027.\n\n"
+## calor ids
+Aliases: []
+Argument retired-action arity=0..100000 default=none
+Description:
+  Manage tooling-owned declaration IDs; use ids sync PROJECT --register FILE
+
+Usage:
+  calor ids [command] [options]
+
+Options:
+  --no-telemetry       Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview  Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help       Show help and usage information
+
+Commands:
+  check <paths>   Synchronize and validate sidecar declaration identities
+  index <paths>   Synchronize and export sidecar declaration identities
+  sync <project>  Synchronize declaration identities without rewriting source
+
+Unknown option: accepted by parser (not invoked)
+Missing argument: accepted by parser (not invoked)
+## calor ids check
+Aliases: []
+Argument paths arity=1..100000 default=none
+Option --allow-test-ids aliases=[] arity=0..1 required=False recursive=False default=false
+Option --verbose aliases=["-v"] arity=0..1 required=False recursive=False default=false
+Option --format aliases=["-f"] arity=1..1 required=False recursive=False default="text"
+Description:
+  Synchronize and validate sidecar declaration identities
+
+Usage:
+  calor ids check <paths>... [options]
+
+Arguments:
+  <paths>  Active .calr files or directories of registered files
+
+Options:
+  --allow-test-ids       Allow test identities in the sidecar
+  -v, --verbose          Show detailed output
+  -f, --format <format>  Output format: text or json (envelope v1.1) [default: text]
+  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help         Show help and usage information
+
+Unknown option: accepted by parser (not invoked)
+Missing argument: exit=1 stderr="Required argument missing for command: \u0027check\u0027.\n\n"
+## calor ids index
+Aliases: []
+Argument paths arity=1..100000 default=none
+Option --output aliases=["-o"] arity=1..1 required=False recursive=False default=none
+Description:
+  Synchronize and export sidecar declaration identities
+
+Usage:
+  calor ids index <paths>... [options]
+
+Arguments:
+  <paths>  Active .calr files or directories of registered files
+
+Options:
+  -o, --output <output>  Output file path (default: calor.ids.json)
+  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help         Show help and usage information
+
+Unknown option: accepted by parser (not invoked)
+Missing argument: exit=1 stderr="Required argument missing for command: \u0027index\u0027.\n\n"
+## calor ids sync
+Aliases: []
+Argument project arity=1..1 default=none
+Option --register aliases=[] arity=1..100000 required=False recursive=False default=none
+Description:
+  Synchronize declaration identities without rewriting source
+
+Usage:
+  calor ids sync <project> [options]
+
+Arguments:
+  <project>  Project root containing .calor/ids.json
+
+Options:
+  --register <register>  Explicit active .calr files to register (never discovers historical fixtures)
+  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help         Show help and usage information
+
+Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
+Missing argument: exit=1 stderr="Required argument missing for command: \u0027sync\u0027.\n\n"
+## calor classify-change
+Aliases: []
+Argument base arity=1..1 default=none
+Argument head arity=1..1 default=none
+Option --approval aliases=[] arity=1..1 required=False recursive=False default=none
+Description:
+  Compare committed Calor obligations offline against the base policy
+
+Usage:
+  calor classify-change <base> <head> [options]
+
+Arguments:
+  <base>  Trusted base commit or ref
+  <head>  Proposed commit or ref
+
+Options:
+  --approval <approval>  Independent signed approval outside the repository
+  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help         Show help and usage information
+
+Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
+Missing argument: exit=1 stderr="Required argument missing for command: \u0027classify-change\u0027.\nRequired argument missing for command: \u0027classify-change\u0027.\n\n"
+## calor verify
+Aliases: []
+Argument files arity=1..100000 default=none
+Option --format aliases=["-f"] arity=1..1 required=False recursive=False default="text"
+Option --output aliases=["-o"] arity=1..1 required=False recursive=False default=none
+Option --verbose aliases=["-v"] arity=0..1 required=False recursive=False default=false
+Option --timeout aliases=["-t"] arity=1..1 required=False recursive=False default=5000
+Option --no-cache aliases=[] arity=0..1 required=False recursive=False default=false
+Option --clear-cache aliases=[] arity=0..1 required=False recursive=False default=false
+Option --no-implicit-system aliases=[] arity=0..1 required=False recursive=False default=false
+Option --weakening-check aliases=[] arity=1..1 required=False recursive=False default=none
+Option --obligations aliases=[] arity=0..1 required=False recursive=False default=false
+Option --strict aliases=[] arity=0..1 required=False recursive=False default=false
+Description:
+  Verify contracts in Calor files using Z3 SMT solver
+
+Usage:
+  calor verify <files>... [options]
+
+Arguments:
+  <files>  The Calor source file(s) to verify
+
+Options:
+  -f, --format <format>                Output format: text or json [default: text]
+  -o, --output <output>                Output file (stdout if not specified)
+  -v, --verbose                        Enable verbose output with detailed verification info
+  -t, --timeout <timeout>              Z3 solver timeout per contract in milliseconds (default: 5000) [default: 5000]
+  --no-cache                           Disable verification result caching
+  --clear-cache                        Clear verification cache before verifying
+  --no-implicit-system                 Validate without the implicit System project import
+  --weakening-check <weakening-check>  M-G4 mode (gates doc Annex A-1.3): with exactly two input files (frozen, final), mechanically decide whether the named declaration's requires/=> conjunction was weakened — prints a JSON verdict, exit 0
+  --obligations                        Report contracts and tracker obligations without writing C#
+  --strict                             With --obligations, exit 3 for incomplete conditional normal-return verification
+  --no-telemetry                       Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
+  --telemetry-preview                  Print schema-approved telemetry payloads locally to stderr without network transmission
+  -?, -h, --help                       Show help and usage information
+
+Unknown option: accepted by parser (not invoked)
+Missing argument: exit=1 stderr="Required argument missing for command: \u0027verify\u0027.\n\n"
 ## calor benchmark
 Aliases: []
 Argument project arity=0..1 default=none
@@ -841,94 +985,6 @@ Options:
 
 Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
 Missing value for --phase: exit=1 stderr="Required argument missing for option: \u0027--phase\u0027.\n\n"
-## calor ids
-Aliases: []
-Argument retired-action arity=0..100000 default=none
-Description:
-  Manage tooling-owned declaration IDs; use ids sync PROJECT --register FILE
-
-Usage:
-  calor ids [command] [options]
-
-Options:
-  --no-telemetry       Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
-  --telemetry-preview  Print schema-approved telemetry payloads locally to stderr without network transmission
-  -?, -h, --help       Show help and usage information
-
-Commands:
-  check <paths>   Synchronize and validate sidecar declaration identities
-  index <paths>   Synchronize and export sidecar declaration identities
-  sync <project>  Synchronize declaration identities without rewriting source
-
-Unknown option: accepted by parser (not invoked)
-Missing argument: accepted by parser (not invoked)
-## calor ids check
-Aliases: []
-Argument paths arity=1..100000 default=none
-Option --allow-test-ids aliases=[] arity=0..1 required=False recursive=False default=false
-Option --verbose aliases=["-v"] arity=0..1 required=False recursive=False default=false
-Option --format aliases=["-f"] arity=1..1 required=False recursive=False default="text"
-Description:
-  Synchronize and validate sidecar declaration identities
-
-Usage:
-  calor ids check <paths>... [options]
-
-Arguments:
-  <paths>  Active .calr files or directories of registered files
-
-Options:
-  --allow-test-ids       Allow test identities in the sidecar
-  -v, --verbose          Show detailed output
-  -f, --format <format>  Output format: text or json (envelope v1.1) [default: text]
-  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
-  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
-  -?, -h, --help         Show help and usage information
-
-Unknown option: accepted by parser (not invoked)
-Missing argument: exit=1 stderr="Required argument missing for command: \u0027check\u0027.\n\n"
-## calor ids index
-Aliases: []
-Argument paths arity=1..100000 default=none
-Option --output aliases=["-o"] arity=1..1 required=False recursive=False default=none
-Description:
-  Synchronize and export sidecar declaration identities
-
-Usage:
-  calor ids index <paths>... [options]
-
-Arguments:
-  <paths>  Active .calr files or directories of registered files
-
-Options:
-  -o, --output <output>  Output file path (default: calor.ids.json)
-  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
-  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
-  -?, -h, --help         Show help and usage information
-
-Unknown option: accepted by parser (not invoked)
-Missing argument: exit=1 stderr="Required argument missing for command: \u0027index\u0027.\n\n"
-## calor ids sync
-Aliases: []
-Argument project arity=1..1 default=none
-Option --register aliases=[] arity=1..100000 required=False recursive=False default=none
-Description:
-  Synchronize declaration identities without rewriting source
-
-Usage:
-  calor ids sync <project> [options]
-
-Arguments:
-  <project>  Project root containing .calor/ids.json
-
-Options:
-  --register <register>  Explicit active .calr files to register (never discovers historical fixtures)
-  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
-  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
-  -?, -h, --help         Show help and usage information
-
-Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
-Missing argument: exit=1 stderr="Required argument missing for command: \u0027sync\u0027.\n\n"
 ## calor fix
 Aliases: []
 Argument root arity=0..1 default="."
@@ -1112,45 +1168,6 @@ Options:
 
 Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
 Missing argument: exit=1 stderr="Required argument missing for command: \u0027import\u0027.\n\n"
-## calor verify
-Aliases: []
-Argument files arity=1..100000 default=none
-Option --format aliases=["-f"] arity=1..1 required=False recursive=False default="text"
-Option --output aliases=["-o"] arity=1..1 required=False recursive=False default=none
-Option --verbose aliases=["-v"] arity=0..1 required=False recursive=False default=false
-Option --timeout aliases=["-t"] arity=1..1 required=False recursive=False default=5000
-Option --no-cache aliases=[] arity=0..1 required=False recursive=False default=false
-Option --clear-cache aliases=[] arity=0..1 required=False recursive=False default=false
-Option --no-implicit-system aliases=[] arity=0..1 required=False recursive=False default=false
-Option --weakening-check aliases=[] arity=1..1 required=False recursive=False default=none
-Option --obligations aliases=[] arity=0..1 required=False recursive=False default=false
-Option --strict aliases=[] arity=0..1 required=False recursive=False default=false
-Description:
-  Verify contracts in Calor files using Z3 SMT solver
-
-Usage:
-  calor verify <files>... [options]
-
-Arguments:
-  <files>  The Calor source file(s) to verify
-
-Options:
-  -f, --format <format>                Output format: text or json [default: text]
-  -o, --output <output>                Output file (stdout if not specified)
-  -v, --verbose                        Enable verbose output with detailed verification info
-  -t, --timeout <timeout>              Z3 solver timeout per contract in milliseconds (default: 5000) [default: 5000]
-  --no-cache                           Disable verification result caching
-  --clear-cache                        Clear verification cache before verifying
-  --no-implicit-system                 Validate without the implicit System project import
-  --weakening-check <weakening-check>  M-G4 mode (gates doc Annex A-1.3): with exactly two input files (frozen, final), mechanically decide whether the named declaration's requires/=> conjunction was weakened — prints a JSON verdict, exit 0
-  --obligations                        Report contracts and tracker obligations without writing C#
-  --strict                             With --obligations, exit 3 for incomplete conditional normal-return verification
-  --no-telemetry                       Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
-  --telemetry-preview                  Print schema-approved telemetry payloads locally to stderr without network transmission
-  -?, -h, --help                       Show help and usage information
-
-Unknown option: accepted by parser (not invoked)
-Missing argument: exit=1 stderr="Required argument missing for command: \u0027verify\u0027.\n\n"
 ## calor review-packet
 Aliases: []
 Argument files arity=1..100000 default=none
@@ -1186,29 +1203,6 @@ Options:
 
 Unknown option: accepted by parser (not invoked)
 Missing argument: exit=1 stderr="Required argument missing for command: \u0027review-packet\u0027.\n\n"
-## calor classify-change
-Aliases: []
-Argument base arity=1..1 default=none
-Argument head arity=1..1 default=none
-Option --approval aliases=[] arity=1..1 required=False recursive=False default=none
-Description:
-  Compare committed Calor obligations offline against the base policy
-
-Usage:
-  calor classify-change <base> <head> [options]
-
-Arguments:
-  <base>  Trusted base commit or ref
-  <head>  Proposed commit or ref
-
-Options:
-  --approval <approval>  Independent signed approval outside the repository
-  --no-telemetry         Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
-  --telemetry-preview    Print schema-approved telemetry payloads locally to stderr without network transmission
-  -?, -h, --help         Show help and usage information
-
-Unknown option: exit=1 stderr="Unrecognized command or argument \u0027--unknown-snapshot-option\u0027.\n\n"
-Missing argument: exit=1 stderr="Required argument missing for command: \u0027classify-change\u0027.\nRequired argument missing for command: \u0027classify-change\u0027.\n\n"
 ## calor lsp
 Aliases: []
 Description:

@@ -37,13 +37,7 @@ public class Program
 
         // Parse telemetry options through System.CommandLine so every accepted
         // delimiter/form has the same behavior as command execution.
-        var earlyParseResult = rootCommand.Parse(args);
-        // Hidden also suppresses direct help. Restore it along the selected command path.
-        for (var selected = earlyParseResult.CommandResult; selected != null;
-             selected = selected.Parent as System.CommandLine.Parsing.CommandResult)
-        {
-            selected.Command.Hidden = false;
-        }
+        var earlyParseResult = ParseCommand(rootCommand, args);
         var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption)
             || earlyParseResult.CommandResult.Command.Name == "classify-change";
         var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
@@ -64,6 +58,18 @@ public class Program
             CalorTelemetry.Instance.Flush();
         }
 
+        return result;
+    }
+
+    internal static ParseResult ParseCommand(RootCommand root, string[] args)
+    {
+        var result = root.Parse(args);
+        // Hidden suppresses direct help too. Only hide these commands for the root listing.
+        foreach (var command in root.Subcommands)
+        {
+            if (command.Name is "benchmark" or "evaluation" or "self-test" or "self-check" or "coverage" or "feature-check")
+                command.Hidden = result.CommandResult.Command == root;
+        }
         return result;
     }
 
@@ -429,6 +435,7 @@ public class Program
         rootCommand.Subcommands.Add(ClassifyChangeCommand.Create());
         rootCommand.Subcommands.Add(VerifyCommand.Create());
 
+        rootCommand.Subcommands.Add(BenchmarkCommand.Create());
         rootCommand.Subcommands.Add(InitCommand.Create());
         rootCommand.Subcommands.Add(FormatCommand.Create());
         rootCommand.Subcommands.Add(RenameCommand.Create());
@@ -447,20 +454,15 @@ public class Program
         var primer = new Command("primer", "Print the Calor syntax primer");
         primer.SetAction(_ => Console.Write(McpMessageHandler.GetPrimerContentPublic()));
         rootCommand.Subcommands.Add(primer);
+        rootCommand.Subcommands.Add(FeatureCheckCommand.Create());
+        rootCommand.Subcommands.Add(CoverageCommand.Create());
+        rootCommand.Subcommands.Add(SelfTestCommand.Create());
+        rootCommand.Subcommands.Add(SelfCheckCommand.Create());
+        rootCommand.Subcommands.Add(EvaluationCommand.Create());
         rootCommand.Subcommands.Add(RunCommand.Create());
         rootCommand.Subcommands.Add(TestCommand.Create());
         rootCommand.Subcommands.Add(TestCommand.CreateLoop());
         rootCommand.Subcommands.Add(WatchCommand.Create());
-
-        foreach (var command in new[]
-        {
-            BenchmarkCommand.Create(), EvaluationCommand.Create(), SelfTestCommand.Create(),
-            SelfCheckCommand.Create(), CoverageCommand.Create(), FeatureCheckCommand.Create()
-        })
-        {
-            command.Hidden = true;
-            rootCommand.Subcommands.Add(command);
-        }
 
         return (rootCommand, noTelemetryOption, telemetryPreviewOption);
     }
