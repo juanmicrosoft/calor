@@ -204,25 +204,23 @@ internal sealed class TypedBugPatternAnalysis
         return state;
     }
 
-    private bool IsEntryComparison(BoundExpression condition) => condition switch
+    private bool IsEntryComparison(BoundExpression condition)
     {
-        BoundBinaryExpression { Operator: BinaryOperator.And or BinaryOperator.Or } logical =>
-            IsEntryComparison(logical.Left) && IsEntryComparison(logical.Right),
-        BoundBinaryExpression comparison when IsComparison(comparison.Operator) =>
-            IsEntryOperand(comparison.Left) && IsEntryOperand(comparison.Right),
-        _ => false,
-    };
+        if (condition is not BoundBinaryExpression binary)
+            return false;
+        if (binary.Operator is BinaryOperator.And or BinaryOperator.Or)
+            return binary.Children.All(IsEntryComparison);
 
-    private bool IsEntryOperand(BoundExpression operand) => operand switch
-    {
-        BoundIntLiteral or BoundUnaryExpression { Operator: UnaryOperator.Negate, Operand: BoundIntLiteral } => true,
-        BoundVariableExpression variable => IsParameter(variable)
-            && TryGetIntegralType(variable.Type.DisplayString, out _),
-        BoundArrayLength { Array: BoundVariableExpression array } => IsParameter(array)
+        return IsComparison(binary.Operator) && binary.Children.All(IsEntryOperand);
+    }
+
+    private bool IsEntryOperand(BoundExpression operand) =>
+        operand is BoundIntLiteral or BoundUnaryExpression { Operator: UnaryOperator.Negate, Operand: BoundIntLiteral }
+        || (operand is BoundVariableExpression variable && IsParameter(variable)
+            && TryGetIntegralType(variable.Type.DisplayString, out _))
+        || (operand is BoundArrayLength { Array: BoundVariableExpression array } && IsParameter(array)
             && TryGetSequenceKind(TypeIdentity.Canonicalize(array.Type.DisplayString), out var kind, out _)
-            && kind == SequenceKind.Array,
-        _ => false,
-    };
+            && kind == SequenceKind.Array);
 
     private bool IsParameter(BoundVariableExpression variable) =>
         !variable.SymbolId.IsNone && _function.Symbol.Parameters.Any(p => p.Id == variable.SymbolId);
