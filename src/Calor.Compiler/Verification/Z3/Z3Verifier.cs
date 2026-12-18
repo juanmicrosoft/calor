@@ -668,9 +668,14 @@ public sealed class Z3Verifier : IDisposable
                     sw.Elapsed);
             }
 
+            // Each exit binds its own SSA return. Model completion would invent a
+            // value for the unused public result, not the return on the failing path.
+            var witnesses = translator.Variables;
+            if (encodeExitState && outputType != null && status == Status.SATISFIABLE)
+                witnesses = witnesses.Where(pair => pair.Key != "result").ToDictionary();
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
-                    status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation))
+                    status, solver.CheckedSolver, solver.TranslateVariables(witnesses), SatPolarity.SatIsRefutation))
                     .WithModelDependencies(bodyModels),
                 warnings,
                 sw.Elapsed);

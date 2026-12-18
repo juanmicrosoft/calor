@@ -269,6 +269,35 @@ public sealed class MutableLocalEncodingTests
     }
 
     [Fact]
+    public void ExitStateCounterexampleOnlyReportsReplayableInputsOnColdAndWarmReads()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-exit-cache-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = Source("set x 1\nreturn 7", postcondition: "result == 0");
+            for (var pass = 0; pass < 2; pass++)
+            {
+                var result = Compile(source, cacheDirectory: directory);
+                var diagnostic = Assert.Single(result.Diagnostics,
+                    d => d.Verification?.Status == ProofStatus.Refuted);
+                var model = Assert.IsType<Counterexample>(diagnostic.Verification!.Counterexample);
+                var input = Assert.Single(model.Bindings);
+                Assert.Equal("x", input.Name);
+                Assert.DoesNotContain("result=", diagnostic.Message);
+                using var runtime = Runtime(result);
+                var x = int.Parse(input.Value, CultureInfo.InvariantCulture);
+                Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [x], out _));
+                Assert.NotEmpty(Directory.GetFiles(directory, "*.json", SearchOption.AllDirectories));
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ExitStateDivisionDoesNotUseEntryStateExceptionalPathConstraints()
     {
         var result = Compile(Source("set x 0\nreturn 1", postcondition: "result == 1 / x"));

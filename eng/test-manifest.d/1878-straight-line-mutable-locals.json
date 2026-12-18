@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
-  "totalDelta": 31,
+  "totalDelta": 32,
   "note": "#1878 scalar slices: typed mutable locals, bounded branch continuations, unrefined by-value int/bool parameter and void exit states, held proofs, executable refutations and cache edits; refined parameter writes, exit-state division and shared obligation integration remain pending"
 }
