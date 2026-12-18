@@ -113,6 +113,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     // Next suffix to try per base name in _reservedGeneratedIdentifiers; see ReserveGeneratedIdentifier.
     private Dictionary<string, int> _generatedIdentifierCursors = new(StringComparer.Ordinal);
     private string? _currentClassName;
+    private ClassDefinitionNode? _currentClassDeclaration;
     private string? _currentClassIdentity;
     private HashSet<string> _currentModuleFunctionNames = new(StringComparer.Ordinal);
     private HashSet<string> _allModuleFunctionNames = new(StringComparer.Ordinal);
@@ -3322,7 +3323,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     /// </summary>
     private string QualifyCrossModuleTarget(string target)
     {
-        if (_backEdgeLoop != null && QualifyShadowedGuardTarget(_backEdgeLoop, target) is { } qualified)
+        if (_guardLoop != null && QualifyShadowedGuardTarget(_guardLoop, target) is { } qualified)
             return qualified;
 
         if (target.Contains('.') && !HasValueReceiver(target))
@@ -3947,18 +3948,24 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
             DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
             WhileStatementNode test => ExpressionBindsPatternName(test.Condition, name),
+            DoWhileStatementNode test => ExpressionBindsPatternName(test.Condition, name),
+            ForStatementNode { Condition: { } test } counted when counted.VariableName != name =>
+                ExpressionBindsPatternName(test, name),
             _ => false
         };
         if (!shadowed)
             return null;
-        if (_currentClassName != null && _currentClassMemberNames.Contains(name))
+        var declaration = _currentClassDeclaration;
+        var seen = new HashSet<ClassDefinitionNode>();
+        while (declaration != null && seen.Add(declaration))
         {
-            var isStatic = _moduleClasses.SelectMany(DescendantsAndSelf).OfType<ClassDefinitionNode>()
-                .Any(c => c.Name == _currentClassName
-                    && (c.Fields.Any(f => f.Name == name && (f.IsStatic || f.Modifiers.HasFlag(MethodModifiers.Const)))
-                        || c.Properties.Any(p => p.Name == name && p.IsStatic)
-                        || c.Methods.Any(m => m.Name == name && m.IsStatic)));
-            return $"{(isStatic ? _currentClassName : "this")}.{target}";
+            var field = declaration.Fields.FirstOrDefault(f => f.Name == name);
+            var isStatic = field != null ? field.IsStatic || field.Modifiers.HasFlag(MethodModifiers.Const)
+                : declaration.Properties.FirstOrDefault(p => p.Name == name)?.IsStatic
+                    ?? declaration.Methods.FirstOrDefault(m => m.Name == name)?.IsStatic;
+            if (isStatic.HasValue)
+                return $"{(isStatic.Value ? MapTypeName(declaration.Name) : "this")}.{target}";
+            declaration = _moduleClasses.FirstOrDefault(c => c.Name == declaration.BaseClass);
         }
         if (_intraModuleFunctionModules.TryGetValue(name, out var local))
             return QualifyCrossModuleTarget(local, target);
@@ -3968,8 +3975,10 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     private void EmitLoopInvariants(LoopStatementNode loop)
     {
-        if (_contractMode == EmitContractMode.Off)
+        if (_contractMode == EmitContractMode.Off || loop.Invariants.Count == 0)
             return;
+        var previousLoop = _guardLoop;
+        _guardLoop = loop;
         foreach (var invariant in loop.Invariants)
         {
             PushDeclScope();
@@ -3980,11 +3989,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             AppendLine("}");
             PopDeclScope();
         }
+        _guardLoop = previousLoop;
     }
 
     private bool _redirectContinue;
     private string? _continueLabel;
-    private LoopStatementNode? _backEdgeLoop;
+    private LoopStatementNode? _guardLoop;
 
     private static bool EndsInTransfer(IReadOnlyList<StatementNode> body) => body.LastOrDefault() switch
     {
@@ -4025,13 +4035,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 if (update != null)
                     AppendLine($"{update};");
                 else
-                {
-                    // Iterator and condition-pattern names are not in scope at entry.
-                    var previousLoop = _backEdgeLoop;
-                    _backEdgeLoop = loop;
                     EmitLoopInvariants(loop);
-                    _backEdgeLoop = previousLoop;
-                }
             }
         }
         _redirectContinue = redirect;
@@ -6223,6 +6227,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             _suppressCrossModuleQualification));
         // Set current class name for constructor emission after saving the outer
         // context so nested types restore it correctly.
+        var outerClass = _currentClassDeclaration;
+        _currentClassDeclaration = node;
         _currentClassName = name;
         var identitySegment = node.TypeParameters.Count == 0
             ? node.Name : $"{node.Name}`{node.TypeParameters.Count}";
@@ -6331,6 +6337,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             }
         }
 
+        _currentClassDeclaration = outerClass;
         (_currentClassName,
             _currentClassIdentity,
             _currentClassMemberNames,

@@ -218,19 +218,23 @@ public sealed class CanonicalControlFlowTests
         holder.GetMethod("Probe")!.Invoke(Activator.CreateInstance(holder), [new Func<bool>[] { () => false }]);
     }
 
-    [Fact]
-    public void LoopInvariants_BackEdgesReadTheSameFieldAsEntry()
+    [Theory]
+    [InlineData("class Holder\n    field bool:ready public")]
+    [InlineData("class Parent\n    field bool:ready public static\n  class Holder\n    extends Parent")]
+    public void LoopInvariants_BackEdgesReadTheSameFieldAsEntry(string declaration)
     {
-        const string source = """
+        var source = $$"""
             module Loops
-              class Holder
-                field bool:ready public
+              {{declaration}}
                 func Probe public (int[]:items, Dictionary<int,int>:pairs, object:value) → void
                   !
                   each int:ready in items
                     invariant ready
                     continue
                   each key, ready in pairs
+                    invariant ready
+                    continue
+                  for i = 0; value is int ready && i < ready; i = ready
                     invariant ready
                     continue
                   while value is int ready
