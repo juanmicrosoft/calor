@@ -746,7 +746,8 @@ public sealed class WebsiteExampleCheckerTests
     // 0.32 docs: complete 277 -> 282, negative 23 -> 28, the Calor0126/Calor0127 (structure-tags),
     // Calor0303/Calor0304 (contracts) and extern Calor0410 (effects) negatives.
     // #1839: pages 101 -> 102, contributing/public-calor.mdx (no Calor programs).
-    private const string Pinned = "pages=102 complete=282 negative=28 grouped=3 checkedOutputs=2 illustrative=31";
+    // #1881: CountUp demonstrates two loop invariants.
+    private const string Pinned = "pages=102 complete=283 negative=28 grouped=3 checkedOutputs=2 illustrative=31";
 
     [Theory]
     [InlineData("guides/nullability-and-dotnet-interop.mdx", "```calor expect=Calor0272\n", "```calor\n")]

@@ -335,7 +335,7 @@ reaches the check. A `break`, `return` or exception leaves the loop without
 another check. A failed check throws `ContractViolationException` with kind
 `Invariant`.
 
-Loop proofs are `unsupported`. `--verify` does not remove these runtime
+The verifier does not prove loop invariants. `--verify` keeps these runtime
 checks. See [loop syntax](https://calor.dev/docs/syntax-reference/control-flow/#loop-invariants).
 
 ## Module invariants

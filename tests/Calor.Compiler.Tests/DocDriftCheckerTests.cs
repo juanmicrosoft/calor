@@ -97,12 +97,12 @@ public class DocDriftCheckerTests
     [InlineData("types.mdx", 6, 2, new[] { "ArrayTypes", "NullableFallback", "Division", "CollectionTypes" },
         new[] { "6", "anonymous", "42", "51" },
         new[] { "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()" })]
-    [InlineData("control-flow.mdx", 11, 0,
-        new[] { "RangeSnapshots", "ReevaluatedLoops", "WhileAndDo", "DictionaryIteration", "LoopExits", "FizzBuzz",
+    [InlineData("control-flow.mdx", 12, 0,
+        new[] { "CountUp", "RangeSnapshots", "ReevaluatedLoops", "WhileAndDo", "DictionaryIteration", "LoopExits", "FizzBuzz",
             "Example", "EarlyReturn", "HttpStatus", "MatchBlocks", "IteratorValues" },
-        new[] { "33", "4", "31", "55", "5", "FizzBuzz:Fizz:Buzz:7", "3", "120", "Not Found:A:large positive", "two", "3" },
+        new[] { "3", "33", "4", "31", "55", "5", "FizzBuzz:Fizz:Buzz:7", "3", "120", "Not Found:A:large positive", "two", "3" },
         new[] { "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()",
-            "GlobalModule.Main()",
+            "GlobalModule.Main()", "GlobalModule.Main()",
             "((System.Func<string>)(() => { var previous = System.Console.Out; using var output = new System.IO.StringWriter(); try { System.Console.SetOut(output); GlobalModule.PrintOne(15); GlobalModule.PrintOne(3); GlobalModule.PrintOne(5); GlobalModule.PrintOne(7); return output.ToString().Replace(System.Environment.NewLine, \":\").TrimEnd(':'); } finally { System.Console.SetOut(previous); } }))()",
             "GlobalModule.CountEvens(6)", "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Word(2)",
             "GlobalModule.Main()" })]
