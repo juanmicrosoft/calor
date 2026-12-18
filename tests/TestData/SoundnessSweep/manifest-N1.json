@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "N1",
   "commit": "88b5d38df97fd7e438882c956b9f9dcdc7a6cef5",
-  "registrationVersion": "4.0.0",
+  "registrationVersion": "4.1.0",
   "binary": "nuget-package",
   "resultPath": "bench/correctness/false-established/v024/N1/",
   "entryPoints": {
@@ -2312,6 +2312,24 @@
       "entryPoints": [],
       "caseIds": [],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/XCL-HEAP-GENERICS.jsonl"
+    },
+    {
+      "id": "N1:BODY-SCALAR-SSA",
+      "row": "BODY-SCALAR-SSA",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post"
+      ],
+      "caseIds": [
+        "R1-BODY-SCALAR-SSA-001",
+        "R1-BODY-SCALAR-SSA-002",
+        "R1-BODY-SCALAR-SSA-003",
+        "R1-BODY-SCALAR-SSA-004"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/BODY-SCALAR-SSA.jsonl"
     }
   ]
 }

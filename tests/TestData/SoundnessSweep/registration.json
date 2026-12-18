@@ -5,7 +5,7 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "4.0.0",
+  "registrationVersion": "4.1.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
     "registrationVersion": "3.0.0",
@@ -279,7 +279,8 @@
         "rows": [
           "NUM-BITWISE",
           "NUM-COMPARE",
-          "NUM-SHIFT"
+          "NUM-SHIFT",
+          "BODY-SCALAR-SSA"
         ],
         "token": "(int:"
       },
@@ -544,7 +545,8 @@
         "line": "binary-operators",
         "member": "Add",
         "rows": [
-          "NUM-ARITH-ADD"
+          "NUM-ARITH-ADD",
+          "BODY-SCALAR-SSA"
         ],
         "token": "+"
       },
@@ -618,7 +620,8 @@
         "line": "binary-operators",
         "member": "GreaterThan",
         "rows": [
-          "NUM-COMPARE"
+          "NUM-COMPARE",
+          "BODY-SCALAR-SSA"
         ],
         "token": ">"
       },
@@ -2939,6 +2942,23 @@
         "casesPerBaseline": 0,
         "title": "Heap model, generic contents, delegates: no model exists; adding one is a non-goal (#1311)",
         "templates": []
+      },
+      {
+        "id": "BODY-SCALAR-SSA",
+        "family": "body",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": ["body", "post"],
+        "samplingDimensions": ["branch-continuation", "parameter-exit", "entry-snapshot"],
+        "casesPerBaseline": 4,
+        "title": "Held scalar SSA proofs and seeded stale-state refutations",
+        "templates": [
+          "T-SSA-JOIN-SAFE",
+          "T-SSA-JOIN-STALE",
+          "T-SSA-EXIT-SAFE",
+          "T-SSA-EXIT-STALE"
+        ]
       }
     ]
   },
@@ -3011,23 +3031,23 @@
     "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,498 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 673,
+        "sweep": 677,
         "controls": 32
       },
       "N1": {
-        "sweep": 673,
+        "sweep": 677,
         "controls": 32
       },
       "P845": {
         "controls": 6
       },
       "minimizationReserve": 74,
-      "unallocated": 8,
+      "unallocated": 0,
       "total": 1498
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "2N + P + 2T + H = 2 x 705 + 20 + 2 x 4 + 60 = 1,498 (design record, decision 2). N = 705 active cases, each run on B1 and N1. P = 20 P845 executions: the 6 CTRL-RETRO-845 cases and 14 solver-availability executions. T = 4 cases whose expected class is timed-out; each is retried once on B1 and N1. H = 60 headroom. The reserve of 74 holds the 14 availability executions, the 8 retries and 52 executions for minimization; the other 8 of H are unallocated."
+    "ceilingDerivation": "4.1.0 uses the eight unallocated executions for four post-registration cases on B1 and N1. 2 x 709 + 6 P845 + 74 reserve = 1,498. The reserve covers 14 P845 availability executions, six expected retries and 54 remaining executions. No ceiling or reserve change."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3419,6 +3439,25 @@
           "cause": "#1878: C-RETRO-807 returns x + 2, not x + 1, at x = 2147483641"
         }
       ]
+    },
+    {
+      "version": "4.1.0",
+      "utc": "2026-12-18T12:33:45Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: add two safe and two seeded scalar SSA controls after inspecting the 4.0.0 sweep. No change to the original allocation or verdicts.",
+      "reviewedPr": 2183,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "6b276b3ede09167a6547f79adb3213a550a2b07a",
+      "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2183; record the merge SHA and UTC time after merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 709,
+      "retiredIdCount": 24,
+      "translator": {
+        "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
+        "semanticsVersion": "z3-executable-semantics-v17"
+      },
+      "verdictChanges": []
     }
   ]
 }
