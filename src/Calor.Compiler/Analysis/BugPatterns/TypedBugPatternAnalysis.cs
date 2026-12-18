@@ -91,18 +91,21 @@ internal sealed class TypedBugPatternAnalysis
             return;
         }
 
-        var entryStates = ComputeEntryStates(cfg);
+        var initial = CreateInitialState();
+        if (!initial.IsReachable)
+            return;
+        var entryStates = ComputeEntryStates(cfg, initial);
         Inspect(cfg, entryStates);
 
         if (_enabled.HasFlag(TypedBugPatternKind.OffByOne))
             CheckOffByOne();
     }
 
-    private Dictionary<BasicBlock, FlowState> ComputeEntryStates(ControlFlowGraph cfg)
+    private Dictionary<BasicBlock, FlowState> ComputeEntryStates(ControlFlowGraph cfg, FlowState initial)
     {
         var entries = new Dictionary<BasicBlock, FlowState>
         {
-            [cfg.Entry] = CreateInitialState(),
+            [cfg.Entry] = initial,
         };
         var queue = new Queue<BasicBlock>();
         var queued = new HashSet<BasicBlock>();
@@ -185,14 +188,17 @@ internal sealed class TypedBugPatternAnalysis
         // predicates identified by the binder may narrow this callable's state.
         if (_options.ParameterRefinements is { Count: > 0 } refinements)
         {
-            var initial = state;
             foreach (var condition in _function.ContractConditions)
             {
                 if (!refinements.Contains(condition) || !IsEntryComparison(condition))
                     continue;
                 state = RefineCondition(condition, assumeTrue: true, state);
                 if (!state.IsReachable)
-                    return initial;
+                {
+                    ReportIncomplete(condition.Span,
+                        "Bug-pattern analysis skipped the body because parameter refinements exclude every entry state");
+                    return state;
+                }
             }
         }
         return state;

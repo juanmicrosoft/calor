@@ -680,6 +680,20 @@ public class BugPatternRuntimeOracleTests
     }
 
     [Fact]
+    public void ContradictoryEntryRangeReportsSkippedAnalysisInsteadOfBodyFindings()
+    {
+        var diagnostics = Analyze("""
+            module Contradiction
+              func Run public (int:x | ((# > 0) && (# < 0)), int:y) → int
+                !
+                return y * 100
+            """);
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCode.BugPatternAnalysisIncomplete
+            && d.Message.Contains("exclude every entry state", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCode.IntegerOverflow);
+    }
+
+    [Fact]
     public void ReassignmentInvalidatesEntryRange()
     {
         var diagnostics = Analyze("""
