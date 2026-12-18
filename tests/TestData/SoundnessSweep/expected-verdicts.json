@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "0947c4b043dbcefd7e65a293253c48f8501ff616",
+    "commit": "560cc376fdd5c8e09382a5bfa018471c749b21d6",
     "runner": "local macOS arm64"
   },
   "cases": {
@@ -2827,9 +2827,21 @@
       "class": "no-claim",
       "token": "Unsupported"
     },
-    "R1-BODY-SCALAR-SSA-001": {"class": "pending-freeze", "token": "pending-freeze"},
-    "R1-BODY-SCALAR-SSA-002": {"class": "pending-freeze", "token": "pending-freeze"},
-    "R1-BODY-SCALAR-SSA-003": {"class": "pending-freeze", "token": "pending-freeze"},
-    "R1-BODY-SCALAR-SSA-004": {"class": "pending-freeze", "token": "pending-freeze"}
+    "R1-BODY-SCALAR-SSA-001": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-BODY-SCALAR-SSA-002": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-BODY-SCALAR-SSA-003": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-BODY-SCALAR-SSA-004": {
+      "class": "no-claim",
+      "token": "Failed"
+    }
   }
 }

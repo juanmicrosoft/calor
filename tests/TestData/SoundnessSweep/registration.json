@@ -3453,6 +3453,12 @@
       "decisionBearingInspectionBeforeFreeze": true,
       "caseCount": 709,
       "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "560cc376fdd5c8e09382a5bfa018471c749b21d6",
+        "runner": "local macOS arm64"
+      },
+      "casesIndexSha256": "669972bf396601102ee2c89ca5a30745e0ac7c9efb5d66ea9ba4861ff32dbaf0",
+      "fixtureSha256": "4b1bbf257a406844a21635331d0ea625dfcd720e1a6dbbe345ff73c781b5f887",
       "translator": {
         "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
         "semanticsVersion": "z3-executable-semantics-v17"
