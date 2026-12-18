@@ -82,10 +82,26 @@ public sealed class ContractVerificationPass
             _options.CancellationToken.ThrowIfCancellationRequested();
 
             var preconditions = ContractVerifier.EffectivePreconditions(function.Parameters, function.Preconditions);
-            if (preconditions.Count == 0 && function.Postconditions.Count == 0)
+            var loopInvariants = GetLoopInvariants(function.Body);
+            if (preconditions.Count == 0 && function.Postconditions.Count == 0 && loopInvariants.Count == 0)
                 continue;
 
             var result = VerifyFunction(verifier, cache, function, preconditions, module);
+            if (loopInvariants.Count != 0)
+            {
+                result = result with
+                {
+                    LoopInvariantResults = loopInvariants.Select(_ =>
+                        ContractVerificationResult.FromOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            "Loop invariant verification is not implemented; runtime checks follow the selected contract mode."))))
+                        .ToArray()
+                };
+                for (var i = 0; i < loopInvariants.Count; i++)
+                    _diagnostics.ReportVerification(
+                        loopInvariants[i].Span, DiagnosticCode.ContractVerificationUnsupported,
+                        $"Loop invariant in function '{function.Name}' is unsupported: loop invariant verification is not implemented.",
+                        DiagnosticSeverity.Info, result.LoopInvariantResults[i].EffectiveOutcome);
+            }
             results.Add(result);
             ReportDiagnostics(function, result, preconditions);
         }
@@ -350,13 +366,56 @@ public sealed class ContractVerificationPass
     }
 
     /// <summary>
-    /// Yields all contract-bearing subjects in the module: top-level functions
-    /// plus class methods (and methods on nested classes). Each MethodNode is
-    /// adapted as a FunctionNode so the verifier sees a uniform shape — methods
-    /// are functions with an implicit `this` receiver, but contracts in §Q/§S
-    /// reference parameters and `result`, neither of which depends on `this`.
+    /// Yields modeled contract bearers and clause-only owners for written loop
+    /// invariants. Clause-only adapters do not enable proofs of other contracts.
     /// </summary>
     internal static IEnumerable<FunctionNode> EnumerateContractBearers(ModuleNode module)
+    {
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var function in EnumerateDeclaredContractBearers(module))
+        {
+            known.Add(function.Id);
+            yield return function;
+        }
+
+        var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<AstNode>();
+        pending.Push(module);
+        while (pending.TryPop(out var node))
+        {
+            if (!seen.Add(node))
+                continue;
+            foreach (var child in Analysis.RecursiveAstWalker.GetAllChildren(node))
+                pending.Push(child);
+            var owner = GetLoopInvariantOwner(node);
+            if (owner is not { } callable || known.Contains(callable.Id)
+                || GetLoopInvariants(callable.Body).Count == 0)
+                continue;
+            known.Add(callable.Id);
+            // These owners were not previously modeled. Report only their written
+            // loop clauses, without enabling proofs of their other contracts.
+            yield return new FunctionNode(node.Span, callable.Id, callable.Name, Visibility.Private,
+                [], null, null, callable.Body, new AttributeCollection());
+        }
+    }
+
+    internal static (string Id, string Name, IReadOnlyList<StatementNode> Body)? GetLoopInvariantOwner(AstNode node)
+        => node switch
+        {
+            FunctionNode function => (function.Id, function.Name, function.Body),
+            MethodNode method => (method.Id, method.Name, method.Body),
+            ConstructorNode constructor => (constructor.Id, ".ctor", constructor.Body),
+            OperatorOverloadNode op => (op.Id, op.OperatorToken, op.Body),
+            PropertyAccessorNode accessor =>
+                ($"accessor:{accessor.Span.Start}:{accessor.Kind}", accessor.Kind.ToString(), accessor.Body),
+            LambdaExpressionNode { StatementBody: { } body } lambda => (lambda.Id, "lambda", body),
+            EventDefinitionNode { AddBody: not null } ev =>
+                (ev.Id, ev.Name, ev.AddBody.Concat(ev.RemoveBody ?? []).ToArray()),
+            EventDefinitionNode { RemoveBody: { } body } ev => (ev.Id, ev.Name, body),
+            _ => null
+        };
+
+    private static IEnumerable<FunctionNode> EnumerateDeclaredContractBearers(ModuleNode module)
     {
         foreach (var f in module.Functions)
             yield return f;
@@ -371,11 +430,30 @@ public sealed class ContractVerificationPass
         }
     }
 
+    internal static IReadOnlyList<InvariantNode> GetLoopInvariants(IReadOnlyList<StatementNode> body)
+    {
+        var clauses = new List<InvariantNode>();
+        var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+        void Visit(AstNode node)
+        {
+            if (!seen.Add(node) || node is LocalFunctionStatementNode or LambdaExpressionNode)
+                return;
+            if (node is LoopStatementNode loop)
+                clauses.AddRange(loop.Invariants);
+            foreach (var child in Analysis.RecursiveAstWalker.GetAllChildren(node))
+                Visit(child);
+        }
+        foreach (var statement in body)
+            Visit(statement);
+        return clauses.OrderBy(clause => clause.Span.Start).ToArray();
+    }
+
     private static IEnumerable<FunctionNode> EnumerateClassMethodsAsFunctions(ClassDefinitionNode cls, ModuleNode module)
     {
         foreach (var m in cls.Methods)
         {
-            if (!m.HasContracts && !m.Parameters.Any(parameter => parameter.InlineRefinement != null))
+            if (!m.HasContracts && !m.Parameters.Any(parameter => parameter.InlineRefinement != null)
+                && GetLoopInvariants(m.Body).Count == 0)
                 continue;
             yield return AdaptMethodAsFunction(m, cls, module);
         }
@@ -436,7 +514,8 @@ public sealed class ContractVerificationPass
         foreach (var function in EnumerateContractBearers(module))
         {
             var preconditions = ContractVerifier.EffectivePreconditions(function.Parameters, function.Preconditions);
-            if (preconditions.Count == 0 && function.Postconditions.Count == 0)
+            var loopInvariants = GetLoopInvariants(function.Body);
+            if (preconditions.Count == 0 && function.Postconditions.Count == 0 && loopInvariants.Count == 0)
                 continue;
 
             var skippedResult = new ContractVerificationResult(ContractVerificationStatus.Skipped);
@@ -453,7 +532,10 @@ public sealed class ContractVerificationPass
                 function.Id,
                 function.Name,
                 preResults,
-                postResults));
+                postResults)
+            {
+                LoopInvariantResults = loopInvariants.Select(_ => skippedResult).ToArray()
+            });
         }
 
         return new ModuleVerificationResult(results);

@@ -7059,12 +7059,11 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     private string EmitPropertyAccessor(PropertyAccessorNode node, Visibility ownerVisibility)
     {
-        // #879: property accessors are never verified (EnumerateContractBearers covers
-        // functions and class methods only), and this node carries no id. A stale cursor
-        // here would attribute an accessor precondition failure to a foreign method — or,
-        // worse, elide on a foreign proof. Null is the honest key: lookup misses, guard
-        // kept, id reported as "unknown".
-        _currentFunctionId = null;
+        // Accessor preconditions remain unverified. Only written loop clauses have
+        // a reporting owner; neither path supplies proofs that can elide guards.
+        var loopOwner = ContractVerificationPass.GetLoopInvariantOwner(node);
+        _currentFunctionId = loopOwner is { } owner
+            && ContractVerificationPass.GetLoopInvariants(owner.Body).Count > 0 ? owner.Id : null;
         _currentPostconditionIndex = 0;
 
         var accessorKeyword = node.Kind switch
@@ -7683,6 +7682,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         var previousIndexedScopes = _indexedBoundScopes;
         var previousOutParameters = _outParameterNames;
         var previousFunctionId = _currentFunctionId;
+        var ownsLoopInvariants = node.StatementBody != null
+            && ContractVerificationPass.GetLoopInvariants(node.StatementBody).Count > 0;
         if (!inheritsScope)
         {
             _declScopes = [new(StringComparer.Ordinal)];
@@ -7691,6 +7692,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             _outParameterNames = new(StringComparer.Ordinal);
             _currentFunctionId = null;
         }
+        if (ownsLoopInvariants)
+            _currentFunctionId = node.Id;
         _parameterTypes = inheritsScope
             ? new Dictionary<string, string>(_parameterTypes, StringComparer.Ordinal)
             : new Dictionary<string, string>(StringComparer.Ordinal);
@@ -7781,6 +7784,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 _outParameterNames = previousOutParameters;
                 _currentFunctionId = previousFunctionId;
             }
+            if (ownsLoopInvariants)
+                _currentFunctionId = previousFunctionId;
             _postconditionResultShadowDepth =
                 previousPostconditionResultShadowDepth;
         }
@@ -7858,6 +7863,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(EventDefinitionNode node)
     {
+        var previousFunctionId = _currentFunctionId;
+        var loopOwner = ContractVerificationPass.GetLoopInvariantOwner(node);
+        var ownsLoopInvariants = loopOwner is { } owner
+            && ContractVerificationPass.GetLoopInvariants(owner.Body).Count > 0;
+        if (ownsLoopInvariants)
+            _currentFunctionId = node.Id;
         EmitDocComment(node);
         if (CallableOrigin is { } origin)
             AppendLine(origin(node));
@@ -7918,6 +7929,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             AppendLine($"{visibility}{staticModifier} event {delegateType} {eventName};");
         }
 
+        if (ownsLoopInvariants)
+            _currentFunctionId = previousFunctionId;
         return "";
     }
 

@@ -371,6 +371,8 @@ public static class VerifyCommand
                     .Select((r, i) => BuildContractOutput("precondition", i, r)));
                 contracts.AddRange(funcResult.PostconditionResults
                     .Select((r, i) => BuildContractOutput("postcondition", i, r)));
+                contracts.AddRange(funcResult.LoopInvariantResults
+                    .Select((r, i) => BuildContractOutput("loop-invariant", i, r)));
 
                 functions.Add(new FunctionVerificationOutput(
                     funcResult.FunctionId,

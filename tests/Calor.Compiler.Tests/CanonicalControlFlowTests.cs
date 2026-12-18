@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Calor.Compiler.Analysis;
 using Calor.Compiler.Ast;
 using Calor.Compiler.Binding;
@@ -9,7 +10,9 @@ using Calor.Compiler.Effects;
 using Calor.Compiler.Effects.Manifests;
 using Calor.Compiler.Formatting;
 using Calor.Compiler.Migration;
+using Calor.Compiler.Mcp.Tools;
 using Calor.Compiler.Parsing;
+using Calor.Compiler.Reporting;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -105,11 +108,17 @@ public sealed class CanonicalControlFlowTests
 
         foreach (var mode in new[] { ContractMode.Debug, ContractMode.Release, ContractMode.Off })
         {
-            var result = Program.Compile(canonical, "loops.calr", new CompilationOptions
+            var options = new CompilationOptions
             {
                 ContractMode = mode, EnableTypeChecking = true, VerifyContracts = true, StatusWriter = TextWriter.Null
-            });
+            };
+            var result = Program.Compile(canonical, "loops.calr", options);
             Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors) + "\n" + canonical);
+            var verification = Assert.Single(options.VerificationResults!.Functions);
+            Assert.Equal(2, verification.LoopInvariantResults.Count);
+            Assert.All(verification.LoopInvariantResults, clause =>
+                Assert.Equal(Verification.Z3.ContractVerificationStatus.Unsupported, clause.Status));
+            Assert.Equal(2, options.VerificationResults.GetSummary().Unsupported);
             var probe = Load(result.GeneratedCode).GetMethod("Probe")!;
             object? Run(bool valid) => probe.Invoke(null, [valid, new[] { 1 }, new Dictionary<int, int> { [1] = 2 }]);
             void Violation(bool valid)
@@ -127,6 +136,94 @@ public sealed class CanonicalControlFlowTests
             else
                 Assert.Equal(1, Run(true));
         }
+    }
+
+    [Fact]
+    public void LoopInvariants_AreObservedAtTheirActualUnsupportedGuardSites()
+    {
+        const string source = """
+            module Loops
+              func Probe public (int:n) → int
+                !
+                while n > 0
+                  invariant n >= 0
+                  set n n - 1
+                return n
+            """;
+        var report = ObserveLoopInvariants(source);
+        Assert.Empty(report.ObservationErrors);
+        var site = Assert.Single(report.Sites);
+        Assert.Equal("LoopInvariant", site.Kind);
+        Assert.Equal("unsupported", site.Status);
+        Assert.Equal("emitted", site.Guard);
+        Assert.Equal(source.IndexOf("invariant", StringComparison.Ordinal), site.Start);
+        Assert.Contains("not implemented", site.Reason);
+    }
+
+    [Theory]
+    [InlineData("class Holder\n    ctor ()", 6, "")]
+    [InlineData("class Holder\n    property int:Value public\n      get", 8, "\n        return 0")]
+    [InlineData("class Holder\n    func Probe public () → void\n      !", 6, "")]
+    [InlineData("class Holder\n    property int:Value public\n      get\n        return 0\n      set", 8, "")]
+    [InlineData("func Main public () → void\n    ! mut\n    let System.Action:call ! mut = () =>", 6, "\n    call()")]
+    [InlineData("class Holder\n    event System.Action:Changed public\n      add", 8, "\n      remove\n        return")]
+    public void LoopInvariants_InNestedCallablesHaveTheirOwnUnsupportedObservation(
+        string prefix, int indentation, string suffix)
+    {
+        var indent = new string(' ', indentation);
+        var body = "var int:n = 1\nwhile n > 0\n  invariant n >= 0\n  set n n - 1";
+        var source = "module Loops\n  " + prefix + "\n" + indent
+            + body.Replace("\n", "\n" + indent, StringComparison.Ordinal) + suffix;
+        var report = ObserveLoopInvariants(source);
+        Assert.Empty(report.ObservationErrors);
+        var site = Assert.Single(report.Sites);
+        Assert.Equal("LoopInvariant", site.Kind);
+        Assert.Equal("unsupported", site.Status);
+        Assert.Equal("emitted", site.Guard);
+        Assert.Single(report.Declarations!, declaration => declaration.Id == site.FunctionId);
+    }
+
+    private static ProofFile ObserveLoopInvariants(string source)
+    {
+        var loader = new ManifestLoader();
+        var options = new CompilationOptions
+        {
+            VerifyContracts = true, VerifyRefinements = true, StatusWriter = TextWriter.Null,
+            Context = new CompilationContext { SharedEffectResolver = new EffectResolver(loader) }
+        };
+        var result = Program.Compile(source, "loops.calr", options);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors) + "\n" + source);
+        LoadAssembly(result.GeneratedCode);
+        var forced = Program.Compile(source, "loops.calr", new CompilationOptions
+        {
+            VerifyContracts = true, VerifyRefinements = true,
+            ElideProvenGuards = false, StatusWriter = TextWriter.Null
+        });
+        Assert.False(forced.HasErrors, string.Join("\n", forced.Diagnostics.Errors));
+        var input = new ProofInput("loops.calr", "loops.calr", "", "", "", "");
+        return ProofObservations.Read(input, Encoding.UTF8.GetByteCount(source), source,
+            options, result, loader, forced.GeneratedCode);
+    }
+
+    [Fact]
+    public async Task LoopInvariants_McpReportsAnUnsupportedInvariantOnlyClaim()
+    {
+        const string source = """
+            module Loops
+              func Probe public (int:n) → int
+                !
+                while n > 0
+                  invariant n >= 0
+                  set n n - 1
+                return n
+            """;
+        var result = await new VerifyTool().ExecuteAsync(JsonSerializer.SerializeToElement(new { source }));
+        using var json = JsonDocument.Parse(result.Content[0].Text!);
+        Assert.Equal(1, json.RootElement.GetProperty("summary").GetProperty("unsupported").GetInt32());
+        var function = Assert.Single(json.RootElement.GetProperty("functions").EnumerateArray());
+        var contract = Assert.Single(function.GetProperty("contracts").EnumerateArray());
+        Assert.Equal("loop-invariant", contract.GetProperty("type").GetString());
+        Assert.Equal("unsupported", contract.GetProperty("status").GetString());
     }
 
     [Fact]
