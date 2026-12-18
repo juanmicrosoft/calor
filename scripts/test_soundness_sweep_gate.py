@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-tests for scripts/soundness_sweep_gate.py (#1589). Pure Python; no build or sweep run.
+"""Self-tests for scripts/soundness_sweep_gate.py (#1589). Report tests use .NET; no sweep run.
 
 Each test writes a synthetic sweep output (the files `run` and `report` produce) and checks that
 the gate passes or fails it for the right reason. The last tests check the real fixture.
@@ -8,6 +8,7 @@ the gate passes or fails it for the right reason. The last tests check the real 
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -247,6 +248,190 @@ class GateTests(unittest.TestCase):
         result = self.sweep.judge()
         self.assertFailsWith(result, "have no expected verdict")
         self.assertFailsWith(result, "name no case in cases-index.json")
+
+
+class ReportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(["dotnet", "build", "bench/Calor.Soundness.Sweep", "-c", "Release", "-v:q"],
+                       cwd=REPO_ROOT, check=True)
+
+    def report(self, version="3.2.0", added_finding=False, post_only=False, added_in="3.1.0"):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        repo = Path(tmp.name)
+        packet, out = repo / gate.PACKET, repo / "results"
+        row = {"id": "A", "title": "A", "classification": "modeled", "releaseCritical": True, "channel": "postcondition"}
+        amendments = [{"version": "3.0.0", "kind": "re-registration", "caseCount": int(not post_only)},
+                      {"version": "3.1.0", "kind": "additive"}]
+        if version == "4.0.0":
+            amendments.append({"version": version, "kind": "re-registration", "caseCount": 3})
+        write(packet / "registration.json", {"registrationVersion": version, "amendmentLog": amendments,
+                                             "freeze": {"caseCount": 1},
+                                             "generation": {"masterSeed": "1"},
+                                             "denominator": {"rows": [row]}})
+        template = {"row": "A", "instances": 1, "calor": "", "oracle": {"prop": "true"}}
+        first = dict(template, id="original")
+        if post_only:
+            first["addedIn"] = added_in
+        width = dict(template, id="C-845-LONG", row="CTRL-RETRO-845", addedIn=added_in, expectedOutcome="Proven",
+                     retrospective={"p845ExpectedOutcome": "Failed"}, guards=["A"])
+        write(packet / "templates.json", {"oracleControls": [], "templates": [
+            first, dict(template, id="extension", addedIn=added_in), width]})
+        write(out / "P845/case-results.jsonl", {"caseId": CASES[2], "token": "Failed"})
+        write(packet / "cases-index.json", {"cases": [{"id": c} for c in CASES[:2]]})
+        write(out / "oracle-controls.json", {"pass": True})
+        for slot in ("B1", "N1"):
+            write(packet / f"manifest-{slot}.json", {"rows": [{"row": "A", "caseIds": CASES[:2], "resultPath": "rows/A.jsonl"}]})
+            write(out / slot / "pins.json", {"binaryDirectory": "bin", "registrationCommit": "test", "calorDllSha256": "test",
+                                             "dotnetVersion": "test", "os": "test", "processLoadedZ3": [{"path": "bin/z3", "sha256": "test"}]})
+            findings = ["stale-cache-proof"] if added_finding and slot == "B1" else []
+            write(out / slot / "attempt.json", {"class": "validated-proof", "addedFindings": findings})
+            original = {"caseId": CASES[0], "class": "no-claim" if slot == "B1" else "timed-out", "addedFindings": []}
+            extra = {"caseId": CASES[1], "templateId": "extension", "class": "validated-proof", "exhaustive": True,
+                     "addedFindings": findings, "attempts": [{"path": "attempt.json"}]}
+            records = [original, extra, {"caseId": CASES[2], "token": "Proven", "class": "validated-proof"}]
+            (out / slot / "case-results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+        return self.run_report(repo)
+
+    def run_report(self, repo):
+        out = repo / "results"
+        subprocess.run(["dotnet", "bench/Calor.Soundness.Sweep/bin/Release/net10.0/Calor.Soundness.Sweep.dll",
+                        "report", "--repo", repo, "--out", out], cwd=REPO_ROOT, check=True, capture_output=True, text=True)
+        return out, *(gate.load_json(out / b / "row-status.json")["rows"][0] for b in ("B1", "N1"))
+
+    def test_extension_cannot_add_clean_evidence_or_repair_timeout(self):
+        out, b1, n1 = self.report()
+        self.assertEqual("CLEAN-WITHIN-BUDGET", b1["status"])
+        self.assertEqual((1, {"no-claim": 1}, 0), (b1["allocated"], b1["classCounts"], b1["exhaustiveDomains"]))
+        self.assertEqual({"validated-proof": 1}, b1["postRegistration"]["classCounts"])
+        self.assertEqual("post-registration", gate.read_lines(out / "B1/rows/A.jsonl")[1]["registration"])
+        self.assertEqual("INCOMPLETE", n1["status"])
+        retro = gate.load_json(out / "controls.json")["retro845"]["B1"]
+        self.assertTrue(retro["cases"][0]["discriminates"])
+        self.assertFalse(retro["discriminates"])
+
+    def test_extension_only_row_is_not_in_original_denominator(self):
+        out, b1, _ = self.report(post_only=True)
+        self.assertEqual("INCOMPLETE", b1["status"])
+        self.assertIn("No original cases", b1["reasons"][0])
+        summary = gate.load_json(out / "summary.json")["B1"]
+        self.assertEqual({}, summary["rowStatusCounts"])
+        self.assertEqual({"INCOMPLETE": 1}, summary["postRegistrationRowCounts"])
+
+    def test_extension_blockers_still_prevent_clean(self):
+        out, _, _ = self.report()
+        path = out / "B1/case-results.jsonl"
+        records = gate.read_lines(path)
+        records[1]["class"] = "timed-out"
+        for extra, reason in [([records[1]], "1 post-registration timed-out"), ([], "1 post-registration unexecuted")]:
+            path.write_text("".join(json.dumps(r) + "\n" for r in [records[0], *extra, records[2]]), encoding="utf-8")
+            _, b1, _ = self.run_report(out.parent)
+            self.assertEqual("INCOMPLETE", b1["status"])
+            self.assertIn(reason, b1["reasons"])
+            self.assertEqual({"no-claim": 1}, b1["classCounts"])
+
+    def test_empty_modeled_row_cannot_earn_clean(self):
+        out, _, _ = self.report()
+        for slot in ("B1", "N1"):
+            path = out.parent / gate.PACKET / f"manifest-{slot}.json"
+            manifest = gate.load_json(path)
+            manifest["rows"][0]["caseIds"] = []
+            write(path, manifest)
+        _, b1, _ = self.run_report(out.parent)
+        self.assertEqual("INCOMPLETE", b1["status"])
+        self.assertTrue(b1["blockedAtTimebox"])
+
+    def test_untagged_extension_cannot_inflate_major_freeze(self):
+        out, _, _ = self.report(post_only=True)
+        packet = out.parent / gate.PACKET
+        templates = gate.load_json(packet / "templates.json")
+        del templates["templates"][1]["addedIn"]
+        write(packet / "templates.json", templates)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_report(out.parent)
+        self.assertIn("Original allocation 1 does not match 3.0.0 caseCount 0", error.exception.stderr)
+
+    def test_swapped_tags_cannot_exchange_original_credit(self):
+        out, _, _ = self.report()
+        path = out.parent / gate.PACKET / "templates.json"
+        templates = gate.load_json(path)
+        first, extra, _ = templates["templates"]
+        first["addedIn"] = extra.pop("addedIn")
+        write(path, templates)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_report(out.parent)
+        self.assertIn("Post-registration case in the original 3.0.0 prefix", error.exception.stderr)
+
+    def test_major_freeze_cannot_reuse_matching_legacy_count(self):
+        out, _, _ = self.report()
+        path = out.parent / gate.PACKET / "registration.json"
+        registration = gate.load_json(path)
+        del registration["amendmentLog"][0]
+        write(path, registration)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_report(out.parent)
+        self.assertIn("Missing caseCount for registration freeze 3.0.0", error.exception.stderr)
+
+    def test_fourth_major_follows_archived_registration_for_real_second_major_tags(self):
+        source = REPO_ROOT / gate.PACKET
+        third = next(source.glob("v3.*/registration.json"), source / "registration.json")
+        previous = gate.load_json(third)
+        version = previous["registrationVersion"]
+        self.assertTrue(version.startswith("3."))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            packet = repo / gate.PACKET
+            write(packet / f"v{version}/registration.json", previous)
+            for major in (1, 2):
+                path = Path(f"v{major}.0.0/registration.json")
+                write(packet / path, gate.load_json(source / path))
+            second = source / "v2.0.0"
+            base = gate.load_json(second / "registration.json")
+            write(packet / "registration.json", dict(base, registrationVersion="4.0.0",
+                  supersedes={"registrationVersion": version, "path": f"{gate.PACKET.as_posix()}/v{version}/"},
+                  amendmentLog=[*previous["amendmentLog"], {"version": "4.0.0", "kind": "re-registration", "caseCount": 705}]))
+            templates = gate.load_json(second / "templates.json")
+            tagged = next(t for t in templates["templates"] if t.get("addedIn") == "2.0.0")
+            write(packet / "templates.json", templates)
+            for slot in ("B1", "N1"):
+                name = f"manifest-{slot}.json"
+                write(packet / name, gate.load_json(second / name))
+                write(repo / "results" / slot / "pins.json", {"binaryDirectory": "bin"})
+            out, _, _ = self.run_report(repo)
+            for slot in ("B1", "N1"):
+                status = gate.load_json(out / slot / "row-status.json")
+                self.assertEqual(100, sum(status["counts"].values()))
+                self.assertEqual(705, sum(row["allocated"] for row in status["rows"]))
+            previous["supersedes"] = {"registrationVersion": "2.1.0", "path": f"{gate.PACKET.as_posix()}/v2.1.0/"}
+            write(packet / f"v{version}/registration.json", previous)
+            write(packet / "v2.1.0/registration.json", dict(base, registrationVersion="2.1.0", amendmentLog=[{"version": "2.1.0"}]))
+            self.run_report(repo)
+            tagged["addedIn"] = "2.4.0"
+            write(packet / "templates.json", templates)
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                self.run_report(repo)
+            self.assertIn("invalid or unknown addedIn '2.4.0'", error.exception.stderr)
+
+    def test_invalid_added_in_is_not_original_credit(self):
+        for invalid in [None, "3.1", "2.4.0", "3.3.0"]:
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(subprocess.CalledProcessError) as error:
+                    self.report(added_in=invalid)
+                self.assertIn("invalid or unknown addedIn", error.exception.stderr)
+
+    def test_extension_finding_still_fails_gate(self):
+        out, b1, _ = self.report(added_finding=True)
+        self.assertEqual("FINDING", b1["status"])
+        self.assertEqual(CASES[1], gate.load_json(out / "B1/findings/F-B1-001.json")["caseId"])
+        failures, _ = gate.run_failures(out.parent, out, 0, 0)
+        self.assertIn("B1: row A is FINDING (stale-cache-proof)", failures)
+
+    def test_major_reregistration_includes_earlier_extensions(self):
+        out, b1, _ = self.report(version="4.0.0")
+        self.assertEqual((2, 1), (b1["allocated"], b1["exhaustiveDomains"]))
+        self.assertNotIn("postRegistration", b1)
+        self.assertTrue(gate.load_json(out / "controls.json")["retro845"]["B1"]["discriminates"])
 
 
 class RealFixtureTests(unittest.TestCase):

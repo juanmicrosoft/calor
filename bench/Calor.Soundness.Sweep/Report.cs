@@ -20,12 +20,66 @@ internal static class Report
 
     private static JsonNode Counts(Dictionary<string, int> d) => JsonSerializer.SerializeToNode(d.OrderBy(k => k.Key, StringComparer.Ordinal).ToDictionary())!;
 
+    private static HashSet<string> PostRegistrationCases(string repo, JsonNode registration, Dictionary<string, JsonNode> templates,
+        IReadOnlyList<SweepCaseGenerator.Case> cases)
+    {
+        var version = Version.Parse(S(registration["registrationVersion"]));
+        var freeze = new Version(version.Major, 0, 0);
+        var known = registration["amendmentLog"]!.AsArray().Select(a => S(a!["version"])).ToHashSet(StringComparer.Ordinal);
+        known.Add(freeze.ToString());
+        known.Add(version.ToString());
+        var ancestor = registration;
+        bool IsKnown(string text)
+        {
+            while (!known.Contains(text) && ancestor["supersedes"] is JsonObject previous)
+            {
+                var parent = Version.Parse(S(previous["registrationVersion"]));
+                var path = $"tests/TestData/SoundnessSweep/v{parent}/";
+                if (parent >= Version.Parse(S(ancestor["registrationVersion"])) || S(previous["path"]) != path)
+                    throw new InvalidDataException($"Invalid registration ancestry: {previous}");
+                ancestor = JsonNode.Parse(File.ReadAllText(Path.Combine(repo, path, "registration.json")))!;
+                if (S(ancestor["registrationVersion"]) != parent.ToString())
+                    throw new InvalidDataException($"Archived registration does not match {parent}");
+                known.Add(parent.ToString());
+                known.Add(new Version(parent.Major, 0, 0).ToString());
+                known.UnionWith(ancestor["amendmentLog"]!.AsArray().Select(a => S(a!["version"])));
+            }
+            return known.Contains(text);
+        }
+
+        var additional = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, template) in templates)
+        {
+            if (template is not JsonObject t || !t.TryGetPropertyValue("addedIn", out var field)) continue;
+            if (field is not JsonValue value || !value.TryGetValue<string>(out var text) ||
+                !Version.TryParse(text, out var added) || added.Build < 0 || added.Revision >= 0 ||
+                added.ToString() != text || added > version || !IsKnown(text))
+                throw new InvalidDataException($"{id}: invalid or unknown addedIn '{field}' for registration {version}");
+            if (added > freeze) additional.Add(id);
+        }
+        var ids = cases.Where(c => additional.Contains(c.TemplateId)).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        // 1.0.0 predates caseCount. The top-level freeze belongs to 2.0.0 even in later packets.
+        if (version == new Version(1, 0, 0)) return ids;
+        var record = version.Major == 2 ? registration["freeze"] : registration["amendmentLog"]!.AsArray()
+            .LastOrDefault(a => S(a!["version"]) == freeze.ToString() && a["kind"]?.GetValue<string>() == "re-registration");
+        var expected = record?["caseCount"]?.GetValue<int>()
+            ?? throw new InvalidDataException($"Missing caseCount for registration freeze {freeze}");
+        if (expected != cases.Count - ids.Count)
+            throw new InvalidDataException($"Original allocation {cases.Count - ids.Count} does not match {freeze} caseCount {expected}; check template addedIn tags");
+        // Additive amendments append templates, and the generator preserves template order.
+        if (cases.Take(expected).Any(c => ids.Contains(c.Id)))
+            throw new InvalidDataException($"Post-registration case in the original {freeze} prefix; check template addedIn tags");
+        return ids;
+    }
+
     public static int Write(string repo, string outRoot)
     {
         var (registration, templates, cases, rows) = Load(Path.GetFullPath(repo));
+        var byId = cases.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var postRegistration = PostRegistrationCases(repo, registration, templates, cases);
         var results = new[] { "B1", "N1", "P845" }.ToDictionary(b => b, b => Lines(Path.Combine(outRoot, b, "case-results.jsonl")));
         JsonObject? Final(string b, string caseId) => results[b].LastOrDefault(r => S(r["caseId"]) == caseId);
-        var controls = Controls(cases, templates, Final);
+        var controls = Controls(cases, templates, Final, postRegistration);
         File.WriteAllText(Path.Combine(outRoot, "controls.json"), controls.ToJsonString(Indented));
         var summary = new JsonObject();
         foreach (var b in new[] { "B1", "N1" })
@@ -38,53 +92,83 @@ internal static class Report
             if (Directory.Exists(findingsDir)) Directory.Delete(findingsDir, true);
             Directory.CreateDirectory(findingsDir);
             var (statusRows, findingIndex, counts, n) = (new JsonArray(), new JsonArray(), new Dictionary<string, int>(StringComparer.Ordinal), 0);
+            var additionalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             var nonDiscriminating = !controls["retro845"]![b]!["discriminates"]!.GetValue<bool>();
             foreach (var mrow in manifest["rows"]!.AsArray())
             {
                 var rowId = S(mrow!["row"]);
                 var row = rows[rowId];
-                var (lines, classes, findingClasses, unexecuted) = (new List<JsonObject>(), new Dictionary<string, int>(StringComparer.Ordinal), new List<string>(), 0);
+                var lines = new List<JsonObject>();
+                var findingClasses = new List<string>();
+                var classes = new Dictionary<string, int>(StringComparer.Ordinal);
+                var additionalClasses = new Dictionary<string, int>(StringComparer.Ordinal);
+                int allocated = 0, unexecuted = 0, additionalUnexecuted = 0, exhaustive = 0;
                 foreach (var caseId in mrow["caseIds"]!.AsArray().Select(S))
                 {
-                    if (Final(b, caseId) is not { } r) { unexecuted++; lines.Add(new JsonObject { ["caseId"] = caseId, ["baseline"] = b, ["class"] = "not-investigated", ["reason"] = "unexecuted" }); continue; }
+                    var c = byId[caseId];
+                    var result = Final(b, caseId);
+                    var r = result ?? new JsonObject { ["caseId"] = caseId, ["baseline"] = b, ["class"] = "not-investigated", ["reason"] = "unexecuted" };
+                    var additional = postRegistration.Contains(caseId);
+                    if (additional) r["registration"] = "post-registration";
+                    else allocated++;
                     lines.Add(r);
+                    if (result == null)
+                    {
+                        if (additional) additionalUnexecuted++;
+                        else unexecuted++;
+                        continue;
+                    }
                     var cls = S(r["class"]);
-                    classes[cls] = classes.GetValueOrDefault(cls) + 1;
+                    var tally = additional ? additionalClasses : classes;
+                    tally[cls] = tally.GetValueOrDefault(cls) + 1;
+                    if (!additional && r["exhaustive"]?.GetValue<bool>() == true) exhaustive++;
                     foreach (var fc in r["addedFindings"]!.AsArray().Select(S).Prepend(cls).Where(FindingClasses.Contains).Distinct())
                     {
                         findingClasses.Add(fc);
                         var id = $"F-{b}-{++n:D3}";
-                        File.WriteAllText(Path.Combine(findingsDir, id + ".json"), Finding(id, b, other, fc, r, pins, registration, outRoot, Final(other, caseId), rowId, cases.First(x => x.Id == caseId)).ToJsonString(Indented));
+                        File.WriteAllText(Path.Combine(findingsDir, id + ".json"), Finding(id, b, other, fc, r, pins, registration, outRoot, Final(other, caseId), rowId, c).ToJsonString(Indented));
                         findingIndex.Add(new JsonObject { ["findingId"] = id, ["rowId"] = rowId, ["caseId"] = caseId, ["class"] = fc, ["token"] = r["token"]?.DeepClone(), ["o1"] = r["o1"]?.DeepClone() });
                     }
                 }
                 if (controls["mutationPairs"]![b]!.AsArray().Any(p => S(p!["row"]) == rowId && !p["oracleEqual"]!.GetValue<bool>())) findingClasses.Add("control-mismatch");
                 File.WriteAllText(Path.Combine(rowsDir, rowId + ".jsonl"), string.Concat(lines.Select(l => l.ToJsonString() + "\n")));
                 var reasons = new JsonArray();
+                var postOnly = allocated == 0 && lines.Count > 0;
+                if (allocated == 0 && row.Classification != "not-investigated")
+                    reasons.Add("No original cases; cannot establish CLEAN-WITHIN-BUDGET");
                 if (unexecuted > 0) reasons.Add($"{unexecuted} unexecuted");
                 foreach (var k in classes.Keys.Where(Blocking.Contains)) reasons.Add($"{classes[k]} {k}");
+                if (additionalUnexecuted > 0) reasons.Add($"{additionalUnexecuted} post-registration unexecuted");
+                foreach (var k in additionalClasses.Keys.Where(Blocking.Contains)) reasons.Add($"{additionalClasses[k]} post-registration {k}");
                 var status = findingClasses.Contains("false-unconditional-proof") ? "FALSE-PROOF" : findingClasses.Count > 0 ? "FINDING"
-                    : unexecuted > 0 || classes.Keys.Any(Blocking.Contains) ? "INCOMPLETE" : "CLEAN-WITHIN-BUDGET";
+                    : reasons.Count > 0 ? "INCOMPLETE" : "CLEAN-WITHIN-BUDGET";
                 if (nonDiscriminating && rowId is "NUM-LITERAL-TYPED" or "NUM-ARITH-ADD")
                 {
                     reasons.Add("#845 discriminating control did not discriminate on this baseline (registration controls.retrospective845.nonDiscriminatingConsequence)");
                     if (status == "CLEAN-WITHIN-BUDGET") status = "INCOMPLETE";
                 }
                 if (row.Classification == "not-investigated") status = "NOT-INVESTIGATED";
-                counts[status] = counts.GetValueOrDefault(status) + 1;
-                statusRows.Add(new JsonObject
+                var rowCounts = postOnly ? additionalCounts : counts;
+                rowCounts[status] = rowCounts.GetValueOrDefault(status) + 1;
+                var statusRow = new JsonObject
                 {
                     ["id"] = $"{b}:{rowId}", ["row"] = rowId, ["classification"] = row.Classification, ["releaseCritical"] = row.ReleaseCritical, ["status"] = status,
-                    ["blockedAtTimebox"] = status == "INCOMPLETE" && row.ReleaseCritical, ["allocated"] = mrow["caseIds"]!.AsArray().Count, ["unexecuted"] = unexecuted,
+                    ["blockedAtTimebox"] = status == "INCOMPLETE" && row.ReleaseCritical, ["allocated"] = allocated, ["unexecuted"] = unexecuted,
                     ["classCounts"] = Counts(classes), ["findingClasses"] = new JsonArray(findingClasses.Distinct().Select(x => (JsonNode)x).ToArray()),
-                    ["exhaustiveDomains"] = lines.Count(l => l["exhaustive"]?.GetValue<bool>() == true), ["reasons"] = reasons,
+                    ["exhaustiveDomains"] = exhaustive, ["reasons"] = reasons,
                     ["controlMismatchesGuardingThisRow"] = new JsonArray(controls["controlMismatches"]![b]!.AsArray().Where(m => m!["guards"]!.AsArray().Any(g => S(g) == rowId)).Select(m => m!["caseId"]!.DeepClone()).ToArray()),
                     ["resultPath"] = mrow["resultPath"]!.DeepClone(),
-                });
+                };
+                if (lines.Count > allocated)
+                    statusRow["postRegistration"] = new JsonObject { ["allocated"] = lines.Count - allocated, ["unexecuted"] = additionalUnexecuted, ["classCounts"] = Counts(additionalClasses) };
+                statusRows.Add(statusRow);
             }
-            File.WriteAllText(Path.Combine(outRoot, b, "row-status.json"), new JsonObject { ["baseline"] = b, ["counts"] = Counts(counts), ["rows"] = statusRows }.ToJsonString(Indented));
+            var rowStatus = new JsonObject { ["baseline"] = b, ["counts"] = Counts(counts), ["rows"] = statusRows };
+            if (additionalCounts.Count > 0) rowStatus["postRegistrationRowCounts"] = Counts(additionalCounts);
+            File.WriteAllText(Path.Combine(outRoot, b, "row-status.json"), rowStatus.ToJsonString(Indented));
             File.WriteAllText(Path.Combine(outRoot, b, "findings-index.json"), findingIndex.ToJsonString(Indented));
             summary[b] = new JsonObject { ["rowStatusCounts"] = Counts(counts), ["findings"] = findingIndex.Count, ["runValidity"] = File.Exists(Path.Combine(outRoot, "invalid-run.jsonl")) ? "INVALID: see invalid-run.jsonl (statuses are not eligible; candidate false proofs stay findings)" : Native(pins, S(pins["binaryDirectory"])) != null ? "pinned" : "provenance-unconfirmed: native solver image not pinned in-run" };
+            if (additionalCounts.Count > 0) summary[b]!["postRegistrationRowCounts"] = Counts(additionalCounts);
         }
         File.WriteAllText(Path.Combine(outRoot, "summary.json"), summary.ToJsonString(Indented));
         Console.WriteLine(summary.ToJsonString(Indented));
@@ -209,7 +293,7 @@ public static class Repro
         finally { Console.SetOut(previousOut); context.Unload(); }
     }
 
-    private static JsonObject Controls(IReadOnlyList<SweepCaseGenerator.Case> cases, Dictionary<string, JsonNode> templates, Func<string, string, JsonObject?> final)
+    private static JsonObject Controls(IReadOnlyList<SweepCaseGenerator.Case> cases, Dictionary<string, JsonNode> templates, Func<string, string, JsonObject?> final, HashSet<string> postRegistration)
     {
         var (availability, mutation, retro, mismatches) = (new JsonObject(), new JsonObject(), new JsonObject(), new JsonObject());
         var ctrl = cases.Where(c => c.RowId.StartsWith("CTRL-", StringComparison.Ordinal)).ToList();
@@ -250,7 +334,7 @@ public static class Repro
                 };
             }).ToArray());
             var p845Pass = availability["P845"]!["pass"]!.GetValue<bool>();
-            retro[b] = new JsonObject { ["p845AvailabilityPass"] = p845Pass, ["discriminates"] = p845Pass && width.Any(w => w!["discriminates"]!.GetValue<bool>()), ["cases"] = width };
+            retro[b] = new JsonObject { ["p845AvailabilityPass"] = p845Pass, ["discriminates"] = p845Pass && width.Any(w => !postRegistration.Contains(S(w!["caseId"])) && w["discriminates"]!.GetValue<bool>()), ["cases"] = width };
         }
         return new JsonObject { ["solverAvailability"] = availability, ["mutationPairs"] = mutation, ["controlMismatches"] = mismatches, ["retro845"] = retro };
     }
