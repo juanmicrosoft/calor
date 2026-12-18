@@ -336,6 +336,12 @@ public sealed class VerifyObligationsTests : IDisposable
             s => s.GetProperty("kind").GetString() == "Subtype" && s.GetProperty("status").GetString() == "refuted");
         var file = Write("module Empty");
         Assert.Equal(1, Run("verify", file, "missing.calr", "--obligations", "--strict").ExitCode);
+        var missingOption = Run("verify", file, "--strict", "--weakening-check", "X");
+        Assert.Equal(2, missingOption.ExitCode);
+        Assert.Equal("--strict requires --obligations.", missingOption.StdErr.Trim());
+        var conflict = Run("verify", file, "--obligations", "--strict", "--weakening-check", "X");
+        Assert.Equal(2, conflict.ExitCode);
+        Assert.Equal("--obligations cannot be combined with --weakening-check.", conflict.StdErr.Trim());
         Assert.Equal(2, Run("verify", file, "--strict").ExitCode);
         Assert.Equal(2, Run("verify", file, "--obligations", "--weakening-check", "X").ExitCode);
     }

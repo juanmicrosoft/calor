@@ -118,9 +118,14 @@ public static class VerifyCommand
             var weakeningDeclaration = parseResult.GetValue(weakeningOption);
             var obligations = parseResult.GetValue(obligationsOption);
             var strict = parseResult.GetValue(strictOption);
-            if (strict && !obligations || obligations && weakeningDeclaration != null)
+            if (strict && !obligations)
             {
-                Console.Error.WriteLine("--strict requires --obligations; --obligations cannot be combined with --weakening-check.");
+                Console.Error.WriteLine("--strict requires --obligations.");
+                return 2;
+            }
+            if (obligations && weakeningDeclaration != null)
+            {
+                Console.Error.WriteLine("--obligations cannot be combined with --weakening-check.");
                 return 2;
             }
             if (weakeningDeclaration != null)
