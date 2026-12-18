@@ -181,8 +181,45 @@ internal sealed class TypedBugPatternAnalysis
             }
             state = state.StrongUpdate(parameter, value);
         }
+        // ContractConditions also contains postconditions. Only projected entry
+        // predicates identified by the binder may narrow this callable's state.
+        if (_options.ParameterRefinements is { Count: > 0 } refinements)
+        {
+            var initial = state;
+            foreach (var condition in _function.ContractConditions)
+            {
+                if (!refinements.Contains(condition) || !IsEntryComparison(condition))
+                    continue;
+                state = RefineCondition(condition, assumeTrue: true, state);
+                if (!state.IsReachable)
+                    return initial;
+            }
+        }
         return state;
     }
+
+    private bool IsEntryComparison(BoundExpression condition) => condition switch
+    {
+        BoundBinaryExpression { Operator: BinaryOperator.And or BinaryOperator.Or } logical =>
+            IsEntryComparison(logical.Left) && IsEntryComparison(logical.Right),
+        BoundBinaryExpression comparison when IsComparison(comparison.Operator) =>
+            IsEntryOperand(comparison.Left) && IsEntryOperand(comparison.Right),
+        _ => false,
+    };
+
+    private bool IsEntryOperand(BoundExpression operand) => operand switch
+    {
+        BoundIntLiteral or BoundUnaryExpression { Operator: UnaryOperator.Negate, Operand: BoundIntLiteral } => true,
+        BoundVariableExpression variable => IsParameter(variable)
+            && TryGetIntegralType(variable.Type.DisplayString, out _),
+        BoundArrayLength { Array: BoundVariableExpression array } => IsParameter(array)
+            && TryGetSequenceKind(TypeIdentity.Canonicalize(array.Type.DisplayString), out var kind, out _)
+            && kind == SequenceKind.Array,
+        _ => false,
+    };
+
+    private bool IsParameter(BoundVariableExpression variable) =>
+        !variable.SymbolId.IsNone && _function.Symbol.Parameters.Any(p => p.Id == variable.SymbolId);
 
     private FlowState TransferBlock(BasicBlock block, FlowState input)
     {

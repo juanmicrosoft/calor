@@ -30,6 +30,21 @@ module OverflowBenchmark OverflowBenchmark
     // EXPECTED: No warnings
     return x * 100
 
+  func WideRange public (int:x | ((# > 0) && (# < 100000000))) → int
+    !
+    // EXPECTED: Calor0923 Integer Overflow
+    return x * 100
+
+  func DisjunctiveRange public (int:x | ((# > 0) || (# < 1000))) → int
+    !
+    // EXPECTED: Calor0923 Integer Overflow
+    return x * 100
+
+  func OtherOperand public (int:x, int:y | ((# > 0) && (# < 1000))) → int
+    !
+    // EXPECTED: Calor0923 Integer Overflow
+    return x * 100
+
   func VulnerableLeftShift public (int:x, int:n) → int
     !
     // BUG: Left shift may overflow
