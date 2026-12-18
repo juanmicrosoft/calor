@@ -263,6 +263,7 @@ class ReportTests(unittest.TestCase):
         packet, out = repo / gate.PACKET, repo / "results"
         row = {"id": "A", "title": "A", "classification": "modeled", "releaseCritical": True, "channel": "postcondition"}
         write(packet / "registration.json", {"registrationVersion": version, "amendmentLog": [{"version": "3.1.0"}],
+                                             "freeze": {"caseCount": 3 if version == "4.0.0" else int(not post_only)},
                                              "generation": {"masterSeed": "1"},
                                              "denominator": {"rows": [row]}})
         template = {"row": "A", "instances": 1, "calor": "", "oracle": {"prop": "true"}}
@@ -314,6 +315,18 @@ class ReportTests(unittest.TestCase):
         self.assertEqual({}, summary["rowStatusCounts"])
         self.assertEqual({"INCOMPLETE": 1}, summary["postRegistrationRowCounts"])
 
+    def test_extension_blockers_still_prevent_clean(self):
+        out, _, _ = self.report()
+        path = out / "B1/case-results.jsonl"
+        records = gate.read_lines(path)
+        records[1]["class"] = "timed-out"
+        for extra, reason in [([records[1]], "1 post-registration timed-out"), ([], "1 post-registration unexecuted")]:
+            path.write_text("".join(json.dumps(r) + "\n" for r in [records[0], *extra, records[2]]), encoding="utf-8")
+            _, b1, _ = self.run_report(out.parent)
+            self.assertEqual("INCOMPLETE", b1["status"])
+            self.assertIn(reason, b1["reasons"])
+            self.assertEqual({"no-claim": 1}, b1["classCounts"])
+
     def test_empty_modeled_row_cannot_earn_clean(self):
         out, _, _ = self.report()
         for slot in ("B1", "N1"):
@@ -324,6 +337,20 @@ class ReportTests(unittest.TestCase):
         _, b1, _ = self.run_report(out.parent)
         self.assertEqual("INCOMPLETE", b1["status"])
         self.assertTrue(b1["blockedAtTimebox"])
+
+    def test_untagged_extension_cannot_inflate_major_freeze(self):
+        out, _, _ = self.report(post_only=True)
+        packet = out.parent / gate.PACKET
+        registration = gate.load_json(packet / "registration.json")
+        registration["amendmentLog"].insert(0, {"version": "3.0.0", "caseCount": 0})
+        registration["freeze"]["caseCount"] = 1  # previous major, not the active freeze
+        write(packet / "registration.json", registration)
+        templates = gate.load_json(packet / "templates.json")
+        del templates["templates"][1]["addedIn"]
+        write(packet / "templates.json", templates)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_report(out.parent)
+        self.assertIn("Original allocation 1 does not match 3.0.0 caseCount 0", error.exception.stderr)
 
     def test_fourth_major_follows_archived_registration_for_real_second_major_tags(self):
         source = REPO_ROOT / gate.PACKET
@@ -341,7 +368,7 @@ class ReportTests(unittest.TestCase):
             second = source / "v2.0.0"
             base = gate.load_json(second / "registration.json")
             write(packet / "registration.json", dict(base, registrationVersion="4.0.0",
-                  supersedes={"registrationVersion": version, "path": f"{gate.PACKET}/v{version}/"},
+                  supersedes={"registrationVersion": version, "path": f"{gate.PACKET.as_posix()}/v{version}/"},
                   amendmentLog=previous["amendmentLog"]))
             templates = gate.load_json(second / "templates.json")
             tagged = next(t for t in templates["templates"] if t.get("addedIn") == "2.0.0")
@@ -355,6 +382,10 @@ class ReportTests(unittest.TestCase):
                 status = gate.load_json(out / slot / "row-status.json")
                 self.assertEqual(100, sum(status["counts"].values()))
                 self.assertEqual(705, sum(row["allocated"] for row in status["rows"]))
+            previous["supersedes"] = {"registrationVersion": "2.1.0", "path": f"{gate.PACKET.as_posix()}/v2.1.0/"}
+            write(packet / f"v{version}/registration.json", previous)
+            write(packet / "v2.1.0/registration.json", dict(base, registrationVersion="2.1.0", amendmentLog=[{"version": "2.1.0"}]))
+            self.run_report(repo)
             tagged["addedIn"] = "2.4.0"
             write(packet / "templates.json", templates)
             with self.assertRaises(subprocess.CalledProcessError) as error:

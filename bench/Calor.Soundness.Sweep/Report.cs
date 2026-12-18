@@ -20,7 +20,8 @@ internal static class Report
 
     private static JsonNode Counts(Dictionary<string, int> d) => JsonSerializer.SerializeToNode(d.OrderBy(k => k.Key, StringComparer.Ordinal).ToDictionary())!;
 
-    private static HashSet<string> PostRegistrationTemplates(string repo, JsonNode registration, Dictionary<string, JsonNode> templates)
+    private static HashSet<string> PostRegistrationCases(string repo, JsonNode registration, Dictionary<string, JsonNode> templates,
+        IReadOnlyList<SweepCaseGenerator.Case> cases)
     {
         var version = Version.Parse(S(registration["registrationVersion"]));
         var freeze = new Version(version.Major, 0, 0);
@@ -40,6 +41,7 @@ internal static class Report
                 if (S(ancestor["registrationVersion"]) != parent.ToString())
                     throw new InvalidDataException($"Archived registration does not match {parent}");
                 known.Add(parent.ToString());
+                known.Add(new Version(parent.Major, 0, 0).ToString());
                 known.UnionWith(ancestor["amendmentLog"]!.AsArray().Select(a => S(a!["version"])));
             }
             return known.Contains(text);
@@ -55,15 +57,21 @@ internal static class Report
                 throw new InvalidDataException($"{id}: invalid or unknown addedIn '{field}' for registration {version}");
             if (added > freeze) additional.Add(id);
         }
-        return additional;
+        var ids = cases.Where(c => additional.Contains(c.TemplateId)).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        // The original 1.0.0 packet predates caseCount. Later major freezes live in the amendment log.
+        var record = registration["amendmentLog"]!.AsArray().LastOrDefault(a => S(a!["version"]) == freeze.ToString())
+            ?? registration["freeze"];
+        var expected = record?["caseCount"]?.GetValue<int>();
+        if (version != new Version(1, 0, 0) && expected != cases.Count - ids.Count)
+            throw new InvalidDataException($"Original allocation {cases.Count - ids.Count} does not match {freeze} caseCount {expected}; check template addedIn tags");
+        return ids;
     }
 
     public static int Write(string repo, string outRoot)
     {
         var (registration, templates, cases, rows) = Load(Path.GetFullPath(repo));
         var byId = cases.ToDictionary(c => c.Id, StringComparer.Ordinal);
-        var additions = PostRegistrationTemplates(repo, registration, templates);
-        var postRegistration = cases.Where(c => additions.Contains(c.TemplateId)).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var postRegistration = PostRegistrationCases(repo, registration, templates, cases);
         var results = new[] { "B1", "N1", "P845" }.ToDictionary(b => b, b => Lines(Path.Combine(outRoot, b, "case-results.jsonl")));
         JsonObject? Final(string b, string caseId) => results[b].LastOrDefault(r => S(r["caseId"]) == caseId);
         var controls = Controls(cases, templates, Final, postRegistration);
