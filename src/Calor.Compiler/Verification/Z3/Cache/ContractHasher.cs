@@ -40,6 +40,16 @@ public sealed class ContractHasher
         IReadOnlyList<RequiresNode> preconditions,
         EnsuresNode postcondition,
         IReadOnlyList<StatementNode>? body = null)
+        => HashPostconditionForDeclaration(parameters, outputType, preconditions, postcondition, body,
+            parametersAreByValue: false);
+
+    internal string HashPostconditionForDeclaration(
+        IReadOnlyList<(string Name, string TypeName)> parameters,
+        string? outputType,
+        IReadOnlyList<RequiresNode> preconditions,
+        EnsuresNode postcondition,
+        IReadOnlyList<StatementNode>? body,
+        bool parametersAreByValue)
     {
         ResetUnhashedKindFlag();
         var sb = new StringBuilder();
@@ -49,6 +59,9 @@ public sealed class ContractHasher
         // #1413 review: length-prefixed like every other caller-supplied spelling —
         // a raw output type could forge the ":PRECS:" delimiter (SDK-built ASTs).
         AppendRaw(sb, outputType ?? "void");
+        if (body != null && FunctionBodyEncoder.WritesParameter(
+            body, parameters.Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal)))
+            sb.Append(parametersAreByValue ? ":VALUE-PARAMETERS" : ":UNKNOWN-PASSING");
         sb.Append(":PRECS:");
 
         // Include all preconditions in the hash since they affect postcondition verification
@@ -71,8 +84,8 @@ public sealed class ContractHasher
     }
 
     /// <summary>
-    /// Serializes a statement list for hashing. Return and if/elseif/else statements —
-    /// the encodable surface — serialize structurally with their expressions; any other
+    /// Serializes a statement list for hashing. Modeled statements serialize
+    /// structurally with their expressions; any other
     /// statement kind serializes as an opaque marker with its node type, which is
     /// collision-safe because such bodies always verify as Unsupported regardless of
     /// their content.
@@ -91,11 +104,10 @@ public sealed class ContractHasher
                     break;
 
                 case BindStatementNode bind:
-                    // Immutable bindings are encodable (D-G3.1) and must hash their
+                    // Scalar bindings are encodable and must hash their
                     // FULL content — two bodies differing only in an initializer must
-                    // never share a cached result-bound verdict. Mutable bindings are
-                    // unencodable (never cached) but must still hash DISTINCTLY from
-                    // the immutable spelling.
+                    // never share a cached result-bound verdict. Mutability must also
+                    // hash distinctly from the immutable spelling.
                     sb.Append(bind.IsMutable ? "B~(" : "B(");
                     AppendRaw(sb, bind.Name);
                     sb.Append(':');
@@ -108,6 +120,14 @@ public sealed class ContractHasher
                     sb.Append('=');
                     if (bind.Initializer != null)
                         AppendExpression(sb, bind.Initializer);
+                    sb.Append(')');
+                    break;
+
+                case AssignmentStatementNode assignment:
+                    sb.Append("SET(");
+                    AppendExpression(sb, assignment.Target);
+                    sb.Append('=');
+                    AppendExpression(sb, assignment.Value);
                     sb.Append(')');
                     break;
 

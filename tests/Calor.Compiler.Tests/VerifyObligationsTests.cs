@@ -151,8 +151,16 @@ public sealed class VerifyObligationsTests : IDisposable
                   => result == 1
                   var int:m = 1
                   return m
+                func UnannotatedLoop public () → int
+                  !
+                  => result == 1
+                  var int:n = 0
+                  while n < 1
+                    set n n + 1
+                  return n
             """, 3);
         var counts = report.GetProperty("counts");
+        Assert.Equal(1, counts.GetProperty("status").GetProperty("proven").GetInt32());
         Assert.Equal(1, counts.GetProperty("assumedByAssumption").GetProperty("reference-model").GetInt32());
         Assert.Single(counts.GetProperty("unsupportedByReason").EnumerateObject());
     }

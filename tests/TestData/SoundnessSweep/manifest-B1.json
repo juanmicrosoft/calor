@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "3.0.0",
+  "registrationVersion": "4.1.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2312,6 +2312,24 @@
       "entryPoints": [],
       "caseIds": [],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/XCL-HEAP-GENERICS.jsonl"
+    },
+    {
+      "id": "B1:BODY-SCALAR-SSA",
+      "row": "BODY-SCALAR-SSA",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post"
+      ],
+      "caseIds": [
+        "R1-BODY-SCALAR-SSA-001",
+        "R1-BODY-SCALAR-SSA-002",
+        "R1-BODY-SCALAR-SSA-003",
+        "R1-BODY-SCALAR-SSA-004"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-SCALAR-SSA.jsonl"
     }
   ]
 }

@@ -9,7 +9,7 @@ namespace Calor.Verification.Tests;
 
 /// <summary>
 /// D-G3.1 (guarantees plan G4): immutable §B bindings encode via SSA-style
-/// substitution. Pins the soundness edges: mutable bindings refuse, use before
+/// substitution. Pins the soundness edges: mutable bindings use typed versions, use before
 /// declaration refuses, branch-local bindings don't leak into fall-through,
 /// rebinding shadows lexically, an unused dividing initializer still produces
 /// the exceptional-path assumption, and the caps hold.
@@ -60,7 +60,7 @@ public class BindingEncodingTests
     }
 
     [SkippableFact]
-    public void MutableBinding_IsUnsupported()
+    public void MutableBinding_UsesTypedStateAndCanRefute()
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
         MutableCore();
@@ -82,8 +82,9 @@ public class BindingEncodingTests
 
         var result = verifier.VerifyPostcondition(parameters, "i32", [], post, body);
 
-        Assert.Equal(ProofStatus.Unsupported, result.EffectiveOutcome.Status);
-        Assert.Contains("mutable", result.EffectiveOutcome.Reason);
+        Assert.Equal(ProofStatus.Refuted, result.EffectiveOutcome.Status);
+        Assert.Equal(ProofModelRegistry.ScalarSsa,
+            Assert.Single(result.EffectiveOutcome.ModelDependencies).Form);
     }
 
     [SkippableFact]

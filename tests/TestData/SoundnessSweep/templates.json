@@ -6803,7 +6803,7 @@
         "body": "int r = x; r = r + 2; return r;",
         "prop": "result == x + 1"
       },
-      "expectedOutcome": "Unsupported",
+      "expectedOutcome": "Failed",
       "guards": [
         "BODY-LOOP-CALL-MUTABLE",
         "BODY-RETURN-EXPR"
@@ -7061,6 +7061,101 @@
       },
       "obligationKind": "IndexBounds",
       "addedIn": "2.0.0"
+    },
+    {
+      "id": "T-SSA-JOIN-SAFE",
+      "row": "BODY-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.1.0",
+      "overflow": "unchecked",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => (x > 0 && result == x + 3) || (x <= 0 && result == x + 2)",
+        "    var int:v = x",
+        "    if x > 0",
+        "      set v v + 1",
+        "    set v v + 2",
+        "    return v"
+      ],
+      "oracle": {
+        "domain": [{"name": "x", "type": "i32"}],
+        "hyp": "true",
+        "result": "int",
+        "body": "int v = x; if (x > 0) v++; return v + 2;",
+        "prop": "result == x + (x > 0 ? 3 : 2)"
+      }
+    },
+    {
+      "id": "T-SSA-JOIN-STALE",
+      "row": "BODY-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.1.0",
+      "overflow": "unchecked",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == x + 2",
+        "    var int:v = x",
+        "    if x > 0",
+        "      set v v + 1",
+        "    set v v + 2",
+        "    return v"
+      ],
+      "oracle": {
+        "domain": [{"name": "x", "type": "i32"}],
+        "hyp": "true",
+        "result": "int",
+        "body": "int v = x; if (x > 0) v++; return v + 2;",
+        "prop": "result == x + 2"
+      }
+    },
+    {
+      "id": "T-SSA-EXIT-SAFE",
+      "row": "BODY-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.1.0",
+      "overflow": "unchecked",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == x",
+        "    set x x + 1",
+        "    return x"
+      ],
+      "oracle": {
+        "domain": [{"name": "x", "type": "i32"}],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x + 1;",
+        "prop": "result == x + 1"
+      }
+    },
+    {
+      "id": "T-SSA-EXIT-STALE",
+      "row": "BODY-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.1.0",
+      "overflow": "unchecked",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == x",
+        "    let int:entry = x",
+        "    set x x + 1",
+        "    return entry"
+      ],
+      "oracle": {
+        "domain": [{"name": "x", "type": "i32"}],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x;",
+        "prop": "result == x + 1"
+      }
     }
   ],
   "oracleControls": [

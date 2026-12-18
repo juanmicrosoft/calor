@@ -124,6 +124,8 @@ public sealed class ContractVerificationPass
         var parameters = function.Parameters
             .Select(p => (p.Name, p.TypeName))
             .ToList();
+        var parametersAreByValue = function.Parameters.All(parameter =>
+            (parameter.Modifier & (ParameterModifier.Ref | ParameterModifier.Out | ParameterModifier.In)) == 0);
 
         var outputType = Analysis.ReturnShape.GetAsyncReturnTypes(
             function.Output?.TypeName ?? "void", function.IsAsync, module,
@@ -154,20 +156,23 @@ public sealed class ContractVerificationPass
         {
             // Try cache first (the key covers the body when the postcondition references
             // `result` — a body edit must never reuse a stale result-bound proof)
-            if (cache.TryGetPostconditionResult(parameters, outputType, preconditions, post, function.Body, out var cached))
+            if (cache.TryGetPostconditionResultForDeclaration(parameters, outputType, preconditions, post, function.Body,
+                out var cached, parametersAreByValue))
             {
                 postconditionResults.Add(cached!);
                 continue;
             }
 
             // Cache miss - run Z3 verification
-            var result = verifier.VerifyPostcondition(
+            var result = verifier.VerifyPostconditionForDeclaration(
                 parameters,
                 outputType,
                 preconditions,
                 post,
-                function.Body);
-            cache.CachePostconditionResult(parameters, outputType, preconditions, post, function.Body, result);
+                function.Body,
+                parametersAreByValue);
+            cache.CachePostconditionResultForDeclaration(parameters, outputType, preconditions, post, function.Body,
+                result, parametersAreByValue);
             postconditionResults.Add(result);
         }
 

@@ -5,11 +5,11 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "3.0.0",
+  "registrationVersion": "4.1.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
-    "registrationVersion": "2.0.0",
-    "path": "tests/TestData/SoundnessSweep/v2.0.0/"
+    "registrationVersion": "3.0.0",
+    "path": "tests/TestData/SoundnessSweep/v3.0.0/"
   },
   "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
   "freeze": {
@@ -279,7 +279,8 @@
         "rows": [
           "NUM-BITWISE",
           "NUM-COMPARE",
-          "NUM-SHIFT"
+          "NUM-SHIFT",
+          "BODY-SCALAR-SSA"
         ],
         "token": "(int:"
       },
@@ -544,7 +545,8 @@
         "line": "binary-operators",
         "member": "Add",
         "rows": [
-          "NUM-ARITH-ADD"
+          "NUM-ARITH-ADD",
+          "BODY-SCALAR-SSA"
         ],
         "token": "+"
       },
@@ -618,7 +620,8 @@
         "line": "binary-operators",
         "member": "GreaterThan",
         "rows": [
-          "NUM-COMPARE"
+          "NUM-COMPARE",
+          "BODY-SCALAR-SSA"
         ],
         "token": ">"
       },
@@ -1627,7 +1630,8 @@
           "mutation"
         ],
         "casesPerBaseline": 8,
-        "title": "Loops and mutable bindings in a result-bound body: refused",
+        "title": "Loop refusals (001-004) and refuted scalar mutations (005-008); no unconditional proof permitted",
+        "classificationScope": "Retain the refusal guardrail for the whole row. Only the loops require Unsupported. The four mutable cases require Failed with a replayed counterexample, not a validated refusal or proof.",
         "templates": [
           "T-BODY-LOOP",
           "T-BODY-MUTABLE"
@@ -2938,6 +2942,23 @@
         "casesPerBaseline": 0,
         "title": "Heap model, generic contents, delegates: no model exists; adding one is a non-goal (#1311)",
         "templates": []
+      },
+      {
+        "id": "BODY-SCALAR-SSA",
+        "family": "body",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": ["body", "post"],
+        "samplingDimensions": ["branch-continuation", "parameter-exit", "entry-snapshot"],
+        "casesPerBaseline": 4,
+        "title": "Held scalar SSA proofs and seeded stale-state refutations",
+        "templates": [
+          "T-SSA-JOIN-SAFE",
+          "T-SSA-JOIN-STALE",
+          "T-SSA-EXIT-SAFE",
+          "T-SSA-EXIT-STALE"
+        ]
       }
     ]
   },
@@ -3000,21 +3021,21 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1498,
+      "s1-generated-cases": 1506,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,498 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,506 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 673,
+        "sweep": 677,
         "controls": 32
       },
       "N1": {
-        "sweep": 673,
+        "sweep": 677,
         "controls": 32
       },
       "P845": {
@@ -3022,11 +3043,11 @@
       },
       "minimizationReserve": 74,
       "unallocated": 8,
-      "total": 1498
+      "total": 1506
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "2N + P + 2T + H = 2 x 705 + 20 + 2 x 4 + 60 = 1,498 (design record, decision 2). N = 705 active cases, each run on B1 and N1. P = 20 P845 executions: the 6 CTRL-RETRO-845 cases and 14 solver-availability executions. T = 4 cases whose expected class is timed-out; each is retried once on B1 and N1. H = 60 headroom. The reserve of 74 holds the 14 availability executions, the 8 retries and 52 executions for minimization; the other 8 of H are unallocated."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 709 + 88 = 1,506. Four ordinary additions raise 1,498 by eight. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3195,7 +3216,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,498 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,506 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -3357,6 +3378,92 @@
           "cause": "#1943: assert array Length bounds in the obligation solver"
         }
       ]
+    },
+    {
+      "version": "4.0.0",
+      "utc": "2026-12-18T12:23:33Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: #1878 scalar SSA refutes four false absolute-value contracts and C-RETRO-807. Inspected #2178 comment 7832526384 and the failing unchanged 3.0.0 sweep at 27120b0e480e8416572374348571e0cf78985d19 before amendment. Each slot had one control mismatch; all ten witnesses violated O1 with guards retained. No new proof or schedule credit.",
+      "reviewedPr": 2183,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "417e68c3b36aba8b8e285c2d4a0ec02f333db1fb",
+      "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2183; record the merge SHA and UTC time after merge",
+      "frozenAtUtc": null,
+      "recordedFrom": {
+        "commit": "0947c4b043dbcefd7e65a293253c48f8501ff616",
+        "runner": "local macOS arm64"
+      },
+      "fixtureSha256": "f22be78fc7ad48eb008fd1a73eb2c659d6575464ffe6608442a9c791a630fd75",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 705,
+      "retiredIdCount": 24,
+      "casesIndexSha256": "4414571af60a6274989bd88abc75c6812db03eaf99e1a0c097821efe96041df3",
+      "translator": {
+        "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
+        "semanticsVersion": "z3-executable-semantics-v17"
+      },
+      "verdictChanges": [
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-005",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(50347066) is not 1"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-006",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(16792634) is not -1"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-007",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(0) is not positive"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-008",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(2) equals 2"
+        },
+        {
+          "case": "R1-CTRL-RETRO-FIXED-007",
+          "from": "no-claim/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: C-RETRO-807 returns x + 2, not x + 1, at x = 2147483641"
+        }
+      ]
+    },
+    {
+      "version": "4.1.0",
+      "utc": "2026-12-18T12:33:45Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: add two safe and two seeded scalar SSA controls after inspecting the 4.0.0 sweep. No change to the original allocation or verdicts. Pre-merge correction after inspecting the 1,444-execution run: apply decision 2 and procedure step 5, raising the ceiling from 1,498 to 1,506 rather than consuming eight unallocated executions. Neither ceiling stopped the run.",
+      "reviewedPr": 2183,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "6b276b3ede09167a6547f79adb3213a550a2b07a",
+      "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2183; record the merge SHA and UTC time after merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 709,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "560cc376fdd5c8e09382a5bfa018471c749b21d6",
+        "runner": "local macOS arm64"
+      },
+      "casesIndexSha256": "669972bf396601102ee2c89ca5a30745e0ac7c9efb5d66ea9ba4861ff32dbaf0",
+      "fixtureSha256": "4b1bbf257a406844a21635331d0ea625dfcd720e1a6dbbe345ff73c781b5f887",
+      "translator": {
+        "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
+        "semanticsVersion": "z3-executable-semantics-v17"
+      },
+      "verdictChanges": []
     }
   ]
 }

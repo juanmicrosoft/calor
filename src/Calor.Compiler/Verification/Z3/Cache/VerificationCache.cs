@@ -96,6 +96,17 @@ public sealed class VerificationCache : IDisposable
         EnsuresNode postcondition,
         IReadOnlyList<StatementNode>? body,
         out ContractVerificationResult? result)
+        => TryGetPostconditionResultForDeclaration(parameters, outputType, preconditions, postcondition, body,
+            out result, parametersAreByValue: false);
+
+    internal bool TryGetPostconditionResultForDeclaration(
+        IReadOnlyList<(string Name, string TypeName)> parameters,
+        string? outputType,
+        IReadOnlyList<RequiresNode> preconditions,
+        EnsuresNode postcondition,
+        IReadOnlyList<StatementNode>? body,
+        out ContractVerificationResult? result,
+        bool parametersAreByValue)
     {
         result = null;
 
@@ -105,7 +116,7 @@ public sealed class VerificationCache : IDisposable
         string hash;
         lock (_hasherLock)
         {
-            hash = _hasher.HashPostcondition(parameters, outputType, preconditions, postcondition, body);
+            hash = _hasher.HashPostconditionForDeclaration(parameters, outputType, preconditions, postcondition, body, parametersAreByValue);
             if (_hasher.SawUnhashedKind)
                 return false; // #778: key is not collision-safe — never serve under it
             hash = ApplyKeyScope(hash);
@@ -150,6 +161,17 @@ public sealed class VerificationCache : IDisposable
         EnsuresNode postcondition,
         IReadOnlyList<StatementNode>? body,
         ContractVerificationResult result)
+        => CachePostconditionResultForDeclaration(parameters, outputType, preconditions, postcondition, body,
+            result, parametersAreByValue: false);
+
+    internal void CachePostconditionResultForDeclaration(
+        IReadOnlyList<(string Name, string TypeName)> parameters,
+        string? outputType,
+        IReadOnlyList<RequiresNode> preconditions,
+        EnsuresNode postcondition,
+        IReadOnlyList<StatementNode>? body,
+        ContractVerificationResult result,
+        bool parametersAreByValue)
     {
         if (!_options.Enabled)
             return;
@@ -162,7 +184,7 @@ public sealed class VerificationCache : IDisposable
         string hash;
         lock (_hasherLock)
         {
-            hash = _hasher.HashPostcondition(parameters, outputType, preconditions, postcondition, body);
+            hash = _hasher.HashPostconditionForDeclaration(parameters, outputType, preconditions, postcondition, body, parametersAreByValue);
             if (_hasher.SawUnhashedKind)
                 return; // #778: key is not collision-safe — never store under it
             hash = ApplyKeyScope(hash);

@@ -1,7 +1,7 @@
 # Soundness sweep
 
 `Calor.Soundness.Sweep` is the harness from the 0.24 soundness sweep (#1311, #1419). It
-generates 705 single-function cases from the packet in `tests/TestData/SoundnessSweep/`,
+generates 709 single-function cases from the packet in `tests/TestData/SoundnessSweep/`,
 compiles each one with a compiler loaded by path, and compares the verifier's claim with an
 independent oracle. A **false proof** is a contract the verifier reports as proven while the
 oracle finds an input that violates it.
@@ -21,7 +21,7 @@ dotnet build bench/Calor.Soundness.Sweep/Calor.Soundness.Sweep.csproj -c Release
 scripts/run-soundness-sweep.sh --out /tmp/sweep-$(date +%s)
 ```
 
-The run takes about 5 minutes (1,436 case executions). The script points `HOME`, `CALOR_HOME`
+The run takes about 5 minutes (1,444 case executions). The script points `HOME`, `CALOR_HOME`
 and `DOTNET_CLI_HOME` at a fresh directory under `--out`, so it does not touch your home
 directory. It then runs `scripts/soundness_sweep_gate.py gate`, prints the summary, and exits
 1 on failure. The harness's own `run` exits 0 even with findings, so always read the gate.
@@ -72,10 +72,18 @@ which passed the unchanged `freeze` command. The
 passed against that fixture before merge. The [registration record](../../docs/plans/0.31-toolchain-and-sweep-record.md#successor-packet-registration)
 classifies all changed, retired and new cases.
 
+The [4.0.0 proposal](../../docs/plans/0.31-toolchain-and-sweep-record.md#scalar-ssa-registration)
+keeps the 705 cases and changes five refusals to refutations. The accompanying
+4.1.0 amendment adds four `BODY-SCALAR-SSA` cases. They count in the gate's
+observed classes but not in the original 100 rows. The new row is INCOMPLETE
+by construction, even when its two safe and two seeded cases pass.
+
 Timeouts count as verdicts. The successor has three observed timeout cases:
 `NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, and `STR-NULL-NONASCII-005`.
-With six retry executions, the complete run is 1,436 executions (2 x 705 cases,
-20 P845 controls, and six retries). `OBL-UNGATED-REFERENCE-002` stopped timing out
+With six retry executions, the complete run is 1,444 executions (2 x 709 cases,
+20 P845 controls, and six retries). The 1,506 ceiling is 2 x 709 plus six
+P845 controls, 74 reserve and eight unallocated executions. The other 14 P845
+executions and retries use the reserve. `OBL-UNGATED-REFERENCE-002` stopped timing out
 when #1943 was fixed.
 A new timeout, or an expected timeout that now completes, fails the job. The summary
 marks timeout changes; check the runner's speed before suspecting the compiler.

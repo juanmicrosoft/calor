@@ -80,6 +80,7 @@ REGENERATION_FLAGS = (
     "CALOR_REGENERATE_PPE1_LEDGER",
 )
 TRANSLATOR_PRODUCER = "452afeb29e7bfbd5aff892336de722e79ca3c157"
+TRANSLATOR_V4_PRODUCER = "417e68c3b36aba8b8e285c2d4a0ec02f333db1fb"
 TRANSLATOR_TEST = "Calor.Verification.Tests.ContractTranslatorSemanticsVersionGuardTests.TranslatorOutputMatchesCommittedBaseline"
 TRANSLATOR_GUARD = "tests/Calor.Verification.Tests/ContractTranslatorSemanticsVersionGuardTests.cs"
 DETERMINISM_CASES = "tests/TestData/DeterminismProtocol/cases.json"
@@ -236,22 +237,23 @@ def archive_submodules(producer: str, source: Path, scratch: Path) -> None:
         extract_archive(archive, source / relative)
 
 
-def replay_translator(record: Path) -> None:
-    """Run the original v2 guard, retaining observed bytes even when acceptance fails."""
+def replay_translator(record: Path, *, v2_record: Path | None = None) -> None:
+    """Replay v2, or replay v4 with its prerequisite measured v2 recording."""
     from determinism_runner import check_isolation, invocation_env
 
     if any(key.upper().startswith(("CALOR_UPDATE_", "CALOR_REGENERATE_")) and value
            for key, value in os.environ.items()):
         raise ValueError("translator historical replay forbids regeneration flags")
-    require_commit(TRANSLATOR_PRODUCER)
-    original_cases = json.loads(git(
-        "show", f"{TRANSLATOR_PRODUCER}:docs/plans/evidence/g2-1421/cases.json",
-    ))
-    artifact = next(a for a in original_cases["artifacts"] if a["name"] == "translator-fixture")
+    producer = TRANSLATOR_V4_PRODUCER if v2_record else TRANSLATOR_PRODUCER
+    cases_path = DETERMINISM_CASES if v2_record else "docs/plans/evidence/g2-1421/cases.json"
+    name = "translator-fixture-v3" if v2_record else "translator-fixture"
+    require_commit(producer)
+    original_cases = json.loads(git("show", f"{producer}:{cases_path}"))
+    artifact = next(a for a in original_cases["artifacts"] if a["name"] == name)
     registry = (ROOT / DETERMINISM_CASES).read_bytes()
     if artifact not in json.loads(registry)["artifacts"]:
         raise ValueError("original translator registration changed")
-    original_guard = git("show", f"{TRANSLATOR_PRODUCER}:{TRANSLATOR_GUARD}")
+    original_guard = git("show", f"{producer}:{TRANSLATOR_GUARD}")
     if any(part.encode() not in original_guard for part in artifact["expected"].split("|")):
         raise ValueError("original translator guard does not match the registered expectation")
     record = record.resolve()
@@ -262,7 +264,7 @@ def replay_translator(record: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="calor-translator-history-") as temporary:
         scratch = Path(temporary)
         archive = scratch / "source.tar"
-        git("archive", "--format=tar", f"--output={archive}", TRANSLATOR_PRODUCER)
+        git("archive", "--format=tar", f"--output={archive}", producer)
         source = scratch / "source"
         extract_archive(archive, source)
         inputs = {path: hashlib.sha256(path.read_bytes()).digest()
@@ -294,7 +296,11 @@ def replay_translator(record: Path) -> None:
         environment["CALOR_HOME"] = str(scratch / "empty-calor-home")
         Path(environment["CALOR_HOME"]).mkdir()
         project = "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj"
-        print(f"translator historical exact replay: producer {TRANSLATOR_PRODUCER}", flush=True)
+        if v2_record:
+            prerequisite = record / "historical-translator/generated/translator-fixture"
+            prerequisite.parent.mkdir(parents=True)
+            shutil.copyfile(v2_record / "generated/translator-fixture", prerequisite)
+        print(f"translator historical exact replay: producer {producer}", flush=True)
         run_dotnet(["restore", project, "--locked-mode"], source, environment, timeout=RESTORE_SECONDS)
         run_dotnet(
             ["test", project, "-c", "Release", "--no-restore",
@@ -305,7 +311,7 @@ def replay_translator(record: Path) -> None:
         )
         result = record / "historical.trx"
         verify_result(result, TRANSLATOR_TEST, strict=True)
-        generated = Path(environment["CALOR_DETERMINISM_RECORD_DIR"]) / "generated/translator-fixture"
+        generated = record / "generated" / name
         actual = generated.read_bytes()
         if actual != artifact["expected"].encode("utf-8"):
             raise ValueError("original translator computation differs from its registered bytes")
@@ -488,6 +494,7 @@ if __name__ == "__main__":
             if args.record_dir is None:
                 raise ValueError("translator replay requires --record-dir")
             replay_translator(args.record_dir)
+            replay_translator(args.record_dir / "v4", v2_record=args.record_dir)
         elif args.ledger == "archived-closers":
             if args.record_dir is not None:
                 raise ValueError("--record-dir is only valid for translator replay")
