@@ -2922,6 +2922,46 @@
     "R1-CACHE-ARRAY-STATE-001": {
       "class": "no-claim",
       "token": "Failed"
+    },
+    "R1-BODY-WRITTEN-WHILE-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WRITTEN-WHILE-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WRITTEN-WHILE-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WRITTEN-WHILE-004": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WRITTEN-WHILE-005": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WRITTEN-WHILE-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WHILE-PREMISES-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WHILE-PREMISES-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-WHILE-PREMISES-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-CACHE-WRITTEN-WHILE-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
     }
   }
 }

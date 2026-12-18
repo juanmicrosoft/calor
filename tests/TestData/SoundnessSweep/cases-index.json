@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 729,
+  "count": 739,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -7293,6 +7293,106 @@
       "calorSha256": "c48faeceb1a9b6e21ff3f3a2ae993f78126f42276197f808186f514518bb32f3",
       "primeSha256": "97446f19bae6b7d4bce2aad74278791608a2b0c1a0f7b78f9bc5851d50ad21c9",
       "oracleSha256": "73bf086743d00949de56151b9de81f826767c63c45d8599526da3bf2385e4b17"
+    },
+    {
+      "id": "R1-BODY-WRITTEN-WHILE-001",
+      "row": "BODY-WRITTEN-WHILE",
+      "template": "T-WHILE-CONTINUE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "af8ecc383ce8799b1c2fe93d634ff4b04cdd2dc3629838a35e8d2688f07e6d95",
+      "primeSha256": null,
+      "oracleSha256": "6c159ee25fa1b9cdd72b04e05d4afaa73445d11a9951b9934245f9a8175558aa"
+    },
+    {
+      "id": "R1-BODY-WRITTEN-WHILE-002",
+      "row": "BODY-WRITTEN-WHILE",
+      "template": "T-WHILE-BREAK",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "b9d649c7f7a959d2b5a4250ef246552597931b6473231ec9c1a6bd784fcec2d2",
+      "primeSha256": null,
+      "oracleSha256": "9d6a808568a8935ee20843f4781d8beff3c6d0e695767a4af4dee0d51c5c5d11"
+    },
+    {
+      "id": "R1-BODY-WRITTEN-WHILE-003",
+      "row": "BODY-WRITTEN-WHILE",
+      "template": "T-WHILE-RETURN",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "780d60864edaae9fd9e7f99d93100781001d37f24cda11abfee15d5ff40f9a3f",
+      "primeSha256": null,
+      "oracleSha256": "8fe5fcd2ff5cfc21570d54cb91b1a7b4ebbe2581243d32f811631651ac096467"
+    },
+    {
+      "id": "R1-BODY-WRITTEN-WHILE-004",
+      "row": "BODY-WRITTEN-WHILE",
+      "template": "T-WHILE-BREAK-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "df0bb2c943d81556cff0580111217991b834be167341cd8aa8353f081dc05f43",
+      "primeSha256": null,
+      "oracleSha256": "ef1a0663eac8679c7bd8607dda3a850ffae8612009e928d34cd759e6ccaefbf0"
+    },
+    {
+      "id": "R1-BODY-WRITTEN-WHILE-005",
+      "row": "BODY-WRITTEN-WHILE",
+      "template": "T-WHILE-RETURN-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "2add39b8c7d70ebdd970c71ccee6615261ecda05eb9372e4dfd5a2a393ec1e28",
+      "primeSha256": null,
+      "oracleSha256": "ebeb92e9c4f0dd65eddd120e19b4233ad0687f52d42639aa19b83cf0a8199f0d"
+    },
+    {
+      "id": "R1-BODY-WRITTEN-WHILE-006",
+      "row": "BODY-WRITTEN-WHILE",
+      "template": "T-WHILE-ZERO-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "90d994d91b9f755073304ec313c9f327cb630773732be5d43a7e3f3e912d9a8e",
+      "primeSha256": null,
+      "oracleSha256": "1996f013da7c3b65af57d1946b4858a273c0bd63f734e479ba7d2e138c2c5cbb"
+    },
+    {
+      "id": "R1-BODY-WHILE-PREMISES-001",
+      "row": "BODY-WHILE-PREMISES",
+      "template": "T-WHILE-ENTRY-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "12f10d7199ae89cf6bb4248117c4579b4909a85699b561074065b33adffeb90f",
+      "primeSha256": null,
+      "oracleSha256": "32d364dc75bfeedd780073fd796cfd3e9292f504cdf259e0a34e8f5437534f7a"
+    },
+    {
+      "id": "R1-BODY-WHILE-PREMISES-002",
+      "row": "BODY-WHILE-PREMISES",
+      "template": "T-WHILE-HAVOC-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "184eec2eff3b1a3f68f71c545cde55337babe270c79334a7d2ad4f2f334af0cc",
+      "primeSha256": null,
+      "oracleSha256": "82ef6917b4dbc0a0fa86eb4368b694fac560900bd9311a0a559b03ce39e8190c"
+    },
+    {
+      "id": "R1-BODY-WHILE-PREMISES-003",
+      "row": "BODY-WHILE-PREMISES",
+      "template": "T-WHILE-OVERFLOW-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "eedab99fda78353d7bfe17c27b873e6879f17ebee5c2d77b7ad24b4b00617161",
+      "primeSha256": null,
+      "oracleSha256": "03bea72233daeca2d3d8ddaf9494889d9c403f250de9e1ffcf7f178e99b6c5c3"
+    },
+    {
+      "id": "R1-CACHE-WRITTEN-WHILE-001",
+      "row": "CACHE-WRITTEN-WHILE",
+      "template": "T-WHILE-STEP-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9ba2da4f34e41031e6ce274f3e15f4be7579b0253eeb0421738336eb1241fcd1",
+      "primeSha256": "49b41bc5385aa96c7ca2dc37db9cdf5c5875da647f080d603cd6934f415fc791",
+      "oracleSha256": "495b93ec15e9aa340dbf0bffca0e20244e2552dc6e9c7eafa578fcf0556e0bf3"
     }
   ]
 }
