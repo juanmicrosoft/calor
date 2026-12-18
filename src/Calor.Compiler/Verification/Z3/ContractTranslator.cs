@@ -732,6 +732,21 @@ public sealed class ContractTranslator
     internal IEnumerable<string> KnownVariableNames
         => _variables.Keys.Union(_registeredVariableTypes.Keys, StringComparer.Ordinal);
 
+    internal IReadOnlyDictionary<string, (Expr Expr, string Type)> ExitWitnesses(
+        IReadOnlyList<(string Name, string Type)> parameters)
+    {
+        // After SAT only: supply replay inputs even for scalars overwritten before
+        // their first read. These constants never enter the query or its dependencies.
+        var witnesses = _variables.Where(pair => pair.Key != "result").ToDictionary();
+        foreach (var (name, type) in parameters)
+        {
+            if (!witnesses.ContainsKey(name) && CanonicalScalarType(type) != null
+                && CreateVariableForType(name, type) is { } scalar)
+                witnesses.Add(name, (scalar, type));
+        }
+        return witnesses;
+    }
+
     internal string? DeclarationRefusalReason { get; private set; }
 
     internal IEnumerable<string> QueryModelDependencies

@@ -73,7 +73,7 @@ public sealed class QueryScopedDeclarationTests
             """));
         var outcome = Assert.Single(result.Diagnostics,
             diagnostic => diagnostic.Verification?.Status == ProofStatus.Unsupported).Verification!;
-        Assert.Contains(ContractTranslator.DiagnoseUnsupportedType("double"), outcome.Reason);
+        Assert.Equal(ContractTranslator.DiagnoseUnsupportedType("double"), outcome.Reason);
         Assert.DoesNotContain(result.Diagnostics,
             diagnostic => diagnostic.Code == DiagnosticCode.PostconditionProven);
     }

@@ -403,6 +403,7 @@ public sealed class Z3Verifier : IDisposable
                 if (encoded is not BoolExpr exitPostcondition)
                     return ContractVerificationResult.FromOutcome(
                         ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            translator.DeclarationRefusalReason ??
                             $"The postcondition's exit state cannot be modeled: {reason}. Runtime check kept.")),
                         Duration: sw.Elapsed);
                 postconditionExpr = exitPostcondition;
@@ -460,11 +461,12 @@ public sealed class Z3Verifier : IDisposable
                 translator, _ctx, body, parameterNames, out bodyModels);
             if (encoded == null || !encoded.Sort.Equals(resultVar.Sort))
             {
-                var why = translator.DeclarationRefusalReason ?? (encoded == null
+                var why = encoded == null
                     ? reason ?? "the function body is outside the modeled surface"
-                    : "the encoded body's solver sort does not match the declared result type");
+                    : "the encoded body's solver sort does not match the declared result type";
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        translator.DeclarationRefusalReason ??
                         $"Postcondition references 'result' but {why}. Runtime check kept.")),
                     Duration: sw.Elapsed);
             }
@@ -672,8 +674,8 @@ public sealed class Z3Verifier : IDisposable
             // Each exit binds its own SSA return. Model completion would invent a
             // value for the unused public result, not the return on the failing path.
             var witnesses = translator.Variables;
-            if (encodeExitState && outputType != null && status == Status.SATISFIABLE)
-                witnesses = witnesses.Where(pair => pair.Key != "result").ToDictionary();
+            if (encodeExitState && status == Status.SATISFIABLE)
+                witnesses = translator.ExitWitnesses(parameters);
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                     status, solver.CheckedSolver, solver.TranslateVariables(witnesses), SatPolarity.SatIsRefutation))
@@ -771,9 +773,9 @@ public sealed class Z3Verifier : IDisposable
 
         return ContractVerificationResult.FromOutcome(
             ProofOutcome.Assign(ProofEvidence.Unsupported(
-                detail != null
+                translator.DeclarationRefusalReason ?? (detail != null
                     ? $"Contract form is in the modeled whitelist but its operand typing is not modeled: {detail}. Runtime check kept."
-                    : $"whitelist drift — whitelist-accepted form failed to translate with no diagnosis (in {where}). Runtime check kept.")),
+                    : $"whitelist drift — whitelist-accepted form failed to translate with no diagnosis (in {where}). Runtime check kept."))),
             Duration: sw.Elapsed);
     }
 

@@ -164,7 +164,7 @@ public sealed class ObligationSolver : IDisposable
             if (refusal != null)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
-                    refusal + ". Runtime check kept.")));
+                    translator.DeclarationRefusalReason ?? refusal + ". Runtime check kept.")));
                 obligation.SolverDuration = sw.Elapsed;
                 return;
             }

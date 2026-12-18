@@ -607,7 +607,8 @@ public class W1Slice1SoundnessTests
     /// Unread strings do not enter a numeric query; a string read only by the body still does.
     /// </summary>
     [SkippableFact]
-    public void UnreadStringDoesNotDemote_BodyOnlyStringReadStillDoes()
+    // Keep the historical determinism case ID; the paired assertions replace the coarse rule.
+    public void StringTypedParameter_DemotesEvenNumericObligation()
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
         StringTypedParameter_DemotesEvenNumericObligationCore();
@@ -726,7 +727,8 @@ public class W1Slice1SoundnessTests
     /// Unread arrays do not enter a numeric query; body-only array reads retain D14 demotion.
     /// </summary>
     [SkippableFact]
-    public void UnreadArrayDoesNotDemote_BodyOnlyArrayReadStillDoes()
+    // Keep the historical determinism case ID; the paired assertions replace the coarse rule.
+    public void ArrayParameter_DemotesEvenAPurelyNumericPostcondition()
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
         ArrayParameter_DemotesEvenAPurelyNumericPostconditionCore();
