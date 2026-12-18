@@ -202,11 +202,12 @@ public sealed class VerifyObligationsTests : IDisposable
         var code = new CSharpEmitter(options.ContractMode, options.VerificationResults, null, tracker)
             { ElideProvenGuards = false, LineDirectiveFilePath = "test.calr" }.Emit(indexed);
         var bytes = System.Text.Encoding.UTF8.GetBytes(source);
+        var resultWithIndex = new CompilationResult(new DiagnosticBag(), indexed, code);
         var evidence = ProofObservations.Read(new("test.calr", "test.calr", ProofInventory.Digest(bytes), "", "", ""),
-            bytes.Length, source, options, new CompilationResult(new DiagnosticBag(), indexed, code), new(), code);
+            bytes.Length, source, options, resultWithIndex, new(), code);
         var site = Assert.Single(evidence.Sites, s => s.Kind == "IndexBounds");
         Assert.Equal("runtime-only", site.Status);
-        var file = VerifyCommand.ObservedFile.Read(evidence, indexed, source, options);
+        var file = VerifyCommand.ObservedFile.Read(evidence, resultWithIndex, source, options);
         var exempt = file.Coverage.Select(c => c.Name == "Read" ? c with { Presence = "exempt" } : c).ToList();
         int Exit(ProofFile observation) => new VerifyCommand.ObligationReport(
             [file with { Evidence = observation, Coverage = exempt }], true, 1, false).ExitCode;
@@ -217,6 +218,48 @@ public sealed class VerifyObligationsTests : IDisposable
         var control = evidence with { Sites = evidence.Sites.Select(s => s == site ? s with { Status = "proven" } : s).ToArray() };
         Assert.Equal(0, Exit(control));
         Assert.Equal(3, Exit(control with { ObservationErrors = ["guard not observable"] }));
+    }
+
+    [Fact]
+    public void ExemptOverrideStillNeedsInheritedPostconditionEvidence()
+    {
+        var report = Strict("""
+            module Test
+              class Base public
+                func Value public virtual () → int
+                  !
+                  => result == 1
+                  return 1
+              class Derived public
+                extends Base
+                /// verification-coverage exempt
+                func Value public override () → int
+                  !
+                  return 0
+            """, 3);
+        Assert.Equal(1, report.GetProperty("exemptions").GetInt32());
+        Assert.Contains(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray(),
+            g => g.GetString()!.Contains("inherited contract", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AliasCallCannotHideRefinedTarget()
+    {
+        var report = Strict(Clean + "\n" + """
+              func Invoke private () → int
+                let Func<int,int>:f = Identity
+                return f(0)
+            """, 3);
+        Assert.Contains(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray(),
+            g => g.GetString()!.Contains("unresolved target f", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UnverifiedModuleInvariantBlocksCleanProof()
+    {
+        var report = Strict(Clean + "\n  invariant false", 3);
+        Assert.Contains(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray(),
+            g => g.GetString()!.Contains("module invariant", StringComparison.Ordinal));
     }
 
     [Fact]

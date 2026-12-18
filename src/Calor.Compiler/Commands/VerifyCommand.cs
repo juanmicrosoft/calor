@@ -336,7 +336,7 @@ public static class VerifyCommand
             // never publish generated code or borrow a hash from a logical path.
             var input = new ProofInput(file.FullName, file.FullName, ProofInventory.Digest(bytes), "", "", "");
             var evidence = ProofObservations.Read(input, bytes.Length, source, options, result, loader, result.GeneratedCode);
-            observations.Add(ObservedFile.Read(evidence, result.Ast, source, options));
+            observations.Add(ObservedFile.Read(evidence, result, source, options));
         }
 
         // Feed the declaration-ID resolver whenever parsing got far enough to
@@ -409,10 +409,15 @@ public static class VerifyCommand
             }
         }
 
-        public static ObservedFile Read(ProofFile evidence, ModuleNode? module, string source, CompilationOptions options)
+        public static ObservedFile Read(ProofFile evidence, CompilationResult result, string source, CompilationOptions options)
         {
             var file = new ObservedFile(evidence, [], [], []);
+            var module = result.Ast;
             if (module == null || evidence.Declarations == null) return file;
+            foreach (var inherited in result.Diagnostics.Where(d => d.Code == DiagnosticCode.InheritedContracts))
+                file.Gaps.Add($"Missing inherited contract evidence at {inherited.Span.Start}: {inherited.Message}");
+            foreach (var invariant in module.Invariants)
+                file.Gaps.Add($"Missing module invariant evidence at {invariant.Span.Start}.");
             var exemptions = new Lexer(source, new DiagnosticBag()).TokenizeAllForParser()
                 .Where(ObligationComparison.CoverageExempt).Select(t => t.Span.Start).ToHashSet();
             var nodes = SourceTree(module).ToArray();
@@ -513,11 +518,11 @@ public static class VerifyCommand
                         file.Gaps.Add($"{d.Id}: cannot establish the effective domain of {p.Name}.");
                         continue;
                     }
-                    if (conditions.Concat(posts.Select(p => p.Condition)).Any(ContainsCall))
-                        file.Gaps.Add($"{d.Id}: contract-call termination not established.");
                     conditions.Add(RefinementPreconditions.SubstituteSelf(predicates[0].Condition,
                         new ReferenceNode(p.Span, p.Name, isVerbatim: true)));
                 }
+                if (conditions.Concat(posts.Select(p => p.Condition)).Any(ContainsCall))
+                    file.Gaps.Add($"{d.Id}: contract-call termination not established.");
                 var (consistency, definedness) = EntryDomain(conditions, parameters.Select(p =>
                     (p.Name, types.GetValueOrDefault(p.TypeName)?.BaseTypeName ?? p.TypeName)).ToArray(),
                     module.ShouldCheckIntegerOverflow(), options.VerificationTimeoutMs);
@@ -527,6 +532,12 @@ public static class VerifyCommand
             var callSpans = tracker?.Obligations.Where(o => o.Kind == ObligationKind.Subtype && o.ParameterName == null)
                 .Select(o => o.Span).ToHashSet() ?? [];
             var proofs = evidence.Sites.Where(s => s.Kind == "ProofObligation").Select(s => s.Start).ToHashSet();
+            var direct = module.Functions.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+            foreach (var (node, _) in nodes)
+            {
+                if (node is BindStatementNode binding) direct.Remove(binding.Name);
+                if (node is ParameterNode parameter) direct.Remove(parameter.Name);
+            }
             foreach (var (node, _) in nodes)
             {
                 // A name is only a reason to demand evidence, never a proof of resolution.
@@ -538,7 +549,9 @@ public static class VerifyCommand
                     NewExpressionNode n => n.TypeName,
                     _ => null
                 };
-                if (target != null && refinedTargets.Contains(target[(target.LastIndexOf('.') + 1)..])
+                if (node is ExpressionCallNode || node is CallExpressionNode or CallStatementNode && !direct.Contains(target!))
+                    file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: unresolved target {target ?? "expression"}.");
+                else if (target != null && refinedTargets.Contains(target[(target.LastIndexOf('.') + 1)..])
                     && !callSpans.Contains(node.Span))
                     file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: {target}.");
                 switch (node)

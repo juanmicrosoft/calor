@@ -48,7 +48,10 @@ verification condition identifies a failed claim, not necessarily a reachable bu
 Public callables need a postcondition or refinement. The exact documentation
 line `/// verification-coverage exempt` immediately above a declaration excuses
 only missing coverage. It never removes actual goals or supplies missing body
-evidence. For example, this scope still has to prove `Identity`:
+evidence. Inherited runtime contracts and module invariants currently lack proof
+evidence. They make the report incomplete, as do indirect calls and calls that
+cannot be identified as unshadowed module functions. For example, this scope
+still has to prove `Identity`:
 
 ```calor
 module Example
