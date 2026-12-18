@@ -20,21 +20,38 @@ internal static class Report
 
     private static JsonNode Counts(Dictionary<string, int> d) => JsonSerializer.SerializeToNode(d.OrderBy(k => k.Key, StringComparer.Ordinal).ToDictionary())!;
 
-    private static HashSet<string> PostRegistrationTemplates(JsonNode registration, Dictionary<string, JsonNode> templates)
+    private static HashSet<string> PostRegistrationTemplates(string repo, JsonNode registration, Dictionary<string, JsonNode> templates)
     {
         var version = Version.Parse(S(registration["registrationVersion"]));
         var freeze = new Version(version.Major, 0, 0);
         var known = registration["amendmentLog"]!.AsArray().Select(a => S(a!["version"])).ToHashSet(StringComparer.Ordinal);
         known.Add(freeze.ToString());
         known.Add(version.ToString());
-        if (registration["supersedes"] is JsonObject previous) known.Add(S(previous["registrationVersion"]));
+        var ancestor = registration;
+        bool IsKnown(string text)
+        {
+            while (!known.Contains(text) && ancestor["supersedes"] is JsonObject previous)
+            {
+                var parent = Version.Parse(S(previous["registrationVersion"]));
+                var path = $"tests/TestData/SoundnessSweep/v{parent}/";
+                if (parent >= Version.Parse(S(ancestor["registrationVersion"])) || S(previous["path"]) != path)
+                    throw new InvalidDataException($"Invalid registration ancestry: {previous}");
+                ancestor = JsonNode.Parse(File.ReadAllText(Path.Combine(repo, path, "registration.json")))!;
+                if (S(ancestor["registrationVersion"]) != parent.ToString())
+                    throw new InvalidDataException($"Archived registration does not match {parent}");
+                known.Add(parent.ToString());
+                known.UnionWith(ancestor["amendmentLog"]!.AsArray().Select(a => S(a!["version"])));
+            }
+            return known.Contains(text);
+        }
+
         var additional = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (id, template) in templates)
         {
             if (template is not JsonObject t || !t.TryGetPropertyValue("addedIn", out var field)) continue;
             if (field is not JsonValue value || !value.TryGetValue<string>(out var text) ||
                 !Version.TryParse(text, out var added) || added.Build < 0 || added.Revision >= 0 ||
-                added.ToString() != text || added > version || !known.Contains(text))
+                added.ToString() != text || added > version || !IsKnown(text))
                 throw new InvalidDataException($"{id}: invalid or unknown addedIn '{field}' for registration {version}");
             if (added > freeze) additional.Add(id);
         }
@@ -45,7 +62,7 @@ internal static class Report
     {
         var (registration, templates, cases, rows) = Load(Path.GetFullPath(repo));
         var byId = cases.ToDictionary(c => c.Id, StringComparer.Ordinal);
-        var additions = PostRegistrationTemplates(registration, templates);
+        var additions = PostRegistrationTemplates(repo, registration, templates);
         var postRegistration = cases.Where(c => additions.Contains(c.TemplateId)).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var results = new[] { "B1", "N1", "P845" }.ToDictionary(b => b, b => Lines(Path.Combine(outRoot, b, "case-results.jsonl")));
         JsonObject? Final(string b, string caseId) => results[b].LastOrDefault(r => S(r["caseId"]) == caseId);
@@ -104,7 +121,8 @@ internal static class Report
                 File.WriteAllText(Path.Combine(rowsDir, rowId + ".jsonl"), string.Concat(lines.Select(l => l.ToJsonString() + "\n")));
                 var reasons = new JsonArray();
                 var postOnly = allocated == 0 && lines.Count > 0;
-                if (postOnly) reasons.Add("No original cases; post-registration cases cannot establish CLEAN-WITHIN-BUDGET");
+                if (allocated == 0 && row.Classification != "not-investigated")
+                    reasons.Add("No original cases; cannot establish CLEAN-WITHIN-BUDGET");
                 if (unexecuted > 0) reasons.Add($"{unexecuted} unexecuted");
                 foreach (var k in classes.Keys.Where(Blocking.Contains)) reasons.Add($"{classes[k]} {k}");
                 if (additionalUnexecuted > 0) reasons.Add($"{additionalUnexecuted} post-registration unexecuted");

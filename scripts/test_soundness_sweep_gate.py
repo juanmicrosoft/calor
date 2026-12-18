@@ -287,6 +287,10 @@ class ReportTests(unittest.TestCase):
                      "addedFindings": findings, "attempts": [{"path": "attempt.json"}]}
             records = [original, extra, {"caseId": CASES[2], "token": "Proven", "class": "validated-proof"}]
             (out / slot / "case-results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+        return self.run_report(repo)
+
+    def run_report(self, repo):
+        out = repo / "results"
         subprocess.run(["dotnet", "bench/Calor.Soundness.Sweep/bin/Release/net10.0/Calor.Soundness.Sweep.dll",
                         "report", "--repo", repo, "--out", out], cwd=REPO_ROOT, check=True, capture_output=True, text=True)
         return out, *(gate.load_json(out / b / "row-status.json")["rows"][0] for b in ("B1", "N1"))
@@ -309,6 +313,53 @@ class ReportTests(unittest.TestCase):
         summary = gate.load_json(out / "summary.json")["B1"]
         self.assertEqual({}, summary["rowStatusCounts"])
         self.assertEqual({"INCOMPLETE": 1}, summary["postRegistrationRowCounts"])
+
+    def test_empty_modeled_row_cannot_earn_clean(self):
+        out, _, _ = self.report()
+        for slot in ("B1", "N1"):
+            path = out.parent / gate.PACKET / f"manifest-{slot}.json"
+            manifest = gate.load_json(path)
+            manifest["rows"][0]["caseIds"] = []
+            write(path, manifest)
+        _, b1, _ = self.run_report(out.parent)
+        self.assertEqual("INCOMPLETE", b1["status"])
+        self.assertTrue(b1["blockedAtTimebox"])
+
+    def test_fourth_major_follows_archived_registration_for_real_second_major_tags(self):
+        source = REPO_ROOT / gate.PACKET
+        third = next(source.glob("v3.*/registration.json"), source / "registration.json")
+        previous = gate.load_json(third)
+        version = previous["registrationVersion"]
+        self.assertTrue(version.startswith("3."))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            packet = repo / gate.PACKET
+            write(packet / f"v{version}/registration.json", previous)
+            for major in (1, 2):
+                path = Path(f"v{major}.0.0/registration.json")
+                write(packet / path, gate.load_json(source / path))
+            second = source / "v2.0.0"
+            base = gate.load_json(second / "registration.json")
+            write(packet / "registration.json", dict(base, registrationVersion="4.0.0",
+                  supersedes={"registrationVersion": version, "path": f"{gate.PACKET}/v{version}/"},
+                  amendmentLog=previous["amendmentLog"]))
+            templates = gate.load_json(second / "templates.json")
+            tagged = next(t for t in templates["templates"] if t.get("addedIn") == "2.0.0")
+            write(packet / "templates.json", templates)
+            for slot in ("B1", "N1"):
+                name = f"manifest-{slot}.json"
+                write(packet / name, gate.load_json(second / name))
+                write(repo / "results" / slot / "pins.json", {"binaryDirectory": "bin"})
+            out, _, _ = self.run_report(repo)
+            for slot in ("B1", "N1"):
+                status = gate.load_json(out / slot / "row-status.json")
+                self.assertEqual(100, sum(status["counts"].values()))
+                self.assertEqual(705, sum(row["allocated"] for row in status["rows"]))
+            tagged["addedIn"] = "2.4.0"
+            write(packet / "templates.json", templates)
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                self.run_report(repo)
+            self.assertIn("invalid or unknown addedIn '2.4.0'", error.exception.stderr)
 
     def test_invalid_added_in_is_not_original_credit(self):
         for invalid in [None, "3.1", "2.4.0", "3.3.0"]:
