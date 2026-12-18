@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EntryCompiler)' == ''">
+    <ProjectReference Include="../../src/Calor.Compiler/Calor.Compiler.csproj" />
+  </ItemGroup>
+  <!-- E has no reporting API. Compile the same projection into the standalone
+       adapter, resolving every non-framework dependency from E's publication. -->
+  <PropertyGroup Condition="'$(EntryCompiler)' != ''">
+    <DefineConstants>$(DefineConstants);ENTRY_COMPILER</DefineConstants>
+    <AssemblyName>Calor.ProofInventory.Entry</AssemblyName>
+    <NuGetLockFilePath>$(BaseIntermediateOutputPath)entry.packages.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EntryCompiler)' != ''">
+    <Compile Include="../../src/Calor.Compiler/Reporting/ProofInventory.cs;../../src/Calor.Compiler/Reporting/ProofObservations.cs" />
+    <Reference Include="$(EntryCompiler)/*.dll" />
+    <Content Include="$(EntryCompiler)/calor.runtimeconfig.json;$(EntryCompiler)/calor.deps.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(EntryCompiler)/runtimes/**/*" Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
