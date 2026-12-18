@@ -128,13 +128,13 @@ public sealed class VerifyTool : McpToolBase
     /// (proven|refuted|unknown|timeout|unsupported) while keeping the legacy
     /// enum name, and tallies the five-status counts for the summary.
     /// </summary>
-    private static ContractVerificationOutput BuildContractOutput(
+    internal static ContractVerificationOutput BuildContractOutput(
         string type, int index, Verification.Z3.ContractVerificationResult r, ProofStatusCountsOutput counts)
     {
         var outcome = r.EffectiveOutcome;
         counts.Increment(outcome.Status);
 
-        return new ContractVerificationOutput
+        return new ContractVerificationOutput(outcome)
         {
             Type = type,
             Index = index,
@@ -194,7 +194,7 @@ public sealed class VerifyTool : McpToolBase
         public required ProofStatusCountsOutput ProofStatusCounts { get; init; }
     }
 
-    private sealed class ProofStatusCountsOutput
+    internal sealed class ProofStatusCountsOutput
     {
         [JsonPropertyName("proven")]
         public int Proven { get; private set; }
@@ -244,7 +244,7 @@ public sealed class VerifyTool : McpToolBase
         public required List<ContractVerificationOutput> Contracts { get; init; }
     }
 
-    private sealed class ContractVerificationOutput
+    internal sealed class ContractVerificationOutput(ProofOutcome outcome) : ProofModelOutput(outcome)
     {
         [JsonPropertyName("type")]
         public required string Type { get; init; }

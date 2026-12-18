@@ -725,10 +725,11 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
         return matching.Any(obligation =>
         {
-            var action = _obligationPolicy.GetAction(obligation.Status);
+            var action = _obligationPolicy.GetAction(obligation);
             return Verification.Obligations.ObligationPolicy.RequiresGuard(action)
                 || obligation.Status
                     != Verification.Obligations.ObligationStatus.Discharged
+                || obligation.Outcome is { CanElideGuard: false }
                 || !ElideProvenGuards;
         });
     }
@@ -5364,7 +5365,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         // because the precondition set is unsatisfiable, so the check is kept.
         if (ElideProvenGuards
             && verificationResult is { Status: ContractVerificationStatus.Proven }
-            && !verificationResult.EffectiveOutcome.IsVacuous)
+            && verificationResult.EffectiveOutcome.CanElideGuard)
         {
             return $"// PROVEN: Postcondition statically verified: {condition}";
         }
@@ -10589,7 +10590,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
             if (matching != null)
             {
-                var action = _obligationPolicy.GetAction(matching.Status);
+                var action = _obligationPolicy.GetAction(matching);
                 var requiresGuard = Verification.Obligations.ObligationPolicy.RequiresGuard(action);
                 switch (matching.Status)
                 {
@@ -10597,7 +10598,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                     // obligation drops its guard unless the caller opted out, in which
                     // case the verdict is diagnostic and the check stays.
                     case Verification.Obligations.ObligationStatus.Discharged
-                        when ElideProvenGuards && !requiresGuard:
+                        when ElideProvenGuards && !requiresGuard
+                            && matching.Outcome is not { CanElideGuard: false }:
                         AppendLine($"// PROVEN: proof obligation [{node.Id}{desc}]");
                         return "";
 

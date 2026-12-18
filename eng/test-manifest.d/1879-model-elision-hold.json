@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 10,
+  "note": "#1879: new-form guard holds, live registry aging, cache edits and shared proof-obligation policy"
+}

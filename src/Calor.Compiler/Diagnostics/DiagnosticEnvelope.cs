@@ -53,12 +53,29 @@ public sealed class EnvelopeVerification
     public string? Reason { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? DisplayStatus { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ElisionHeld { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<Verification.ProofModelDependency>? ModelDependencies { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Vacuous { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? Assumptions { get; init; }
 
     public EnvelopeCounterexample? Counterexample { get; init; }
+}
+
+internal abstract class ProofModelOutput(Verification.ProofOutcome outcome)
+{
+    public string? DisplayStatus => outcome.ElisionHeld ? outcome.DisplayStatus : null;
+    public bool? ElisionHeld => outcome.ElisionHeld ? true : null;
+    public IReadOnlyList<Verification.ProofModelDependency>? ModelDependencies =>
+        outcome.ModelDependencies.Count > 0 ? outcome.ModelDependencies : null;
 }
 
 public sealed class EnvelopeCounterexample
@@ -175,6 +192,9 @@ public static class DiagnosticEnvelope
         {
             Status = outcome.StatusName,
             Reason = outcome.Reason,
+            DisplayStatus = outcome.ElisionHeld ? outcome.DisplayStatus : null,
+            ElisionHeld = outcome.ElisionHeld ? true : null,
+            ModelDependencies = outcome.ModelDependencies.Count > 0 ? outcome.ModelDependencies.ToList() : null,
             Vacuous = outcome.IsVacuous ? true : null,
             Assumptions = outcome.Assumptions.Count > 0 ? outcome.Assumptions.ToList() : null,
             Counterexample = outcome.Counterexample == null

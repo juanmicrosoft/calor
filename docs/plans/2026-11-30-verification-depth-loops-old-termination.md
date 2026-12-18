@@ -213,6 +213,15 @@ The agent loop is where Calor can clearly beat Truss, which has no counterexampl
    until its differential gate is green for one milestone. Until then it reports as
    `proven (elision held)`. The default is conservative because false-`Proven` elisions are
    the failure the D3/D12/D14 history keeps finding.
+   The registry and per-proof model dependencies live beside `ProofOutcome`.
+   An elapsed milestone is necessary but not sufficient: the registry also
+   requires explicit approval after the full-milestone differential gate.
+   Cache entries persist form identities and resolve their hold again against
+   the live registry. CLI diagnostics show the held disposition; the shared
+   JSON/MCP envelope retains canonical `status: proven` and adds `displayStatus`,
+   `elisionHeld` and `modelDependencies`. Unknown form identities keep guards.
+   This plumbing does not itself model SSA; #1879 remains open until the first
+   #1878 form produces these dependencies through both verification channels.
 4. **Write the fixtures adversarially.** Each item ships with three kinds of fixture: a
    true-positive (proven), a seeded-bug (refuted with a counterexample), and an
    out-of-surface case (unsupported, guard kept).
