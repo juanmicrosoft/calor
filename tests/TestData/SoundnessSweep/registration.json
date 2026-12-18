@@ -3636,6 +3636,31 @@
         "semanticsVersion": "z3-executable-semantics-v18"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.2.0",
+      "utc": "2026-12-18T15:54:07Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1862: append ten query-local declaration controls after inspecting the unchanged packet and unregistered control probes. Preserve every earlier verdict, oracle and case. Decision 2 adds twenty executions.",
+      "reviewedPr": 2186,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "55ea68ea42e7e67ccd554925c6a593a1f3045403",
+      "event": "d22abd577d99b92a32e67f33a0cae706783070d3",
+      "frozenAtUtc": "2026-12-18T17:42:48Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 719,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "e8c7757ebc3ae8900ed546f593d86cb1babdf4e9",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "f92d51d1dded0de079cd5beb3a864dc810f61ab39f8196d009b325254c13b865",
+      "fixtureSha256": "9e504499e3b23fc61a94a6ca128eb5b711ff3eddf53b05618c0247b14ec97118",
+      "translator": {
+        "blob": "74d73713046d8f67191a80c24f759529fa4ab0e6",
+        "semanticsVersion": "z3-executable-semantics-v18"
+      },
+      "verdictChanges": []
     }
   ]
 }
