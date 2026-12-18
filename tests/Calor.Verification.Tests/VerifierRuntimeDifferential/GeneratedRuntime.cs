@@ -81,8 +81,13 @@ internal sealed class GeneratedRuntime : IDisposable
     }
 
     public RuntimeVerdict InvokeArguments(string methodName, object?[] arguments, out string? detail)
+        => InvokeArguments(methodName, arguments, out detail, out _);
+
+    public RuntimeVerdict InvokeArguments(
+        string methodName, object?[] arguments, out string? detail, out object? value)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        value = null;
         var moduleType = _moduleType
             ?? throw new ObjectDisposedException(nameof(GeneratedRuntime));
         var method = moduleType.GetMethod(
@@ -99,7 +104,7 @@ internal sealed class GeneratedRuntime : IDisposable
             CultureInfo.CurrentUICulture = controlledCulture;
             try
             {
-                method.Invoke(null, arguments);
+                value = method.Invoke(null, arguments);
                 detail = null;
                 return RuntimeVerdict.Completed;
             }

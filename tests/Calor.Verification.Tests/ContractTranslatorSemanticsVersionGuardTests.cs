@@ -39,7 +39,7 @@ public class ContractTranslatorSemanticsVersionGuardTests
     //   2. If it IS intentional, bump ContractTranslator.SemanticsVersion (so old
     //      on-disk cache entries are invalidated) AND replace the two constants
     //      below with the reported new values, in the SAME commit.
-    private const string ExpectedSemanticsVersion = "z3-executable-semantics-v4";
+    private const string ExpectedSemanticsVersion = "z3-executable-semantics-v17";
     private const string ExpectedFixtureHash =
         "52c2c3d5a5742aae5c3fe57a665b93996bcd1a1ef8cbf7123491e68ed003187e";
     private const string HistoricalSemanticsVersion = "z3-executable-semantics-v2";

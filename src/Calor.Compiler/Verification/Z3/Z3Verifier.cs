@@ -233,6 +233,16 @@ public sealed class Z3Verifier : IDisposable
         IReadOnlyList<RequiresNode> preconditions,
         EnsuresNode postcondition,
         IReadOnlyList<StatementNode>? body = null)
+        => VerifyPostconditionForDeclaration(parameters, outputType, preconditions, postcondition, body,
+            parametersAreByValue: false);
+
+    internal ContractVerificationResult VerifyPostconditionForDeclaration(
+        IReadOnlyList<(string Name, string Type)> parameters,
+        string? outputType,
+        IReadOnlyList<RequiresNode> preconditions,
+        EnsuresNode postcondition,
+        IReadOnlyList<StatementNode>? body,
+        bool parametersAreByValue)
     {
         var sw = Stopwatch.StartNew();
         if (string.Equals(outputType, "void", StringComparison.OrdinalIgnoreCase))
@@ -367,23 +377,49 @@ public sealed class Z3Verifier : IDisposable
             }
         }
 
-        // Parameter-only contracts still observe the exit state. Until writes are
-        // encoded, only a positively checked, non-mutating body may reuse entry variables.
-        if (!FunctionBodyEncoder.ReferencesResult(postcondition.Condition)
-            && body != null
-            && !FunctionBodyEncoder.PreservesEntryState(body, parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal)))
-        {
-            return ContractVerificationResult.FromOutcome(
-                ProofOutcome.Assign(ProofEvidence.Unsupported(
-                    "The function body may change the postcondition's entry-state variables; exit-state mutation is not modeled. Runtime check kept.")),
-                Duration: sw.Elapsed);
-        }
+        var parameterNames = parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var encodeExitState = body != null
+            && (FunctionBodyEncoder.WritesParameter(body, parameterNames)
+                || (!FunctionBodyEncoder.ReferencesResult(postcondition.Condition)
+                    && !FunctionBodyEncoder.PreservesEntryState(body, parameterNames)));
+        IReadOnlyList<string> bodyModels = Array.Empty<string>();
+        BoolExpr? bodyArithmeticSafety = null;
 
         // Translate the postcondition
         BoolExpr? postconditionExpr;
         try
         {
-            postconditionExpr = translator.TranslateBoolExpr(postcondition.Condition);
+            if (encodeExitState)
+            {
+                if (preconditions.Count > 0 && FunctionBodyEncoder.WritesParameter(body!, parameterNames))
+                    return ContractVerificationResult.FromOutcome(
+                        ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            "Parameter writes with entry predicates require modeled assignment-refinement rechecks. Runtime check kept.")),
+                        Duration: sw.Elapsed);
+                var (encoded, reason) = FunctionBodyEncoder.TryEncodePostcondition(
+                    translator, _ctx, body!, parameters, parametersAreByValue,
+                    outputType, postcondition.Condition, out bodyModels);
+                if (encoded is not BoolExpr exitPostcondition)
+                    return ContractVerificationResult.FromOutcome(
+                        ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            $"The postcondition's exit state cannot be modeled: {reason}. Runtime check kept.")),
+                        Duration: sw.Elapsed);
+                postconditionExpr = exitPostcondition;
+                if (_checkIntegerOverflow)
+                {
+                    var (safety, safetyReason) = FunctionBodyEncoder.TryEncodePostcondition(
+                        translator, _ctx, body!, parameters, parametersAreByValue,
+                        outputType, postcondition.Condition, out _, arithmeticSafetyOnly: true);
+                    if (safety is not BoolExpr checkedSafety)
+                        return ContractVerificationResult.FromOutcome(
+                            ProofOutcome.Assign(ProofEvidence.Unsupported(
+                                $"Exit-state checked arithmetic cannot be modeled: {safetyReason}. Runtime check kept.")),
+                            Duration: sw.Elapsed);
+                    bodyArithmeticSafety = checkedSafety;
+                }
+            }
+            else
+                postconditionExpr = translator.TranslateBoolExpr(postcondition.Condition);
         }
         catch (Z3Exception ex)
         {
@@ -402,9 +438,8 @@ public sealed class Z3Verifier : IDisposable
         // "refuted" with a fabricated model. Bodies outside the encodable surface make the
         // obligation honestly Unsupported instead.
         BoolExpr? resultBinding = null;
-        BoolExpr? bodyArithmeticSafety = null;
         IReadOnlyList<BoolExpr> pathConditions = Array.Empty<BoolExpr>();
-        if (!string.IsNullOrEmpty(outputType)
+        if (!encodeExitState && !string.IsNullOrEmpty(outputType)
             && FunctionBodyEncoder.ReferencesResult(postcondition.Condition))
         {
             // Array-returning bodies: the binding `result == xs` does not link the
@@ -420,8 +455,8 @@ public sealed class Z3Verifier : IDisposable
             }
 
             var resultVar = translator.Variables["result"].Expr;
-            var parameterNames = parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-            var (encoded, reason) = FunctionBodyEncoder.TryEncodeResult(translator, _ctx, body, parameterNames);
+            var (encoded, reason) = FunctionBodyEncoder.TryEncodeResult(
+                translator, _ctx, body, parameterNames, out bodyModels);
             if (encoded == null || !encoded.Sort.Equals(resultVar.Sort))
             {
                 var why = encoded == null
@@ -473,7 +508,8 @@ public sealed class Z3Verifier : IDisposable
         // runtime-genuine (its divisors are nonzero).
         var contractDivisorConditions = new List<BoolExpr>();
         var checkedArithmeticConditions = new List<BoolExpr>();
-        foreach (var contractExpr in preconditions.Select(p => p.Condition).Append(postcondition.Condition))
+        var entryContracts = preconditions.Select(p => p.Condition);
+        foreach (var contractExpr in encodeExitState ? entryContracts : entryContracts.Append(postcondition.Condition))
         {
             var (contractConstraints, contractDivFailure) =
                 FunctionBodyEncoder.CollectDivisorNonZeroConstraintsFromExpression(translator, _ctx, contractExpr);
@@ -494,6 +530,8 @@ public sealed class Z3Verifier : IDisposable
                     Duration: sw.Elapsed);
             checkedArithmeticConditions.Add(arithmeticSafety);
         }
+        if (encodeExitState && bodyArithmeticSafety != null)
+            checkedArithmeticConditions.Add(bodyArithmeticSafety);
 
         // Create solver and perform verification
         try
@@ -625,14 +663,15 @@ public sealed class Z3Verifier : IDisposable
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.AssumedProof(
                         $"Proof is conditional on the postcondition's normal-return semantics: {string.Join("; ", reasons)}. Runtime check kept.",
-                        assumptions)),
+                        assumptions)).WithModelDependencies(bodyModels),
                     warnings,
                     sw.Elapsed);
             }
 
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
-                    status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation)),
+                    status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation))
+                    .WithModelDependencies(bodyModels),
                 warnings,
                 sw.Elapsed);
         }
@@ -753,14 +792,106 @@ public sealed class Z3Verifier : IDisposable
 /// <summary>
 /// Encodes a function body into a solver expression for the value of <c>result</c>
 /// (guarantees plan D-G1.1). The encodable surface is deliberately small and fully sound:
-/// bodies composed exclusively of value-carrying <c>§R</c> returns and <c>§IF</c>/<c>§EI</c>/<c>§EL</c>
-/// branching (including guard-clause fall-through), over expressions the
-/// <see cref="ContractTranslator"/> models. Everything else — loops, bindings, calls,
-/// effects — reports a reason and the caller maps the obligation to Unsupported; a body
+/// value-carrying returns, immutable bindings, typed mutable scalar locals and bounded
+/// branching, over expressions the <see cref="ContractTranslator"/> models.
+/// Loops, parameter or heap writes and unmodeled calls report Unsupported; a body
 /// outside this surface must never be verified against an unconstrained <c>result</c>.
 /// </summary>
 public static class FunctionBodyEncoder
 {
+    private sealed record BodyBinding(ExpressionNode Value, bool Mutable, string? Type = null);
+    private sealed class EncodingBudget
+    {
+        public int Remaining { get; set; } = MaxEncodedSteps;
+    }
+
+    internal static bool WritesParameter(
+        IReadOnlyList<StatementNode> body, IReadOnlySet<string> parameters)
+        => body.Any(statement => statement switch
+        {
+            AssignmentStatementNode { Target: ReferenceNode target } => parameters.Contains(target.Name),
+            IfStatementNode conditional => WritesParameter(conditional.ThenBody, parameters)
+                || conditional.ElseIfClauses.Any(clause => WritesParameter(clause.Body, parameters))
+                || (conditional.ElseBody != null && WritesParameter(conditional.ElseBody, parameters)),
+            _ => false
+        });
+
+    internal static (Expr? Result, string? Reason) TryEncodePostcondition(
+        ContractTranslator translator,
+        Context ctx,
+        IReadOnlyList<StatementNode> body,
+        IReadOnlyList<(string Name, string Type)> parameters,
+        bool parametersAreByValue,
+        string? outputType,
+        ExpressionNode postcondition,
+        out IReadOnlyList<string> modelDependencies,
+        bool arithmeticSafetyOnly = false)
+    {
+        modelDependencies = Array.Empty<string>();
+        if (ContainsDivision(postcondition) || body.Any(ContainsDivision))
+            return (null, "division in an exit-state query requires state-aware exceptional-path constraints");
+        var goalParameters = parameters.Select(p => p.Name).ToList();
+        if (outputType != null)
+            goalParameters.Add("result");
+        var undeclared = FindUndeclaredInExpression(postcondition, goalParameters,
+            new HashSet<string>(StringComparer.Ordinal));
+        if (undeclared != null)
+            return (null, $"the postcondition references '{undeclared}', which is not a declared parameter or result");
+        if (!parametersAreByValue && WritesParameter(body, parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal)))
+            return (null, "parameter writes require declarations confirming value parameters; ref/out aliasing is not modeled");
+
+        var initial = new Dictionary<string, BodyBinding>(StringComparer.Ordinal);
+        if (parametersAreByValue)
+            foreach (var (name, type) in parameters)
+                initial.Add(name, new BodyBinding(new ReferenceNode(postcondition.Span, name), Mutable: true, type));
+
+        (Expr?, string?) AtExit(ExpressionNode? returned, Dictionary<string, BodyBinding> env)
+        {
+            if ((returned == null) != (outputType == null))
+                return (null, "a normal exit does not match the declared return type");
+            var goalEnv = env;
+            if (returned != null)
+            {
+                // Translate even an unused return: unsupported body operations must
+                // not disappear merely because this clause only names parameters.
+                if (translator.Translate(returned) == null)
+                    return (null, translator.DiagnoseTranslationFailure(returned)
+                        ?? "the returned expression is outside the modeled surface");
+                if (ReferencesResult(postcondition))
+                {
+                    var result = translator.BindSsaValue(returned, outputType, out var refusal);
+                    if (result == null)
+                        return (null, $"the return value {refusal}");
+                    goalEnv = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal)
+                    {
+                        ["result"] = new BodyBinding(result, Mutable: false)
+                    };
+                }
+            }
+            var (goal, reason) = SubstituteBindings(postcondition, goalEnv);
+            if (goal == null)
+                return (null, reason);
+            if (!arithmeticSafetyOnly)
+            {
+                var translated = translator.TranslateBoolExpr(goal);
+                return (translated, translated == null ? translator.DiagnoseTranslationFailure(goal)
+                    ?? "the exit postcondition is outside the modeled surface" : null);
+            }
+            var goalSafety = translator.GetCheckedArithmeticSafety(goal);
+            var returnSafety = returned == null ? ctx.MkTrue() : translator.GetCheckedArithmeticSafety(returned);
+            return goalSafety == null || returnSafety == null
+                ? (null, "return or postcondition arithmetic is outside the modeled surface")
+                : (ctx.MkAnd(goalSafety, returnSafety), null);
+        }
+
+        return TryEncodeBody(translator, ctx, body, parameters.Select(p => p.Name).ToArray(),
+            out modelDependencies, arithmeticSafetyOnly, initial, AtExit, outputType == null);
+    }
+
+    private static bool ContainsDivision(AstNode node)
+        => node is BinaryOperationNode { Operator: BinaryOperator.Divide or BinaryOperator.Modulo }
+            || Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node).Any(ContainsDivision);
+
     internal static bool PreservesEntryState(
         IReadOnlyList<StatementNode> body, IReadOnlySet<string> parameters,
         IReadOnlySet<string>? enclosingLocals = null)
@@ -807,9 +938,8 @@ public static class FunctionBodyEncoder
     /// Attempts to encode the body as a single solver expression for the returned value.
     /// Returns the expression, or null with a human-readable reason.
     /// Every reference in the body's expressions must be a declared parameter
-    /// (<paramref name="declaredParameters"/>): the translator auto-declares unknown
-    /// ARRAY references as fresh unconstrained variables (G1 review M3), which would
-    /// reopen the #807 free-variable hole through the body side.
+    /// (<paramref name="declaredParameters"/>) or a scoped local. Validate this before
+    /// encoding as well as refusing undeclared references in the translator.
     /// </summary>
     public static (Expr? Result, string? Reason) TryEncodeResult(
         ContractTranslator translator,
@@ -817,16 +947,38 @@ public static class FunctionBodyEncoder
         IReadOnlyList<StatementNode>? body,
         IReadOnlyCollection<string> declaredParameters,
         bool arithmeticSafetyOnly = false)
+        => TryEncodeResult(translator, ctx, body, declaredParameters, out _, arithmeticSafetyOnly);
+
+    internal static (Expr? Result, string? Reason) TryEncodeResult(
+        ContractTranslator translator,
+        Context ctx,
+        IReadOnlyList<StatementNode>? body,
+        IReadOnlyCollection<string> declaredParameters,
+        out IReadOnlyList<string> modelDependencies,
+        bool arithmeticSafetyOnly = false)
+        => TryEncodeBody(translator, ctx, body, declaredParameters, out modelDependencies,
+            arithmeticSafetyOnly, new Dictionary<string, BodyBinding>(StringComparer.Ordinal));
+
+    private static (Expr? Result, string? Reason) TryEncodeBody(
+        ContractTranslator translator,
+        Context ctx,
+        IReadOnlyList<StatementNode>? body,
+        IReadOnlyCollection<string> declaredParameters,
+        out IReadOnlyList<string> modelDependencies,
+        bool arithmeticSafetyOnly,
+        Dictionary<string, BodyBinding> initial,
+        Func<ExpressionNode?, Dictionary<string, BodyBinding>, (Expr?, string?)>? atExit = null,
+        bool allowFallthrough = false)
     {
+        modelDependencies = Array.Empty<string>();
         if (body == null || body.Count == 0)
             return (null, "the function body is empty or unavailable");
 
         // Immutable §B bindings encode by SSA-style AST substitution (guarantees
         // plan D-G3.1): the env maps a bound name to its (already-substituted)
         // initializer tree, applied at each use site before translation. The env
-        // is copy-on-extend and captured by branch continuations at creation, so
-        // branch-local bindings never leak into fall-through code and the
-        // memoized continuation is scope-safe by construction. Semantics note:
+        // is copy-on-extend. Branch continuations preserve outer mutable versions
+        // without leaking branch-local bindings and cache by exit state. Semantics note:
         // an initializer whose value is unused is dropped from the encoding —
         // sound under §S normal-return semantics because encodable initializers
         // are pure except division, whose throw-before-return case is covered by
@@ -845,12 +997,19 @@ public static class FunctionBodyEncoder
         if (undeclared != null)
             return (null, $"the body references '{undeclared}', which is not a declared parameter");
 
-        return EncodeSequence(
+        var models = new HashSet<string>(StringComparer.Ordinal);
+        if (atExit != null)
+            models.Add(ProofModelRegistry.ScalarSsa);
+        var result = EncodeSequence(
             translator, ctx, body, 0,
-            env: new Dictionary<string, ExpressionNode>(StringComparer.Ordinal),
+            env: initial,
             depth: 0,
-            continuation: null,
-            arithmeticSafetyOnly);
+            continuation: allowFallthrough && atExit != null ? env => atExit(null, env) : null,
+            arithmeticSafetyOnly,
+            models, new EncodingBudget(), atExit);
+        if (result.Result != null)
+            modelDependencies = models.OrderBy(model => model, StringComparer.Ordinal).ToArray();
+        return result;
     }
 
     /// <summary>
@@ -871,6 +1030,7 @@ public static class FunctionBodyEncoder
 
     /// <summary>Maximum branch-nesting depth the encoder follows (D-G3.1 "bounded").</summary>
     private const int MaxEncodeDepth = 32;
+    private const int MaxEncodedSteps = 1_024;
 
     /// <summary>Maximum node count of a substituted expression (guards SSA blowup on chains).</summary>
     private const int MaxSubstitutedNodes = 10_000;
@@ -935,6 +1095,15 @@ public static class FunctionBodyEncoder
                             return initHit;
                     }
                     boundNames = new HashSet<string>(boundNames, StringComparer.Ordinal) { bind.Name };
+                    break;
+
+                case AssignmentStatementNode assignment when assignment.Target is ReferenceNode target:
+                    var targetHit = FindUndeclaredInExpression(target, declaredParameters, boundNames);
+                    if (targetHit != null)
+                        return targetHit;
+                    var assignedHit = FindUndeclaredInExpression(assignment.Value, declaredParameters, boundNames);
+                    if (assignedHit != null)
+                        return assignedHit;
                     break;
 
                 case IfStatementNode ifStmt:
@@ -1105,6 +1274,13 @@ public static class FunctionBodyEncoder
                         return bindFailure;
                     break;
 
+                case AssignmentStatementNode assignment:
+                    var assignmentFailure = CollectDivisorsFromExpression(
+                        translator, ctx, assignment.Value, constraints, conditional);
+                    if (assignmentFailure != null)
+                        return assignmentFailure;
+                    break;
+
                 case IfStatementNode ifStmt:
                 {
                     // The if's own condition is evaluated whenever this statement is
@@ -1271,27 +1447,31 @@ public static class FunctionBodyEncoder
     /// Encodes a statement list starting at <paramref name="index"/>. When control can fall
     /// past the end of the list, <paramref name="continuation"/> encodes the statements that
     /// follow (guard-clause style: an if without an else falls through to the next statement).
-    /// <paramref name="env"/> carries the SSA substitution for immutable §B bindings in
-    /// scope; it is never mutated — extensions copy — so continuations capture the correct
-    /// pre-branch environment.
+    /// <paramref name="env"/> carries immutable substitutions and fresh mutable versions.
+    /// Continuations receive the branch's exit state and restore its lexical scope.
     /// </summary>
     private static (Expr? Result, string? Reason) EncodeSequence(
         ContractTranslator translator,
         Context ctx,
         IReadOnlyList<StatementNode> statements,
         int index,
-        Dictionary<string, ExpressionNode> env,
+        Dictionary<string, BodyBinding> env,
         int depth,
-        Func<(Expr?, string?)>? continuation,
-        bool arithmeticSafetyOnly)
+        Func<Dictionary<string, BodyBinding>, (Expr?, string?)>? continuation,
+        bool arithmeticSafetyOnly,
+        ISet<string> modelDependencies,
+        EncodingBudget budget,
+        Func<ExpressionNode?, Dictionary<string, BodyBinding>, (Expr?, string?)>? atExit = null)
     {
         if (depth > MaxEncodeDepth)
             return (null, $"branch nesting exceeds the encoder's bound ({MaxEncodeDepth})");
+        if (--budget.Remaining < 0)
+            return (null, $"the body exceeds the encoder's state budget ({MaxEncodedSteps} steps)");
 
         if (index >= statements.Count)
         {
             return continuation != null
-                ? continuation()
+                ? continuation(env)
                 : (null, "not all paths through the body end in a value-carrying return");
         }
 
@@ -1302,6 +1482,8 @@ public static class FunctionBodyEncoder
                 var (substituted, substReason) = SubstituteBindings(ret.Expression, env);
                 if (substituted == null)
                     return (null, substReason);
+                if (atExit != null)
+                    return atExit(substituted, env);
                 var value = arithmeticSafetyOnly
                     ? translator.GetCheckedArithmeticSafety(substituted)
                     : translator.Translate(substituted);
@@ -1312,12 +1494,10 @@ public static class FunctionBodyEncoder
             }
 
             case ReturnStatementNode:
-                return (null, "a return statement carries no value");
+                return atExit != null ? atExit(null, env) : (null, "a return statement carries no value");
 
             case BindStatementNode bind:
             {
-                if (bind.IsMutable)
-                    return (null, "the body contains a mutable (var) binding, which is outside the encodable surface");
                 if (bind.Initializer == null)
                     return (null, "the body contains a binding without an initializer");
                 if (bind.Name == "result")
@@ -1339,17 +1519,31 @@ public static class FunctionBodyEncoder
 
                 // An int local is not a constant expression: uint + intVariable
                 // promotes to long, while uint + positiveIntLiteral promotes to uint.
-                ExpressionNode? boundValue = substInit is IntLiteralNode { IsUnsigned: false, IsLong: false } literal
-                    ? translator.BindInt32Constant(literal)
-                    : substInit;
+                ExpressionNode? boundValue;
+                if (bind.IsMutable)
+                {
+                    if (env.ContainsKey(bind.Name))
+                        return (null, "rebinding a mutable local with another declaration is not yet modeled");
+                    boundValue = translator.BindSsaValue(substInit, bind.TypeName, out var refusal);
+                    if (boundValue == null)
+                        return (null, $"mutable local '{bind.Name}' {refusal}");
+                    modelDependencies.Add(ProofModelRegistry.ScalarSsa);
+                }
+                else
+                {
+                    boundValue = substInit is IntLiteralNode { IsUnsigned: false, IsLong: false } literal
+                        ? translator.BindInt32Constant(literal)
+                        : substInit;
+                }
                 if (boundValue == null)
                     return (null, "the binding initializer is an INT: literal outside the int32 range (D2)");
-                var extended = new Dictionary<string, ExpressionNode>(env, StringComparer.Ordinal)
+                var extended = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal)
                 {
-                    [bind.Name] = boundValue
+                    [bind.Name] = new BodyBinding(boundValue, bind.IsMutable)
                 };
                 var result = EncodeSequence(
-                    translator, ctx, statements, index + 1, extended, depth, continuation, arithmeticSafetyOnly);
+                    translator, ctx, statements, index + 1, extended, depth, continuation,
+                    arithmeticSafetyOnly, modelDependencies, budget, atExit);
                 if (!arithmeticSafetyOnly || result.Result == null)
                     return result;
                 var initializerSafety = translator.GetCheckedArithmeticSafety(substInit);
@@ -1358,21 +1552,67 @@ public static class FunctionBodyEncoder
                     : (ctx.MkAnd(initializerSafety, (BoolExpr)result.Result), null);
             }
 
+            case AssignmentStatementNode assignment when assignment.Target is ReferenceNode target:
+            {
+                if (!env.TryGetValue(target.Name, out var binding)
+                    || !binding.Mutable || binding.Value is not ReferenceNode previous)
+                {
+                    return (null, $"assignment to '{target.Name}' is not a modeled mutable local");
+                }
+                if (!IsWidthNeutralBindingType(binding.Type))
+                    return (null, $"parameter '{target.Name}' has a width outside the modeled mutation surface");
+                var (value, reason) = SubstituteBindings(assignment.Value, env);
+                if (value == null)
+                    return (null, reason);
+                var next = translator.BindSsaValue(
+                    value, binding.Type ?? translator.Variables[previous.Name].Type, out var refusal);
+                if (next == null)
+                    return (null, $"assignment to '{target.Name}' {refusal}");
+                modelDependencies.Add(ProofModelRegistry.ScalarSsa);
+                var updated = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal)
+                {
+                    [target.Name] = new BodyBinding(next, Mutable: true)
+                };
+                var result = EncodeSequence(
+                    translator, ctx, statements, index + 1, updated, depth, continuation,
+                    arithmeticSafetyOnly, modelDependencies, budget, atExit);
+                if (!arithmeticSafetyOnly || result.Result == null)
+                    return result;
+                var safety = translator.GetCheckedArithmeticSafety(value);
+                return safety == null
+                    ? (null, "assignment arithmetic safety is outside the modeled surface")
+                    : (ctx.MkAnd(safety, (BoolExpr)result.Result), null);
+            }
+
             case IfStatementNode ifStmt:
             {
-                // Whatever follows this if-statement is the fall-through continuation for
-                // every branch that does not return on all paths. Memoized: each branch
-                // that falls through re-invokes it, and un-memoized the tail would be
-                // re-encoded 2^depth times on nested guard-clause chains (G1 review m3).
-                // The captured env is the PRE-branch environment by construction.
-                (Expr?, string?)? fallThroughMemo = null;
-                Func<(Expr?, string?)> fallThrough = () =>
-                    fallThroughMemo ??= EncodeSequence(
-                        translator, ctx, statements, index + 1, env, depth, continuation, arithmeticSafetyOnly);
+                var tails = new Dictionary<Dictionary<string, BodyBinding>, (Expr?, string?)>();
+                (Expr?, string?) FallThrough(Dictionary<string, BodyBinding> branchEnv)
+                {
+                    // Only existing mutable names escape a branch. Cache by actual
+                    // exit state, not the pre-branch state that a write invalidates.
+                    var changed = env.Any(pair => pair.Value.Mutable && pair.Value != branchEnv[pair.Key]);
+                    var key = changed ? branchEnv : env;
+                    if (tails.TryGetValue(key, out var cached))
+                        return cached;
+                    var scoped = env;
+                    if (changed)
+                    {
+                        scoped = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal);
+                        foreach (var (name, binding) in env)
+                            if (binding.Mutable)
+                                scoped[name] = branchEnv[name];
+                    }
+                    var tail = EncodeSequence(translator, ctx, statements, index + 1,
+                        scoped, depth, continuation, arithmeticSafetyOnly, modelDependencies, budget, atExit);
+                    tails.Add(key, tail);
+                    return tail;
+                }
 
                 var (elseValue, elseReason) = ifStmt.ElseBody != null
-                    ? EncodeSequence(translator, ctx, ifStmt.ElseBody, 0, env, depth + 1, fallThrough, arithmeticSafetyOnly)
-                    : fallThrough();
+                    ? EncodeSequence(translator, ctx, ifStmt.ElseBody, 0, env, depth + 1, FallThrough,
+                        arithmeticSafetyOnly, modelDependencies, budget, atExit)
+                    : FallThrough(env);
                 if (elseValue == null)
                     return (null, elseReason);
 
@@ -1386,7 +1626,8 @@ public static class FunctionBodyEncoder
                     if (clauseCond == null)
                         return (null, "an elseif condition is outside the modeled surface");
                     var (clauseValue, clauseReason) = EncodeSequence(
-                        translator, ctx, clause.Body, 0, env, depth + 1, fallThrough, arithmeticSafetyOnly);
+                        translator, ctx, clause.Body, 0, env, depth + 1, FallThrough,
+                        arithmeticSafetyOnly, modelDependencies, budget, atExit);
                     if (clauseValue == null)
                         return (null, clauseReason);
                     if (!clauseValue.Sort.Equals(elseValue.Sort))
@@ -1408,7 +1649,8 @@ public static class FunctionBodyEncoder
                 if (cond == null)
                     return (null, "an if condition is outside the modeled surface");
                 var (thenValue, thenReason) = EncodeSequence(
-                    translator, ctx, ifStmt.ThenBody, 0, env, depth + 1, fallThrough, arithmeticSafetyOnly);
+                    translator, ctx, ifStmt.ThenBody, 0, env, depth + 1, FallThrough,
+                    arithmeticSafetyOnly, modelDependencies, budget, atExit);
                 if (thenValue == null)
                     return (null, thenReason);
                 if (!thenValue.Sort.Equals(elseValue.Sort))
@@ -1437,7 +1679,7 @@ public static class FunctionBodyEncoder
     /// </summary>
     private static (ExpressionNode? Result, string? Reason) SubstituteBindings(
         ExpressionNode expr,
-        Dictionary<string, ExpressionNode> env)
+        Dictionary<string, BodyBinding> env)
     {
         if (env.Count == 0)
             return (expr, null);
@@ -1454,7 +1696,7 @@ public static class FunctionBodyEncoder
 
     private static ExpressionNode? SubstituteCore(
         ExpressionNode expr,
-        Dictionary<string, ExpressionNode> env,
+        Dictionary<string, BodyBinding> env,
         out string? failure)
     {
         failure = null;
@@ -1464,7 +1706,7 @@ public static class FunctionBodyEncoder
                 return expr;
 
             case ReferenceNode r:
-                return env.TryGetValue(r.Name, out var replacement) ? replacement : expr;
+                return env.TryGetValue(r.Name, out var replacement) ? replacement.Value : expr;
 
             case BinaryOperationNode b:
             {

@@ -64,6 +64,23 @@ surface and keeps every existing guardrail.
 
 Every later item depends on this one.
 
+The bounded implementation of #1878 models mutable `int` and `bool` locals
+with fresh typed solver constants. Branch continuations receive their actual
+exit versions; memoization never reuses a pre-write state. Branch-local names
+do not escape. Encoding refuses after 1,024 statement steps rather than
+expanding an unbounded set of distinct branch states. Cold/warm cache keys
+include each assignment target and value, and distinguish confirmed value
+parameters from declarations whose passing modes are unavailable or by-reference.
+The same encoder also evaluates postconditions against each normal exit's actual
+state, including void returns and fallthrough, for unrefined by-value `int`/`bool`
+parameters. Entry predicates and immutable snapshots are never rebound to exit
+versions. Checked body and postcondition arithmetic still retain their assumptions.
+Proofs carry the `scalar-ssa` dependency and retain runtime guards under #1879.
+This does not complete W0: writes with entry predicates require assignment-refinement
+recheck modeling; division in exit-state queries requires state-aware exceptional-path
+constraints. Both fail closed, as do widening declarations, by-reference/heap writes
+and loops. Arrays and obligation-channel state integration remain separate acceptance work.
+
 - **SSA over `var`/`set` in loop-free code.** Each `set x e` mints a fresh solver constant `x#k`.
   An `if` merges with `ite` at the join, reusing the existing branch continuation structure in
   `EncodeSequence`.

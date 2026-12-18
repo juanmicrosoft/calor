@@ -111,6 +111,8 @@ public sealed class ProofInventoryTests
                   !
                   => result == 1
                   var int:m = 1
+                  while m < 1
+                    set m m + 1
                   return m
             """);
         var counts = Inventory.Count([file]);

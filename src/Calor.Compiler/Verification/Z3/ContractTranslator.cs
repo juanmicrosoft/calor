@@ -66,7 +66,7 @@ public sealed class ContractTranslator
     /// Z3 verification cache but forgot the version bump (the failure mode
     /// #961 landed by hand in 0.13.2).
     /// </remarks>
-    public const string SemanticsVersion = "z3-executable-semantics-v4";
+    public const string SemanticsVersion = "z3-executable-semantics-v17";
 
     private readonly Context _ctx;
     private readonly Dictionary<string, (Expr Expr, string Type)> _variables = new();
@@ -89,6 +89,18 @@ public sealed class ContractTranslator
         DeclareVariable(name, "i32");
         _bindingConstraints.Add(_ctx.MkEq(_variables[name].Expr, literal));
         return new ReferenceNode(value.Span, name);
+    }
+
+    internal ReferenceNode? BindSsaValue(
+        ExpressionNode definition, string? typeName, out string? refusal)
+    {
+        var ordinal = _bindingConstraints.Count;
+        string name;
+        do { name = $"__calor_ssa_{ordinal++}"; } while (_variables.ContainsKey(name));
+        if (DeclareBoundLocal(name, typeName, definition, out refusal) is not { } equation)
+            return null;
+        _bindingConstraints.Add(equation);
+        return new ReferenceNode(definition.Span, name);
     }
 
     /// <summary>#1413 (S2 R-NUM): whether an expression holds an INT: literal the verifier refuses (D2).</summary>
