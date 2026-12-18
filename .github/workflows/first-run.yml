@@ -1,5 +1,6 @@
 name: First Calor gate
-on: pull_request
+on:
+  pull_request:
 permissions:
   contents: read
 
