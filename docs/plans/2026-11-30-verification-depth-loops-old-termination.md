@@ -176,6 +176,16 @@ Add the matching checks for postconditions:
   `refuted` with a counterexample. Use it in this plan's own fixtures, so each new contract
   form is shown to reject something.
 
+The shared helper is `ExpectedRefutation.Verify` in
+`tests/Calor.Verification.Tests/ExpectedRefutation.cs`. It compiles with both
+verification channels, cache disabled and runtime guards retained. By default
+it requires a refuted postcondition diagnostic with a structured counterexample;
+pass the specific diagnostic code when testing another behavioral goal.
+Precondition satisfiability is not a body refutation. Its control executes the
+returned counterexample against generated C# using the existing differential
+runtime. Each newly delivered form must add its own use and runtime oracle;
+the helper's existence alone does not complete #1886.
+
 ### W5 — Agent-loop diagnostics
 
 The agent loop is where Calor can clearly beat Truss, which has no counterexamples:

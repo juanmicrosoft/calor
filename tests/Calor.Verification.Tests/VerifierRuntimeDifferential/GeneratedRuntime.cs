@@ -77,13 +77,18 @@ internal sealed class GeneratedRuntime : IDisposable
     public RuntimeVerdict Invoke(string methodName, IReadOnlyList<string> parameterTypes, out string? detail)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        return InvokeArguments(methodName, parameterTypes.Select(CreateArgument).ToArray(), out detail);
+    }
+
+    public RuntimeVerdict InvokeArguments(string methodName, object?[] arguments, out string? detail)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var moduleType = _moduleType
             ?? throw new ObjectDisposedException(nameof(GeneratedRuntime));
         var method = moduleType.GetMethod(
                 methodName,
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new InvalidOperationException($"Generated method '{methodName}' was not found.");
-        var arguments = parameterTypes.Select(CreateArgument).ToArray();
         var previousCulture = CultureInfo.CurrentCulture;
         var previousUiCulture = CultureInfo.CurrentUICulture;
         var controlledCulture = CultureInfo.GetCultureInfo(DifferentialGate.RuntimeCultureName);
