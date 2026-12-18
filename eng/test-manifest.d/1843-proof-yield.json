@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#1843/#1887: frozen layers/default compilation, common-counter source-clause counts and callable-correlated body baseline"
+}

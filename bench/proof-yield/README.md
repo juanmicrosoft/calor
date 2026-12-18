@@ -4,8 +4,9 @@ The commit adding this manifest freezes the source/contract selections,
 authorship records, prompt and prospective mutation design **before the first
 authored proof or mutant observation**. Both corpus layers are reconciled
 with the exact merged record. Counter C and saved entry adapter A are pinned
-below. Before measurements and the separate body-coverage baseline must be
-added by a later commit before any proof-affecting implementation merges.
+below. `before.json` and `body-coverage-before.json` contain the later entry
+measurements. They must be committed and accepted before any proof-affecting
+implementation merges.
 Mutation tooling and the kill table have not been implemented.
 
 ## Corpus preparation
@@ -17,6 +18,14 @@ No selection relaxation is used. Most selected declarations are internal
 helpers; this is a limit of the actual set, not a reason to choose different
 files. `selection.json` retains every candidate,
 exclusion, first compilation error and raw hash.
+
+The corpus fixtures are Calor translations of the pinned upstream C# files,
+not upstream-authored Calor. The `hand` and `agent` copies add the contracts
+described below. Each `modules/<project>/` retains that upstream commit's
+license text: Apache-2.0 for MediatR and Serilog, Apache-2.0 for FluentValidation
+as identified by its retained `License.txt`. `SOURCE-NOTICES.txt` retains the
+per-file upstream headers and identifies the translated and modified copies;
+the converter did not preserve all original headers inline.
 
 The reporting lane compared all 281 archived written outputs from exact
 merge-C run 50194277987 at
@@ -45,9 +54,10 @@ published under `modules/`. Historical pending/preparation flags describe
 the authoring event, not this later freeze.
 After removing only added postcondition lines, both authored layers
 are byte-identical to their originals. No body/effect/constant/import changes.
-No proof outcomes were observed on authored inputs.
+No proof outcomes were observed on authored inputs before freeze commit
+`bea609417d236c6d6f1b11494271b750616ac358`.
 
-The draft joint manifest now has 38 unique rows: 22 kernel and 16 corpus.
+The frozen joint manifest has 38 unique rows: 22 kernel and 16 corpus.
 Corpus provenance distinguishes the original C# hash from the converted Calor
 hash and verifies each pinned submodule commit. Per-file candidate fields
 record actual authoring history; the top-level conversion record identifies
@@ -82,6 +92,66 @@ Check exit status, `complete`, each file's verified/channel reachability,
 declaration coverage and `observationErrors`; exit zero alone is insufficient.
 Do not call a missing or unvisited observation zero.
 
+## Entry results and repeatable comparison
+
+The first joint E/A run completed 2026-12-18T01:14:44Z. Separate corpus and
+kernel projections, using the same counter on all frozen rows in each
+stratum, completed at 01:20:45Z. Every per-file observation agrees with the
+joint run. Both channels reached all 38 files; there are no observation
+errors or missing source censuses. Original raw-report hashes and actual
+options are in `before.json`. Published physical paths are manifest-relative;
+no verdict, reason or guard observation is rewritten.
+
+These are goal counts, not source-clause denominators:
+
+| Stratum/layer | Proven | Assumed | Unsupported | Runtime-only | Total | SAT |
+|---|---:|---:|---:|---:|---:|---:|
+| corpus/hand | 0 | 0 | 9 | 0 | 9 | 0 |
+| corpus/agent | 0 | 0 | 10 | 0 | 10 | 0 |
+| kernel/as-authored | 10 | 0 | 109 | 51 | 170 | 51 |
+| kernel/hand | 14 | 7 | 149 | 51 | 221 | 51 |
+
+Refuted, Unknown, Timeout and Unavailable are zero in all four layers.
+The hand kernel's assumptions are `checked-arithmetic` (six goals) and
+`reference-model` (one); none is clean Proven. SAT describes an input domain,
+not proof. Runtime-only entry refinements remain guarded.
+
+D05 retains the literal source-clause denominator. The common counter's
+`ProofInventory.Count`, loaded from saved A, also projects source contract
+sites separately from generated IndexBounds goals. Its totals are checked
+against the source census. All-contract and behavioral projections are both
+preserved, not substituted for one another:
+
+| Stratum/layer | Literal clauses | Clean Proven clauses | Behavioral clauses | Clean Proven behavioral clauses |
+|---|---:|---:|---:|---:|
+| corpus/hand | 9 | 0 | 9 | 0 |
+| corpus/agent | 10 | 0 | 10 | 0 |
+| kernel/as-authored | 94 | 10 | 43 | 10 |
+| kernel/hand | 145 | 14 | 94 | 14 |
+
+The frozen inputs have no module invariants or refinement-return sites.
+Behavioral clauses here are written postconditions; all-contract also includes
+written parameter refinements. The different layers contain different
+contracts and are not a compiler improvement comparison. No mutant or
+exclusive-benefit reading is available.
+
+Build `tools/Calor.ProofInventory` in Release, then one command prints the
+entry/current table and the actual assumption/refusal breakdown:
+
+```bash
+python3 scripts/proof_yield.py --output proof-yield.json
+```
+
+Choose a fresh output path on each run; stale outputs are refused. The
+frontend only selects complete strata and prints the existing counter's
+counts. It does not classify proofs or implement another counter. The
+corpus workflow uploads `proof-yield.json` and prints this comparison.
+The manifest tests reapply the same `ProofInventory.Count` projections.
+
+Never delete or change a frozen contract to improve yield. A discovered
+authoring defect remains counted in the original comparison; any correction
+must be separately labelled, explained and replayed against unchanged E.
+
 ## Separate body-coverage scope
 
 Issue #1887 requires the round-trip corpus and `samples/`, not just the authored
@@ -92,7 +162,9 @@ by the eight standalone authored modules. The original project inventory
 contains zero written postconditions, and only 18 of 659 census callable
 declarations in 13 of 267 offered files produced any goals. In particular,
 FluentValidation's 76 partly preserved files have zero census callable
-declarations. Offered or verified files are not verified bodies.
+declarations. The separate E/A project-context replay confirms these counts;
+they are not substituted C-binary measurements. Offered or verified files are
+not verified bodies.
 
 Use the common counter's actual per-callable postcondition outcomes. The
 denominator is callable bodies with at least one written postcondition, counted
@@ -102,7 +174,18 @@ older generic exit-state-mutation refusal. A body merely containing a loop or
 write is not evidence that it caused the reported refusal. Unvisited callables,
 compile/parse errors, uncorrelated results and unavailable causes remain
 explicit; none becomes zero or an inferred success. Report corpus and samples
-separately as well as any combined reading. No body baseline has been collected.
+separately as well as any combined reading.
+
+`body-coverage-before.json` records actual E/A observations for all 267 offered
+corpus files and eleven samples. All reached both channels without observation
+errors. The corpus contains zero written-postcondition bodies. The samples
+contain twelve such bodies and fourteen postconditions: ten Proven, one
+Assumed and three Refuted, with no Unsupported postconditions. The three
+unsupported sample IndexBounds goals are not unsupported-body postconditions.
+Thus samples have a measured affected-body share of 0/12; the corpus share is
+undefined (zero denominator). Relative halving from zero is not measured
+improvement. The registered target and subsequent after readings remain
+visible in the verification-depth plan, section 6.
 
 ## Kernel sources and authorship
 

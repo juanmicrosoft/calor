@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Verification evidence
+
+The 0.35 entry baseline is frozen before verifier changes. Both authored
+corpus layers have no clean proofs yet. The kernel layers use different
+contracts, so their counts are not a compiler improvement comparison.
+
+| Stratum/layer | Proven | Assumed | Unsupported | Runtime-only |
+|---|---:|---:|---:|---:|
+| Corpus, hand | 0 | 0 | 9 | 0 |
+| Corpus, agent | 0 | 0 | 10 | 0 |
+| Kernel, as authored | 10 | 0 | 109 | 51 |
+| Kernel, hand | 14 | 7 | 149 | 51 |
+
+Assumed results depend on checked arithmetic (six) or the reference model
+(one); they are not clean Proven. Runtime-only input refinements stay guarded.
+Refinement satisfiability is separate and is not proof.
+Build `tools/Calor.ProofInventory` in Release, then run
+`python3 scripts/proof_yield.py --output proof-yield.json` with a fresh output
+path to print the same entry table beside the current compiler's results.
+The frozen inputs, source-clause denominators and limitations are in
+`bench/proof-yield/README.md`. Release-commit results are still pending.
+
 ### Fixed
 
 - **A `match` over a `bool` that misses a case now gets a warning** (#2002).
