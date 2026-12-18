@@ -1,0 +1,712 @@
+{
+  "schemaVersion": 1,
+  "preparationOnly": false,
+  "entryCompilerCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+  "notes": "Frozen 22 kernel and 16 corpus source/contract inputs. Committed before the first authored proof or mutant observation. Historical per-file authoring candidate fields remain unchanged; final conversion reconciliation is top-level. Before/body observations are added by a later commit.",
+  "entryCompilerSha256": "8b8dc9ac00cdd7e25bb999dc72b412d1e8c5e696aa6fe04bfa2c2f3e70637a8b",
+  "counterCommit": "cf1ff6545ed12a0ba153accb4dffe4c6db617777",
+  "entryAdapter": {
+    "assembly": "Calor.ProofInventory.Entry.dll",
+    "sha256": "42dfa5896cf53bc085bc69c0165dc9e98f4ea5c39b4dd53836973c0dc7fa63cc",
+    "rebuildForMeasurement": false
+  },
+  "conversionRecord": {
+    "commit": "cf1ff6545ed12a0ba153accb4dffe4c6db617777",
+    "workflowRun": 50194277987,
+    "url": "https://github.com/juanmicrosoft/calor/actions/runs/50194277987",
+    "completedAtUtc": "2026-12-18T00:50:53Z",
+    "artifactId": 17182685427,
+    "artifactDigest": "sha256:24c318397c9b21f8785869a0c63594b9d1862b0bd84fb89088fda69e3f845126",
+    "selectedNativeModules": 8,
+    "selectedModuleBytesMatchEntryConversion": true,
+    "authoredInputRowsRehashed": 38
+  },
+  "files": [
+    {
+      "path": "kernels/W1-001-temperature-converter/as-authored/TempConvert.calr.txt",
+      "logicalPath": "kernels/W1-001-temperature-converter/TempConvert.calr",
+      "sha256": "1a4c15ecfc64119875c9d0a1b29b718685dc47338e5bc32cdd72d030e6c5f385",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W1-001-temperature-converter",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W1-001-temperature-converter/reference/calor/TempConvert.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "1a4c15ecfc64119875c9d0a1b29b718685dc47338e5bc32cdd72d030e6c5f385",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W1-001-temperature-converter/hand/TempConvert.calr.txt",
+      "logicalPath": "kernels/W1-001-temperature-converter/TempConvert.calr",
+      "sha256": "1a4c15ecfc64119875c9d0a1b29b718685dc47338e5bc32cdd72d030e6c5f385",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W1-001-temperature-converter",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W1-001-temperature-converter/reference/calor/TempConvert.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "1a4c15ecfc64119875c9d0a1b29b718685dc47338e5bc32cdd72d030e6c5f385",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W1-002-usage-billing/as-authored/Billing.calr.txt",
+      "logicalPath": "kernels/W1-002-usage-billing/Billing.calr",
+      "sha256": "f9e9292232975aaa6d621828a5bcdd49386e9acecd3c669f979bd78625f109f0",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W1-002-usage-billing",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W1-002-usage-billing/reference/calor/Billing.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "f9e9292232975aaa6d621828a5bcdd49386e9acecd3c669f979bd78625f109f0",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W1-002-usage-billing/hand/Billing.calr.txt",
+      "logicalPath": "kernels/W1-002-usage-billing/Billing.calr",
+      "sha256": "f9e9292232975aaa6d621828a5bcdd49386e9acecd3c669f979bd78625f109f0",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W1-002-usage-billing",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W1-002-usage-billing/reference/calor/Billing.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "f9e9292232975aaa6d621828a5bcdd49386e9acecd3c669f979bd78625f109f0",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W1-003-ledger-rules/as-authored/Ledger.calr.txt",
+      "logicalPath": "kernels/W1-003-ledger-rules/Ledger.calr",
+      "sha256": "5c92e11b1d191ddcf5efc9dfefee48ece9f2f61f1aaf19d5f4e3e6226fac0c4b",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W1-003-ledger-rules",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W1-003-ledger-rules/reference/calor/Ledger.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "5c92e11b1d191ddcf5efc9dfefee48ece9f2f61f1aaf19d5f4e3e6226fac0c4b",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W1-003-ledger-rules/hand/Ledger.calr.txt",
+      "logicalPath": "kernels/W1-003-ledger-rules/Ledger.calr",
+      "sha256": "47a3d4944d563fd33de837a13d4aa42f9765e1aff67493582b0e9e5215f47a6c",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W1-003-ledger-rules",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W1-003-ledger-rules/reference/calor/Ledger.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "5c92e11b1d191ddcf5efc9dfefee48ece9f2f61f1aaf19d5f4e3e6226fac0c4b",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W2-001-int-stats/as-authored/Stats.calr.txt",
+      "logicalPath": "kernels/W2-001-int-stats/Stats.calr",
+      "sha256": "e008db530b1fd15824094f66a84763c511daa6219fa321a817ad9e92ffeb60b8",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W2-001-int-stats",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-001-int-stats/reference/calor/Stats.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "e008db530b1fd15824094f66a84763c511daa6219fa321a817ad9e92ffeb60b8",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W2-001-int-stats/hand/Stats.calr.txt",
+      "logicalPath": "kernels/W2-001-int-stats/Stats.calr",
+      "sha256": "9a4a8f1d7f033131b7dfaaf368790fbddce3a70006e9df4082b51dbd901431ab",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W2-001-int-stats",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-001-int-stats/reference/calor/Stats.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "e008db530b1fd15824094f66a84763c511daa6219fa321a817ad9e92ffeb60b8",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W2-002-parity-encoder/as-authored/ParityEncoder.calr.txt",
+      "logicalPath": "kernels/W2-002-parity-encoder/ParityEncoder.calr",
+      "sha256": "ab6f3e810f6326f1476778dbe28a75758e1279d4e9d67110acec6be786e6959d",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W2-002-parity-encoder",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-002-parity-encoder/reference/calor/ParityEncoder.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "ab6f3e810f6326f1476778dbe28a75758e1279d4e9d67110acec6be786e6959d",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W2-002-parity-encoder/hand/ParityEncoder.calr.txt",
+      "logicalPath": "kernels/W2-002-parity-encoder/ParityEncoder.calr",
+      "sha256": "a9ad83f61085b8bde44354217b670a2ab989c36e51f29de92a706f735f02665d",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W2-002-parity-encoder",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-002-parity-encoder/reference/calor/ParityEncoder.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "ab6f3e810f6326f1476778dbe28a75758e1279d4e9d67110acec6be786e6959d",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W2-003-window-stats/as-authored/WindowStats.calr.txt",
+      "logicalPath": "kernels/W2-003-window-stats/WindowStats.calr",
+      "sha256": "a672a278440c9a914de3f066f18e927928746fb3744d39ded9c7fb8943264265",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W2-003-window-stats",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-003-window-stats/reference/calor/WindowStats.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "a672a278440c9a914de3f066f18e927928746fb3744d39ded9c7fb8943264265",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W2-003-window-stats/hand/WindowStats.calr.txt",
+      "logicalPath": "kernels/W2-003-window-stats/WindowStats.calr",
+      "sha256": "85c213c723a2465d8bd0907310510e39ffdaf6970ca768da91359a79b3a313e9",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W2-003-window-stats",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-003-window-stats/reference/calor/WindowStats.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "a672a278440c9a914de3f066f18e927928746fb3744d39ded9c7fb8943264265",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W2-004-interval-clip/as-authored/Spans.calr.txt",
+      "logicalPath": "kernels/W2-004-interval-clip/Spans.calr",
+      "sha256": "955f8c363fd0fa70cc76c6350a622afae2456c575bd1860ee9339a8b9f79ef19",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W2-004-interval-clip",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-004-interval-clip/reference/calor/Spans.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "955f8c363fd0fa70cc76c6350a622afae2456c575bd1860ee9339a8b9f79ef19",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W2-004-interval-clip/hand/Spans.calr.txt",
+      "logicalPath": "kernels/W2-004-interval-clip/Spans.calr",
+      "sha256": "2b6cc42103fdeb26806d9993508d82d5bbf0497691b7b7d377f225f52d8b5e0e",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W2-004-interval-clip",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-004-interval-clip/reference/calor/Spans.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "955f8c363fd0fa70cc76c6350a622afae2456c575bd1860ee9339a8b9f79ef19",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W2-005-scheduler/as-authored/Scheduler.calr.txt",
+      "logicalPath": "kernels/W2-005-scheduler/Scheduler.calr",
+      "sha256": "a8a533553c1e93802588b5c0b596efb82a0e0695901cd2244deb182b4cff6f3b",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W2-005-scheduler",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-005-scheduler/reference/calor/Scheduler.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "a8a533553c1e93802588b5c0b596efb82a0e0695901cd2244deb182b4cff6f3b",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W2-005-scheduler/hand/Scheduler.calr.txt",
+      "logicalPath": "kernels/W2-005-scheduler/Scheduler.calr",
+      "sha256": "87588842537c0056a06d8d960b33f780ad07f8cf89f6e2d80dc86c0f904e1797",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W2-005-scheduler",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W2-005-scheduler/reference/calor/Scheduler.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "a8a533553c1e93802588b5c0b596efb82a0e0695901cd2244deb182b4cff6f3b",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W5B-001-shipping-quote/as-authored/Quote.calr.txt",
+      "logicalPath": "kernels/W5B-001-shipping-quote/Quote.calr",
+      "sha256": "eecf05d09ae8f2e7d290e293649a8a809f04d9e8d9fb2f172ff4c7899cc196e4",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W5B-001-shipping-quote",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-001-shipping-quote/reference/calor/Quote.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "eecf05d09ae8f2e7d290e293649a8a809f04d9e8d9fb2f172ff4c7899cc196e4",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W5B-001-shipping-quote/hand/Quote.calr.txt",
+      "logicalPath": "kernels/W5B-001-shipping-quote/Quote.calr",
+      "sha256": "82739d4aca938e90c87e4de80c0991135ea347c8dfdd7732f03c4d50c9a6f5bd",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W5B-001-shipping-quote",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-001-shipping-quote/reference/calor/Quote.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "eecf05d09ae8f2e7d290e293649a8a809f04d9e8d9fb2f172ff4c7899cc196e4",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W5B-002-loyalty-points/as-authored/Loyalty.calr.txt",
+      "logicalPath": "kernels/W5B-002-loyalty-points/Loyalty.calr",
+      "sha256": "73b3d030e9aa45d7fe83a28c720d409cfb1825957b591bf5d24b83aa57fda977",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W5B-002-loyalty-points",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-002-loyalty-points/reference/calor/Loyalty.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "73b3d030e9aa45d7fe83a28c720d409cfb1825957b591bf5d24b83aa57fda977",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W5B-002-loyalty-points/hand/Loyalty.calr.txt",
+      "logicalPath": "kernels/W5B-002-loyalty-points/Loyalty.calr",
+      "sha256": "9532724f0c9854b2fbf73e4667b95612124b627c2950e845495160224528167e",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W5B-002-loyalty-points",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-002-loyalty-points/reference/calor/Loyalty.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "73b3d030e9aa45d7fe83a28c720d409cfb1825957b591bf5d24b83aa57fda977",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "kernels/W5B-003-request-quota/as-authored/Quota.calr.txt",
+      "logicalPath": "kernels/W5B-003-request-quota/Quota.calr",
+      "sha256": "f5dade0a475eb7838517f40abf41e6e0b8419dc6cf973ee6a83d03b6119c162f",
+      "stratum": "kernel",
+      "layer": "as-authored",
+      "project": "W5B-003-request-quota",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-003-request-quota/reference/calor/Quota.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "f5dade0a475eb7838517f40abf41e6e0b8419dc6cf973ee6a83d03b6119c162f",
+      "authoring": {
+        "kind": "existing-reference-unmodified"
+      }
+    },
+    {
+      "path": "kernels/W5B-003-request-quota/hand/Quota.calr.txt",
+      "logicalPath": "kernels/W5B-003-request-quota/Quota.calr",
+      "sha256": "f9f0b47d969ea5e85ca19ab6cd7c7beed6ee1830f83b940f0484cce95a570beb",
+      "stratum": "kernel",
+      "layer": "hand",
+      "project": "W5B-003-request-quota",
+      "sourcePath": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-003-request-quota/reference/calor/Quota.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "sourceSha256": "f5dade0a475eb7838517f40abf41e6e0b8419dc6cf973ee6a83d03b6119c162f",
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "README.md"
+      }
+    },
+    {
+      "path": "modules/MediatR/hand/src/MediatR/Internal/ObjectDetails.calr.txt",
+      "logicalPath": "corpus/MediatR/src/MediatR/Internal/ObjectDetails.calr",
+      "sha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "MediatR",
+      "sourcePath": "src/MediatR/Internal/ObjectDetails.cs",
+      "sourceCommit": "fb309026775ef953a64fb5339d074426c1ad2c37",
+      "sourceSha256": "2a1b205fe7b1f740f936a30a177ef1f06471bf40681bfdfb3bb317e39aa18649",
+      "convertedPath": "src/MediatR/Internal/ObjectDetails.calr",
+      "convertedSha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/MediatR/agent/src/MediatR/Internal/ObjectDetails.calr.txt",
+      "logicalPath": "corpus/MediatR/src/MediatR/Internal/ObjectDetails.calr",
+      "sha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "MediatR",
+      "sourcePath": "src/MediatR/Internal/ObjectDetails.cs",
+      "sourceCommit": "fb309026775ef953a64fb5339d074426c1ad2c37",
+      "sourceSha256": "2a1b205fe7b1f740f936a30a177ef1f06471bf40681bfdfb3bb317e39aa18649",
+      "convertedPath": "src/MediatR/Internal/ObjectDetails.calr",
+      "convertedSha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/Serilog/hand/src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr.txt",
+      "logicalPath": "corpus/Serilog/src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr",
+      "sha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.cs",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "sourceSha256": "425d3af44d378520f32b62267a0298d8fa2dd26adbd39be1d2058cbd3bbf9383",
+      "convertedPath": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr",
+      "convertedSha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/Serilog/agent/src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr.txt",
+      "logicalPath": "corpus/Serilog/src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr",
+      "sha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.cs",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "sourceSha256": "425d3af44d378520f32b62267a0298d8fa2dd26adbd39be1d2058cbd3bbf9383",
+      "convertedPath": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr",
+      "convertedSha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/Serilog/hand/src/Serilog/Debugging/LoggingFailedException.calr.txt",
+      "logicalPath": "corpus/Serilog/src/Serilog/Debugging/LoggingFailedException.calr",
+      "sha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Debugging/LoggingFailedException.cs",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "sourceSha256": "3d28f76d04ba602333fe44a23c3203a6061c20bc10c77a3f9dbaecfd2249d6fa",
+      "convertedPath": "src/Serilog/Debugging/LoggingFailedException.calr",
+      "convertedSha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/Serilog/agent/src/Serilog/Debugging/LoggingFailedException.calr.txt",
+      "logicalPath": "corpus/Serilog/src/Serilog/Debugging/LoggingFailedException.calr",
+      "sha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Debugging/LoggingFailedException.cs",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "sourceSha256": "3d28f76d04ba602333fe44a23c3203a6061c20bc10c77a3f9dbaecfd2249d6fa",
+      "convertedPath": "src/Serilog/Debugging/LoggingFailedException.calr",
+      "convertedSha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/Serilog/hand/src/Serilog/Rendering/Casing.calr.txt",
+      "logicalPath": "corpus/Serilog/src/Serilog/Rendering/Casing.calr",
+      "sha256": "0d00f2d9b95c9ff36511c90d3adbcefb8e005ea63a5d83ca24fb634a11ac71a7",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Rendering/Casing.cs",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "sourceSha256": "16619e1bdf05c8b0483450fa7c99a9922145688e9124166f6641297a4290241a",
+      "convertedPath": "src/Serilog/Rendering/Casing.calr",
+      "convertedSha256": "4e38d477ed109e4f3affe08d8d5749cb0b4b451e52c2e07553a2eb7941ea5a2d",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/Serilog/agent/src/Serilog/Rendering/Casing.calr.txt",
+      "logicalPath": "corpus/Serilog/src/Serilog/Rendering/Casing.calr",
+      "sha256": "24d4d9e19ebd8ef99db635fba688979aa2d4604ebd95c9f01adf0b064cec6066",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Rendering/Casing.cs",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "sourceSha256": "16619e1bdf05c8b0483450fa7c99a9922145688e9124166f6641297a4290241a",
+      "convertedPath": "src/Serilog/Rendering/Casing.calr",
+      "convertedSha256": "4e38d477ed109e4f3affe08d8d5749cb0b4b451e52c2e07553a2eb7941ea5a2d",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/hand/src/FluentValidation/Resources/Languages/AlbanianLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/AlbanianLanguage.calr",
+      "sha256": "f54ec4507d88c9e9e5b6527aaab0bed0387bcd459a04ba8a440d9b1c9ad43928",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AlbanianLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "997942b6c3fcfdc55ec376e8fbee1e016f2b8bea77cf27d15857a0ff552b091b",
+      "convertedPath": "src/FluentValidation/Resources/Languages/AlbanianLanguage.calr",
+      "convertedSha256": "65f7395f8d4cf4a72cbcd74b70778ebcc4d439931f49741bc1d0db6c22b9312c",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/agent/src/FluentValidation/Resources/Languages/AlbanianLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/AlbanianLanguage.calr",
+      "sha256": "66b5b053c1fc6de3b3b210e5d0f5fd2e70ab8bea21d69f5743ee124ddcdd1169",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AlbanianLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "997942b6c3fcfdc55ec376e8fbee1e016f2b8bea77cf27d15857a0ff552b091b",
+      "convertedPath": "src/FluentValidation/Resources/Languages/AlbanianLanguage.calr",
+      "convertedSha256": "65f7395f8d4cf4a72cbcd74b70778ebcc4d439931f49741bc1d0db6c22b9312c",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/hand/src/FluentValidation/Resources/Languages/ArabicLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/ArabicLanguage.calr",
+      "sha256": "cb97823a048851ca65a7199aeb2596c4894611aff1b243a61de5f3277afef42e",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/ArabicLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "4cbb5994da0d7d6c03bcfd71b360474c9aece51cbd9a904d8a34ca79f1c29985",
+      "convertedPath": "src/FluentValidation/Resources/Languages/ArabicLanguage.calr",
+      "convertedSha256": "6218ee725c8c2d1144a435877f647a6bfbf284f158ec8b8d7f83576617ba6db9",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/agent/src/FluentValidation/Resources/Languages/ArabicLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/ArabicLanguage.calr",
+      "sha256": "9ff458d91f4188007c7c26e2e29792910b5703877b8c5e48face1b483d5eeeb5",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/ArabicLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "4cbb5994da0d7d6c03bcfd71b360474c9aece51cbd9a904d8a34ca79f1c29985",
+      "convertedPath": "src/FluentValidation/Resources/Languages/ArabicLanguage.calr",
+      "convertedSha256": "6218ee725c8c2d1144a435877f647a6bfbf284f158ec8b8d7f83576617ba6db9",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/hand/src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr",
+      "sha256": "f35344e0b74759bac1f582767c8e9b67f72cdee75a6e97dea6f48b969adb4d37",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "767a3cd562cb4d595180e0e5862b88270d1a65bf2a34c7e075dcc0caad72398a",
+      "convertedPath": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr",
+      "convertedSha256": "74cb8d17154798ea472436bd3abff7c6b75d1e4c34fddb53632284d4e2c3cbdb",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/agent/src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr",
+      "sha256": "a454a34b41d19309cc47618a9fa220ce552c2747d388d67a4b1081bb44e5d9e7",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "767a3cd562cb4d595180e0e5862b88270d1a65bf2a34c7e075dcc0caad72398a",
+      "convertedPath": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr",
+      "convertedSha256": "74cb8d17154798ea472436bd3abff7c6b75d1e4c34fddb53632284d4e2c3cbdb",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/hand/src/FluentValidation/Resources/Languages/BengaliLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/BengaliLanguage.calr",
+      "sha256": "c0d637d6f77e717c5fc5e25b2d4999dc8f8417dbf386ea9a320ce1f2270fc166",
+      "stratum": "corpus",
+      "layer": "hand",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/BengaliLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "37ac814e86e049c35bc665e16a398edeca7ea84d1dd353e4e9e551835ca6a9e1",
+      "convertedPath": "src/FluentValidation/Resources/Languages/BengaliLanguage.calr",
+      "convertedSha256": "e5e830faa8a1402f7e444ef909cdfe82d9391ed1569d329b2837f6eb1e4d8303",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "coordinator-authored",
+        "modelId": "gpt-6.1-sol",
+        "notes": "corpus-hand-authoring.md"
+      }
+    },
+    {
+      "path": "modules/FluentValidation/agent/src/FluentValidation/Resources/Languages/BengaliLanguage.calr.txt",
+      "logicalPath": "corpus/FluentValidation/src/FluentValidation/Resources/Languages/BengaliLanguage.calr",
+      "sha256": "dfa9a07d8b101a362138bb6f68970fa3d8ad0e370f19b9079f3a1c56429663ae",
+      "stratum": "corpus",
+      "layer": "agent",
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/BengaliLanguage.cs",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "sourceSha256": "37ac814e86e049c35bc665e16a398edeca7ea84d1dd353e4e9e551835ca6a9e1",
+      "convertedPath": "src/FluentValidation/Resources/Languages/BengaliLanguage.calr",
+      "convertedSha256": "e5e830faa8a1402f7e444ef909cdfe82d9391ed1569d329b2837f6eb1e4d8303",
+      "sourceClassification": "native",
+      "conversionRecordCandidateCommit": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "conversionRecordCandidateRun": 50173321939,
+      "authoring": {
+        "kind": "independent-ordinary-agent",
+        "modelId": "gpt-6.1-sol",
+        "notes": "agent-authoring-result.json",
+        "prompt": "agent-prompt.md",
+        "modelIdentitySource": "agent-authoring-result.json#runtimeModelIdentityProvenance"
+      }
+    }
+  ],
+  "frozen": true,
+  "selection": "selection.json",
+  "sourceCensusRules": "selection-census.md",
+  "mutationDesign": "README.md#prospective-mutation-design"
+}

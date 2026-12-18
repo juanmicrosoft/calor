@@ -280,6 +280,40 @@ Pre-register these before W0 starts:
   with and without W5's suggestions. This is the bounded-cost metric from the strategy's
   §6 allowance.
 
+### Entry body baseline (#1887, 2026-12-18)
+
+Immutable entry E is `c42bbabf174c2dc0b81693da4cb17ed3fdf31740`; report-only
+counter C is `cf1ff6545ed12a0ba153accb4dffe4c6db617777`. The calibrated, read-only
+entry adapter measured E after input freeze
+`bea609417d236c6d6f1b11494271b750616ac358`. Full source censuses, callable/site
+joins, options, raw-report hashes and named exclusions are in
+[`body-coverage-before.json`](../../bench/proof-yield/body-coverage-before.json).
+This is E's baseline, not the current-C inventory substituted for E.
+
+| Scope | Offered files | Census callables | Bodies with written postconditions | Body-unsupported bodies | Share |
+|---|---:|---:|---:|---:|---|
+| MediatR native/partly preserved | 32 | 125 | 0 | 0 | undefined |
+| Serilog native/partly preserved | 97 | 469 | 0 | 0 | undefined |
+| FluentValidation native/partly preserved | 138 | 65 | 0 | 0 | undefined |
+| All eleven E samples | 11 | 33 | 12 | 0 | 0/12 |
+
+Every offered file reached both channels without missing source censuses or
+observation errors. Whole-file preserved and unwritten inputs are named
+exclusions, not inferred zero-contract bodies. The corpus has no written
+postconditions. The sample denominator is twelve callable bodies, not its
+fourteen postcondition clauses. Those clauses have ten Proven, one Assumed
+and three Refuted results. No sample postcondition is Unsupported; the three
+Unsupported IndexBounds observations are a different kind and do not enter
+this numerator.
+
+The registered halving target remains unchanged. A relative improvement from
+this zero baseline is undefined; do not claim a halving or broaden the scope
+after observing it. Record the after reading after each delivered #1876 child
+and at release, even if it stays zero. These observations do not establish
+improved support for mutable bodies. The separately frozen kernel/authoring
+strata in [`before.json`](../../bench/proof-yield/before.json) retain their own
+source-clause and goal denominators; they do not replace this scope.
+
 ## 7. Decisions (maintainer, 2026-11-30)
 
 The maintainer accepted all four proposals on 2026-11-30.

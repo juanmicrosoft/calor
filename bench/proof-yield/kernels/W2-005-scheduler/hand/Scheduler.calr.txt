@@ -1,0 +1,178 @@
+module Scheduler Scheduler block
+  module SchedulerModule partial
+    func IsValidInterval (int:s, int:e) → bool
+      !
+      => result == ((s >= 0) && (s < e))
+      return ((s >= 0) && (s < e))
+
+    func Overlaps (int:s1, int:e1, int:s2, int:e2) → bool
+      !
+      => result == ((s1 < e2) && (s2 < e1))
+      return ((s1 < e2) && (s2 < e1))
+
+    func ConflictIndex (int[]:starts, int[]:ends, int[]:active, int:count | ((((# >= 0) && (# <= starts.Length)) && (# <= ends.Length)) && (# <= active.Length)), int:s, int:e) → int
+      !
+      => (result >= -1)
+      => result < count
+      var int:i = 0
+      while (i < count)
+        if (active[i] == 1)
+          let int:bs = starts[i]
+          let int:be = ends[i]
+          let bool:ov = Overlaps(bs, be, s, e)
+          if ov
+            return i
+        set i (i + 1)
+      return -1
+
+    func HasConflict (int[]:starts, int[]:ends, int[]:active, int:count | ((((# >= 0) && (# <= starts.Length)) && (# <= ends.Length)) && (# <= active.Length)), int:s, int:e) → bool
+      !
+      => result == (exists int:i in 0..count : (active[i] == 1) && (starts[i] < e) && (s < ends[i]))
+      let int:idx = ConflictIndex(starts, ends, active, count, s, e)
+      return (idx >= 0)
+
+    func AddBooking (int[]:starts, int[]:ends, int[]:prios, int[]:active, int:count | (((((# >= 0) && (# < starts.Length)) && (# < ends.Length)) && (# < prios.Length)) && (# < active.Length)), int:s, int:e, int:prio) → int
+      ! mut
+      => (result >= -1)
+      => (result == -1) || (result == (count + 1))
+      let bool:valid = IsValidInterval(s, e)
+      if (!valid)
+        return -1
+      let bool:conflict = HasConflict(starts, ends, active, count, s, e)
+      if conflict
+        return -1
+      set starts[count] s
+      set ends[count] e
+      set prios[count] prio
+      set active[count] 1
+      return (count + 1)
+
+    func Cancel (int[]:active, int:count | ((# >= 0) && (# <= active.Length)), int:index | ((# >= 0) && (# < count))) → bool
+      ! mut
+      => active[index] != 1
+      if (active[index] == 1)
+        set active[index] 0
+        return true
+      return false
+
+    func NextFreeStart (int[]:starts, int[]:ends, int[]:active, int:count | ((((# >= 0) && (# <= starts.Length)) && (# <= ends.Length)) && (# <= active.Length)), int:duration, int:earliest | (# >= 0), int:horizon) → int
+      !
+      => (result >= -1)
+      var int:t = earliest
+      while ((t + duration) <= horizon)
+        let int:te = (t + duration)
+        let int:idx = ConflictIndex(starts, ends, active, count, t, te)
+        if (idx < 0)
+          return t
+        set t ends[idx]
+      return -1
+
+    func ActiveCount (int[]:active, int:count | ((# >= 0) && (# <= active.Length))) → int
+      !
+      => (result >= 0)
+      => result <= count
+      var int:n = 0
+      var int:i = 0
+      while (i < count)
+        if (active[i] == 1)
+          set n (n + 1)
+        set i (i + 1)
+      return n
+
+    func OverlapLength (int:s, int:e, int:winFrom, int:winTo) → int
+      !
+      => (result >= 0)
+      => (result == 0) == ((e <= s) || (e <= winFrom) || (winTo <= s) || (winTo <= winFrom))
+      var int:lo = s
+      if (winFrom > lo)
+        set lo winFrom
+      var int:hi = e
+      if (winTo < hi)
+        set hi winTo
+      if (hi <= lo)
+        return 0
+      return (hi - lo)
+
+    func BusyTime (int[]:starts, int[]:ends, int[]:active, int:count | ((((# >= 0) && (# <= starts.Length)) && (# <= ends.Length)) && (# <= active.Length)), int:winFrom, int:winTo) → int
+      !
+      => result >= 0
+      var int:total = 0
+      var int:i = 0
+      while (i < count)
+        if (active[i] == 1)
+          let int:bs = starts[i]
+          let int:be = ends[i]
+          let int:part = OverlapLength(bs, be, winFrom, winTo)
+          set total (total + part)
+        set i (i + 1)
+      return total
+
+    func UtilizationPercent (int[]:starts, int[]:ends, int[]:active, int:count | ((((# >= 0) && (# <= starts.Length)) && (# <= ends.Length)) && (# <= active.Length)), int:winFrom | (# >= 0), int:winTo | (winFrom < #)) → int
+      !
+      => result >= 0
+      let int:busy = BusyTime(starts, ends, active, count, winFrom, winTo)
+      return ((busy * 100) / (winTo - winFrom))
+
+    func PriorityAt (int[]:starts, int[]:ends, int[]:prios, int[]:active, int:count | (((((# >= 0) && (# <= starts.Length)) && (# <= ends.Length)) && (# <= prios.Length)) && (# <= active.Length)), int:t) → int
+      !
+      => (result == -1) || (exists int:i in 0..count : (active[i] == 1) && (starts[i] <= t) && (t < ends[i]) && (result == prios[i]))
+      var int:i = 0
+      while (i < count)
+        if (active[i] == 1)
+          let int:bs = starts[i]
+          let int:be = ends[i]
+          if ((bs <= t) && (t < be))
+            return prios[i]
+        set i (i + 1)
+      return -1
+
+    func AddWithPreemption (int[]:starts, int[]:ends, int[]:prios, int[]:active, int:count | (((((# >= 0) && (# < starts.Length)) && (# < ends.Length)) && (# < prios.Length)) && (# < active.Length)), int:s, int:e, int:prio, int:horizon) → int
+      ! mut
+      => (result >= -1)
+      => (result == -1) || (result == (count + 1))
+      let bool:valid = IsValidInterval(s, e)
+      if (!valid)
+        return -1
+      var bool:blocked = false
+      var int:i = 0
+      while (i < count)
+        if (active[i] == 1)
+          let int:bs = starts[i]
+          let int:be = ends[i]
+          let bool:ov = Overlaps(bs, be, s, e)
+          if ov
+            if (prios[i] >= prio)
+              set blocked true
+        set i (i + 1)
+      if blocked
+        return -1
+      set i 0
+      while (i < count)
+        if (active[i] == 1)
+          let int:cs = starts[i]
+          let int:ce = ends[i]
+          let bool:ov2 = Overlaps(cs, ce, s, e)
+          if ov2
+            set active[i] 2
+        set i (i + 1)
+      set starts[count] s
+      set ends[count] e
+      set prios[count] prio
+      set active[count] 1
+      let int:newCount = (count + 1)
+      set i 0
+      while (i < count)
+        if (active[i] == 2)
+          let int:ds = starts[i]
+          let int:de = ends[i]
+          let int:dur = (de - ds)
+          set active[i] 0
+          let int:slot = NextFreeStart(starts, ends, active, newCount, dur, e, horizon)
+          if (slot >= 0)
+            set starts[i] slot
+            set ends[i] (slot + dur)
+            set active[i] 1
+        set i (i + 1)
+      return newCount
+
+

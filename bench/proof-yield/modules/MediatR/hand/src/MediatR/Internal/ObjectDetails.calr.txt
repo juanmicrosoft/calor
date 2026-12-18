@@ -1,0 +1,84 @@
+module MediatR.Internal MediatR.Internal overflow unchecked
+  using System
+  using System.Collections.Generic
+
+  class ObjectDetails internal
+    implements IComparer<ObjectDetails>
+
+    property string:Name
+      get public
+    property string?:AssemblyName
+      get public
+    property string?:Location
+      get public
+    property object:Value
+      get public
+    property Type:Type
+      get public
+    property bool:IsOverridden
+      get public
+      set public
+
+    ctor (object:value)
+      ! unknown
+      set Value value
+      set Type Value.GetType()
+      let Type:exceptionHandlerType = value.GetType()
+      set Name exceptionHandlerType.Name
+      set AssemblyName exceptionHandlerType.Assembly.GetName().Name
+      set Location exceptionHandlerType.Namespace?.Replace("${AssemblyName}.", "")
+
+    func Compare (ObjectDetails?:x, ObjectDetails?:y) → int
+      !
+      if (x == null)
+        return 1
+      if (y == null)
+        return (-1)
+      return (CompareByAssembly(x, y) ?? (CompareByNamespace(x, y) ?? CompareByLocation(x, y)))
+
+    /// Compare two objects according to current assembly
+    /// @param x — First object to compare
+    /// @param y — Second object to compare
+    /// @returns An object has a higher priority if it belongs to the current assembly and the other is not; If none of the objects belong to the current assembly, they can be considered equal; If both objects belong to the current assembly, they can't be compared only by this criterion.
+    func CompareByAssembly private (ObjectDetails:x, ObjectDetails:y) → int?
+      if ((x.AssemblyName == AssemblyName) && (y.AssemblyName != AssemblyName))
+        return (-1)
+      if ((x.AssemblyName != AssemblyName) && (y.AssemblyName == AssemblyName))
+        return 1
+      if ((x.AssemblyName != AssemblyName) && (y.AssemblyName != AssemblyName))
+        return 0
+      return null
+
+    /// Compare two objects according to current namespace
+    /// @param x — First object to compare
+    /// @param y — Second object to compare
+    /// @returns An object has a higher priority if it belongs to the current/child namespace and the other is not; If both objects belong to the current/child namespace, they can be considered equal; If none of the objects belong to the current/child namespace, they can't be compared by this criterion.
+    func CompareByNamespace private (ObjectDetails:x, ObjectDetails:y) → int?
+      if (((Location == null) || (x.Location == null)) || (y.Location == null))
+        return 0
+      if ((x.Location).StartsWith(Location, StringComparison.Ordinal) && (!(y.Location).StartsWith(Location, StringComparison.Ordinal)))
+        return (-1)
+      if ((!(x.Location).StartsWith(Location, StringComparison.Ordinal)) && (y.Location).StartsWith(Location, StringComparison.Ordinal))
+        return 1
+      if ((x.Location).StartsWith(Location, StringComparison.Ordinal) && (y.Location).StartsWith(Location, StringComparison.Ordinal))
+        return 0
+      return null
+
+    /// Compare two objects according to location in the assembly
+    /// @param x — First object to compare
+    /// @param y — Second object to compare
+    /// @returns An object has a higher priority if it location is part of the current location and the other is not; If both objects are part of the current location, the closest has higher priority; If none of the objects are part of the current location, they can be considered equal.
+    func CompareByLocation private (ObjectDetails:x, ObjectDetails:y) → int
+      if (((Location == null) || (x.Location == null)) || (y.Location == null))
+        return 0
+      if ((Location).StartsWith(x.Location, StringComparison.Ordinal) && (!(Location).StartsWith(y.Location, StringComparison.Ordinal)))
+        return (-1)
+      if ((!(Location).StartsWith(x.Location, StringComparison.Ordinal)) && (Location).StartsWith(y.Location, StringComparison.Ordinal))
+        return 1
+      if ((x.Location).Length > (y.Location).Length)
+        return (-1)
+      if ((x.Location).Length < (y.Location).Length)
+        return 1
+      return 0
+
+

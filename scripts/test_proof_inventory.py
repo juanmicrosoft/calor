@@ -98,6 +98,51 @@ class InventoryTests(unittest.TestCase):
         fixture.write_bytes(b"changed")
         self.measure(HOST, "--manifest", "manifest.json", expected=2)
 
+    def test_proof_yield_keeps_strata_separate(self):
+        rows = [dict(path=self.source.name, logicalPath="control.calr",
+                     sha256=hashlib.sha256(self.source.read_bytes()).hexdigest(),
+                     stratum=stratum, layer="hand", project="example")
+                for stratum in ("corpus", "kernel")]
+        manifest = self.root / "yield-manifest.json"
+        manifest.write_text(json.dumps(dict(schemaVersion=1, files=rows)))
+        baseline = self.root / "before.json"
+        observed = {}
+        for row in rows:
+            path = self.root / f"{row['stratum']}.json"
+            path.write_text(json.dumps(dict(schemaVersion=1, files=[row])))
+            observed[row["stratum"]] = self.measure(HOST, "--manifest", path)
+        baseline.write_text(json.dumps(dict(inputFreezeCommit="fixture", entryCommit="entry",
+            counterCommit="counter", strata={stratum: dict(inventory=observed[stratum])
+                                            for stratum in ("corpus", "kernel")})))
+        output = self.root / "yield.json"
+        run = subprocess.run(["python3", str(ROOT / "scripts/proof_yield.py"),
+                              "--manifest", str(manifest), "--before", str(baseline),
+                              "--counter", str(HOST), "--output", str(output)],
+                             text=True, capture_output=True)
+        self.assertEqual(0, run.returncode, run.stderr)
+        result = json.loads(output.read_text())
+        self.assertEqual({"corpus", "kernel"}, set(result["strata"]))
+        for stratum, report in result["strata"].items():
+            self.assertEqual({stratum}, {f["input"]["stratum"] for f in report["files"]})
+            self.assertEqual(1, report["counts"]["given"])
+        self.assertIn("corpus/hand", run.stdout)
+        self.assertIn("kernel/hand", run.stdout)
+
+    def test_proof_yield_rejects_complete_but_unvisited_sources(self):
+        self.source.write_text("not a module")
+        row = dict(path=self.source.name, logicalPath="control.calr",
+                   sha256=hashlib.sha256(self.source.read_bytes()).hexdigest(),
+                   stratum="corpus", layer="hand", project="example")
+        manifest = self.root / "yield-manifest.json"
+        manifest.write_text(json.dumps(dict(schemaVersion=1, files=[row])))
+        output = self.root / "yield.json"
+        run = subprocess.run(["python3", str(ROOT / "scripts/proof_yield.py"),
+                              "--manifest", str(manifest), "--counter", str(HOST),
+                              "--output", str(output)], text=True, capture_output=True)
+        self.assertNotEqual(0, run.returncode)
+        self.assertIn("unverified source or missing/mismatched observation", run.stderr)
+        self.assertFalse(output.exists())
+
     def test_same_signature_abstract_and_out_guard_sites(self):
         self.source.write_text("""module Guards
   class A public

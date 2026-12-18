@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "preparationOnly": false,
+  "entryCompilerCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+  "notes": "Exact tracked samples at E; unmodified byte copies frozen with the joint input commit. Corpus scope uses exact-C project-context records reconciled with E, not the standalone authored modules. No body baseline was observed before this input freeze.",
+  "files": [
+    {
+      "path": "body-coverage/samples/Collections/collections.calr.txt",
+      "logicalPath": "samples/Collections/collections.calr",
+      "sha256": "628748c2ebe4e0d29e4e424ac55a794c321974ec51801f5d3294a4246911ebf4",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/Collections/collections.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/Contracts/contracts.calr.txt",
+      "logicalPath": "samples/Contracts/contracts.calr",
+      "sha256": "96d18da7c57f0043a941a91f6cb91e960dac2a18e8d01783e7144a75e8ba0e84",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/Contracts/contracts.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/FizzBuzz/fizzbuzz.calr.txt",
+      "logicalPath": "samples/FizzBuzz/fizzbuzz.calr",
+      "sha256": "a068f302eafa4abbaa5d01779c2af92a733e1b774177f8e78c110a6d292203b1",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/FizzBuzz/fizzbuzz.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/Generics/generics.calr.txt",
+      "logicalPath": "samples/Generics/generics.calr",
+      "sha256": "07c4859c7475bd45a7e40d883bb71b895128d9ba89fc5c5648a74820fb7b6607",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/Generics/generics.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/HelloWorld/hello.calr.txt",
+      "logicalPath": "samples/HelloWorld/hello.calr",
+      "sha256": "4ffad7aab14ec11cd64091c57872e7f605cca4536a981ac384fe0dc4a0b7c4d1",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/HelloWorld/hello.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/PatternMatching/matching.calr.txt",
+      "logicalPath": "samples/PatternMatching/matching.calr",
+      "sha256": "3305a6a5b9addc089b7a62e52ffa476f0a52954d9b374a1f0b4b0d87dc956d0d",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/PatternMatching/matching.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/SdkSample/program.calr.txt",
+      "logicalPath": "samples/SdkSample/program.calr",
+      "sha256": "8f0892526727e0655fde519a10267afaf446a303efc54304b29492d6c0e31128",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/SdkSample/program.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/TypeSystem/typesystem.calr.txt",
+      "logicalPath": "samples/TypeSystem/typesystem.calr",
+      "sha256": "02e3e878d236566118d12264beb700ed463d6a1f8b56c8240a49a911386b367c",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/TypeSystem/typesystem.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/Verification/mixed-contracts.calr.txt",
+      "logicalPath": "samples/Verification/mixed-contracts.calr",
+      "sha256": "23263f686745dd21c12c829e38ef7f00b08ba4da9eeb67f217fadbfbf1b17fcd",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/Verification/mixed-contracts.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/Verification/proven-contracts.calr.txt",
+      "logicalPath": "samples/Verification/proven-contracts.calr",
+      "sha256": "907f68ef76a956026e8a6c2b3b09d4ce3ff7562849e59c9871d989c1daa5c0a7",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/Verification/proven-contracts.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    },
+    {
+      "path": "body-coverage/samples/Verification/violation-detected.calr.txt",
+      "logicalPath": "samples/Verification/violation-detected.calr",
+      "sha256": "5d883a3be2ce9ec741e505928f363150f3ce8bece33790666cf0287aef9a9fac",
+      "stratum": "body-coverage",
+      "layer": "as-authored",
+      "project": "samples",
+      "sourcePath": "samples/Verification/violation-detected.calr",
+      "sourceCommit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+      "authoring": {
+        "kind": "existing-sample-unmodified"
+      }
+    }
+  ],
+  "frozen": true
+}

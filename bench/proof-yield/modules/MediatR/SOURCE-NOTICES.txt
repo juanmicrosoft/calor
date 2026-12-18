@@ -1,0 +1,7 @@
+Source notices for the converted original/, hand/ and agent/ fixtures.
+These files translate upstream C# to Calor. The hand/agent variants add
+contracts as recorded in README.md; they are not upstream-authored Calor.
+
+
+src/MediatR/Internal/ObjectDetails.cs @ fb309026775ef953a64fb5339d074426c1ad2c37
+(No per-file source header.)

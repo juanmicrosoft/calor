@@ -1,0 +1,42 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class ArabicLanguage internal
+    field string?:Culture const = "ar"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      => key != null || result == null
+      => key != "NotNullValidator" || (result != null && result.Length > 0)
+      return match key
+        case "EmailValidator" → "'{PropertyName}' ليس بريد الكتروني صحيح."
+        case "GreaterThanOrEqualValidator" → "'{PropertyName}' يجب أن يكون أكبر من أو يساوي '{ComparisonValue}'."
+        case "GreaterThanValidator" → "'{PropertyName}' يجب أن يكون أكبر من '{ComparisonValue}'."
+        case "LengthValidator" → "'{PropertyName}' عدد الحروف يجب أن يكون بين {MinLength} و {MaxLength}. عدد ما تم ادخاله {TotalLength}."
+        case "MinimumLengthValidator" → "الحد الأدنى لعدد الحروف في '{PropertyName}' هو {MinLength}. عدد ما تم ادخاله {TotalLength}."
+        case "MaximumLengthValidator" → "الحد الأقصى لعدد الحروف في '{PropertyName}' هو {MaxLength}. عدد ما تم ادخاله {TotalLength}."
+        case "LessThanOrEqualValidator" → "'{PropertyName}' يجب أن يكون أقل من أو يساوي '{ComparisonValue}'."
+        case "LessThanValidator" → "'{PropertyName}' يجب أن يكون أقل من '{ComparisonValue}'."
+        case "NotEmptyValidator" → "'{PropertyName}' لا يجب أن يكون فارغاً."
+        case "NotEqualValidator" → "'{PropertyName}' يجب ألا يساوي '{ComparisonValue}'."
+        case "NotNullValidator" → "'{PropertyName}' لا يجب أن يكون فارغاً."
+        case "PredicateValidator" → "الشرط المحدد لا يتفق مع '{PropertyName}'."
+        case "AsyncPredicateValidator" → "الشرط المحدد لا يتفق مع '{PropertyName}'."
+        case "RegularExpressionValidator" → "'{PropertyName}' ليس بالتنسيق الصحيح."
+        case "EqualValidator" → "'{PropertyName}' يجب أن يساوي '{ComparisonValue}'."
+        case "ExactLengthValidator" → "الحد الأقصى لعدد الحروف في '{PropertyName}' هو {MaxLength}. عدد ما تم ادخاله {TotalLength}."
+        case "InclusiveBetweenValidator" → "'{PropertyName}' يجب أن يكون بين {From} و {To}. ما تم ادخاله {PropertyValue}."
+        case "ExclusiveBetweenValidator" → "'{PropertyName}' يجب أن يكون بين {From} و {To} (حصرياً). ما تم ادخاله {PropertyValue}."
+        case "CreditCardValidator" → "'{PropertyName}' ليس رقم بطاقة ائتمان صحيح."
+        case "ScalePrecisionValidator" → "'{PropertyName}' لا يجب أن يكون أكبر من {ExpectedPrecision} رقما صحيحاً في المجمل, ومسموح بـ {ExpectedScale} أرقام عشرية. ما تم ادخاله {Digits} أرقام صحيحة و {ActualScale} أرقام عشرية."
+        case "EmptyValidator" → "'{PropertyName}' يجب أن يكون فارغاً."
+        case "NullValidator" → "'{PropertyName}' يجب أن يكون فارغاً."
+        case "EnumValidator" → "'{PropertyName}' يحتوي على مجموعة من القيم التي لا تتضمن '{PropertyValue}'."
+        case "Length_Simple" → "'{PropertyName}' عدد الحروف يجب أن يكون بين {MinLength} و {MaxLength}."
+        case "MinimumLength_Simple" → "الحد الأدنى لعدد الحروف في '{PropertyName}' هو {MinLength}."
+        case "MaximumLength_Simple" → "الحد الأقصى لعدد الحروف في '{PropertyName}' هو {MaxLength}."
+        case "ExactLength_Simple" → "الحد الأقصى لعدد الحروف في '{PropertyName}' هو {MaxLength}."
+        case "InclusiveBetween_Simple" → "'{PropertyName}' يجب أن يكون بين {From} و {To}."
+        case _ → null
+
+
