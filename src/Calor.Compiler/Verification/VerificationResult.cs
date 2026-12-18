@@ -75,6 +75,8 @@ public record FunctionVerificationResult(
     IReadOnlyList<ContractVerificationResult> PostconditionResults)
 {
     public IReadOnlyList<ContractVerificationResult> LoopInvariantResults { get; init; } = [];
+    public IReadOnlyList<ContractVerificationResult> LoopPreservationResults { get; init; } = [];
+    public string LoopInvariantKind => LoopPreservationResults.Count == 0 ? "loop-invariant" : "loop-entry";
     /// <summary>Syntactic element-write targets, not a complete interprocedural heap summary.</summary>
     public IReadOnlyList<string> ArrayWriteSet { get; init; } = [];
 }
@@ -102,7 +104,8 @@ public record ModuleVerificationResult(
         return Functions.Sum(f =>
             f.PreconditionResults.Count(r => r.Status == status) +
             f.PostconditionResults.Count(r => r.Status == status) +
-            f.LoopInvariantResults.Count(r => r.Status == status));
+            f.LoopInvariantResults.Count(r => r.Status == status) +
+            f.LoopPreservationResults.Count(r => r.Status == status));
     }
 
     /// <summary>

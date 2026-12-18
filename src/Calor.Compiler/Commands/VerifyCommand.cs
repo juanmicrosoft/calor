@@ -372,7 +372,9 @@ public static class VerifyCommand
                 contracts.AddRange(funcResult.PostconditionResults
                     .Select((r, i) => BuildContractOutput("postcondition", i, r)));
                 contracts.AddRange(funcResult.LoopInvariantResults
-                    .Select((r, i) => BuildContractOutput("loop-invariant", i, r)));
+                    .Select((r, i) => BuildContractOutput(funcResult.LoopInvariantKind, i, r)));
+                contracts.AddRange(funcResult.LoopPreservationResults
+                    .Select((r, i) => BuildContractOutput("loop-preservation", i, r)));
 
                 functions.Add(new FunctionVerificationOutput(
                     funcResult.FunctionId,
@@ -660,7 +662,8 @@ public static class VerifyCommand
             !site.IsVacuous && site.Assumptions.Count == 0 && (site.Channel, site.Kind) switch
             {
                 ("contract", "RefinementSatisfiability") => site.Status == "proven",
-                ("contract", "Postcondition") => site.Status == "proven" && site.Guard == "emitted",
+                ("contract", "Postcondition" or "LoopEntry" or "LoopPreservation")
+                    => site.Status == "proven" && site.Guard == "emitted",
                 ("obligation", "RefinementEntry") => site.Guard == "emitted" &&
                     (site.Status, tracker?.Status) is ("runtime-only", "Boundary") or ("proven", "Discharged"),
                 ("obligation", "RefinementReturn" or "ProofObligation" or "IndexBounds" or "Subtype")
@@ -890,7 +893,14 @@ public static class VerifyCommand
                     {
                         var status = contract.LegacyStatus;
                         var marker = status == "Proven" ? "[OK]" : status == "Disproven" ? "[!!]" : "[??]";
-                        var label = contract.Type == "precondition" ? "Precondition" : "Postcondition";
+                        var label = contract.Type switch
+                        {
+                            "precondition" => "Precondition",
+                            "loop-entry" => "Loop entry",
+                            "loop-preservation" => "Loop preservation",
+                            "loop-invariant" => "Loop invariant",
+                            _ => "Postcondition"
+                        };
                         var display = contract.Outcome.ElisionHeld ? contract.Outcome.DisplayStatus : status;
                         sb.AppendLine($"    {marker} {label} {contract.Index}: {display}");
                         if (!string.IsNullOrEmpty(contract.CounterexampleDescription))

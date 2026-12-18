@@ -86,11 +86,18 @@ public sealed class VerifyTool : McpToolBase
 
                     for (var i = 0; i < funcResult.PostconditionResults.Count; i++)
                     {
-                        contracts.Add(BuildContractOutput("postcondition", i, funcResult.PostconditionResults[i], proofStatusCounts));
+                        contracts.Add(BuildContractOutput("postcondition", i, funcResult.PostconditionResults[i], proofStatusCounts,
+                            funcResult.LoopPreservationResults.Count > 0 ? DiagnosticCode.LoopExitRefuted : null));
                     }
                     for (var i = 0; i < funcResult.LoopInvariantResults.Count; i++)
                     {
-                        contracts.Add(BuildContractOutput("loop-invariant", i, funcResult.LoopInvariantResults[i], proofStatusCounts));
+                        contracts.Add(BuildContractOutput(funcResult.LoopInvariantKind, i, funcResult.LoopInvariantResults[i],
+                            proofStatusCounts, DiagnosticCode.LoopEntryRefuted));
+                    }
+                    for (var i = 0; i < funcResult.LoopPreservationResults.Count; i++)
+                    {
+                        contracts.Add(BuildContractOutput("loop-preservation", i, funcResult.LoopPreservationResults[i],
+                            proofStatusCounts, DiagnosticCode.LoopPreservationRefuted));
                     }
 
                     functions.Add(new FunctionVerificationOutput
@@ -133,7 +140,8 @@ public sealed class VerifyTool : McpToolBase
     /// enum name, and tallies the five-status counts for the summary.
     /// </summary>
     internal static ContractVerificationOutput BuildContractOutput(
-        string type, int index, Verification.Z3.ContractVerificationResult r, ProofStatusCountsOutput counts)
+        string type, int index, Verification.Z3.ContractVerificationResult r, ProofStatusCountsOutput counts,
+        string? refutationCode = null)
     {
         var outcome = r.EffectiveOutcome;
         counts.Increment(outcome.Status);
@@ -143,6 +151,7 @@ public sealed class VerifyTool : McpToolBase
             Type = type,
             Index = index,
             Status = outcome.StatusName,
+            DiagnosticCode = outcome.Status == ProofStatus.Refuted ? refutationCode : null,
             LegacyStatus = r.Status.ToString().ToLowerInvariant(),
             Reason = outcome.Reason,
             Counterexample = outcome.Counterexample == null
@@ -267,6 +276,10 @@ public sealed class VerifyTool : McpToolBase
         [JsonPropertyName("reason")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Reason { get; init; }
+
+        [JsonPropertyName("diagnosticCode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? DiagnosticCode { get; init; }
 
         /// <summary>Structured counterexample (envelope schema v1.1 shape).</summary>
         [JsonPropertyName("counterexample")]

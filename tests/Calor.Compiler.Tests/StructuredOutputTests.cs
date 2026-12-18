@@ -499,6 +499,50 @@ public class StructuredOutputTests : IDisposable
     // top-level diagnostics[]/summary plus the verify payload under data.
     // ------------------------------------------------------------------
 
+    [Theory]
+    [InlineData(4, 1, 3, "loop-entry", "Calor0722")]
+    [InlineData(0, 2, 3, "loop-preservation", "Calor0723")]
+    [InlineData(3, 1, 2, "postcondition", "Calor0724")]
+    public async Task WrittenLoopRefutationsAgreeAcrossCliAndMcp(int initial, int step, int expected,
+        string phase, string code)
+    {
+        var source = $$"""
+            module Counter
+              func Count public () → int
+                !
+                => result == {{expected}}
+                var int:n = {{initial}}
+                while n < 3
+                  invariant n >= 0 && n <= 3
+                  set n n + {{step}}
+                return n
+            """;
+        var file = Path.Combine(_tempDir, "counter.calr");
+        File.WriteAllText(file, source);
+        var (_, stdout, _) = RunCli("verify", file, "--format", "json");
+        using var cli = JsonDocument.Parse(stdout);
+        Assert.Contains(cli.RootElement.GetProperty("diagnostics").EnumerateArray(),
+            d => d.GetProperty("code").GetString() == code);
+        var response = await new Calor.Compiler.Mcp.Tools.VerifyTool().ExecuteAsync(JsonSerializer.SerializeToElement(new { source }));
+        using var mcp = JsonDocument.Parse(response.Content[0].Text!);
+        foreach (var fileResult in new[] { cli.RootElement.GetProperty("data").GetProperty("files")[0], mcp.RootElement })
+        {
+            var contracts = fileResult.GetProperty("functions")[0].GetProperty("contracts");
+            Assert.Equal(3, contracts.GetArrayLength());
+            var failure = Assert.Single(contracts.EnumerateArray(), c => c.GetProperty("status").GetString() == "refuted");
+            Assert.Equal(phase, failure.GetProperty("type").GetString());
+            if (fileResult.Equals(mcp.RootElement))
+                Assert.Equal(code, failure.GetProperty("diagnosticCode").GetString());
+            if (phase == "loop-preservation")
+            {
+                var states = failure.GetProperty("counterexample").GetProperty("bindings").EnumerateArray()
+                    .ToDictionary(b => b.GetProperty("name").GetString()!, b => b.GetProperty("value").GetString());
+                Assert.Equal("2", states["pre.n"]);
+                Assert.Equal("4", states["post.n"]);
+            }
+        }
+    }
+
     [Fact]
     public void Verify_FormatJson_EmitsEnvelopeWithVerifyPayloadUnderData()
     {

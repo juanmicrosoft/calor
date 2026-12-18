@@ -2282,7 +2282,8 @@ public sealed class ProjectMigrator
                     {
                         var allResults = func.PreconditionResults
                             .Concat(func.PostconditionResults)
-                            .Concat(func.LoopInvariantResults);
+                            .Concat(func.LoopInvariantResults)
+                            .Concat(func.LoopPreservationResults);
                         foreach (var r in allResults.Where(r => r.Status == ContractVerificationStatus.Disproven))
                         {
                             disprovenDetails.Add(

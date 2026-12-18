@@ -51,6 +51,7 @@ CALL_SITES = {"tests/Calor.Verification.Tests/VerifierRuntimeDifferential/Differ
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v17"',
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v18"',
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v19"',
+                  'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v20"',
                   "RecordHistoricalTranslator();"],
               "scripts/determinism_runner.py": [
                   'str(ROOT / "scripts/registered_ledger_historical_replay.py")',
@@ -59,7 +60,8 @@ CALL_SITES = {"tests/Calor.Verification.Tests/VerifierRuntimeDifferential/Differ
                   "verify_result(result, TRANSLATOR_TEST, strict=True)",
                   'replay_translator(args.record_dir / "v4", v2_record=args.record_dir)',
                   'replay_translator(args.record_dir / "v17", v2_record=args.record_dir, v4_record=args.record_dir / "v4")',
-                  'replay_translator(args.record_dir / "v18", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17")']}
+                  'replay_translator(args.record_dir / "v18", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17")',
+                  'replay_translator(args.record_dir / "v19", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18")']}
 CELL_FIELDS = {"id": str, "formId": str, "category": str, "position": str, "nestingDepth": int, "polarity": str, "solverStatus": str,
                "runtimeVerdict": str, "guardForced": bool, "elidedWhenEnabled": bool, "solverHandled": bool, "mismatch": bool,
                "detail": (str, type(None))}

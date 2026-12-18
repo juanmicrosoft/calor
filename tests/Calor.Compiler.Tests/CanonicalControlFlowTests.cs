@@ -323,7 +323,7 @@ public sealed class CanonicalControlFlowTests
         Assert.Equal("unsupported", site.Status);
         Assert.Equal("emitted", site.Guard);
         Assert.Equal(source.IndexOf("invariant", StringComparison.Ordinal), site.Start);
-        Assert.Contains("not implemented", site.Reason);
+        Assert.Contains("Unsupported loop shape", site.Reason);
     }
 
     [Theory]

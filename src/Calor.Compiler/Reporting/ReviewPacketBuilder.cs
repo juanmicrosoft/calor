@@ -214,7 +214,11 @@ public sealed class ReviewPacketBuilder
                 "postcondition", fnResult.PostconditionResults,
                 i => SliceText(file.Source, fnNode?.Postconditions, i));
             AddContracts(packet, file, module, fnResult.FunctionId, fnResult.FunctionName,
-                "loop-invariant", fnResult.LoopInvariantResults,
+                fnResult.LoopInvariantKind, fnResult.LoopInvariantResults,
+                i => SliceText(file.Source, fnNode == null ? null
+                    : ContractVerificationPass.GetLoopInvariants(fnNode.Body), i));
+            AddContracts(packet, file, module, fnResult.FunctionId, fnResult.FunctionName,
+                "loop-preservation", fnResult.LoopPreservationResults,
                 i => SliceText(file.Source, fnNode == null ? null
                     : ContractVerificationPass.GetLoopInvariants(fnNode.Body), i));
         }

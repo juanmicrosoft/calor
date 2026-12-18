@@ -58,9 +58,17 @@ public static class ProofObservations
                 {
                     var loopResult = raw.LoopInvariantResults[i];
                     var span = loopInvariants[i].Span;
-                    Add(f.Id, "loop-invariant:" + i, "contract", "LoopInvariant", span,
+                    Add(f.Id, raw.LoopInvariantKind + ":" + i, "contract",
+                        raw.LoopPreservationResults.Count == 0 ? "LoopInvariant" : "LoopEntry", span,
                         loopResult.EffectiveOutcome.StatusName,
                         guards.LoopInvariant(f.Id, span.Start, loopInvariants.Count), loopResult.EffectiveOutcome);
+                    if (i < raw.LoopPreservationResults.Count)
+                    {
+                        var preservation = raw.LoopPreservationResults[i].EffectiveOutcome;
+                        Add(f.Id, "loop-preservation:" + i, "contract", "LoopPreservation", span,
+                            preservation.StatusName, options.ContractMode == ContractMode.Release
+                                ? "none" : guards.LoopInvariant(f.Id, span.Start, loopInvariants.Count), preservation);
+                    }
                 }
 #endif
             }

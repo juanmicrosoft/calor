@@ -215,6 +215,29 @@ sizes, initializer elements, stores and their indices.
 Cache scope also includes module nullability, so an oblivious module cannot
 reuse a non-oblivious module's established-allocation proof.
 
+### 4.3 Written `while` invariants
+
+The verifier checks partial correctness for a single mutable `int` local,
+initialized from a literal or an `int` parameter, then returned immediately
+after a `while`. The loop has one written invariant, one assignment using
+addition or subtraction, and optionally a trailing `continue`. A single
+leading `if` may break, return an integer atom or continue without updating.
+Break exits with the current value; return uses its own expression. Predicates
+combine comparisons of names and literals with `&&` and `||`. Checked
+updates must be safe over the entire induction domain.
+
+`loop-entry` checks the initial value. `loop-preservation` starts from an
+arbitrary local value satisfying the invariant and guard, not the initializer.
+Its `pre.` and `post.` bindings describe one induction step, not necessarily
+a reachable execution. The postcondition checks the exit state only after
+both proofs succeed. An insufficient invariant is not a function refutation:
+only a concrete exit at the initial head currently establishes one. Empty or
+unconfirmed proof domains do not earn proofs. These checks bypass the
+ordinary postcondition cache and retain runtime guards under the 0.35 hold.
+
+Other loop shapes, including later branches, array writes, multiple clauses and
+nested loops, do not use this rule. No termination claim follows.
+
 ## 5. Typed bug-pattern analysis
 
 Division-by-zero, integer-overflow, index-bounds, off-by-one, and null/option
