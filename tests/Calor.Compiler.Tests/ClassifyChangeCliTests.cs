@@ -339,6 +339,21 @@ public sealed class ClassifyChangeCliTests : IDisposable
     }
 
     [Fact]
+    public void IndirectInputsRetainTheirPathsWithoutReadingLinkTargets()
+    {
+        var baseline = Lock();
+        string[] paths = [Project, Catalog, FileName, "lib/.calor/ids.json"];
+        var oid = Git("rev-parse", "HEAD:acceptance/expected");
+        foreach (var path in paths)
+            Git("update-index", "--add", "--cacheinfo", $"120000,{oid},{path}");
+        Git("commit", "-qm", "indirect inputs");
+        var report = LockedRun(baseline, Git("rev-parse", "HEAD"), 1, "indirect-input");
+        foreach (var path in paths)
+            Assert.Contains(report.GetProperty("trustFindings").EnumerateArray(), f =>
+                f.GetProperty("path").GetString() == path && f.GetProperty("reason").GetString() == "indirect-input");
+    }
+
+    [Fact]
     public void MalformedApprovalCannotReplaceCompletedTrustVerdict()
     {
         var baseline = Lock();

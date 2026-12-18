@@ -18,7 +18,10 @@ internal static class ObligationComparison
     internal const string PolicyPath = ".calor/obligations.json";
     internal sealed record Policy(string[] ProtectedPaths, string? ApprovalPublicKey, string TrustRoots = "unlocked",
         string[]? LockedPaths = null, Dictionary<string, string>? ManifestPins = null);
-    internal sealed record Entry(string Mode, string Oid);
+    internal sealed record Entry(string Mode, string Oid)
+    {
+        public bool IsRegular => Mode is "100644" or "100755";
+    }
     internal sealed record Finding(string Path, string Reason, string? DeclarationId = null,
         string? Before = null, string? After = null);
 
@@ -55,7 +58,7 @@ internal static class ObligationComparison
         {
             var old = before.GetValueOrDefault(path);
             var current = after.GetValueOrDefault(path);
-            var locked = current != null && path.EndsWith(".calr", StringComparison.OrdinalIgnoreCase)
+            var locked = current is { IsRegular: true } && path.EndsWith(".calr", StringComparison.OrdinalIgnoreCase)
                 && scopes.Any(s => InScope(path, s));
             if (old == current && !locked) continue;
             var right = locked ? Snapshot(after, current, path, true) : null;
@@ -77,9 +80,12 @@ internal static class ObligationComparison
             if (old?.Mode is "120000" or "160000" || current?.Mode is "120000" or "160000")
                 findings.Add(new(path, "indirect-input"));
             if (extension != ".calr") continue;
+            if (scopes.Length != 0 && current is { IsRegular: false }) continue;
 
-            var left = Snapshot(before, old, path);
             right ??= Snapshot(after, current, path);
+            if (right == null) continue;
+            var left = Snapshot(before, old, path)
+                ?? throw new InvalidDataException($"Cannot compare base identities for {path}.");
             foreach (var key in left.Keys.Union(right.Keys).OrderBy(k => k.Id, StringComparer.Ordinal).ThenBy(k => k.Kind, StringComparer.Ordinal))
             {
                 var a = left.GetValueOrDefault(key);
@@ -97,7 +103,7 @@ internal static class ObligationComparison
         }
         return new(findings, scopes, violations, violations.Count == 0 ? sources : []);
 
-        Dictionary<(string Id, string Kind), string> Snapshot(Dictionary<string, Entry> tree, Entry? blob, string path,
+        Dictionary<(string Id, string Kind), string>? Snapshot(Dictionary<string, Entry> tree, Entry? blob, string path,
             bool checkTrust = false)
         {
             if (blob == null) return [];
@@ -108,6 +114,9 @@ internal static class ObligationComparison
                 prefix = prefix[..(prefix.LastIndexOf('/', prefix.Length - 2) + 1)];
             }
             var sidecar = tree[prefix + DeclarationIdentityStore.RelativePath];
+            // CheckHead already rejected the link. Do not infer declaration removals from an unreadable store.
+            if (scopes.Length != 0 && !sidecar.IsRegular)
+                return null;
             if (!states.TryGetValue((sidecar, prefix), out var state))
             {
                 state = DeclarationIdentityStore.ParseSnapshotState(utf8.GetString(read(sidecar)), prefix);
@@ -186,7 +195,7 @@ internal static class ObligationComparison
             var directory = path[..(path.LastIndexOf('/') + 1)];
             var ancestor = scopes.Any(s => (s + "/").StartsWith(directory, StringComparison.OrdinalIgnoreCase));
             var manifest = name.EndsWith(".calor-effects.json", StringComparison.Ordinal);
-            if (entry.Mode is not ("100644" or "100755"))
+            if (!entry.IsRegular)
                 violations.Add(new(path, "indirect-input"));
             if (!inputs.Add(path) || path.Split('/').Any(part => part.EndsWith(' ') || part.EndsWith('.'))
                 || scopes.Any(s => path.StartsWith(s + "/", StringComparison.OrdinalIgnoreCase) && !InScope(path, s)))
@@ -198,7 +207,8 @@ internal static class ObligationComparison
                 violations.Add(new(path, "ambiguous-path"));
         }
         foreach (var path in projects)
-            CheckProject(path, read(tree[path]), violations);
+            if (tree[path].IsRegular)
+                CheckProject(path, read(tree[path]), violations);
         CheckManifests(tree, read, pins, violations);
     }
 
@@ -257,7 +267,10 @@ internal static class ObligationComparison
         // Check the union of possible solution/project catalogs. Add-only entries cannot depend on order.
         foreach (var path in tree.Keys.Where(p => p.EndsWith(".calor-effects.json", StringComparison.OrdinalIgnoreCase))
                      .Order(StringComparer.Ordinal))
-            Inspect("repo:" + path, read(tree[path]));
+        {
+            if (tree[path].IsRegular) Inspect("repo:" + path, read(tree[path]));
+            else remaining.Remove("repo:" + path);
+        }
         foreach (var missing in remaining.Order(StringComparer.Ordinal))
             violations.Add(new(missing, "manifest-missing"));
 

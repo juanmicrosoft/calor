@@ -112,7 +112,7 @@ internal static class ClassifyChangeCommand
 
     private static byte[] Read(ObligationComparison.Entry entry)
     {
-        if (entry.Mode is not ("100644" or "100755"))
+        if (!entry.IsRegular)
             throw new InvalidDataException("Expected a regular Git blob.");
         return GitBytes("cat-file", "blob", entry.Oid);
     }
