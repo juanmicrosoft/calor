@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Calor.Compiler.Analysis;
+using Calor.Compiler.Analysis.Dataflow;
 using Calor.Compiler.Ast;
 using Calor.Compiler.Binding;
 using Calor.Compiler.CodeGen;
@@ -104,7 +105,14 @@ public sealed class CanonicalControlFlowTests
         var diagnostics = new DiagnosticBag();
         var bound = new Calor.Compiler.Binding.Binder(diagnostics).Bind(module);
         Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics.Errors));
-        Assert.Equal(2, Assert.Single(bound.Functions.Single().Body.OfType<BoundLoopStatement>()).Invariants.Count);
+        var boundLoop = Assert.Single(bound.Functions.Single().Body.OfType<BoundLoopStatement>());
+        Assert.Equal(2, boundLoop.Invariants.Count);
+        var graph = ControlFlowGraph.Build(bound.Functions.Single());
+        graph.Validate();
+        var evaluations = graph.Blocks.SelectMany(b => b.SyntheticOperations).Select(op => op.Expression);
+        foreach (var clause in boundLoop.Invariants)
+            Assert.Equal(boundLoop is BoundDoWhileStatement or BoundForeachStatement ? 2 : 1,
+                evaluations.Count(e => ReferenceEquals(e, clause)));
 
         foreach (var mode in new[] { ContractMode.Debug, ContractMode.Release, ContractMode.Off })
         {
@@ -135,6 +143,57 @@ public sealed class CanonicalControlFlowTests
                 Violation(true);
             else
                 Assert.Equal(1, Run(true));
+        }
+    }
+
+    [Fact]
+    public void LoopInvariants_KeepPatternScopesAndReachableBackEdges()
+    {
+        const string source = """
+            module Loops
+              func Probe public (object:value, bool:stop) → int
+                !
+                var int:count = 0
+                while count < 1
+                  invariant value is int n
+                  set count count + 1
+                while stop
+                  invariant true
+                  break
+                for i = 0; value is int n && i < n; i = n
+                  invariant true
+                  set count count + 1
+                  continue
+                return count
+            """;
+        var result = Program.Compile(source, "loops.calr", new CompilationOptions { StatusWriter = TextWriter.Null });
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        var assembly = LoadAssembly(result.GeneratedCode, rejectUnreachable: true);
+        var probe = assembly.GetTypes().Single(t => t.GetMethod("Probe") != null).GetMethod("Probe")!;
+        Assert.Equal(2, probe.Invoke(null, [3, true]));
+    }
+
+    [Fact]
+    public void LoopInvariants_CountedVariableShadowsModuleFunction()
+    {
+        const string source = """
+            module Loops
+              func i public () → int
+                !
+                return 0
+              class Holder
+                func Probe public () → void
+                  !
+                  for i from 0 to 1
+                    invariant i >= 0
+                    continue
+            """;
+        foreach (var mode in new[] { ContractMode.Debug, ContractMode.Release })
+        {
+            var result = Program.Compile(source, "loops.calr",
+                new CompilationOptions { ContractMode = mode, StatusWriter = TextWriter.Null });
+            Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+            LoadAssembly(result.GeneratedCode);
         }
     }
 
@@ -2567,12 +2626,15 @@ public sealed class CanonicalControlFlowTests
         => LoadAssembly(code, preprocessorSymbols).GetTypes()
             .Single(type => type.GetMethod("Probe") != null || type.GetMethod("Assign") != null);
 
-    private static Assembly LoadAssembly(string code, IEnumerable<string>? preprocessorSymbols = null)
+    private static Assembly LoadAssembly(string code, IEnumerable<string>? preprocessorSymbols = null,
+        bool rejectUnreachable = false)
     {
         var compilation = CSharpCompilation.Create("CanonicalControls_" + Guid.NewGuid().ToString("N"),
             [CSharpSyntaxTree.ParseText(code, CSharpParseOptions.Default
                 .WithPreprocessorSymbols(preprocessorSymbols ?? []))], GeneratedCSharpCompiler.References,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true,
+                specificDiagnosticOptions: rejectUnreachable
+                    ? new Dictionary<string, ReportDiagnostic> { ["CS0162"] = ReportDiagnostic.Error } : null));
         using var image = new MemoryStream();
         var emitted = compilation.Emit(image);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics) + "\n" + code);

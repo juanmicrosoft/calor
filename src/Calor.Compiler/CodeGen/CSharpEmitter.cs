@@ -3938,37 +3938,64 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     private void EmitLoopInvariants(LoopStatementNode loop)
     {
-        if (_contractMode != EmitContractMode.Off)
-            foreach (var invariant in loop.Invariants)
-                AppendLine(invariant.Accept(this));
+        if (_contractMode == EmitContractMode.Off)
+            return;
+        foreach (var invariant in loop.Invariants)
+        {
+            PushDeclScope();
+            AppendLine("{");
+            Indent();
+            AppendLine(invariant.Accept(this));
+            Dedent();
+            AppendLine("}");
+            PopDeclScope();
+        }
     }
 
     private bool _redirectContinue;
     private string? _continueLabel;
 
-    private void EmitLoopBody(LoopStatementNode loop)
+    private static bool EndsInTransfer(IReadOnlyList<StatementNode> body) => body.LastOrDefault() switch
+    {
+        BreakStatementNode or ReturnStatementNode or ThrowStatementNode or YieldBreakStatementNode => true,
+        IfStatementNode { ElseBody: { } other } branch => EndsInTransfer(branch.ThenBody)
+            && branch.ElseIfClauses.All(c => EndsInTransfer(c.Body)) && EndsInTransfer(other),
+        TryStatementNode attempt => EndsInTransfer(attempt.TryBody)
+            && attempt.CatchClauses.All(c => EndsInTransfer(c.Body)),
+        _ => false
+    };
+
+    private void EmitLoopBody(LoopStatementNode loop, string? update = null)
     {
         // For loops already check at the header after their update. Other loops
         // need a common back edge outside body-local scopes and finally blocks.
         var redirect = _redirectContinue;
         var label = _continueLabel;
-        _redirectContinue = loop is not ForStatementNode && loop.Invariants.Count != 0
+        _redirectContinue = (loop is not ForStatementNode || update != null) && loop.Invariants.Count != 0
             && _contractMode == EmitContractMode.Debug;
         _continueLabel = null;
         if (_redirectContinue)
         {
             AppendLine("{");
             Indent();
+            PushDeclScope();
         }
         foreach (var statement in loop.Body)
             EmitStatement(statement, _emissionContext);
         if (_redirectContinue)
         {
+            PopDeclScope();
             Dedent();
             AppendLine("}");
             if (_continueLabel != null)
                 AppendLine($"{_continueLabel}:");
-            EmitLoopInvariants(loop);
+            if (_continueLabel != null || !EndsInTransfer(loop.Body))
+            {
+                if (update != null)
+                    AppendLine($"{update};");
+                else
+                    EmitLoopInvariants(loop);
+            }
         }
         _redirectContinue = redirect;
         _continueLabel = label;
@@ -4002,7 +4029,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 AppendLine($"for (; {condition}; {update})");
             }
             else if (checkHeader)
-                AppendLine($"for ({type} {varName} = {initializer}; ; {update})");
+                AppendLine($"for ({type} {varName} = {initializer}; ; )");
             else
                 AppendLine($"for ({type} {varName} = {initializer}; {condition}; {update})");
             AppendLine("{");
@@ -4012,7 +4039,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 EmitLoopInvariants(node);
                 AppendLine($"if (!({condition})) break;");
             }
-            EmitLoopBody(node);
+            // The update can use pattern variables introduced by the condition.
+            EmitLoopBody(node, checkHeader ? update : null);
             Dedent();
             AppendLine("}");
             if (entryOnly)
@@ -4051,6 +4079,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         }
         AppendLine($"var {firstTemp} = true;");
         AppendLine($"var {varName} = {fromTemp};");
+        PushDeclScope();
+        DeclareVarInScope(varName);
         if (_contractMode == EmitContractMode.Release)
             EmitLoopInvariants(node);
         AppendLine("while (true)");
@@ -4097,8 +4127,6 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 $"{varName} >= {toTemp})) break;"
             : $"if (!({varName} <= {toTemp})) break;");
 
-        PushDeclScope();
-        DeclareVarInScope(varName); // the loop variable is in scope for the body (#732)
         EmitLoopBody(node);
         PopDeclScope();
 

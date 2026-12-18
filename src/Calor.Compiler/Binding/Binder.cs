@@ -3148,8 +3148,14 @@ public sealed class Binder
         return new BoundReturnStatement(ret.Span, expr);
     }
 
-    private IReadOnlyList<BoundExpression> BindLoopInvariants(LoopStatementNode loop)
-        => loop.Invariants.Count == 0 ? [] : loop.Invariants.Select(i => BindExpression(i.Condition)).ToArray();
+    private IReadOnlyList<BoundExpression> BindLoopInvariants(LoopStatementNode loop, Scope? enclosingScope = null)
+    {
+        if (loop.Invariants.Count == 0)
+            return [];
+        // An each clause must also be valid before the first item exists.
+        using var scope = PushScope((enclosingScope ?? _scope).CreateChild());
+        return loop.Invariants.Select(i => BindExpression(i.Condition)).ToArray();
+    }
 
     private BoundForStatement BindForStatement(ForStatementNode forStmt)
     {
@@ -3174,13 +3180,16 @@ public sealed class Binder
                 $"Variable '{forStmt.VariableName}' is already defined");
         }
 
+        if (forStmt.Invariants.Count != 0)
+            PrepareLoopCallableState(forStmt, forStmt.Condition);
         var invariants = BindLoopInvariants(forStmt);
         var condition = forStmt.Condition != null ? BindExpression(forStmt.Condition) : null;
         var to = snapshotTo ?? BindExpression(forStmt.To);
         if (forStmt.Condition != null && condition != null)
             DeclareSuccessfulConditionPatterns(forStmt.Condition, condition);
         var update = forStmt.Update != null ? BindStatement(forStmt.Update) : null;
-        PrepareLoopCallableState(forStmt.Body);
+        if (forStmt.Invariants.Count == 0)
+            PrepareLoopCallableState(forStmt);
         var headerCallables = CaptureCallableState();
         var body = BindStatements(forStmt.Body);
         JoinCallableState(headerCallables);
@@ -3193,8 +3202,8 @@ public sealed class Binder
     {
         using var _ = PushScope(_scope.CreateChild());
 
+        PrepareLoopCallableState(whileStmt, whileStmt.Condition);
         var invariants = BindLoopInvariants(whileStmt);
-        PrepareLoopCallableState(whileStmt.Body, whileStmt.Condition);
         var headerCallables = CaptureCallableState();
         var condition = BindExpression(whileStmt.Condition);
         DeclareSuccessfulConditionPatterns(whileStmt.Condition, condition);
@@ -3205,8 +3214,8 @@ public sealed class Binder
     }
 
     private void PrepareLoopCallableState(
-        IReadOnlyList<StatementNode> statements, ExpressionNode? condition = null,
-        bool conditionAfterBody = false)
+        LoopStatementNode loop, ExpressionNode? condition = null,
+        bool conditionAfterBody = false, Scope? invariantScope = null)
     {
         if (_isDiscoveringLoopCallables)
             return;
@@ -3236,11 +3245,19 @@ public sealed class Binder
         {
             // Discover callable writes without committing diagnostics, symbols,
             // or ordinary narrowing from this preliminary iteration.
+            var clauseScope = invariantScope ?? _scope;
             using var _ = PushScope(_scope.CreateChild());
             var boundCondition = condition is null || conditionAfterBody ? null : BindExpression(condition);
             if (condition is not null && boundCondition is not null)
                 DeclareSuccessfulConditionPatterns(condition, boundCondition);
-            var body = BindStatements(statements);
+            var body = BindStatements(loop.Body);
+            if (loop.Invariants.Count != 0)
+            {
+                if (loop is ForStatementNode { Update: { } update } && BindStatement(update) is { } boundUpdate)
+                    body = [.. body, boundUpdate];
+                var predicates = BindLoopInvariants(loop, clauseScope);
+                body = [.. body, .. predicates.Select(p => new BoundExpressionStatement(p.Span, p))];
+            }
             if (conditionAfterBody && condition is not null)
                 boundCondition = BindExpression(condition);
             // #943 (D1 RO-NULL-2): a ref/out write or an aliased-storage change later in the body
@@ -11421,9 +11438,9 @@ public sealed class Binder
 
     private BoundForeachStatement BindForeachStatement(ForeachStatementNode forEach)
     {
+        var enclosingScope = _scope;
         using var _ = PushScope(_scope.CreateChild());
 
-        var invariants = BindLoopInvariants(forEach);
         var collection = BindExpression(forEach.Collection);
         var isTypeInferred = string.IsNullOrWhiteSpace(forEach.VariableType)
             || forEach.VariableType.Equals("var", StringComparison.OrdinalIgnoreCase);
@@ -11466,7 +11483,8 @@ public sealed class Binder
             _scope.TryDeclare(indexVar);
         }
 
-        PrepareLoopCallableState(forEach.Body);
+        PrepareLoopCallableState(forEach, invariantScope: enclosingScope);
+        var invariants = BindLoopInvariants(forEach, enclosingScope);
         var headerCallables = CaptureCallableState();
         var body = BindStatements(forEach.Body);
         JoinCallableState(headerCallables);
@@ -11475,8 +11493,8 @@ public sealed class Binder
 
     private BoundForeachStatement BindDeconstructionForeach(DictionaryForeachNode each)
     {
+        var enclosingScope = _scope;
         using var _ = PushScope(_scope.CreateChild());
-        var invariants = BindLoopInvariants(each);
         var collection = BindExpression(each.Dictionary);
         string? keyType = null;
         string? valueType = null;
@@ -11499,7 +11517,8 @@ public sealed class Binder
         }
         var key = Declare(each.KeyName, keyType, each.KeySpan);
         var value = Declare(each.ValueName, valueType, each.ValueSpan);
-        PrepareLoopCallableState(each.Body);
+        PrepareLoopCallableState(each, invariantScope: enclosingScope);
+        var invariants = BindLoopInvariants(each, enclosingScope);
         var headerCallables = CaptureCallableState();
         var body = BindStatements(each.Body);
         JoinCallableState(headerCallables);
@@ -11564,8 +11583,8 @@ public sealed class Binder
     {
         using var _ = PushScope(_scope.CreateChild());
 
+        PrepareLoopCallableState(doWhile, doWhile.Condition, conditionAfterBody: true);
         var invariants = BindLoopInvariants(doWhile);
-        PrepareLoopCallableState(doWhile.Body, doWhile.Condition, conditionAfterBody: true);
         var headerCallables = CaptureCallableState();
         var body = BindStatements(doWhile.Body);
         var condition = BindExpression(doWhile.Condition);
