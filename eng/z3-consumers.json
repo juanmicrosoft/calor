@@ -105,6 +105,7 @@
       {"path": "src/Calor.Sdk/Calor.Sdk.csproj", "role": "Packs the Calor.Tasks publish closure (sdk-package)."},
       {"path": "src/Calor.LanguageServer/Calor.LanguageServer.csproj", "role": "Build output carries Z3 like any consumer; its publish deliberately strips libz3 (the LSP does not verify), so its published form is not a Z3 consumer. Built and tested on linux-x64 via Calor.LanguageServer.Tests."},
       {"path": "tools/Calor.RoundTrip.Harness/Calor.RoundTrip.Harness.csproj", "role": "Tool; its gen-tasks addressability probe uses Z3. Its library is tested through Calor.RoundTrip.Harness.Tests (guarded test host, linux-x64)."},
+      {"path": "tools/Calor.ProofInventory/Calor.ProofInventory.csproj", "role": "Proof inventory (#1853); the project-mode corpus report runs both verification channels after bootstrap and fails on unavailable Z3."},
       {"path": "tools/Calor.IndentMigrator/Calor.IndentMigrator.csproj", "role": "Developer tool; no verification path and no CI job. Not a registered Z3 consumer."},
       {"path": "tools/calor-allowlist-audit/CalorAllowlistAudit.csproj", "role": "Dogfood utility built through Calor.Tasks in the test job (linux-x64) after the bootstrap."},
       {"path": "tools/calor-o200k-count/CalorO200kCount.csproj", "role": "Offline o200k counter (#1799), built through Calor.Tasks with the solution in the test job (linux-x64) after the bootstrap."},

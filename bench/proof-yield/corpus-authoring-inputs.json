@@ -1,0 +1,78 @@
+{
+  "preparationOnly": true,
+  "freezePendingFinalC": true,
+  "files": [
+    {
+      "project": "MediatR",
+      "sourcePath": "src/MediatR/Internal/ObjectDetails.cs",
+      "output": "src/MediatR/Internal/ObjectDetails.calr",
+      "sha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "sourceCommit": "fb309026775ef953a64fb5339d074426c1ad2c37",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.cs",
+      "output": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr",
+      "sha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Debugging/LoggingFailedException.cs",
+      "output": "src/Serilog/Debugging/LoggingFailedException.calr",
+      "sha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Rendering/Casing.cs",
+      "output": "src/Serilog/Rendering/Casing.calr",
+      "sha256": "4e38d477ed109e4f3affe08d8d5749cb0b4b451e52c2e07553a2eb7941ea5a2d",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AlbanianLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/AlbanianLanguage.calr",
+      "sha256": "65f7395f8d4cf4a72cbcd74b70778ebcc4d439931f49741bc1d0db6c22b9312c",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/ArabicLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/ArabicLanguage.calr",
+      "sha256": "6218ee725c8c2d1144a435877f647a6bfbf284f158ec8b8d7f83576617ba6db9",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr",
+      "sha256": "74cb8d17154798ea472436bd3abff7c6b75d1e4c34fddb53632284d4e2c3cbdb",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/BengaliLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/BengaliLanguage.calr",
+      "sha256": "e5e830faa8a1402f7e444ef909cdfe82d9391ed1569d329b2837f6eb1e4d8303",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "workflowRecordCandidate": "cfe5ac774c0603732c6eb12ec6cb7bdec7f78803",
+      "workflowRun": 50173321939
+    }
+  ]
+}

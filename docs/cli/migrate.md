@@ -396,6 +396,26 @@ the files the effect pass did not reach, and the 20 most frequent unknown callee
 The artifact keeps every per-file record and the full callee list under
 `unknown-effects/<project>/`. Whole-file preserved files contain no callables.
 
+`columns.proof_status` runs the standalone proof inventory with the migrated
+project's references and cross-module types. `byLayer` separates native and
+partly preserved files. Whole-file preservation supplies context only. A file
+counts as verified if both channels ran and its only errors, if any, were
+refuted obligations (`Calor1121` or `Calor1140`). That is not a successful
+build or a claim that every obligation was proven. Parameter satisfiability
+is separate from proof totals. Missing solver results and ambiguous guard
+observations fail the job; `none` means no emitted Calor guard, not an
+absence of CLR checks.
+
+Run `dotnet run --project tools/Calor.ProofInventory -c Release -- <directory>`
+for standalone files. Use `--project <csproj> --framework <tfm>` with the full
+set of project files for shared validation. `--manifest <json>` instead reads
+`schemaVersion: 1` and a `files` array with `path` (relative to the manifest),
+`logicalPath` (relative `.calr` name), raw-byte `sha256`, `project`, `stratum`
+and `layer`. `--policy <base-sha> <head-sha>` uses full commit IDs and the
+existing `classify-change` command. A logical name cannot confer locked trust.
+Exit 0 means the inventory is complete, 1 means incomplete evidence, and 2
+indicates invalid inputs or a host failure.
+
 `columns.nullable_oblivious` reports the evaluated MSBuild `Nullable` property
 (`null` if unset) and counts native and partly preserved module headers carrying
 `nullable oblivious`. It lists whole-file preservation and unwritten inputs

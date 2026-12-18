@@ -29,8 +29,15 @@ jobs:
         run: |
           dotnet restore
           dotnet build -c Release --no-restore
+      - name: Check proof inventory controls
+        run: python3 scripts/test_proof_inventory.py
       - name: Measure default project-mode migration
         run: python3 scripts/corpus_report.py --output corpus-reports
+      - name: Measure frozen proof yield beside the entry baseline
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/proof_yield.py --output corpus-reports/proof-yield.json --summary corpus-reports/proof-yield.md
+          cat corpus-reports/proof-yield.md >> "$GITHUB_STEP_SUMMARY"
       - name: Publish measured and baseline rows
         if: ${{ !cancelled() && hashFiles('corpus-reports/summary.md') != '' }}
         run: cat corpus-reports/summary.md >> "$GITHUB_STEP_SUMMARY"

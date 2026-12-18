@@ -1,0 +1,42 @@
+module Loyalty Loyalty block
+  module LoyaltyModule partial
+    func BasePoints (int:spend) → int
+      !
+      => result == (spend * 2)
+      return (spend * 2)
+
+    func BonusPoints (int:visits) → int
+      !
+      => result == (visits * 5)
+      return (visits * 5)
+
+    func AwardWithFloor (int:earned, int:bonus, int:minPoints) → int
+      !
+      => (result >= minPoints)
+      let int:total = (earned + bonus)
+      if (total < minPoints)
+        return minPoints
+      return total
+
+    func TotalAward (int:spend, int:visits, int:minPoints) → int
+      !
+      => result >= minPoints
+      let int:earned = BasePoints(spend)
+      let int:bonus = BonusPoints(visits)
+      return AwardWithFloor(earned, bonus, minPoints)
+
+    func AwardWithCap (int:earned, int:bonus, int:minPoints, int:maxPoints) → int
+      !
+      => result <= maxPoints
+      => (maxPoints < minPoints) || (result >= minPoints)
+      let int:floored = AwardWithFloor(earned, bonus, minPoints)
+      if (floored > maxPoints)
+        return maxPoints
+      return floored
+
+    func FormatAward (int:points) → string
+      !
+      => result == ("points: " + points.ToString())
+      return ("points: " + points.ToString())
+
+

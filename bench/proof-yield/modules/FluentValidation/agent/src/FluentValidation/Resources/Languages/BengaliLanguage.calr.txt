@@ -1,0 +1,42 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class BengaliLanguage internal
+    field string?:Culture const = "bn"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      => result == null || result.Length > 0
+      => key != null || result == null
+      return match key
+        case "EmailValidator" → "'{PropertyName}' বৈধ ইমেইল ঠিকানা নয়।"
+        case "GreaterThanOrEqualValidator" → "'{PropertyName}' অবশ্যই '{ComparisonValue}' এর সমান অথবা বেশি হবে।"
+        case "GreaterThanValidator" → "'{PropertyName}' অবশ্যই '{ComparisonValue}' এর বেশি হবে।"
+        case "LengthValidator" → "'{PropertyName}' এর অক্ষর সংখ্যা অবশ্যই {MinLength} থেকে {MaxLength} এর মধ্যে হবে। আপনি {TotalLength}টি অক্ষর প্রদান করেছেন।"
+        case "MinimumLengthValidator" → "'{PropertyName}' এর অক্ষর সংখ্যা কমপক্ষে {MinLength} অথবা এর চেয়ে বেশি হবে। আপনি {TotalLength}টি অক্ষর প্রদান করেছেন।"
+        case "MaximumLengthValidator" → "'{PropertyName}' এর অক্ষর সংখ্যা সর্বোচ্চ {MaxLength} অথবা এর চেয়ে কম হবে। আপনি {TotalLength}টি অক্ষর প্রদান করেছেন।"
+        case "LessThanOrEqualValidator" → "'{PropertyName}' অবশ্যই '{ComparisonValue}' এর সমান অথবা কম হবে।"
+        case "LessThanValidator" → "'{PropertyName}' অবশ্যই '{ComparisonValue}' এর চেয়ে কম হবে।"
+        case "NotEmptyValidator" → "'{PropertyName}' খালি হতে পারবে না।"
+        case "NotEqualValidator" → "'{PropertyName}' '{ComparisonValue}' হতে পারবেনা।"
+        case "NotNullValidator" → "'{PropertyName}' খালি হতে পারবে না।"
+        case "PredicateValidator" → "নির্ধারিত শর্তটি '{PropertyName}' এর জন্য মেটেনি।"
+        case "AsyncPredicateValidator" → "নির্ধারিত শর্তটি '{PropertyName}' এর জন্য মেটেনি।"
+        case "RegularExpressionValidator" → "'{PropertyName}' সঠিক বিন্যাসে নেই।"
+        case "EqualValidator" → "'{PropertyName}' অবশ্যই '{ComparisonValue}' এর সমান হবে।"
+        case "ExactLengthValidator" → "'{PropertyName}' এর অক্ষর সংখ্যা অবশ্যই {MaxLength}টি হবে। আপনি {TotalLength}টি অক্ষর প্রদান করেছেন।"
+        case "InclusiveBetweenValidator" → "'{PropertyName}' অবশ্যই {From} থেকে {To} এর মধ্যে হবে। আপনি {PropertyValue} প্রদান করেছেন।"
+        case "ExclusiveBetweenValidator" → "'{PropertyName}' অবশ্যই {From} থেকে {To} এর বাহিরে হবে না। আপনি {PropertyValue} প্রদান করেছেন।"
+        case "CreditCardValidator" → "'{PropertyName}' বৈধ ক্রেডিট কার্ড সংখ্যা নয়।"
+        case "ScalePrecisionValidator" → "'{PropertyName}' মোট {ExpectedPrecision} অঙ্কের বেশি হবে না। {ExpectedScale} বৈধ দশমাংশ, কিন্তু প্রদত্ত {Digits} সংখ্যাটি {ActualScale} দশমাংশের"
+        case "EmptyValidator" → "'{PropertyName}' অবশ্যই খালি হবে।"
+        case "NullValidator" → "'{PropertyName}' অবশ্যই খালি হবে।"
+        case "EnumValidator" → "'{PropertyValue}' '{PropertyName}' এর সীমা লঙ্ঘন করে।"
+        case "Length_Simple" → "'{PropertyName}' এর অক্ষর সংখ্যা অবশ্যই {MinLength} থেকে {MaxLength} এর মধ্যে হবে।"
+        case "MinimumLength_Simple" → "'{PropertyName}' এর অক্ষর সংখ্যা কমপক্ষে {MinLength} অথবা এর চেয়ে বেশি হবে।"
+        case "MaximumLength_Simple" → "'{PropertyName}' এর অক্ষর সংখ্যা সর্বোচ্চ {MaxLength}টি অথবা এর চেয়ে কম হবে।"
+        case "ExactLength_Simple" → "'{PropertyName}' এর অক্ষর সংখ্যা অবশ্যই {MaxLength}টি হবে।"
+        case "InclusiveBetween_Simple" → "'{PropertyName}' অবশ্যই {From} থেকে {To} এর মধ্যে হবে।"
+        case _ → null
+
+
