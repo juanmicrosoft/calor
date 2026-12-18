@@ -60,12 +60,16 @@ internal sealed class ProofModelRegistry
 {
     internal const string ScalarSsa = "scalar-ssa";
     internal const string QueryLocalDeclarations = "query-local-declarations";
+    internal const string ArrayState = "array-state";
+    internal const string EstablishedArrayAllocation = "established-array-allocation";
 
     internal static ProofModelRegistry Current { get; } = new(
         new Version(0, 35),
         [
             new ProofModelForm(ScalarSsa, new Version(0, 35)),
-            new ProofModelForm(QueryLocalDeclarations, new Version(0, 35))
+            new ProofModelForm(QueryLocalDeclarations, new Version(0, 35)),
+            new ProofModelForm(ArrayState, new Version(0, 35)),
+            new ProofModelForm(EstablishedArrayAllocation, new Version(0, 35))
         ]);
 
     private readonly Version _milestone;

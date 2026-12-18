@@ -75,6 +75,8 @@ public record FunctionVerificationResult(
     IReadOnlyList<ContractVerificationResult> PostconditionResults)
 {
     public IReadOnlyList<ContractVerificationResult> LoopInvariantResults { get; init; } = [];
+    /// <summary>Syntactic element-write targets, not a complete interprocedural heap summary.</summary>
+    public IReadOnlyList<string> ArrayWriteSet { get; init; } = [];
 }
 
 /// <summary>
