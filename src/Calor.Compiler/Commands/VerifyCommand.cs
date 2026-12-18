@@ -807,7 +807,7 @@ public static class VerifyCommand
             {
                 FunctionId = f.FunctionId,
                 FunctionName = f.FunctionName,
-                Contracts = f.Contracts.Select(c => new ContractJson
+                Contracts = f.Contracts.Select(c => new ContractJson(c.Outcome)
                 {
                     Type = c.Type,
                     Index = c.Index,
@@ -830,7 +830,7 @@ public static class VerifyCommand
     }
 
     // ------------------------------------------------------------------
-    // Text output (unchanged)
+    // Text output
     // ------------------------------------------------------------------
 
     private static string FormatText(List<FileVerificationResult> results)
@@ -889,7 +889,8 @@ public static class VerifyCommand
                         var status = contract.LegacyStatus;
                         var marker = status == "Proven" ? "[OK]" : status == "Disproven" ? "[!!]" : "[??]";
                         var label = contract.Type == "precondition" ? "Precondition" : "Postcondition";
-                        sb.AppendLine($"    {marker} {label} {contract.Index}: {status}");
+                        var display = contract.Outcome.ElisionHeld ? contract.Outcome.DisplayStatus : status;
+                        sb.AppendLine($"    {marker} {label} {contract.Index}: {display}");
                         if (!string.IsNullOrEmpty(contract.CounterexampleDescription))
                         {
                             // Only a refutation's description is a counterexample; other
@@ -1054,7 +1055,7 @@ public static class VerifyCommand
         public required List<ContractJson> Contracts { get; init; }
     }
 
-    private sealed class ContractJson
+    private sealed class ContractJson(ProofOutcome outcome) : ProofModelOutput(outcome)
     {
         public required string Type { get; init; }
         public int Index { get; init; }

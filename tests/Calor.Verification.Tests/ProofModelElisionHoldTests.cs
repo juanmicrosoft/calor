@@ -1,8 +1,12 @@
+using System.CommandLine;
 using System.Text.Json;
 using Calor.Compiler;
 using Calor.Compiler.Ast;
 using Calor.Compiler.CodeGen;
+using Calor.Compiler.Commands;
 using Calor.Compiler.Diagnostics;
+using Calor.Compiler.Mcp;
+using Calor.Compiler.Mcp.Tools;
 using Calor.Compiler.Verification;
 using Calor.Compiler.Verification.Obligations;
 using Calor.Compiler.Verification.Z3;
@@ -27,7 +31,7 @@ public sealed class ProofModelElisionHoldTests
     [Theory]
     [InlineData(ContractMode.Debug)]
     [InlineData(ContractMode.Release)]
-    public void CachedModelDependencyKeepsTheGuardAndReportsTheHold(ContractMode mode)
+    public async Task CachedModelDependencyKeepsTheGuardAndReportsTheHold(ContractMode mode)
     {
         var directory = Path.Combine(Path.GetTempPath(), "calor-model-hold-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -70,6 +74,21 @@ public sealed class ProofModelElisionHoldTests
             Assert.Contains("\"elisionHeld\":true", json);
             Assert.Equal(ProofModelRegistry.ScalarSsa, Assert.Single(payload.ModelDependencies!).Form);
 
+            File.WriteAllText(path, Source);
+            var report = Path.Combine(directory, "report.txt");
+            Assert.Equal(0, await VerifyCommand.Create().Parse([path, "--output", report]).InvokeAsync());
+            Assert.Contains("[OK] Postcondition 0: proven (elision held)", File.ReadAllText(report));
+            Assert.Equal(0, await VerifyCommand.Create().Parse([path, "--format", "json", "--output", report]).InvokeAsync());
+            using var cli = JsonDocument.Parse(File.ReadAllText(report));
+            AssertHeld(cli.RootElement.GetProperty("data").GetProperty("files")[0]
+                .GetProperty("functions")[0].GetProperty("contracts")[0]);
+
+            var counts = new VerifyTool.ProofStatusCountsOutput();
+            var response = McpToolResult.Json(VerifyTool.BuildContractOutput("postcondition", 0, heldProof, counts));
+            using var mcp = JsonDocument.Parse(Assert.Single(response.Content).Text!);
+            AssertHeld(mcp.RootElement);
+            Assert.Equal(1, counts.Proven);
+
             using var runtime = GeneratedRuntime.Compile(
                 "ModelHold_" + Guid.NewGuid().ToString("N"), cached.GeneratedCode, "Hold");
             Assert.Equal(RuntimeVerdict.Completed, runtime.Invoke("Identity", ["i32"], out var detail));
@@ -92,6 +111,38 @@ public sealed class ProofModelElisionHoldTests
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void AssertHeld(JsonElement contract)
+    {
+        Assert.Equal("proven", contract.GetProperty("status").GetString());
+        Assert.Equal("proven (elision held)", contract.GetProperty("displayStatus").GetString());
+        Assert.True(contract.GetProperty("elisionHeld").GetBoolean());
+        Assert.Equal(ProofModelRegistry.ScalarSsa, contract.GetProperty("modelDependencies")[0].GetProperty("form").GetString());
+    }
+
+    [Fact]
+    public void RefinementWriteKeepsGuardUntilApprovedAndAged()
+    {
+        var options = Options(ContractMode.Debug);
+        var compilation = Program.Compile("""
+            module Hold
+              func Reset public (int:x | (# > 0)) → int
+                !
+                set x 1
+                return x
+            """, "hold.calr", options);
+        AssertClean(compilation);
+        var write = Assert.Single(options.ObligationResults!.Obligations, o => o.Kind == ObligationKind.Subtype);
+        Assert.Equal(ObligationStatus.Discharged, write.Status);
+        string Emit() => new CSharpEmitter(ContractMode.Debug, options.VerificationResults, null,
+            options.ObligationResults).Emit(compilation.Ast!);
+        write.ApplyOutcome(write.Outcome!.WithModelDependencies([ProofModelRegistry.ScalarSsa]));
+        Assert.Contains("Value violates", Emit());
+        var aged = new ProofModelRegistry(new Version(0, 36),
+            [new ProofModelForm(ProofModelRegistry.ScalarSsa, new Version(0, 35), true)]);
+        write.ApplyOutcome(write.Outcome!.WithModelDependencies([], aged));
+        Assert.DoesNotContain("Value violates", Emit());
     }
 
     [Theory]

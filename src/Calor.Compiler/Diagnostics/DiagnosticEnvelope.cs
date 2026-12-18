@@ -70,6 +70,14 @@ public sealed class EnvelopeVerification
     public EnvelopeCounterexample? Counterexample { get; init; }
 }
 
+internal abstract class ProofModelOutput(Verification.ProofOutcome outcome)
+{
+    public string? DisplayStatus => outcome.ElisionHeld ? outcome.DisplayStatus : null;
+    public bool? ElisionHeld => outcome.ElisionHeld ? true : null;
+    public IReadOnlyList<Verification.ProofModelDependency>? ModelDependencies =>
+        outcome.ModelDependencies.Count > 0 ? outcome.ModelDependencies : null;
+}
+
 public sealed class EnvelopeCounterexample
 {
     public required string Rendered { get; init; }
