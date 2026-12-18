@@ -694,6 +694,20 @@ public class BugPatternRuntimeOracleTests
     }
 
     [Fact]
+    public void UnmodeledEntryArithmeticDoesNotMakeBodyUnreachable()
+    {
+        var diagnostics = Analyze("""
+            module Unmodeled
+              func Run public (int:x | ((# > 0) && ((# + 1) < 0)), int:y) → int
+                !
+                return y * 100
+            """);
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCode.IntegerOverflow);
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCode.BugPatternAnalysisIncomplete
+            && d.Message.Contains("exclude every entry state", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ReassignmentInvalidatesEntryRange()
     {
         var diagnostics = Analyze("""
