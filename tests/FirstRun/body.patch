@@ -1,0 +1,6 @@
+--- a/Kernel/Eligibility.calr
++++ b/Kernel/Eligibility.calr
+@@ -5,2 +5,2 @@
+       => result == (points >= 100)
+-      return (points >= 100)
++      return (points > 99)

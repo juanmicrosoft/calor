@@ -37,7 +37,7 @@ public class Program
 
         // Parse telemetry options through System.CommandLine so every accepted
         // delimiter/form has the same behavior as command execution.
-        var earlyParseResult = rootCommand.Parse(args);
+        var earlyParseResult = ParseCommand(rootCommand, args);
         var noTelemetryEarly = earlyParseResult.GetValue(noTelemetryOption)
             || earlyParseResult.CommandResult.Command.Name == "classify-change";
         var telemetryPreviewEarly = earlyParseResult.GetValue(telemetryPreviewOption);
@@ -58,6 +58,18 @@ public class Program
             CalorTelemetry.Instance.Flush();
         }
 
+        return result;
+    }
+
+    internal static ParseResult ParseCommand(RootCommand root, string[] args)
+    {
+        var result = root.Parse(args);
+        // Hidden suppresses direct help too. Only hide these commands for the root listing.
+        foreach (var command in root.Subcommands)
+        {
+            if (command.Name is "benchmark" or "evaluation" or "self-test" or "self-check" or "coverage" or "feature-check")
+                command.Hidden = result.CommandResult.Command == root;
+        }
         return result;
     }
 
@@ -416,9 +428,13 @@ public class Program
             return exitCode;
         });
 
-        // Add subcommands
+        // System.CommandLine lists commands in registration order. Lead with the first-run path.
         rootCommand.Subcommands.Add(ConvertCommand.Create());
         rootCommand.Subcommands.Add(MigrateCommand.Create());
+        rootCommand.Subcommands.Add(IdsCommand.Create());
+        rootCommand.Subcommands.Add(ClassifyChangeCommand.Create());
+        rootCommand.Subcommands.Add(VerifyCommand.Create());
+
         rootCommand.Subcommands.Add(BenchmarkCommand.Create());
         rootCommand.Subcommands.Add(InitCommand.Create());
         rootCommand.Subcommands.Add(FormatCommand.Create());
@@ -429,13 +445,10 @@ public class Program
         rootCommand.Subcommands.Add(AssessCommand.Create());
         rootCommand.Subcommands.Add(AnalyzeConvertibilityCommand.Create());
         rootCommand.Subcommands.Add(HookCommand.Create());
-        rootCommand.Subcommands.Add(IdsCommand.Create());
         rootCommand.Subcommands.Add(FixCommand.Create());
         rootCommand.Subcommands.Add(EffectsCommand.Create());
         rootCommand.Subcommands.Add(ImportCommand.Create());
-        rootCommand.Subcommands.Add(VerifyCommand.Create());
         rootCommand.Subcommands.Add(ReviewPacketCommand.Create());
-        rootCommand.Subcommands.Add(ClassifyChangeCommand.Create());
         rootCommand.Subcommands.Add(LspCommand.Create());
         rootCommand.Subcommands.Add(McpCommand.Create());
         var primer = new Command("primer", "Print the Calor syntax primer");

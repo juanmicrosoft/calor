@@ -1,0 +1,91 @@
+name: First Calor gate
+on:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # In Calor itself replay two fixture commits. Copies check the real PR.
+      DEMO: ${{ github.repository == 'juanmicrosoft/calor' }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Start clone clock
+        run: |
+          echo "CALOR_HOME=$RUNNER_TEMP/calor-home" >> "$GITHUB_ENV"
+          echo "START=$(python3 -c 'import time; print(time.monotonic_ns())')" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          repository: juanmicrosoft/calor
+          ref: ${{ env.DEMO == 'true' && github.sha || 'd3c076f54b14cf7c27553a20540dd06e63b17276' }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: ./.github/actions/bootstrap-z3
+      - name: Build checker
+        run: |
+          dotnet build src/Calor.Compiler -c Release -p:RestoreLockedMode=true
+          echo "$PWD/src/Calor.Compiler/bin/Release/net10.0" >> "$GITHUB_PATH"
+      - name: Prepare C# and converted fixture revisions
+        if: env.DEMO == 'true'
+        run: bash tests/FirstRun/prepare.sh "$RUNNER_TEMP"
+      - uses: actions/checkout@v4
+        if: env.DEMO != 'true'
+        with:
+          # Fetch the merge ref so both parents are present even on fork PRs.
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          path: repo
+          persist-credentials: false
+      - name: Compare committed inputs and check the head contract
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/evidence"
+          mkdir -p "$out"
+          if [[ $DEMO == true ]]; then
+            cd "$RUNNER_TEMP/repo"
+            BASE=$(git rev-parse baseline)
+            heads=(widen body)
+          else
+            cd repo
+            heads=("$HEAD")
+          fi
+          for ref in "${heads[@]}"; do
+            head=$(git rev-parse --verify "$ref^{commit}")
+            gate="$out/$ref-gate.json"
+            status=0
+            calor classify-change "$BASE" "$head" > "$gate" || status=$?
+            elapsed=$(( ( $(python3 -c 'import time; print(time.monotonic_ns())') - START ) / 1000000 ))
+            echo "$ref: classify-change exit $status at $elapsed ms on ubuntu-24.04" | tee -a "$GITHUB_STEP_SUMMARY"
+            cat "$gate"
+            # Read the blob, never run the proposed project. This sample expects exactly one rule.
+            git show "$head:Kernel/Eligibility.calr" > "$RUNNER_TEMP/Eligibility.calr"
+            digest=$(sha256sum "$RUNNER_TEMP/Eligibility.calr" | cut -d' ' -f1)
+            proof="$out/$ref-strict.json"
+            (cd "$RUNNER_TEMP" && calor verify Eligibility.calr --obligations --strict --format json) > "$proof"
+            jq -e --arg digest "$digest" '.data.obligations |
+              .strict and .complete and .exitCode == 0 and .counts.status.proven == 1 and
+              .counts.byKind.Postcondition == 1 and [.files[].evidence.input.sha256] == [$digest]' "$proof"
+            jq -e --arg base "$BASE" --arg head "$head" --arg digest "$digest" '
+              .base == $base and .head == $head and .trustRoots == "locked" and
+              .lockedSources == [{path:"Kernel/Eligibility.calr", sha256:$digest}]' "$gate"
+            if [[ $DEMO == true && $ref == widen ]]; then
+              [[ $status == 1 ]]
+              jq -e '.classification == "obligation-changing" and .approved == false and
+                any(.findings[]; .reason == "effect-row" and .path == "Kernel/Eligibility.calr")' "$gate"
+            else
+              [[ $status == 0 ]]
+              jq -e '.classification == "implementation-only" and .findings == []' "$gate"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calor-evidence
+          path: ${{ runner.temp }}/evidence/*.json
+          if-no-files-found: error

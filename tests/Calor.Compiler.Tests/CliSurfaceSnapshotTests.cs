@@ -49,7 +49,7 @@ public class CliSurfaceSnapshotTests
             snapshot.AppendLine($"Option {option.Name} aliases={aliases} {Arity(option.Arity)} required={option.Required} recursive={option.Recursive} default={value}");
         }
 
-        var help = root.Parse([.. path, "--help"]);
+        var help = Program.ParseCommand(root, [.. path, "--help"]);
         Assert.IsType<HelpAction>(help.Action).MaxWidth = int.MaxValue;
         using var output = new StringWriter();
         using var error = new StringWriter();

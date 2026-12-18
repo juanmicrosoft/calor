@@ -1,0 +1,7 @@
+--- a/Kernel/Eligibility.calr
++++ b/Kernel/Eligibility.calr
+@@ -3,3 +3,3 @@
+     func Qualifies (int:points) → bool
+-      !
++      ! cw
+       => result == (points >= 100)
