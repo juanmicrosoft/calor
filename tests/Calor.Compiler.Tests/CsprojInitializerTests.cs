@@ -521,4 +521,46 @@ public class CsprojInitializerTests : IDisposable
     }
 
     #endregion
+
+    #region Calor.Runtime path follows the dotnet CLI's global tool folder
+
+    // dotnet installs global tools under DOTNET_CLI_HOME, else USERPROFILE on Windows, else HOME.
+    // Windows shells usually have no HOME, so a plain $(HOME) path missed the runtime there.
+    private static void AssertToolHomeLikeDotnetCli(XContainer project)
+    {
+        var homes = project.Descendants("_CalorToolHome").ToList();
+        Assert.Equal(3, homes.Count);
+        Assert.Equal("$(DOTNET_CLI_HOME)", homes[0].Value);
+        Assert.Null(homes[0].Attribute("Condition"));
+        Assert.Equal("$(USERPROFILE)", homes[1].Value);
+        Assert.Equal("'$(_CalorToolHome)' == '' and '$(OS)' == 'Windows_NT'", homes[1].Attribute("Condition")?.Value);
+        Assert.Equal("$(HOME)", homes[2].Value);
+        Assert.Equal("'$(_CalorToolHome)' == ''", homes[2].Attribute("Condition")?.Value);
+
+        var runtimePath = Assert.Single(project.Descendants("CalorRuntimePath"));
+        Assert.StartsWith("$(_CalorToolHome)/.dotnet/tools/.store/calor/", runtimePath.Value);
+        Assert.True(homes.All(h => h.IsBefore(runtimePath)));
+    }
+
+    [Fact]
+    public async Task InitializeAsync_RuntimePath_UsesDotnetCliToolHome()
+    {
+        var projectPath = Path.Combine(_testDir, "TestProject.csproj");
+        File.WriteAllText(projectPath, SdkStyleCsproj);
+
+        var result = await _initializer.InitializeAsync(projectPath);
+        Assert.True(result.IsSuccess);
+
+        AssertToolHomeLikeDotnetCli(XDocument.Load(projectPath));
+    }
+
+    [Fact]
+    public void GenerateCalorTargetsXml_RuntimePath_UsesDotnetCliToolHome()
+    {
+        var xml = CsprojInitializer.GenerateCalorTargetsXml();
+
+        AssertToolHomeLikeDotnetCli(XElement.Parse($"<Project>{xml}</Project>"));
+    }
+
+    #endregion
 }
