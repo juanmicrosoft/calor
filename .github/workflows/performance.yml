@@ -119,7 +119,6 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           sha256sum src/Calor.Compiler/bin/Release/net10.0/calor.dll
-          dotnet tool install --tool-path "$RUNNER_TEMP/tools" dotnet-trace --version 10.0.750501
           python3 - <<'PY'
           import hashlib, json, os, runpy, subprocess, tempfile
           from pathlib import Path
@@ -128,7 +127,7 @@ jobs:
           state = Path(tempfile.gettempdir()) / "calor-check-state" / hashlib.sha256(str(subject).encode()).hexdigest()[:16]
           out = Path("artifacts/latency")
           dll = Path("src/Calor.Compiler/bin/Release/net10.0/calor.dll").resolve()
-          trace = Path(os.environ["RUNNER_TEMP"]) / "tools/dotnet-trace"
+          traces = Path(tempfile.mkdtemp(prefix="ml1-traces-", dir=".")).resolve()
           file, a, b = driver["EDITS"]["fixture"]
           edited = subject / file
           original = edited.read_text()
@@ -137,10 +136,16 @@ jobs:
           assert len(sources) == 106
           def run(name, warm, profile=False):
               cmd = ["dotnet", str(dll), "check", str(subject), "--format", "json"]
+              env = os.environ.copy()
               if profile:
-                  cmd = [str(trace), "collect", "--profile", "dotnet-common,dotnet-sampled-thread-time",
-                         "--show-child-io", "-o", str(out / (name + ".nettrace")), "--"] + cmd
-              raw = subprocess.check_output(cmd, text=True)
+                  env.update(DOTNET_EnableEventPipe="1",
+                             DOTNET_EventPipeConfig="Microsoft-Windows-DotNETRuntime:0x100003801D:5,Microsoft-DotNETCore-SampleProfiler:0x0:5",
+                             DOTNET_EventPipeOutputPath=str(traces / "pipe-{pid}.nettrace"))
+              with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, env=env) as p:
+                  raw, _ = p.communicate()
+                  assert p.returncode == 0, raw
+                  if profile:
+                      (traces / f"pipe-{p.pid}.nettrace").rename(out / (name + ".nettrace"))
               (out / (name + ".txt")).write_text(raw)
               result, _ = json.JSONDecoder().raw_decode(raw[raw.index("{"):])
               reused = set(json.loads((state / "last-reused.json").read_text()))
