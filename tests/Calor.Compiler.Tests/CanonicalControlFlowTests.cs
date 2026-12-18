@@ -206,6 +206,9 @@ public sealed class CanonicalControlFlowTests
                 field bool:ready public
                 func Probe public (int[]:items, object:value) → void
                   !
+                  each item in items
+                    invariant value is bool item && nameof(item) == "item"
+                    continue
                   each ready in items
                     invariant value is bool ready && ready
                     continue

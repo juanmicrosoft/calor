@@ -9521,6 +9521,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(NameOfExpressionNode node)
     {
+        if (_guardScope is { } guard)
+        {
+            var name = node.Name.Split('.')[0];
+            if (guard.Patterns.TryGetValue(name, out var local))
+                return name == node.Name ? $"\"{EscapeString(name)}\""
+                    : $"nameof({SanitizeQualifiedName(local + node.Name[name.Length..])})";
+        }
         return $"nameof({SanitizeQualifiedName(node.Name)})";
     }
 
