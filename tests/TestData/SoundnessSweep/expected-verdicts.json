@@ -2882,6 +2882,46 @@
     "R1-QUERY-FACT-001": {
       "class": "refusal-validated",
       "token": "Assumed"
+    },
+    "R1-BODY-ARRAY-STATE-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-STATE-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-STATE-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-STATE-004": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-STATE-005": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-REFERENCE-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-REFERENCE-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-REFERENCE-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-BODY-ARRAY-BOUNDS-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-CACHE-ARRAY-STATE-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
     }
   }
 }

@@ -7520,6 +7520,312 @@
       },
       "obligationKind": "ProofObligation",
       "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-ARRAY-STATE-RETURN",
+      "row": "BODY-ARRAY-STATE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x) → int[]",
+        "    ! alloc, mut",
+        "    => result.Length == 2 && result[0] == x && result[1] == 0",
+        "    let int[]:items = new int[2]",
+        "    set items[0] x",
+        "    return items"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int[]",
+        "body": "var a = new int[2]; a[0] = x; return a;",
+        "prop": "result!.Length == 2 && result[0] == x && result[1] == 0"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-LENGTH-SEED",
+      "row": "BODY-ARRAY-STATE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x) → int[]",
+        "    ! alloc, mut",
+        "    => result.Length == 1",
+        "    let int[]:items = new int[2]",
+        "    set items[0] x",
+        "    return items"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int[]",
+        "body": "var a = new int[2]; a[0] = x; return a;",
+        "prop": "result!.Length == 1"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-SNAPSHOT",
+      "row": "BODY-ARRAY-STATE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    ! alloc, mut",
+        "    => result == x",
+        "    let int[]:items = new int[]{x}",
+        "    let int[]:other = items",
+        "    let int:entry = items[0]",
+        "    set other[0] 0",
+        "    return items[0] + entry"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "var a = new[] { x }; var b = a; int entry = a[0]; b[0] = 0; return a[0] + entry;",
+        "prop": "result == x"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-STALE-SEED",
+      "row": "BODY-ARRAY-STATE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    ! alloc, mut",
+        "    => result == x + x",
+        "    let int[]:items = new int[]{x}",
+        "    let int[]:other = items",
+        "    let int:entry = items[0]",
+        "    set other[0] 0",
+        "    return items[0] + entry"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "var a = new[] { x }; var b = a; int entry = a[0]; b[0] = 0; return a[0] + entry;",
+        "prop": "result == x + x"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-IDENTITY",
+      "row": "BODY-ARRAY-STATE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x) → bool",
+        "    ! alloc, mut",
+        "    => result",
+        "    let int[]:a = new int[]{x}",
+        "    let int[]:b = new int[]{x}",
+        "    return a != b"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "bool",
+        "body": "return new[] { x } != new[] { x };",
+        "prop": "result"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-MUTABLE",
+      "row": "BODY-ARRAY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    ! alloc, mut",
+        "    => result == x",
+        "    var int[]:a = new int[1]",
+        "    set a[0] x",
+        "    return a[0]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "var a = new int[1]; a[0] = x; return a[0];",
+        "prop": "result == x"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-PARAMETER",
+      "row": "BODY-ARRAY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (int[]:a | (#.Length > 0)) → int",
+        "    ! alloc, mut",
+        "    => result == 7",
+        "    set a[0] 7",
+        "    return a[0]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "a",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "a!.Length > 0",
+        "result": "int",
+        "body": "a![0] = 7; return a[0];",
+        "prop": "result == 7"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-ALIAS-SEED",
+      "row": "BODY-ARRAY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (int[]:a | (#.Length > 0), int[]:b | (#.Length > 0)) → int",
+        "    ! alloc, mut",
+        "    => result == 7",
+        "    set a[0] 7",
+        "    set b[0] 0",
+        "    return a[0]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "a",
+            "type": "i32[]"
+          },
+          {
+            "name": "alias",
+            "type": "bool"
+          }
+        ],
+        "hyp": "a!.Length > 0",
+        "result": "int",
+        "body": "var b = alias ? a : new int[1]; a![0] = 7; b![0] = 0; return a[0];",
+        "prop": "result == 7",
+        "replay": "Probe(a, alias ? a : new int[1])"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-EAGER-SEED",
+      "row": "BODY-ARRAY-BOUNDS",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    ! alloc, mut",
+        "    => result == 1",
+        "    let int[]:a = new int[1]",
+        "    let int:ignored = a[x]",
+        "    return x"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "var a = new int[1]; _ = a[x]; return x;",
+        "prop": "result == 1"
+      }
+    },
+    {
+      "id": "T-ARRAY-STATE-INDEX-SEED",
+      "row": "CACHE-ARRAY-STATE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.3.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    ! alloc, mut",
+        "    => result == x",
+        "    let int[]:a = new int[2]",
+        "    set a[1] x",
+        "    return a[0]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "var a = new int[2]; a[1] = x; return a[0];",
+        "prop": "result == x"
+      },
+      "calorPrime": [
+        "  func Probe public (int:x) → int",
+        "    ! alloc, mut",
+        "    => result == x",
+        "    let int[]:a = new int[2]",
+        "    set a[0] x",
+        "    return a[0]"
+      ]
     }
   ],
   "oracleControls": [

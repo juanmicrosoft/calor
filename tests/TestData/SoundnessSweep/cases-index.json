@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 719,
+  "count": 729,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -7193,6 +7193,106 @@
       "calorSha256": "1d813e16537caae523cfc73febbc57b4daa1ba0e7c66fccec8803c6a47756d3c",
       "primeSha256": null,
       "oracleSha256": "458bc5708d5c528b9c58250a657e733cfab6facb1f81b915fd6b124795b41350"
+    },
+    {
+      "id": "R1-BODY-ARRAY-STATE-001",
+      "row": "BODY-ARRAY-STATE",
+      "template": "T-ARRAY-STATE-RETURN",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "4c66634abda42639dd4768416f66bee02f1b90d23aa377f6e90b15150c2ca3b1",
+      "primeSha256": null,
+      "oracleSha256": "71c69c0bea9d9068c525455298058863058daa20037a4692e1ec2fb131f97117"
+    },
+    {
+      "id": "R1-BODY-ARRAY-STATE-002",
+      "row": "BODY-ARRAY-STATE",
+      "template": "T-ARRAY-STATE-LENGTH-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9b4578e415eebc7bbdcaceb7c96fd65dfe5cc2ad0a82684a6603f3314902c8a2",
+      "primeSha256": null,
+      "oracleSha256": "827b4e7b10d0c6308af4647f6f87b80a8369d24b5b6612f265c4eedcee786bed"
+    },
+    {
+      "id": "R1-BODY-ARRAY-STATE-003",
+      "row": "BODY-ARRAY-STATE",
+      "template": "T-ARRAY-STATE-SNAPSHOT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9276dee8b2a85f67144bcc39e818521765e583837439799de96b212c2f65628a",
+      "primeSha256": null,
+      "oracleSha256": "9c6544f66b21e0b42bbb66cb231a41a552c89adee1be35d9cf13e54e7356acdd"
+    },
+    {
+      "id": "R1-BODY-ARRAY-STATE-004",
+      "row": "BODY-ARRAY-STATE",
+      "template": "T-ARRAY-STATE-STALE-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "767b2e6c555528be6f402a85aed17600f845dda54345272633a7e69f76485460",
+      "primeSha256": null,
+      "oracleSha256": "31ac3dab061a82dd9805a98f2dd686b6935fd675515f1901c21af2cfdf258ff2"
+    },
+    {
+      "id": "R1-BODY-ARRAY-STATE-005",
+      "row": "BODY-ARRAY-STATE",
+      "template": "T-ARRAY-STATE-IDENTITY",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "433948152b146463116296800c48272426d05f140a869d5fcfda3bf55b5e4f82",
+      "primeSha256": null,
+      "oracleSha256": "69ab42621de86f19d725e40e4a9b5eee3cbc7e28103b6e91fd990c4abb932e90"
+    },
+    {
+      "id": "R1-BODY-ARRAY-REFERENCE-001",
+      "row": "BODY-ARRAY-REFERENCE",
+      "template": "T-ARRAY-STATE-MUTABLE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "046dd21d1624892db50ba19a943957cef7204e18e2b6bf41eb2a529efdb07b3b",
+      "primeSha256": null,
+      "oracleSha256": "991ea8fe429f055ff0ded5510c2da2f82abd8f25831b63b8be75d3b5d7b74e7a"
+    },
+    {
+      "id": "R1-BODY-ARRAY-REFERENCE-002",
+      "row": "BODY-ARRAY-REFERENCE",
+      "template": "T-ARRAY-STATE-PARAMETER",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "3754aeebae16afe320a9b0f67e67f133be6e24c13c79c9ea972f2f4e695aea71",
+      "primeSha256": null,
+      "oracleSha256": "26b1ea7aea86a4d679811295705abb2ea24627c1861b99585634c12ee9ddfd13"
+    },
+    {
+      "id": "R1-BODY-ARRAY-REFERENCE-003",
+      "row": "BODY-ARRAY-REFERENCE",
+      "template": "T-ARRAY-STATE-ALIAS-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "e501c4329c1091d6c181e2c1dc520725de4cc423b81c7d094a05b3997b09cc80",
+      "primeSha256": null,
+      "oracleSha256": "3d3c0ed12485acf0a539bc5d6a31cdfbd88bd396ced9804b96e671d291ef12af"
+    },
+    {
+      "id": "R1-BODY-ARRAY-BOUNDS-001",
+      "row": "BODY-ARRAY-BOUNDS",
+      "template": "T-ARRAY-STATE-EAGER-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "02b752efda33bb4354929ea5254f0cd05b37dab59a86fd3c123edecf6e291a42",
+      "primeSha256": null,
+      "oracleSha256": "b53ce5afce6c55e6204b52d721b29b819b27fbdbe27530a97fee82824e2e5ece"
+    },
+    {
+      "id": "R1-CACHE-ARRAY-STATE-001",
+      "row": "CACHE-ARRAY-STATE",
+      "template": "T-ARRAY-STATE-INDEX-SEED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "c48faeceb1a9b6e21ff3f3a2ae993f78126f42276197f808186f514518bb32f3",
+      "primeSha256": "97446f19bae6b7d4bce2aad74278791608a2b0c1a0f7b78f9bc5851d50ad21c9",
+      "oracleSha256": "73bf086743d00949de56151b9de81f826767c63c45d8599526da3bf2385e4b17"
     }
   ]
 }

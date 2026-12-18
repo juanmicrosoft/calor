@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "4.2.0",
+  "registrationVersion": "4.3.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2416,6 +2416,79 @@
         "R1-QUERY-FACT-001"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/QUERY-FACT.jsonl"
+    },
+    {
+      "id": "B1:BODY-ARRAY-STATE",
+      "row": "BODY-ARRAY-STATE",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "body",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-ARRAY-STATE-001",
+        "R1-BODY-ARRAY-STATE-002",
+        "R1-BODY-ARRAY-STATE-003",
+        "R1-BODY-ARRAY-STATE-004",
+        "R1-BODY-ARRAY-STATE-005"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-ARRAY-STATE.jsonl"
+    },
+    {
+      "id": "B1:BODY-ARRAY-REFERENCE",
+      "row": "BODY-ARRAY-REFERENCE",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "body",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-ARRAY-REFERENCE-001",
+        "R1-BODY-ARRAY-REFERENCE-002",
+        "R1-BODY-ARRAY-REFERENCE-003"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-ARRAY-REFERENCE.jsonl"
+    },
+    {
+      "id": "B1:BODY-ARRAY-BOUNDS",
+      "row": "BODY-ARRAY-BOUNDS",
+      "classification": "unsupported-refused",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "body",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-ARRAY-BOUNDS-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-ARRAY-BOUNDS.jsonl"
+    },
+    {
+      "id": "B1:CACHE-ARRAY-STATE",
+      "row": "CACHE-ARRAY-STATE",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "cache",
+        "hasher",
+        "cacheEntry"
+      ],
+      "caseIds": [
+        "R1-CACHE-ARRAY-STATE-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/CACHE-ARRAY-STATE.jsonl"
     }
   ]
 }

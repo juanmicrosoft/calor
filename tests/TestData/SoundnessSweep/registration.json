@@ -5,7 +5,7 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "4.2.0",
+  "registrationVersion": "4.3.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
     "registrationVersion": "3.0.0",
@@ -3020,6 +3020,103 @@
         "casesPerBaseline": 1,
         "title": "An asserted path fact reads a string outside the proof expression",
         "templates": ["T-QUERY-FACT"]
+      },
+      {
+        "id": "BODY-ARRAY-STATE",
+        "family": "body",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "post",
+          "body",
+          "translator",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "returned-length",
+          "default-zero",
+          "aliases",
+          "snapshot",
+          "identity"
+        ],
+        "casesPerBaseline": 5,
+        "title": "Fresh stores preserve length, reference identity and pre-store scalar snapshots",
+        "templates": [
+          "T-ARRAY-STATE-RETURN",
+          "T-ARRAY-STATE-LENGTH-SEED",
+          "T-ARRAY-STATE-SNAPSHOT",
+          "T-ARRAY-STATE-STALE-SEED",
+          "T-ARRAY-STATE-IDENTITY"
+        ]
+      },
+      {
+        "id": "BODY-ARRAY-REFERENCE",
+        "family": "body",
+        "classification": "assumed",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "post",
+          "body",
+          "translator",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "mutable",
+          "parameter",
+          "alias"
+        ],
+        "casesPerBaseline": 3,
+        "title": "Mutable and input arrays stay conditional; aliased arguments can invalidate the claim",
+        "templates": [
+          "T-ARRAY-STATE-MUTABLE",
+          "T-ARRAY-STATE-PARAMETER",
+          "T-ARRAY-STATE-ALIAS-SEED"
+        ]
+      },
+      {
+        "id": "BODY-ARRAY-BOUNDS",
+        "family": "body",
+        "classification": "unsupported-refused",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "post",
+          "body",
+          "translator",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "eager-read",
+          "unknown-index"
+        ],
+        "casesPerBaseline": 1,
+        "title": "An unused eager read requires bounds even if the return expression does not",
+        "templates": [
+          "T-ARRAY-STATE-EAGER-SEED"
+        ],
+        "frontEndRefusalCodes": []
+      },
+      {
+        "id": "CACHE-ARRAY-STATE",
+        "family": "cache",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "cache",
+          "hasher",
+          "cacheEntry"
+        ],
+        "samplingDimensions": [
+          "store-index"
+        ],
+        "casesPerBaseline": 1,
+        "title": "Moving a store to another slot invalidates the primed proof",
+        "templates": [
+          "T-ARRAY-STATE-INDEX-SEED"
+        ]
       }
     ]
   },
@@ -3082,21 +3179,21 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1526,
+      "s1-generated-cases": 1546,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,526 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,546 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 687,
+        "sweep": 697,
         "controls": 32
       },
       "N1": {
-        "sweep": 687,
+        "sweep": 697,
         "controls": 32
       },
       "P845": {
@@ -3104,11 +3201,11 @@
       },
       "minimizationReserve": 74,
       "unallocated": 8,
-      "total": 1526
+      "total": 1546
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 719 + 88 = 1,526. Ten ordinary additions raise 1,506 by twenty. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 729 + 88 = 1,546. Ten ordinary additions raise 1,526 by twenty. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3277,7 +3374,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,526 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,546 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -3659,6 +3756,31 @@
       "translator": {
         "blob": "74d73713046d8f67191a80c24f759529fa4ab0e6",
         "semanticsVersion": "z3-executable-semantics-v18"
+      },
+      "verdictChanges": []
+    },
+    {
+      "version": "4.3.0",
+      "utc": "2026-12-18T18:47:57Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1880: append ten bounded array controls after inspecting the unchanged 719 cases. Decision 2 adds twenty executions; original credit, oracle, reserves and verdicts are unchanged.",
+      "reviewedPr": 0,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "3784ccd960963db8288388af4bef4670c5d1d3fa",
+      "event": "Pending reviewed merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 729,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "pending-freeze",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "pending-freeze",
+      "fixtureSha256": "pending-freeze",
+      "translator": {
+        "blob": "2adcbef2617ca24c8b432689e88dd70b9a147633",
+        "semanticsVersion": "z3-executable-semantics-v19"
       },
       "verdictChanges": []
     }
