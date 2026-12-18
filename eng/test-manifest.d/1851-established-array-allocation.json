@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 6,
+  "note": "#1851: mutable-source and oblivious-module demotion, module-context cache isolation, unread nullable-parameter and vacuity controls; existing #1880 controls now exercise held fresh-allocation proofs"
+}

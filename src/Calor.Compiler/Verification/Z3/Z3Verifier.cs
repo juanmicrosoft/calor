@@ -53,6 +53,9 @@ public sealed class Z3Verifier : IDisposable
     public const string NullableReferenceModelAssumption =
         "reference-model — the solver's arrays and user-type sorts are total and non-null, while .NET's are nullable references (D14); a proof touching them is conditional on the value being non-null";
 
+    public const string ArrayParameterSeparationAssumption =
+        "array-parameter-separation — distinct array parameters are modeled as non-aliasing; aliased callers remain unchecked and runtime guards are retained";
+
     /// <summary>
     /// D3/D12 (v0.12). Z3's string sort is <b>total and null-free</b>, and its literals are UTF-8
     /// <b>bytes</b>; .NET strings are nullable and counted in UTF-16 <b>code units</b>. Both gaps
@@ -74,6 +77,7 @@ public sealed class Z3Verifier : IDisposable
     private readonly bool _checkIntegerOverflow;
     private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> _userTypeRegistry;
     internal IReadOnlyDictionary<ExpressionNode, Calor.Compiler.Binding.BoundCallExpression>? BoundCalls { get; init; }
+    internal bool AllowEstablishedArrayAllocations { get; init; }
     private bool _disposed;
 
     /// <summary>#1413 (S2 R-NUM, amendments 1.3.1 and 1.3.2): whether the checked arithmetic is
@@ -315,6 +319,17 @@ public sealed class Z3Verifier : IDisposable
 
         // Translate preconditions
         var preconditionExprs = new List<BoolExpr>();
+        if (body != null && FunctionBodyEncoder.ContainsArrayState(body))
+        {
+            if (preconditions.Any(pre => FunctionBodyEncoder.ContainsArrayElementRead(pre.Condition)))
+                return ContractVerificationResult.FromOutcome(
+                    ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        "Array-state entry predicates with element reads require modeled refinement rechecks. Runtime check kept.")),
+                    Duration: sw.Elapsed);
+            translator.EnableArrayState(preconditionExprs, _timeoutMs,
+                parameters.Where(parameter => parameter.Type.EndsWith("[]", StringComparison.Ordinal))
+                    .Select(parameter => parameter.Name));
+        }
         foreach (var pre in preconditions)
         {
             BoolExpr? preExpr;
@@ -357,7 +372,14 @@ public sealed class Z3Verifier : IDisposable
                 {
                     preSolver.Assert(preExpr);
                 }
-                if (preSolver.Check() == Status.UNSATISFIABLE)
+                var preconditionStatus = preSolver.Check();
+                if (preconditionStatus == Status.UNKNOWN && body != null
+                    && FunctionBodyEncoder.ContainsArrayState(body))
+                    return ContractVerificationResult.FromOutcome(
+                        ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            "Array-state entry consistency could not be established. Runtime check kept.")),
+                        Duration: sw.Elapsed);
+                if (preconditionStatus == Status.UNSATISFIABLE)
                 {
                     if ((translator.TouchedStringTheory || translator.TouchedNullableReferenceSort) && translator.TouchedNullTolerantReferenceForm)
                         return ContractVerificationResult.FromOutcome(
@@ -381,6 +403,7 @@ public sealed class Z3Verifier : IDisposable
         var parameterNames = parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         var encodeExitState = body != null
             && (FunctionBodyEncoder.WritesParameter(body, parameterNames)
+                || FunctionBodyEncoder.ContainsArrayState(body)
                 || (!FunctionBodyEncoder.ReferencesResult(postcondition.Condition)
                     && !FunctionBodyEncoder.PreservesEntryState(body, parameterNames)));
         IReadOnlyList<string> bodyModels = Array.Empty<string>();
@@ -392,6 +415,7 @@ public sealed class Z3Verifier : IDisposable
         {
             if (encodeExitState)
             {
+                translator.AllowEstablishedArrayAllocations = AllowEstablishedArrayAllocations;
                 if (preconditions.Count > 0 && FunctionBodyEncoder.WritesParameter(body!, parameterNames))
                     return ContractVerificationResult.FromOutcome(
                         ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -634,7 +658,7 @@ public sealed class Z3Verifier : IDisposable
 
             if (status == Status.UNSATISFIABLE
                 && (pathConditions.Count > 0 || contractDivisionAssumed || stringModelAssumed
-                    || referenceModelAssumed || checkedArithmeticAssumed))
+                    || referenceModelAssumed || checkedArithmeticAssumed || translator.AssumesArrayParameterSeparation))
             {
                 var assumptions = new List<string>();
                 var reasons = new List<string>();
@@ -662,6 +686,11 @@ public sealed class Z3Verifier : IDisposable
                 {
                     assumptions.Add(NullableReferenceModelAssumption);
                     reasons.Add("the obligation is carried by the solver's array or user-type sorts, which are total and non-null while .NET's are nullable references (v0.12, D14)");
+                }
+                if (translator.AssumesArrayParameterSeparation)
+                {
+                    assumptions.Add(ArrayParameterSeparationAssumption);
+                    reasons.Add("distinct array parameters are modeled as non-aliasing");
                 }
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.AssumedProof(
@@ -801,8 +830,9 @@ public sealed class Z3Verifier : IDisposable
 /// Encodes a function body into a solver expression for the value of <c>result</c>
 /// (guarantees plan D-G1.1). The encodable surface is deliberately small and fully sound:
 /// value-carrying returns, immutable bindings, typed mutable scalar locals and bounded
-/// branching, over expressions the <see cref="ContractTranslator"/> models.
-/// Loops, parameter or heap writes and unmodeled calls report Unsupported; a body
+/// branching, over expressions the <see cref="ContractTranslator"/> models. Selected
+/// by-value parameter writes and straight-line int32 array states are modeled too.
+/// Loops, other heap writes and unmodeled calls report Unsupported; a body
 /// outside this surface must never be verified against an unconstrained <c>result</c>.
 /// </summary>
 public static class FunctionBodyEncoder
@@ -811,6 +841,47 @@ public static class FunctionBodyEncoder
     private sealed class EncodingBudget
     {
         public int Remaining { get; set; } = MaxEncodedSteps;
+    }
+
+    internal static bool ContainsArrayState(IReadOnlyList<StatementNode> body)
+        => body.Any(statement => ContainsArrayState(statement));
+
+    private static bool ContainsArrayState(AstNode node)
+        => node is ArrayCreationNode
+            or AssignmentStatementNode { Target: ArrayAccessNode }
+            || node is BindStatementNode { TypeName: { } type } && type.EndsWith("[]", StringComparison.Ordinal)
+            || Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node).Any(ContainsArrayState);
+
+    internal static bool ContainsArrayElementRead(AstNode node)
+        => node is ArrayAccessNode
+            || Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node).Any(ContainsArrayElementRead);
+
+    internal static IReadOnlyList<string> GetArrayWriteSet(IReadOnlyList<StatementNode> body)
+    {
+        var writes = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+        void Visit(AstNode node)
+        {
+            if (!seen.Add(node) || node is LocalFunctionStatementNode or LambdaExpressionNode)
+                return;
+            var target = node switch
+            {
+                AssignmentStatementNode assignment => assignment.Target,
+                CompoundAssignmentStatementNode compound => compound.Target,
+                UnaryOperationNode { Operator: UnaryOperator.PreIncrement or UnaryOperator.PostIncrement
+                    or UnaryOperator.PreDecrement or UnaryOperator.PostDecrement } unary => unary.Operand,
+                _ => null
+            };
+            if (target is ArrayAccessNode access)
+                writes.Add(access.Array is ReferenceNode reference ? reference.Name : "<computed>");
+            if (target is MultiDimArrayAccessNode)
+                writes.Add("<computed>");
+            foreach (var child in Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node))
+                Visit(child);
+        }
+        foreach (var statement in body)
+            Visit(statement);
+        return writes.OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }
 
     internal static bool WritesParameter(
@@ -838,6 +909,9 @@ public static class FunctionBodyEncoder
         modelDependencies = Array.Empty<string>();
         if (ContainsDivision(postcondition) || body.Any(ContainsDivision))
             return (null, "division in an exit-state query requires state-aware exceptional-path constraints");
+        if (ContainsArrayState(body) && body.Any(statement => statement is not (
+            BindStatementNode or AssignmentStatementNode or ReturnStatementNode)))
+            return (null, "array-state encoding currently requires a straight-line body");
         var goalParameters = parameters.Select(p => p.Name).ToList();
         if (outputType != null)
             goalParameters.Add("result");
@@ -849,8 +923,8 @@ public static class FunctionBodyEncoder
             return (null, "parameter writes require declarations confirming value parameters; ref/out aliasing is not modeled");
 
         var initial = new Dictionary<string, BodyBinding>(StringComparer.Ordinal);
-        if (parametersAreByValue)
-            foreach (var (name, type) in parameters)
+        foreach (var (name, type) in parameters)
+            if (parametersAreByValue || type.EndsWith("[]", StringComparison.Ordinal))
                 initial.Add(name, new BodyBinding(new ReferenceNode(postcondition.Span, name), Mutable: true, type));
 
         (Expr?, string?) AtExit(ExpressionNode? returned, Dictionary<string, BodyBinding> env)
@@ -867,7 +941,10 @@ public static class FunctionBodyEncoder
                         ?? "the returned expression is outside the modeled surface");
                 if (ReferencesResult(postcondition))
                 {
-                    var result = translator.BindSsaValue(returned, outputType, out var refusal);
+                    string? refusal;
+                    var result = translator.IsArrayReference(returned)
+                        ? translator.BindArrayValue(returned, outputType, out refusal)
+                        : translator.BindSsaValue(returned, outputType, out refusal);
                     if (result == null)
                         return (null, $"the return value {refusal}");
                     goalEnv = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal)
@@ -987,10 +1064,8 @@ public static class FunctionBodyEncoder
         // initializer tree, applied at each use site before translation. The env
         // is copy-on-extend. Branch continuations preserve outer mutable versions
         // without leaking branch-local bindings and cache by exit state. Semantics note:
-        // an initializer whose value is unused is dropped from the encoding —
-        // sound under §S normal-return semantics because encodable initializers
-        // are pure except division, whose throw-before-return case is covered by
-        // the divisor side conditions collected at the BINDING site.
+        // unused immutable values need not appear in the result, but array
+        // bounds and divisor conditions still apply at the binding site.
         // M1 (#824 review): a binding whose name collides with a parameter makes
         // the divisor collector (which walks UNSUBSTITUTED trees) resolve the
         // name to the parameter while the encoder sees the binding — a wrong
@@ -1008,6 +1083,8 @@ public static class FunctionBodyEncoder
         var models = new HashSet<string>(StringComparer.Ordinal);
         if (atExit != null)
             models.Add(ProofModelRegistry.ScalarSsa);
+        if (ContainsArrayState(body))
+            models.Add(ProofModelRegistry.ArrayState);
         var result = EncodeSequence(
             translator, ctx, body, 0,
             env: initial,
@@ -1114,6 +1191,13 @@ public static class FunctionBodyEncoder
                         return assignedHit;
                     break;
 
+                case AssignmentStatementNode assignment:
+                    var storeHit = FindUndeclaredInExpression(assignment.Target, declaredParameters, boundNames)
+                        ?? FindUndeclaredInExpression(assignment.Value, declaredParameters, boundNames);
+                    if (storeHit != null)
+                        return storeHit;
+                    break;
+
                 case IfStatementNode ifStmt:
                     var condHit = FindUndeclaredInExpression(ifStmt.Condition, declaredParameters, boundNames);
                     if (condHit != null)
@@ -1176,6 +1260,15 @@ public static class FunctionBodyEncoder
                     ?? FindUndeclaredInExpression(a.Index, declaredParameters, boundNames);
             case ArrayLengthNode al:
                 return FindUndeclaredInExpression(al.Array, declaredParameters, boundNames);
+            case ArrayCreationNode creation:
+                foreach (var child in creation.Initializer.Concat(
+                    creation.Size == null ? [] : new[] { creation.Size }))
+                {
+                    var hit = FindUndeclaredInExpression(child, declaredParameters, boundNames);
+                    if (hit != null)
+                        return hit;
+                }
+                return null;
             case FieldAccessNode fa:
                 return FindUndeclaredInExpression(fa.Target, declaredParameters, boundNames);
             case StringOperationNode sop:
@@ -1490,6 +1583,20 @@ public static class FunctionBodyEncoder
                 var (substituted, substReason) = SubstituteBindings(ret.Expression, env);
                 if (substituted == null)
                     return (null, substReason);
+                if (substituted is ArrayCreationNode creation)
+                {
+                    substituted = translator.BindArrayValue(substituted, null, out substReason);
+                    if (substituted == null)
+                        return (null, substReason);
+                    if (arithmeticSafetyOnly && atExit != null)
+                    {
+                        var (exit, reason) = atExit(substituted, env);
+                        var safety = translator.GetCheckedArithmeticSafety(creation);
+                        return exit is BoolExpr exitSafety && safety != null
+                            ? (ctx.MkAnd(safety, exitSafety), null)
+                            : (null, reason ?? "returned array initializer arithmetic is not modeled");
+                    }
+                }
                 if (atExit != null)
                     return atExit(substituted, env);
                 var value = arithmeticSafetyOnly
@@ -1518,12 +1625,34 @@ public static class FunctionBodyEncoder
                 // widening/narrowing bindings refuse. Conservative loss recorded:
                 // an i64 binding over i64-typed operands would be consistent but
                 // is refused too — width-matching inference is future work.
-                if (!IsWidthNeutralBindingType(bind.TypeName))
+                var arrayType = bind.TypeName?.EndsWith("[]", StringComparison.Ordinal) == true;
+                if (!arrayType && !IsWidthNeutralBindingType(bind.TypeName))
                     return (null, $"the body binds '{bind.Name}' with type '{bind.TypeName}', whose width semantics substitution cannot preserve");
 
                 var (substInit, initReason) = SubstituteBindings(bind.Initializer, env);
                 if (substInit == null)
                     return (null, initReason);
+
+                if (arrayType || substInit is ArrayCreationNode || translator.IsArrayReference(substInit))
+                {
+                    if (env.ContainsKey(bind.Name))
+                        return (null, "rebinding a local with another declaration is not modeled");
+                    var array = translator.BindArrayValue(substInit, bind.TypeName, out var arrayRefusal,
+                        immutableSource: !bind.IsMutable);
+                    if (array == null)
+                        return (null, $"array local '{bind.Name}' {arrayRefusal}");
+                    var arrays = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal)
+                    {
+                        [bind.Name] = new BodyBinding(array, bind.IsMutable, bind.TypeName ?? "i32[]")
+                    };
+                    var tail = EncodeSequence(translator, ctx, statements, index + 1, arrays, depth,
+                        continuation, arithmeticSafetyOnly, modelDependencies, budget, atExit);
+                    if (!arithmeticSafetyOnly || tail.Result == null)
+                        return tail;
+                    var arraySafety = translator.GetCheckedArithmeticSafety(substInit);
+                    return arraySafety == null ? (null, "array initializer arithmetic is not modeled")
+                        : (ctx.MkAnd(arraySafety, (BoolExpr)tail.Result), null);
+                }
 
                 // An int local is not a constant expression: uint + intVariable
                 // promotes to long, while uint + positiveIntLiteral promotes to uint.
@@ -1539,6 +1668,11 @@ public static class FunctionBodyEncoder
                 }
                 else
                 {
+                    // An unused initializer still executes, including length and element reads.
+                    if (modelDependencies.Contains(ProofModelRegistry.ArrayState)
+                        && translator.Translate(substInit) == null)
+                        return (null, translator.DiagnoseTranslationFailure(substInit)
+                            ?? "binding initializer is outside the array-state model");
                     boundValue = substInit is IntLiteralNode { IsUnsigned: false, IsLong: false } literal
                         ? translator.BindInt32Constant(literal)
                         : substInit;
@@ -1558,6 +1692,34 @@ public static class FunctionBodyEncoder
                 return initializerSafety == null
                     ? (null, "binding initializer arithmetic safety is outside the modeled surface")
                     : (ctx.MkAnd(initializerSafety, (BoolExpr)result.Result), null);
+            }
+
+            case AssignmentStatementNode { Target: ArrayAccessNode { Array: ReferenceNode target } access } store:
+            {
+                if (!env.TryGetValue(target.Name, out var binding) || binding.Value is not ReferenceNode previous)
+                    return (null, $"array store target '{target.Name}' has no modeled reference");
+                var (offset, offsetReason) = SubstituteBindings(access.Index, env);
+                var (value, valueReason) = SubstituteBindings(store.Value, env);
+                if (offset == null || value == null)
+                    return (null, offsetReason ?? valueReason);
+                var next = translator.BindArrayStore(previous, offset, value, out var refusal);
+                if (next == null)
+                    return (null, $"array store {refusal}");
+                var identity = translator.GetArrayIdentity(previous);
+                var updated = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal);
+                foreach (var (name, alias) in env)
+                    if (alias.Value is ReferenceNode reference && translator.IsArrayReference(reference)
+                        && translator.GetArrayIdentity(reference) == identity)
+                        updated[name] = alias with { Value = next };
+                var tail = EncodeSequence(translator, ctx, statements, index + 1, updated, depth,
+                    continuation, arithmeticSafetyOnly, modelDependencies, budget, atExit);
+                if (!arithmeticSafetyOnly || tail.Result == null)
+                    return tail;
+                var offsetSafety = translator.GetCheckedArithmeticSafety(offset);
+                var valueSafety = translator.GetCheckedArithmeticSafety(value);
+                return offsetSafety == null || valueSafety == null
+                    ? (null, "array store arithmetic is outside the modeled surface")
+                    : (ctx.MkAnd(offsetSafety, valueSafety, (BoolExpr)tail.Result), null);
             }
 
             case AssignmentStatementNode assignment when assignment.Target is ReferenceNode target:
@@ -1765,6 +1927,25 @@ public static class FunctionBodyEncoder
                 var array = SubstituteCore(al.Array, env, out failure);
                 if (array == null) return null;
                 return ReferenceEquals(array, al.Array) ? al : new ArrayLengthNode(al.Span, array);
+            }
+
+            case ArrayCreationNode creation:
+            {
+                ExpressionNode? size = null;
+                if (creation.Size != null)
+                {
+                    size = SubstituteCore(creation.Size, env, out failure);
+                    if (size == null) return null;
+                }
+                var initializer = new List<ExpressionNode>();
+                foreach (var element in creation.Initializer)
+                {
+                    var substituted = SubstituteCore(element, env, out failure);
+                    if (substituted == null) return null;
+                    initializer.Add(substituted);
+                }
+                return new ArrayCreationNode(creation.Span, creation.Id, creation.Name, creation.ElementType,
+                    size, initializer, creation.Attributes, creation.ElementTypeSpan);
             }
 
             case FieldAccessNode fa:
