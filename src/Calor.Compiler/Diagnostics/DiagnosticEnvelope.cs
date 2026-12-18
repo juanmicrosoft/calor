@@ -53,6 +53,15 @@ public sealed class EnvelopeVerification
     public string? Reason { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? DisplayStatus { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ElisionHeld { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<Verification.ProofModelDependency>? ModelDependencies { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Vacuous { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -175,6 +184,9 @@ public static class DiagnosticEnvelope
         {
             Status = outcome.StatusName,
             Reason = outcome.Reason,
+            DisplayStatus = outcome.ElisionHeld ? outcome.DisplayStatus : null,
+            ElisionHeld = outcome.ElisionHeld ? true : null,
+            ModelDependencies = outcome.ModelDependencies.Count > 0 ? outcome.ModelDependencies.ToList() : null,
             Vacuous = outcome.IsVacuous ? true : null,
             Assumptions = outcome.Assumptions.Count > 0 ? outcome.Assumptions.ToList() : null,
             Counterexample = outcome.Counterexample == null

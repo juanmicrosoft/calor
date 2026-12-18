@@ -1219,7 +1219,7 @@ public class Program
             var obligationPolicy = options.ObligationPolicy;
             foreach (var obl in obligationTracker.Obligations)
             {
-                var action = obligationPolicy.GetAction(obl.Status);
+                var action = obligationPolicy.GetAction(obl);
                 if (action == Verification.Obligations.ObligationAction.Ignore)
                     continue;
 
@@ -1244,6 +1244,9 @@ public class Program
 
                 var message = obl.Status switch
                 {
+                    Verification.Obligations.ObligationStatus.Discharged
+                        when obl.Outcome is { ElisionHeld: true } held =>
+                        $"Obligation [{obl.Id}] {held.DisplayStatus}: {obl.Description}. Runtime check kept.",
                     Verification.Obligations.ObligationStatus.Discharged =>
                         $"Obligation [{obl.Id}] discharged: {obl.Description}",
                     Verification.Obligations.ObligationStatus.Failed =>
@@ -1256,7 +1259,10 @@ public class Program
                         $"Obligation [{obl.Id}] unsupported: {obl.Description}. {obl.CounterexampleDescription}"
                 };
 
-                diagnostics.Report(obl.Span, code, message, severity);
+                if (obl.Outcome is { ElisionHeld: true } heldOutcome)
+                    diagnostics.ReportVerification(obl.Span, code, message, severity, heldOutcome);
+                else
+                    diagnostics.Report(obl.Span, code, message, severity);
             }
 
             phaseSw.Stop();

@@ -286,7 +286,7 @@ public sealed class RefineTool : McpToolBase
             {
                 foreach (var obl in tracker.Obligations)
                 {
-                    var action = policy.GetAction(obl.Status);
+                    var action = policy.GetAction(obl);
                     if (action == ObligationAction.Ignore)
                         continue;
 

@@ -87,6 +87,23 @@ public sealed class ObligationPolicy
         _ => ObligationAction.WarnOnly
     };
 
+    public ObligationAction GetAction(Obligation obligation)
+    {
+        var action = GetAction(obligation.Status);
+        if (obligation.Status != ObligationStatus.Discharged
+            || obligation.Outcome is not { CanElideGuard: false })
+        {
+            return action;
+        }
+
+        return action switch
+        {
+            ObligationAction.Ignore => ObligationAction.AlwaysGuard,
+            ObligationAction.WarnOnly => ObligationAction.WarnAndGuard,
+            _ => action
+        };
+    }
+
     /// <summary>
     /// Returns true if the action requires emitting a runtime guard.
     /// </summary>

@@ -239,18 +239,22 @@ public sealed class ContractVerificationPass
                         DiagnosticSeverity.Warning,
                         outcome);
                 }
-                else if (!isPrecondition && _options.Verbose)
+                else if (!isPrecondition && (_options.Verbose || outcome.ElisionHeld))
                 {
                     // The message must state what actually happens to the check —
                     // claiming "elided" when the guard stays (--keep-proven-guards)
                     // would misreport the emitted code.
-                    var checkDisposition = _options.ElideProvenGuards
-                        ? "Runtime check elided."
-                        : "Runtime check kept (--keep-proven-guards).";
+                    var checkDisposition = outcome.ElisionHeld
+                        ? "Runtime check kept."
+                        : _options.ElideProvenGuards
+                            ? "Runtime check elided."
+                            : "Runtime check kept (--keep-proven-guards).";
                     _diagnostics.ReportVerification(
                         span,
                         DiagnosticCode.PostconditionProven,
-                        $"Postcondition statically verified in function '{function.Name}'. {checkDisposition}",
+                        outcome.ElisionHeld
+                            ? $"Postcondition {outcome.DisplayStatus} in function '{function.Name}'. {checkDisposition}"
+                            : $"Postcondition statically verified in function '{function.Name}'. {checkDisposition}",
                         DiagnosticSeverity.Info,
                         outcome);
                 }

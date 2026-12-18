@@ -4,6 +4,7 @@ using Microsoft.Z3;
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Version = System.Version;
 
 [assembly: InternalsVisibleTo("Calor.Verification.Tests")]
 
@@ -49,6 +50,47 @@ public enum ProofStatus
 
 /// <summary>A single variable assignment inside a counterexample model.</summary>
 public sealed record CounterexampleBinding(string Name, string Value);
+
+/// <summary>A modeled form used by this proof and its runtime-guard disposition.</summary>
+public sealed record ProofModelDependency(string Form, string? IntroducedIn, bool ElisionHeld);
+
+internal sealed record ProofModelForm(string Name, Version IntroducedIn, bool ElisionApproved = false);
+
+internal sealed class ProofModelRegistry
+{
+    internal const string ScalarSsa = "scalar-ssa";
+
+    internal static ProofModelRegistry Current { get; } = new(
+        new Version(0, 35),
+        [new ProofModelForm(ScalarSsa, new Version(0, 35))]);
+
+    private readonly Version _milestone;
+    private readonly IReadOnlyDictionary<string, ProofModelForm> _forms;
+
+    internal ProofModelRegistry(Version milestone, IEnumerable<ProofModelForm> forms)
+    {
+        _milestone = milestone;
+        _forms = forms.ToDictionary(form => form.Name, StringComparer.Ordinal);
+    }
+
+    internal IReadOnlyList<ProofModelDependency> Resolve(IEnumerable<string> forms)
+    {
+        return Array.AsReadOnly(forms.Distinct(StringComparer.Ordinal)
+            .OrderBy(form => form, StringComparer.Ordinal)
+            .Select(form =>
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(form);
+                return _forms.TryGetValue(form, out var entry)
+                    ? new ProofModelDependency(
+                        form,
+                        entry.IntroducedIn.ToString(),
+                        // Approval records reviewed full-milestone differential evidence;
+                        // advancing the milestone alone never releases a guard.
+                        !entry.ElisionApproved || entry.IntroducedIn >= _milestone)
+                    : new ProofModelDependency(form, null, ElisionHeld: true);
+            }).ToArray());
+    }
+}
 
 /// <summary>
 /// A concrete Z3 model captured at refutation time, kept structured so envelopes can
@@ -284,12 +326,22 @@ public sealed class ProofOutcome
     /// </summary>
     public IReadOnlyList<string> Assumptions { get; }
 
+    public IReadOnlyList<ProofModelDependency> ModelDependencies { get; }
+
+    public bool ElisionHeld => Status == ProofStatus.Proven
+        && ModelDependencies.Any(model => model.ElisionHeld);
+
+    public bool CanElideGuard => Status == ProofStatus.Proven && !IsVacuous && !ElisionHeld;
+
+    public string DisplayStatus => ElisionHeld ? "proven (elision held)" : StatusName;
+
     private ProofOutcome(
         ProofStatus status,
         Counterexample? counterexample,
         string? reason,
         bool isVacuous = false,
-        IReadOnlyList<string>? assumptions = null)
+        IReadOnlyList<string>? assumptions = null,
+        IReadOnlyList<ProofModelDependency>? modelDependencies = null)
     {
         Status = status;
         Counterexample = counterexample;
@@ -298,7 +350,16 @@ public sealed class ProofOutcome
         Assumptions = status == ProofStatus.Assumed && assumptions is { Count: > 0 }
             ? assumptions.OrderBy(a => a, StringComparer.Ordinal).ToList()
             : Array.Empty<string>();
+        ModelDependencies = modelDependencies ?? Array.Empty<ProofModelDependency>();
     }
+
+    internal ProofOutcome WithModelDependencies(IEnumerable<string> forms)
+        => WithModelDependencies(forms, ProofModelRegistry.Current);
+
+    internal ProofOutcome WithModelDependencies(IEnumerable<string> forms, ProofModelRegistry registry)
+        => new(
+            Status, Counterexample, Reason, IsVacuous, Assumptions,
+            registry.Resolve(ModelDependencies.Select(model => model.Form).Concat(forms)));
 
     /// <summary>
     /// The one status-assigning function. Maps raw solver evidence onto the closed

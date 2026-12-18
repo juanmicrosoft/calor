@@ -102,7 +102,9 @@ public sealed class VerificationCacheEntry
     // 1.25: counterexample bindings print signed integer values in two's complement. Older
     // refuted entries store the rendered text with the unsigned numeral (a negative int as a
     // number above int.MaxValue); the bump evicts them so a warm cache shows the fixed text.
-    public const string CurrentFormatVersion = "1.25";
+    // 1.26: persist new-form dependencies and reapply the current elision registry
+    // on cache hits. Entries predating provenance must be reverified.
+    public const string CurrentFormatVersion = "1.26";
 
     /// <summary>#778: the compiler-semantics ledger version that produced this entry.
     /// A verdict computed under different compile semantics must not be served, even
@@ -163,6 +165,8 @@ public sealed class VerificationCacheEntry
     /// </summary>
     public List<string>? ProofAssumptions { get; set; }
 
+    public List<string>? ProofModelForms { get; set; }
+
     /// <summary>
     /// Original verification duration in milliseconds.
     /// </summary>
@@ -186,6 +190,8 @@ public sealed class VerificationCacheEntry
         var outcome = ProofStatus != null
             ? Verification.ProofOutcome.Rehydrate(ProofStatus, CounterexampleBindings, ProofReason, ProofVacuous, ProofAssumptions)
             : null;
+        if (outcome != null && ProofModelForms is { Count: > 0 })
+            outcome = outcome.WithModelDependencies(ProofModelForms);
 
         return new ContractVerificationResult(
             Status,
@@ -217,6 +223,9 @@ public sealed class VerificationCacheEntry
             ProofReason = result.Outcome?.Reason,
             ProofVacuous = result.Outcome?.IsVacuous ?? false,
             ProofAssumptions = result.Outcome is { Assumptions.Count: > 0 } o ? o.Assumptions.ToList() : null,
+            ProofModelForms = result.Outcome is { ModelDependencies.Count: > 0 } modeled
+                ? modeled.ModelDependencies.Select(model => model.Form).ToList()
+                : null,
             CounterexampleBindings = result.Outcome?.Counterexample?.Bindings.ToList(),
             OriginalDurationMs = result.Duration?.TotalMilliseconds ?? 0,
             CreatedAt = DateTime.UtcNow,
