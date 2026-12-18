@@ -198,6 +198,27 @@ public sealed class CanonicalControlFlowTests
     }
 
     [Fact]
+    public void LoopInvariants_BackEdgeDoesNotInvokeShadowingDelegate()
+    {
+        const string source = """
+            module Loops
+              func ready public () → bool
+                !
+                return true
+              class Holder
+                func Probe public (System.Func<bool>[]:items) → void
+                  !
+                  each ready in items
+                    invariant ready()
+                    continue
+            """;
+        var result = Program.Compile(source, "loops.calr", new CompilationOptions { StatusWriter = TextWriter.Null });
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        var holder = Load(result.GeneratedCode);
+        holder.GetMethod("Probe")!.Invoke(Activator.CreateInstance(holder), [new Func<bool>[] { () => false }]);
+    }
+
+    [Fact]
     public void LoopInvariants_BackEdgesReadTheSameFieldAsEntry()
     {
         const string source = """

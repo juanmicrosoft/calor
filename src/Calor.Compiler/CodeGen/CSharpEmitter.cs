@@ -3322,6 +3322,9 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     /// </summary>
     private string QualifyCrossModuleTarget(string target)
     {
+        if (_backEdgeLoop != null && QualifyShadowedGuardTarget(_backEdgeLoop, target) is { } qualified)
+            return qualified;
+
         if (target.Contains('.') && !HasValueReceiver(target))
         {
             if (_intraModuleFunctionModules.TryGetValue(
@@ -3919,26 +3922,6 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
         RegisterQualifiedNameDependencies(node.Name);
 
-        if (_backEdgeLoop != null && _currentClassName != null)
-        {
-            var name = node.Name.Split('.')[0];
-            var shadowed = _backEdgeLoop switch
-            {
-                ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
-                DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
-                WhileStatementNode loop => ExpressionBindsPatternName(loop.Condition, name),
-                _ => false
-            };
-            if (shadowed && _currentClassMemberNames.Contains(name))
-            {
-                var isStatic = _moduleClasses.SelectMany(DescendantsAndSelf).OfType<ClassDefinitionNode>()
-                    .Any(c => c.Name == _currentClassName
-                        && (c.Fields.Any(f => f.Name == name && (f.IsStatic || f.Modifiers.HasFlag(MethodModifiers.Const)))
-                            || c.Properties.Any(p => p.Name == name && p.IsStatic)));
-                return $"{(isStatic ? _currentClassName : "this")}.{SanitizeQualifiedName(node.Name)}";
-            }
-        }
-
         // v0.17 R4(c) / #1118 — a module-level function referenced AS A VALUE (a
         // method group passed as an argument, or assigned) was emitted bare,
         // while the same function CALLED from the same position was qualified
@@ -3955,6 +3938,33 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     }
 
     // Phase 2: Control Flow
+
+    private string? QualifyShadowedGuardTarget(LoopStatementNode loop, string target)
+    {
+        var name = target.Split('.')[0];
+        var shadowed = loop switch
+        {
+            ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
+            DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
+            WhileStatementNode test => ExpressionBindsPatternName(test.Condition, name),
+            _ => false
+        };
+        if (!shadowed)
+            return null;
+        if (_currentClassName != null && _currentClassMemberNames.Contains(name))
+        {
+            var isStatic = _moduleClasses.SelectMany(DescendantsAndSelf).OfType<ClassDefinitionNode>()
+                .Any(c => c.Name == _currentClassName
+                    && (c.Fields.Any(f => f.Name == name && (f.IsStatic || f.Modifiers.HasFlag(MethodModifiers.Const)))
+                        || c.Properties.Any(p => p.Name == name && p.IsStatic)
+                        || c.Methods.Any(m => m.Name == name && m.IsStatic)));
+            return $"{(isStatic ? _currentClassName : "this")}.{target}";
+        }
+        if (_intraModuleFunctionModules.TryGetValue(name, out var local))
+            return QualifyCrossModuleTarget(local, target);
+        return TryGetCrossModuleFunctionTarget(name, out var external)
+            ? QualifyCrossModuleTarget(external, target) : null;
+    }
 
     private void EmitLoopInvariants(LoopStatementNode loop)
     {
