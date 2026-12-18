@@ -75,6 +75,16 @@ This time you should see:
 Hello again!
 ```
 
+## Optional verification in CI
+
+Run `calor verify Program.calr --obligations --strict` explicitly in CI.
+It writes a report, not C#. This example exits **3** because printing a
+message gives the verifier no behavioral claim to prove. Exit **0** requires
+complete coverage and proofs without assumptions. Exit **1** means a failed
+claim or input error; **2** signals an invalid flag combination.
+The check concerns stated guarantees when a call returns normally. It does
+not prove that the call returns, never throws or meets every requirement.
+
 ## Use the agent-driven workflow
 
 You do not need to finish this manual example before using an agent. The

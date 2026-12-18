@@ -144,7 +144,7 @@ Classes:
 | `lint` | E | **Yes** (`--format json\|sarif`) | |
 | `watch` | E | **Yes** (NDJSON, `--format json`) | one document per rebuild |
 | `self-check` | E | **Yes** (`--format json\|sarif`) | docs-drift findings |
-| `verify` | E | **Yes** (`--format json`) | envelope wrapper with `command: "verify"`; per-contract seven-status (+`legacyStatus` for one release), status-count columns summing to the contract total, and counterexamples under `data` |
+| `verify` | E | **Yes** (`--format json`) | envelope wrapper with `command: "verify"`; default per-contract seven-status (+`legacyStatus`), counts and counterexamples under `data`; [opt-in dual-channel report](verify.md) under `data.obligations` |
 | `assess` | E | **Yes** (`--format json\|sarif`) | JSON wraps the assessment under `data`; SARIF shared |
 | `convert` | E | **Yes** (`--format json`) | conversion issues as `Calor1343` envelope diagnostics; direction/features/benchmark under `data` |
 | `format` | E | **Yes** (`--format json`) | real parser diagnostics + `Calor1340`-band; per-file statuses under `data` |

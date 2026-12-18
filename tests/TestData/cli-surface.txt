@@ -1123,6 +1123,8 @@ Option --no-cache aliases=[] arity=0..1 required=False recursive=False default=f
 Option --clear-cache aliases=[] arity=0..1 required=False recursive=False default=false
 Option --no-implicit-system aliases=[] arity=0..1 required=False recursive=False default=false
 Option --weakening-check aliases=[] arity=1..1 required=False recursive=False default=none
+Option --obligations aliases=[] arity=0..1 required=False recursive=False default=false
+Option --strict aliases=[] arity=0..1 required=False recursive=False default=false
 Description:
   Verify contracts in Calor files using Z3 SMT solver
 
@@ -1141,6 +1143,8 @@ Options:
   --clear-cache                        Clear verification cache before verifying
   --no-implicit-system                 Validate without the implicit System project import
   --weakening-check <weakening-check>  M-G4 mode (gates doc Annex A-1.3): with exactly two input files (frozen, final), mechanically decide whether the named declaration's requires/=> conjunction was weakened — prints a JSON verdict, exit 0
+  --obligations                        Report contracts and tracker obligations without writing C#
+  --strict                             With --obligations, exit 3 for incomplete conditional normal-return verification
   --no-telemetry                       Force-disable anonymous usage telemetry (telemetry is OPT-IN and off by default; it activates only when CALOR_TELEMETRY=1 is set — see docs/telemetry.md)
   --telemetry-preview                  Print schema-approved telemetry payloads locally to stderr without network transmission
   -?, -h, --help                       Show help and usage information
