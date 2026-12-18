@@ -68,14 +68,15 @@ public sealed class ContractVerificationPass
         using var verifier = new Z3Verifier(
             ctx, _options.TimeoutMs, userTypeRegistry, module.ShouldCheckIntegerOverflow())
         {
-            BoundCalls = boundCalls
+            BoundCalls = boundCalls,
+            AllowEstablishedArrayAllocations = !module.HasObliviousNullability()
         };
         // #778: the cache key/validity is solver-config-aware — pass the live timeout
         // so a cached Unproven from a smaller budget is not served to a larger one.
         using var cache = new VerificationCache(
             _options.CacheOptions,
             _options.TimeoutMs,
-            $"{ContractTranslator.BuildUserTypeRegistryCacheScope(userTypeRegistry)}|overflow={module.ShouldCheckIntegerOverflow()}");
+            $"{ContractTranslator.BuildUserTypeRegistryCacheScope(userTypeRegistry)}|overflow={module.ShouldCheckIntegerOverflow()}|array-establishment={!module.HasObliviousNullability()}");
 
         foreach (var function in EnumerateContractBearers(module))
         {
@@ -196,7 +197,10 @@ public sealed class ContractVerificationPass
             function.Id,
             function.Name,
             preconditionResults,
-            postconditionResults);
+            postconditionResults)
+        {
+            ArrayWriteSet = FunctionBodyEncoder.GetArrayWriteSet(function.Body)
+        };
     }
 
     private void ReportDiagnostics(FunctionNode function, FunctionVerificationResult result,
@@ -539,7 +543,8 @@ public sealed class ContractVerificationPass
                 preResults,
                 postResults)
             {
-                LoopInvariantResults = loopInvariants.Select(_ => skippedResult).ToArray()
+                LoopInvariantResults = loopInvariants.Select(_ => skippedResult).ToArray(),
+                ArrayWriteSet = FunctionBodyEncoder.GetArrayWriteSet(function.Body)
             });
         }
 

@@ -66,7 +66,7 @@ public sealed class ContractTranslator
     /// Z3 verification cache but forgot the version bump (the failure mode
     /// #961 landed by hand in 0.13.2).
     /// </remarks>
-    public const string SemanticsVersion = "z3-executable-semantics-v18";
+    public const string SemanticsVersion = "z3-executable-semantics-v19";
 
     private readonly Context _ctx;
     private readonly Dictionary<string, (Expr Expr, string Type)> _variables = new();
@@ -141,8 +141,147 @@ public sealed class ContractTranslator
     /// <summary>
     /// Tracks metadata for array expressions (element type and length expression).
     /// </summary>
-    private record struct ArrayInfo(string ElementType, Expr? LengthExpr);
+    private record struct ArrayInfo(string ElementType, Expr? LengthExpr, string? Identity = null,
+        bool Fresh = false, bool EstablishedNonNull = false);
     private readonly Dictionary<string, ArrayInfo> _arrayInfo = new();
+    private IReadOnlyList<BoolExpr>? _arrayEntryConditions;
+    private uint _arrayBoundsTimeoutMs;
+    private IReadOnlySet<string> _arrayParameters = new HashSet<string>(StringComparer.Ordinal);
+    private bool _writesArrayParameter;
+    internal bool AssumesArrayParameterSeparation => _writesArrayParameter
+        && _arrayParameters.Count(name => _arrayInfo.ContainsKey(name)) > 1;
+    internal bool AllowEstablishedArrayAllocations { get; set; }
+    private bool _touchedEstablishedArrayAllocation;
+
+    internal void EnableArrayState(
+        IReadOnlyList<BoolExpr> entryConditions, uint timeoutMs, IEnumerable<string> arrayParameters)
+    {
+        _arrayEntryConditions = entryConditions;
+        _arrayBoundsTimeoutMs = timeoutMs;
+        _arrayParameters = arrayParameters.ToHashSet(StringComparer.Ordinal);
+    }
+
+    internal bool IsArrayReference(ExpressionNode expression)
+        => expression is ReferenceNode reference && (_arrayInfo.ContainsKey(reference.Name)
+            || (_registeredVariableTypes.TryGetValue(reference.Name, out var type)
+                && type.EndsWith("[]", StringComparison.Ordinal)));
+
+    internal string? GetArrayIdentity(ReferenceNode reference)
+        => _arrayInfo.TryGetValue(reference.Name, out var info)
+            ? info.Identity ?? reference.Name : null;
+
+    internal ReferenceNode? BindArrayValue(ExpressionNode definition, string? typeName, out string? refusal,
+        bool immutableSource = true)
+    {
+        refusal = null;
+        if (typeName != null && (!typeName.EndsWith("[]", StringComparison.Ordinal)
+            || GetTypeWidthAndSignedness(typeName[..^2]) != (32u, true)))
+        {
+            refusal = "has an array element type outside the int32 array-state model";
+            return null;
+        }
+
+        ArrayExpr value;
+        ArrayInfo info;
+        var ordinal = _variables.Count;
+        string name;
+        do { name = $"__calor_array_{ordinal++}"; } while (IsKnownVariable(name));
+        if (definition is ArrayCreationNode creation)
+        {
+            if (GetTypeWidthAndSignedness(creation.ElementType) != (32u, true)
+                || creation.Size is not null and not IntLiteralNode)
+            {
+                refusal = "requires an int32 array with a literal size or initializer";
+                return null;
+            }
+            var size = creation.Size as IntLiteralNode;
+            if (creation.Initializer.Count > 1_024
+                || size != null && (IsRefusedLiteral(size) || size.IsUnsigned || size.IsLong
+                || size.Value is < 0 or > 1_024
+                || (creation.Initializer.Count != 0 && creation.Initializer.Count != size.Value)))
+            {
+                refusal = "requires a size from 0 to 1024 and a matching initializer";
+                return null;
+            }
+            var length = size?.Value ?? creation.Initializer.Count;
+            value = _ctx.MkConstArray(_ctx.MkBitVecSort(64), _ctx.MkBV(0, 32));
+            for (var index = 0; index < creation.Initializer.Count; index++)
+            {
+                if (Translate(creation.Initializer[index]) is not BitVecExpr element
+                    || element.SortSize != 32 || !IsSigned(element))
+                {
+                    refusal = "has an initializer requiring an unmodeled element conversion";
+                    return null;
+                }
+                value = _ctx.MkStore(value, _ctx.MkBV(index, 64), element);
+            }
+            var established = immutableSource && AllowEstablishedArrayAllocations;
+            var companion = MarkArrayLength($"{name}$length", established);
+            _bindingConstraints.Add(_ctx.MkEq(companion, _ctx.MkBV(length, 32)));
+            info = new ArrayInfo("i32", companion, name, Fresh: true, EstablishedNonNull: established);
+        }
+        else if (definition is ReferenceNode reference && TryGetVariable(reference.Name, out var variable)
+            && variable.Expr is ArrayExpr array && _arrayInfo.TryGetValue(reference.Name, out var existing)
+            && GetTypeWidthAndSignedness(existing.ElementType) == (32u, true))
+        {
+            value = array;
+            info = existing with
+            {
+                Identity = existing.Identity ?? reference.Name,
+                EstablishedNonNull = existing.EstablishedNonNull && immutableSource
+            };
+            if (!info.EstablishedNonNull)
+                TouchedNullableReferenceSort = true;
+        }
+        else
+        {
+            refusal = "is not a modeled int32 array allocation or reference";
+            return null;
+        }
+
+        _variables[name] = (value, "i32[]");
+        _arrayInfo[name] = info;
+        _variables[$"{name}$length"] = (info.LengthExpr!, "u32");
+        return new ReferenceNode(definition.Span, name);
+    }
+
+    internal ReferenceNode? BindArrayStore(
+        ReferenceNode array, ExpressionNode index, ExpressionNode definition, out string? refusal)
+    {
+        refusal = null;
+        if (!TryGetVariable(array.Name, out var variable) || variable.Expr is not ArrayExpr previous
+            || !_arrayInfo.TryGetValue(array.Name, out var info)
+            || GetTypeWidthAndSignedness(info.ElementType) != (32u, true)
+            || Translate(index) is not BitVecExpr offset || offset.SortSize != 32
+            || !ArrayIndexIsInRange(array.Name, offset)
+            || Translate(definition) is not BitVecExpr value || value.SortSize != 32 || !IsSigned(value))
+        {
+            refusal = "requires int32 elements and a provably in-range int32 index";
+            return null;
+        }
+        var alias = BindArrayValue(array, "i32[]", out refusal);
+        if (alias == null)
+            return null;
+        _writesArrayParameter |= _arrayParameters.Contains(info.Identity ?? array.Name);
+        var extended = IsSigned(offset) ? _ctx.MkSignExt(32, offset) : _ctx.MkZeroExt(32, offset);
+        _variables[alias.Name] = (_ctx.MkStore(previous, extended, value), "i32[]");
+        return alias;
+    }
+
+    private bool ArrayIndexIsInRange(string name, BitVecExpr index)
+    {
+        if (_arrayEntryConditions == null || index.SortSize != 32
+            || !_arrayInfo.TryGetValue(name, out var info) || info.LengthExpr is not BitVecExpr length)
+            return false;
+        using var solver = new IsolatedSolver(_ctx, _arrayBoundsTimeoutMs);
+        foreach (var condition in _arrayEntryConditions.Concat(_bindingConstraints))
+            solver.Assert(condition);
+        var bounds = _ctx.MkAnd(
+            IsSigned(index) ? _ctx.MkBVSGE(index, _ctx.MkBV(0, 32)) : _ctx.MkTrue(),
+            _ctx.MkBVULT(index, length));
+        solver.Assert(_ctx.MkNot(bounds));
+        return solver.Check() == Status.UNSATISFIABLE;
+    }
 
     /// <summary>
     /// Z3 uninterpreted sorts for user-defined types (classes). Cached per type name so that
@@ -750,9 +889,16 @@ public sealed class ContractTranslator
     internal string? DeclarationRefusalReason { get; private set; }
 
     internal IEnumerable<string> QueryModelDependencies
-        => _registeredVariableTypes.Any(pair =>
-            !_variables.ContainsKey(pair.Key) && CanonicalScalarType(pair.Value) == null)
-            ? [ProofModelRegistry.QueryLocalDeclarations] : [];
+    {
+        get
+        {
+            if (_touchedEstablishedArrayAllocation)
+                yield return ProofModelRegistry.EstablishedArrayAllocation;
+            if (_registeredVariableTypes.Any(pair =>
+                !_variables.ContainsKey(pair.Key) && CanonicalScalarType(pair.Value) == null))
+                yield return ProofModelRegistry.QueryLocalDeclarations;
+        }
+    }
 
     private bool TryGetVariable(string name, out (Expr Expr, string Type) variable)
     {
@@ -1057,6 +1203,19 @@ public sealed class ContractTranslator
 
         if (left == null || right == null)
             return null;
+
+        if (_arrayEntryConditions != null && (left is ArrayExpr || right is ArrayExpr))
+        {
+            if (node.Operator is not (BinaryOperator.Equal or BinaryOperator.NotEqual)
+                || node.Left is not ReferenceNode leftReference || node.Right is not ReferenceNode rightReference
+                || !_arrayInfo.TryGetValue(leftReference.Name, out var leftArray)
+                || !_arrayInfo.TryGetValue(rightReference.Name, out var rightArray))
+                return Refuse("Array-state equality requires modeled reference identities.");
+            var same = GetArrayIdentity(leftReference) == GetArrayIdentity(rightReference);
+            if (!same && !leftArray.Fresh && !rightArray.Fresh)
+                return Refuse("Equality between potentially aliased array parameters is not modeled.");
+            return _ctx.MkBool(node.Operator == BinaryOperator.Equal ? same : !same);
+        }
 
         // Refuse operand typings that have no executable C# semantics.
         if (left is BitVecExpr lRefuse && right is BitVecExpr rRefuse)
@@ -1574,6 +1733,8 @@ public sealed class ContractTranslator
                     ?? $"Unknown array variable '{arrayName}'; its element type cannot be guessed.");
             if (arrayVar.Expr is ArrayExpr arrExpr)
             {
+                if (_arrayEntryConditions != null && !ArrayIndexIsInRange(arrayName, indexBv))
+                    return Refuse("Array-state access requires a provably in-range int32 index.");
                 // Extend index to 64-bit for array access (sign or zero extend based on signedness)
                 BitVecExpr normalizedIndex;
                 if (indexBv.SortSize == 64)
@@ -1837,12 +1998,20 @@ public sealed class ContractTranslator
     /// local `§ARR` therefore still discharged. The whole argument of this fix is that
     /// enumerating members of a class by hand is what keeps failing; the first attempt then
     /// enumerated by hand and missed one. Routing every mint through here is the invariant:
-    /// <b>no <c>$length</c> exists that did not set the flag.</b></para>
+    /// <b>no <c>$length</c> exists without either the flag or recorded allocation
+    /// establishment.</b> Only the immutable allocation encoder supplies that
+    /// establishment; parameters, mutable sources and oblivious modules keep the flag.</para>
     /// </summary>
-    private BitVecExpr MarkArrayLength(string lengthVarName)
+    private BitVecExpr MarkArrayLength(string lengthVarName, bool establishedNonNull = false)
     {
-        TouchedNullableReferenceSort = true;
-        return TrackBitVec(_ctx.MkBVConst(Z3Name(lengthVarName), 32), 32, isSigned: false);
+        if (establishedNonNull)
+            _touchedEstablishedArrayAllocation = true;
+        else
+            TouchedNullableReferenceSort = true;
+        var length = TrackBitVec(_ctx.MkBVConst(Z3Name(lengthVarName), 32), 32, isSigned: false);
+        if (_arrayEntryConditions != null)
+            _bindingConstraints.Add(_ctx.MkBVULE(length, _ctx.MkBV(int.MaxValue, 32)));
+        return length;
     }
 
     /// <summary>
@@ -2610,7 +2779,9 @@ public sealed class ContractTranslator
 
             // Check if we already have a length variable for this array
             if (_variables.TryGetValue(lengthVarName, out var lengthVar))
-                return lengthVar.Expr;
+                return _arrayEntryConditions != null && _arrayInfo.ContainsKey(arrayRef.Name)
+                    && lengthVar.Expr is BitVecExpr length
+                    ? TrackBitVec(length, 32, isSigned: true) : lengthVar.Expr;
 
             return Refuse($"Variable '{arrayRef.Name}' has no modeled array or list length.");
         }

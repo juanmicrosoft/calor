@@ -324,6 +324,23 @@ public sealed class ContractHasher
                 sb.Append(')');
                 break;
 
+            case ArrayCreationNode creation:
+                sb.Append("NEWARRAY(");
+                AppendRaw(sb, creation.ElementType);
+                AppendRaw(sb, creation.Name);
+                if (creation.Size == null)
+                    sb.Append("inferred");
+                else
+                    AppendExpression(sb, creation.Size);
+                sb.Append("){");
+                foreach (var element in creation.Initializer)
+                {
+                    AppendExpression(sb, element);
+                    sb.Append(';');
+                }
+                sb.Append('}');
+                break;
+
             case ArrayAccessNode arrAccess:
                 sb.Append("(IDX ");
                 AppendExpression(sb, arrAccess.Array);

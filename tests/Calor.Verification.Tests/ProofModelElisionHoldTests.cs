@@ -50,7 +50,7 @@ public sealed class ProofModelElisionHoldTests
             var cacheOptions = new VerificationCacheOptions { Enabled = true, ProjectDirectory = directory };
             using (var cache = new VerificationCache(
                 cacheOptions, 5000,
-                $"{ContractTranslator.BuildUserTypeRegistryCacheScope(ContractTranslator.BuildUserTypeRegistry(original.Ast))}|overflow={original.Ast.ShouldCheckIntegerOverflow()}"))
+                $"{ContractTranslator.BuildUserTypeRegistryCacheScope(ContractTranslator.BuildUserTypeRegistry(original.Ast))}|overflow={original.Ast.ShouldCheckIntegerOverflow()}|array-establishment={!original.Ast.HasObliviousNullability()}"))
             {
                 cache.CachePostconditionResult(
                     method.Parameters.Select(parameter => (parameter.Name, parameter.TypeName)).ToList(),

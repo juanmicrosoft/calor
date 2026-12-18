@@ -488,6 +488,312 @@ public sealed class MutableLocalEncodingTests
         }
     }
 
+    [Theory]
+    [InlineData(ContractMode.Debug)]
+    [InlineData(ContractMode.Release)]
+    public void ArrayStoreCarriesTheReturnedLengthAndKeepsItsRuntimeGuard(ContractMode mode)
+    {
+        var result = Compile(ArraySource("""
+            let int[]:items = new int[2]
+            set items[0] x
+            return items
+            """, "int[]", "result.Length == 2 && result[0] == x && result[1] == 0"), mode);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Proven, outcome.Status);
+        Assert.True(outcome.ElisionHeld);
+        Assert.DoesNotContain(Z3Verifier.NullableReferenceModelAssumption, outcome.Assumptions);
+        Assert.Contains(outcome.ModelDependencies, dependency =>
+            dependency.Form == ProofModelRegistry.ArrayState && dependency.ElisionHeld);
+        Assert.Contains(outcome.ModelDependencies, dependency =>
+            dependency.Form == ProofModelRegistry.EstablishedArrayAllocation && dependency.ElisionHeld);
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+        using var runtime = Runtime(result);
+        foreach (var x in new[] { int.MinValue, 0, int.MaxValue })
+        {
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x], out _, out var value));
+            Assert.Equal(new[] { x, 0 }, Assert.IsType<int[]>(value));
+        }
+    }
+
+    [Fact]
+    public void ArrayAliasesShareStoresButScalarSnapshotsKeepTheirEarlierValue()
+    {
+        var result = Compile(ArraySource("""
+            let int[]:items = new int[1]
+            let int[]:alias = items
+            let int:entry = items[0]
+            set alias[0] x
+            return items[0] + entry
+            """, postcondition: "result == x"));
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        using var runtime = Runtime(result);
+        foreach (var x in new[] { int.MinValue, -1, 0, 1, int.MaxValue })
+        {
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x], out _, out var value));
+            Assert.Equal(x, Assert.IsType<int>(value));
+        }
+    }
+
+    [Fact]
+    public void WrongStoredValueIsRefutedAtAnExecutableCounterexample()
+    {
+        var (result, model) = ExpectedRefutation.Verify(ArraySource("""
+            let int[]:items = new int[1]
+            set items[0] x + 1
+            return items[0]
+            """, postcondition: "result == x"));
+        var x = int.Parse(Assert.Single(model.Bindings, binding => binding.Name == "x").Value,
+            CultureInfo.InvariantCulture);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [x], out var detail));
+        Assert.Contains("ContractViolationException", detail);
+    }
+
+    [Fact]
+    public void EqualContentsDoNotMakeDistinctFreshArraysReferenceEqual()
+    {
+        var result = Compile(ArraySource("""
+            let int[]:first = new int[1]
+            let int[]:second = new int[1]
+            return first != second
+            """, "bool", "result"));
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var value));
+        Assert.True(Assert.IsType<bool>(value));
+    }
+
+    [Fact]
+    public void ArrayParameterStoreRetainsTheReferenceModelAssumption()
+    {
+        var source = ArraySource("set items[0] x\nreturn items[0]", postcondition: "result == x")
+            .Replace("(int:x)", "(int:x, int[]:items | (#.Length > 0))", StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Assumed, outcome.Status);
+        Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, outcome.Assumptions);
+        using var runtime = Runtime(result);
+        var items = new int[1];
+        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [17, items], out _, out var value));
+        Assert.Equal(17, Assert.IsType<int>(value));
+        Assert.Equal(17, items[0]);
+    }
+
+    [Fact]
+    public void DistinctParameterModelNamesItsAliasingAssumptionAndKeepsTheFailingGuard()
+    {
+        var source = ArraySource("set items[0] x\nset other[0] 0\nreturn items[0]", postcondition: "result == x")
+            .Replace("(int:x)", "(int:x, int[]:items | (#.Length > 0), int[]:other | (#.Length > 0))",
+                StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Assumed, outcome.Status);
+        Assert.Contains(Z3Verifier.ArrayParameterSeparationAssumption, outcome.Assumptions);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.Completed,
+            runtime.InvokeArguments("Compute", [17, new int[1], new int[1]], out _, out _));
+        var aliased = new int[1];
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [17, aliased, aliased], out _));
+    }
+
+    [Theory]
+    [InlineData("items[1]")]
+    [InlineData("items[x] + 1")]
+    public void UnusedArrayReadsStillRequireBoundsAtTheBindingSite(string expression)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-unused-read-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = ArraySource("let int[]:items = new int[1]\nlet int:ignored = items[0]\nreturn x");
+            foreach (var _ in new[] { 0, 1 })
+                Assert.Contains(Compile(source, cacheDirectory: directory).Diagnostics,
+                    diagnostic => diagnostic.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+            var edited = Compile(source.Replace("items[0]", expression, StringComparison.Ordinal),
+                cacheDirectory: directory);
+            Assert.Contains(edited.Diagnostics, diagnostic => diagnostic.Verification?.Status == ProofStatus.Unsupported);
+            Assert.DoesNotContain(edited.Diagnostics, diagnostic => diagnostic.Verification?.Status == ProofStatus.Proven);
+            Assert.Contains("ContractViolationException", edited.GeneratedCode);
+            using var runtime = Runtime(edited);
+            Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [1], out var detail));
+            Assert.Contains("IndexOutOfRangeException", detail);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("let int[]:items = new int[1]\nset items[x] x\nreturn items[0]")]
+    [InlineData("let int[]:items = new int[1]\nset items[1] x\nreturn items[0]")]
+    [InlineData("let int[]:items = new int[1]\nif x > 0\n  set items[0] x\nreturn items[0]")]
+    [InlineData("let int[]:items = new int[x]\nreturn x")]
+    public void ArrayStatesOutsideTheBoundedSurfaceRemainUnsupported(string body)
+    {
+        var result = Compile(ArraySource(body, postcondition: "result == x"));
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Verification?.Status == ProofStatus.Unsupported);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Verification?.Status == ProofStatus.Proven);
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+    }
+
+    [Fact]
+    public void ArraySizeEditCannotReuseAColdOrWarmLengthProof()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-array-cache-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = ArraySource("let int[]:items = new int[2]\nreturn items.Length", postcondition: "result == 2");
+            foreach (var _ in new[] { 0, 1 })
+                Assert.Contains(Compile(source, cacheDirectory: directory).Diagnostics,
+                    diagnostic => diagnostic.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+            var edited = Compile(source.Replace("new int[2]", "new int[3]", StringComparison.Ordinal),
+                cacheDirectory: directory);
+            Assert.Contains(edited.Diagnostics, diagnostic => diagnostic.Verification?.Status == ProofStatus.Refuted);
+            using var runtime = Runtime(edited);
+            Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0], out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("let int[]:items = new int[]{x, 0}\nreturn items[0]",
+        "let int[]:items = new int[]{0, x}\nreturn items[0]")]
+    [InlineData("let int[]:items = new int[2]\nset items[0] x\nreturn items[0]",
+        "let int[]:items = new int[2]\nset items[1] x\nreturn items[0]")]
+    public void ArrayInitializerAndStoreIndexEditsCannotReuseWarmProofs(string original, string edited)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-array-edit-cache-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            foreach (var _ in new[] { 0, 1 })
+                Assert.Contains(Compile(ArraySource(original), cacheDirectory: directory).Diagnostics,
+                    diagnostic => diagnostic.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+            var result = Compile(ArraySource(edited), cacheDirectory: directory);
+            Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Verification?.Status == ProofStatus.Refuted);
+            using var runtime = Runtime(result);
+            Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [17], out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ArrayWriteSetRecordsStoresThroughBothSourceAliases()
+    {
+        var options = new CompilationOptions
+        {
+            VerifyContracts = true,
+            VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
+        };
+        var result = Program.Compile(ArraySource("""
+            let int[]:items = new int[1]
+            let int[]:alias = items
+            set items[0] x
+            set alias[0] x
+            return items[0]
+            """), "write-set.calr", options);
+        Assert.False(result.HasErrors, string.Join("; ", result.Diagnostics.Errors.Select(error => error.Message)));
+        Assert.Equal(new[] { "alias", "items" }, Assert.Single(options.VerificationResults!.Functions).ArrayWriteSet);
+    }
+
+    [Fact]
+    public void ArrayElementEntryPredicatesWaitForMutationRecheckModeling()
+    {
+        var source = ArraySource("set items[0] -1\nreturn 0", postcondition: "result == 0")
+            .Replace("(int:x)", "(int:x, int[]:items | (#[0] >= 0))", StringComparison.Ordinal);
+        var result = Compile(source);
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Verification is { Status: ProofStatus.Unsupported } proof
+            && proof.Reason!.Contains("refinement rechecks", StringComparison.Ordinal));
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+    }
+
+    [Theory]
+    [InlineData("var int[]:items = new int[1]\nset items[0] x\nreturn items[0]", false)]
+    [InlineData("let int[]:items = new int[1]\nvar int[]:alias = items\nset alias[0] x\nreturn items[0]", false)]
+    [InlineData("let int[]:items = new int[1]\nset items[0] x\nreturn items[0]", true)]
+    public void MutableSourcesAndObliviousModulesKeepArrayDemotion(string body, bool oblivious)
+    {
+        var source = ArraySource(body);
+        if (oblivious)
+            source = source.Replace("overflow unchecked", "overflow unchecked nullable oblivious", StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Assumed, outcome.Status);
+        Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, outcome.Assumptions);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [17], out _, out var value));
+        Assert.Equal(17, Assert.IsType<int>(value));
+    }
+
+    [Fact]
+    public void ObliviousModuleCannotReuseAnEstablishedArrayProofFromTheWarmCache()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "calor-array-nullability-cache-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = ArraySource("let int[]:items = new int[1]\nset items[0] x\nreturn items[0]");
+            foreach (var _ in new[] { 0, 1 })
+                Assert.Contains(Compile(source, cacheDirectory: directory).Diagnostics,
+                    diagnostic => diagnostic.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+            var oblivious = source.Replace("overflow unchecked", "overflow unchecked nullable oblivious", StringComparison.Ordinal);
+            foreach (var _ in new[] { 0, 1 })
+            {
+                var result = Compile(oblivious, cacheDirectory: directory);
+                var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+                Assert.Equal(ProofStatus.Assumed, outcome.Status);
+                Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, outcome.Assumptions);
+                Assert.Contains("ContractViolationException", result.GeneratedCode);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FreshArrayStoresDoNotReadUnrelatedArrayOrStringParameters()
+    {
+        var source = ArraySource("let int[]:items = new int[1]\nset items[0] x\nreturn items[0]")
+            .Replace("(int:x)", "(int:x, int[]:unusedFirst, int[]:unusedSecond, string:unusedText)",
+                StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Proven, outcome.Status);
+        Assert.Empty(outcome.Assumptions);
+        Assert.True(outcome.ElisionHeld);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.Completed,
+            runtime.InvokeArguments("Compute", [17, null, null, null], out _, out var value));
+        Assert.Equal(17, Assert.IsType<int>(value));
+    }
+
+    [Fact]
+    public void ContradictoryArrayEntryPredicatesCannotBecomeCleanAllocationProofs()
+    {
+        var source = ArraySource("let int[]:items = new int[1]\nset items[0] x\nreturn items[0]")
+            .Replace("(int:x)", "(int:x | (# > 0 && # < 0))", StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcomes = result.Diagnostics.Where(diagnostic => diagnostic.Verification != null)
+            .Select(diagnostic => diagnostic.Verification!).ToArray();
+        Assert.Contains(outcomes, outcome => outcome.IsVacuous);
+        Assert.DoesNotContain(outcomes, outcome => outcome.Status == ProofStatus.Proven && !outcome.IsVacuous);
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+    }
+
+    private static string ArraySource(string body, string output = "int", string postcondition = "result == x")
+        => Source(body, output, postcondition)
+            .Replace("\n      !\n", "\n      ! alloc, mut\n", StringComparison.Ordinal);
+
     private static GeneratedRuntime Runtime(CompilationResult result) => GeneratedRuntime.Compile(
         "MutableLocal_" + Guid.NewGuid().ToString("N"), result.GeneratedCode, "MutableLocal");
 

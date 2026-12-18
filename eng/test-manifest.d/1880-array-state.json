@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 18,
+  "note": "#1880: bounded int32 array stores, aliases, returned length, CLR refutation, explicit parameter assumptions, refusal boundaries and cold/warm mutation controls"
+}

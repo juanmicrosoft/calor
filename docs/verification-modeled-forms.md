@@ -154,7 +154,9 @@ stops compiling.
 said "numeric and array contracts are unaffected". That was accurate and it was the hole: the class
 is not *strings*, it is **a sort Z3 models as total where the .NET value can be null**, and arrays
 and user-type sorts are two more members of it. `TouchedNullableReferenceSort` is set where those
-sorts are minted and drives the same demotion.
+sorts are minted and drives the same demotion. The only array exception is
+recorded immutable fresh-allocation establishment in §4.2; input references
+and user-type sorts keep the flag.
 
 **The query, not the signature, determines the reach.** Unread arrays and
 class-typed parameters create no reference sort. An unread floating-point
@@ -170,9 +172,48 @@ Proofs newly enabled by omitting unread nonprimitive declarations carry
 restoration reapplies the live hold policy; neither time nor a warm cache
 promotes them.
 
-**How it gets lifted.** #875 (make `str` genuinely non-nullable at the binder) removes D3's premise;
-a separate fix for the count/index operations removes D12's. Each case proved safe can have the
-demotion lifted, using D12's predicate-vs-index split above.
+**How it gets lifted.** #875 tracks source-level non-null establishment, not
+just a non-nullable type annotation; an unguarded C# caller can still pass null.
+Count/index operations additionally need the D12/D13 settlement. §4.2 implements
+only the immutable fresh-array allocation slice.
+
+### 4.2 Bounded array-state encoding
+
+The postcondition body encoder supports straight-line `int[]` allocations,
+initializers, aliases and element stores. Literal allocation sizes range from
+0 to 1024. Stores use the current array version; aliases share updates, scalar
+snapshots retain their earlier values, and returned arrays retain their length.
+Distinct fresh allocations have distinct reference identities even when their
+contents match.
+
+Every access must have an index proved in range from entry predicates and
+current scalar definitions. Unknown bounds, symbolic allocation sizes, branching
+array bodies, allocations or stores for other element types, computed array bases, reference reassignments
+and element-bearing entry refinements remain `Unsupported`. This is not a
+normal-return assumption that silently drops out-of-range paths.
+
+**Immutable fresh allocations can be `Proven`; their guards remain.** In a
+non-oblivious module, an allocation, its immutable aliases and a result returned
+from them have recorded non-null establishment. Only this allocation path can
+mint a length without the `reference-model` flag. A mutable binding or alias,
+an input array, and every oblivious module retain demotion. No dereference
+establishes non-null. Guard-based establishment remains pending the shared
+string/array work in #875; this is only the allocation slice of #1851.
+
+Queries that read multiple array parameters and write to one additionally name
+`array-parameter-separation`; an aliased caller can violate that assumption,
+and its runtime postcondition guard remains. Unread parameters are not minted
+while updating known aliases. Both `array-state` and `established-array-allocation` are under the
+0.35 elision hold. The fixtures cover held proofs, executable refutations and
+unsupported cases; #1880's soundness-sweep acceptance is still outstanding.
+
+Each function result records syntactic array-write targets. This is not a
+complete interprocedural heap summary: computed targets carry `<computed>`,
+and callers must separately account for calls and aliases before using it for
+loop havoc. The semantics version and structural cache keys cover allocation
+sizes, initializer elements, stores and their indices.
+Cache scope also includes module nullability, so an oblivious module cannot
+reuse a non-oblivious module's established-allocation proof.
 
 ## 5. Typed bug-pattern analysis
 
