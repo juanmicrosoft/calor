@@ -3464,6 +3464,92 @@
         "semanticsVersion": "z3-executable-semantics-v17"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.0.0",
+      "utc": "2026-12-18T12:23:33Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: #1878 scalar SSA refutes four false absolute-value contracts and C-RETRO-807. Inspected #2178 comment 7832526384 and the failing unchanged 3.0.0 sweep at 27120b0e480e8416572374348571e0cf78985d19 before amendment. Each slot had one control mismatch; all ten witnesses violated O1 with guards retained. No new proof or schedule credit.",
+      "reviewedPr": 2183,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "417e68c3b36aba8b8e285c2d4a0ec02f333db1fb",
+      "event": "a2c30fe582bd9ae118b336a3c6ab62e8a4801227",
+      "frozenAtUtc": "2026-12-18T15:06:26Z",
+      "recordedFrom": {
+        "commit": "0947c4b043dbcefd7e65a293253c48f8501ff616",
+        "runner": "local macOS arm64"
+      },
+      "fixtureSha256": "f22be78fc7ad48eb008fd1a73eb2c659d6575464ffe6608442a9c791a630fd75",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 705,
+      "retiredIdCount": 24,
+      "casesIndexSha256": "4414571af60a6274989bd88abc75c6812db03eaf99e1a0c097821efe96041df3",
+      "translator": {
+        "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
+        "semanticsVersion": "z3-executable-semantics-v17"
+      },
+      "verdictChanges": [
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-005",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(50347066) is not 1"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-006",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(16792634) is not -1"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-007",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(0) is not positive"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-008",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(2) equals 2"
+        },
+        {
+          "case": "R1-CTRL-RETRO-FIXED-007",
+          "from": "no-claim/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: C-RETRO-807 returns x + 2, not x + 1, at x = 2147483641"
+        }
+      ]
+    },
+    {
+      "version": "4.1.0",
+      "utc": "2026-12-18T12:33:45Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: add two safe and two seeded scalar SSA controls after inspecting the 4.0.0 sweep. No change to the original allocation or verdicts. Pre-merge correction after inspecting the 1,444-execution run: apply decision 2 and procedure step 5, raising the ceiling from 1,498 to 1,506 rather than consuming eight unallocated executions. Neither ceiling stopped the run.",
+      "reviewedPr": 2183,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "6b276b3ede09167a6547f79adb3213a550a2b07a",
+      "event": "a2c30fe582bd9ae118b336a3c6ab62e8a4801227",
+      "frozenAtUtc": "2026-12-18T15:06:26Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 709,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "560cc376fdd5c8e09382a5bfa018471c749b21d6",
+        "runner": "local macOS arm64"
+      },
+      "casesIndexSha256": "669972bf396601102ee2c89ca5a30745e0ac7c9efb5d66ea9ba4861ff32dbaf0",
+      "fixtureSha256": "4b1bbf257a406844a21635331d0ea625dfcd720e1a6dbbe345ff73c781b5f887",
+      "translator": {
+        "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
+        "semanticsVersion": "z3-executable-semantics-v17"
+      },
+      "verdictChanges": []
     }
   ]
 }
