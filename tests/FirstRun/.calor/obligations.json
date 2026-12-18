@@ -1,0 +1,6 @@
+{
+  "protectedPaths": ["Acceptance/", "Rewards.slnx", "NuGet.Config", "global.json"],
+  "trustRoots": "locked",
+  "lockedPaths": ["Kernel"],
+  "manifestPins": {}
+}

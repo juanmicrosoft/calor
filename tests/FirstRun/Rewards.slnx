@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Before/Before.csproj" />
+  <Project Path="Acceptance/Acceptance.csproj" />
+</Solution>

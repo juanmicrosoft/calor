@@ -1,0 +1,9 @@
+--- a/Kernel/Eligibility.calr
++++ b/Kernel/Eligibility.calr
+@@ -1,5 +1,6 @@
+ module Rewards Rewards overflow unchecked
+   module Eligibility
+     func Qualifies (int:points) → bool
+       !
++      => result == (points >= 100)
+       return (points >= 100)
