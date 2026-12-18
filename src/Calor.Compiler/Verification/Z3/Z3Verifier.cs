@@ -1583,11 +1583,19 @@ public static class FunctionBodyEncoder
                 var (substituted, substReason) = SubstituteBindings(ret.Expression, env);
                 if (substituted == null)
                     return (null, substReason);
-                if (substituted is ArrayCreationNode)
+                if (substituted is ArrayCreationNode creation)
                 {
                     substituted = translator.BindArrayValue(substituted, null, out substReason);
                     if (substituted == null)
                         return (null, substReason);
+                    if (arithmeticSafetyOnly && atExit != null)
+                    {
+                        var (exit, reason) = atExit(substituted, env);
+                        var safety = translator.GetCheckedArithmeticSafety(creation);
+                        return exit is BoolExpr exitSafety && safety != null
+                            ? (ctx.MkAnd(safety, exitSafety), null)
+                            : (null, reason ?? "returned array initializer arithmetic is not modeled");
+                    }
                 }
                 if (atExit != null)
                     return atExit(substituted, env);
@@ -1660,11 +1668,11 @@ public static class FunctionBodyEncoder
                 }
                 else
                 {
-                    // Substitution alone would skip the access if the local is never read.
+                    // An unused initializer still executes, including length and element reads.
                     if (modelDependencies.Contains(ProofModelRegistry.ArrayState)
-                        && ContainsArrayElementRead(substInit) && translator.Translate(substInit) == null)
+                        && translator.Translate(substInit) == null)
                         return (null, translator.DiagnoseTranslationFailure(substInit)
-                            ?? "array access in a binding initializer is outside the modeled surface");
+                            ?? "binding initializer is outside the array-state model");
                     boundValue = substInit is IntLiteralNode { IsUnsigned: false, IsLong: false } literal
                         ? translator.BindInt32Constant(literal)
                         : substInit;

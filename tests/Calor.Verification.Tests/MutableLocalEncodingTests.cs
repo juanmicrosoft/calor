@@ -638,6 +638,34 @@ public sealed class MutableLocalEncodingTests
     }
 
     [Fact]
+    public void UnusedParameterLengthStillRequiresTheReferenceModel()
+    {
+        var source = ArraySource("let int[]:items = new int[1]\nlet int:ignored = input.Length\nset items[0] x\nreturn items[0]")
+            .Replace("(int:x)", "(int:x, int[]:input)", StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Assumed, outcome.Status);
+        Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, outcome.Assumptions);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [1, null], out var detail));
+        Assert.Contains("NullReferenceException", detail);
+    }
+
+    [Fact]
+    public void CheckedReturnedInitializerDoesNotHideOverflow()
+    {
+        var source = ArraySource("return new int[]{x + 1}", "int[]", "result.Length == 1")
+            .Replace("overflow unchecked", "overflow checked", StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Verification != null).Verification!;
+        Assert.Equal(ProofStatus.Assumed, outcome.Status);
+        Assert.Contains(Z3Verifier.CheckedArithmeticAssumption, outcome.Assumptions);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [int.MaxValue], out var detail));
+        Assert.Contains("OverflowException", detail);
+    }
+
+    [Fact]
     public void ArraySizeEditCannotReuseAColdOrWarmLengthProof()
     {
         var directory = Path.Combine(Path.GetTempPath(), "calor-array-cache-" + Guid.NewGuid().ToString("N"));
