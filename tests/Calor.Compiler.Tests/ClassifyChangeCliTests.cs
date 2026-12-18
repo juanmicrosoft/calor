@@ -66,6 +66,7 @@ public sealed class ClassifyChangeCliTests : IDisposable
     [InlineData("!\n    =>", "! cw\n    =>", "effect-row", IdKind.Function)]
     [InlineData("      => (result <= y)", "      => (result <= y + 1)", "postcondition", IdKind.Method)]
     [InlineData(" | (# >= 0)", "", "signature", IdKind.Function)]
+    [InlineData("  func First public (int:x |", "  /// verification-coverage exempt\n  func First public (int:x |", "verification-coverage", IdKind.Function)]
     [InlineData("invariant (1 > 0)", "invariant (1 >= 0)", "invariant", IdKind.Module)]
     [InlineData("    => (result <= x)\n", "", "postcondition", IdKind.Function)]
     [InlineData("    return System.Math.Min(x, y)", "    raw member:checked-block:Other:preserved 9\nreturn x;", "preserved-csharp", IdKind.Module)]

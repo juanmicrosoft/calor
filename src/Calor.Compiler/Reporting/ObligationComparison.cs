@@ -16,6 +16,8 @@ namespace Calor.Compiler.Reporting;
 internal static class ObligationComparison
 {
     internal const string PolicyPath = ".calor/obligations.json";
+    internal static bool CoverageExempt(Token token) =>
+        token.DocComment?.Split('\n').Any(line => line.Trim() == "verification-coverage exempt") == true;
     internal sealed record Policy(string[] ProtectedPaths, string? ApprovalPublicKey, string TrustRoots = "unlocked",
         string[]? LockedPaths = null, Dictionary<string, string>? ManifestPins = null);
     internal sealed record Entry(string Mode, string Oid)
@@ -347,6 +349,9 @@ internal static class ObligationComparison
                 throw new InvalidDataException($"Missing or ambiguous persisted identity for {file}: {identity.Name}.");
             var id = persisted.Id;
             result.Add((id, "declaration"), Hash(identity.Key));
+            if (tokens.ElementAtOrDefault(LowerBound(node.Span.Start)) is { } first
+                && first.Span.Start == node.Span.Start && CoverageExempt(first))
+                result.Add((id, "verification-coverage"), Hash("exempt"));
             var effects = Rows(node).ToArray();
             if (effects.Length != 0) result.Add((id, "effect-row"), Hash(effects));
             switch (node)

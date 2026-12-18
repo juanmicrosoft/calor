@@ -2,12 +2,18 @@ using System.CommandLine;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Calor.Compiler.Analysis;
+using Calor.Compiler.Ast;
 using Calor.Compiler.Diagnostics;
+using Calor.Compiler.Effects;
+using Calor.Compiler.Effects.Manifests;
 using Calor.Compiler.Ids;
 using Calor.Compiler.Init;
 using Calor.Compiler.Parsing;
+using Calor.Compiler.Reporting;
 using Calor.Compiler.Telemetry;
 using Calor.Compiler.Verification;
+using Calor.Compiler.Verification.Obligations;
 using Calor.Compiler.Verification.Z3;
 using Calor.Compiler.Verification.Z3.Cache;
 
@@ -81,6 +87,14 @@ public static class VerifyCommand
                 + "(frozen, final), mechanically decide whether the named declaration's "
                 + "requires/=> conjunction was weakened — prints a JSON verdict, exit 0"
         };
+        var obligationsOption = new Option<bool>("--obligations")
+        {
+            Description = "Report contracts and tracker obligations without writing C#"
+        };
+        var strictOption = new Option<bool>("--strict")
+        {
+            Description = "With --obligations, exit 3 for incomplete conditional normal-return verification"
+        };
 
         var command = new Command("verify", "Verify contracts in Calor files using Z3 SMT solver")
         {
@@ -92,7 +106,9 @@ public static class VerifyCommand
             noCacheOption,
             clearCacheOption,
             noImplicitSystemOption,
-            weakeningOption
+            weakeningOption,
+            obligationsOption,
+            strictOption
         };
 
         // Exit code returned from the action: a code parked only on
@@ -100,6 +116,13 @@ public static class VerifyCommand
         command.SetAction(async (parseResult, cancellationToken) =>
         {
             var weakeningDeclaration = parseResult.GetValue(weakeningOption);
+            var obligations = parseResult.GetValue(obligationsOption);
+            var strict = parseResult.GetValue(strictOption);
+            if (strict && !obligations || obligations && weakeningDeclaration != null)
+            {
+                Console.Error.WriteLine("--strict requires --obligations; --obligations cannot be combined with --weakening-check.");
+                return 2;
+            }
             if (weakeningDeclaration != null)
             {
                 return ExecuteWeakeningCheck(
@@ -116,7 +139,7 @@ public static class VerifyCommand
                 parseResult.GetValue(timeoutOption),
                 parseResult.GetValue(noCacheOption),
                 parseResult.GetValue(clearCacheOption),
-                !parseResult.GetValue(noImplicitSystemOption));
+                !parseResult.GetValue(noImplicitSystemOption), obligations, strict);
         });
 
         return command;
@@ -130,7 +153,7 @@ public static class VerifyCommand
         int timeout,
         bool noCache,
         bool clearCache,
-        bool includeImplicitSystemUsing)
+        bool includeImplicitSystemUsing, bool obligations, bool strict)
     {
         var telemetry = CalorTelemetry.IsInitialized ? CalorTelemetry.Instance : null;
         telemetry?.SetCommand("verify");
@@ -142,6 +165,7 @@ public static class VerifyCommand
         var sw = Stopwatch.StartNew();
 
         var results = new List<FileVerificationResult>();
+        var observations = obligations ? new List<ObservedFile>() : null;
         // Compiler diagnostics aggregated across all files for the envelope's
         // top-level diagnostics[]; the resolver maps each diagnostic to its
         // enclosing declaration ID from the file's parsed AST.
@@ -207,7 +231,8 @@ public static class VerifyCommand
 
             try
             {
-                var result = await VerifyFileAsync(file, verbose, timeout, noCache, clearCache, declarationIds, statusWriter, includeImplicitSystemUsing);
+                var result = await VerifyFileAsync(file, verbose, timeout, noCache, clearCache, declarationIds,
+                    statusWriter, includeImplicitSystemUsing, observations);
                 results.Add(result);
                 aggregatedDiagnostics.AddRange(result.Diagnostics);
 
@@ -230,7 +255,9 @@ public static class VerifyCommand
         }
 
         // Format output
-        var formatted = FormatOutput(results, format, aggregatedDiagnostics, declarationIds);
+        var report = observations == null ? null : new ObligationReport(observations, strict, files.Length, hasErrors);
+        var formatted = report == null ? FormatOutput(results, format, aggregatedDiagnostics, declarationIds)
+            : report.Render(format, aggregatedDiagnostics, declarationIds);
 
         // Write output
         if (output != null)
@@ -244,7 +271,7 @@ public static class VerifyCommand
         }
 
         // Exit code based on results (returned from the action).
-        var exitCode = hasErrors ? 1 : 0;
+        var exitCode = report?.ExitCode ?? (hasErrors ? 1 : 0);
 
         sw.Stop();
         var totalContracts = results.Sum(r => r.Summary.Total);
@@ -257,7 +284,7 @@ public static class VerifyCommand
             ["provenContracts"] = totalProven.ToString()
         });
 
-        if (exitCode != 0)
+        if (exitCode == 1)
         {
             IssueReporter.PromptForIssue(telemetry?.OperationId ?? "unknown", "verify", "Contract verification found issues");
         }
@@ -273,12 +300,17 @@ public static class VerifyCommand
         bool clearCache,
         DeclarationIdResolver declarationIds,
         TextWriter? statusWriter,
-        bool includeImplicitSystemUsing)
+        bool includeImplicitSystemUsing, List<ObservedFile>? observations)
     {
-        var source = await File.ReadAllTextAsync(file.FullName);
+        var bytes = observations == null ? null : await File.ReadAllBytesAsync(file.FullName);
+        var source = bytes == null ? await File.ReadAllTextAsync(file.FullName)
+            : new System.Text.UTF8Encoding(false, true).GetString(
+                bytes.AsSpan(bytes.AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble) ? 3 : 0));
+        var loader = observations == null ? null : new ManifestLoader();
+        using var context = loader == null ? null : new CompilationContext { SharedEffectResolver = new EffectResolver(loader) };
         var cacheOptions = new VerificationCacheOptions
         {
-            Enabled = !noCache,
+            Enabled = !noCache && observations == null,
             ClearBeforeVerification = clearCache,
             ProjectDirectory = Path.GetDirectoryName(file.FullName)
         };
@@ -289,12 +321,23 @@ public static class VerifyCommand
             Verbose = verbose,
             StatusWriter = statusWriter,
             VerifyContracts = true,
+            VerifyRefinements = observations != null,
+            ElideProvenGuards = observations == null,
+            Context = context,
             ProjectDirectory = Path.GetDirectoryName(file.FullName),
             VerificationCacheOptions = cacheOptions,
             VerificationTimeoutMs = (uint)timeout
         };
 
         var result = Program.Compile(source, file.FullName, options);
+        if (observations != null && bytes != null && loader != null)
+        {
+            // This run already forces all guards. Inspect that in-memory control;
+            // never publish generated code or borrow a hash from a logical path.
+            var input = new ProofInput(file.FullName, file.FullName, ProofInventory.Digest(bytes), "", "", "");
+            var evidence = ProofObservations.Read(input, bytes.Length, source, options, result, loader, result.GeneratedCode);
+            observations.Add(ObservedFile.Read(evidence, result.Ast, source, options));
+        }
 
         // Feed the declaration-ID resolver whenever parsing got far enough to
         // produce an AST — even for error-bearing files, so their diagnostics
@@ -308,7 +351,7 @@ public static class VerifyCommand
         var summary = moduleResult?.GetSummary() ?? new VerificationSummary(0, 0, 0, 0, 0);
 
         var functions = new List<FunctionVerificationOutput>();
-        if (moduleResult != null)
+        if (moduleResult != null && observations == null)
         {
             foreach (var funcResult in moduleResult.Functions)
             {
@@ -331,6 +374,283 @@ public static class VerifyCommand
             summary,
             functions,
             result.Diagnostics);
+    }
+
+    internal sealed record DomainCheck(string Status, string? Reason = null,
+        IReadOnlyList<string>? Assumptions = null, Counterexample? Counterexample = null)
+    {
+        public static DomainCheck From(ProofOutcome? outcome) => outcome == null
+            ? new("unavailable", "No solver outcome.")
+            : new(outcome.IsVacuous ? "vacuous" : outcome.StatusName, outcome.Reason,
+                outcome.Assumptions, outcome.Counterexample);
+
+        public bool Clean => Status is "proven" or "trivial" && Assumptions is not { Count: > 0 };
+    }
+
+    internal sealed record Coverage(string Id, string Name, string Role, string Presence,
+        DomainCheck Consistency, DomainCheck Definedness);
+
+    internal sealed record TrackerRole(string Status, string Role);
+
+    internal sealed record ObservedFile(ProofFile Evidence, List<Coverage> Coverage, List<string> Gaps,
+        Dictionary<string, TrackerRole> Tracker)
+    {
+        private static IEnumerable<(AstNode Node, AstNode? Parent)> SourceTree(ModuleNode module)
+        {
+            var seen = new HashSet<AstNode>(ReferenceEqualityComparer.Instance);
+            var pending = new Stack<(AstNode Node, AstNode? Parent)>();
+            pending.Push((module, null));
+            while (pending.TryPop(out var next))
+            {
+                if (!seen.Add(next.Node)) continue;
+                yield return next;
+                foreach (var child in RecursiveAstWalker.GetAllChildren(next.Node))
+                    pending.Push((child, next.Node));
+            }
+        }
+
+        public static ObservedFile Read(ProofFile evidence, ModuleNode? module, string source, CompilationOptions options)
+        {
+            var file = new ObservedFile(evidence, [], [], []);
+            if (module == null || evidence.Declarations == null) return file;
+            var exemptions = new Lexer(source, new DiagnosticBag()).TokenizeAllForParser()
+                .Where(ObligationComparison.CoverageExempt).Select(t => t.Span.Start).ToHashSet();
+            var nodes = SourceTree(module).ToArray();
+            var byStart = nodes.ToLookup(n => (n.Node.Span.Start, n.Node.GetType().Name));
+            var types = module.RefinementTypes.ToDictionary(t => t.Name, StringComparer.Ordinal);
+            var tracker = options.ObligationResults;
+            foreach (var obligation in tracker?.Obligations ?? [])
+            {
+                var role = obligation.Kind switch
+                {
+                    ObligationKind.RefinementEntry => "entry",
+                    ObligationKind.RefinementReturn => "return",
+                    ObligationKind.ProofObligation => "proof",
+                    ObligationKind.IndexBounds => "body-safety",
+                    ObligationKind.Subtype when obligation.ParameterName == null => "call",
+                    ObligationKind.Subtype => "write",
+                    _ => "unclassified"
+                };
+                file.Tracker.Add(obligation.Id, new(obligation.Status.ToString(), role));
+            }
+            var refinedTargets = new HashSet<string>(StringComparer.Ordinal);
+            var byOwner = evidence.Sites.ToLookup(s => s.FunctionId);
+            foreach (var d in evidence.Declarations)
+            {
+                var matches = byStart[(d.Start, d.Kind)].ToArray();
+                if (matches.Length != 1)
+                {
+                    file.Gaps.Add($"{d.Id}: ambiguous source role.");
+                    continue;
+                }
+                var (node, parent) = matches[0];
+                var role = d.Kind;
+                var name = d.Name;
+                var visibility = d.DeclaredVisibility;
+                var start = d.Start;
+                IReadOnlyList<ParameterNode> parameters = [];
+                IReadOnlyList<RequiresNode> requires = [];
+                IReadOnlyList<EnsuresNode> posts = [];
+                OutputNode? output = null;
+                switch (node)
+                {
+                    case FunctionNode f:
+                        (role, parameters, requires, posts, output) = ("function", f.Parameters, f.Preconditions, f.Postconditions, f.Output);
+                        break;
+                    case MethodNode m:
+                        (role, parameters, requires, posts, output) = ("method", m.Parameters, m.Preconditions, m.Postconditions, m.Output);
+                        if (m.IsAbstract || m.IsExtern || m.IsPartial && m.Body.Count == 0)
+                            role = "signature";
+                        break;
+                    case ConstructorNode c:
+                        (role, parameters, requires) = ("constructor", c.Parameters, c.Preconditions);
+                        break;
+                    case OperatorOverloadNode o:
+                        (role, parameters, requires, posts, output) = ("operator", o.Parameters, o.Preconditions, o.Postconditions, o.Output);
+                        break;
+                    case MethodSignatureNode s:
+                        (role, parameters, requires, posts, output) = ("signature", s.Parameters, s.Preconditions, s.Postconditions, s.Output);
+                        visibility = "Public";
+                        break;
+                    case PropertyAccessorNode a when parent is PropertyNode p:
+                        (role, name, start, requires) = ("property", $"{p.Name}.{a.Kind}", p.Span.Start, a.Preconditions);
+                        visibility ??= p.Visibility.ToString();
+                        break;
+                    case PropertyAccessorNode a when parent is IndexerNode i:
+                        (role, name, start, requires, parameters) = ("indexer", $"this.{a.Kind}", i.Span.Start, a.Preconditions, i.Parameters);
+                        visibility ??= i.Visibility.ToString();
+                        break;
+                    default:
+                        file.Gaps.Add($"{d.Id}: unclassified {d.Kind}.");
+                        continue;
+                }
+
+                if (role == "signature" || !d.ObligationBearer)
+                    file.Gaps.Add($"{d.Id}: {role} body verification unavailable.");
+                var entries = RefinementPreconditions.Effective(parameters, requires);
+                var named = parameters.Where(p => p.Modifier != ParameterModifier.Out && types.ContainsKey(p.TypeName)).ToArray();
+                if (entries.Count != 0 || named.Length != 0)
+                    refinedTargets.Add(node is ConstructorNode && parent is ClassDefinitionNode cls ? cls.Name : name);
+                var returns = output != null && types.ContainsKey(output.TypeName);
+                var covered = entries.Count > 0 || named.Length > 0 || d.Postconditions > 0 || returns
+                    || parameters.Any(p => p.InlineRefinement != null || types.ContainsKey(p.TypeName));
+                var presence = exemptions.Contains(start) ? "exempt" : covered ? "covered"
+                    : visibility == "Public" ? "uncovered" : "not-required";
+                var sites = byOwner[d.Id];
+                if (entries.Count != d.ReturnedRefinements || d.Postconditions != d.ReturnedPostconditions
+                    || sites.Count(s => s.Kind == "RefinementEntry") != d.Refinements + named.Length
+                    || sites.Count(s => s.Kind == "RefinementReturn") != (returns ? 1 : 0)
+                    || sites.Count(s => s.Channel == "obligation") != d.GeneratedObligations)
+                    file.Gaps.Add($"{d.Id}: missing or extra verification sites.");
+
+                var conditions = entries.Select(e => e.Condition).ToList();
+                foreach (var p in named)
+                {
+                    var predicates = tracker?.GetByFunction(d.Id).Where(o => o.Kind == ObligationKind.RefinementEntry
+                        && o.ParameterName == p.Name && o.Span == p.Span).ToArray();
+                    if (predicates is not { Length: 1 } || types.ContainsKey(types[p.TypeName].BaseTypeName))
+                    {
+                        file.Gaps.Add($"{d.Id}: cannot establish the effective domain of {p.Name}.");
+                        continue;
+                    }
+                    if (conditions.Concat(posts.Select(p => p.Condition)).Any(ContainsCall))
+                        file.Gaps.Add($"{d.Id}: contract-call termination not established.");
+                    conditions.Add(RefinementPreconditions.SubstituteSelf(predicates[0].Condition,
+                        new ReferenceNode(p.Span, p.Name, isVerbatim: true)));
+                }
+                var (consistency, definedness) = EntryDomain(conditions, parameters.Select(p =>
+                    (p.Name, types.GetValueOrDefault(p.TypeName)?.BaseTypeName ?? p.TypeName)).ToArray(),
+                    module.ShouldCheckIntegerOverflow(), options.VerificationTimeoutMs);
+                file.Coverage.Add(new(d.Id, name, role, presence, consistency, definedness));
+            }
+
+            var callSpans = tracker?.Obligations.Where(o => o.Kind == ObligationKind.Subtype && o.ParameterName == null)
+                .Select(o => o.Span).ToHashSet() ?? [];
+            var proofs = evidence.Sites.Where(s => s.Kind == "ProofObligation").Select(s => s.Start).ToHashSet();
+            foreach (var (node, _) in nodes)
+            {
+                // A name is only a reason to demand evidence, never a proof of resolution.
+                var target = node switch
+                {
+                    CallExpressionNode c => c.Target,
+                    CallStatementNode c => c.Target,
+                    ExpressionCallNode { TargetExpression: FieldAccessNode member } => member.FieldName,
+                    NewExpressionNode n => n.TypeName,
+                    _ => null
+                };
+                if (target != null && refinedTargets.Contains(target[(target.LastIndexOf('.') + 1)..])
+                    && !callSpans.Contains(node.Span))
+                    file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: {target}.");
+                switch (node)
+                {
+                    case LocalFunctionStatementNode or LambdaExpressionNode or DelegateDefinitionNode
+                        or EventDefinitionNode or CSharpInteropBlockNode or AssumeNode:
+                        file.Gaps.Add($"{node.GetType().Name} at {node.Span.Start}: no independent body evidence.");
+                        break;
+                    case PropertyNode { Getter: null, Setter: null, Initer: null } or IndexerNode { Getter: null, Setter: null, Initer: null }:
+                        file.Gaps.Add($"{node.GetType().Name} at {node.Span.Start}: no accessor evidence.");
+                        break;
+                    case ProofObligationNode proof when !proofs.Contains(proof.Span.Start):
+                        file.Gaps.Add($"Missing proof at {node.Span.Start}.");
+                        break;
+                }
+            }
+            return file;
+        }
+
+        private static bool ContainsCall(AstNode node) =>
+            node is CallExpressionNode or ExpressionCallNode or NewExpressionNode
+            || RecursiveAstWalker.GetAllChildren(node).Any(ContainsCall);
+
+        private static (DomainCheck Consistency, DomainCheck Definedness) EntryDomain(
+            List<ExpressionNode> conditions, (string Name, string Type)[] parameters, bool checkOverflow, uint timeout)
+        {
+            if (conditions.Count == 0) return (new("trivial"), new("trivial"));
+            if (!Z3ContextFactory.IsAvailable) return (new("unavailable"), new("unavailable"));
+            using var ctx = Z3ContextFactory.Create();
+            using var verifier = new Z3Verifier(ctx, timeout, checkIntegerOverflow: checkOverflow);
+            using var prover = new Z3ImplicationProver(ctx, timeout) { CheckIntegerOverflow = checkOverflow };
+            var joint = conditions.Aggregate((a, b) => new BinaryOperationNode(a.Span, BinaryOperator.And, a, b));
+            var sat = verifier.VerifyPrecondition(parameters, new RequiresNode(joint.Span, joint, null, new()));
+            // The implication prover requires the consequent to complete. Evaluating
+            // P || true requires evaluating P, without requiring P to hold for all inputs.
+            var truth = new BoolLiteralNode(TextSpan.Empty, true);
+            var defined = prover.ProveImplication(parameters, truth,
+                new BinaryOperationNode(joint.Span, BinaryOperator.Or, joint, truth));
+            return (DomainCheck.From(sat.Outcome), DomainCheck.From(defined.Outcome));
+        }
+    }
+
+    internal sealed class ObligationReport(List<ObservedFile> files, bool strict, int requested, bool hasErrors)
+    {
+        public bool Strict => strict;
+        public int Requested => requested;
+        public string Termination => "partial correctness; no implicit termination claim";
+        public IReadOnlyList<ObservedFile> Files => files;
+        public ProofCounts Counts { get; } = ProofInventory.Count(files.Select(f => f.Evidence).ToArray());
+        public int Exemptions => files.Sum(f => f.Coverage.Count(c => c.Presence == "exempt"));
+        private bool Failed => hasErrors || Counts.Status["refuted"] != 0 || Counts.RefinementSatisfiability["unsatisfiable"] != 0
+            || files.Any(f => f.Coverage.Any(c => c.Definedness.Status == "refuted"));
+        public bool Complete => !Failed && files.Count == requested && files.All(f =>
+            f.Evidence.Verified && f.Evidence.Declarations != null
+            && f.Evidence.ObservationErrors.Count == 0 && f.Gaps.Count == 0
+            && f.Coverage.All(c => c.Presence != "uncovered" && c.Consistency.Clean && c.Definedness.Clean)
+            && f.Evidence.Sites.All(site => Satisfied(site, f.Tracker.GetValueOrDefault(site.Id))))
+            && files.Any(f => f.Coverage.Any(c => c.Presence != "exempt" &&
+                f.Evidence.Sites.Any(s => s.FunctionId == c.Id && s.Kind is "Postcondition" or "RefinementReturn" or "ProofObligation")));
+        public int ExitCode => Failed ? 1 : strict && !Complete ? 3 : 0;
+
+        private static bool Satisfied(ProofSite site, TrackerRole? tracker) =>
+            !site.IsVacuous && site.Assumptions.Count == 0 && (site.Channel, site.Kind) switch
+            {
+                ("contract", "RefinementSatisfiability") => site.Status == "proven",
+                ("contract", "Postcondition") => site.Status == "proven" && site.Guard == "emitted",
+                ("obligation", "RefinementEntry") => site.Guard == "emitted" &&
+                    (site.Status, tracker?.Status) is ("runtime-only", "Boundary") or ("proven", "Discharged"),
+                ("obligation", "RefinementReturn" or "ProofObligation" or "IndexBounds" or "Subtype")
+                    => site.Status == "proven" && tracker?.Status == "Discharged"
+                        && (site.Guard == "emitted" || site.Guard == "none" && tracker.Role is "call" or "body-safety"),
+                _ => false
+            };
+
+        public string Render(string format, DiagnosticBag diagnostics, DeclarationIdResolver ids)
+        {
+            if (format.Equals("json", StringComparison.OrdinalIgnoreCase))
+                return JsonSerializer.Serialize(new
+                {
+                    version = JsonDiagnosticFormatter.SchemaVersion, command = "verify",
+                    diagnostics = DiagnosticEnvelope.Build(diagnostics, ids),
+                    summary = DiagnosticEnvelope.Summarize(diagnostics),
+                    data = new { obligations = this }
+                }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true });
+
+            var text = new System.Text.StringBuilder("Conditional normal-return verification: ").AppendLine(Termination);
+            foreach (var f in files)
+            {
+                var e = f.Evidence;
+                text.AppendLine($"{e.Input.Path} sha256={e.Input.Sha256} contracts={e.ContractsReached} obligations={e.ObligationsReached}");
+                foreach (var c in f.Coverage)
+                {
+                    text.AppendLine($"  {c.Role} {c.Name} ({c.Id}): {c.Presence}");
+                    text.AppendLine($"    entry consistency: {Describe(c.Consistency)}; definedness: {Describe(c.Definedness)}");
+                }
+                foreach (var s in e.Sites)
+                {
+                    var raw = f.Tracker.GetValueOrDefault(s.Id);
+                    var role = raw == null ? "" : $" {raw.Role} ({raw.Status})";
+                    text.AppendLine($"  {s.FunctionId}/{s.Id} {s.Channel} {s.Kind}{role} at {s.Start}: {s.Status} guard={s.Guard ?? "-"} vacuous={s.IsVacuous} {string.Join(", ", s.Assumptions)} {s.Reason} {s.Counterexample?.Render()}".TrimEnd());
+                }
+                foreach (var gap in e.ObservationErrors.Concat(f.Gaps))
+                    text.AppendLine($"  incomplete: {gap}");
+            }
+            foreach (var d in diagnostics)
+                text.AppendLine($"{d.Code}: {d.Message}");
+            text.AppendLine($"Goals: {Counts.Total}; refinement satisfiability (not proofs): {Counts.RefinementSatisfiability.Values.Sum()}; exemptions: {Exemptions}");
+            return text.AppendLine($"Strict: {Strict}; complete: {Complete}; exit: {ExitCode}").ToString();
+
+            static string Describe(DomainCheck check) =>
+                $"{check.Status} {check.Reason} {string.Join(", ", check.Assumptions ?? [])} {check.Counterexample?.Render()}".TrimEnd();
+        }
     }
 
     private static ContractOutput BuildContractOutput(string type, int index, Verification.Z3.ContractVerificationResult result)

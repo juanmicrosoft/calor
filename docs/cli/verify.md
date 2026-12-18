@@ -8,10 +8,10 @@ permalink: /cli/verify/
 
 # `calor verify` — static contract verification
 
-Runs Z3 contract verification over one or more `.calr` files and reports every
-obligation's proof status in the closed five-status vocabulary
-(`proven | refuted | unknown | timeout | unsupported` — see
-[Envelope Schema](/calor/cli/envelope-schema/)).
+By default, checks parameter refinements and postconditions in each `.calr`
+file with Z3. It does not run the obligation tracker unless explicitly requested.
+For the seven contract statuses, see the
+[Envelope Schema](/calor/cli/envelope-schema/).
 
 ```bash
 calor verify src/math.calr                    # human-readable text
@@ -19,7 +19,63 @@ calor verify src/math.calr --format json      # envelope v1.1 document
 calor verify a.calr b.calr --timeout 10000    # per-contract solver budget (ms)
 ```
 
-## JSON output (`--format json`)
+## Opt in to both verification channels
+
+```bash
+calor verify src/math.calr --obligations
+calor verify src/math.calr --obligations --strict --format json
+```
+
+Run the second command explicitly in CI and require exit **0** for a strict
+pass. Neither ordinary builds nor `calor verify` enable it automatically.
+The report checks files independently, not as a linked project. It bypasses
+the verification cache and inspects guards with elision disabled in memory.
+It writes no C# and changes no build policy. `-o` writes the report only.
+
+Strict checks **conditional normal-return correctness**. For inputs meeting
+the entry conditions, the stated postconditions must hold if the body returns
+normally. This does not establish termination, exception freedom or a complete
+functional specification. Contract calls without termination evidence are
+incomplete. `decreases` is reserved, not a supported measure clause.
+
+Entry conditions must be jointly satisfiable and defined. A satisfiable
+refinement is not a behavioral proof. An entry `Boundary` is a runtime check
+that must remain present; a body bounds check is a safety goal even when
+marked `Boundary`. Every actual goal, including calls, writes and `proof`
+statements, must be proven without vacuity or named assumptions. A refuted
+verification condition identifies a failed claim, not necessarily a reachable bug.
+
+Public callables need a postcondition or refinement. The exact documentation
+line `/// verification-coverage exempt` immediately above a declaration excuses
+only missing coverage. It never removes actual goals or supplies missing body
+evidence. For example, this scope still has to prove `Identity`:
+
+```calor
+module Example
+  /// verification-coverage exempt
+  func Version public () → int
+    !
+    return 1
+  func Identity public (int:x | (# > 0)) → int
+    !
+    => result > 0
+    return x
+```
+
+With `--obligations`, the envelope payload is `data.obligations`. Read
+`complete` separately from `exitCode`: without `--strict`, an incomplete
+report can exit 0. `counts` separates refinement satisfiability from goals.
+Each file lists `coverage`, `gaps`, raw `tracker` roles and statuses, and
+`evidence.sites` with outcomes, refusal reasons, assumptions, vacuity and
+observed guards. A missing observation is not `none`. See the
+[decision and field reference](../plans/0.35-obligation-surface-decision.md).
+
+For a kernel, also run [classify-change](classify-change.md) with the trusted
+base and exact head. Require the expected classification and trust policy,
+and match the full expected input set and each report's physical SHA-256 to
+the corresponding head blobs. A strict pass alone never certifies a revision.
+
+## Default JSON output (`--format json`)
 
 The document is the envelope: `diagnostics[]` carries the compiler
 diagnostics (refuted contracts as `Calor0712`/`Calor0711` warnings with
@@ -60,31 +116,31 @@ verify-specific payload:
 }
 ```
 
-- `status` is the five-status wire name from the choke point
+- `status` is the seven-status wire name from the choke point
   (`ProofOutcome`); `legacyStatus` is the pre-1.1 enum name, kept for one
   release.
 - `counterexample` is present whenever the solver produced a concrete model;
   model-less refutations (e.g. an unsatisfiable precondition) carry `reason`.
 - Per-file summaries report both vocabularies during the transition; the
-  top-level `data.summary` is five-status only.
+  top-level `data.summary` uses the seven wire statuses.
 
 ## Exit codes
 
 | Code | Meaning |
 |:-----|:--------|
-| 0 | all contracts proven, or only inconclusive outcomes (`unknown` / `timeout` / `unsupported` — runtime checks are kept, so inconclusive is not failure) |
-| 1 | any contract **refuted**, any compile error, or a missing input file |
+| 0 | No failure. With `--obligations --strict`, also requires complete coverage and clean proofs. |
+| 1 | Refuted contract, failed obligation or entry definedness check, compile error or missing input. Takes precedence over 3. |
+| 2 | Invalid `--weakening-check` usage, `--strict` without `--obligations`, or combining `--obligations` with `--weakening-check`. |
+| 3 | Strict only: no failure, but incomplete. Includes empty or all-exempt scope, no non-exempt behavioral proof, missing coverage, body or guard evidence, joint vacuity, assumptions, unknowns, timeouts, unsupported or unavailable results. |
 
-A CI gate can therefore key on the exit code alone; a refuted contract is
-never exit 0.
+An individually unsatisfiable refinement is a refuted contract. Individually
+satisfiable conditions with an empty intersection instead block strict success.
 
 ## Notes
 
-- A `proven` **postcondition** is a genuine ∀-proof (UNSAT on negation) and
-  elides its runtime check. A `proven` **precondition** currently means
-  *satisfiable* (∃), which is weaker — see issue #755 before relying on
-  precondition guard elision.
-- Verification results are cached (`.calor/verification-cache`, format 1.2);
-  cache hits keep the five-status granularity and counterexample bindings.
+- The default report's `proven` count includes satisfiable preconditions and
+  can include vacuous postconditions. It is not the strict verdict.
+- Default verification uses `.calor/verification-cache`; cache hits keep
+  the outcome and counterexample bindings.
 - `--timeout <ms>` sets the per-obligation solver budget; exceeding it yields
   `timeout` (distinct from `unknown`).

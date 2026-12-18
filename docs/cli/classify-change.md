@@ -72,7 +72,9 @@ in each revision. The nearest enclosing `.calor/ids.json` must match the
 parsed declarations. The comparison never invents IDs or pairs by line
 number. It compares callable headers (including parameter refinements),
 postconditions, module invariants and effect rows, including class members.
-Token hashes ignore whitespace and comments but preserve literal spelling
+The `/// verification-coverage exempt` directive is compared by declaration
+ID (`verification-coverage`); adding or removing it requires review.
+Token hashes ignore whitespace and ordinary comments but preserve literal spelling
 and token boundaries. Postconditions and invariants are sorted as multisets;
 the checker does not try to prove arbitrary logical equivalence. Strengthening,
 removal, signature edits and identity changes also require review. Files with
