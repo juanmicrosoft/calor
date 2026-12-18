@@ -420,11 +420,13 @@ def run_profile(protocol, cases, profile, env, invocation_dir: Path, base, nuget
              "translator", "--record-dir", str(historical)],
             child, remaining, invocation_dir / "historical-translator.log",
         )
-        observed = historical / "generated/translator-fixture"
-        if observed.is_file():
-            generated = Path(child["CALOR_DETERMINISM_RECORD_DIR"]) / "generated"
-            generated.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(observed, generated / "translator-fixture")
+        for directory, name in ((historical, "translator-fixture"),
+                                (historical / "v4", "translator-fixture-v3")):
+            observed = directory / "generated" / name
+            if observed.is_file():
+                generated = Path(child["CALOR_DETERMINISM_RECORD_DIR"]) / "generated"
+                generated.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(observed, generated / name)
         remaining -= time.monotonic() - started
     if code == 0 and not timed_out:
         if remaining <= 0:

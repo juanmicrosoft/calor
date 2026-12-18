@@ -48,12 +48,14 @@ CALL_SITES = {"tests/Calor.Verification.Tests/VerifierRuntimeDifferential/Differ
               "tests/Calor.Verification.Tests/ContractTranslatorSemanticsVersionGuardTests.cs": [
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture"',
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v3"',
+                  'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v17"',
                   "RecordHistoricalTranslator();"],
               "scripts/determinism_runner.py": [
                   'str(ROOT / "scripts/registered_ledger_historical_replay.py")',
                   '"translator", "--record-dir", str(historical)'],
               "scripts/registered_ledger_historical_replay.py": [
-                  "verify_result(result, TRANSLATOR_TEST, strict=True)"]}
+                  "verify_result(result, TRANSLATOR_TEST, strict=True)",
+                  'replay_translator(args.record_dir / "v4", v2_record=args.record_dir)']}
 CELL_FIELDS = {"id": str, "formId": str, "category": str, "position": str, "nestingDepth": int, "polarity": str, "solverStatus": str,
                "runtimeVerdict": str, "guardForced": bool, "elidedWhenEnabled": bool, "solverHandled": bool, "mismatch": bool,
                "detail": (str, type(None))}

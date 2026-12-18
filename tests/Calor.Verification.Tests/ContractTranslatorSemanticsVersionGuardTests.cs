@@ -40,6 +40,9 @@ public class ContractTranslatorSemanticsVersionGuardTests
     //      on-disk cache entries are invalidated) AND replace the two constants
     //      below with the reported new values, in the SAME commit.
     private const string ExpectedSemanticsVersion = "z3-executable-semantics-v17";
+    private const string PreviousSemanticsVersion = "z3-executable-semantics-v4";
+    private const string PreviousFixtureHash =
+        "52c2c3d5a5742aae5c3fe57a665b93996bcd1a1ef8cbf7123491e68ed003187e";
     private const string ExpectedFixtureHash =
         "52c2c3d5a5742aae5c3fe57a665b93996bcd1a1ef8cbf7123491e68ed003187e";
     private const string HistoricalSemanticsVersion = "z3-executable-semantics-v2";
@@ -61,7 +64,7 @@ public class ContractTranslatorSemanticsVersionGuardTests
         // #1421: opt-in determinism record (no-op unless CALOR_DETERMINISM_RECORD_DIR is set), so a
         // platform difference in translator output is compared as bytes, not only as Failed.
         VerifierRuntimeDifferential.DeterminismRecord.WriteGenerated(
-            "translator-fixture-v3", Encoding.UTF8.GetBytes($"{actualHash}|{actualVersion}"));
+            "translator-fixture-v17", Encoding.UTF8.GetBytes($"{actualHash}|{actualVersion}"));
         RecordHistoricalTranslator();
 
         // The version constant and the translator output must move together.
@@ -120,6 +123,12 @@ public class ContractTranslatorSemanticsVersionGuardTests
         VerifierRuntimeDifferential.DeterminismRecord.WriteGenerated(
             "translator-fixture", measured);
         Assert.Equal(Encoding.UTF8.GetBytes($"{HistoricalFixtureHash}|{HistoricalSemanticsVersion}"), measured);
+
+        var previous = File.ReadAllBytes(Path.Combine(
+            directory, "historical-translator", "v4", "generated", "translator-fixture-v3"));
+        VerifierRuntimeDifferential.DeterminismRecord.WriteGenerated(
+            "translator-fixture-v3", previous);
+        Assert.Equal(Encoding.UTF8.GetBytes($"{PreviousFixtureHash}|{PreviousSemanticsVersion}"), previous);
     }
 
     /// <summary>
