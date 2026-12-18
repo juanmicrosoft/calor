@@ -10,26 +10,26 @@
   },
   "benchmarks/arithmetic/overflow.calr": {
     "histogram": {
-      "BoundBinaryExpression|BOOL": 6,
-      "BoundBinaryExpression|INT": 7,
-      "BoundIntLiteral|INT": 14,
-      "BoundVariableExpression|int": 22
+      "BoundBinaryExpression|BOOL": 15,
+      "BoundBinaryExpression|INT": 10,
+      "BoundIntLiteral|INT": 23,
+      "BoundVariableExpression|int": 31
     },
-    "functions": ["VulnerableAddition", "SafeCheckedAddition", "VulnerableMultiplication", "SafeSmallValues", "VulnerableLeftShift", "SafeBoundedShift", "VulnerableAccumulator", "SafeBoundedAccumulator"]
+    "functions": ["VulnerableAddition", "SafeCheckedAddition", "VulnerableMultiplication", "SafeSmallValues", "WideRange", "DisjunctiveRange", "OtherOperand", "VulnerableLeftShift", "SafeBoundedShift", "VulnerableAccumulator", "SafeBoundedAccumulator"]
   },
   "benchmarks/loops/bounds-violation.calr": {
     "histogram": {
-      "BoundArrayAccess|int": 8,
-      "BoundArrayLength|INT": 6,
-      "BoundBinaryExpression|BOOL": 6,
-      "BoundBinaryExpression|INT": 7,
+      "BoundArrayAccess|int": 11,
+      "BoundArrayLength|INT": 9,
+      "BoundBinaryExpression|BOOL": 11,
+      "BoundBinaryExpression|INT": 8,
       "BoundCallExpression|int": 2,
-      "BoundIntLiteral|INT": 17,
+      "BoundIntLiteral|INT": 20,
       "BoundTypeReferenceExpression|System.Math": 2,
-      "BoundVariableExpression|int": 35,
-      "BoundVariableExpression|int[]": 14
+      "BoundVariableExpression|int": 45,
+      "BoundVariableExpression|int[]": 20
     },
-    "functions": ["VulnerableArrayAccess", "SafeBoundsCheck", "VulnerableLoopBeyondLength", "SafeLoopWithinBounds", "VulnerableNegativeIndex", "SafeClampedIndex", "VulnerableOffByOne", "SafeWithPrecondition"]
+    "functions": ["VulnerableArrayAccess", "SafeBoundsCheck", "VulnerableLoopBeyondLength", "SafeLoopWithinBounds", "VulnerableNegativeIndex", "SafeClampedIndex", "VulnerableOffByOne", "SafeWithPrecondition", "InclusiveLength", "MissingLowerBound", "IncrementedIndex"]
   },
   "benchmarks/null-safety/null-deref.calr": {
     "histogram": {
