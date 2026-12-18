@@ -198,6 +198,34 @@ public sealed class CanonicalControlFlowTests
     }
 
     [Fact]
+    public void LoopInvariants_ClausePatternShadowsFieldAndIterator()
+    {
+        const string source = """
+            module Loops
+              class Holder
+                field bool:ready public
+                func Probe public (int[]:items, object:value) → void
+                  !
+                  each ready in items
+                    invariant value is bool ready && ready
+                    continue
+            """;
+        foreach (var mode in new[] { ContractMode.Debug, ContractMode.Release })
+        {
+            var result = Program.Compile(source, "loops.calr",
+                new CompilationOptions { ContractMode = mode, StatusWriter = TextWriter.Null });
+            Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+            var holder = Load(result.GeneratedCode);
+            var instance = Activator.CreateInstance(holder);
+            var probe = holder.GetMethod("Probe")!;
+            probe.Invoke(instance, [new[] { 1 }, true]);
+            holder.GetField("ready")!.SetValue(instance, true);
+            var failure = Assert.Throws<TargetInvocationException>(() => probe.Invoke(instance, [new[] { 1 }, false]));
+            Assert.IsType<Calor.Runtime.ContractViolationException>(failure.InnerException);
+        }
+    }
+
+    [Fact]
     public void LoopInvariants_BackEdgeDoesNotInvokeShadowingDelegate()
     {
         const string source = """

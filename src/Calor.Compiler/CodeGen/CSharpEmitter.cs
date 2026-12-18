@@ -3323,7 +3323,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     /// </summary>
     private string QualifyCrossModuleTarget(string target)
     {
-        if (_guardLoop != null && QualifyShadowedGuardTarget(_guardLoop, target) is { } qualified)
+        if (_guardScope != null && QualifyShadowedGuardTarget(_guardScope, target) is { } qualified)
             return qualified;
 
         if (target.Contains('.') && !HasValueReceiver(target))
@@ -3940,20 +3940,31 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     // Phase 2: Control Flow
 
-    private string? QualifyShadowedGuardTarget(LoopStatementNode loop, string target)
+    private sealed record GuardScope(LoopStatementNode Loop, int Depth)
+    {
+        public Dictionary<string, string> Patterns { get; } = new(StringComparer.Ordinal);
+    }
+
+    private static bool ShadowsGuardName(LoopStatementNode loop, string name) => loop switch
+    {
+        ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
+        DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
+        WhileStatementNode test => DescendantsAndSelf(test.Condition).OfType<IsPatternNode>().Any(p => p.VariableName == name),
+        DoWhileStatementNode test => DescendantsAndSelf(test.Condition).OfType<IsPatternNode>().Any(p => p.VariableName == name),
+        ForStatementNode { Condition: { } test } counted when counted.VariableName != name =>
+            DescendantsAndSelf(test).OfType<IsPatternNode>().Any(p => p.VariableName == name),
+        _ => false
+    };
+
+    private string? QualifyShadowedGuardTarget(GuardScope guard, string target)
     {
         var name = target.Split('.')[0];
-        var shadowed = loop switch
-        {
-            ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
-            DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
-            WhileStatementNode test => ExpressionBindsPatternName(test.Condition, name),
-            DoWhileStatementNode test => ExpressionBindsPatternName(test.Condition, name),
-            ForStatementNode { Condition: { } test } counted when counted.VariableName != name =>
-                ExpressionBindsPatternName(test, name),
-            _ => false
-        };
-        if (!shadowed)
+        for (var i = _declScopes.Count - 1; i >= guard.Depth; i--)
+            if (_declScopes[i].Contains(SanitizeIdentifier(name)))
+                return target;
+        if (guard.Patterns.TryGetValue(name, out var pattern))
+            return pattern + target[name.Length..];
+        if (!ShadowsGuardName(guard.Loop, name))
             return null;
         var declaration = _currentClassDeclaration;
         var seen = new HashSet<ClassDefinitionNode>();
@@ -3977,10 +3988,10 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         if (_contractMode == EmitContractMode.Off || loop.Invariants.Count == 0)
             return;
-        var previousLoop = _guardLoop;
-        _guardLoop = loop;
+        var previousGuard = _guardScope;
         foreach (var invariant in loop.Invariants)
         {
+            _guardScope = new GuardScope(loop, _declScopes.Count);
             PushDeclScope();
             AppendLine("{");
             Indent();
@@ -3989,12 +4000,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             AppendLine("}");
             PopDeclScope();
         }
-        _guardLoop = previousLoop;
+        _guardScope = previousGuard;
     }
 
     private bool _redirectContinue;
     private string? _continueLabel;
-    private LoopStatementNode? _guardLoop;
+    private GuardScope? _guardScope;
 
     private static bool EndsInTransfer(IReadOnlyList<StatementNode> body) => body.LastOrDefault() switch
     {
@@ -9413,6 +9424,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         }
 
         var patternName = SanitizeSingleIdentifier(node.VariableName);
+        if (_guardScope is { } guard && ShadowsGuardName(guard.Loop, node.VariableName))
+        {
+            // A repeated guard can be nested inside the iterator's C# scope.
+            patternName = ReserveGeneratedIdentifier("__calorInvariantPattern");
+            guard.Patterns[node.VariableName] = patternName;
+        }
 
         // v0.17 R4(c), round-4 finding — a pattern variable is a DECLARATION,
         // and it has to be registered like any other or the name-qualifying
