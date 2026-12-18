@@ -268,6 +268,10 @@ public sealed class VerifyObligationsTests : IDisposable
                 return f
               func Direct private () → int
                 return f(0)
+              class OtherOwner public
+                func f public (int:x | (# > 0)) → int
+                  !
+                  return x
             """;
         Strict(source, 0);
         var report = Strict(source + "\n" + """

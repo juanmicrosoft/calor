@@ -449,7 +449,8 @@ public static class VerifyCommand
                 };
                 file.Tracker.Add(obligation.Id, new(obligation.Status.ToString(), role));
             }
-            var refinedTargets = new HashSet<string>(StringComparer.Ordinal);
+            var refinedFunctions = new HashSet<string>(StringComparer.Ordinal);
+            var refinedConstructors = new HashSet<string>(StringComparer.Ordinal);
             var byOwner = evidence.Sites.ToLookup(s => s.FunctionId);
             foreach (var d in evidence.Declarations)
             {
@@ -520,7 +521,10 @@ public static class VerifyCommand
                 var entries = RefinementPreconditions.Effective(parameters, requires);
                 var named = parameters.Where(p => p.Modifier != ParameterModifier.Out && types.ContainsKey(p.TypeName)).ToArray();
                 if (entries.Count != 0 || named.Length != 0)
-                    refinedTargets.Add(node is ConstructorNode && parent is ClassDefinitionNode cls ? cls.Name : name);
+                {
+                    if (node is FunctionNode) refinedFunctions.Add(d.Id);
+                    if (node is ConstructorNode && parent is ClassDefinitionNode cls) refinedConstructors.Add(cls.Name);
+                }
                 var returns = output != null && types.ContainsKey(output.TypeName);
                 var covered = entries.Count > 0 || named.Length > 0 || d.Postconditions > 0 || returns
                     || parameters.Any(p => p.InlineRefinement != null || types.ContainsKey(p.TypeName));
@@ -557,7 +561,7 @@ public static class VerifyCommand
             var callSpans = tracker?.Obligations.Where(o => o.Kind == ObligationKind.Subtype && o.ParameterName == null)
                 .Select(o => o.Span).ToHashSet() ?? [];
             var proofs = evidence.Sites.Where(s => s.Kind == "ProofObligation").Select(s => s.Start).ToHashSet();
-            var direct = new HashSet<(string Target, TextSpan Span)>();
+            var direct = new Dictionary<(string Target, TextSpan Span), string>();
             if (nodes.Any(n => n.Node is CallExpressionNode or CallStatementNode))
             {
                 var graph = CallGraphAnalysis.Build(module);
@@ -568,28 +572,31 @@ public static class VerifyCommand
                     // ResolveCallSite alone can fall back to a bare name for an unbound call.
                     if (graph.IsBinderResolvedCallSite(caller, callee, span)
                         && graph.ResolveCallSite(caller, callee, span) is { } id && functions.Contains(id))
-                        direct.Add((callee, span));
+                        direct[(callee, span)] = id;
                 }
             }
             foreach (var (node, _) in nodes)
             {
-                // A name is only a reason to demand evidence, never a proof of resolution.
                 var target = node switch
                 {
                     CallExpressionNode c => c.Target,
                     CallStatementNode c => c.Target,
                     ExpressionCallNode { TargetExpression: FieldAccessNode member } => member.FieldName,
-                    NewExpressionNode n => n.TypeName,
                     _ => null
                 };
-                if (node is ExpressionCallNode || node is CallExpressionNode or CallStatementNode
-                    && (target == null || !direct.Contains((target, node.Span))))
-                    file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: unresolved target {target ?? "expression"}.");
-                else if (target != null && refinedTargets.Contains(target[(target.LastIndexOf('.') + 1)..])
-                    && !callSpans.Contains(node.Span))
-                    file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: {target}.");
+                if (node is ExpressionCallNode or CallExpressionNode or CallStatementNode)
+                {
+                    if (node is ExpressionCallNode || target == null || !direct.TryGetValue((target, node.Span), out var id))
+                        file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: unresolved target {target ?? "expression"}.");
+                    else if (refinedFunctions.Contains(id) && !callSpans.Contains(node.Span))
+                        file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: {target}.");
+                }
                 switch (node)
                 {
+                    case NewExpressionNode n when refinedConstructors.Contains(n.TypeName[(n.TypeName.LastIndexOf('.') + 1)..])
+                        && !callSpans.Contains(n.Span):
+                        file.Gaps.Add($"Missing call-site evidence at {n.Span.Start}: {n.TypeName}.");
+                        break;
                     case LocalFunctionStatementNode or LambdaExpressionNode or DelegateDefinitionNode
                         or EventDefinitionNode or CSharpInteropBlockNode or RawCSharpNode or RawCSharpExpressionNode or AssumeNode:
                         file.Gaps.Add($"{node.GetType().Name} at {node.Span.Start}: no independent body evidence.");
