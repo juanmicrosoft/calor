@@ -6803,7 +6803,7 @@
         "body": "int r = x; r = r + 2; return r;",
         "prop": "result == x + 1"
       },
-      "expectedOutcome": "Unsupported",
+      "expectedOutcome": "Failed",
       "guards": [
         "BODY-LOOP-CALL-MUTABLE",
         "BODY-RETURN-EXPR"

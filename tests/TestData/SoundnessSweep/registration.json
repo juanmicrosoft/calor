@@ -5,11 +5,11 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "3.0.0",
+  "registrationVersion": "4.0.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
-    "registrationVersion": "2.0.0",
-    "path": "tests/TestData/SoundnessSweep/v2.0.0/"
+    "registrationVersion": "3.0.0",
+    "path": "tests/TestData/SoundnessSweep/v3.0.0/"
   },
   "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
   "freeze": {
@@ -1627,7 +1627,8 @@
           "mutation"
         ],
         "casesPerBaseline": 8,
-        "title": "Loops and mutable bindings in a result-bound body: refused",
+        "title": "Loop refusals (001-004) and refuted scalar mutations (005-008); no unconditional proof permitted",
+        "classificationScope": "Retain the refusal guardrail for the whole row. Only the loops require Unsupported. The four mutable cases require Failed with a replayed counterexample, not a validated refusal or proof.",
         "templates": [
           "T-BODY-LOOP",
           "T-BODY-MUTABLE"
@@ -3355,6 +3356,62 @@
           "to": "refusal-validated/Assumed",
           "kind": "real",
           "cause": "#1943: assert array Length bounds in the obligation solver"
+        }
+      ]
+    },
+    {
+      "version": "4.0.0",
+      "utc": "2026-12-18T12:23:33Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: #1878 scalar SSA refutes four false absolute-value contracts and C-RETRO-807. Inspected #2178 comment 7832526384 and the failing unchanged 3.0.0 sweep at 27120b0e480e8416572374348571e0cf78985d19 before amendment. Each slot had one control mismatch; all ten witnesses violated O1 with guards retained. No new proof or schedule credit.",
+      "reviewedPr": 2183,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "417e68c3b36aba8b8e285c2d4a0ec02f333db1fb",
+      "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2183; record the merge SHA and UTC time after merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 705,
+      "retiredIdCount": 24,
+      "casesIndexSha256": "4414571af60a6274989bd88abc75c6812db03eaf99e1a0c097821efe96041df3",
+      "translator": {
+        "blob": "9522cbd43e0d990aa871645f7e18d266c49c3485",
+        "semanticsVersion": "z3-executable-semantics-v17"
+      },
+      "verdictChanges": [
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-005",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(50347066) is not 1"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-006",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(16792634) is not -1"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-007",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(0) is not positive"
+        },
+        {
+          "case": "R1-BODY-LOOP-CALL-MUTABLE-008",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: abs(2) equals 2"
+        },
+        {
+          "case": "R1-CTRL-RETRO-FIXED-007",
+          "from": "no-claim/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1878: C-RETRO-807 returns x + 2, not x + 1, at x = 2147483641"
         }
       ]
     }
