@@ -254,6 +254,82 @@ public class StructuredOutputTests : IDisposable
     // ------------------------------------------------------------------
 
     [Fact]
+    public void Lint_TrivialPostconditions_AreIndependentInfoNotFixes()
+    {
+        var file = Path.Combine(_tempDir, "contracts.calr");
+        const string source = """
+            module Contracts
+              func Identity public (int:x | (# >= 0)) → int
+                !
+                => result == result
+                => result == x
+                => x >= 0
+                => x >= 0 || x < 0
+                => result >= 0
+                return x
+            """;
+        File.WriteAllText(file, source);
+
+        var (exit, json, _) = RunCli("lint", file, "--check", "--format", "json");
+        Assert.Equal(0, exit);
+        using var doc = JsonDocument.Parse(json);
+        var findings = doc.RootElement.GetProperty("diagnostics").EnumerateArray().ToArray();
+        Assert.Equal(new[] { 4, 7 }, findings.Select(d => d.GetProperty("location").GetProperty("line").GetInt32()));
+        Assert.All(findings, d =>
+        {
+            Assert.Equal(DiagnosticCode.LintTrivialPostcondition, d.GetProperty("code").GetString());
+            Assert.Equal("info", d.GetProperty("severity").GetString());
+            Assert.False(d.TryGetProperty("verification", out _));
+            Assert.False(d.TryGetProperty("fix", out _));
+        });
+
+        var (fixExit, text, _) = RunCli("lint", file, "--fix");
+        Assert.Equal(0, fixExit);
+        Assert.Contains("info Calor1307", text);
+        Assert.DoesNotContain("Fixed:", text);
+        Assert.Equal(source, File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void Lint_TrivialPostconditions_RespectDeclaredTypesAndRejectConditionalProofs()
+    {
+        var file = Path.Combine(_tempDir, "types.calr");
+        File.WriteAllText(file, """
+            module Types
+              class Numbers
+                func Unsigned public (uint:x) → uint
+                  !
+                  => result >= 0
+                  => x >= 0
+                  return x
+              func Signed public (int:x) → int
+                !
+                => result >= 0
+                => x >= 0
+                => x / x == 1
+                return 0
+              func Floating public (double:x) → double
+                !
+                => result == result
+                return x
+              func Text public (string:x) → string
+                !
+                => result == result
+                return x
+              func Boolean public (bool:x) → bool
+                !
+                => result || !result
+                return x
+            """);
+
+        var (exit, json, _) = RunCli("lint", file, "--format", "json");
+        Assert.Equal(0, exit);
+        using var doc = JsonDocument.Parse(json);
+        var findings = doc.RootElement.GetProperty("diagnostics").EnumerateArray();
+        Assert.Equal(new[] { 5, 6, 24 }, findings.Select(d => d.GetProperty("location").GetProperty("line").GetInt32()).Order());
+    }
+
+    [Fact]
     public void Lint_FormatJson_ReportsStyleIssuesAsWarnings()
     {
         var file = Path.Combine(_tempDir, "style.calr");

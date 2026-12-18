@@ -261,10 +261,8 @@ public sealed class ValidationLoopTests : IDisposable
             && p.TryGetProperty("vacuous", out var vacuous) && vacuous.GetBoolean());
     }
 
-    [Fact]
-    public async Task MissingZ3_InIsolatedDistribution_IsUnavailableNotSuccess()
+    private string CreateDistributionWithoutZ3()
     {
-        WriteFixture(contract: "=> (result == (a + b))");
         var distribution = Path.Combine(_directory, "distribution");
         Directory.CreateDirectory(distribution);
         var originalAssembly = typeof(Program).Assembly.Location;
@@ -274,8 +272,29 @@ public sealed class ValidationLoopTests : IDisposable
                 continue;
             File.Copy(file, Path.Combine(distribution, Path.GetFileName(file)));
         }
+        return Path.Combine(distribution, Path.GetFileName(originalAssembly));
+    }
+
+    [Fact]
+    public async Task MissingZ3_LintReportsSkippedCheckInsteadOfTriviality()
+    {
+        WriteFixture(contract: "=> result == result");
         var process = await ExecutionWorkspace.CaptureProcessAsync(ExecutionWorkspace.FindDotnet()!,
-            [Path.Combine(distribution, Path.GetFileName(originalAssembly)), "check", _directory, "--format", "json"],
+            [CreateDistributionWithoutZ3(), "lint", SourcePath, "--format", "json"],
+            _directory, TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.Equal(0, process.ExitCode);
+        using var doc = JsonDocument.Parse(process.Output);
+        var diagnostic = Assert.Single(doc.RootElement.GetProperty("diagnostics").EnumerateArray());
+        Assert.Equal(DiagnosticCode.Z3Unavailable, diagnostic.GetProperty("code").GetString());
+        Assert.Equal("info", diagnostic.GetProperty("severity").GetString());
+    }
+
+    [Fact]
+    public async Task MissingZ3_InIsolatedDistribution_IsUnavailableNotSuccess()
+    {
+        WriteFixture(contract: "=> (result == (a + b))");
+        var process = await ExecutionWorkspace.CaptureProcessAsync(ExecutionWorkspace.FindDotnet()!,
+            [CreateDistributionWithoutZ3(), "check", _directory, "--format", "json"],
             _directory, TimeSpan.FromSeconds(60), CancellationToken.None);
         var result = JsonDocument.Parse(process.Output).RootElement;
         Assert.False(result.GetProperty("success").GetBoolean());
