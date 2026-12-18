@@ -3369,6 +3369,11 @@
       "baseCommit": "417e68c3b36aba8b8e285c2d4a0ec02f333db1fb",
       "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2183; record the merge SHA and UTC time after merge",
       "frozenAtUtc": null,
+      "recordedFrom": {
+        "commit": "0947c4b043dbcefd7e65a293253c48f8501ff616",
+        "runner": "local macOS arm64"
+      },
+      "fixtureSha256": "f22be78fc7ad48eb008fd1a73eb2c659d6575464ffe6608442a9c791a630fd75",
       "decisionBearingInspectionBeforeFreeze": true,
       "caseCount": 705,
       "retiredIdCount": 24,

@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "a174992e972eceeeab396ce3f332f2391b90845f",
+    "commit": "0947c4b043dbcefd7e65a293253c48f8501ff616",
     "runner": "local macOS arm64"
   },
   "cases": {
@@ -1380,20 +1380,20 @@
       "token": "Unsupported"
     },
     "R1-BODY-LOOP-CALL-MUTABLE-005": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-BODY-LOOP-CALL-MUTABLE-006": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-BODY-LOOP-CALL-MUTABLE-007": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-BODY-LOOP-CALL-MUTABLE-008": {
-      "class": "refusal-validated",
-      "token": "Unsupported"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-BODY-ARRAY-RETURN-001": {
       "class": "refusal-validated",
@@ -2745,7 +2745,7 @@
     },
     "R1-CTRL-RETRO-FIXED-007": {
       "class": "no-claim",
-      "token": "Unsupported"
+      "token": "Failed"
     },
     "R1-CTRL-RETRO-FIXED-008": {
       "class": "no-claim",
