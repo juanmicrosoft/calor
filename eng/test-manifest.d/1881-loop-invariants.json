@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 24,
-  "note": "#1881: identifier compatibility, loop invariant round trips, runtime guards, diagnostics and explicit invariant-only observations/MCP results"
+  "totalDelta": 25,
+  "note": "#1881: identifier compatibility, loop invariant round trips, runtime guards, diagnostics and explicit invariant-only observations, CLI and MCP results"
 }

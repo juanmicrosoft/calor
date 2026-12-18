@@ -45,6 +45,29 @@ public sealed class VerifyObligationsTests : IDisposable
     }
 
     [Fact]
+    public void WrittenLoopInvariant_IsGuardedButIncomplete()
+    {
+        const string source = """
+            module Test
+              func Probe public (int:n) → int
+                !
+                while n > 0
+                  invariant n >= 0
+                  set n n - 1
+                return n
+            """;
+        var report = Strict(source, 3);
+        var evidence = report.GetProperty("files")[0].GetProperty("evidence");
+        var site = Assert.Single(evidence.GetProperty("sites").EnumerateArray());
+        Assert.Equal("LoopInvariant", site.GetProperty("kind").GetString());
+        Assert.Equal("unsupported", site.GetProperty("status").GetString());
+        Assert.Equal("emitted", site.GetProperty("guard").GetString());
+        var normal = Run("verify", Write(source), "--format", "json");
+        Assert.Equal(0, normal.ExitCode);
+        Assert.Contains("loop-invariant", normal.StdOut);
+    }
+
+    [Fact]
     public void BothChannels_KeepGuardsAndBindEvidenceToPhysicalBytes()
     {
         var report = Strict(Clean, 0);
