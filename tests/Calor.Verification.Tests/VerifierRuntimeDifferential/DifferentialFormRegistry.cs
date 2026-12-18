@@ -44,6 +44,8 @@ internal static class DifferentialFormRegistry
 
     private static DifferentialForm BuildScalarType(string type)
     {
+        // These fixtures read value; assumptions follow its minted sort,
+        // not an unrelated parameter elsewhere in the signature.
         return new DifferentialForm(
             $"scalar-type:{type}",
             "scalar-type",

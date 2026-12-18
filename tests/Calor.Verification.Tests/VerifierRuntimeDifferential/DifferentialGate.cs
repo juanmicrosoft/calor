@@ -15,11 +15,10 @@ namespace Calor.Verification.Tests.VerifierRuntimeDifferential;
 
 internal static class DifferentialGate
 {
-    // Re-pinned 2026-08-24 (additive amendment in docs/plans/v0.13-freeze-registrations.md):
-    // the whitelist's prose now states the v0.15 default-on elision; the modeled-form
-    // inventory (the denominator) is unchanged.
+    // Re-pinned 2026-12-18 under F-4's additive amendment for query-local
+    // declarations. The modeled-form denominator and runtime oracle are unchanged.
     public const string PinnedWhitelistSha256 =
-        "a2ae4999d086d18cc09c1b787f7b873308bda9c1192fcd81bd17486f1b30d68f";
+        "f6c3f5e5af831d20afd06d6513f42c6a1992200b4c445ef89f2166cf70afe605";
     internal const string ProbeFieldType = "u8";
     internal const byte ProbeFieldWitness = byte.MaxValue;
     internal const string RuntimeCultureName = "en-US";

@@ -139,10 +139,10 @@ public sealed class Z3Verifier : IDisposable
 
         var translator = CreateTranslator();
 
-        // Declare all parameters
+        // Register true types without minting unused solver sorts.
         foreach (var (name, type) in parameters)
         {
-            if (!translator.DeclareVariable(name, type))
+            if (!translator.RegisterVariable(name, type))
             {
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -199,7 +199,8 @@ public sealed class Z3Verifier : IDisposable
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                     status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsProof,
-                    unsatNote: "Precondition is never satisfiable - function can never be called correctly")),
+                    unsatNote: "Precondition is never satisfiable - function can never be called correctly"))
+                    .WithModelDependencies(translator.QueryModelDependencies),
                 warnings,
                 sw.Elapsed);
         }
@@ -271,10 +272,10 @@ public sealed class Z3Verifier : IDisposable
                 Duration: sw.Elapsed);
         }
 
-        // Declare all parameters
+        // Register true types; translation mints only the variables this query reads.
         foreach (var (name, type) in parameters)
         {
-            if (!translator.DeclareVariable(name, type))
+            if (!translator.RegisterVariable(name, type))
             {
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -283,10 +284,10 @@ public sealed class Z3Verifier : IDisposable
             }
         }
 
-        // Declare 'result' variable for postconditions if there's an output type
+        // Result is also lazy: a parameter-only clause need not model its sort.
         if (!string.IsNullOrEmpty(outputType))
         {
-            if (!translator.DeclareVariable("result", outputType))
+            if (!translator.RegisterVariable("result", outputType))
             {
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -459,9 +460,9 @@ public sealed class Z3Verifier : IDisposable
                 translator, _ctx, body, parameterNames, out bodyModels);
             if (encoded == null || !encoded.Sort.Equals(resultVar.Sort))
             {
-                var why = encoded == null
+                var why = translator.DeclarationRefusalReason ?? (encoded == null
                     ? reason ?? "the function body is outside the modeled surface"
-                    : "the encoded body's solver sort does not match the declared result type";
+                    : "the encoded body's solver sort does not match the declared result type");
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
                         $"Postcondition references 'result' but {why}. Runtime check kept.")),
@@ -663,7 +664,7 @@ public sealed class Z3Verifier : IDisposable
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.AssumedProof(
                         $"Proof is conditional on the postcondition's normal-return semantics: {string.Join("; ", reasons)}. Runtime check kept.",
-                        assumptions)).WithModelDependencies(bodyModels),
+                        assumptions)).WithModelDependencies(bodyModels.Concat(translator.QueryModelDependencies)),
                     warnings,
                     sw.Elapsed);
             }
@@ -676,7 +677,7 @@ public sealed class Z3Verifier : IDisposable
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                     status, solver.CheckedSolver, solver.TranslateVariables(witnesses), SatPolarity.SatIsRefutation))
-                    .WithModelDependencies(bodyModels),
+                    .WithModelDependencies(bodyModels.Concat(translator.QueryModelDependencies)),
                 warnings,
                 sw.Elapsed);
         }

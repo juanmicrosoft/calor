@@ -74,7 +74,7 @@ Division, modulo, comparisons, and right-shift are signedness-aware: both-effect
 | D3 | **Z3 strings cannot be null** (`IsNullOrEmpty` tests length==0 only) | **Elide-vector CLOSED by demotion (v0.12); the modeling gap itself remains open.** Z3 makes `len(s)=0 ⟺ s=""` a tautology, but in C# `null` satisfies `IsNullOrEmpty` while `null == ""` is false — so `§S (\|\| (! (isempty result)) (== result STR:""))` was `Proven` and **elided** while false at runtime (`calor run` threw, `calor run --verify` printed). A second shape, `§S (>= (len result) INT:0)`, crashed with a `NullReferenceException` unverified and survived verified. Unlike D4/D9 this is **not closable by refusing an operation** — every total axiom of the string theory is affected — so proofs carried by the string theory are **demoted to `Assumed`**, which never elides (see §4.1). The root cause, that `§B{bad:str}` binds a null interop return with no diagnostic, is tracked by **#875**; closing it is what would let the demotion be lifted |
 | D4 | **Non-ordinal string comparison was translated as ordinal** after a warning, and the mode-bearing form stayed whitelisted in `ModeledForms`, so the solver returned `Proven` — which the emitter acts on by **eliding the runtime check** (`Proven && !IsVacuous`, D-G1.3) | **Closed by refusal (v0.12, PP-A1 item 6):** non-ordinal modes → `Unsupported` in both the translator and the whitelist; cache format bumped 1.8 → 1.9 (warm caches hold the false `Proven` verdicts). **Reproduced end-to-end on a shipped path before the fix:** `§S (! (Equals result STR:"ABC" :ignore-case))` over `§R s` with `s == "abc"` threw `ContractViolationException` under `calor run` and printed `abc` under `calor run --verify`. A warning could not carry this — the whole point of the elision is that the check is gone by the time anyone reads it. **Second half, found by adversarial review of the first fix and closed with it (cache 1.9 → 1.10):** the no-mode spelling carried the identical vector on the *more common* form, because `String.StartsWith(String)`, `EndsWith(String)` and `IndexOf(String)` resolve to **CurrentCulture** while the solver models them ordinally (`Contains`/`Equals` are ordinal, so they are unaffected). Same reproduction with `§S (! (starts result STR:"\u200dabc"))`: threw under `calor run`, printed `abc` under `--verify`. Refused rather than re-emitted as ordinal — changing which overload the emitter picks would silently change existing programs' runtime behaviour and needs its own adjudication |
 | D5 | Contract `§S` holds **only on normal return**; exceptional paths surface as `assumed` (D-G2.5) | Exception-heavy code has weaker guarantees than the word "Proven" suggests |
-| D6 | Arrays first seen at an access/length site default to **i32 elements** | **Adjudicated, recorded why-not (W1 Slice 1, #833 review m1):** the on-demand path is unreachable from the elision-relevant `§Q`/`§S` path (parameters and bound variables are declared with their true types; contracts naming undeclared variables are rejected upstream by `ContractVerifier` reference validation, Calor0200) — the obligation surface keeps its historical semantics |
+| D6 | Arrays first seen at an access/length site default to **i32 elements** | **Closed on both channels in 0.35 (#1862):** each parameter's true type is registered before translation and minted on its first read. Unknown array access and length refuse; neither an element sort nor a free length is guessed. The earlier W1 adjudication covered only the contract path. |
 | D7 | User-type fields defaulted to **i32** without a registry entry | **Closed by refusal (W1 Slice 1):** unregistered fields → `Unsupported` |
 | D8 | **Contract-expression division/modulo was totalized** — no divisor-nonzero side conditions | **Closed (W1 Slice 1 + #833 review C4/C5):** §Q/§S divisors carry `≠ 0` side conditions AND, for signed division, `¬(dividend = MinValue ∧ divisor = −1)` (that state throws `OverflowException` in C#, checked and unchecked, while bvsdiv wraps); proofs demote to `assumed` (`exceptional-paths:contract-division`) unless the preconditions entail every condition; conditional-position divisors — incl. implication consequents and quantifier bodies — → `Unsupported`; literal divisors ∉ {0, −1} need nothing. Residual: `Z3ImplicationProver` still totalizes (noted §2) |
 | D9 | **`string.Replace` modeled as first-occurrence** while .NET replaces all occurrences (was documented in §2 but untabled — the W1 kickoff's T1 finding) | **Closed by refusal (W1 Slice 1):** `Replace` un-whitelisted → `Unsupported` |
@@ -139,10 +139,12 @@ The accompanying claim that "the body is covered by the same coarseness" was a *
 coarse rule covered the body only when a string arrived via a parameter or the result type. Asking
 the translator removes the reasoning step entirely.
 
-**It is still deliberately coarse in the one place that remains a judgement:** declaring a `str`
-parameter mints a string term, so a purely numeric obligation on a function that merely *takes* a
-string is demoted too. Being wrong about whether a proof "really" used the string axioms fails
-**open**; being wrong conservatively costs only an elision.
+**Declarations are query-local (#1862).** Both proof channels register each
+parameter's true type without creating its solver sort. Translation creates
+the sort on its first read, including reads through the encoded body,
+preconditions, asserted path facts and immutable local definitions. An unread
+string does not demote an integer-only query. A string read only by the body
+still sets the same string-theory flag and keeps the proof conditional.
 
 **What it costs.** Elision on string postconditions — an optimization, not assurance. The proof is
 still computed and still reported; the runtime check simply survives. Nothing that compiled before
@@ -154,15 +156,19 @@ is not *strings*, it is **a sort Z3 models as total where the .NET value can be 
 and user-type sorts are two more members of it. `TouchedNullableReferenceSort` is set where those
 sorts are minted and drives the same demotion.
 
-**Be precise about the reach, because it is wider than "the obligation mentions an array".** The
-trigger fires when the sort is *minted*, and parameters are declared before any contract is
-translated — so it is really **"the signature mentions an array or any non-primitive type"**. A
-function taking `[i32]` and returning `i32` loses postcondition elision even if the postcondition
-names only `result`. `CreateUserDefinedTypeVariable` catches every unmodeled type name, so classes,
-interfaces, `Option<T>`, `Result<T,E>` and interop types all qualify. This is the same coarseness
-already documented above for `str`, and for the same reason — being wrong in the narrow direction
-deletes a runtime check, being wrong in the broad direction costs an elision. Only a signature made
-entirely of modeled primitives still elides.
+**The query, not the signature, determines the reach.** Unread arrays and
+class-typed parameters create no reference sort. An unread floating-point
+parameter no longer refuses a numeric query; reading it still refuses with
+its declared type. `result` is also created only when read. Array element
+and length access must resolve a registered true type: there is no fallback
+to `i32` elements or an invented length. These rules do not drop preconditions
+or facts merely because they share no variable with the goal.
+
+Proofs newly enabled by omitting unread nonprimitive declarations carry
+`query-local-declarations` provenance. They remain `Proven`, but display
+`proven (elision held)` and retain runtime guards throughout 0.35. Cache
+restoration reapplies the live hold policy; neither time nor a warm cache
+promotes them.
 
 **How it gets lifted.** #875 (make `str` genuinely non-nullable at the binder) removes D3's premise;
 a separate fix for the count/index operations removes D12's. Each case proved safe can have the

@@ -66,10 +66,11 @@ public sealed class ContractTranslator
     /// Z3 verification cache but forgot the version bump (the failure mode
     /// #961 landed by hand in 0.13.2).
     /// </remarks>
-    public const string SemanticsVersion = "z3-executable-semantics-v17";
+    public const string SemanticsVersion = "z3-executable-semantics-v18";
 
     private readonly Context _ctx;
     private readonly Dictionary<string, (Expr Expr, string Type)> _variables = new();
+    private readonly Dictionary<string, string> _registeredVariableTypes = new(StringComparer.Ordinal);
     private readonly Stack<Dictionary<string, (Expr Expr, string Type)>> _scopeStack = new();
     private readonly List<BoolExpr> _bindingConstraints = [];
     private readonly Binder _receiverBinder = new(new DiagnosticBag());
@@ -85,7 +86,7 @@ public sealed class ContractTranslator
             return null;
         var ordinal = _bindingConstraints.Count;
         string name;
-        do { name = $"__calor_bound_{ordinal++}"; } while (_variables.ContainsKey(name));
+        do { name = $"__calor_bound_{ordinal++}"; } while (IsKnownVariable(name));
         DeclareVariable(name, "i32");
         _bindingConstraints.Add(_ctx.MkEq(_variables[name].Expr, literal));
         return new ReferenceNode(value.Span, name);
@@ -96,7 +97,7 @@ public sealed class ContractTranslator
     {
         var ordinal = _bindingConstraints.Count;
         string name;
-        do { name = $"__calor_ssa_{ordinal++}"; } while (_variables.ContainsKey(name));
+        do { name = $"__calor_ssa_{ordinal++}"; } while (IsKnownVariable(name));
         if (DeclareBoundLocal(name, typeName, definition, out refusal) is not { } equation)
             return null;
         _bindingConstraints.Add(equation);
@@ -211,10 +212,13 @@ public sealed class ContractTranslator
         => NormalizeBclExpression(expression, DeclaredBclVariables());
 
     private IReadOnlyList<(string Name, string Type)> DeclaredBclVariables()
-        => _variables
+        => _registeredVariableTypes
+            .Concat(_variables.Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value.Type)))
             .Where(pair => !pair.Key.Contains('$'))
-            .Select(pair => (pair.Key, pair.Value.Type.StartsWith("array<", StringComparison.Ordinal)
-                && pair.Value.Type.EndsWith('>') ? $"{pair.Value.Type[6..^1]}[]" : pair.Value.Type)).ToArray();
+            .GroupBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(group => group.Last())
+            .Select(pair => (pair.Key, pair.Value.StartsWith("array<", StringComparison.Ordinal)
+                && pair.Value.EndsWith('>') ? $"{pair.Value[6..^1]}[]" : pair.Value)).ToArray();
 
     /// <summary>
     /// Normalizes a function body for verification. A body-local binding is in scope for the
@@ -714,6 +718,52 @@ public sealed class ContractTranslator
         return true;
     }
 
+    internal bool RegisterVariable(string name, string typeName)
+    {
+        if (name.Contains('$') || IsKnownVariable(name))
+            return false;
+        _registeredVariableTypes.Add(name, typeName);
+        return true;
+    }
+
+    internal bool IsKnownVariable(string name)
+        => _variables.ContainsKey(name) || _registeredVariableTypes.ContainsKey(name);
+
+    internal IEnumerable<string> KnownVariableNames
+        => _variables.Keys.Union(_registeredVariableTypes.Keys, StringComparer.Ordinal);
+
+    internal string? DeclarationRefusalReason { get; private set; }
+
+    internal IEnumerable<string> QueryModelDependencies
+        => _registeredVariableTypes.Any(pair =>
+            !_variables.ContainsKey(pair.Key) && CanonicalScalarType(pair.Value) == null)
+            ? [ProofModelRegistry.QueryLocalDeclarations] : [];
+
+    private bool TryGetVariable(string name, out (Expr Expr, string Type) variable)
+    {
+        if (_variables.TryGetValue(name, out variable))
+            return true;
+        if (!_registeredVariableTypes.TryGetValue(name, out var typeName))
+            return false;
+        if (!DeclareVariable(name, typeName))
+        {
+            DeclarationRefusalReason = DiagnoseUnsupportedType(typeName);
+            _ = Refuse(DeclarationRefusalReason);
+            return false;
+        }
+
+        variable = _variables[name];
+        // A free parameter first read inside a quantifier belongs to the outer
+        // scope too; retain its true type and synthetic length after PopScope.
+        foreach (var scope in _scopeStack)
+        {
+            scope.TryAdd(name, variable);
+            if (_variables.TryGetValue($"{name}$length", out var length))
+                scope.TryAdd($"{name}$length", length);
+        }
+        return true;
+    }
+
     /// <summary>
     /// #1516: declares an immutable local bound to <paramref name="definition"/> and returns the equation
     /// `name == definition`, or null with <paramref name="refusal"/>. Only integer and bool locals are
@@ -739,7 +789,7 @@ public sealed class ContractTranslator
             refusal = "has a type the verifier does not model for locals (only integers and bool)";
         else if (typeName != null && CanonicalScalarType(typeName) != modeledType)
             refusal = $"is declared '{typeName}' but defined by a '{modeledType}' expression; the conversion is not modeled";
-        else if (_variables.ContainsKey(name) || !DeclareVariable(name, modeledType))
+        else if (IsKnownVariable(name) || !DeclareVariable(name, modeledType))
             refusal = "cannot be declared in the solver (its name is taken or reserved)";
         return refusal == null ? _ctx.MkEq(_variables[name].Expr, value!) : null;
     }
@@ -852,7 +902,7 @@ public sealed class ContractTranslator
             LastRefusalReason = "Null literals are not modeled by the contract translator.";
             return null;
         }
-        if (_variables.TryGetValue(node.Name, out var variable))
+        if (TryGetVariable(node.Name, out var variable))
             return variable.Expr;
 
         // Dot-path references like "item.Quantity" come through the parser as a single
@@ -903,7 +953,7 @@ public sealed class ContractTranslator
         var parts = dottedName.Split('.');
         if (parts.Length < 2) return null;
 
-        if (!_variables.TryGetValue(parts[0], out var rootVar))
+        if (!TryGetVariable(parts[0], out var rootVar))
             return null;
 
         Expr current = rootVar.Expr;
@@ -979,7 +1029,7 @@ public sealed class ContractTranslator
             return null;
 
         var selfName = _selfVariableStack.Peek();
-        if (_variables.TryGetValue(selfName, out var variable))
+        if (TryGetVariable(selfName, out var variable))
             return variable.Expr;
 
         return null;
@@ -1503,24 +1553,10 @@ public sealed class ContractTranslator
             if (index == null || index is not BitVecExpr indexBv)
                 return null;
 
-            // Check if we already have an array variable
             var arrayName = arrayRef.Name;
-            if (!_variables.TryGetValue(arrayName, out var arrayVar))
-            {
-                // D6, adjudicated at W1 Slice 1 (recorded why-not): the on-demand
-                // i32-element default is UNREACHABLE from the §Q/§S proof path —
-                // contract parameters and quantifier bound variables are declared
-                // with their true types before translation, and a contract that
-                // references an undeclared name is rejected upstream by
-                // ContractVerifier's reference validation. This path serves the
-                // obligation/refinement surface (never elides), which has always
-                // used these semantics. Also creates the associated $length.
-                var arrayExpr = CreateArrayVariable(arrayName, "i32");
-                if (arrayExpr == null)
-                    return null;
-                _variables[arrayName] = (arrayExpr, "array<i32>");
-                arrayVar = (arrayExpr, "array<i32>");
-            }
+            if (!TryGetVariable(arrayName, out var arrayVar))
+                return Refuse(DeclarationRefusalReason
+                    ?? $"Unknown array variable '{arrayName}'; its element type cannot be guessed.");
             if (arrayVar.Expr is ArrayExpr arrExpr)
             {
                 // Extend index to 64-bit for array access (sign or zero extend based on signedness)
@@ -2552,19 +2588,16 @@ public sealed class ContractTranslator
     {
         if (node.Array is ReferenceNode { IsNullLiteral: false } arrayRef)
         {
+            if (!TryGetVariable(arrayRef.Name, out _))
+                return Refuse(DeclarationRefusalReason
+                    ?? $"Unknown array variable '{arrayRef.Name}'; its type cannot be guessed.");
             var lengthVarName = $"{arrayRef.Name}$length";
 
             // Check if we already have a length variable for this array
             if (_variables.TryGetValue(lengthVarName, out var lengthVar))
                 return lengthVar.Expr;
 
-            // D6 adjudication (W1 Slice 1): on-demand $length is u32 always — no
-            // width is guessed — and this path is unreachable from the §Q/§S proof
-            // path (see TranslateArrayAccess). Create unsigned 32-bit length.
-            var lengthExpr = MarkArrayLength(lengthVarName);
-            _variables[lengthVarName] = (lengthExpr, "u32");
-
-            return lengthExpr;
+            return Refuse($"Variable '{arrayRef.Name}' has no modeled array or list length.");
         }
         return null;
     }
@@ -2644,7 +2677,7 @@ public sealed class ContractTranslator
     /// <returns>A diagnostic message, or null if no specific issue was identified.</returns>
     public string? DiagnoseTranslationFailure(ExpressionNode node)
     {
-        return DiagnoseNode(node);
+        return DeclarationRefusalReason ?? DiagnoseNode(node);
     }
 
     private string? DiagnoseNode(ExpressionNode node)

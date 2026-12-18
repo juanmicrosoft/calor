@@ -94,18 +94,12 @@ public sealed class ObligationSolver : IDisposable
         var translator = new ContractTranslator(_ctx);
         translator.SetUserTypeRegistry(userTypeRegistry);
 
-        // Declare all function parameters
+        // Register each true type; only terms translated into this query mint sorts.
         foreach (var (name, type) in info.Parameters)
         {
             var solverType = ResolveRefinementBaseType(type, info.RefinementTypes);
-            if (!translator.DeclareVariable(name, solverType))
+            if (!translator.RegisterVariable(name, solverType))
             {
-                // For IndexBounds obligations, skip undeclarable parameters
-                // (e.g., indexed type names like SizedList that aren't Z3-translatable).
-                // The obligation condition only references the index and size variables.
-                if (obligation.Kind == ObligationKind.IndexBounds)
-                    continue;
-
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
                     ContractTranslator.DiagnoseUnsupportedType(solverType))));
                 obligation.SolverDuration = sw.Elapsed;
@@ -117,15 +111,20 @@ public sealed class ObligationSolver : IDisposable
         foreach (var (name, type) in info.ExtraVariables)
         {
             // Only declare if not already declared (could overlap with a parameter name)
-            if (!translator.Variables.ContainsKey(name))
+            if (!translator.IsKnownVariable(name))
             {
-                translator.DeclareVariable(name, type);
+                if (!translator.RegisterVariable(name, type))
+                {
+                    obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        ContractTranslator.DiagnoseUnsupportedType(type))));
+                    return;
+                }
             }
         }
 
         if (obligation.Kind == ObligationKind.RefinementReturn
             && info.OutputType is not null
-            && !translator.DeclareVariable(
+            && !translator.RegisterVariable(
                 "result",
                 ResolveRefinementBaseType(info.OutputType, info.RefinementTypes)))
         {
@@ -145,7 +144,7 @@ public sealed class ObligationSolver : IDisposable
         {
             var locals = new List<(string Name, string? TypeName, ExpressionNode Definition)>();
             var refusal = info.Facts.ResolveProofLocals(
-                obligation.Condition, translator.Variables.Keys.ToHashSet(StringComparer.Ordinal), locals);
+                obligation.Condition, translator.KnownVariableNames.ToHashSet(StringComparer.Ordinal), locals);
             foreach (var (name, typeName, definition) in locals)
             {
                 if (refusal != null)
@@ -272,6 +271,11 @@ public sealed class ObligationSolver : IDisposable
             foreach (var equation in localEquations)
                 solver.Assert(equation);
             AssertBindings();
+            if (translator.DeclarationRefusalReason is { } declarationRefusal)
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(declarationRefusal)));
+                return;
+            }
 
             // CONSISTENCY PRE-CHECK: an UNSAT assumption set would vacuously
             // discharge every obligation ("assume False, prove anything"). If the
@@ -366,7 +370,7 @@ public sealed class ObligationSolver : IDisposable
 
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.AssumedProof(
                     $"Proof is conditional on {string.Join("; and on ", reasons)}. Runtime check kept.",
-                    assumptions)));
+                    assumptions)).WithModelDependencies(translator.QueryModelDependencies));
                 return;
             }
 
@@ -409,7 +413,8 @@ public sealed class ObligationSolver : IDisposable
             }
 
             obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.SolverVerdict(
-                status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation)));
+                status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation))
+                .WithModelDependencies(translator.QueryModelDependencies));
         }
         catch (Z3Exception ex)
         {

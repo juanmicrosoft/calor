@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 17,
+  "note": "#1862: both-channel true-type lazy declarations, body/fact/refinement/transitive reads, typed arrays, null control, quantifier scope and cache edits"
+}

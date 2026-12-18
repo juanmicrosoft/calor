@@ -800,6 +800,7 @@ public class TranslatorTests
         using var ctx = Z3ContextFactory.Create();
         var translator = new ContractTranslator(ctx);
 
+        Assert.True(translator.RegisterVariable("arr", "i32[]"));
         translator.DeclareVariable("n", "i32");
 
         // (forall ((i i32)) (-> (&& (>= i 0) (< i n)) (>= arr{i} 0)))
@@ -1526,6 +1527,7 @@ public class TranslatorTests
     {
         using var ctx = Z3ContextFactory.Create();
         var translator = new ContractTranslator(ctx);
+        Assert.True(translator.RegisterVariable("arr", "i32[]"));
 
         // (len arr) - ArrayLengthNode
         var expr = new ArrayLengthNode(
@@ -1584,9 +1586,10 @@ public class TranslatorTests
         using var ctx = Z3ContextFactory.Create();
         var translator = new ContractTranslator(ctx);
 
+        Assert.True(translator.RegisterVariable("arr", "i32[]"));
         translator.DeclareVariable("i", "i32");
 
-        // Access array element without declaring the array first
+        // The true type is registered, but no array sort has been minted yet.
         // arr{i}
         var expr = new ArrayAccessNode(
             TextSpan.Empty,
