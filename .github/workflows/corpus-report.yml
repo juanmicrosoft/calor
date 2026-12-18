@@ -29,6 +29,8 @@ jobs:
         run: |
           dotnet restore
           dotnet build -c Release --no-restore
+      - name: Check proof inventory controls
+        run: python3 scripts/test_proof_inventory.py
       - name: Measure default project-mode migration
         run: python3 scripts/corpus_report.py --output corpus-reports
       - name: Publish measured and baseline rows

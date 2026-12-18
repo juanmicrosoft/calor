@@ -337,7 +337,32 @@ def guard_summary(columns):
                            for (e, t), n in sorted(dominating.items())]}
 
 
+def run_inventory(copy, per_file):
+    counter = ROOT / "tools/Calor.ProofInventory/bin/Release/net10.0/Calor.ProofInventory.dll"
+    project = f"src/{copy.name}/{copy.name}.csproj"
+    process = subprocess.run(["dotnet", str(counter), "--project", project,
+                              "--framework", PROJECTS[copy.name][1], "--corpus"],
+                             cwd=copy, text=True, input=json.dumps(per_file), capture_output=True)
+    if process.returncode not in (0, 1) or not process.stdout:
+        raise ValueError(f"Proof inventory failed ({process.returncode}): {process.stderr}")
+    result = json.loads(process.stdout)
+    if process.returncode or not result["complete"] or result["counts"]["status"]["unavailable"]:
+        result["error"] = "Incomplete proof inventory; see errors and per-file observationErrors"
+    return result
+
+
+def proof_status(copy, per_file):
+    result = run_inventory(copy, per_file)
+    expected = {row["output"]: row["class"] for row in per_file
+                if row["class"] in ("native", "partly_preserved")}
+    actual = {f["input"]["logicalPath"]: f["input"]["layer"] for f in result["files"]}
+    if actual != expected or len(actual) != len(result["files"]):
+        raise ValueError("Proof inventory does not match migration classes")
+    return result
+
+
 COLUMNS = {"unknown_effect_share": unknown_effect_share, "code_density": code_density,
+           "proof_status": proof_status,
            "nullable_oblivious": nullable_oblivious}
 # #1647 decision 2 (b): native files each project must keep, at the counts measured when #1647
 # closes. A fall fails the scheduled job. Only a reviewed pull request may lower a floor, naming

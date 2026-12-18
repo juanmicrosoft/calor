@@ -156,9 +156,6 @@ src/Calor.Compiler/Reporting/ObligationComparison.cs
 # and reads its AST, verification results and generated guard sites. The
 # standalone host must also bind the unchanged entry compiler's internal
 # cross-module and contract APIs, which Calor application code cannot access.
-# pending
 src/Calor.Compiler/Reporting/ProofInventory.cs
-# pending
 src/Calor.Compiler/Reporting/ProofObservations.cs
-# pending
 tools/Calor.ProofInventory/Program.cs

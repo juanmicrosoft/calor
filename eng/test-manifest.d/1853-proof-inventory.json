@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 8,
+  "note": "#1853: dual-channel proof inventory, observed guards, failures and trust-root projection"
+}
