@@ -740,6 +740,8 @@ public sealed class TypeChecker
 
     private void CheckStatement(StatementNode stmt)
     {
+        if (stmt is LoopStatementNode loop and not ForStatementNode)
+            CheckLoopInvariants(loop);
         switch (stmt)
         {
             case CallStatementNode call:
@@ -1143,11 +1145,23 @@ public sealed class TypeChecker
         }
     }
 
+    private void CheckLoopInvariants(LoopStatementNode loop)
+    {
+        foreach (var clause in loop.Invariants)
+        {
+            var type = InferExpressionType(clause.Condition);
+            if (IsDefinitelyNotBool(type))
+                _diagnostics.ReportError(clause.Condition.Span, DiagnosticCode.TypeMismatch,
+                    $"Loop invariant must be bool, got {type.SurfaceName}");
+        }
+    }
+
     private void CheckForStatement(ForStatementNode forStmt)
     {
         _env.EnterScope();
 
         _env.DefineVariable(forStmt.VariableName, ResolveTypeName(forStmt.VariableType, forStmt.VariableSpan));
+        CheckLoopInvariants(forStmt);
 
         if (forStmt.Condition != null && forStmt.Update != null)
         {

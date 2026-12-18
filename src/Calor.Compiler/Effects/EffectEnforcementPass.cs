@@ -4118,8 +4118,12 @@ public sealed class EffectEnforcementPass
 
         private EffectSet InferFromStatement(StatementNode statement)
         {
-            return InferStatementCore(statement)
+            var effects = InferStatementCore(statement)
                 .Union(InferOperatorEffects(statement));
+            if (statement is LoopStatementNode loop)
+                foreach (var clause in loop.Invariants)
+                    effects = effects.Union(InferFromExpression(clause.Condition));
+            return effects;
         }
 
         private EffectSet InferStatementCore(StatementNode statement)

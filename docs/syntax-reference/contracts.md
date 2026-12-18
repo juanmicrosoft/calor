@@ -317,6 +317,27 @@ A call that binds to a declaration named `old` keeps its meaning, and `old`
 outside `=>` is untouched. `calor fix --migrate 0.32` lists each unbound call but
 cannot rewrite it; declare the `old` you mean or rename the call.
 
+## Loop invariants
+
+An `invariant condition` line at the start of a loop states what must hold
+on entry and after each completed iteration. Use a Boolean expression without
+side effects: the number of evaluations depends on `--contract-mode`.
+
+| Mode | When the runtime checks each clause |
+|:-----|:------------------------------------|
+| `debug` | On entry, even for zero iterations, and after each iteration |
+| `release` | On entry only |
+| `off` | Never |
+
+For `do`, entry precedes the first body execution. For both `for` forms, the
+debug check follows the update and precedes the next test. A `continue` still
+reaches the check. A `break`, `return` or exception leaves the loop without
+another check. A failed check throws `ContractViolationException` with kind
+`Invariant`.
+
+Loop proofs are `unsupported`. `--verify` does not remove these runtime
+checks. See [loop syntax](https://calor.dev/docs/syntax-reference/control-flow/#loop-invariants).
+
 ## Module invariants
 
 A module-level `invariant condition` line still parses, but nothing checks it.

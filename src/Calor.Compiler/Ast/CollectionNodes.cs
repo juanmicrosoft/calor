@@ -441,7 +441,7 @@ public sealed class CollectionContainsNode : ExpressionNode
 ///   §P (+ key ": " value)
 /// §/EACHKV{e2}
 /// </summary>
-public sealed class DictionaryForeachNode : StatementNode
+public sealed class DictionaryForeachNode : LoopStatementNode
 {
     /// <summary>
     /// The unique ID for this foreach statement.
@@ -468,7 +468,7 @@ public sealed class DictionaryForeachNode : StatementNode
     /// <summary>
     /// The loop body statements.
     /// </summary>
-    public IReadOnlyList<StatementNode> Body { get; }
+    public override IReadOnlyList<StatementNode> Body { get; }
 
     public AttributeCollection Attributes { get; }
 

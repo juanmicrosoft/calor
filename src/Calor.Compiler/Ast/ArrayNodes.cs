@@ -112,7 +112,7 @@ public sealed class ArrayLengthNode : ExpressionNode
 ///   ...
 /// §/EACH[each1]
 /// </summary>
-public sealed class ForeachStatementNode : StatementNode
+public sealed class ForeachStatementNode : LoopStatementNode
 {
     /// <summary>
     /// The unique ID for this foreach statement.
@@ -139,7 +139,7 @@ public sealed class ForeachStatementNode : StatementNode
     /// <summary>
     /// The loop body statements.
     /// </summary>
-    public IReadOnlyList<StatementNode> Body { get; }
+    public override IReadOnlyList<StatementNode> Body { get; }
 
     public AttributeCollection Attributes { get; }
 

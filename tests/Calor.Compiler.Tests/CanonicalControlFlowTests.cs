@@ -7,6 +7,7 @@ using Calor.Compiler.CodeGen;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Effects;
 using Calor.Compiler.Effects.Manifests;
+using Calor.Compiler.Formatting;
 using Calor.Compiler.Migration;
 using Calor.Compiler.Parsing;
 using Microsoft.CodeAnalysis;
@@ -66,6 +67,166 @@ public sealed class CanonicalControlFlowTests
             """);
         var loop = Assert.Single(module.Functions.Last().Body.OfType<WhileStatementNode>());
         Assert.IsType<ExpressionStatementNode>(loop.Body[0]);
+    }
+
+    [Theory]
+    [InlineData("while n < 1", "n == 0", "")]
+    [InlineData("do", "n == 0", "\n    while false")]
+    [InlineData("for i from 0 to 0", "i == 0", "")]
+    [InlineData("for i = 0; i < 1; i = i + 1", "i == 0", "")]
+    [InlineData("each item in items", "n == 0", "")]
+    [InlineData("each key, value in pairs", "n == 0", "")]
+    public void LoopInvariants_RoundTripAndGuardEntryAndContinue(string header, string condition, string tail)
+    {
+        var source = $$"""
+            module Loops
+              func Probe public (bool:valid, int[]:items, Dictionary<int,int>:pairs) → int
+                !
+                var int:n = 0
+                {{header}}
+                  invariant  valid
+                  invariant {{condition}}
+                  set n n + 1
+                  continue{{tail}}
+                return n
+            """;
+        var formatted = new CalorFormatter().FormatSource(source, "loops.calr");
+        Assert.True(formatted.Success, string.Join("\n", formatted.Errors));
+        Assert.False(formatted.UsedConservativeFallback, formatted.ConservativeFallbackReason);
+        var canonical = new CalorEmitter().Emit(Parse(formatted.Formatted));
+        var module = Parse(canonical);
+        var loop = Assert.Single(module.Functions.Single().Body.OfType<LoopStatementNode>());
+        Assert.Equal(2, loop.Invariants.Count);
+        Assert.Equal(2, loop.Body.Count);
+        var diagnostics = new DiagnosticBag();
+        var bound = new Calor.Compiler.Binding.Binder(diagnostics).Bind(module);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics.Errors));
+        Assert.Equal(2, Assert.Single(bound.Functions.Single().Body.OfType<BoundLoopStatement>()).Invariants.Count);
+
+        foreach (var mode in new[] { ContractMode.Debug, ContractMode.Release, ContractMode.Off })
+        {
+            var result = Program.Compile(canonical, "loops.calr", new CompilationOptions
+            {
+                ContractMode = mode, EnableTypeChecking = true, VerifyContracts = true, StatusWriter = TextWriter.Null
+            });
+            Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors) + "\n" + canonical);
+            var probe = Load(result.GeneratedCode).GetMethod("Probe")!;
+            object? Run(bool valid) => probe.Invoke(null, [valid, new[] { 1 }, new Dictionary<int, int> { [1] = 2 }]);
+            void Violation(bool valid)
+            {
+                var error = Assert.Throws<TargetInvocationException>(() => Run(valid));
+                Assert.Equal(Calor.Runtime.ContractKind.Invariant,
+                    Assert.IsType<Calor.Runtime.ContractViolationException>(error.InnerException).Kind);
+            }
+            if (mode == ContractMode.Off)
+                Assert.Equal(1, Run(false));
+            else
+                Violation(false);
+            if (mode == ContractMode.Debug)
+                Violation(true);
+            else
+                Assert.Equal(1, Run(true));
+        }
+    }
+
+    [Fact]
+    public void LoopInvariants_RunOncePerBackEdgeAfterFinallyAndNotOnBreak()
+    {
+        const string source = """
+            module Loops
+              func Check private (int[]:checks, int:n) → bool
+                set checks[0] checks[0] + 1
+                return n % 2 == 0
+              func Probe public (int[]:checks) → int
+                ! mut
+                var int:n = 0
+                while n < 6
+                  invariant Check(checks, n)
+                  try
+                    set n n + 1
+                    if n == 1
+                      continue
+                    if n == 5
+                      break
+                  finally
+                    set n n + 1
+                return checks[0]
+            """;
+        foreach (var (mode, count) in new[] { (ContractMode.Debug, 3), (ContractMode.Release, 1), (ContractMode.Off, 0) })
+        {
+            var result = Program.Compile(source, "loops.calr", new CompilationOptions
+            {
+                ContractMode = mode, EnforceEffects = true, StatusWriter = TextWriter.Null
+            });
+            Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+            Assert.Equal(count, Load(result.GeneratedCode).GetMethod("Probe")!.Invoke(null, [new int[1]]));
+        }
+    }
+
+    [Fact]
+    public void LoopInvariants_ChargeEffectsOfConditionCalls()
+    {
+        var result = Program.Compile("""
+            module Loops
+              func Check private () → bool
+                System.Console.WriteLine("checking")
+                return true
+              func Probe public () → void
+                !
+                while false
+                  invariant Check()
+                  break
+            """, "loops.calr", new CompilationOptions { EnforceEffects = true, StatusWriter = TextWriter.Null });
+        Assert.Contains(result.Diagnostics.Errors, d => d.Code == DiagnosticCode.ForbiddenEffect
+            && d.Message.Contains("cw", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LoopInvariants_CheckBeforeFirstTestAndAfterNormalIterationWithoutProof()
+    {
+        const string source = """
+            module Loops
+              func Probe public (int:start) → int
+                !
+                => result >= 0
+                var int:n = start
+                while n < 1
+                  invariant n == 0
+                  for i from 1 to 2
+                    continue
+                  set n n + 1
+                return n
+            """;
+        var options = new CompilationOptions { VerifyContracts = true, StatusWriter = TextWriter.Null };
+        var result = Program.Compile(source, "loops.calr", options);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        var function = Assert.Single(options.VerificationResults!.Functions);
+        Assert.Equal(Verification.Z3.ContractVerificationStatus.Unsupported,
+            Assert.Single(function.PostconditionResults).Status);
+        var probe = Load(result.GeneratedCode).GetMethod("Probe")!;
+        foreach (var start in new[] { 0, 1 })
+        {
+            var error = Assert.Throws<TargetInvocationException>(() => probe.Invoke(null, [start]));
+            Assert.Equal(Calor.Runtime.ContractKind.Invariant,
+                Assert.IsType<Calor.Runtime.ContractViolationException>(error.InnerException).Kind);
+        }
+    }
+
+    [Theory]
+    [InlineData("break\n      invariant true")]
+    [InlineData("invariant true invariant true\n      break")]
+    [InlineData("invariant\n      break")]
+    [InlineData("invariant true\n        invariant true\n      break")]
+    [InlineData("invariant 42\n      break")]
+    [InlineData("invariant missing == 1\n      break")]
+    public void LoopInvariants_RejectInvalidPlacementOrCondition(string body)
+    {
+        var source = $"module Loops\n  func Probe () → void\n    !\n    while true\n      {body}";
+        var result = Program.Compile(source, "loops.calr", new CompilationOptions
+        {
+            EnableTypeChecking = true, StatusWriter = TextWriter.Null
+        });
+        Assert.True(result.HasErrors, body);
     }
 
     [Theory]

@@ -3936,6 +3936,44 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     // Phase 2: Control Flow
 
+    private void EmitLoopInvariants(LoopStatementNode loop)
+    {
+        if (_contractMode != EmitContractMode.Off)
+            foreach (var invariant in loop.Invariants)
+                AppendLine(invariant.Accept(this));
+    }
+
+    private bool _redirectContinue;
+    private string? _continueLabel;
+
+    private void EmitLoopBody(LoopStatementNode loop)
+    {
+        // For loops already check at the header after their update. Other loops
+        // need a common back edge outside body-local scopes and finally blocks.
+        var redirect = _redirectContinue;
+        var label = _continueLabel;
+        _redirectContinue = loop is not ForStatementNode && loop.Invariants.Count != 0
+            && _contractMode == EmitContractMode.Debug;
+        _continueLabel = null;
+        if (_redirectContinue)
+        {
+            AppendLine("{");
+            Indent();
+        }
+        foreach (var statement in loop.Body)
+            EmitStatement(statement, _emissionContext);
+        if (_redirectContinue)
+        {
+            Dedent();
+            AppendLine("}");
+            if (_continueLabel != null)
+                AppendLine($"{_continueLabel}:");
+            EmitLoopInvariants(loop);
+        }
+        _redirectContinue = redirect;
+        _continueLabel = label;
+    }
+
     public string Visit(ForStatementNode node)
     {
         var varName = SanitizeIdentifier(node.VariableName);
@@ -3953,13 +3991,35 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 _ => throw new InvalidOperationException("For update must be an assignment or invocation.")
             };
             var type = TypeMapper.CalorToCSharp(node.VariableType);
-            AppendLine($"for ({type} {varName} = {initializer}; {condition}; {update})");
+            var entryOnly = node.Invariants.Count != 0 && _contractMode == EmitContractMode.Release;
+            var checkHeader = node.Invariants.Count != 0 && _contractMode == EmitContractMode.Debug;
+            if (entryOnly)
+            {
+                AppendLine("{");
+                Indent();
+                AppendLine($"{type} {varName} = {initializer};");
+                EmitLoopInvariants(node);
+                AppendLine($"for (; {condition}; {update})");
+            }
+            else if (checkHeader)
+                AppendLine($"for ({type} {varName} = {initializer}; ; {update})");
+            else
+                AppendLine($"for ({type} {varName} = {initializer}; {condition}; {update})");
             AppendLine("{");
             Indent();
-            foreach (var stmt in node.Body)
-                EmitStatement(stmt, _emissionContext);
+            if (checkHeader)
+            {
+                EmitLoopInvariants(node);
+                AppendLine($"if (!({condition})) break;");
+            }
+            EmitLoopBody(node);
             Dedent();
             AppendLine("}");
+            if (entryOnly)
+            {
+                Dedent();
+                AppendLine("}");
+            }
             PopDeclScope();
             return "";
         }
@@ -3991,6 +4051,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         }
         AppendLine($"var {firstTemp} = true;");
         AppendLine($"var {varName} = {fromTemp};");
+        if (_contractMode == EmitContractMode.Release)
+            EmitLoopInvariants(node);
         AppendLine("while (true)");
         AppendLine("{");
         Indent();
@@ -4015,6 +4077,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         AppendLine("catch (OverflowException)");
         AppendLine("{");
         Indent();
+        if (_contractMode == EmitContractMode.Debug)
+            EmitLoopInvariants(node);
         AppendLine("break;");
         Dedent();
         AppendLine("}");
@@ -4026,6 +4090,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         AppendLine($"{firstTemp} = false;");
         Dedent();
         AppendLine("}");
+        if (_contractMode == EmitContractMode.Debug)
+            EmitLoopInvariants(node);
         AppendLine(hasExplicitStep
             ? $"if (!({ascendingTemp} ? {varName} <= {toTemp} : " +
                 $"{varName} >= {toTemp})) break;"
@@ -4033,10 +4099,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
         PushDeclScope();
         DeclareVarInScope(varName); // the loop variable is in scope for the body (#732)
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -4051,15 +4114,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         var condition = node.Condition.Accept(this);
 
+        EmitLoopInvariants(node);
         AppendLine($"while ({condition})");
         AppendLine("{");
         Indent();
 
         PushDeclScope();
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -4072,15 +4133,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         var condition = node.Condition.Accept(this);
 
+        EmitLoopInvariants(node);
         AppendLine("do");
         AppendLine("{");
         Indent();
 
         PushDeclScope();
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -4744,6 +4803,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(ContinueStatementNode node)
     {
+        if (_redirectContinue)
+            return $"goto {_continueLabel ??= ReserveGeneratedIdentifier("__calorContinue")};";
         return "continue;";
     }
 
@@ -5513,6 +5574,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(ForeachStatementNode node)
     {
+        EmitLoopInvariants(node);
         var varType = node.VariableType == "var"
             ? "var"
             : MapTypeName(node.VariableType);
@@ -5536,10 +5598,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             // rebind of a foreach variable is not valid C# (CS1656) regardless — see #738.
             DeclareVarInScope(varName);
             DeclareVarInScope(indexName);
-            foreach (var stmt in node.Body)
-            {
-                EmitStatement(stmt, _emissionContext);
-            }
+            EmitLoopBody(node);
             PopDeclScope();
 
             Dedent();
@@ -5553,10 +5612,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
             PushDeclScope();
             DeclareVarInScope(varName);
-            foreach (var stmt in node.Body)
-            {
-                EmitStatement(stmt, _emissionContext);
-            }
+            EmitLoopBody(node);
             PopDeclScope();
 
             Dedent();
@@ -5717,6 +5773,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(DictionaryForeachNode node)
     {
+        EmitLoopInvariants(node);
         var keyName = SanitizeIdentifier(node.KeyName);
         var valueName = SanitizeIdentifier(node.ValueName);
         var dictionary = node.Dictionary.Accept(this);
@@ -5728,10 +5785,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         PushDeclScope();
         DeclareVarInScope(keyName);
         DeclareVarInScope(valueName);
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();

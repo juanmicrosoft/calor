@@ -9,6 +9,29 @@ header. A dedent ends the body; do not write closing tags or source IDs.
 
 <a id="loops"></a>
 
+## Loop invariants
+
+Write `invariant` followed by a Boolean expression on its own line. Put one
+or more clauses directly under a `while`, `do`, `for` (either form) or `each`
+header, aligned with and before the first statement.
+
+```calor
+module CountUp
+  func Main () → int
+    !
+    var int:n = 0
+    while n < 3
+      invariant 0 <= n
+      invariant n <= 3
+      set n n + 1
+    return n
+```
+
+The final debug check sees `n == 3`, even though the next test ends the loop.
+A `for` invariant can use the initialized loop variable. An `each` invariant
+can use the surrounding state, not the item or key and value: the collection
+may be empty. See [runtime modes for loop invariants](/docs/syntax-reference/contracts/#loop-invariants).
+
 ## Counted loops
 
 Calor has two `for` forms with different evaluation rules.

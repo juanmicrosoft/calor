@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Loop invariants
+
+`while`, `do`, both forms of `for` and `each` now accept `invariant condition`
+lines before the first body statement. Debug mode checks each condition on
+entry and after each completed iteration. Release checks only on entry, and
+`off` skips the checks. The verifier does not prove loop invariants.
+
 ### Verification evidence
 
 The 0.35 entry baseline is frozen before verifier changes. Both authored
