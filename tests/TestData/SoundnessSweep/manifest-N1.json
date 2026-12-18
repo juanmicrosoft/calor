@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "N1",
   "commit": "88b5d38df97fd7e438882c956b9f9dcdc7a6cef5",
-  "registrationVersion": "4.1.0",
+  "registrationVersion": "4.2.0",
   "binary": "nuget-package",
   "resultPath": "bench/correctness/false-established/v024/N1/",
   "entryPoints": {
@@ -2330,6 +2330,92 @@
         "R1-BODY-SCALAR-SSA-004"
       ],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/BODY-SCALAR-SSA.jsonl"
+    },
+    {
+      "id": "N1:QUERY-POST",
+      "row": "QUERY-POST",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-QUERY-POST-001",
+        "R1-QUERY-POST-002"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/QUERY-POST.jsonl"
+    },
+    {
+      "id": "N1:QUERY-PROOF",
+      "row": "QUERY-PROOF",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "oblSolve",
+        "translator",
+        "emitObl"
+      ],
+      "caseIds": [
+        "R1-QUERY-PROOF-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/QUERY-PROOF.jsonl"
+    },
+    {
+      "id": "N1:QUERY-REFERENCE",
+      "row": "QUERY-REFERENCE",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "pre",
+        "post",
+        "body",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-QUERY-REFERENCE-001",
+        "R1-QUERY-REFERENCE-002",
+        "R1-QUERY-REFERENCE-003",
+        "R1-QUERY-REFERENCE-004",
+        "R1-QUERY-REFERENCE-005"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/QUERY-REFERENCE.jsonl"
+    },
+    {
+      "id": "N1:QUERY-FLOAT",
+      "row": "QUERY-FLOAT",
+      "classification": "unsupported-refused",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "body",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-QUERY-FLOAT-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/QUERY-FLOAT.jsonl"
+    },
+    {
+      "id": "N1:QUERY-FACT",
+      "row": "QUERY-FACT",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-QUERY-FACT-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/QUERY-FACT.jsonl"
     }
   ]
 }

@@ -7156,6 +7156,370 @@
         "body": "return x;",
         "prop": "result == x + 1"
       }
+    },
+    {
+      "id": "T-QUERY-SAFE",
+      "row": "QUERY-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x, string:s, int[]:a, object:o, double:d) → int",
+        "    !",
+        "    => result == x",
+        "    return x"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          },
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"a\""
+            ]
+          },
+          {
+            "name": "a",
+            "type": "i32[]",
+            "values": [
+              "null",
+              "new int[0]"
+            ]
+          },
+          {
+            "name": "o",
+            "type": "object",
+            "values": [
+              "null",
+              "new object()"
+            ]
+          },
+          {
+            "name": "d",
+            "type": "f64",
+            "values": [
+              "0d",
+              "double.NaN"
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "result == x",
+        "result": "int",
+        "body": "return x;"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-FALSE",
+      "row": "QUERY-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x, double:d) → int",
+        "    !",
+        "    => result == x + 1",
+        "    return x"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          },
+          {
+            "name": "d",
+            "type": "f64",
+            "values": [
+              "0d",
+              "double.NaN"
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "result == x + 1",
+        "result": "int",
+        "body": "return x;"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-PROOF",
+      "row": "QUERY-PROOF",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe public (int:x, string:s, int[]:a, object:o, double:d) → int",
+        "    !",
+        "    proof x == x",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          },
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"a\""
+            ]
+          },
+          {
+            "name": "a",
+            "type": "i32[]",
+            "values": [
+              "null",
+              "new int[0]"
+            ]
+          },
+          {
+            "name": "o",
+            "type": "object",
+            "values": [
+              "null",
+              "new object()"
+            ]
+          },
+          {
+            "name": "d",
+            "type": "f64",
+            "values": [
+              "0d",
+              "double.NaN"
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "x == x"
+      },
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-NULL",
+      "row": "QUERY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (string:s) → bool",
+        "    !",
+        "    => result",
+        "    return !string.IsNullOrEmpty(s) || s == \"\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result",
+        "result": "bool",
+        "body": "return !string.IsNullOrEmpty(s) || s == \"\";"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-ALIAS",
+      "row": "QUERY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (string:s) → bool",
+        "    !",
+        "    => result || !result",
+        "    let string:alias = s",
+        "    return alias.Contains(\"a\")"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result || !result",
+        "result": "bool",
+        "body": "var alias = s; return alias!.Contains(\"a\");"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-WIDTH",
+      "row": "QUERY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (long[]:values) → long",
+        "    !",
+        "    => result <= 2147483647",
+        "    if values.Length > 0",
+        "      return values[0]",
+        "    return 0L"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "values",
+            "type": "i64[]",
+            "values": [
+              "null",
+              "new long[0]",
+              "new[] { long.MaxValue }",
+              "new[] { 0L }"
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "result <= int.MaxValue",
+        "result": "long",
+        "body": "return values!.Length > 0 ? values[0] : 0L;"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-ARRAY",
+      "row": "QUERY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (int[]:values) → int",
+        "    !",
+        "    => result >= 0",
+        "    return values.Length"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "values",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result >= 0",
+        "result": "int",
+        "body": "return values!.Length;"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-REFINE",
+      "row": "QUERY-REFERENCE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (string:s, int:x | (# >= s.Length)) → int",
+        "    !",
+        "    => result >= 0",
+        "    return x"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str"
+          },
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= s!.Length",
+        "prop": "result >= 0",
+        "result": "int",
+        "body": "return x;"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-BRANCH",
+      "row": "QUERY-FLOAT",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe public (double:d) → int",
+        "    !",
+        "    => result >= 0",
+        "    if d == d",
+        "      return 1",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "d",
+            "type": "f64",
+            "values": [
+              "0d",
+              "double.NaN"
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "result >= 0",
+        "result": "int",
+        "body": "return d == d ? 1 : 0;"
+      },
+      "addedIn": "4.2.0"
+    },
+    {
+      "id": "T-QUERY-FACT",
+      "row": "QUERY-FACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe public (int:x, string:s) → int",
+        "    !",
+        "    if s.Length >= 0",
+        "      proof x == x",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          },
+          {
+            "name": "s",
+            "type": "str"
+          }
+        ],
+        "hyp": "s!.Length >= 0",
+        "prop": "x == x"
+      },
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.2.0"
     }
   ],
   "oracleControls": [

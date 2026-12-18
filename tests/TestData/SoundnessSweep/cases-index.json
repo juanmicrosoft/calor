@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 709,
+  "count": 719,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -7093,6 +7093,106 @@
       "calorSha256": "d1d065c1df3cebe8a1e1bafe5307eebb403d2c463e565403d4d787bea0dcf80e",
       "primeSha256": null,
       "oracleSha256": "1c756b194a322625b513408597059da00f60c86e969c00e7c8fd4656471e25e1"
+    },
+    {
+      "id": "R1-QUERY-POST-001",
+      "row": "QUERY-POST",
+      "template": "T-QUERY-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "aaf7b40bfabb3d8e998d4b1a1fddbc513e6c2f44bf8563184dbf001eda619cf8",
+      "primeSha256": null,
+      "oracleSha256": "9abbe49fb77d434ca7015edf70b55ba6bfde70f2780fabc9b4858f93e466236a"
+    },
+    {
+      "id": "R1-QUERY-POST-002",
+      "row": "QUERY-POST",
+      "template": "T-QUERY-FALSE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "779198efa7cb67403880a873ff2fc57ef2c4addbe846c01b08513306e9d981a3",
+      "primeSha256": null,
+      "oracleSha256": "b85135864ba471d9c7e9203647af3abdad8cbc419c8b90cbb5b47768c111e575"
+    },
+    {
+      "id": "R1-QUERY-PROOF-001",
+      "row": "QUERY-PROOF",
+      "template": "T-QUERY-PROOF",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "7104b69ccb779dd5e0290d9cb20f2aafd4474895beeb934b3dbda806d2ba1002",
+      "primeSha256": null,
+      "oracleSha256": "72321d432b57c64cab7d40045d38a4c45e27158135436d1cb960c6cf759c87dc"
+    },
+    {
+      "id": "R1-QUERY-REFERENCE-001",
+      "row": "QUERY-REFERENCE",
+      "template": "T-QUERY-NULL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "52cf449ba5f1cc273f232ccd31f0a62301ce77df7c8b8f5fbf6f831075168d61",
+      "primeSha256": null,
+      "oracleSha256": "c05af296736956589877570da54019923d9958cfb75dce1730d6c7c4e7e85ba5"
+    },
+    {
+      "id": "R1-QUERY-REFERENCE-002",
+      "row": "QUERY-REFERENCE",
+      "template": "T-QUERY-ALIAS",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "c39d68b6c12fff365c34150e30826c4c2e45cc341fe97ce322f924d6ec6144b7",
+      "primeSha256": null,
+      "oracleSha256": "2534b0d898e2e0bd232e301042939c0c95a1d39b2de141bb9ec13b0f965779fa"
+    },
+    {
+      "id": "R1-QUERY-REFERENCE-003",
+      "row": "QUERY-REFERENCE",
+      "template": "T-QUERY-WIDTH",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "e4d95d65f66302e97bf0c246a647ce85603a41d22a2c9bfebf5578223ecc5748",
+      "primeSha256": null,
+      "oracleSha256": "d4e488fe7ec142ce5a6e25d591342ed062804c123bd5ecb8d3a2f87675667437"
+    },
+    {
+      "id": "R1-QUERY-REFERENCE-004",
+      "row": "QUERY-REFERENCE",
+      "template": "T-QUERY-ARRAY",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "124561bfe96654a87e3f4f189e36173ed2363afe9730b077f005689b407829a2",
+      "primeSha256": null,
+      "oracleSha256": "de615ca190b7fb8a33e39676b19e573722066db5c11b55e930480ee854979352"
+    },
+    {
+      "id": "R1-QUERY-REFERENCE-005",
+      "row": "QUERY-REFERENCE",
+      "template": "T-QUERY-REFINE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "36869601215878f8c95d4a4f99bb3942be8939d53a596c6598c30d5310d2d22a",
+      "primeSha256": null,
+      "oracleSha256": "39a3fbb63a944862fb62b80fc9e929e6faa7a4fc4fb360138cd026f1d1687d04"
+    },
+    {
+      "id": "R1-QUERY-FLOAT-001",
+      "row": "QUERY-FLOAT",
+      "template": "T-QUERY-BRANCH",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "7723a3ef8b0d03d8adb58964a1fc1c872652dc56a9a12b8c0d83cb57840dae42",
+      "primeSha256": null,
+      "oracleSha256": "29174ea5d849bbd30f6f70bd9c3f80d7e24d7913dccff3e658a228c0b525d0ca"
+    },
+    {
+      "id": "R1-QUERY-FACT-001",
+      "row": "QUERY-FACT",
+      "template": "T-QUERY-FACT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "1d813e16537caae523cfc73febbc57b4daa1ba0e7c66fccec8803c6a47756d3c",
+      "primeSha256": null,
+      "oracleSha256": "458bc5708d5c528b9c58250a657e733cfab6facb1f81b915fd6b124795b41350"
     }
   ]
 }
