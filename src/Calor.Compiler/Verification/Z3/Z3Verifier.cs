@@ -139,10 +139,10 @@ public sealed class Z3Verifier : IDisposable
 
         var translator = CreateTranslator();
 
-        // Declare all parameters
+        // Register true types without minting unused solver sorts.
         foreach (var (name, type) in parameters)
         {
-            if (!translator.DeclareVariable(name, type))
+            if (!translator.RegisterVariable(name, type))
             {
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -199,7 +199,8 @@ public sealed class Z3Verifier : IDisposable
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                     status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsProof,
-                    unsatNote: "Precondition is never satisfiable - function can never be called correctly")),
+                    unsatNote: "Precondition is never satisfiable - function can never be called correctly"))
+                    .WithModelDependencies(translator.QueryModelDependencies),
                 warnings,
                 sw.Elapsed);
         }
@@ -271,10 +272,10 @@ public sealed class Z3Verifier : IDisposable
                 Duration: sw.Elapsed);
         }
 
-        // Declare all parameters
+        // Register true types; translation mints only the variables this query reads.
         foreach (var (name, type) in parameters)
         {
-            if (!translator.DeclareVariable(name, type))
+            if (!translator.RegisterVariable(name, type))
             {
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -283,10 +284,10 @@ public sealed class Z3Verifier : IDisposable
             }
         }
 
-        // Declare 'result' variable for postconditions if there's an output type
+        // Result is also lazy: a parameter-only clause need not model its sort.
         if (!string.IsNullOrEmpty(outputType))
         {
-            if (!translator.DeclareVariable("result", outputType))
+            if (!translator.RegisterVariable("result", outputType))
             {
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -402,6 +403,7 @@ public sealed class Z3Verifier : IDisposable
                 if (encoded is not BoolExpr exitPostcondition)
                     return ContractVerificationResult.FromOutcome(
                         ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            translator.DeclarationRefusalReason ??
                             $"The postcondition's exit state cannot be modeled: {reason}. Runtime check kept.")),
                         Duration: sw.Elapsed);
                 postconditionExpr = exitPostcondition;
@@ -464,6 +466,7 @@ public sealed class Z3Verifier : IDisposable
                     : "the encoded body's solver sort does not match the declared result type";
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        translator.DeclarationRefusalReason ??
                         $"Postcondition references 'result' but {why}. Runtime check kept.")),
                     Duration: sw.Elapsed);
             }
@@ -663,7 +666,7 @@ public sealed class Z3Verifier : IDisposable
                 return ContractVerificationResult.FromOutcome(
                     ProofOutcome.Assign(ProofEvidence.AssumedProof(
                         $"Proof is conditional on the postcondition's normal-return semantics: {string.Join("; ", reasons)}. Runtime check kept.",
-                        assumptions)).WithModelDependencies(bodyModels),
+                        assumptions)).WithModelDependencies(bodyModels.Concat(translator.QueryModelDependencies)),
                     warnings,
                     sw.Elapsed);
             }
@@ -671,12 +674,12 @@ public sealed class Z3Verifier : IDisposable
             // Each exit binds its own SSA return. Model completion would invent a
             // value for the unused public result, not the return on the failing path.
             var witnesses = translator.Variables;
-            if (encodeExitState && outputType != null && status == Status.SATISFIABLE)
-                witnesses = witnesses.Where(pair => pair.Key != "result").ToDictionary();
+            if (encodeExitState && status == Status.SATISFIABLE)
+                witnesses = translator.ExitWitnesses(parameters);
             return ContractVerificationResult.FromOutcome(
                 ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                     status, solver.CheckedSolver, solver.TranslateVariables(witnesses), SatPolarity.SatIsRefutation))
-                    .WithModelDependencies(bodyModels),
+                    .WithModelDependencies(bodyModels.Concat(translator.QueryModelDependencies)),
                 warnings,
                 sw.Elapsed);
         }
@@ -770,9 +773,9 @@ public sealed class Z3Verifier : IDisposable
 
         return ContractVerificationResult.FromOutcome(
             ProofOutcome.Assign(ProofEvidence.Unsupported(
-                detail != null
+                translator.DeclarationRefusalReason ?? (detail != null
                     ? $"Contract form is in the modeled whitelist but its operand typing is not modeled: {detail}. Runtime check kept."
-                    : $"whitelist drift — whitelist-accepted form failed to translate with no diagnosis (in {where}). Runtime check kept.")),
+                    : $"whitelist drift — whitelist-accepted form failed to translate with no diagnosis (in {where}). Runtime check kept."))),
             Duration: sw.Elapsed);
     }
 

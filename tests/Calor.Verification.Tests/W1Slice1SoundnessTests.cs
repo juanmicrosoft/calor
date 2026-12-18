@@ -604,12 +604,10 @@ public class W1Slice1SoundnessTests
     }
 
     /// <summary>
-    /// The demotion must not be silently narrowed later: a purely NUMERIC obligation on a function
-    /// that merely <i>takes</i> a string is demoted too, because declaring the parameter already
-    /// mints a term of Z3's string sort. This pins the coarseness so a future "optimization" has
-    /// to argue with a test.
+    /// Unread strings do not enter a numeric query; a string read only by the body still does.
     /// </summary>
     [SkippableFact]
+    // Keep the historical determinism case ID; the paired assertions replace the coarse rule.
     public void StringTypedParameter_DemotesEvenNumericObligation()
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
@@ -625,8 +623,14 @@ public class W1Slice1SoundnessTests
         var result = Verify(verifier, [("s", "str"), ("x", "i32")], [],
             Ensures(BinOp(BinaryOperator.Equal, Ref("x"), Ref("x"))), outputType: "i32");
 
-        Assert.Equal(ProofStatus.Assumed, result.EffectiveOutcome.Status);
-        Assert.Contains(Z3Verifier.StringModelAssumption, result.EffectiveOutcome.Assumptions);
+        Assert.Equal(ProofStatus.Proven, result.EffectiveOutcome.Status);
+        Assert.True(result.EffectiveOutcome.ElisionHeld);
+        var bodyRead = verifier.VerifyPostcondition(
+            [("s", "str")], "bool", [], Ensures(Ref("result")),
+            [new ReturnStatementNode(TextSpan.Empty,
+                BinOp(BinaryOperator.Equal, Ref("s"), Ref("s")))]);
+        Assert.Equal(ProofStatus.Assumed, bodyRead.EffectiveOutcome.Status);
+        Assert.Contains(Z3Verifier.StringModelAssumption, bodyRead.EffectiveOutcome.Assumptions);
     }
 
     /// <summary>
@@ -720,13 +724,10 @@ public class W1Slice1SoundnessTests
     }
 
     /// <summary>
-    /// The coarseness, pinned as a DECISION rather than left as a future surprise. The D14 flag is
-    /// set when the sort is minted, and parameters are declared before any contract is translated
-    /// — so a function that merely TAKES an array loses elision even when its postcondition names
-    /// only `result`. That is deliberate (narrow is how the previous attempts failed), but it is a
-    /// real reduction in what can be proved and it should not be discoverable only by surprise.
+    /// Unread arrays do not enter a numeric query; body-only array reads retain D14 demotion.
     /// </summary>
     [SkippableFact]
+    // Keep the historical determinism case ID; the paired assertions replace the coarse rule.
     public void ArrayParameter_DemotesEvenAPurelyNumericPostcondition()
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
@@ -747,23 +748,19 @@ public class W1Slice1SoundnessTests
             Ensures(BinOp(BinaryOperator.GreaterOrEqual, Ref("result"), Int(0))),
             body: [new ReturnStatementNode(TextSpan.Empty, Ref("x"))]);
 
-        Assert.Equal(ProofStatus.Assumed, result.EffectiveOutcome.Status);
-        Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, result.EffectiveOutcome.Assumptions);
+        Assert.Equal(ProofStatus.Proven, result.EffectiveOutcome.Status);
+        Assert.True(result.EffectiveOutcome.ElisionHeld);
+        var bodyRead = verifier.VerifyPostcondition(
+            [("a", "i32[]")], "bool", [], Ensures(Ref("result")),
+            [new ReturnStatementNode(TextSpan.Empty, BinOp(BinaryOperator.Equal,
+                new ArrayLengthNode(TextSpan.Empty, Ref("a")),
+                new ArrayLengthNode(TextSpan.Empty, Ref("a"))))]);
+        Assert.Equal(ProofStatus.Assumed, bodyRead.EffectiveOutcome.Status);
+        Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, bodyRead.EffectiveOutcome.Assumptions);
     }
 
     /// <summary>
-    /// The ON-DEMAND `$length` path, which is the one the D14 fix actually missed.
-    ///
-    /// <para>This must go through the translator directly. An earlier version of this pin used
-    /// <c>VerifyPostcondition</c> with an <c>i32[]</c> parameter — and that <b>never reaches the
-    /// on-demand branch</b>: declaring the parameter mints <c>a$length</c> EAGERLY, so
-    /// <c>TranslateArrayLength</c> takes the <c>_variables</c> cache hit and returns. Review
-    /// proved it vacuous by reverting the fix, at which point the test still passed and the real
-    /// repro still discharged. No <c>VerifyPostcondition</c>-shaped test can reach the branch,
-    /// because postcondition references are restricted to parameters and <c>result</c> — which is
-    /// exactly why the hole lived only in the obligation channel.</para>
-    ///
-    /// <para>So: do not declare <c>a</c>. That is the whole point of the test.</para>
+    /// A registered true type is minted on first use; the D14 flag changes at that mint.
     /// </summary>
     [SkippableFact]
     public void OnDemandArrayLength_SetsTheReferenceModelFlag()
@@ -778,7 +775,9 @@ public class W1Slice1SoundnessTests
         using var ctx = Z3ContextFactory.Create();
         var translator = new ContractTranslator(ctx);
 
-        // `a` is deliberately NOT declared — this forces the on-demand $length mint.
+        Assert.True(translator.RegisterVariable("a", "i32[]"));
+        Assert.Empty(translator.Variables);
+        Assert.False(translator.TouchedNullableReferenceSort);
         var cond = BinOp(BinaryOperator.GreaterOrEqual,
             new ArrayLengthNode(TextSpan.Empty, Ref("a")),
             Int(0));

@@ -1621,7 +1621,9 @@ public class ArrayLengthSoundnessTests
             postcondition);
 
         // u32 with a non-negative literal stays unsigned (D10 companion fix)
-        AssertReferenceProofAssumed(result);
+        Assert.Equal(ProofStatus.Assumed, result.EffectiveOutcome.Status);
+        Assert.Equal(Z3Verifier.CheckedArithmeticAssumption,
+            Assert.Single(result.EffectiveOutcome.Assumptions));
     }
 
     [SkippableFact]
@@ -1690,7 +1692,9 @@ public class ArrayLengthSoundnessTests
             new[] { precondition1, precondition2 },
             postcondition);
 
-        AssertReferenceProofAssumed(result);
+        Assert.Equal(ProofStatus.Assumed, result.EffectiveOutcome.Status);
+        Assert.Equal(Z3Verifier.CheckedArithmeticAssumption,
+            Assert.Single(result.EffectiveOutcome.Assumptions));
     }
 
     // ===========================================
@@ -2081,7 +2085,9 @@ public class ArrayLengthSoundnessTests
             Array.Empty<RequiresNode>(),
             postcondition);
 
-        AssertReferenceProofAssumed(result);
+        Assert.Equal(ProofStatus.Assumed, result.EffectiveOutcome.Status);
+        Assert.Equal(Z3Verifier.CheckedArithmeticAssumption,
+            Assert.Single(result.EffectiveOutcome.Assumptions));
     }
 
     // ===========================================

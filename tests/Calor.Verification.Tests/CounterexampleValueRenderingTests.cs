@@ -115,8 +115,9 @@ public sealed class CounterexampleValueRenderingTests
         });
 
         var finding = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.PostconditionMayBeViolated);
-        Assert.Contains($"Counterexample: x={value},", finding.Message);
+        Assert.Contains($"Counterexample: x={value}", finding.Message);
         var binding = Assert.Single(finding.Verification!.Counterexample!.Bindings, b => b.Name == "x");
         Assert.Equal(value, binding.Value);
+        Assert.DoesNotContain(finding.Verification.Counterexample.Bindings, b => b.Name == "result");
     }
 }

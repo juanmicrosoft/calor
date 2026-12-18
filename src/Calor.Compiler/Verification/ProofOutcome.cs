@@ -59,10 +59,14 @@ internal sealed record ProofModelForm(string Name, Version IntroducedIn, bool El
 internal sealed class ProofModelRegistry
 {
     internal const string ScalarSsa = "scalar-ssa";
+    internal const string QueryLocalDeclarations = "query-local-declarations";
 
     internal static ProofModelRegistry Current { get; } = new(
         new Version(0, 35),
-        [new ProofModelForm(ScalarSsa, new Version(0, 35))]);
+        [
+            new ProofModelForm(ScalarSsa, new Version(0, 35)),
+            new ProofModelForm(QueryLocalDeclarations, new Version(0, 35))
+        ]);
 
     private readonly Version _milestone;
     private readonly IReadOnlyDictionary<string, ProofModelForm> _forms;
