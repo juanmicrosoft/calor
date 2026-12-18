@@ -1,0 +1,13 @@
+module Serilog.Rendering Serilog.Rendering overflow unchecked
+  module Casing internal
+    /// Apply upper or lower casing to value when format is provided. Returns value when no or invalid format provided
+    /// @returns The provided value with formatting applied
+    func Format (string:value, string?:format = null) → string
+      !
+      => format == "u" || format == "w" || result == value
+      return match format
+        case "u" → value.ToUpperInvariant()
+        case "w" → value.ToLowerInvariant()
+        case _ → value
+
+

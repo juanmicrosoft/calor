@@ -1,0 +1,12 @@
+{
+  "historicalPromptSha256": "1d2f1815f62ad47e70f369238c1f1faf48187a19674d779db11a6dfb21e0bd82",
+  "publishedPrompt": "agent-prompt.md",
+  "onlyPromptSubstitution": {
+    "original": "local authoring session files root",
+    "published": "<files-root>/"
+  },
+  "authoringLayout": "proof-yield-preparation/corpus/<project>/<layer>/<output>.txt",
+  "publishedLayout": "modules/<project>/<layer>/<output>.txt",
+  "authoringRecord": "agent-authoring-result.json",
+  "note": "Historical result paths and preparation flags describe the actual authoring event, not the later input freeze. No instructions, contracts or outcomes were rewritten."
+}

@@ -1,0 +1,42 @@
+module FluentValidation.Resources FluentValidation.Resources overflow unchecked
+  raw directive:pragma 27
+#pragma warning disable 618
+  class AzerbaijaneseLanguage internal
+    field string?:Culture const = "az"
+
+    func GetTranslation static (string?:key) → string?
+      !
+      => key != null || result == null
+      => key != "NotNullValidator" || (result != null && result.Length > 0)
+      return match key
+        case "EmailValidator" → "'{PropertyName}'  keçərli bir e-poçt ünvanı deyil."
+        case "GreaterThanOrEqualValidator" → "'{PropertyName}' dəyəri '{ComparisonValue}' dəyərindən böyük və ya bərabər olmalıdır."
+        case "GreaterThanValidator" → "'{PropertyName}' dəyəri '{ComparisonValue}' dəyərindən böyük olmalıdır."
+        case "LengthValidator" → "'{PropertyName}', {MinLength} və {MaxLength} aralığında simvol uzunluğunda olmalıdır . Ümumilikdə {TotalLength} ədəd simvol daxil etmisiniz."
+        case "MinimumLengthValidator" → "'{PropertyName}', {MinLength} simvoldan böyük və ya bərabər olmalıdır. {TotalLength} simvol daxil etmisiniz."
+        case "MaximumLengthValidator" → "'{PropertyName}', {MaxLength} simvoldan kiçik və ya bərabər olmalıdır. {TotalLength} simvol daxil etmisiniz."
+        case "LessThanOrEqualValidator" → "'{PropertyName}', '{ComparisonValue}' dəyərindən kiçik və ya bərabər olmalıdır."
+        case "LessThanValidator" → "'{PropertyName}', '{ComparisonValue}' dəyərindən kiçik olmalıdır."
+        case "NotEmptyValidator" → "'{PropertyName}' boş olmamalıdır."
+        case "NotEqualValidator" → "'{PropertyName}', '{ComparisonValue}' dəyərinə bərabər olmamalıdır."
+        case "NotNullValidator" → "'{PropertyName}' daxil edilməlidir."
+        case "PredicateValidator" → "'{PropertyName}' təyin edilmiş şərtlərə uyğun deyil."
+        case "AsyncPredicateValidator" → "{PropertyName}' təyin edilmiş şərtlərə uyğun deyil."
+        case "RegularExpressionValidator" → "'{PropertyName}' dəyərinin formatı düzgün değil."
+        case "EqualValidator" → "'{PropertyName}', '{ComparisonValue}' dəyərinə bərabər olmalıdır."
+        case "ExactLengthValidator" → "'{PropertyName}', {MaxLength} simvol uzunluğunda olmalıdır. {TotalLength} ədəd simvol daxil etmisiniz."
+        case "InclusiveBetweenValidator" → "'{PropertyName}', {From} və {To} aralığında olmalıdır. {PropertyValue} dəyərini daxil etmisiniz."
+        case "ExclusiveBetweenValidator" → "'{PropertyName}', {From} (daxil deyil) və {To} (daxil deyil) aralığında olmalıdır. {PropertyValue} dəyərini daxil etmisiniz."
+        case "CreditCardValidator" → "'{PropertyName}' keçərli kredit kartı nömrəsi değil."
+        case "ScalePrecisionValidator" → "'{PropertyName}' icazə verilən {ExpectedScale} rəqəmli onluq hissə ilə birlikdə ümumilikdə {ExpectedPrecision} rəqəmdən ibarət olmalıdır. {Digits} tam və {ActualScale} onluq ədəd tapıldı."
+        case "EmptyValidator" → "'{PropertyName}' boş olmalıdır."
+        case "NullValidator" → "'{PropertyName}' boş olmalıdır."
+        case "EnumValidator" → "'{PropertyName}' -in mümkün qiymətlər çoxluğuna '{PropertyValue}' daxil deyil."
+        case "Length_Simple" → "'{PropertyName}', {MinLength} və {MaxLength} aralığında simvol uzunluğunda olmalıdır."
+        case "MinimumLength_Simple" → "'{PropertyName}', {MinLength} simvoldan böyük və ya bərabər olmalıdır."
+        case "MaximumLength_Simple" → "'{PropertyName}', {MaxLength} simvoldan kiçik və ya bərabər olmalıdır."
+        case "ExactLength_Simple" → "'{PropertyName}', {MaxLength} simvol uzunluğunda olmalıdır."
+        case "InclusiveBetween_Simple" → "'{PropertyName}', {From} və {To} aralığında olmalıdır."
+        case _ → null
+
+

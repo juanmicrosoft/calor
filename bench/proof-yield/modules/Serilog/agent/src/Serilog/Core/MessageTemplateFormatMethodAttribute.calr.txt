@@ -1,0 +1,18 @@
+module Serilog.Core Serilog.Core overflow unchecked
+  /// Indicates that the marked method logs data using a message template and (optional) arguments. The name of the parameter which contains the message template should be given in the constructor.
+  /// @example [MessageTemplateFormatMethod("messageTemplate")] public void Information(string messageTemplate, params object[] propertyValues) { Do something } public void Foo() { Information("Hello, {Name}!") // Warning: Nonexistent argument in message template. }
+  class MessageTemplateFormatMethodAttribute sealed[@AttributeUsage(AttributeTargets.Constructor | AttributeTargets.Method)]
+    extends Attribute
+
+    /// Gets the name of the message template parameter.
+    /// @value The name of the message template parameter.
+    property string:MessageTemplateParameterName
+      get public
+      set private
+
+    /// Initializes a new instance of the MessageTemplateFormatMethodAttribute class.
+    /// @param messageTemplateParameterName — Name of the message template parameter.
+    ctor (string:messageTemplateParameterName)
+      set MessageTemplateParameterName messageTemplateParameterName
+
+

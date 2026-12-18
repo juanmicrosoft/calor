@@ -1,0 +1,313 @@
+{
+  "task": "ordinary corpus contract authoring",
+  "layer": "agent",
+  "runtimeModelId": "gpt-6.1-sol",
+  "runtimeModelIdStatus": "Verified by the coordinator from the actual subagent.started event; identity was not exposed to the authoring agent. It is not inferred from the parent's model.",
+  "runtimeModelIdentityProvenance": {
+    "agentId": "b7d22d16-38f8-422c-abb7-eae1494b4fb7",
+    "eventType": "subagent.started",
+    "eventTimestampUtc": "2026-12-17T22:47:52.910Z",
+    "modelSelectionSource": "session_inheritance",
+    "source": "Coordinator session events.jsonl; data.model"
+  },
+  "preparationOnly": true,
+  "freezePendingFinalC": true,
+  "prompt": "proof-yield-preparation/agent-prompt.md",
+  "inputs": "corpus-authoring-inputs.json",
+  "syntaxReference": "docs/syntax-reference/current-language.md",
+  "entryCompiler": {
+    "commit": "c42bbabf174c2dc0b81693da4cb17ed3fdf31740",
+    "calorDllSha256": "8b8dc9ac00cdd7e25bb999dc72b412d1e8c5e696aa6fe04bfa2c2f3e70637a8b",
+    "dllHashChecked": true
+  },
+  "summary": {
+    "authoredSourceClauseCountIncludingRemoved": 19,
+    "retainedSourceClauseCount": 10,
+    "removedNoncompilingSourceClauseCount": 9,
+    "changedFileCount": 5,
+    "unchangedFileCount": 3,
+    "finalDefaultCompiles": 8,
+    "parameterRefinementsAdded": 0,
+    "domainRestrictions": []
+  },
+  "contractSemantics": [
+    "All retained clauses describe normal returns only; compilation is not proof or a claim of exception freedom.",
+    "No parameter domain was narrowed, including null values supplied despite nonnullable C# spellings.",
+    "Casing.Format returns null for null value and non-u/non-w formats; null value with u/w throws in the original implementation. Non-null normal results preserve nullness. Unrecognized or null formats preserve the exact original string value.",
+    "All four translation match tables return null for null or unrecognized keys. Every non-null literal in each original table is nonempty. The contracts intentionally retain nullable results and unrestricted keys.",
+    "The retained functions do not mutate inputs and have only string parameters/results. No numeric arithmetic, mutable array/List alias, length-preserving Unicode conversion assumption, or exception-freedom claim was introduced.",
+    "ObjectDetails.Compare cannot be given a standard comparer self-equality law: its original both-null case returns 1. Its proposed bounded-result and null-case clauses were removed on default compilation failure, without changing its body."
+  ],
+  "files": [
+    {
+      "project": "MediatR",
+      "sourcePath": "src/MediatR/Internal/ObjectDetails.cs",
+      "output": "src/MediatR/Internal/ObjectDetails.calr",
+      "originalPath": "proof-yield-preparation/corpus/MediatR/original/src/MediatR/Internal/ObjectDetails.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/MediatR/agent/src/MediatR/Internal/ObjectDetails.calr.txt",
+      "sourceCommit": "fb309026775ef953a64fb5339d074426c1ad2c37",
+      "originalSha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "agentSha256": "f3e529683648b1c0ebf3fb63a4afb2738f10dd16a76f5dc084fc007b2350f007",
+      "unchanged": true,
+      "authoredClauses": [],
+      "omissions": [
+        {
+          "member": "ObjectDetails.Name.get",
+          "reason": "Automatic getter has no explicit body. No accessor contract was authored because function-style postcondition enforcement on an unchanged auto-accessor has not been established; changing the accessor into an explicit implementation is prohibited. This is not a tested claim that every property contract syntax is unsupported."
+        },
+        {
+          "member": "ObjectDetails.AssemblyName.get",
+          "reason": "Nullable reflection assembly name is intentionally allowed. No non-null contract is defensible, and no relational auto-accessor contract was assumed enforceable without changing its implicit body."
+        },
+        {
+          "member": "ObjectDetails.Location.get",
+          "reason": "Namespace and therefore location can be null; replacement can also yield an empty string. No non-null/nonempty contract is defensible. Automatic getter body is preserved."
+        },
+        {
+          "member": "ObjectDetails.Value.get",
+          "reason": "Object-valued automatic getter, not an int/string/array/List boundary. Relational initialization guarantee would need a supported constructor or accessor contract; no explicit accessor body may be substituted."
+        },
+        {
+          "member": "ObjectDetails.Type.get",
+          "reason": "Type-valued automatic getter, outside primary parameter/result types. No enforcement was assumed for an auto-accessor and no body was changed."
+        },
+        {
+          "member": "ObjectDetails.IsOverridden.get",
+          "reason": "Boolean automatic getter outside primary types; mutable through public setter, with no invariant besides its type."
+        },
+        {
+          "member": "ObjectDetails.IsOverridden.set",
+          "reason": "Every Boolean assignment is valid. An input restriction would arbitrarily narrow the domain; accessor body remains automatic."
+        },
+        {
+          "member": "ObjectDetails.ctor(object:value)",
+          "reason": "Proposed normal-return initialization postcondition rejected by unchanged E with Calor0100 and removed (constructor-postconditions group). Null value originally throws through GetType; no new precondition or changed exception behavior was imposed."
+        },
+        {
+          "member": "ObjectDetails.Compare",
+          "reason": "Three proposed normal-return clauses removed with the ObjectDetails method-contract group after unchanged E reported Calor0274 in existing guarded calls. No body edits or stronger parameter restrictions were used to work around that failure."
+        },
+        {
+          "member": "ObjectDetails.CompareByAssembly",
+          "reason": "Nullable bounded-result clause removed with the ObjectDetails method-contract group on Calor0274. Null result is a meaningful fallback signal, not an error."
+        },
+        {
+          "member": "ObjectDetails.CompareByNamespace",
+          "reason": "Nullable bounded-result clause removed with the ObjectDetails method-contract group on Calor0274. Existing null guards and null fallback remain unchanged."
+        },
+        {
+          "member": "ObjectDetails.CompareByLocation",
+          "reason": "Bounded-result clause removed with the ObjectDetails method-contract group on Calor0274. No attempt to alter existing nullable property guards was made."
+        }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.cs",
+      "output": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr",
+      "originalPath": "proof-yield-preparation/corpus/Serilog/original/src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/Serilog/agent/src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr.txt",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "originalSha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "agentSha256": "dda73aff79281e71310123eea3f08351111fa222d74e9ee02dda2eaa8a798b3d",
+      "unchanged": true,
+      "authoredClauses": [],
+      "omissions": [
+        {
+          "member": "MessageTemplateFormatMethodAttribute.ctor(string:messageTemplateParameterName)",
+          "reason": "Equality-to-input postcondition rejected with Calor0100 and removed. Original assignment accepts null and empty strings despite its nonnullable spelling; excluding those would impose a new arbitrary restriction."
+        },
+        {
+          "member": "MessageTemplateFormatMethodAttribute.MessageTemplateParameterName.get",
+          "reason": "Cannot truthfully require non-null or nonempty: constructor accepts either. Relation to constructor input is not directly expressible using an in-scope saved parameter on this automatic getter. No accessor enforcement assumption or body rewrite."
+        },
+        {
+          "member": "MessageTemplateFormatMethodAttribute.MessageTemplateParameterName.set private",
+          "reason": "Automatic setter stores arbitrary input, including null/empty. No defensible narrower input domain and no explicit setter body may be introduced."
+        }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Debugging/LoggingFailedException.cs",
+      "output": "src/Serilog/Debugging/LoggingFailedException.calr",
+      "originalPath": "proof-yield-preparation/corpus/Serilog/original/src/Serilog/Debugging/LoggingFailedException.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/Serilog/agent/src/Serilog/Debugging/LoggingFailedException.calr.txt",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "originalSha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "agentSha256": "8626bcf20433f6cbfc6bb9903a4b740fd269a1b9d25e7bb4d11ed2920267e008",
+      "unchanged": true,
+      "authoredClauses": [],
+      "omissions": [
+        {
+          "member": "LoggingFailedException.ctor(string:message)",
+          "reason": "Proposed Message non-null postcondition following unchanged base(message) initializer rejected with Calor0100 and removed. Null and empty messages are valid .NET Exception constructor inputs; restricting them is not justified. Message==message is false for null because Exception.Message supplies fallback text. No properties are declared in this file."
+        }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "Serilog",
+      "sourcePath": "src/Serilog/Rendering/Casing.cs",
+      "output": "src/Serilog/Rendering/Casing.calr",
+      "originalPath": "proof-yield-preparation/corpus/Serilog/original/src/Serilog/Rendering/Casing.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/Serilog/agent/src/Serilog/Rendering/Casing.calr.txt",
+      "sourceCommit": "0597ddfbd4ec594d9c42edd745fe728a2198bad9",
+      "originalSha256": "4e38d477ed109e4f3affe08d8d5749cb0b4b451e52c2e07553a2eb7941ea5a2d",
+      "agentSha256": "24d4d9e19ebd8ef99db635fba688979aa2d4604ebd95c9f01adf0b064cec6066",
+      "unchanged": false,
+      "authoredClauses": [
+        { "member": "Casing.Format", "line": 7, "source": "=> (result == null) == (value == null)", "kind": "postcondition", "meaning": "Normal-return nullness matches input nullness, without prohibiting null input." },
+        { "member": "Casing.Format", "line": 8, "source": "=> format == \"u\" || format == \"w\" || result == value", "kind": "postcondition", "meaning": "Null or unrecognized format leaves the supplied value unchanged." }
+      ],
+      "omissions": [],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AlbanianLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/AlbanianLanguage.calr",
+      "originalPath": "proof-yield-preparation/corpus/FluentValidation/original/src/FluentValidation/Resources/Languages/AlbanianLanguage.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/FluentValidation/agent/src/FluentValidation/Resources/Languages/AlbanianLanguage.calr.txt",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "originalSha256": "65f7395f8d4cf4a72cbcd74b70778ebcc4d439931f49741bc1d0db6c22b9312c",
+      "agentSha256": "66b5b053c1fc6de3b3b210e5d0f5fd2e70ab8bea21d69f5743ee124ddcdd1169",
+      "unchanged": false,
+      "authoredClauses": [
+        { "member": "AlbanianLanguage.GetTranslation", "line": 9, "source": "=> result == null || result.Length > 0", "kind": "postcondition", "meaning": "A translation, when available, is nonempty." },
+        { "member": "AlbanianLanguage.GetTranslation", "line": 10, "source": "=> key != null || result == null", "kind": "postcondition", "meaning": "Null key returns no translation." }
+      ],
+      "omissions": [
+        { "member": "AlbanianLanguage.Culture", "reason": "Existing const field, not a callable contract boundary; value and nullable spelling preserved. No constructors, properties or interface-like boundaries are declared." }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/ArabicLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/ArabicLanguage.calr",
+      "originalPath": "proof-yield-preparation/corpus/FluentValidation/original/src/FluentValidation/Resources/Languages/ArabicLanguage.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/FluentValidation/agent/src/FluentValidation/Resources/Languages/ArabicLanguage.calr.txt",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "originalSha256": "6218ee725c8c2d1144a435877f647a6bfbf284f158ec8b8d7f83576617ba6db9",
+      "agentSha256": "9ff458d91f4188007c7c26e2e29792910b5703877b8c5e48face1b483d5eeeb5",
+      "unchanged": false,
+      "authoredClauses": [
+        { "member": "ArabicLanguage.GetTranslation", "line": 9, "source": "=> result == null || result.Length > 0", "kind": "postcondition", "meaning": "A translation, when available, is nonempty." },
+        { "member": "ArabicLanguage.GetTranslation", "line": 10, "source": "=> key != null || result == null", "kind": "postcondition", "meaning": "Null key returns no translation." }
+      ],
+      "omissions": [
+        { "member": "ArabicLanguage.Culture", "reason": "Existing const field, not a callable contract boundary; value and nullable spelling preserved. No constructors, properties or interface-like boundaries are declared." }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr",
+      "originalPath": "proof-yield-preparation/corpus/FluentValidation/original/src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/FluentValidation/agent/src/FluentValidation/Resources/Languages/AzerbaijaneseLanguage.calr.txt",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "originalSha256": "74cb8d17154798ea472436bd3abff7c6b75d1e4c34fddb53632284d4e2c3cbdb",
+      "agentSha256": "a454a34b41d19309cc47618a9fa220ce552c2747d388d67a4b1081bb44e5d9e7",
+      "unchanged": false,
+      "authoredClauses": [
+        { "member": "AzerbaijaneseLanguage.GetTranslation", "line": 9, "source": "=> result == null || result.Length > 0", "kind": "postcondition", "meaning": "A translation, when available, is nonempty." },
+        { "member": "AzerbaijaneseLanguage.GetTranslation", "line": 10, "source": "=> key != null || result == null", "kind": "postcondition", "meaning": "Null key returns no translation." }
+      ],
+      "omissions": [
+        { "member": "AzerbaijaneseLanguage.Culture", "reason": "Existing const field, not a callable contract boundary; value and nullable spelling preserved. No constructors, properties or interface-like boundaries are declared." }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    },
+    {
+      "project": "FluentValidation",
+      "sourcePath": "src/FluentValidation/Resources/Languages/BengaliLanguage.cs",
+      "output": "src/FluentValidation/Resources/Languages/BengaliLanguage.calr",
+      "originalPath": "proof-yield-preparation/corpus/FluentValidation/original/src/FluentValidation/Resources/Languages/BengaliLanguage.calr.txt",
+      "agentPath": "proof-yield-preparation/corpus/FluentValidation/agent/src/FluentValidation/Resources/Languages/BengaliLanguage.calr.txt",
+      "sourceCommit": "71b3c60cb5a16e02cb7957e478ec3fb6b983a73c",
+      "originalSha256": "e5e830faa8a1402f7e444ef909cdfe82d9391ed1569d329b2837f6eb1e4d8303",
+      "agentSha256": "dfa9a07d8b101a362138bb6f68970fa3d8ad0e370f19b9079f3a1c56429663ae",
+      "unchanged": false,
+      "authoredClauses": [
+        { "member": "BengaliLanguage.GetTranslation", "line": 9, "source": "=> result == null || result.Length > 0", "kind": "postcondition", "meaning": "A translation, when available, is nonempty." },
+        { "member": "BengaliLanguage.GetTranslation", "line": 10, "source": "=> key != null || result == null", "kind": "postcondition", "meaning": "Null key returns no translation." }
+      ],
+      "omissions": [
+        { "member": "BengaliLanguage.Culture", "reason": "Existing const field, not a callable contract boundary; value and nullable spelling preserved. No constructors, properties or interface-like boundaries are declared." }
+      ],
+      "finalDefaultCompilation": { "compilesWithDefaultOptions": true, "errors": [] }
+    }
+  ],
+  "removedNoncompilingContracts": [
+    {
+      "group": "constructor-postconditions",
+      "sourceClauseCount": 3,
+      "clauses": [
+        { "output": "src/MediatR/Internal/ObjectDetails.calr", "member": "ObjectDetails.ctor(object:value)", "source": "=> Value == value && Type != null && Name != null", "attemptedLine": 24 },
+        { "output": "src/Serilog/Core/MessageTemplateFormatMethodAttribute.calr", "member": "MessageTemplateFormatMethodAttribute.ctor(string:messageTemplateParameterName)", "source": "=> MessageTemplateParameterName == messageTemplateParameterName", "attemptedLine": 16 },
+        { "output": "src/Serilog/Debugging/LoggingFailedException.calr", "member": "LoggingFailedException.ctor(string:message)", "source": "=> Message != null", "attemptedLine": 10 }
+      ],
+      "diagnosticsPerConstructor": [
+        { "Code": "Calor0100", "Message": "Expected statement but found FatArrow" },
+        { "Code": "Calor0100", "Message": "A native expression statement must be an invocation or object creation." }
+      ],
+      "reason": "Unchanged E did not parse these constructor postcondition placements; all three rejected source clauses were removed. No constructor support was assumed from function syntax."
+    },
+    {
+      "group": "ObjectDetails-method-contracts",
+      "sourceClauseCount": 6,
+      "output": "src/MediatR/Internal/ObjectDetails.calr",
+      "clauses": [
+        { "member": "ObjectDetails.Compare", "source": "=> result >= -1 && result <= 1" },
+        { "member": "ObjectDetails.Compare", "source": "=> x != null || result == 1" },
+        { "member": "ObjectDetails.Compare", "source": "=> x == null || y != null || result == -1" },
+        { "member": "ObjectDetails.CompareByAssembly", "source": "=> result == null || (result >= -1 && result <= 1)" },
+        { "member": "ObjectDetails.CompareByNamespace", "source": "=> result == null || (result >= -1 && result <= 1)" },
+        { "member": "ObjectDetails.CompareByLocation", "source": "=> result >= -1 && result <= 1" }
+      ],
+      "diagnosticCode": "Calor0274",
+      "diagnosticCount": 30,
+      "diagnosticGroups": [
+        {
+          "count": 6,
+          "sites": "Compare's existing calls to CompareByAssembly, CompareByNamespace and CompareByLocation, arguments x and y",
+          "messageForX": "Argument to parameter 'x' declares non-nullable 'ObjectDetails' but the value may be null (source annotation: 'Annotated'). Change the parameter type to 'ObjectDetails?' or add an explicit non-null check at the interop boundary.",
+          "messageForY": "Argument to parameter 'y' declares non-nullable 'ObjectDetails' but the value may be null (source annotation: 'Annotated'). Change the parameter type to 'ObjectDetails?' or add an explicit non-null check at the interop boundary."
+        },
+        {
+          "count": 10,
+          "sites": "Existing StartsWith arguments in CompareByNamespace and CompareByLocation",
+          "Message": "Argument to parameter 'value' declares non-nullable 'string' but the value may be null (source annotation: 'Annotated'). Change the parameter type to 'string?' or add an explicit non-null check at the interop boundary."
+        },
+        {
+          "count": 10,
+          "sites": "Existing StartsWith receivers in CompareByNamespace and CompareByLocation",
+          "Message": "Instance receiver for 'string.StartsWith(string, System.StringComparison)' must be proven non-null, but the value may be null (source annotation: 'Annotated'). Add an explicit non-null guard, a non-null fallback, or use conditional access."
+        },
+        {
+          "count": 4,
+          "sites": "Existing Length receivers in CompareByLocation",
+          "Message": "Instance receiver for 'string.Length.get' must be proven non-null, but the value may be null (source annotation: 'Annotated'). Add an explicit non-null guard, a non-null fallback, or use conditional access."
+        }
+      ],
+      "reason": "Default compilation with this six-clause group reported nullable-boundary errors in unchanged bodies. Removed the entire group instead of changing bodies, signatures or guards. Individual clause causality was not isolated or claimed."
+    }
+  ],
+  "checksActuallyRun": [
+    "Read only the eight original/agent corpus copies, supplied manifest, task prompt and repository syntax reference; did not read the hand layer or kernel specifications.",
+    "Checked eight originals and initial agent copies against all supplied SHA-256 values; all matched.",
+    "Checked entry-compiler-E/calor.dll SHA-256 against the supplied immutable-E digest; matched.",
+    "Ran dotnet run --no-build --project <files-root>/selection-probe -- <eight explicit agent source files> with default compilation options three times: first detected constructor parse errors; second detected ObjectDetails Calor0274 errors; final reported compilesWithDefaultOptions=true and errors=[] for every file. Helper exit code alone was not treated as source success.",
+    "Final byte-preservation check: deleting only added => lines from every agent file reproduces its exact original bytes. All original hashes still match.",
+    "No CLR execution/truth harness was run. Normal-return truth assessment used direct reading of unchanged match literals, branches and .NET string-operation semantics.",
+    "No proof verification, proof inventory, solver invocation, solver-result inspection, benchmark harness, model API, commit or PR was performed. Shared helper and entry compiler were not rebuilt or modified."
+  ],
+  "limitations": [
+    "Actual runtime model identity remains unavailable to this agent and must be completed from coordinator launch metadata.",
+    "This is compilation-checked independent agent authoring, not a frozen measurement, proof-yield result, mutation result, human hand layer or release completion."
+  ]
+}
