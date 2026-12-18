@@ -303,9 +303,15 @@ public static class VerifyCommand
         bool includeImplicitSystemUsing, List<ObservedFile>? observations)
     {
         var bytes = observations == null ? null : await File.ReadAllBytesAsync(file.FullName);
-        var source = bytes == null ? await File.ReadAllTextAsync(file.FullName)
-            : new System.Text.UTF8Encoding(false, true).GetString(
-                bytes.AsSpan(bytes.AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble) ? 3 : 0));
+        string source;
+        if (bytes == null)
+            source = await File.ReadAllTextAsync(file.FullName);
+        else
+        {
+            using var reader = new StreamReader(new MemoryStream(bytes), new System.Text.UTF8Encoding(false, true),
+                detectEncodingFromByteOrderMarks: true);
+            source = await reader.ReadToEndAsync();
+        }
         var loader = observations == null ? null : new ManifestLoader();
         using var context = loader == null ? null : new CompilationContext { SharedEffectResolver = new EffectResolver(loader) };
         var cacheOptions = new VerificationCacheOptions
@@ -532,11 +538,19 @@ public static class VerifyCommand
             var callSpans = tracker?.Obligations.Where(o => o.Kind == ObligationKind.Subtype && o.ParameterName == null)
                 .Select(o => o.Span).ToHashSet() ?? [];
             var proofs = evidence.Sites.Where(s => s.Kind == "ProofObligation").Select(s => s.Start).ToHashSet();
-            var direct = module.Functions.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
-            foreach (var (node, _) in nodes)
+            var direct = new HashSet<(string Target, TextSpan Span)>();
+            if (nodes.Any(n => n.Node is CallExpressionNode or CallStatementNode))
             {
-                if (node is BindStatementNode binding) direct.Remove(binding.Name);
-                if (node is ParameterNode parameter) direct.Remove(parameter.Name);
+                var graph = CallGraphAnalysis.Build(module);
+                var functions = module.Functions.Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
+                foreach (var (caller, calls) in graph.ForwardGraph)
+                foreach (var (callee, span) in calls)
+                {
+                    // ResolveCallSite alone can fall back to a bare name for an unbound call.
+                    if (graph.IsBinderResolvedCallSite(caller, callee, span)
+                        && graph.ResolveCallSite(caller, callee, span) is { } id && functions.Contains(id))
+                        direct.Add((callee, span));
+                }
             }
             foreach (var (node, _) in nodes)
             {
@@ -549,7 +563,8 @@ public static class VerifyCommand
                     NewExpressionNode n => n.TypeName,
                     _ => null
                 };
-                if (node is ExpressionCallNode || node is CallExpressionNode or CallStatementNode && !direct.Contains(target!))
+                if (node is ExpressionCallNode || node is CallExpressionNode or CallStatementNode
+                    && (target == null || !direct.Contains((target, node.Span))))
                     file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: unresolved target {target ?? "expression"}.");
                 else if (target != null && refinedTargets.Contains(target[(target.LastIndexOf('.') + 1)..])
                     && !callSpans.Contains(node.Span))
@@ -557,7 +572,7 @@ public static class VerifyCommand
                 switch (node)
                 {
                     case LocalFunctionStatementNode or LambdaExpressionNode or DelegateDefinitionNode
-                        or EventDefinitionNode or CSharpInteropBlockNode or AssumeNode:
+                        or EventDefinitionNode or CSharpInteropBlockNode or RawCSharpNode or RawCSharpExpressionNode or AssumeNode:
                         file.Gaps.Add($"{node.GetType().Name} at {node.Span.Start}: no independent body evidence.");
                         break;
                     case PropertyNode { Getter: null, Setter: null, Initer: null } or IndexerNode { Getter: null, Setter: null, Initer: null }:

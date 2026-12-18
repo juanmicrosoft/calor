@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 21,
+  "totalDelta": 24,
   "note": "#2165: opt-in obligation reporting, conditional strict verification and coverage classification"
 }

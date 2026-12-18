@@ -243,6 +243,52 @@ public sealed class VerifyObligationsTests : IDisposable
     }
 
     [Fact]
+    public void ReportDecodesBomAndHashesOriginalBytes()
+    {
+        foreach (var encoding in new[] { System.Text.Encoding.Unicode, System.Text.Encoding.UTF32 })
+        {
+            var file = Write(Clean);
+            File.WriteAllText(file, Clean, encoding);
+            var run = Run("verify", file, "--obligations", "--strict", "--format", "json");
+            Assert.True(run.ExitCode == 0, run.StdOut + run.StdErr);
+            using var json = JsonDocument.Parse(run.StdOut);
+            var input = json.RootElement.GetProperty("data").GetProperty("obligations")
+                .GetProperty("files")[0].GetProperty("evidence").GetProperty("input");
+            Assert.Equal(ProofInventory.Digest(File.ReadAllBytes(file)), input.GetProperty("sha256").GetString());
+        }
+    }
+
+    [Fact]
+    public void FieldShadowsModuleTargetOnlyInItsOwnScope()
+    {
+        const string source = Clean + "\n" + """
+              func f private (int:x) → int
+                return x
+              func Other private (int:f) → int
+                return f
+              func Direct private () → int
+                return f(0)
+            """;
+        Strict(source, 0);
+        var report = Strict(source + "\n" + """
+              class Box public
+                field Func<int,int>:f private ! = Identity
+                func Invoke private () → int
+                  return f(0)
+            """, 3);
+        var gap = Assert.Single(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray());
+        Assert.Contains("unresolved target f", gap.GetString());
+    }
+
+    [Fact]
+    public void RawStatementCannotHideCall()
+    {
+        var report = Strict(Clean + "\n  func Invoke private () → void\n    raw member:post-validation-fallback:Other:opaque%20body 12\nIdentity(0);", 3);
+        Assert.Contains(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray(),
+            g => g.GetString()!.Contains("RawCSharpNode", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AliasCallCannotHideRefinedTarget()
     {
         var report = Strict(Clean + "\n" + """
