@@ -29,6 +29,23 @@ const execFileAsync = promisify(execFile);
 const calorParseCount = data.programs.filter(program => program.calorSuccess).length;
 const cSharpParseCount = data.programs.filter(program => program.cSharpSuccess).length;
 
+test('first-run guide copies the exact workflow run by CI', async ({ page, context }) => {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const workflow = await readFile('../.github/workflows/first-run.yml');
+  const source = await readFile('content/guides/first-run.mdx', 'utf8');
+  expect(source).not.toMatch(/verified/i);
+  expect(Buffer.from(source.match(/^```yaml\n([\s\S]*?)^```$/m)![1])).toEqual(workflow);
+
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.route('https://**/*', route => route.abort());
+  await page.goto(`${base}/docs/guides/`);
+  await page.locator(`article a[href="${base}/docs/guides/first-run/"]`).click();
+  const sample = page.getByRole('group', { name: 'YAML code example' });
+  await sample.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(sample.getByRole('button')).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(workflow.toString());
+});
+
 test('Calor 0.22 nullability guide is discoverable and its internal links and anchors resolve', async ({ page }) => {
   const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
   const guide = '/docs/guides/nullability-and-dotnet-interop/';
