@@ -11,7 +11,7 @@ namespace Calor.Soundness.Sweep;
 // #1311 sweep driver: run, report, reclassify (optional O2 re-replay), crossrun, native-check. Follows registration.json "execution" and "budget".
 internal static partial class Program
 {
-    private const int CaseWallClockSeconds = 120, Reserve = 74, ExecutionCeiling = 1498;
+    private const int CaseWallClockSeconds = 120, Reserve = 74, ExecutionCeiling = 1506;
     internal static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private static readonly string[] Pair = ["B1", "N1"];
 
@@ -277,7 +277,7 @@ internal static partial class Program
             var path = Path.Combine(outRoot, target, "cross-baseline.jsonl");
             if (File.Exists(path) && File.ReadLines(path).Any(l => S(JsonNode.Parse(l)!["caseId"]) == caseId)) continue;
             var c = caseById[caseId];
-            var line = new JsonObject { ["caseId"] = caseId, ["baseline"] = target, ["status"] = "not-run", ["reason"] = "1,498-execution ceiling reached" };
+            var line = new JsonObject { ["caseId"] = caseId, ["baseline"] = target, ["status"] = "not-run", ["reason"] = $"{ExecutionCeiling.ToString("N0", CultureInfo.InvariantCulture)}-execution ceiling reached" };
             if (ledger.Total < ExecutionCeiling && Attempt(hosts[target], c, rows[c.RowId], templates[c.TemplateId], "reserve-cross-baseline", 1, ledger, outRoot, scratch) is var a)
                 line = new JsonObject
                 {

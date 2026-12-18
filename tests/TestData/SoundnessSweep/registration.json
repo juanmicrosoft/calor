@@ -3021,14 +3021,14 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1498,
+      "s1-generated-cases": 1506,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,498 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,506 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
         "sweep": 677,
@@ -3042,12 +3042,12 @@
         "controls": 6
       },
       "minimizationReserve": 74,
-      "unallocated": 0,
-      "total": 1498
+      "unallocated": 8,
+      "total": 1506
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "4.1.0 uses the eight unallocated executions for four post-registration cases on B1 and N1. 2 x 709 + 6 P845 + 74 reserve = 1,498. The reserve covers 14 P845 availability executions, six expected retries and 54 remaining executions. No ceiling or reserve change."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 709 + 88 = 1,506. Four ordinary additions raise 1,498 by eight. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3216,7 +3216,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,498 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,506 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -3443,7 +3443,7 @@
     {
       "version": "4.1.0",
       "utc": "2026-12-18T12:33:45Z",
-      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: add two safe and two seeded scalar SSA controls after inspecting the 4.0.0 sweep. No change to the original allocation or verdicts.",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2178: add two safe and two seeded scalar SSA controls after inspecting the 4.0.0 sweep. No change to the original allocation or verdicts. Pre-merge correction after inspecting the 1,444-execution run: apply decision 2 and procedure step 5, raising the ceiling from 1,498 to 1,506 rather than consuming eight unallocated executions. Neither ceiling stopped the run.",
       "reviewedPr": 2183,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
