@@ -104,8 +104,9 @@ for ref in widen body; do
 done
 ```
 
-In CI, open the [calor-evidence artifact](https://github.com/juanmicrosoft/calor/actions/runs/50358959500/artifacts/17254512739)
-and pair each `*-gate.json` with its
+Download `calor-evidence` from the latest successful
+[First Calor gate run](https://github.com/juanmicrosoft/calor/actions/workflows/first-run.yml).
+Pair each `*-gate.json` with its
 `*-strict.json`. Both gate records report `trustRoots: locked`.
 The SHA-256 in `lockedSources` must match the proof's
 `data.obligations.files[0].evidence.input.sha256` for that revision.
