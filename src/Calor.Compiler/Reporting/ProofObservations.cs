@@ -60,7 +60,7 @@ public static class ProofObservations
                     var span = loopInvariants[i].Span;
                     Add(f.Id, "loop-invariant:" + i, "contract", "LoopInvariant", span,
                         loopResult.EffectiveOutcome.StatusName,
-                        guards.LoopInvariant(f.Id, span.Start), loopResult.EffectiveOutcome);
+                        guards.LoopInvariant(f.Id, span.Start, loopInvariants.Count), loopResult.EffectiveOutcome);
                 }
 #endif
             }
@@ -307,10 +307,23 @@ public static class ProofObservations
             return checks.Concat(markers).OrderBy(Math.Abs);
         }
 
-        public string? LoopInvariant(string owner, int start)
+        public string? LoopInvariant(string owner, int start, int clauseCount)
         {
-            if (_actual == null || _forced == null || _options.ContractMode != ContractMode.Debug)
+            if (_actual == null || _forced == null)
                 return null;
+            if (_options.ContractMode == ContractMode.Off)
+                return "none";
+            if (_options.ContractMode == ContractMode.Release)
+            {
+                // Lean throws omit offsets. Require the complete set of entry guards
+                // for this owner in both trees, not just one matching sibling.
+                bool Entry(ObjectCreationExpressionSyntax creation) =>
+                    creation.Type.ToString() == "Calor.Runtime.ContractViolationException"
+                    && creation.ArgumentList?.Arguments is { Count: 2 } args
+                    && Literal(args[0], owner) && args[1].Expression.ToString() == "Calor.Runtime.ContractKind.Invariant";
+                return Throws(_forced).Count(Entry) == clauseCount && Throws(_actual).Count(Entry) == clauseCount
+                    ? "emitted" : null;
+            }
             bool Matches(ObjectCreationExpressionSyntax creation) =>
                 creation.Type.ToString() == "Calor.Runtime.ContractViolationException"
                 && creation.ArgumentList?.Arguments is { Count: >= 4 } args

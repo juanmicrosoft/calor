@@ -349,12 +349,36 @@ public sealed class CanonicalControlFlowTests
         Assert.Single(report.Declarations!, declaration => declaration.Id == site.FunctionId);
     }
 
-    private static ProofFile ObserveLoopInvariants(string source)
+    [Theory]
+    [InlineData(ContractMode.Release, "emitted")]
+    [InlineData(ContractMode.Off, "none")]
+    public void LoopInvariants_ObservationsRespectEntryOnlyAndOffModes(ContractMode mode, string guard)
+    {
+        var report = ObserveLoopInvariants("""
+            module Loops
+              func Probe public (int:n) → int
+                !
+                while n > 0
+                  invariant n >= 0
+                  invariant n < 10
+                  set n n - 1
+                return n
+            """, mode);
+        Assert.Empty(report.ObservationErrors);
+        Assert.Equal(2, report.Sites.Count);
+        Assert.All(report.Sites, site =>
+        {
+            Assert.Equal("unsupported", site.Status);
+            Assert.Equal(guard, site.Guard);
+        });
+    }
+
+    private static ProofFile ObserveLoopInvariants(string source, ContractMode mode = ContractMode.Debug)
     {
         var loader = new ManifestLoader();
         var options = new CompilationOptions
         {
-            VerifyContracts = true, VerifyRefinements = true, StatusWriter = TextWriter.Null,
+            ContractMode = mode, VerifyContracts = true, VerifyRefinements = true, StatusWriter = TextWriter.Null,
             Context = new CompilationContext { SharedEffectResolver = new EffectResolver(loader) }
         };
         var result = Program.Compile(source, "loops.calr", options);
@@ -362,7 +386,7 @@ public sealed class CanonicalControlFlowTests
         LoadAssembly(result.GeneratedCode);
         var forced = Program.Compile(source, "loops.calr", new CompilationOptions
         {
-            VerifyContracts = true, VerifyRefinements = true,
+            ContractMode = mode, VerifyContracts = true, VerifyRefinements = true,
             ElideProvenGuards = false, StatusWriter = TextWriter.Null
         });
         Assert.False(forced.HasErrors, string.Join("\n", forced.Diagnostics.Errors));
