@@ -72,7 +72,7 @@ public sealed class ProofModelElisionHoldTests
 
             using var runtime = GeneratedRuntime.Compile(
                 "ModelHold_" + Guid.NewGuid().ToString("N"), cached.GeneratedCode, "Hold");
-            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Identity", [17], out var detail));
+            Assert.Equal(RuntimeVerdict.Completed, runtime.Invoke("Identity", ["i32"], out var detail));
             Assert.Null(detail);
 
             var edited = Program.Compile(Source.Replace("return x", "return 0", StringComparison.Ordinal),
@@ -176,7 +176,7 @@ public sealed class ProofModelElisionHoldTests
         Assert.Contains("// PROVEN: proof obligation", compilation.GeneratedCode);
         using var runtime = GeneratedRuntime.Compile(
             "ProofHold_" + Guid.NewGuid().ToString("N"), code, "Hold");
-        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Identity", [17], out _));
+        Assert.Equal(RuntimeVerdict.Completed, runtime.Invoke("Identity", ["i32"], out _));
     }
 
     private static CompilationOptions Options(ContractMode mode, VerificationCacheOptions? cache = null) => new()
