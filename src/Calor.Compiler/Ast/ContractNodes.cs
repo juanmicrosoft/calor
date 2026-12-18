@@ -54,8 +54,7 @@ public sealed class EnsuresNode : AstNode
 }
 
 /// <summary>
-/// Represents a class/type invariant contract.
-/// §INVARIANT[message="..."] expression
+/// Represents an invariant condition on a declaration or loop.
 /// </summary>
 public sealed class InvariantNode : AstNode
 {

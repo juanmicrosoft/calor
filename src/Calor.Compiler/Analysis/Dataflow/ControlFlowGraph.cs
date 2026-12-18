@@ -856,6 +856,14 @@ public sealed class ControlFlowGraph
             return merge.IncomingEdges.Count > 0 ? merge : null;
         }
 
+        private BasicBlock EvaluateInvariants(BoundLoopStatement loop, BasicBlock current, BuildContext context)
+        {
+            foreach (var invariant in loop.Invariants)
+                current = AddSyntheticEvaluation(current, SyntheticOperationKind.ExpressionEvaluation,
+                    invariant, invariant.Span, context);
+            return current;
+        }
+
         private BasicBlock BuildWhile(
             BoundWhileStatement statement,
             BasicBlock current,
@@ -865,7 +873,7 @@ public sealed class ControlFlowGraph
             var body = CreateBlock();
             var after = CreateBlock();
             TerminateFallThrough(current, condition);
-            TerminateConditional(condition, statement.Condition, body, after, context);
+            TerminateConditional(EvaluateInvariants(statement, condition, context), statement.Condition, body, after, context);
 
             var depth = context.FinallyRegions.Count;
             var loopContext = context.WithLoop(new LoopContext(
@@ -906,7 +914,7 @@ public sealed class ControlFlowGraph
                     new BoundVariableExpression(statement.Span, statement.LoopVariable),
                     statement.To,
                 ]);
-            TerminateConditional(condition, conditionExpression, body, after, context);
+            TerminateConditional(EvaluateInvariants(statement, condition, context), conditionExpression, body, after, context);
 
             var depth = context.FinallyRegions.Count;
             var loopContext = context.WithLoop(new LoopContext(
@@ -951,6 +959,7 @@ public sealed class ControlFlowGraph
             BasicBlock current,
             BuildContext context)
         {
+            current = EvaluateInvariants(statement, current, context);
             current = AddSyntheticEvaluation(
                 current,
                 SyntheticOperationKind.ForeachCollectionEvaluation,
@@ -986,13 +995,19 @@ public sealed class ControlFlowGraph
                 context,
                 forceExceptionalEdge: true);
 
+            var backEdge = condition;
+            if (statement.Invariants.Count != 0)
+            {
+                backEdge = CreateBlock();
+                TerminateFallThrough(EvaluateInvariants(statement, backEdge, context), condition);
+            }
             var depth = context.FinallyRegions.Count;
             var loopContext = context.WithLoop(new LoopContext(
                 new FlowDestination(after, ControlFlowEdgeKind.Break, depth),
-                new FlowDestination(condition, ControlFlowEdgeKind.Continue, depth)));
+                new FlowDestination(backEdge, ControlFlowEdgeKind.Continue, depth)));
             var bodyEnd = BuildStatements(statement.Body, body, loopContext);
             if (bodyEnd != null)
-                TerminateContinuation(bodyEnd, condition, ControlFlowEdgeKind.BackEdge);
+                TerminateContinuation(bodyEnd, backEdge, ControlFlowEdgeKind.BackEdge);
 
             return after;
         }
@@ -1005,7 +1020,7 @@ public sealed class ControlFlowGraph
             var body = CreateBlock();
             var condition = CreateBlock();
             var after = CreateBlock();
-            TerminateFallThrough(current, body);
+            TerminateFallThrough(EvaluateInvariants(statement, current, context), body);
 
             var depth = context.FinallyRegions.Count;
             var loopContext = context.WithLoop(new LoopContext(
@@ -1015,7 +1030,7 @@ public sealed class ControlFlowGraph
             if (bodyEnd != null)
                 TerminateFallThrough(bodyEnd, condition);
 
-            TerminateConditional(condition, statement.Condition, body, after, context);
+            TerminateConditional(EvaluateInvariants(statement, condition, context), statement.Condition, body, after, context);
             return after;
         }
 

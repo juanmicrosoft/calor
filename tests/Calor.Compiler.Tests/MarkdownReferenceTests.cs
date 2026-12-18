@@ -18,13 +18,13 @@ public class MarkdownReferenceTests
             "GlobalModule.CheckSymmetric(new int[,] { { 1, 2 }, { 2, 3 } }, 2)",
             "GlobalModule.ProcessArray(new int[] { 0, 3 }, 2)", "GlobalModule.Find(new int[] { 4, 9 }, 9)" },
         new[] { "4", "5", "15", "42", "1", "True", "True", "1" })]
-    [InlineData("control-flow", 11, 0,
+    [InlineData("control-flow", 12, 0,
         new[] { "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Main()",
-            "GlobalModule.Main()",
+            "GlobalModule.Main()", "GlobalModule.Main()",
             "((System.Func<string>)(() => { var previous = System.Console.Out; using var output = new System.IO.StringWriter(); try { System.Console.SetOut(output); GlobalModule.PrintOne(15); GlobalModule.PrintOne(3); GlobalModule.PrintOne(5); GlobalModule.PrintOne(7); return output.ToString().Replace(System.Environment.NewLine, \":\").TrimEnd(':'); } finally { System.Console.SetOut(previous); } }))()",
             "GlobalModule.CountEvens(6)", "GlobalModule.Main()", "GlobalModule.Main()", "GlobalModule.Word(2)",
             "GlobalModule.Main()" },
-        new[] { "33", "4", "31", "55", "5", "FizzBuzz:Fizz:Buzz:7", "3", "120",
+        new[] { "3", "33", "4", "31", "55", "5", "FizzBuzz:Fizz:Buzz:7", "3", "120",
             "Not Found:A:large positive", "two", "3" })]
     // Accessors: the getter's declared `! throw` admits the throw that a corrupt balance reaches.
     // Settings: reading Defaults.Text runs the type's static initializer, which reads the file;

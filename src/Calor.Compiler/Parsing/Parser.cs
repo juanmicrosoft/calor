@@ -4154,6 +4154,35 @@ public sealed class Parser
         return property;
     }
 
+    private IReadOnlyList<InvariantNode> ParseLoopInvariants(BlockOwner owner)
+    {
+        if (!Check(TokenKind.Invariant) || !IsInBlockBody(owner))
+            return [];
+
+        var clauses = new List<InvariantNode>();
+        var column = Current.Span.Column;
+        var previousLine = owner.HeaderLine;
+        while (Check(TokenKind.Invariant) && IsInBlockBody(owner))
+        {
+            var keyword = Advance();
+            if (keyword.Span.Line <= previousLine || keyword.Span.Column != column
+                || Current.Span.Line != keyword.Span.Line || IsAtEnd)
+            {
+                _diagnostics.ReportError(keyword.Span, DiagnosticCode.UnexpectedToken,
+                    "Write each 'invariant condition' on its own line directly under the loop header.");
+                break;
+            }
+            var condition = ParseExpression();
+            clauses.Add(new InvariantNode(keyword.Span.Union(condition.Span), condition, null, new AttributeCollection()));
+            previousLine = PreviousToken.Span.Line;
+        }
+        if (!IsAtEnd && !Check(TokenKind.Dedent) && IsInBlockBody(owner)
+            && (Current.Span.Line <= previousLine || Current.Span.Column != column))
+            _diagnostics.ReportError(Current.Span, DiagnosticCode.UnexpectedToken,
+                "Start the loop body on a new line aligned with its invariant clauses.");
+        return clauses;
+    }
+
     private ForStatementNode ParseForStatement()
     {
         var startToken = Expect(TokenKind.For);
@@ -4200,6 +4229,7 @@ public sealed class Parser
             to = condition is BinaryOperationNode comparison ? comparison.Right : from;
         }
         var bodyOwner = BeginBlockBody(startToken, TokenKind.EndFor, id);
+        var invariants = ParseLoopInvariants(bodyOwner);
         var body = ParseOwnedStatementBlock(bodyOwner, TokenKind.EndFor);
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndFor, bodyOwner);
         return new ForStatementNode(
@@ -4214,7 +4244,7 @@ public sealed class Parser
             variable.Span,
             condition,
             update,
-            variableType);
+            variableType) { Invariants = invariants };
     }
 
     private void RejectLegacyLoopHeader(Token token, string replacement)
@@ -4240,11 +4270,12 @@ public sealed class Parser
 
         // Parse body statements
         var bodyOwner = BeginBlockBody(startToken, TokenKind.EndWhile, id);
+        var invariants = ParseLoopInvariants(bodyOwner);
         var body = ParseOwnedStatementBlock(bodyOwner, TokenKind.EndWhile);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndWhile, bodyOwner);
         var span = startToken.Span.Union(endToken.Span);
-        return new WhileStatementNode(span, id, condition, body, attrs);
+        return new WhileStatementNode(span, id, condition, body, attrs) { Invariants = invariants };
     }
 
     private DoWhileStatementNode ParseDoWhileStatement()
@@ -4256,6 +4287,7 @@ public sealed class Parser
 
         // Parse body statements
         var bodyOwner = BeginBlockBody(startToken, TokenKind.EndDo, id);
+        var invariants = ParseLoopInvariants(bodyOwner);
         var body = ParseOwnedStatementBlock(bodyOwner, TokenKind.EndDo);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndDo, bodyOwner);
@@ -4266,7 +4298,7 @@ public sealed class Parser
         var condition = ParseExpression(allowSpacedCall: false);
 
         var span = startToken.Span.Union(Current.Span);
-        return new DoWhileStatementNode(span, id, body, condition, attrs);
+        return new DoWhileStatementNode(span, id, body, condition, attrs) { Invariants = invariants };
     }
 
     private IfStatementNode ParseIfStatement()
@@ -5967,13 +5999,14 @@ public sealed class Parser
 
         // Parse body statements
         var bodyOwner = BeginBlockBody(startToken, TokenKind.EndForeach, id);
+        var invariants = ParseLoopInvariants(bodyOwner);
         var body = ParseOwnedStatementBlock(bodyOwner, TokenKind.EndForeach);
 
         var endToken = ExpectOwnedBlockEnd(TokenKind.EndForeach, bodyOwner);
         var span = startToken.Span.Union(endToken.Span);
         if (secondVariable is { } value)
             return new DictionaryForeachNode(span, id, TokenIdentifier(variable), TokenIdentifier(value), collection, body, attrs,
-                variable.Span, value.Span);
+                variable.Span, value.Span) { Invariants = invariants };
         return new ForeachStatementNode(
             span,
             id,
@@ -5982,7 +6015,7 @@ public sealed class Parser
             collection,
             body,
             attrs,
-            variableSpan: variable.Span);
+            variableSpan: variable.Span) { Invariants = invariants };
     }
 
     // Phase 7: Generics

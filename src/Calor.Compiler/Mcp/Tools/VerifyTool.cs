@@ -88,6 +88,10 @@ public sealed class VerifyTool : McpToolBase
                     {
                         contracts.Add(BuildContractOutput("postcondition", i, funcResult.PostconditionResults[i], proofStatusCounts));
                     }
+                    for (var i = 0; i < funcResult.LoopInvariantResults.Count; i++)
+                    {
+                        contracts.Add(BuildContractOutput("loop-invariant", i, funcResult.LoopInvariantResults[i], proofStatusCounts));
+                    }
 
                     functions.Add(new FunctionVerificationOutput
                     {

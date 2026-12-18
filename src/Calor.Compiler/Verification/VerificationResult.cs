@@ -72,7 +72,10 @@ public record FunctionVerificationResult(
     string FunctionId,
     string FunctionName,
     IReadOnlyList<ContractVerificationResult> PreconditionResults,
-    IReadOnlyList<ContractVerificationResult> PostconditionResults);
+    IReadOnlyList<ContractVerificationResult> PostconditionResults)
+{
+    public IReadOnlyList<ContractVerificationResult> LoopInvariantResults { get; init; } = [];
+}
 
 /// <summary>
 /// Result of verifying all contracts in a module.
@@ -96,7 +99,8 @@ public record ModuleVerificationResult(
     {
         return Functions.Sum(f =>
             f.PreconditionResults.Count(r => r.Status == status) +
-            f.PostconditionResults.Count(r => r.Status == status));
+            f.PostconditionResults.Count(r => r.Status == status) +
+            f.LoopInvariantResults.Count(r => r.Status == status));
     }
 
     /// <summary>

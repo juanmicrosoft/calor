@@ -2,11 +2,17 @@ using Calor.Compiler.Parsing;
 
 namespace Calor.Compiler.Ast;
 
+public abstract class LoopStatementNode(TextSpan span) : StatementNode(span)
+{
+    public IReadOnlyList<InvariantNode> Invariants { get; init; } = [];
+    public abstract IReadOnlyList<StatementNode> Body { get; }
+}
+
 /// <summary>
 /// Represents a FOR loop.
 /// §FOR[id=xxx][var=i][from=0][to=100][step=1]
 /// </summary>
-public sealed class ForStatementNode : StatementNode
+public sealed class ForStatementNode : LoopStatementNode
 {
     public string Id { get; }
     public string VariableName { get; }
@@ -18,7 +24,7 @@ public sealed class ForStatementNode : StatementNode
     public StatementNode? Update { get; }
     public string VariableType { get; }
     public bool ReevaluatesCondition => Condition != null;
-    public IReadOnlyList<StatementNode> Body { get; }
+    public override IReadOnlyList<StatementNode> Body { get; }
     public AttributeCollection Attributes { get; }
 
     public ForStatementNode(
@@ -58,11 +64,11 @@ public sealed class ForStatementNode : StatementNode
 /// Represents a WHILE loop.
 /// §WHILE[id=xxx]
 /// </summary>
-public sealed class WhileStatementNode : StatementNode
+public sealed class WhileStatementNode : LoopStatementNode
 {
     public string Id { get; }
     public ExpressionNode Condition { get; }
-    public IReadOnlyList<StatementNode> Body { get; }
+    public override IReadOnlyList<StatementNode> Body { get; }
     public AttributeCollection Attributes { get; }
 
     public WhileStatementNode(
@@ -86,10 +92,10 @@ public sealed class WhileStatementNode : StatementNode
 /// Represents a DO-WHILE loop (body executes at least once).
 /// §DO[id=xxx]...§/DO[id=xxx] condition
 /// </summary>
-public sealed class DoWhileStatementNode : StatementNode
+public sealed class DoWhileStatementNode : LoopStatementNode
 {
     public string Id { get; }
-    public IReadOnlyList<StatementNode> Body { get; }
+    public override IReadOnlyList<StatementNode> Body { get; }
     public ExpressionNode Condition { get; }
     public AttributeCollection Attributes { get; }
 

@@ -43,11 +43,26 @@ public static class ProofObservations
                 if (pre.Count != (raw?.PreconditionResults.Count ?? 0)
                     || f.Postconditions.Count != (raw?.PostconditionResults.Count ?? 0))
                     errors.Add($"{f.Id}: missing or extra contract results.");
+#if !ENTRY_COMPILER
+                var loopInvariants = ContractVerificationPass.GetLoopInvariants(f.Body);
+                if (loopInvariants.Count != (raw?.LoopInvariantResults.Count ?? 0))
+                    errors.Add($"{f.Id}: missing or extra loop invariant results.");
+#endif
                 if (raw == null) continue;
                 for (var i = 0; i < Math.Min(pre.Count, raw.PreconditionResults.Count); i++)
                     Contract(f.Id, i, pre[i].Span, raw.PreconditionResults[i], true);
                 for (var i = 0; i < Math.Min(f.Postconditions.Count, raw.PostconditionResults.Count); i++)
                     Contract(f.Id, i, f.Postconditions[i].Span, raw.PostconditionResults[i], false);
+#if !ENTRY_COMPILER
+                for (var i = 0; i < Math.Min(loopInvariants.Count, raw.LoopInvariantResults.Count); i++)
+                {
+                    var loopResult = raw.LoopInvariantResults[i];
+                    var span = loopInvariants[i].Span;
+                    Add(f.Id, "loop-invariant:" + i, "contract", "LoopInvariant", span,
+                        loopResult.EffectiveOutcome.StatusName,
+                        guards.LoopInvariant(f.Id, span.Start, loopInvariants.Count), loopResult.EffectiveOutcome);
+                }
+#endif
             }
             if (contracts.Functions.Any(f => !bearers.ContainsKey(f.FunctionId))
                 || contracts.Functions.Select(f => f.FunctionId).Distinct().Count() != contracts.Functions.Count)
@@ -194,6 +209,11 @@ public static class ProofObservations
                 OperatorOverloadNode o => (o.Id, o.OperatorToken, o.Visibility, o.Parameters, o.Postconditions.Count),
                 MethodSignatureNode s => (s.Id, s.Name, null, s.Parameters, s.Postconditions.Count),
                 PropertyAccessorNode a => ($"accessor:{a.Span.Start}:{a.Kind}", a.Kind.ToString(), a.Visibility, [], 0),
+#if !ENTRY_COMPILER
+                LambdaExpressionNode l when ContractVerificationPass.GetLoopInvariantOwner(l) is { } lambda
+                    && contractOwners.Contains(lambda.Id) => (lambda.Id, "lambda", null, [], 0),
+                EventDefinitionNode e when contractOwners.Contains(e.Id) => (e.Id, e.Name, e.Visibility, [], 0),
+#endif
                 _ => null
             };
             if (callable is not { } item) continue;
@@ -204,6 +224,10 @@ public static class ProofObservations
                 ConstructorNode c => c.Body,
                 OperatorOverloadNode o => o.Body,
                 PropertyAccessorNode a => a.Body,
+#if !ENTRY_COMPILER
+                LambdaExpressionNode l => l.StatementBody ?? [],
+                EventDefinitionNode e => e.AddBody?.Concat(e.RemoveBody ?? []).ToArray() ?? e.RemoveBody ?? [],
+#endif
                 _ => []
             }, node is MethodNode { IsAbstract: true } or MethodNode { IsExtern: true } or MethodSignatureNode,
                 container ?? (string.IsNullOrEmpty(node.NamespaceIdentity) ? "GlobalModule"
@@ -281,6 +305,33 @@ public static class ProofObservations
             var markers = method.DescendantTrivia().Where(t => t.ToString().StartsWith(
                 "// PROVEN: Postcondition statically verified: ", StringComparison.Ordinal)).Select(t => -t.SpanStart);
             return checks.Concat(markers).OrderBy(Math.Abs);
+        }
+
+        public string? LoopInvariant(string owner, int start, int clauseCount)
+        {
+            if (_actual == null || _forced == null)
+                return null;
+            if (_options.ContractMode == ContractMode.Off)
+                return "none";
+            if (_options.ContractMode == ContractMode.Release)
+            {
+                // Lean throws omit offsets. Require the complete set of entry guards
+                // for this owner in both trees, not just one matching sibling.
+                bool Entry(ObjectCreationExpressionSyntax creation) =>
+                    creation.Type.ToString() == "Calor.Runtime.ContractViolationException"
+                    && creation.ArgumentList?.Arguments is { Count: 2 } args
+                    && Literal(args[0], owner) && args[1].Expression.ToString() == "Calor.Runtime.ContractKind.Invariant";
+                return Throws(_forced).Count(Entry) == clauseCount && Throws(_actual).Count(Entry) == clauseCount
+                    ? "emitted" : null;
+            }
+            bool Matches(ObjectCreationExpressionSyntax creation) =>
+                creation.Type.ToString() == "Calor.Runtime.ContractViolationException"
+                && creation.ArgumentList?.Arguments is { Count: >= 4 } args
+                && Literal(args[1], owner) && args[2].Expression.ToString() == "Calor.Runtime.ContractKind.Invariant"
+                && args[3].NameColon?.Name.Identifier.ValueText == "startOffset"
+                && Literal(args[3], start.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var forced = Throws(_forced).Count(Matches);
+            return forced > 0 && Throws(_actual).Count(Matches) == forced ? "emitted" : null;
         }
 
         public string? Observe(Obligation o, Body? body)

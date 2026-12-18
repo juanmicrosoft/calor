@@ -28,6 +28,11 @@ public abstract class BoundStatement : BoundNode
     protected BoundStatement(TextSpan span) : base(span) { }
 }
 
+public abstract class BoundLoopStatement(TextSpan span) : BoundStatement(span)
+{
+    public IReadOnlyList<BoundExpression> Invariants { get; init; } = [];
+}
+
 /// <summary>
 /// Base class for bound expressions.
 /// </summary>
@@ -454,7 +459,7 @@ public sealed class BoundReturnStatement : BoundStatement
 /// <summary>
 /// Bound for loop.
 /// </summary>
-public sealed class BoundForStatement : BoundStatement
+public sealed class BoundForStatement : BoundLoopStatement
 {
     public VariableSymbol LoopVariable { get; }
     public BoundExpression From { get; }
@@ -468,6 +473,8 @@ public sealed class BoundForStatement : BoundStatement
         get
         {
             yield return From;
+            foreach (var invariant in Invariants)
+                yield return invariant;
             if (Condition != null)
             {
                 yield return Condition;
@@ -509,11 +516,11 @@ public sealed class BoundForStatement : BoundStatement
 /// <summary>
 /// Bound while loop.
 /// </summary>
-public sealed class BoundWhileStatement : BoundStatement
+public sealed class BoundWhileStatement : BoundLoopStatement
 {
     public BoundExpression Condition { get; }
     public IReadOnlyList<BoundStatement> Body { get; }
-    public override IEnumerable<BoundNode> ChildNodes => [Condition, .. Body];
+    public override IEnumerable<BoundNode> ChildNodes => [.. Invariants, Condition, .. Body];
 
     public BoundWhileStatement(TextSpan span, BoundExpression condition, IReadOnlyList<BoundStatement> body)
         : base(span)
@@ -1679,13 +1686,13 @@ public sealed class BoundCompoundAssignment : BoundStatement
 /// <summary>
 /// Bound foreach statement: foreach (var item in collection) { body }.
 /// </summary>
-public sealed class BoundForeachStatement : BoundStatement
+public sealed class BoundForeachStatement : BoundLoopStatement
 {
     public VariableSymbol LoopVariable { get; }
     public VariableSymbol? DeconstructionVariable { get; }
     public BoundExpression Collection { get; }
     public IReadOnlyList<BoundStatement> Body { get; }
-    public override IEnumerable<BoundNode> ChildNodes => [Collection, .. Body];
+    public override IEnumerable<BoundNode> ChildNodes => [.. Invariants, Collection, .. Body];
 
     public BoundForeachStatement(TextSpan span, VariableSymbol loopVariable, BoundExpression collection,
         IReadOnlyList<BoundStatement> body, VariableSymbol? deconstructionVariable = null)
@@ -1735,11 +1742,11 @@ public sealed class BoundThrowStatement : BoundStatement
 /// <summary>
 /// Bound do-while statement: do { body } while (condition).
 /// </summary>
-public sealed class BoundDoWhileStatement : BoundStatement
+public sealed class BoundDoWhileStatement : BoundLoopStatement
 {
     public BoundExpression Condition { get; }
     public IReadOnlyList<BoundStatement> Body { get; }
-    public override IEnumerable<BoundNode> ChildNodes => [.. Body, Condition];
+    public override IEnumerable<BoundNode> ChildNodes => [.. Invariants, .. Body, Condition];
 
     public BoundDoWhileStatement(TextSpan span, BoundExpression condition, IReadOnlyList<BoundStatement> body)
         : base(span)

@@ -1789,6 +1789,16 @@ public sealed class CalorEmitter : IAstVisitor<string>
         return "";
     }
 
+    private void EmitLoopBody(LoopStatementNode loop)
+    {
+        Indent();
+        foreach (var clause in loop.Invariants)
+            clause.Accept(this);
+        foreach (var statement in loop.Body)
+            statement.Accept(this);
+        Dedent();
+    }
+
     public string Visit(ForStatementNode node)
     {
         var from = node.From.Accept(this);
@@ -1809,14 +1819,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         }
         else
             AppendLine($"for {binder} from {from} to {node.To.Accept(this)} step {node.Step?.Accept(this) ?? "1"}");
-        Indent();
-
-        foreach (var stmt in node.Body)
-        {
-            stmt.Accept(this);
-        }
-
-        Dedent();
+        EmitLoopBody(node);
         return "";
     }
 
@@ -1825,14 +1828,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         var condition = node.Condition.Accept(this);
 
         AppendLine($"while {condition}");
-        Indent();
-
-        foreach (var stmt in node.Body)
-        {
-            stmt?.Accept(this);
-        }
-
-        Dedent();
+        EmitLoopBody(node);
         return "";
     }
 
@@ -1841,14 +1837,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         var condition = node.Condition.Accept(this);
 
         AppendLine("do");
-        Indent();
-
-        foreach (var stmt in node.Body)
-        {
-            stmt.Accept(this);
-        }
-
-        Dedent();
+        EmitLoopBody(node);
         AppendLine($"while {condition}");
         return "";
     }
@@ -1863,14 +1852,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         var variableName = EscapeCalorIdentifier(node.VariableName);
         var binder = varType == "var" ? variableName : $"{varType}:{variableName}";
         AppendLine($"each {binder} in {collection}");
-        Indent();
-
-        foreach (var stmt in node.Body)
-        {
-            stmt.Accept(this);
-        }
-
-        Dedent();
+        EmitLoopBody(node);
         return "";
     }
 
@@ -1947,14 +1929,7 @@ public sealed class CalorEmitter : IAstVisitor<string>
         var dictionary = node.Dictionary.Accept(this);
 
         AppendLine($"each {EscapeCalorIdentifier(node.KeyName)}, {EscapeCalorIdentifier(node.ValueName)} in {dictionary}");
-        Indent();
-
-        foreach (var stmt in node.Body)
-        {
-            stmt.Accept(this);
-        }
-
-        Dedent();
+        EmitLoopBody(node);
         return "";
     }
 

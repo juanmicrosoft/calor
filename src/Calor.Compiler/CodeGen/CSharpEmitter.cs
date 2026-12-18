@@ -113,6 +113,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     // Next suffix to try per base name in _reservedGeneratedIdentifiers; see ReserveGeneratedIdentifier.
     private Dictionary<string, int> _generatedIdentifierCursors = new(StringComparer.Ordinal);
     private string? _currentClassName;
+    private ClassDefinitionNode? _currentClassDeclaration;
     private string? _currentClassIdentity;
     private HashSet<string> _currentModuleFunctionNames = new(StringComparer.Ordinal);
     private HashSet<string> _allModuleFunctionNames = new(StringComparer.Ordinal);
@@ -3322,6 +3323,9 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     /// </summary>
     private string QualifyCrossModuleTarget(string target)
     {
+        if (_guardScope != null && QualifyShadowedGuardTarget(_guardScope, target) is { } qualified)
+            return qualified;
+
         if (target.Contains('.') && !HasValueReceiver(target))
         {
             if (_intraModuleFunctionModules.TryGetValue(
@@ -3936,6 +3940,119 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     // Phase 2: Control Flow
 
+    private sealed record GuardScope(LoopStatementNode Loop, int Depth)
+    {
+        public Dictionary<string, string> Patterns { get; } = new(StringComparer.Ordinal);
+    }
+
+    private static bool ShadowsGuardName(LoopStatementNode loop, string name) => loop switch
+    {
+        ForeachStatementNode each => each.VariableName == name || each.IndexVariableName == name,
+        DictionaryForeachNode each => each.KeyName == name || each.ValueName == name,
+        WhileStatementNode test => DescendantsAndSelf(test.Condition).OfType<IsPatternNode>().Any(p => p.VariableName == name),
+        DoWhileStatementNode test => DescendantsAndSelf(test.Condition).OfType<IsPatternNode>().Any(p => p.VariableName == name),
+        ForStatementNode { Condition: { } test } counted when counted.VariableName != name =>
+            DescendantsAndSelf(test).OfType<IsPatternNode>().Any(p => p.VariableName == name),
+        _ => false
+    };
+
+    private string? QualifyShadowedGuardTarget(GuardScope guard, string target)
+    {
+        var name = target.Split('.')[0];
+        for (var i = _declScopes.Count - 1; i >= guard.Depth; i--)
+            if (_declScopes[i].Contains(SanitizeIdentifier(name)))
+                return target;
+        if (guard.Patterns.TryGetValue(name, out var pattern))
+            return pattern + target[name.Length..];
+        if (!ShadowsGuardName(guard.Loop, name))
+            return null;
+        var declaration = _currentClassDeclaration;
+        var seen = new HashSet<ClassDefinitionNode>();
+        while (declaration != null && seen.Add(declaration))
+        {
+            var field = declaration.Fields.FirstOrDefault(f => f.Name == name);
+            var isStatic = field != null ? field.IsStatic || field.Modifiers.HasFlag(MethodModifiers.Const)
+                : declaration.Properties.FirstOrDefault(p => p.Name == name)?.IsStatic
+                    ?? declaration.Methods.FirstOrDefault(m => m.Name == name)?.IsStatic;
+            if (isStatic.HasValue)
+                return $"{(isStatic.Value ? MapTypeName(declaration.Name) : "this")}.{target}";
+            declaration = _moduleClasses.FirstOrDefault(c => c.Name == declaration.BaseClass);
+        }
+        if (_intraModuleFunctionModules.TryGetValue(name, out var local))
+            return QualifyCrossModuleTarget(local, target);
+        return TryGetCrossModuleFunctionTarget(name, out var external)
+            ? QualifyCrossModuleTarget(external, target) : null;
+    }
+
+    private void EmitLoopInvariants(LoopStatementNode loop)
+    {
+        if (_contractMode == EmitContractMode.Off || loop.Invariants.Count == 0)
+            return;
+        var previousGuard = _guardScope;
+        foreach (var invariant in loop.Invariants)
+        {
+            _guardScope = new GuardScope(loop, _declScopes.Count);
+            PushDeclScope();
+            AppendLine("{");
+            Indent();
+            AppendLine(invariant.Accept(this));
+            Dedent();
+            AppendLine("}");
+            PopDeclScope();
+        }
+        _guardScope = previousGuard;
+    }
+
+    private bool _redirectContinue;
+    private string? _continueLabel;
+    private GuardScope? _guardScope;
+
+    private static bool EndsInTransfer(IReadOnlyList<StatementNode> body) => body.LastOrDefault() switch
+    {
+        BreakStatementNode or ReturnStatementNode or ThrowStatementNode or YieldBreakStatementNode => true,
+        IfStatementNode { ElseBody: { } other } branch => EndsInTransfer(branch.ThenBody)
+            && branch.ElseIfClauses.All(c => EndsInTransfer(c.Body)) && EndsInTransfer(other),
+        TryStatementNode attempt => EndsInTransfer(attempt.TryBody)
+            && attempt.CatchClauses.All(c => EndsInTransfer(c.Body)),
+        _ => false
+    };
+
+    private void EmitLoopBody(LoopStatementNode loop, string? update = null)
+    {
+        // For loops already check at the header after their update. Other loops
+        // need a common back edge outside body-local scopes and finally blocks.
+        var redirect = _redirectContinue;
+        var label = _continueLabel;
+        _redirectContinue = (loop is not ForStatementNode || update != null) && loop.Invariants.Count != 0
+            && _contractMode == EmitContractMode.Debug;
+        _continueLabel = null;
+        if (_redirectContinue)
+        {
+            AppendLine("{");
+            Indent();
+            PushDeclScope();
+        }
+        foreach (var statement in loop.Body)
+            EmitStatement(statement, _emissionContext);
+        if (_redirectContinue)
+        {
+            PopDeclScope();
+            Dedent();
+            AppendLine("}");
+            if (_continueLabel != null)
+                AppendLine($"{_continueLabel}:");
+            if (_continueLabel != null || !EndsInTransfer(loop.Body))
+            {
+                if (update != null)
+                    AppendLine($"{update};");
+                else
+                    EmitLoopInvariants(loop);
+            }
+        }
+        _redirectContinue = redirect;
+        _continueLabel = label;
+    }
+
     public string Visit(ForStatementNode node)
     {
         var varName = SanitizeIdentifier(node.VariableName);
@@ -3953,13 +4070,36 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 _ => throw new InvalidOperationException("For update must be an assignment or invocation.")
             };
             var type = TypeMapper.CalorToCSharp(node.VariableType);
-            AppendLine($"for ({type} {varName} = {initializer}; {condition}; {update})");
+            var entryOnly = node.Invariants.Count != 0 && _contractMode == EmitContractMode.Release;
+            var checkHeader = node.Invariants.Count != 0 && _contractMode == EmitContractMode.Debug;
+            if (entryOnly)
+            {
+                AppendLine("{");
+                Indent();
+                AppendLine($"{type} {varName} = {initializer};");
+                EmitLoopInvariants(node);
+                AppendLine($"for (; {condition}; {update})");
+            }
+            else if (checkHeader)
+                AppendLine($"for ({type} {varName} = {initializer}; ; )");
+            else
+                AppendLine($"for ({type} {varName} = {initializer}; {condition}; {update})");
             AppendLine("{");
             Indent();
-            foreach (var stmt in node.Body)
-                EmitStatement(stmt, _emissionContext);
+            if (checkHeader)
+            {
+                EmitLoopInvariants(node);
+                AppendLine($"if (!({condition})) break;");
+            }
+            // The update can use pattern variables introduced by the condition.
+            EmitLoopBody(node, checkHeader ? update : null);
             Dedent();
             AppendLine("}");
+            if (entryOnly)
+            {
+                Dedent();
+                AppendLine("}");
+            }
             PopDeclScope();
             return "";
         }
@@ -3991,6 +4131,10 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         }
         AppendLine($"var {firstTemp} = true;");
         AppendLine($"var {varName} = {fromTemp};");
+        PushDeclScope();
+        DeclareVarInScope(varName);
+        if (_contractMode == EmitContractMode.Release)
+            EmitLoopInvariants(node);
         AppendLine("while (true)");
         AppendLine("{");
         Indent();
@@ -4015,6 +4159,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         AppendLine("catch (OverflowException)");
         AppendLine("{");
         Indent();
+        if (_contractMode == EmitContractMode.Debug)
+            EmitLoopInvariants(node);
         AppendLine("break;");
         Dedent();
         AppendLine("}");
@@ -4026,17 +4172,14 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         AppendLine($"{firstTemp} = false;");
         Dedent();
         AppendLine("}");
+        if (_contractMode == EmitContractMode.Debug)
+            EmitLoopInvariants(node);
         AppendLine(hasExplicitStep
             ? $"if (!({ascendingTemp} ? {varName} <= {toTemp} : " +
                 $"{varName} >= {toTemp})) break;"
             : $"if (!({varName} <= {toTemp})) break;");
 
-        PushDeclScope();
-        DeclareVarInScope(varName); // the loop variable is in scope for the body (#732)
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -4051,15 +4194,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         var condition = node.Condition.Accept(this);
 
+        EmitLoopInvariants(node);
         AppendLine($"while ({condition})");
         AppendLine("{");
         Indent();
 
         PushDeclScope();
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -4072,15 +4213,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
     {
         var condition = node.Condition.Accept(this);
 
+        EmitLoopInvariants(node);
         AppendLine("do");
         AppendLine("{");
         Indent();
 
         PushDeclScope();
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -4744,6 +4883,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(ContinueStatementNode node)
     {
+        if (_redirectContinue)
+            return $"goto {_continueLabel ??= ReserveGeneratedIdentifier("__calorContinue")};";
         return "continue;";
     }
 
@@ -5513,6 +5654,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(ForeachStatementNode node)
     {
+        EmitLoopInvariants(node);
         var varType = node.VariableType == "var"
             ? "var"
             : MapTypeName(node.VariableType);
@@ -5536,10 +5678,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             // rebind of a foreach variable is not valid C# (CS1656) regardless — see #738.
             DeclareVarInScope(varName);
             DeclareVarInScope(indexName);
-            foreach (var stmt in node.Body)
-            {
-                EmitStatement(stmt, _emissionContext);
-            }
+            EmitLoopBody(node);
             PopDeclScope();
 
             Dedent();
@@ -5553,10 +5692,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
             PushDeclScope();
             DeclareVarInScope(varName);
-            foreach (var stmt in node.Body)
-            {
-                EmitStatement(stmt, _emissionContext);
-            }
+            EmitLoopBody(node);
             PopDeclScope();
 
             Dedent();
@@ -5717,6 +5853,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(DictionaryForeachNode node)
     {
+        EmitLoopInvariants(node);
         var keyName = SanitizeIdentifier(node.KeyName);
         var valueName = SanitizeIdentifier(node.ValueName);
         var dictionary = node.Dictionary.Accept(this);
@@ -5728,10 +5865,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         PushDeclScope();
         DeclareVarInScope(keyName);
         DeclareVarInScope(valueName);
-        foreach (var stmt in node.Body)
-        {
-            EmitStatement(stmt, _emissionContext);
-        }
+        EmitLoopBody(node);
         PopDeclScope();
 
         Dedent();
@@ -6104,6 +6238,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             _suppressCrossModuleQualification));
         // Set current class name for constructor emission after saving the outer
         // context so nested types restore it correctly.
+        var outerClass = _currentClassDeclaration;
+        _currentClassDeclaration = node;
         _currentClassName = name;
         var identitySegment = node.TypeParameters.Count == 0
             ? node.Name : $"{node.Name}`{node.TypeParameters.Count}";
@@ -6212,6 +6348,7 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             }
         }
 
+        _currentClassDeclaration = outerClass;
         (_currentClassName,
             _currentClassIdentity,
             _currentClassMemberNames,
@@ -7005,12 +7142,11 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     private string EmitPropertyAccessor(PropertyAccessorNode node, Visibility ownerVisibility)
     {
-        // #879: property accessors are never verified (EnumerateContractBearers covers
-        // functions and class methods only), and this node carries no id. A stale cursor
-        // here would attribute an accessor precondition failure to a foreign method — or,
-        // worse, elide on a foreign proof. Null is the honest key: lookup misses, guard
-        // kept, id reported as "unknown".
-        _currentFunctionId = null;
+        // Accessor preconditions remain unverified. Only written loop clauses have
+        // a reporting owner; neither path supplies proofs that can elide guards.
+        var loopOwner = ContractVerificationPass.GetLoopInvariantOwner(node);
+        _currentFunctionId = loopOwner is { } owner
+            && ContractVerificationPass.GetLoopInvariants(owner.Body).Count > 0 ? owner.Id : null;
         _currentPostconditionIndex = 0;
 
         var accessorKeyword = node.Kind switch
@@ -7629,6 +7765,9 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         var previousIndexedScopes = _indexedBoundScopes;
         var previousOutParameters = _outParameterNames;
         var previousFunctionId = _currentFunctionId;
+        var loopOwner = ContractVerificationPass.GetLoopInvariantOwner(node);
+        var ownsLoopInvariants = loopOwner is { } owner
+            && ContractVerificationPass.GetLoopInvariants(owner.Body).Count > 0;
         if (!inheritsScope)
         {
             _declScopes = [new(StringComparer.Ordinal)];
@@ -7637,6 +7776,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             _outParameterNames = new(StringComparer.Ordinal);
             _currentFunctionId = null;
         }
+        if (ownsLoopInvariants)
+            _currentFunctionId = loopOwner?.Id;
         _parameterTypes = inheritsScope
             ? new Dictionary<string, string>(_parameterTypes, StringComparer.Ordinal)
             : new Dictionary<string, string>(StringComparer.Ordinal);
@@ -7727,6 +7868,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 _outParameterNames = previousOutParameters;
                 _currentFunctionId = previousFunctionId;
             }
+            if (ownsLoopInvariants)
+                _currentFunctionId = previousFunctionId;
             _postconditionResultShadowDepth =
                 previousPostconditionResultShadowDepth;
         }
@@ -7804,6 +7947,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(EventDefinitionNode node)
     {
+        var previousFunctionId = _currentFunctionId;
+        var loopOwner = ContractVerificationPass.GetLoopInvariantOwner(node);
+        var ownsLoopInvariants = loopOwner is { } owner
+            && ContractVerificationPass.GetLoopInvariants(owner.Body).Count > 0;
+        if (ownsLoopInvariants)
+            _currentFunctionId = node.Id;
         EmitDocComment(node);
         if (CallableOrigin is { } origin)
             AppendLine(origin(node));
@@ -7864,6 +8013,8 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             AppendLine($"{visibility}{staticModifier} event {delegateType} {eventName};");
         }
 
+        if (ownsLoopInvariants)
+            _currentFunctionId = previousFunctionId;
         return "";
     }
 
@@ -9273,6 +9424,12 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
         }
 
         var patternName = SanitizeSingleIdentifier(node.VariableName);
+        if (_guardScope is { } guard && ShadowsGuardName(guard.Loop, node.VariableName))
+        {
+            // A repeated guard can be nested inside the iterator's C# scope.
+            patternName = ReserveGeneratedIdentifier("__calorInvariantPattern");
+            guard.Patterns[node.VariableName] = patternName;
+        }
 
         // v0.17 R4(c), round-4 finding — a pattern variable is a DECLARATION,
         // and it has to be registered like any other or the name-qualifying
@@ -9364,6 +9521,13 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
 
     public string Visit(NameOfExpressionNode node)
     {
+        if (_guardScope is { } guard)
+        {
+            var name = node.Name.Split('.')[0];
+            if (guard.Patterns.TryGetValue(name, out var local))
+                return name == node.Name ? $"\"{EscapeString(name)}\""
+                    : $"nameof({SanitizeQualifiedName(local + node.Name[name.Length..])})";
+        }
         return $"nameof({SanitizeQualifiedName(node.Name)})";
     }
 

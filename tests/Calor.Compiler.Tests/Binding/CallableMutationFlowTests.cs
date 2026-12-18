@@ -324,6 +324,66 @@ public sealed class CallableMutationFlowTests
     private static string Indent(string source, int spaces) =>
         string.Join("\n", source.Split('\n').Select(line => new string(' ', spaces) + line));
 
+    [Theory]
+    [InlineData("while flag", "")]
+    [InlineData("do", "\n      while flag")]
+    [InlineData("for i from 0 to 1", "")]
+    [InlineData("for i = 0; i < 2; i = i + 1", "")]
+    [InlineData("each item in items", "")]
+    [InlineData("each key, item in pairs", "")]
+    public void LoopInvariant_InvokesCallbackInstalledOnPreviousIteration(string header, string tail)
+    {
+        var source = $$"""
+            module CallableLoops
+              func Mutate public (ref string?:value) → bool
+                ! mut
+                set value null
+                return true
+              func Take public (string:value) → void
+                !
+              func Probe public (string?:value, bool:flag, int[]:items, Dictionary<int,int>:pairs) → void
+                ! mut
+                if value != null
+                  var Func<bool>:later = () => true
+                  let Func<bool>:mutator = () => Mutate(ref value)
+                  {{header}}
+                    invariant later()
+                    Take(value)
+                    set later mutator{{tail}}
+            """;
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        new Binder(diagnostics).Bind(module);
+        Assert.Equal(DiagnosticCode.NullableArgumentToNonNullableParameter, Assert.Single(diagnostics.Errors).Code);
+    }
+
+    [Theory]
+    [InlineData("item", "int[]")]
+    [InlineData("key, item", "Dictionary<int,int>")]
+    public void EachEntryInvariant_MayInvalidateCollectionArgument(string names, string type)
+    {
+        var source = $$"""
+            module Loops
+              func Clear public (ref string?:value) → bool
+                ! mut
+                set value null
+                return true
+              func Items public (string:value, {{type}}:items) → {{type}}
+                !
+                return items
+              func Probe public (string?:value, {{type}}:items) → void
+                ! mut
+                if value != null
+                  each {{names}} in Items(value, items)
+                    invariant Clear(ref value)
+                    break
+            """;
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        new Binder(diagnostics).Bind(module);
+        Assert.Equal(DiagnosticCode.NullableArgumentToNonNullableParameter, Assert.Single(diagnostics.Errors).Code);
+    }
+
     public static IEnumerable<object[]> LoopCases()
     {
         foreach (var kind in new[] { "while", "for", "foreach", "do" })
