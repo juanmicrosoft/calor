@@ -3773,11 +3773,11 @@
       "caseCount": 729,
       "retiredIdCount": 24,
       "recordedFrom": {
-        "commit": "pending-freeze",
+        "commit": "78aaf52389e1ac21742038c7cb7a3e8bf688191f",
         "runner": "local macOS ARM64"
       },
-      "casesIndexSha256": "pending-freeze",
-      "fixtureSha256": "pending-freeze",
+      "casesIndexSha256": "6e8f9e7496cfb61957e639426c8a26871ef2fa012b6ee4171205362cd3fe560e",
+      "fixtureSha256": "f8056ec1276c3d38265e21fed1f8fe1ba34e44354cb9834258b4cc4f3457d38c",
       "translator": {
         "blob": "2adcbef2617ca24c8b432689e88dd70b9a147633",
         "semanticsVersion": "z3-executable-semantics-v19"
