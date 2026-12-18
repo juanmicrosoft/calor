@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "2.0.0",
+  "registrationVersion": "3.0.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {

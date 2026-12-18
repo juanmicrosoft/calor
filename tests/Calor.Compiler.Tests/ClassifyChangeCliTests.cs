@@ -126,11 +126,12 @@ public sealed class ClassifyChangeCliTests : IDisposable
         Run(Commit(), 1, approval);
     }
 
-    private void Sign(ECDsa signer, string head, string approval)
+    private void Sign(ECDsa signer, string head, string approval, string? baseline = null)
     {
-        var signature = signer.SignData(Encoding.UTF8.GetBytes($"calor-obligations-v1\n{_base}\n{head}\n"),
+        baseline ??= _base;
+        var signature = signer.SignData(Encoding.UTF8.GetBytes($"calor-obligations-v1\n{baseline}\n{head}\n"),
             HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-        File.WriteAllText(approval, JsonSerializer.Serialize(new { @base = _base, head, signature }));
+        File.WriteAllText(approval, JsonSerializer.Serialize(new { @base = baseline, head, signature }));
     }
 
     [Fact]
@@ -160,13 +161,228 @@ public sealed class ClassifyChangeCliTests : IDisposable
     }
 
     [Fact]
-    public void UnsupportedLockedPolicyCannotSilentlyDowngrade()
+    public void MissingLockedScopeCannotSilentlyDowngrade()
     {
         Write(Policy, """{"protectedPaths":["acceptance"],"trustRoots":"locked"}""");
         var locked = Commit();
         var (exit, output, _) = CliTestHarness.RunCli(_repo.Root, "classify-change", locked, locked);
         Assert.Equal(2, exit);
         Assert.Contains("indeterminate", output);
+        Assert.Contains("violated", output);
+    }
+
+    private const string Project = "lib/Library.csproj";
+    private const string Catalog = "lib/.calor-effects.json";
+    private const string Override = """{"mappings":[{"type":" global::System.IO.File ","methods":{"Unrelated":[]}}]}""";
+    private const string Addition = """{"mappings":[{"type":"Example.Clock","methods":{"Now":[]}}]}""";
+    private static string ProjectXml(string settings = "", string extra = "") => $"""
+        <Project Sdk="Microsoft.NET.Sdk;Calor.Sdk/{Init.EmbeddedResourceHelper.GetVersion()}">
+          <PropertyGroup><TargetFramework>net10.0</TargetFramework>{settings}</PropertyGroup>
+          {extra}
+        </Project>
+        """;
+
+    private string Lock(Dictionary<string, string>? pins = null)
+    {
+        Write(Policy, JsonSerializer.Serialize(new
+        {
+            protectedPaths = new[] { "acceptance" }, trustRoots = "locked", lockedPaths = new[] { "lib/" },
+            manifestPins = pins, approvalPublicKey = Convert.ToBase64String(_reviewer.ExportSubjectPublicKeyInfo())
+        }));
+        Write(Project, ProjectXml());
+        new DeclarationIdentityStore(Path.Combine(_repo.Root, "lib")).Sync([Path.Combine(_repo.Root, FileName)]);
+        File.Delete(Path.Combine(_repo.Root, "lib/.calor/ids.lock"));
+        return Commit();
+    }
+
+    private JsonElement LockedRun(string baseline, string head, int expected, string? reason = null, string? approval = null)
+    {
+        string[] extra = approval == null ? [] : ["--approval", approval];
+        var (exit, stdout, stderr) = CliTestHarness.RunCli(_repo.Root,
+            new Dictionary<string, string> { ["CALOR_HOME"] = Path.Combine(_temp.FullName, "home") },
+            ["classify-change", baseline, head, .. extra]);
+        Assert.True(exit == expected, $"Expected {expected}, got {exit}: {stdout} {stderr}");
+        using var json = JsonDocument.Parse(stdout);
+        var report = json.RootElement;
+        Assert.Equal(baseline, report.GetProperty("base").GetString());
+        Assert.Equal(head, report.GetProperty("head").GetString());
+        Assert.Equal(reason == null ? "locked" : "violated", report.GetProperty("trustRoots").GetString());
+        if (reason != null)
+        {
+            Assert.Contains(reason, report.GetProperty("trustRootReasonCodes").EnumerateArray().Select(e => e.GetString()));
+            Assert.Empty(report.GetProperty("lockedSources").EnumerateArray());
+        }
+        return report.Clone();
+    }
+
+    [Fact]
+    public void BodyOnlyBindsCommittedBytesWithinLockedProjectOnly()
+    {
+        Write("acceptance/Check.cs", "class Check {}");
+        var baseline = Lock();
+        var body = Source.Replace("System.Math.Min(x, y)", "x");
+        Write(FileName, body);
+        var head = Commit();
+        Write(FileName, "broken");
+        var report = LockedRun(baseline, head, 0);
+        Assert.Equal("implementation-only", report.GetProperty("classification").GetString());
+        Assert.Equal("lib", Assert.Single(report.GetProperty("lockedPaths").EnumerateArray()).GetString());
+        var source = Assert.Single(report.GetProperty("lockedSources").EnumerateArray());
+        Assert.Equal(FileName, source.GetProperty("path").GetString());
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(body))), source.GetProperty("sha256").GetString());
+    }
+
+    [Theory]
+    [InlineData(Catalog)]
+    [InlineData(".calor-effects/solution.calor-effects.json")]
+    [InlineData("user:local.calor-effects.json")]
+    public void ExistingOverrideCannotBePinned(string path)
+    {
+        var user = path.StartsWith("user:", StringComparison.Ordinal);
+        if (user)
+            File.WriteAllText(Path.Combine(_temp.CreateSubdirectory("home/manifests").FullName, path[5..]), Override);
+        else Write(path, Override);
+        var baseline = Lock(new() { [user ? path : "repo:" + path] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Override))) });
+        LockedRun(baseline, baseline, 1, "manifest-override");
+    }
+
+    [Fact]
+    public void AdditionsRequireExactRawBytesIncludingBom()
+    {
+        Write(Catalog, "\uFEFF" + Addition);
+        var unpinned = Lock();
+        LockedRun(unpinned, unpinned, 1, "manifest-unpinned");
+        var digest = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(_repo.Root, Catalog))));
+        var baseline = Lock(new() { ["repo:" + Catalog] = digest });
+        LockedRun(baseline, baseline, 0);
+        Write(Catalog, Addition);
+        LockedRun(baseline, Commit(), 1, "manifest-digest");
+        File.Delete(Path.Combine(_repo.Root, Catalog));
+        LockedRun(baseline, Commit(), 1, "manifest-missing");
+    }
+
+    [Theory]
+    [InlineData("<CalorPermissiveEffects>true</CalorPermissiveEffects>", "", "permissive-effects")]
+    [InlineData("<CalorEnforceEffects>false</CalorEnforceEffects>", "", "enforcement-disabled")]
+    [InlineData("<CalorEnforceEffects>$(Flag)</CalorEnforceEffects>", "", "unsupported-project")]
+    [InlineData("<CalorEnforceEffects Condition=\"false\">true</CalorEnforceEffects>", "", "unsupported-project")]
+    [InlineData("<CalorTranspileOnly>true</CalorTranspileOnly>", "", "unsupported-project")]
+    [InlineData("", "<Import Project=\"../build.xml\" />", "unsupported-project")]
+    public void RefusesUnestablishedEnforcementWithoutBuilding(string settings, string extra, string reason)
+    {
+        Write("build.xml", """<Project><Target Name="Probe" BeforeTargets="Build"><Touch Files="ran" AlwaysCreate="true"/></Target></Project>""");
+        var baseline = Lock();
+        Write(Project, ProjectXml(settings, extra));
+        LockedRun(baseline, Commit(), 1, reason);
+        Assert.False(File.Exists(Path.Combine(_repo.Root, "lib/ran")));
+    }
+
+    [Theory]
+    [InlineData("lib/obj/Generated.g.cs", "class C {}", "csharp")]
+    [InlineData("Directory.Build.props", "<Project/>", "unsupported-build-input")]
+    [InlineData(Catalog, """{"mappings":[null]}""", "manifest-invalid")]
+    [InlineData(Catalog, """{"namespaceDefaults":{"Example.*":[]}}""", "manifest-namespace")]
+    public void BadHeadStateEvenWithoutDiff(string path, string content, string reason)
+    {
+        Write(path, content);
+        var baseline = Lock();
+        LockedRun(baseline, baseline, 1, reason);
+    }
+
+    [Theory]
+    [InlineData("extern")]
+    [InlineData("preserved-csharp")]
+    public void RejectsNativeExternAndPreservedBodies(string reason)
+    {
+        Write(FileName, reason == "extern" ? Source + "\n    func NativeCall static extern () → void\n      !"
+            : Source.Replace("    return System.Math.Min(x, y)", "    raw member:checked-block:Other:preserved 9\nreturn x;"));
+        var baseline = Lock();
+        LockedRun(baseline, baseline, 1, reason);
+    }
+
+    [Theory]
+    [InlineData("statement 9", "return 1;")]
+    [InlineData("directive:nullable-directive 17", "#nullable disable")]
+    public void InterpolationLambdaCannotHidePreservedCSharp(string frame, string payload)
+    {
+        Write(FileName, $$""""
+            module Sorting
+              func Outer () → string
+                !
+                let Inner = () =>
+                  return """${() =>
+                                    raw {{frame}}
+            {{payload}}
+            }"""
+                return Inner()
+            """".ReplaceLineEndings("\n"));
+        var baseline = Lock();
+        LockedRun(baseline, baseline, 1, "preserved-csharp");
+    }
+
+    [Fact]
+    public void UnchangedSourceStillRequiresProjectIdentities()
+    {
+        var baseline = Lock();
+        Write("lib/.calor/ids.json", "{}");
+        LockedRun(baseline, Commit(), 2, "comparison-unavailable");
+    }
+
+    [Fact]
+    public void MissingRegisteredSourceCannotDisappearFromLockedScope()
+    {
+        Write("lib/Other.calr", "module Other");
+        new DeclarationIdentityStore(Path.Combine(_repo.Root, "lib")).Sync([Path.Combine(_repo.Root, "lib/Other.calr")]);
+        var baseline = Lock();
+        File.Delete(Path.Combine(_repo.Root, "lib/Other.calr"));
+        LockedRun(baseline, Commit(), 1, "identity-scope");
+    }
+
+    [Fact]
+    public void IndirectInputsRetainTheirPathsWithoutReadingLinkTargets()
+    {
+        var baseline = Lock();
+        string[] paths = [Project, Catalog, FileName, "lib/.calor/ids.json"];
+        var oid = Git("rev-parse", "HEAD:acceptance/expected");
+        foreach (var path in paths)
+            Git("update-index", "--add", "--cacheinfo", $"120000,{oid},{path}");
+        Git("commit", "-qm", "indirect inputs");
+        var report = LockedRun(baseline, Git("rev-parse", "HEAD"), 1, "indirect-input");
+        foreach (var path in paths)
+            Assert.Contains(report.GetProperty("trustFindings").EnumerateArray(), f =>
+                f.GetProperty("path").GetString() == path && f.GetProperty("reason").GetString() == "indirect-input");
+    }
+
+    [Fact]
+    public void MalformedApprovalCannotReplaceCompletedTrustVerdict()
+    {
+        var baseline = Lock();
+        var approval = Path.Combine(_temp.FullName, "approval.json");
+        File.WriteAllText(approval, "{");
+        var valid = LockedRun(baseline, baseline, 2, approval: approval);
+        Assert.Equal("indeterminate", valid.GetProperty("classification").GetString());
+        Assert.False(valid.GetProperty("approved").GetBoolean());
+        Assert.Single(valid.GetProperty("lockedSources").EnumerateArray());
+        Write(Catalog, Override);
+        var invalid = LockedRun(baseline, Commit(), 2, "manifest-override", approval);
+        Assert.Contains(invalid.GetProperty("trustFindings").EnumerateArray(), f =>
+            f.GetProperty("reason").GetString() == "manifest-override");
+    }
+
+    [Fact]
+    public void HeadPolicyAndEvenFreshApprovalCannotOverrideLock()
+    {
+        var baseline = Lock();
+        Write(Policy, """{"protectedPaths":["other"],"trustRoots":"unlocked"}""");
+        var change = Commit();
+        var approval = Path.Combine(_temp.FullName, "approval.json");
+        Sign(_reviewer, change, approval, baseline);
+        LockedRun(baseline, change, 0, approval: approval);
+        Write(Catalog, Override);
+        var head = Commit();
+        Assert.False(LockedRun(baseline, head, 1, "manifest-override", approval).GetProperty("approved").GetBoolean());
+        Sign(_reviewer, head, approval, baseline);
+        Assert.True(LockedRun(baseline, head, 1, "manifest-override", approval).GetProperty("approved").GetBoolean());
     }
 
     [Fact]

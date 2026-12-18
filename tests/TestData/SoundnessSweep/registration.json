@@ -3282,6 +3282,81 @@
           "cause": "#1943: assert array Length bounds in the obligation solver"
         }
       ]
+    },
+    {
+      "version": "3.0.0",
+      "utc": "2026-12-18T02:03:27Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2166: prospectively register the seven existing verdict changes merged without a versioned amendment in #2055 (c05e51f23550b8139d29c332e6629c649554395f, 2026-12-12T18:26:08Z). Retain that fixture byte for byte. recordedFrom identifies the inspected main reproduction, not fixture generation or release credit.",
+      "reviewedPr": 2172,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "8901e2ae5f6e891f3e66f645d0e72b518e578f33",
+      "event": "18007d2f3b69f5fa4da2738fdd6afb729c2750f1",
+      "frozenAtUtc": "2026-12-18T04:18:27Z",
+      "recordedFrom": {
+        "commit": "df436f72531a538f6b7c737bbcc8e4f0ba750b3d",
+        "runner": "macos-15, GitHub Actions run https://github.com/juanmicrosoft/calor/actions/runs/50058279316"
+      },
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 705,
+      "retiredIdCount": 24,
+      "casesIndexSha256": "4414571af60a6274989bd88abc75c6812db03eaf99e1a0c097821efe96041df3",
+      "fixtureSha256": "32c54c7b0186641681b1cc0b13b440eb067121257982c03e687d705f81d5bae8",
+      "translator": {
+        "blob": "9013fce102fd97e5c9fccd757ad98317e58fdafc",
+        "semanticsVersion": "z3-executable-semantics-v4"
+      },
+      "verdictChanges": [
+        {
+          "case": "R1-ARR-ELEMENT-TYPES-001",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1944: bind integral array Length receivers"
+        },
+        {
+          "case": "R1-ARR-ELEMENT-TYPES-002",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1944: bind integral array Length receivers"
+        },
+        {
+          "case": "R1-ARR-ELEMENT-TYPES-006",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1944: bind integral array Length receivers"
+        },
+        {
+          "case": "R1-ARR-ELEMENT-TYPES-007",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1944: bind integral array Length receivers"
+        },
+        {
+          "case": "R1-ARR-ELEMENT-TYPES-008",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Failed",
+          "kind": "real",
+          "cause": "#1944: bind integral array Length receivers"
+        },
+        {
+          "case": "R1-OBL-UNGATED-REFERENCE-002",
+          "from": "timed-out/TimeoutOrUnavailable",
+          "to": "refusal-validated/Assumed",
+          "kind": "real",
+          "cause": "#1943: assert string Length bounds in the obligation solver"
+        },
+        {
+          "case": "R1-OBL-UNGATED-REFERENCE-003",
+          "from": "no-claim/Failed",
+          "to": "refusal-validated/Assumed",
+          "kind": "real",
+          "cause": "#1943: assert array Length bounds in the obligation solver"
+        }
+      ]
     }
   ]
 }

@@ -367,7 +367,7 @@ public sealed class EffectResolver
         return _ilAnalyzer?.TryResolve(key);
     }
 
-    private EffectResolution? ResolveFromNamespaceDefaults(string type)
+    internal EffectResolution? ResolveFromNamespaceDefaults(string type)
     {
         // Extract namespace from type
         var lastDot = type.LastIndexOf('.');
