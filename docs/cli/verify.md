@@ -50,7 +50,8 @@ line `/// verification-coverage exempt` immediately above a declaration excuses
 only missing coverage. It never removes actual goals or supplies missing body
 evidence. Inherited runtime contracts and module invariants currently lack proof
 evidence. They make the report incomplete, as do raw C# statements or expressions,
-indirect calls and calls the binder cannot resolve to a unique module function. For example, this scope
+mutable rebindings of guarded variables, indirect calls and calls the binder
+cannot resolve to a unique module function. For example, this scope
 still has to prove `Identity`:
 
 ```calor

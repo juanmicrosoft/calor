@@ -281,6 +281,14 @@ public sealed class VerifyObligationsTests : IDisposable
     }
 
     [Fact]
+    public void MutableRebindNeedsEvidenceForEstablishedParameterGuard()
+    {
+        var report = Strict(Clean + "\n  func Reset public (int:x | (# > 0)) → void\n    !\n    var x = 0", 3);
+        Assert.Contains(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray(),
+            g => g.GetString()!.Contains("guarded rebind of x", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void RawStatementCannotHideCall()
     {
         var report = Strict(Clean + "\n  func Invoke private () → void\n    raw member:post-validation-fallback:Other:opaque%20body 12\nIdentity(0);", 3);

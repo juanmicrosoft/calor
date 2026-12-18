@@ -498,6 +498,20 @@ public static class VerifyCommand
 
                 if (role == "signature" || !d.ObligationBearer)
                     file.Gaps.Add($"{d.Id}: {role} body verification unavailable.");
+                // The emitter retains the established constraint on a mutable rebind,
+                // even when the generator only sees the initializer's refinement.
+                var guarded = parameters.Where(p => p.InlineRefinement != null || types.ContainsKey(p.TypeName))
+                    .Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+                var writes = tracker?.GetByFunction(d.Id).Where(o => o.Kind == ObligationKind.Subtype
+                    && o.ParameterName != null).Select(o => (o.ParameterName, o.Span)).ToHashSet() ?? [];
+                foreach (var bind in RecursiveAstWalker.DescendantsAndSelf(node).OfType<BindStatementNode>()
+                    .OrderBy(b => b.Span.Start))
+                {
+                    if (bind.IsMutable && bind.Initializer != null && guarded.Contains(bind.Name))
+                        file.Gaps.Add($"{d.Id}: unverified guarded rebind of {bind.Name} at {bind.Span.Start}.");
+                    if (bind.TypeName != null && types.ContainsKey(bind.TypeName) || writes.Contains((bind.Name, bind.Span)))
+                        guarded.Add(bind.Name);
+                }
                 var entries = RefinementPreconditions.Effective(parameters, requires);
                 var named = parameters.Where(p => p.Modifier != ParameterModifier.Out && types.ContainsKey(p.TypeName)).ToArray();
                 if (entries.Count != 0 || named.Length != 0)
