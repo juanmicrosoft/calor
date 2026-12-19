@@ -350,6 +350,24 @@ improved support for mutable bodies. The separately frozen kernel/authoring
 strata in [`before.json`](../../bench/proof-yield/before.json) retain their own
 source-clause and goal denominators; they do not replace this scope.
 
+### Body coverage after entry (#1887, through #2213)
+
+Every checkpoint matched E on this measure. The 267 offered corpus files
+(659 callables) had no written postconditions, so the share was **undefined**.
+The 11 samples had 33 declarations and 12 bodies with 14 written postconditions
+(10 Proven, 1 Assumed, 3 Refuted). The body-unsupported share stayed **0/12**.
+
+| Reading | Checkpoints |
+|---|---|
+| [Exact merges, measured retrospectively](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7869225775) | #1885 lint `53ba03be1`, #1886 helper `8e67bb168`, #1879 guard hold `0333e74ce` |
+| Exact merges | #1878 SSA `a2c30fe58`, #1881 invariant syntax `c9014d425`, #2189 array stores `9074af4ed`, #2193 written loops `4ff642073`, #2198 throwing guards `1999050f5` |
+| Measured product, not a merge rerun | #2211 `005e2aaed` (merge `7fb3381f7`) |
+| [Product equivalence through #2213](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7871654279) | #2214 product `64bc3a6c5` matched the prior-base #2213 reading. The #2213 merge `bb54712fc` changed no compiler, inventory tool or build inputs relative to that product. |
+
+Neither scope supports a relative halving claim. These counts say nothing
+about other obligation kinds. Readings after the upcoming SSA obligation
+change and at the release commit are still pending.
+
 ## 7. Decisions (maintainer, 2026-11-30)
 
 The maintainer accepted all four proposals on 2026-11-30.
