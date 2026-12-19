@@ -4334,7 +4334,7 @@
       "version": "4.7.0",
       "utc": "2026-12-19T07:49:18Z",
       "justification": "https://github.com/juanmicrosoft/calor/issues/1851: append twenty held array length, bounds and exclusion controls after unchanged 773-case replay. Decision 2 adds 40 executions without changing reserves, original credit, oracle or earlier verdicts.",
-      "reviewedPr": 0,
+      "reviewedPr": 2205,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
       "baseCommit": "cecbdbcc4f0228e7057ea7ac1cb97df6d9e08041",
