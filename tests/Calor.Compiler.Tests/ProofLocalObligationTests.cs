@@ -1,9 +1,13 @@
-using Calor.Compiler.Ast;
+using System.Reflection;
 using Calor.Compiler.Analysis;
+using Calor.Compiler.Ast;
+using Calor.Compiler.CodeGen;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification.Obligations;
 using Calor.Compiler.Verification.Z3;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Calor.Compiler.Tests;
@@ -16,6 +20,139 @@ namespace Calor.Compiler.Tests;
 /// </summary>
 public sealed class ProofLocalObligationTests
 {
+    [Theory]
+    [InlineData("unchecked", "x + (1 + 1)")]
+    [InlineData("unchecked", "((3 * 2) - 4) + x")]
+    [InlineData("checked", "x + (1 + 1)")]
+    [InlineData("checked", "(1 << 1) + x")]
+    public void CompoundConstantGuardMatchesClr(string mode, string sum)
+    {
+        var source = $$"""
+            module Probe Probe overflow {{mode}}
+              func Explicit public (uint:x) → void
+                !
+                proof {{sum}} > x
+              func Signed public (uint:x, int:n) → bool
+                !
+                let int:k = 1 + 1
+                return (k + x > x) && (x + ((n - n) + 2) > x)
+            """;
+        var options = new CompilationOptions
+        {
+            VerifyRefinements = true, VerifyContracts = true, ElideProvenGuards = true,
+            VerificationCacheOptions = new() { Enabled = false }, StatusWriter = TextWriter.Null
+        };
+        var result = Program.Compile(source, "probe.calr", options);
+        Assert.NotNull(options.ObligationResults);
+        var proof = Assert.Single(options.ObligationResults.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+        AssertNotDischarged(proof);
+        if (mode == "unchecked")
+            Assert.Equal(ObligationStatus.Failed, proof.Status);
+        Assert.Contains("Proof obligation", result.GeneratedCode);
+        var compilation = CSharpCompilation.Create("Probe_" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble + result.GeneratedCode)],
+            GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emission = compilation.Emit(stream);
+        Assert.True(emission.Success, string.Join("\n", emission.Diagnostics));
+        var module = Assembly.Load(stream.ToArray()).GetType("Probe.ProbeModule")!;
+        var method = module.GetMethod("Explicit")!;
+        var signed = module.GetMethod("Signed")!.CreateDelegate<Func<uint, int, bool>>();
+        foreach (var x in new[] { 0u, uint.MaxValue - 2, uint.MaxValue - 1, uint.MaxValue })
+        {
+            Assert.True(signed(x, int.MinValue));
+            Assert.True(signed(x, int.MaxValue));
+            if (x <= uint.MaxValue - 2)
+                method.Invoke(null, [x]);
+            else
+                Assert.IsType(mode == "checked" ? typeof(OverflowException) : typeof(InvalidOperationException),
+                    Assert.Throws<TargetInvocationException>(() => method.Invoke(null, [x])).InnerException);
+        }
+    }
+
+    [Fact]
+    public void NewlyProvenUIntBoundKeepsBothGuardsOnColdAndWarmCompiles()
+    {
+        Assert.True(Z3ContextFactory.IsAvailable);
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var elide in new[] { true, true, false })
+            {
+                var options = new CompilationOptions
+                {
+                    VerifyContracts = true, VerifyRefinements = true, ElideProvenGuards = elide,
+                    VerificationCacheOptions = new() { Enabled = true, CacheDirectory = directory.FullName },
+                    StatusWriter = TextWriter.Null
+                };
+                var result = Program.Compile("""
+                    module Twin Twin overflow unchecked
+                      func Probe public (uint:x) → void
+                        !
+                        proof x + (1 + 1) <= 4294967295u
+                      func Bound public (uint:x) → bool
+                        !
+                        => result
+                        return (1 + 1) + x <= 4294967295u
+                    """, "twin.calr", options);
+                Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+                var proof = Assert.Single(options.ObligationResults!.Obligations,
+                    o => o.Kind == ObligationKind.ProofObligation);
+                Assert.Equal(ObligationStatus.Discharged, proof.Status);
+                var post = Assert.Single(options.VerificationResults!.Functions
+                    .SelectMany(f => f.PostconditionResults)).EffectiveOutcome;
+                foreach (var outcome in new[] { proof.Outcome!, post })
+                {
+                    Assert.False(outcome.IsVacuous);
+                    Assert.Equal("proven (elision held)", outcome.DisplayStatus);
+                    Assert.Contains(outcome.ModelDependencies, m => m.Form == "uint-constant-promotion" && m.ElisionHeld);
+                }
+                Assert.Contains("Proof obligation [", result.GeneratedCode);
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+                Assert.Contains(directory.GetFiles("*.json", SearchOption.AllDirectories),
+                    f => File.ReadAllText(f.FullName).Contains("uint-constant-promotion"));
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuntimeSignedOperandDoesNotAcquireConstantConversion()
+    {
+        Assert.True(Z3ContextFactory.IsAvailable);
+        Assert.Equal(ObligationStatus.Discharged, SolveProof("""
+            let int:k = 1 + 1
+            proof (k + x > x) && (x + ((n - n) + 2) > x)
+            """, "uint:x, int:n").Status);
+    }
+
+    [Fact]
+    public void SubstitutedCompoundLocalStillUsesLongAtUIntMaxValue()
+    {
+        Assert.True(Z3ContextFactory.IsAvailable);
+        var options = new CompilationOptions
+        {
+            VerifyContracts = true, VerificationCacheOptions = new() { Enabled = false },
+            StatusWriter = TextWriter.Null
+        };
+        var result = Program.Compile("""
+            module Probe Probe overflow unchecked
+              func Larger public (uint:x) → bool
+                !
+                => result
+                let int:k = 1 + 1
+                return x + k > x
+            """, "local.calr", options);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        var outcome = Assert.Single(Assert.Single(options.VerificationResults!.Functions)
+            .PostconditionResults).EffectiveOutcome;
+        Assert.Equal(Verification.ProofStatus.Proven, outcome.Status);
+        Assert.False(outcome.IsVacuous);
+    }
+
     private static Obligation SolveProof(string body, string parameters = "int:x", string prelude = "")
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");

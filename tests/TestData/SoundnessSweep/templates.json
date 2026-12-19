@@ -10082,6 +10082,48 @@
       },
       "addedIn": "4.8.0",
       "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-UINT-COMPOUND",
+      "row": "OBL-UINT-CONSTANT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": ["1", "2"],
+      "calor": [
+        "  func Probe private (uint:x) → void",
+        "    proof x + (1 + 1) > x"
+      ],
+      "oracle": {
+        "domain": [{"name": "x", "type": "u32"}],
+        "hyp": "true",
+        "prop": "x + (1 + 1) > x",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.9.0"
+    },
+    {
+      "id": "T-UINT-COMPOUND-SAFE",
+      "row": "OBL-UINT-CONSTANT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": ["1", "2", "4294967295"],
+      "calor": [
+        "  func Probe private (uint:x) → void",
+        "    proof x + (1 + 1) <= 4294967295u"
+      ],
+      "oracle": {
+        "domain": [{"name": "x", "type": "u32"}],
+        "hyp": "true",
+        "prop": "x + (1 + 1) <= 4294967295U",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.9.0"
     }
   ],
   "oracleControls": [

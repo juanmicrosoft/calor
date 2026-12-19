@@ -102,7 +102,6 @@ public sealed class ObligationSolver : IDisposable
         var translator = new ContractTranslator(_ctx)
         {
             AllowEstablishedStrings = _allowEstablishedReferences,
-            ObligationCallSite = obligation.BoundCallSite,
             BoundCalls = binder?.BoundVerificationCalls
         };
         if (_allowEstablishedReferences && info.Preconditions.Count == 0
@@ -331,7 +330,7 @@ public sealed class ObligationSolver : IDisposable
             foreach (var equation in localEquations)
                 solver.Assert(equation);
             AssertBindings();
-            if ((translator.DeclarationRefusalReason ?? translator.CallPromotionRefusal) is { } declarationRefusal)
+            if (translator.DeclarationRefusalReason is { } declarationRefusal)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(declarationRefusal)));
                 return;

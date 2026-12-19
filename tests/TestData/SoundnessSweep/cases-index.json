@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 805,
+  "count": 807,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -8053,6 +8053,26 @@
       "calorSha256": "0ef7d1c01768b626eea32b20777ce526bba1121e7f0d6abacf8585dc39855698",
       "primeSha256": null,
       "oracleSha256": "b7dc8b4866a7a22b66584eec04b447921254d8870704332664f73f946d0f845f"
+    },
+    {
+      "id": "R1-OBL-UINT-CONSTANT-001",
+      "row": "OBL-UINT-CONSTANT",
+      "template": "T-UINT-COMPOUND",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "ba89805e64cfda77d686d069e9bfaab96dac6580b6e08fc84a57f7601ceacfbf",
+      "primeSha256": null,
+      "oracleSha256": "80dd94a3f2546ce4b6b7954e8e505ee491579d01f61344aed462e0c687078579"
+    },
+    {
+      "id": "R1-OBL-UINT-CONSTANT-002",
+      "row": "OBL-UINT-CONSTANT",
+      "template": "T-UINT-COMPOUND-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "c497689eb887f606061304ff81f71b64ddecfd2eaaaf914955b8592f2f8ab368",
+      "primeSha256": null,
+      "oracleSha256": "3f164f1c0f0c9b95052382ad609b8a06adda5cfba091cd95e64dc99d79cd0f14"
     }
   ]
 }

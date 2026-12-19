@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 50,
+  "note": "#1863: exact scalar call types, conversion refusals, promotions and runtime guard replay"
+}

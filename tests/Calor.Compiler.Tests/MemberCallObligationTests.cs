@@ -30,12 +30,13 @@ public sealed class MemberCallObligationTests
     private static Obligation OnlyCall(ObligationTracker tracker)
         => Assert.Single(tracker.Obligations, o => o.CalleeName != null);
 
-    private static string IntegerCall(string type, string caller, string argument, string predicate, bool member)
+    private static string IntegerCall(string type, string caller, string argument, string predicate, bool member,
+        string mode = "checked")
     {
         var container = member ? "  class Box public\n" : "";
         var indent = member ? "    " : "  ";
         return $"""
-            module Test
+            module Test overflow {mode}
             {container}{indent}func M private ({type}:v | ({predicate})) → bool
             {indent}  return true
             {indent}func Probe public ({caller}) → bool
@@ -73,7 +74,9 @@ public sealed class MemberCallObligationTests
                 };
                 var result = Program.Compile(source, "integer.calr", options);
                 Assert.True(options.ObligationResults != null, string.Join("\n", result.Diagnostics.Errors));
-                Assert.Equal(expected, OnlyCall(options.ObligationResults!).Status);
+                var call = OnlyCall(options.ObligationResults);
+                Assert.Equal(expected, call.Status);
+                Assert.False(call.Outcome!.IsVacuous);
                 Assert.Equal(!constrained, result.HasErrors);
                 var box = CompileBox(result.GeneratedCode);
                 var instance = Activator.CreateInstance(box);
@@ -148,21 +151,32 @@ public sealed class MemberCallObligationTests
     }
 
     [Theory]
-    [InlineData("uint:x", "# + (1 + 1) > #")]
-    [InlineData("uint:x", "((1 + 1) + #) / 2 >= # / 2")]
-    [InlineData("uint:x | (# + (1 + 1) < #)", "# < 1")]
-    public void UnsignedConstantExpressionCannotProveWrappingIncrement(string caller, string predicate)
+    [InlineData("unchecked", "uint:x", "# + (1 + 1) > #")]
+    [InlineData("checked", "uint:x", "# + (1 + 1) > #")]
+    [InlineData("unchecked", "uint:x", "((1 + 1) + #) / 2 >= # / 2")]
+    [InlineData("checked", "uint:x", "((1 + 1) + #) / 2 >= # / 2")]
+    [InlineData("unchecked", "uint:x | (# + (1 + 1) < #)", "# < 1")]
+    public void UnsignedConstantExpressionCannotProveWrappingIncrement(string mode, string caller, string predicate)
     {
-        var source = IntegerCall("uint", caller, "x", predicate, true);
+        var source = IntegerCall("uint", caller, "x", predicate, true, mode);
         var options = new CompilationOptions { VerifyContracts = true, VerifyRefinements = true,
             VerificationCacheOptions = new() { Enabled = false }, StatusWriter = TextWriter.Null };
         var result = Program.Compile(source, "wrap.calr", options);
-        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
-        Assert.Equal(ObligationStatus.Unsupported, OnlyCall(options.ObligationResults!).Status);
+        Assert.True(options.ObligationResults != null, string.Join("\n", result.Diagnostics.Errors));
+        var site = OnlyCall(options.ObligationResults);
+        Assert.NotEqual(ObligationStatus.Discharged, site.Status);
+        if (mode == "unchecked")
+            Assert.Equal(caller == "uint:x" ? ObligationStatus.Failed : ObligationStatus.Unsupported, site.Status);
         var box = CompileBox(result.GeneratedCode);
-        var error = Assert.Throws<TargetInvocationException>(() =>
-            box.GetMethod("Probe")!.Invoke(Activator.CreateInstance(box), [uint.MaxValue]));
-        Assert.Equal("v", Assert.IsType<ArgumentOutOfRangeException>(error.InnerException).ParamName);
+        foreach (var value in new[] { uint.MaxValue - 1, uint.MaxValue })
+        {
+            var error = Assert.Throws<TargetInvocationException>(() =>
+                box.GetMethod("Probe")!.Invoke(Activator.CreateInstance(box), [value]));
+            if (mode == "checked")
+                Assert.IsType<OverflowException>(error.InnerException);
+            else
+                Assert.Equal("v", Assert.IsType<ArgumentOutOfRangeException>(error.InnerException).ParamName);
+        }
     }
 
     [Fact]
@@ -176,7 +190,7 @@ public sealed class MemberCallObligationTests
                 !
                 return M(1, x)
             """);
-        Assert.Equal(ObligationStatus.Unsupported, OnlyCall(tracker).Status);
+        Assert.Equal(ObligationStatus.Failed, OnlyCall(tracker).Status);
     }
 
     [Fact]
@@ -184,6 +198,16 @@ public sealed class MemberCallObligationTests
     {
         var source = IntegerCall("uint", "uint:x | (# < 0)", "x", "# == #", true);
         Assert.Equal(ObligationStatus.Unsupported, OnlyCall(Solve(source).Tracker).Status);
+    }
+
+    [Theory]
+    [InlineData("uint", "4294967295u")]
+    [InlineData("long", "9223372036854775807L")]
+    [InlineData("ulong", "18446744073709551615UL")]
+    public void ExplicitlyTypedLiteralRetainsWidthAndSign(string type, string literal)
+    {
+        var source = IntegerCall(type, "", literal, "# > 0", true);
+        Assert.Equal(ObligationStatus.Discharged, OnlyCall(Solve(source).Tracker).Status);
     }
 
     [Theory]
