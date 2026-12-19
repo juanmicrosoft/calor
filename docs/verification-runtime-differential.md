@@ -92,7 +92,9 @@ Machine-readable and human-readable reports are committed at:
 The report publishes solver-handled forms and cells, forms eliding, typed outcome counts, explicit
 `Assumed` allowances, fail-safe controls, and mismatches. The current result is **65/65 forms
 solver-handled, 1,170/1,170 cells solver-handled, 40/65 forms eliding (61.54%), and zero
-mismatches**. Outcomes are 435 `Proven`, 585 `Refuted`, and 150 explicitly allowed `Assumed`.
+mismatches**. Outcomes are 483 `Proven`, 585 `Refuted`, and 102 explicitly allowed `Assumed`.
+The 54 positive postcondition and proof cells for established string predicates
+and concatenation require both a proof and a retained runtime guard.
 
 CI runs:
 

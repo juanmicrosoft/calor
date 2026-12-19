@@ -184,7 +184,8 @@ internal static class DifferentialFormRegistry
             "string-operation",
             true,
             null,
-            [Z3Verifier.StringModelAssumption],
+            op is StringOp.Length or StringOp.IndexOf or StringOp.Substring or StringOp.SubstringFrom
+                ? [Z3Verifier.StringModelAssumption] : Array.Empty<string>(),
             polarity => NoParameters(
                 BuildStringOperationCondition(op, polarity == CasePolarity.Provable)),
             condition => ContainsStringOperation(condition, op));
@@ -197,7 +198,7 @@ internal static class DifferentialFormRegistry
             "string-comparison-mode",
             true,
             null,
-            [Z3Verifier.StringModelAssumption],
+            Array.Empty<string>(),
             polarity =>
             {
                 var cultureDivergentStartsWith = StringOpNode(
@@ -478,8 +479,6 @@ internal static class DifferentialFormRegistry
     {
         return kind switch
         {
-            nameof(StringLiteralNode) or nameof(StringOperationNode) =>
-                [Z3Verifier.StringModelAssumption],
             nameof(ArrayAccessNode) or nameof(ArrayLengthNode) or nameof(FieldAccessNode) =>
                 [Z3Verifier.NullableReferenceModelAssumption],
             _ => Array.Empty<string>()

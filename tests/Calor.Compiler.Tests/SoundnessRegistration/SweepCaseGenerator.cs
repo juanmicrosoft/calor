@@ -156,6 +156,8 @@ internal static class SweepCaseGenerator
         var claim = oracle["claim"]?.GetValue<string>() ?? "forall";
         var overflow = template["overflow"]?.GetValue<string>() ?? "checked";
         var header = overflow == "unchecked" ? "module R1Case overflow unchecked" : "module R1Case";
+        if (template["nullableOblivious"]?.GetValue<bool>() == true)
+            header += " nullable oblivious";
         var calor = header + "\n" + Fill(Text(template["calor"]!), holes, HoleSide.Calor).TrimEnd() + "\n";
         var prime = template["calorPrime"] is { } primeNode
             ? header + "\n" + Fill(Text(primeNode), holes, HoleSide.Calor).TrimEnd() + "\n"

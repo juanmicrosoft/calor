@@ -1223,7 +1223,7 @@ public class Program
                 using var ctx = Verification.Z3.Z3ContextFactory.Create();
                 using var solver = new Verification.Obligations.ObligationSolver(
                     ctx, options.VerificationTimeoutMs);
-                solver.SolveAll(obligationTracker, ast);
+                solver.SolveAll(obligationTracker, ast, binder);
             }
 
             options.ObligationResults = obligationTracker;
@@ -1306,7 +1306,7 @@ public class Program
                 CancellationToken = options.CancellationToken
             };
             var verificationPass = new ContractVerificationPass(diagnostics, verificationOptions);
-            options.VerificationResults = verificationPass.Verify(ast, binder.BoundVerificationCalls);
+            options.VerificationResults = verificationPass.Verify(ast, binder);
             phaseSw.Stop();
             telemetry?.TrackPhase("Z3Verification", phaseSw.ElapsedMilliseconds, !diagnostics.HasErrors);
 

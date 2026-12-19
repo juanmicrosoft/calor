@@ -40,6 +40,13 @@ The verifier drops the fact if the block reassigns `x`. It keeps both runtime
 checks and imposes no new requirement on callers. A possible counterexample
 on this incompletely modeled path stays `Unsupported`, not `Failed`.
 
+For strings, `proven (elision held)` means the compiler proved the predicate
+but kept its runtime check. Literals, immutable aliases and string-only
+`Concat` can qualify. A leading `if s == null` that only throws can establish
+a by-value string parameter for an immediate `return s` or final `proof`.
+An annotation or dereference alone cannot. `Length`, `IndexOf` and `Substring`
+still require `string-model`. See [the exact limits](../verification-modeled-forms.md#41-the-string-model-demotion-d3d12-v012).
+
 Strict checks **conditional normal-return correctness**. For inputs meeting
 the entry conditions, the stated postconditions must hold if the body returns
 normally. This does not establish termination, exception freedom or a complete

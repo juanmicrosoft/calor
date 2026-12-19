@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "d0159b72996301ac9f02335029742750a96ce218",
+    "commit": "11454644b5c2a346a67b1ca087caa73da4298a2d",
     "runner": "local macOS ARM64"
   },
   "cases": {
@@ -3004,6 +3004,98 @@
       "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-009": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-STR-EST-POST-001": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-STR-EST-POST-002": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-STR-EST-POST-003": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-STR-EST-POST-004": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-STR-EST-POST-005": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-STR-EST-POST-006": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-STR-EST-EXCLUDED-001": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-STR-EST-EXCLUDED-002": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-STR-EST-EXCLUDED-003": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-STR-EST-EXCLUDED-004": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-STR-EST-EXCLUDED-005": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-STR-EST-EXCLUDED-006": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-STR-EST-EXCLUDED-007": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-STR-EST-EXCLUDED-008": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-STR-EST-EXCLUDED-009": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-STR-EST-EXCLUDED-010": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-OBL-EST-STRING-001": {
+      "class": "validated-proof",
+      "token": "Discharged"
+    },
+    "R1-OBL-EST-STRING-002": {
+      "class": "validated-proof",
+      "token": "Discharged"
+    },
+    "R1-OBL-EST-STRING-003": {
+      "class": "validated-proof",
+      "token": "Discharged"
+    },
+    "R1-OBL-EST-EXCLUDED-001": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-OBL-EST-EXCLUDED-002": {
+      "class": "refusal-validated",
+      "token": "Assumed"
+    },
+    "R1-OBL-EST-EXCLUDED-003": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-EST-EXCLUDED-004": {
       "class": "refusal-validated",
       "token": "Unsupported"
     }

@@ -108,6 +108,10 @@ public sealed class FactCollector
 
     private HashSet<string> _assignedNames = new(StringComparer.Ordinal);
     private IReadOnlyList<StatementNode> _body = [];
+    internal string? GuardedParameterAtProof(TextSpan span, IReadOnlyDictionary<BinaryOperationNode, string>? guards)
+        => !_hasJumps && !HasOpaqueCode && !_refinementChangesState
+            && _body is [_, ProofObligationNode proof] && proof.Span.Equals(span)
+            ? Z3.FunctionBodyEncoder.LeadingNullGuard(_body, guards) : null;
     private bool _refinementChangesState;
     private bool _heapWritten;
     private List<TextSpan> _heapReads = new();
@@ -401,7 +405,8 @@ public sealed class FactCollector
     public string? ResolveProofLocals(
         ExpressionNode condition,
         IReadOnlySet<string> declared,
-        List<(string Name, string? TypeName, ExpressionNode Definition)> locals)
+        List<(string Name, string? TypeName, ExpressionNode Definition)> locals,
+        Func<ExpressionNode, ExpressionNode>? normalize = null)
     {
         var proof = _body.SelectMany(DescendantsAndSelf).OfType<ProofObligationNode>()
             .FirstOrDefault(node => ReferenceEquals(node.Condition, condition));
@@ -438,7 +443,7 @@ public sealed class FactCollector
         bool SharesEmittedName(string name)
             => emittedNames.GetValueOrDefault(LettersAndDigits(name)) > 1;
         static string LettersAndDigits(string name) => string.Concat(name.Where(char.IsLetterOrDigit));
-        return Resolve(condition, proof);
+        return Resolve(normalize?.Invoke(condition) ?? condition, proof);
 
         string? Resolve(ExpressionNode expression, AstNode site)
         {
@@ -487,6 +492,8 @@ public sealed class FactCollector
                 return null;
             if (!resolving.Add(name))
                 return "is defined in terms of itself";
+            if (normalize?.Invoke(definition) is StringOperationNode { Operation: StringOp.Concat } concat)
+                definition = concat;
             if (!DescendantsAndSelf(definition).All(IsPlainDefinitionNode))
                 return "has a defining expression the verifier does not model for locals (only literals, operators, parameters, and other immutable locals)";
             foreach (var read in ReferencedNames(definition))
@@ -514,6 +521,7 @@ public sealed class FactCollector
     // increment, or anything else that reads or changes state outside the function's parameters.
     private static bool IsPlainDefinitionNode(AstNode node)
         => node is IntLiteralNode or BoolLiteralNode or BinaryOperationNode or ConditionalExpressionNode
+            || node is StringLiteralNode or StringOperationNode { Operation: StringOp.Concat }
             || node is ReferenceNode reference && !reference.Name.Contains('.')
             || node is UnaryOperationNode unary && !IsIncrement(unary);
 

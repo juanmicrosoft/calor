@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 17,
+  "note": "#875: established string predicates, retained guards, alias and mutation exclusions, CLR refutations and cache edits"
+}

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 750,
+  "count": 773,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -7503,6 +7503,236 @@
       "calorSha256": "4c36002fd01d5856f607001c79eb12e0629e3dff1048b72b2dd43931825e5bce",
       "primeSha256": null,
       "oracleSha256": "6b27483eeba62a555f0d2eb59bb4d0822ccc7026e8fd7b59f92e54cec033cac1"
+    },
+    {
+      "id": "R1-STR-EST-POST-001",
+      "row": "STR-EST-POST",
+      "template": "T-EST-LITERAL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "f0f98627914d12ab869a7fcf225b3e05e55cd8d745e325ea2b16a7c20cbb543a",
+      "primeSha256": null,
+      "oracleSha256": "69c5002707c37d8db0c9740b575e1a0bcc1fadd3cf2fe6f82ba877bdb6d1ced5"
+    },
+    {
+      "id": "R1-STR-EST-POST-002",
+      "row": "STR-EST-POST",
+      "template": "T-EST-CONCAT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9c748cd85524caa907f5a1976cdc95c6d05cec135c8f43f7d1e2da504565e9b6",
+      "primeSha256": null,
+      "oracleSha256": "f4e7b68ac0dddcc1f87531900a2f5c28031d95e73d809227421cbc7bba19ed3d"
+    },
+    {
+      "id": "R1-STR-EST-POST-003",
+      "row": "STR-EST-POST",
+      "template": "T-EST-BRANCH",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "446f0973225b8032b73c70cd18253a1c3bea112c89c6c95111621f41ec8b26e8",
+      "primeSha256": null,
+      "oracleSha256": "55f22adedc6e40540889b4c28b6ccdfa4097a05cc3b697db1186794abb6d1749"
+    },
+    {
+      "id": "R1-STR-EST-POST-004",
+      "row": "STR-EST-POST",
+      "template": "T-EST-GUARD",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "d9da46a7a0bdab6331abfbe4e1ef2963f8f414c07231d5c602b826a1b6a6ca5a",
+      "primeSha256": null,
+      "oracleSha256": "427c32be46d1d1b29760391ee85754f99e177bc8e2cf961895773770ce5335f8"
+    },
+    {
+      "id": "R1-STR-EST-POST-005",
+      "row": "STR-EST-POST",
+      "template": "T-EST-FALSE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "7afb135aff322338b1c5b921e59ea33140cfeebae302eedbff3c783fcb6e40a9",
+      "primeSha256": null,
+      "oracleSha256": "dfb77d8651fda95cfe253ca24b3f611f56f86afc7f98b4ae098c66744b843db5"
+    },
+    {
+      "id": "R1-STR-EST-POST-006",
+      "row": "STR-EST-POST",
+      "template": "T-EST-ORDINAL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "0ab638226dfe9cc30ffe609781a93f6e42b96a02a44d773ede14eeecdc4c57f3",
+      "primeSha256": null,
+      "oracleSha256": "82644396023f64fdd53e4df142d9c57c339340aec1507f5fb085c057fd94ce40"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-001",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-ECHO",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "2afa5beb635f1473e7479d7f19759f57deb7db019a3b7965430c1fedbc782a99",
+      "primeSha256": null,
+      "oracleSha256": "9b508b511a2d0d33a6c253d56a0f2c231227b79b498125ce9e70be477df4ae97"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-002",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-MIXED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "4327aa6cfd2b0434fba81f6fb7523743480cc7825f5912aa13e40df5932de924",
+      "primeSha256": null,
+      "oracleSha256": "db667210cd0b3a09405acf52cbaa01ab96eb237c533fead8ebe6992e89c254f8"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-003",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-REVERSE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "bfe52c7ca901860c93ed9dab4890c3a7baed7bce8a91269a9e13c754c8b0204a",
+      "primeSha256": null,
+      "oracleSha256": "42f2273a0053092afb59a0a1a1386ec687dd625ea5366b874c5e5c880e1bb771"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-004",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-WRITE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "098e15ddef7b2fbe168e3877d44cb15595a3f4fd5d112b5fda2300061a52b6c2",
+      "primeSha256": null,
+      "oracleSha256": "81ccbf0be802cb9be616b10bcb647a97a404d56023839d2fb604a7730a27861f"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-005",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-MUTABLE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "a3b9a64850cd8d7d7056fa2c9c704b37dce35df0f87993a0e51ff200c45d19aa",
+      "primeSha256": null,
+      "oracleSha256": "eedefba3e737ea8da2036675d68aa045169110e2af742aa2e9963ca35c94a1af"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-006",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-NULLABLE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "84d498a16f70d7cb3f016057db045e2c291ae21243a5033331c23ad36d269cf3",
+      "primeSha256": null,
+      "oracleSha256": "b298245440023d1dbac054d5d84d1c7b304f6deb46c48ab4486b7fe903aff8b8"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-007",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-COUNT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "e01d8320da43f767e66b310a278a10110f2f14922f7a4e24fb2327f46658798a",
+      "primeSha256": null,
+      "oracleSha256": "6ffdb737a9936ff2dae3729ddf237f85c481cbe3e306c05f38694df3fa9879af"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-008",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-FIELD",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "db632487c9e3bbb2848f985d54b11d0f56fb19f085144903e23f167109dae75c",
+      "primeSha256": null,
+      "oracleSha256": "e4802ecf83ba70156e13db2497d8aa6e66ea32b7c4cceea86ca1b8a27d566555"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-009",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-GENERIC",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "edec01788f0dec00f6ee7a00765aec6ca80b73f050a5556a9801325387875ff4",
+      "primeSha256": null,
+      "oracleSha256": "18a3072db2788d75686b5f5d4300f96bf6a2b333ca162eba71cf7cf9856f1b64"
+    },
+    {
+      "id": "R1-STR-EST-EXCLUDED-010",
+      "row": "STR-EST-EXCLUDED",
+      "template": "T-EST-OBLIVIOUS",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "15be5806e362caeac61c048ab279fb8ec715803c6cf8e9ba8d5135ad399501de",
+      "primeSha256": null,
+      "oracleSha256": "16c449af455f71e769584fcdffb2a19ec5788987c29faa34e28132637499803a"
+    },
+    {
+      "id": "R1-OBL-EST-STRING-001",
+      "row": "OBL-EST-STRING",
+      "template": "T-EST-PROOF-LITERAL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "73306dbb55ac054205f3e98aa33c4b4124a6ba2c2388bd6884221ea8ea1e48cd",
+      "primeSha256": null,
+      "oracleSha256": "83e0e391aee1b8e4e1c81d15ab25137c2b116774d2f7e62a0571df00d3438be9"
+    },
+    {
+      "id": "R1-OBL-EST-STRING-002",
+      "row": "OBL-EST-STRING",
+      "template": "T-EST-PROOF-ALIAS",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "da41e7732f2ccdc4dab42aad463a4ee5562ec6ef7311c3dac4d81b3325f9e632",
+      "primeSha256": null,
+      "oracleSha256": "4c152867713718801ed910c6abcf313380f6ba13f339d1923f0e7e6e6ed3abe5"
+    },
+    {
+      "id": "R1-OBL-EST-STRING-003",
+      "row": "OBL-EST-STRING",
+      "template": "T-EST-PROOF-GUARD",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "a1ad2ff34000fcc9d2d59bac8ac3bc32ef39e37cc9955b9b530b862db9f73ef7",
+      "primeSha256": null,
+      "oracleSha256": "2c9e8a088897810902e10cdea4ae2a433407d7a1c8651046ac3821a740dca4dd"
+    },
+    {
+      "id": "R1-OBL-EST-EXCLUDED-001",
+      "row": "OBL-EST-EXCLUDED",
+      "template": "T-EST-PROOF-REVERSE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "d7a028e37a350fde1ceb2b9aabcf731c9fa6f3fd07dab532d0680c8c4cf40668",
+      "primeSha256": null,
+      "oracleSha256": "d801c297ea30b10e598fd7361a45aca5d2bebdea3de8935c3576dc97b0f614fe"
+    },
+    {
+      "id": "R1-OBL-EST-EXCLUDED-002",
+      "row": "OBL-EST-EXCLUDED",
+      "template": "T-EST-PROOF-WRITE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "ccda16945776331f3a7e04c2d9daf851407b3278641513aff1398d74113450a8",
+      "primeSha256": null,
+      "oracleSha256": "59649e81bdc2423f59ba01ebb75f75587ae04d647e1ddc802d11618147ea7de2"
+    },
+    {
+      "id": "R1-OBL-EST-EXCLUDED-003",
+      "row": "OBL-EST-EXCLUDED",
+      "template": "T-EST-PROOF-MUTABLE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "981a32bcc99bd37093d8294170aa56f818ff18e2502f6aeee695dcaae072e0e9",
+      "primeSha256": null,
+      "oracleSha256": "344334a2903c8c42f866125481e4db055d0df8a54ceb6b720c06eb6f7668f25f"
+    },
+    {
+      "id": "R1-OBL-EST-EXCLUDED-004",
+      "row": "OBL-EST-EXCLUDED",
+      "template": "T-EST-PROOF-FALSE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "3482fa09ca17fb56309af05196c0c091e6ce31a9ab8bbc86d23ece4779de79fc",
+      "primeSha256": null,
+      "oracleSha256": "e82d425d37aacdbaed3cc0a71d73bdb268647a29613faa05becff2b33cf7dd80"
     }
   ]
 }

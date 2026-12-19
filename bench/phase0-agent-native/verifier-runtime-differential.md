@@ -1,7 +1,7 @@
 # Verifier ↔ Generated Runtime Differential (F-4)
 
 - **Result:** PASS
-- **Whitelist hash:** `07663b31425e99339e34c45e81e58abda5a0f5d2b006686474f51eb193ca36fe`
+- **Whitelist hash:** `b9a8e16399f5c926dc2788d524c449f271e151792fdceb93ba8528b203af3c52`
 - **Mismatches:** 0
 - **Forms solver-handled:** 65/65 (100.00%)
 - **Forms eliding:** 40/65 (61.54%)
@@ -13,8 +13,8 @@
 
 | Outcome | Cases |
 |---|---:|
-| `assumed` | 156 |
-| `proven` | 429 |
+| `assumed` | 102 |
+| `proven` | 483 |
 | `refuted` | 585 |
 
 ## Coverage by category
@@ -54,22 +54,13 @@
 - `array-element-type:u16` — reference-model
 - `array-element-type:u32` — reference-model
 - `array-element-type:u64` — reference-model
-- `expression-kind:StringLiteralNode` — string-model
 - `expression-kind:ArrayAccessNode` — reference-model
 - `expression-kind:ArrayLengthNode` — reference-model
 - `expression-kind:FieldAccessNode` — reference-model
-- `expression-kind:StringOperationNode` — string-model
 - `string-operation:Length` — string-model
-- `string-operation:Contains` — string-model
-- `string-operation:StartsWith` — string-model
-- `string-operation:EndsWith` — string-model
-- `string-operation:Equals` — string-model
-- `string-operation:IsNullOrEmpty` — string-model
 - `string-operation:IndexOf` — string-model
 - `string-operation:Substring` — string-model
 - `string-operation:SubstringFrom` — string-model
-- `string-operation:Concat` — string-model
-- `string-comparison-mode:Ordinal` — string-model
 
 ## Per-form coverage
 

@@ -15,6 +15,264 @@ namespace Calor.Verification.Tests;
 
 public sealed class QueryScopedDeclarationTests
 {
+    [Fact]
+    public void ConcatLocalIsEstablishedAtProofAndFalseEditStillThrows()
+    {
+        var source = Source("", "void", null, """
+            let string:left = "é"
+            let string:text = string.Concat(left, "😀")
+            let string:alias = text
+            proof alias == "é😀"
+            """);
+        foreach (var valid in new[] { true, false })
+        {
+            var (result, options) = Compile(valid ? source : source.Replace("é😀", "e😀", StringComparison.Ordinal));
+            var proof = Assert.Single(options.ObligationResults!.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+            // The preceding call can throw, so SAT alone is not a reachable counterexample.
+            Assert.Equal(valid ? ProofStatus.Proven : ProofStatus.Unsupported, proof.Outcome!.Status);
+            if (valid)
+            {
+                Assert.True(proof.Outcome.ElisionHeld);
+                Assert.Contains(proof.Outcome.ModelDependencies, d => d.Form == ProofModelRegistry.EstablishedString);
+            }
+            using var runtime = Runtime(result);
+            Assert.Equal(valid ? RuntimeVerdict.Completed : RuntimeVerdict.GuardFailed,
+                runtime.InvokeArguments("Compute", [], out _));
+        }
+    }
+
+    [Fact]
+    public void EveryReturnMustBeEstablishedAndOrdinalIsExact()
+    {
+        var source = Source("bool:flag, string:s", "string",
+            "result.StartsWith(\"é\", System.StringComparison.Ordinal) && result.EndsWith(\"😀\", System.StringComparison.Ordinal)",
+            """
+            if flag
+              return string.Concat("é", "😀")
+            else
+              return "é😀"
+            """);
+        var (result, _) = Compile(source);
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        using var runtime = Runtime(result);
+        foreach (var flag in new[] { true, false })
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [flag, null], out _));
+        foreach (var mode in new[] { "", ", System.StringComparison.OrdinalIgnoreCase" })
+        {
+            var (excluded, _) = Compile(source.Replace(", System.StringComparison.Ordinal", mode, StringComparison.Ordinal));
+            Assert.DoesNotContain(excluded.Diagnostics, d => d.Verification?.Status == ProofStatus.Proven);
+        }
+        var (mixed, _) = Compile(Source("bool:flag, string:s", "string",
+            "!string.IsNullOrEmpty(result) || result == \"\"", "if flag\n  return \"ok\"\nelse\n  return s"));
+        Assert.Contains(mixed.Diagnostics, d => d.Verification is { Status: ProofStatus.Assumed } outcome
+            && outcome.Assumptions.Contains(Z3Verifier.StringModelAssumption));
+        using var failing = Runtime(mixed);
+        Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [false, null], out _));
+    }
+
+    [Theory]
+    [InlineData("var string:t = \"ok\"\nreturn t")]
+    [InlineData("let string:t = s\nreturn t")]
+    [InlineData("return string.Concat(\"\", s)")]
+    public void UnestablishedInputsCannotEarnAStringProof(string body)
+    {
+        var (result, _) = Compile(Source("string:s", "string", "!string.IsNullOrEmpty(result) || result == \"\"", body));
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Assumed or ProofStatus.Unsupported });
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+    }
+
+    [Theory]
+    [InlineData("var string:t = \"ok\"")]
+    [InlineData("let object:t = \"ok\"")]
+    public void MutableOrConvertedLocalsCannotBecomeEstablishedThroughSubstitution(string binding)
+    {
+        var (result, _) = Compile(Source("", "bool", "result", binding + "\nreturn t == t"));
+        Assert.Contains(result.Diagnostics, d => d.Verification?.Status == ProofStatus.Unsupported);
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+        var (compiled, options) = Compile(Source("", "void", null, binding + "\nproof t == t"));
+        Assert.Equal(ProofStatus.Unsupported, Assert.Single(options.ObligationResults!.Obligations,
+            o => o.Kind == ObligationKind.ProofObligation).Outcome!.Status);
+        Assert.Contains("throw new InvalidOperationException", compiled.GeneratedCode);
+    }
+
+    [Theory]
+    [InlineData("string?:s", "s", "")]
+    [InlineData("Box:b", "b.Text", "  class Box public\n    field string:Text public = \"\"\n")]
+    [InlineData("Box<string>:b", "b.Text", "  class Box<T> public\n    field T:Text public\n")]
+    public void NullableAndMemberReadsAreNotEstablishment(string parameter, string value, string declaration)
+    {
+        var source = Source(parameter, "int", $"!string.IsNullOrEmpty({value}) || {value} == \"\"", "return 0")
+            .Replace("  module QueryScopeModule", declaration + "  module QueryScopeModule", StringComparison.Ordinal);
+        if (parameter.StartsWith("Box<", StringComparison.Ordinal))
+            source = source.Replace("\n      !\n", "\n      ! unknown\n", StringComparison.Ordinal);
+        var (result, _) = Compile(source);
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Unsupported }
+            || d.Verification is { Status: ProofStatus.Assumed } proof
+                && proof.Assumptions.Contains(Z3Verifier.StringModelAssumption));
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+    }
+
+    [Fact]
+    public void GuardEvidenceCannotSurviveReassignmentInEitherChannel()
+    {
+        const string body = "if s == null\n  throw new System.ArgumentException()\nset s other\n";
+        const string claim = "!string.IsNullOrEmpty(s) || s == \"\"";
+        foreach (var proof in new[] { false, true })
+        {
+            var source = Source("string:s, string:other", proof ? "void" : "string",
+                proof ? null : claim, body + (proof ? "proof " + claim : "return s"))
+                .Replace("\n      !\n", "\n      ! alloc, throw\n", StringComparison.Ordinal);
+            var (result, options) = Compile(source);
+            if (proof)
+                Assert.NotEqual(ProofStatus.Proven, Assert.Single(options.ObligationResults!.Obligations,
+                    o => o.Kind == ObligationKind.ProofObligation).Outcome!.Status);
+            else
+                Assert.DoesNotContain(result.Diagnostics, d => d.Verification?.Status == ProofStatus.Proven);
+            using var runtime = Runtime(result);
+            Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", ["", null], out _));
+        }
+    }
+
+    [Fact]
+    public void FalseLiteralPredicateIsRefutedAndExecutedInBothChannels()
+    {
+        var (post, _) = Compile(Source("", "string", "result.Contains(\"e\")", "return \"é\""));
+        Assert.Contains(post.Diagnostics, d => d.Verification?.Status == ProofStatus.Refuted);
+        using var returned = Runtime(post);
+        Assert.Equal(RuntimeVerdict.GuardFailed, returned.InvokeArguments("Compute", [], out _));
+
+        var source = Source("", "void", null, "proof \"é\" == \"e\"");
+        var options = new CompilationOptions { VerifyRefinements = true };
+        var rejected = Program.Compile(source, "false-proof.calr", options);
+        Assert.Contains(rejected.Diagnostics.Errors, d => d.Code == DiagnosticCode.ProofObligationFailed);
+        Assert.Equal(ProofStatus.Refuted, Assert.Single(options.ObligationResults!.Obligations,
+            o => o.Kind == ObligationKind.ProofObligation).Outcome!.Status);
+        var plain = Program.Compile(source, "false-proof.calr", new CompilationOptions());
+        Assert.False(plain.HasErrors);
+        using var checkedProof = Runtime(plain);
+        Assert.Equal(RuntimeVerdict.GuardFailed, checkedProof.InvokeArguments("Compute", [], out _));
+    }
+
+    [Fact]
+    public void SelectedNullThrowEstablishesOnlyTheFollowingRead()
+    {
+        const string post = "(!string.IsNullOrEmpty(result)) || (result == \"\")";
+        const string guard = "if s == null\n  throw new ArgumentException(\"null\")\n";
+        var source = Source("string:s", "string", post, guard + "return s")
+            .Replace("\n      !\n", "\n      ! alloc, throw\n", StringComparison.Ordinal);
+        var (result, _) = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven).Verification!;
+        Assert.True(outcome.ElisionHeld);
+        Assert.Contains(outcome.ModelDependencies, d => d.Form == ProofModelRegistry.ThrowFallthrough);
+        Assert.DoesNotContain(outcome.ModelDependencies, d => d.Form == ProofModelRegistry.EstablishedArrayAllocation);
+        Assert.Contains("ContractViolationException", result.GeneratedCode);
+        var plain = Program.Compile(source, "guard.calr", new CompilationOptions { VerifyContracts = false });
+        Assert.False(plain.HasErrors);
+        foreach (var compilation in new[] { plain, result })
+        {
+            using var runtime = Runtime(compilation);
+            Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [null], out var error));
+            Assert.Contains("ArgumentException", error);
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [""], out _));
+        }
+
+        var proofSource = Source("string:s", "void", null, guard + "proof " + post.Replace("result", "s", StringComparison.Ordinal))
+            .Replace("\n      !\n", "\n      ! alloc, throw\n", StringComparison.Ordinal);
+        var (proofResult, options) = Compile(proofSource);
+        var proof = Assert.Single(options.ObligationResults!.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+        Assert.Equal(ProofStatus.Proven, proof.Outcome!.Status);
+        Assert.True(proof.Outcome.ElisionHeld);
+        Assert.Contains("throw new InvalidOperationException", proofResult.GeneratedCode);
+        var (_, reversed) = Compile(proofSource.Replace("s == null", "s != null", StringComparison.Ordinal));
+        Assert.DoesNotContain(reversed.ObligationResults!.Obligations, o => o.Outcome?.Status == ProofStatus.Proven);
+        var (changed, _) = Compile(source.Replace("s == null", "s != null", StringComparison.Ordinal));
+        Assert.DoesNotContain(changed.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+        using var failed = Runtime(changed);
+        Assert.Equal(RuntimeVerdict.GuardFailed, failed.InvokeArguments("Compute", [null], out _));
+    }
+
+    [Fact]
+    public void NullFromClrStillFailsTheEchoPostconditionWithAndWithoutVerification()
+    {
+        var source = Source("string:s", "string", "(!string.IsNullOrEmpty(result)) || (result == \"\")", "return s")
+            .Replace("Compute", "Echo", StringComparison.Ordinal);
+        var (verified, _) = Compile(source);
+        Assert.Contains(verified.Diagnostics, d => d.Verification is { Status: ProofStatus.Assumed } outcome
+            && outcome.Assumptions.Contains(Z3Verifier.StringModelAssumption));
+        var plain = Program.Compile(source, "echo.calr", new CompilationOptions { VerifyContracts = false });
+        Assert.False(plain.HasErrors);
+        foreach (var compilation in new[] { plain, verified })
+        {
+            using var runtime = Runtime(compilation);
+            Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Echo", [null], out var detail));
+            Assert.Contains("ContractViolationException", detail);
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Echo", [""], out _));
+        }
+    }
+
+    [Theory]
+    [InlineData("return \"é😀\"")]
+    [InlineData("let string:text = \"é😀\"\nlet string:alias = text\nreturn alias")]
+    public void EstablishedStringPredicatesKeepTheirGuardAcrossCacheAndSourceChanges(string body)
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var source = Source("string:s", "string", "result == \"é😀\"", body);
+            for (var i = 0; i < 2; i++)
+            {
+                var (result, _) = Compile(source, directory);
+                Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                    && d.Message.Contains(i == 0 ? "1 misses" : "1 hits", StringComparison.Ordinal));
+                var outcome = Assert.Single(result.Diagnostics,
+                    d => d.Code == DiagnosticCode.PostconditionProven).Verification!;
+                Assert.True(outcome.ElisionHeld);
+                Assert.Contains(outcome.ModelDependencies, d => d.Form == ProofModelRegistry.EstablishedString);
+                Assert.Contains("ContractViolationException", result.GeneratedCode);
+                using var runtime = Runtime(result);
+                Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", ["other"], out _, out var value));
+                Assert.Equal("é😀", value);
+            }
+            var (edited, _) = Compile(source.Replace("result == \"é😀\"", "result == \"e😀\"", StringComparison.Ordinal), directory);
+            Assert.Contains(edited.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                && d.Message.Contains("1 misses", StringComparison.Ordinal));
+            Assert.DoesNotContain(edited.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+            using var failing = Runtime(edited);
+            Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", ["other"], out _, out _));
+            var (tainted, _) = Compile(source.Replace("\"é😀\"", "s", StringComparison.Ordinal)
+                .Replace("result == s", "result == \"é😀\"", StringComparison.Ordinal), directory);
+            Assert.Contains(tainted.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                && d.Message.Contains("1 misses", StringComparison.Ordinal));
+            Assert.DoesNotContain(tainted.Diagnostics, d => d.Verification?.Status == ProofStatus.Proven);
+            var (oblivious, _) = Compile(source.Replace("overflow unchecked", "overflow unchecked nullable oblivious",
+                StringComparison.Ordinal), directory);
+            Assert.Contains(oblivious.Diagnostics, d => d.Verification is { Status: ProofStatus.Assumed } proof
+                && proof.Assumptions.Contains(Z3Verifier.StringModelAssumption));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LiteralProofIsHeldButCountAndMixedSourcesStillRequireTheStringModel()
+    {
+        var (result, options) = Compile(Source("", "void", null, "proof \"é\" == \"é\""));
+        var proof = Assert.Single(options.ObligationResults!.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+        Assert.Equal(ProofStatus.Proven, proof.Outcome!.Status);
+        Assert.True(proof.Outcome.ElisionHeld);
+        Assert.Contains("throw new InvalidOperationException", result.GeneratedCode);
+        foreach (var post in new[] { "result.Length == 3", "result == \"é😀\" && s == s",
+            "result.IndexOf(\"😀\", System.StringComparison.Ordinal) == 1",
+            "result.Substring(1) == \"😀\"", "result.Substring(0, 1) == \"é\"" })
+        {
+            var (mixed, _) = Compile(Source("string:s", "string", post, "return \"é😀\""));
+            Assert.Contains(mixed.Diagnostics, d => d.Verification is { Status: ProofStatus.Assumed } outcome
+                && outcome.Assumptions.Contains(Z3Verifier.StringModelAssumption));
+        }
+    }
+
     private static string Guarded(string body) => Source("int:x | (# >= -10)", "int", null, body + "\nreturn x")
         .Replace("\n      !\n", "\n      ! alloc, throw\n", StringComparison.Ordinal);
 

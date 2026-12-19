@@ -15,10 +15,10 @@ namespace Calor.Verification.Tests.VerifierRuntimeDifferential;
 
 internal static class DifferentialGate
 {
-    // Re-pinned 2026-12-18 under F-4's additive reference-null amendment.
+    // Re-pinned 2026-12-19 under F-4's additive established-string amendment.
     // The modeled-form denominator and runtime oracle are unchanged.
     public const string PinnedWhitelistSha256 =
-        "07663b31425e99339e34c45e81e58abda5a0f5d2b006686474f51eb193ca36fe";
+        "b9a8e16399f5c926dc2788d524c449f271e151792fdceb93ba8528b203af3c52";
     internal const string ProbeFieldType = "u8";
     internal const byte ProbeFieldWitness = byte.MaxValue;
     internal const string RuntimeCultureName = "en-US";
@@ -276,8 +276,16 @@ internal static class DifferentialGate
         var elidedMethod = elidedMethods[testCase.Function.Name];
         var guardForced = GeneratedMethodInspector.HasGuard(forcedMethod, testCase.Position);
         var guardWithElision = GeneratedMethodInspector.HasGuard(elidedMethod, testCase.Position);
+        // Pin the expected hold independently of the production eligibility decision.
+        var heldString = testCase.Position != ContractPosition.Precondition
+            && testCase.Polarity == CasePolarity.Provable
+            && testCase.FormId is "expression-kind:StringLiteralNode" or "expression-kind:StringOperationNode"
+                or "string-operation:Contains" or "string-operation:StartsWith" or "string-operation:EndsWith"
+                or "string-operation:Equals" or "string-operation:IsNullOrEmpty" or "string-operation:Concat"
+                or "string-comparison-mode:Ordinal";
         var elisionEligible = testCase.Position != ContractPosition.Precondition
             && outcome.Status == ProofStatus.Proven
+            && !heldString
             && !outcome.IsVacuous;
         var elidedWhenEnabled = !guardWithElision;
 
@@ -292,6 +300,9 @@ internal static class DifferentialGate
             && !outcome.IsVacuous;
 
         var detail = new List<string>();
+        if (heldString && (!outcome.ElisionHeld || !outcome.ModelDependencies.Any(
+                dependency => dependency.Form == ProofModelRegistry.EstablishedString && dependency.ElisionHeld)))
+            detail.Add("established string proof lacks the required 0.35 guard hold");
         if (!solverHandled)
         {
             var expected = testCase.Polarity == CasePolarity.Refutable

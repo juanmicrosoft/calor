@@ -154,6 +154,8 @@ public sealed class Binder
         new(ReferenceEqualityComparer.Instance);
     internal IReadOnlyDictionary<ExpressionNode, BoundCallExpression> BoundVerificationCalls =>
         _boundVerificationCalls;
+    internal Dictionary<BinaryOperationNode, string> VerificationNullGuards { get; } =
+        new(ReferenceEqualityComparer.Instance);
     private bool _bindingContract;
     private bool _bindingPostcondition;
     private readonly SortedSet<Parsing.TextSpan> _unboundOldCalls =
@@ -5710,7 +5712,12 @@ public sealed class Binder
             && bound is BoundVariableExpression { HasUnknownInferredType: false } variable
             && variable.Variable.StorageIdentity is { IsField: false, IsProperty: false }
             && excludedNarrowings?.Contains(local.Name) != true)
+        {
+            if (variable.Variable.StorageIdentity is { IsParameter: true, TypeName: "string" } parameter
+                && (parameter.Modifier & (ParameterModifier.Ref | ParameterModifier.Out | ParameterModifier.In)) == 0)
+                VerificationNullGuards[comparison] = local.Name;
             DeclareNarrowedNonNullVariable(local, variable.Variable);
+        }
         else if (reference is not null && bound is not null
             && TryGetStableMemberStorage(reference, bound, out var storage, out var receiver)
             && excludedNarrowings?.Contains(storage.Name) != true

@@ -67,7 +67,8 @@ public sealed class Z3Verifier : IDisposable
     /// and this content-stable text is kept unchanged because assumption sets hash on it.
     /// <para>Unlike D4 and D9 these are <b>not closable by refusing an operation</b> — every total
     /// axiom of the sort is affected — so the proof is <b>demoted</b> rather than suppressed, and
-    /// <c>Assumed</c> never elides. Lifting it is tracked by #875.</para>
+    /// <c>Assumed</c> never elides. Only established predicates lift the assumption
+    /// (#875); count, index and substring operations remain conditional.</para>
     /// </summary>
     public const string StringModelAssumption =
         "string-model — the solver's strings are total, non-null and UTF-8-byte-counted, while .NET's are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII";
@@ -77,7 +78,8 @@ public sealed class Z3Verifier : IDisposable
     private readonly bool _checkIntegerOverflow;
     private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> _userTypeRegistry;
     internal IReadOnlyDictionary<ExpressionNode, Calor.Compiler.Binding.BoundCallExpression>? BoundCalls { get; init; }
-    internal bool AllowEstablishedArrayAllocations { get; init; }
+    internal bool AllowEstablishedReferences { get; init; }
+    internal IReadOnlyDictionary<BinaryOperationNode, string>? NullGuards { get; init; }
     private bool _disposed;
 
     /// <summary>#1413 (S2 R-NUM, amendments 1.3.1 and 1.3.2): whether the checked arithmetic is
@@ -304,6 +306,15 @@ public sealed class Z3Verifier : IDisposable
             translator.NormalizeBclExpression(pre.Condition), pre.Message, pre.Attributes)).ToArray();
         postcondition = new EnsuresNode(postcondition.Span,
             translator.NormalizeBclExpression(postcondition.Condition), postcondition.Message, postcondition.Attributes);
+        if (AllowEstablishedReferences && parametersAreByValue && preconditions.Count == 0
+            && body is [_, ReturnStatementNode { Expression: ReferenceNode returned }]
+            && FunctionBodyEncoder.LeadingNullGuard(body, NullGuards) is { } guarded
+            && returned.Name == guarded
+            && !FunctionBodyEncoder.ContainsArrayElementRead(postcondition.Condition))
+        {
+            translator.GuardedParameter = guarded;
+            body = [body[1]];
+        }
         if (body != null)
             body = translator.NormalizeBclBody(body);
 
@@ -401,6 +412,9 @@ public sealed class Z3Verifier : IDisposable
         }
 
         var parameterNames = parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        translator.AllowEstablishedStrings = AllowEstablishedReferences;
+        translator.EstablishedStringResult = outputType is "string" or "str"
+            && FunctionBodyEncoder.ReturnsEstablishedString(body, translator.GuardedParameter);
         var encodeExitState = body != null
             && (FunctionBodyEncoder.WritesParameter(body, parameterNames)
                 || FunctionBodyEncoder.ContainsArrayState(body)
@@ -415,7 +429,7 @@ public sealed class Z3Verifier : IDisposable
         {
             if (encodeExitState)
             {
-                translator.AllowEstablishedArrayAllocations = AllowEstablishedArrayAllocations;
+                translator.AllowEstablishedArrayAllocations = AllowEstablishedReferences;
                 if (preconditions.Count > 0 && FunctionBodyEncoder.WritesParameter(body!, parameterNames))
                     return ContractVerificationResult.FromOutcome(
                         ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -638,17 +652,8 @@ public sealed class Z3Verifier : IDisposable
             // check and never aggregates into proven. A refutation under the same
             // side conditions needs no assumption — its model is a genuine
             // non-throwing execution.
-            // D3/D12 (see StringModelAssumption): a proof carried by the solver's string theory is
-            // conditional on the value being non-null and ASCII, neither of which Calor enforces.
-            // Demote so the runtime check survives; the proof is still reported, named.
-            //
-            // Asked of the TRANSLATOR, not of the contract AST. An earlier version of this fix
-            // derived the trigger from the parameter/result types plus a walk of §Q/§S, and it
-            // MISSED the body: `TryEncodeResult` asserts `result == encode(body)` through this same
-            // translator, so `§S (== result INT:2)` over `§R (len STR:"é")` — no string parameter,
-            // i32 return, no string in the contract — was still Proven and still elided. The flag
-            // is set where the string sort is created, so it cannot miss a form.
-            var stringModelAssumed = translator.TouchedStringTheory;
+            // Includes terms created only while binding the body, not just the contract.
+            var stringModelAssumed = translator.RequiresStringAssumption;
 
             // D14, found the FIFTH time this bar was audited. The string demotion closed the
             // string sort and the docs said in as many words that "numeric and array contracts are
@@ -1018,6 +1023,51 @@ public sealed class Z3Verifier : IDisposable
 /// </summary>
 public static class FunctionBodyEncoder
 {
+    internal static string? LeadingNullGuard(IReadOnlyList<StatementNode> body,
+        IReadOnlyDictionary<BinaryOperationNode, string>? guards) =>
+        body is [IfStatementNode { Condition: BinaryOperationNode comparison, ThenBody: [ThrowStatementNode],
+            ElseBody: null, ElseIfClauses.Count: 0 }, ..]
+            ? guards?.GetValueOrDefault(comparison) : null;
+
+    internal static bool ReturnsEstablishedString(IReadOnlyList<StatementNode>? body, string? guarded)
+    {
+        if (body is null)
+            return false;
+        var established = new HashSet<string>(StringComparer.Ordinal);
+        if (guarded != null)
+            established.Add(guarded);
+        static bool Known(ExpressionNode value, HashSet<string> names) => value switch
+        {
+            StringLiteralNode => true,
+            ReferenceNode reference => names.Contains(reference.Name),
+            StringOperationNode { Operation: StringOp.Concat } concat => concat.Arguments.All(arg => Known(arg, names)),
+            _ => false
+        };
+        return AllReturns(body, established, 0);
+
+        static bool AllReturns(IReadOnlyList<StatementNode> statements, HashSet<string> names, int depth)
+        {
+            if (depth > MaxEncodeDepth)
+                return false;
+            for (var i = 0; i < statements.Count; i++)
+            {
+                var statement = statements[i];
+                if (statement is ReturnStatementNode { Expression: { } result })
+                    return i == statements.Count - 1 && Known(result, names);
+                if (statement is IfStatementNode { ElseBody: { } otherwise } branch)
+                    return i == statements.Count - 1
+                        && AllReturns(branch.ThenBody, new(names, StringComparer.Ordinal), depth + 1)
+                        && branch.ElseIfClauses.All(c => AllReturns(c.Body, new(names, StringComparer.Ordinal), depth + 1))
+                        && AllReturns(otherwise, names, depth + 1);
+                if (statement is not BindStatementNode
+                    { IsMutable: false, TypeName: null or "string" or "str", Initializer: { } init } binding
+                    || !Known(init, names) || !names.Add(binding.Name))
+                    return false;
+            }
+            return false;
+        }
+    }
+
     private sealed record BodyBinding(ExpressionNode Value, bool Mutable, string? Type = null);
     private sealed class EncodingBudget
     {
