@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "e2f21e86ad4bab5f867ce331e7dc4a9e7c5122f1",
+    "commit": "493555b4228131ccc7f419fffb114eaa9eb45877",
     "runner": "local macOS ARM64"
   },
   "cases": {
@@ -3176,6 +3176,54 @@
       "token": "Unsupported"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-008": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-MEMBER-EXACT-001": {
+      "class": "validated-proof",
+      "token": "Discharged"
+    },
+    "R1-OBL-MEMBER-EXACT-002": {
+      "class": "validated-proof",
+      "token": "Discharged"
+    },
+    "R1-OBL-MEMBER-EXACT-003": {
+      "class": "validated-proof",
+      "token": "Discharged"
+    },
+    "R1-OBL-MEMBER-EXACT-004": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-OBL-MEMBER-EXACT-005": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-OBL-MEMBER-EXACT-006": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-OBL-MEMBER-REFUSED-001": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-MEMBER-REFUSED-002": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-MEMBER-REFUSED-003": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-MEMBER-REFUSED-004": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-MEMBER-REFUSED-005": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-OBL-MEMBER-REFUSED-006": {
       "class": "refusal-validated",
       "token": "Unsupported"
     }
