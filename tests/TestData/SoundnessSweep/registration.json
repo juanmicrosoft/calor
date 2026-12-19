@@ -4188,6 +4188,31 @@
         "semanticsVersion": "z3-executable-semantics-v21"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.6.0",
+      "utc": "2026-12-19T05:01:43Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/875: append twenty-three predicate, null and exclusion controls after the unchanged 750-case replay. Decision 2 adds 46 executions without changing reserves, original credit, oracle or earlier verdicts.",
+      "reviewedPr": 2201,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "e70c728fd22c03352b812fc9d752f062efc32050",
+      "event": "0aaa21be7849c04dacd6c64c206fd7c5ea118fea",
+      "frozenAtUtc": "2026-12-19T06:22:55Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 773,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "11454644b5c2a346a67b1ca087caa73da4298a2d",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "bbae59794fa131bae1474345eefd1c8a87aa980454512e3595330ae983eb82db",
+      "fixtureSha256": "8b9d54b650fd8a86eaa19102bca05fbd2d9d1a7d7967fadb50c8b56f3ae1bbf6",
+      "translator": {
+        "blob": "a8d45edd5823e628faae2bae68302053b3d74aef",
+        "semanticsVersion": "z3-executable-semantics-v21"
+      },
+      "verdictChanges": []
     }
   ]
 }
