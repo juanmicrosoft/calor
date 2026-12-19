@@ -112,3 +112,36 @@ Repository discovery accepts both a `.git` directory and a worktree `.git` file.
 are pinned to LF in `.gitattributes`, and generated assemblies run in collectible load contexts
 that are disposed and unloaded after each main or fail-safe execution. Runtime invocations use the
 controlled `en-US` culture and restore the caller's culture afterward.
+
+## Mutable-local companion (#1878)
+
+The required `test` job also runs `MutableLocalEncodingTests` in a separate blocking step.
+These are regression tests, not additional F-4 cells. They do not change the 65 forms,
+1,170 cells, or either committed report.
+
+After building the verification project in Release, run the same check from the repository root:
+
+```bash
+set -euo pipefail
+results=$(mktemp -d)
+fixture=Calor.Verification.Tests.MutableLocalEncodingTests
+dotnet test tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj \
+  -c Release --no-build --filter "FullyQualifiedName~${fixture}." \
+  --logger "trx;LogFileName=mutable.trx" --results-directory "$results"
+python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
+  --no-guard --min-passed 79 \
+  --require "$fixture.BuggyAccumulatorIsRefutedAtAnExecutableCounterexample" \
+  --require "$fixture.ColdWarmAndEditedBodiesCannotLoseTheHoldOrReuseTheOldProof" \
+  --require "$fixture.BranchAssignmentEditInvalidatesAColdAndWarmHeldProof" \
+  --require "$fixture.ProofUsesTheLiveVersionAcrossColdWarmAndEditedCompiles"
+```
+
+The TRX must contain at least the existing 79 passing cases, including all four named tests,
+with no skips or failures. `--no-guard` excludes only the unrelated `Z3ConsumerGuardTests`
+requirement, not runtime contract checks. A missing or empty result fails the step.
+
+The four named tests change a body while keeping its predicate fixed. Each edit must be
+refuted, not accepted as `Proven` or served a stale proof. The buggy accumulator and explicit
+proof tests also replay solver witnesses on the CLR and require the generated guard to fire.
+A pass means **4/4 named edits refuted**, not a full mutation score or an estimate for other
+mutants. The separate mutation gate still applies.

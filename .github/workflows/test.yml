@@ -264,6 +264,21 @@ jobs:
           set -euo pipefail
           dotnet test tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~VerifierRuntimeDifferentialTests.CommittedReportsMatchGeneratedOracle" --verbosity normal
 
+      - name: Run mutable verifier-runtime companion (#1878)
+        run: |
+          set -euo pipefail
+          results=$(mktemp -d)
+          fixture=Calor.Verification.Tests.MutableLocalEncodingTests
+          dotnet test tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj \
+            -c Release --no-build --filter "FullyQualifiedName~${fixture}." \
+            --logger "trx;LogFileName=mutable.trx" --results-directory "$results"
+          python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
+            --no-guard --min-passed 79 \
+            --require "$fixture.BuggyAccumulatorIsRefutedAtAnExecutableCounterexample" \
+            --require "$fixture.ColdWarmAndEditedBodiesCannotLoseTheHoldOrReuseTheOldProof" \
+            --require "$fixture.BranchAssignmentEditInvalidatesAColdAndWarmHeldProof" \
+            --require "$fixture.ProofUsesTheLiveVersionAcrossColdWarmAndEditedCompiles"
+
       - name: Upload verifier-runtime differential metrics
         if: always()
         uses: actions/upload-artifact@v4
