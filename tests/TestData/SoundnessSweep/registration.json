@@ -3996,7 +3996,7 @@
       "version": "4.5.0",
       "utc": "2026-12-19T02:21:00Z",
       "justification": "https://github.com/juanmicrosoft/calor/issues/1849: add eleven throwing-guard controls after the unchanged 739-case replay. Decision 2 adds 22 executions, preserving reserves, original credit, oracle and all prior verdicts.",
-      "reviewedPr": 0,
+      "reviewedPr": 2198,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
       "baseCommit": "cf443aecc3fd26a1ba397098c2961a86b5de0021",
