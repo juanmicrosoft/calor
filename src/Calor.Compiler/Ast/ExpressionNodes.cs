@@ -11,7 +11,7 @@ public abstract class ExpressionNode : AstNode
 
     // Substitution preserves the value of a variable read, not C# constant-expression
     // conversions. Never mark the original expression: it can also occur at its source site.
-    internal bool IsSubstitutedValue { get; private set; }
+    internal bool IsSubstitutedValue { get; private set => AstMutation.Set(ref field, value); }
 
     internal ExpressionNode AsSubstitutedValue()
     {
