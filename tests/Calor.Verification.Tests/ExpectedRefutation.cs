@@ -23,6 +23,11 @@ internal static class ExpectedRefutation
             StatusWriter = TextWriter.Null,
             VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
         });
+        return (result, Verify(result, diagnosticCode));
+    }
+
+    internal static Counterexample Verify(CompilationResult result, string diagnosticCode)
+    {
         Assert.False(result.HasErrors, string.Join(Environment.NewLine, result.Diagnostics.Errors));
         var refutations = result.Diagnostics.Where(d =>
             d.Verification?.Status == ProofStatus.Refuted &&
@@ -30,7 +35,6 @@ internal static class ExpectedRefutation
         Assert.True(refutations.Length == 1,
             $"Expected exactly one refuted contract ({diagnosticCode}); " +
             $"observed {refutations.Length}. " + string.Join(Environment.NewLine, result.Diagnostics));
-        var counterexample = Assert.IsType<Counterexample>(refutations[0].Verification!.Counterexample);
-        return (result, counterexample);
+        return Assert.IsType<Counterexample>(refutations[0].Verification!.Counterexample);
     }
 }
