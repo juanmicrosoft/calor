@@ -4168,7 +4168,7 @@
       "version": "4.6.0",
       "utc": "2026-12-19T05:01:43Z",
       "justification": "https://github.com/juanmicrosoft/calor/issues/875: append twenty-three predicate, null and exclusion controls after the unchanged 750-case replay. Decision 2 adds 46 executions without changing reserves, original credit, oracle or earlier verdicts.",
-      "reviewedPr": 0,
+      "reviewedPr": 2201,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
       "baseCommit": "e70c728fd22c03352b812fc9d752f062efc32050",
