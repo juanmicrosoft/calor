@@ -30,6 +30,211 @@ public sealed class MemberCallObligationTests
     private static Obligation OnlyCall(ObligationTracker tracker)
         => Assert.Single(tracker.Obligations, o => o.CalleeName != null);
 
+    private static string IntegerCall(string type, string caller, string argument, string predicate, bool member,
+        string mode = "checked")
+    {
+        var container = member ? "  class Box public\n" : "";
+        var indent = member ? "    " : "  ";
+        return $"""
+            module Test overflow {mode}
+            {container}{indent}func M private ({type}:v | ({predicate})) → bool
+            {indent}  return true
+            {indent}func Probe public ({caller}) → bool
+            {indent}  !
+            {indent}  return {(member ? "this." : "")}M({argument})
+            """;
+    }
+
+    [Theory]
+    [InlineData("sbyte", sbyte.MinValue)]
+    [InlineData("byte", byte.MaxValue)]
+    [InlineData("short", short.MinValue)]
+    [InlineData("ushort", ushort.MaxValue)]
+    [InlineData("int", int.MinValue)]
+    [InlineData("uint", uint.MaxValue)]
+    [InlineData("long", long.MinValue)]
+    [InlineData("ulong", ulong.MaxValue)]
+    public void ExactIntegerCallsMatchRuntimeWithWarmCache(string type, object edge)
+    {
+        var directory = Directory.CreateTempSubdirectory("integer-call-");
+        try
+        {
+            var predicate = edge is byte or ushort or uint or ulong ? "# < 1" : "# > 0";
+            foreach (var constrained in new[] { true, true, false })
+            {
+                var caller = constrained ? $"{type}:x | ({predicate})" : $"{type}:x";
+                var expected = constrained ? ObligationStatus.Discharged : ObligationStatus.Failed;
+                Assert.Equal(expected, OnlyCall(Solve(IntegerCall(type, caller, "x", predicate, false)).Tracker).Status);
+                var source = IntegerCall(type, caller, "x", predicate, true);
+                var options = new CompilationOptions
+                {
+                    VerifyContracts = true, VerifyRefinements = true, ElideProvenGuards = true,
+                    VerificationCacheOptions = new() { Enabled = true, ProjectDirectory = directory.FullName },
+                    StatusWriter = TextWriter.Null
+                };
+                var result = Program.Compile(source, "integer.calr", options);
+                Assert.True(options.ObligationResults != null, string.Join("\n", result.Diagnostics.Errors));
+                var call = OnlyCall(options.ObligationResults);
+                Assert.Equal(expected, call.Status);
+                Assert.False(call.Outcome!.IsVacuous);
+                Assert.Equal(!constrained, result.HasErrors);
+                var box = CompileBox(result.GeneratedCode);
+                var instance = Activator.CreateInstance(box);
+                var callee = box.GetMethod("M", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                Assert.IsType<ArgumentOutOfRangeException>(Assert.Throws<TargetInvocationException>(
+                    () => callee.Invoke(instance, [edge])).InnerException);
+                var probe = box.GetMethod("Probe")!;
+                var valid = Convert.ChangeType(predicate == "# < 1" ? 0 : 1, edge.GetType());
+                Assert.Equal(true, probe.Invoke(instance, [valid]));
+                if (!constrained)
+                    Assert.IsType<ArgumentOutOfRangeException>(Assert.Throws<TargetInvocationException>(
+                        () => probe.Invoke(instance, [edge])).InnerException);
+            }
+            Assert.NotEmpty(directory.EnumerateFiles("*.json", SearchOption.AllDirectories));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public void ExactCallTypesCoverTranslatorScalarsExceptStrings()
+    {
+        foreach (var scalar in ModeledForms.ScalarTypes)
+        {
+            var type = Migration.TypeMapper.CalorToCSharp(scalar);
+            var call = OnlyCall(Solve(IntegerCall(type, $"{type}:x", "x", "# == #", true)).Tracker);
+            Assert.Equal(scalar == "str" ? ObligationStatus.Unsupported : ObligationStatus.Discharged, call.Status);
+        }
+    }
+
+    [Theory]
+    [InlineData("long", "int:x", "x")]
+    [InlineData("int", "byte:x", "x")]
+    [InlineData("long", "uint:x", "x")]
+    [InlineData("ulong", "uint:x", "x")]
+    [InlineData("byte", "sbyte:x", "x")]
+    [InlineData("ushort", "short:x", "x")]
+    [InlineData("uint", "int:x", "x")]
+    [InlineData("ulong", "long:x", "x")]
+    [InlineData("long", "", "1")]
+    [InlineData("byte", "", "1")]
+    [InlineData("uint", "", "1")]
+    [InlineData("ulong", "", "1U")]
+    [InlineData("long", "byte:x", "x + 1")]
+    [InlineData("long", "short:x", "-x")]
+    [InlineData("byte", "byte:x", "x + x")]
+    [InlineData("uint", "uint:x, int:y", "x + y")]
+    public void NoArgumentConversions(string type, string caller, string argument)
+    {
+        foreach (var member in new[] { false, true })
+            Assert.Equal(ObligationStatus.Unsupported,
+                OnlyCall(Solve(IntegerCall(type, caller, argument, "# == #", member)).Tracker).Status);
+    }
+
+    [Theory]
+    [InlineData("char")]
+    [InlineData("nint")]
+    [InlineData("nuint")]
+    [InlineData("decimal")]
+    [InlineData("float")]
+    [InlineData("double")]
+    [InlineData("string")]
+    [InlineData("Color")]
+    [InlineData("@Int64")]
+    [InlineData("@UInt32")]
+    [InlineData("System.Int64")]
+    public void NonScalarAndLookalikeNamesAreNotIntegerEvidence(string type)
+    {
+        var source = IntegerCall(type, $"{type}:x", "x", "# == #", true);
+        if (type is "Color" or "@Int64" or "@UInt32")
+            source += $"\n  enum {type}\n    Red";
+        Assert.Equal(ObligationStatus.Unsupported, OnlyCall(Solve(source).Tracker).Status);
+    }
+
+    [Theory]
+    [InlineData("unchecked", "uint:x", "# + (1 + 1) > #")]
+    [InlineData("checked", "uint:x", "# + (1 + 1) > #")]
+    [InlineData("unchecked", "uint:x", "((1 + 1) + #) / 2 >= # / 2")]
+    [InlineData("checked", "uint:x", "((1 + 1) + #) / 2 >= # / 2")]
+    [InlineData("unchecked", "uint:x | (# + (1 + 1) < #)", "# < 1")]
+    public void UnsignedConstantExpressionCannotProveWrappingIncrement(string mode, string caller, string predicate)
+    {
+        var source = IntegerCall("uint", caller, "x", predicate, true, mode);
+        var options = new CompilationOptions { VerifyContracts = true, VerifyRefinements = true,
+            VerificationCacheOptions = new() { Enabled = false }, StatusWriter = TextWriter.Null };
+        var result = Program.Compile(source, "wrap.calr", options);
+        Assert.True(options.ObligationResults != null, string.Join("\n", result.Diagnostics.Errors));
+        var site = OnlyCall(options.ObligationResults);
+        Assert.NotEqual(ObligationStatus.Discharged, site.Status);
+        if (mode == "unchecked")
+            Assert.Equal(caller == "uint:x" ? ObligationStatus.Failed : ObligationStatus.Unsupported, site.Status);
+        var box = CompileBox(result.GeneratedCode);
+        foreach (var value in new[] { uint.MaxValue - 1, uint.MaxValue })
+        {
+            var error = Assert.Throws<TargetInvocationException>(() =>
+                box.GetMethod("Probe")!.Invoke(Activator.CreateInstance(box), [value]));
+            if (mode == "checked")
+                Assert.IsType<OverflowException>(error.InnerException);
+            else
+                Assert.Equal("v", Assert.IsType<ArgumentOutOfRangeException>(error.InnerException).ParamName);
+        }
+    }
+
+    [Fact]
+    public void SubstitutionDoesNotTurnIntParameterIntoUnsignedConstant()
+    {
+        var (_, tracker) = Solve("""
+            module Test
+              func M private (int:n, uint:v | (# + n <= 4294967295U)) → bool
+                return true
+              func Probe public (uint:x) → bool
+                !
+                return M(1, x)
+            """);
+        Assert.Equal(ObligationStatus.Failed, OnlyCall(tracker).Status);
+    }
+
+    [Fact]
+    public void ContradictoryUnsignedCallerCannotDischarge()
+    {
+        var source = IntegerCall("uint", "uint:x | (# < 0)", "x", "# == #", true);
+        Assert.Equal(ObligationStatus.Unsupported, OnlyCall(Solve(source).Tracker).Status);
+    }
+
+    [Theory]
+    [InlineData("uint", "4294967295u")]
+    [InlineData("long", "9223372036854775807L")]
+    [InlineData("ulong", "18446744073709551615UL")]
+    public void ExplicitlyTypedLiteralRetainsWidthAndSign(string type, string literal)
+    {
+        var source = IntegerCall(type, "", literal, "# > 0", true);
+        Assert.Equal(ObligationStatus.Discharged, OnlyCall(Solve(source).Tracker).Status);
+    }
+
+    [Theory]
+    [InlineData("byte", 255)]
+    [InlineData("sbyte", 127)]
+    [InlineData("ushort", 65535)]
+    [InlineData("short", 32767)]
+    public void NarrowIncrementDoesNotWrapInArgumentOrPredicate(string type, int max)
+    {
+        var caller = $"{type}:x | (# == {max})";
+        foreach (var source in new[] {
+            IntegerCall("int", caller, "x + 1", $"# <= {max}", true),
+            IntegerCall(type, caller, "x", $"# + 1 <= {max}", true) })
+            Assert.Equal(ObligationStatus.Failed, OnlyCall(Solve(source).Tracker).Status);
+    }
+
+    private static Type CompileBox(string code)
+    {
+        var compilation = CSharpCompilation.Create("Calls_" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble + code)],
+            GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emission = compilation.Emit(stream);
+        Assert.True(emission.Success, string.Join("\n", emission.Diagnostics));
+        return Assembly.Load(stream.ToArray()).GetType("Box")!;
+    }
+
     [Theory]
     [InlineData("this.Upper(1, 2)", ObligationStatus.Discharged)]
     [InlineData("Upper(2, 1)", ObligationStatus.Failed)]
@@ -283,14 +488,7 @@ public sealed class MemberCallObligationTests
                     OnlyCall(options.ObligationResults!).Status);
                 Assert.Equal(value < 0, result.HasErrors);
                 Assert.Contains("ArgumentOutOfRangeException", result.GeneratedCode);
-                var compilation = CSharpCompilation.Create("Calls_" + Guid.NewGuid().ToString("N"),
-                    [CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble + result.GeneratedCode)],
-                    GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-                using var stream = new MemoryStream();
-                var emission = compilation.Emit(stream);
-                Assert.True(emission.Success, string.Join("\n", emission.Diagnostics));
-                var assembly = Assembly.Load(stream.ToArray());
-                var type = assembly.GetType("Box")!;
+                var type = CompileBox(result.GeneratedCode);
                 var box = Activator.CreateInstance(type, [1]);
                 var probe = type.GetMethod("Probe")!;
                 if (value < 0)
@@ -304,7 +502,7 @@ public sealed class MemberCallObligationTests
                 {
                     "new Box(1)" => Activator.CreateInstance(type, [-1]),
                     "this.M(1)" => type.GetMethod("M", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(box, [-1]),
-                    _ => assembly.GetType("Checks")!.GetMethod("Static")!.Invoke(null, [-1])
+                    _ => type.Assembly.GetType("Checks")!.GetMethod("Static")!.Invoke(null, [-1])
                 });
                 Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
             }

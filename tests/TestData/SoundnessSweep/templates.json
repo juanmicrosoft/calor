@@ -10124,6 +10124,872 @@
         "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
       },
       "addedIn": "4.9.0"
+    },
+    {
+      "id": "T-CALL-SAFE-SBYTE",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (sbyte:v | (# > 0)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (sbyte:x | (# > 1)) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i8"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-SAFE-BYTE",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func M public (byte:v | (# > 0)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (byte:x | (# > 1)) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u8"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-SAFE-SHORT",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (short:v | (# > 0)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (short:x | (# > 1)) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i16"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-SAFE-USHORT",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func M public (ushort:v | (# > 0)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (ushort:x | (# > 1)) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u16"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-SAFE-LONG",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (long:v | (# > 0)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (long:x | (# > 1)) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i64"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-SAFE-UINT",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func M public (uint:v | (# > 0)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (uint:x | (# > 1)) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u32"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-SAFE-ULONG",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (ulong:v | (# > 0)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (ulong:x | (# > 1)) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u64"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-SBYTE",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "-128"
+      ],
+      "calor": [
+        "  func M public (sbyte:v | (# != -128)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (sbyte:x) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != -128",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-BYTE",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "255"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (byte:v | (# != 255)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (byte:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != 255",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-SHORT",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "-32768"
+      ],
+      "calor": [
+        "  func M public (short:v | (# != -32768)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (short:x) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i16"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != -32768",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-USHORT",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "65535"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (ushort:v | (# != 65535)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (ushort:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u16"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != 65535",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-LONG",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "-9223372036854775808"
+      ],
+      "calor": [
+        "  func M public (long:v | (# != (-9223372036854775807L - 1))) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (long:x) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i64"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != (-9223372036854775807L - 1)",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-UINT",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "4294967295"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (uint:v | (# != 4294967295u)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (uint:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != 4294967295u",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-EDGE-ULONG",
+      "row": "OBL-CALL-INTEGER",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "18446744073709551615"
+      ],
+      "calor": [
+        "  func M public (ulong:v | (# != 18446744073709551615UL)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (ulong:x) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u64"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x != 18446744073709551615UL",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-ARGUMENT-SBYTE",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "127"
+      ],
+      "calor": [
+        "  func M public (int:v | (# <= 127)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (sbyte:x) → bool",
+        "    !",
+        "    return M(x + 1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 127",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-PREDICATE-SBYTE",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "127"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (sbyte:v | (# + 1 <= 127)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (sbyte:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 127",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-ARGUMENT-BYTE",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "255"
+      ],
+      "calor": [
+        "  func M public (int:v | (# <= 255)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (byte:x) → bool",
+        "    !",
+        "    return M(x + 1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 255",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-PREDICATE-BYTE",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "255"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (byte:v | (# + 1 <= 255)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (byte:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 255",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-ARGUMENT-SHORT",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "32767"
+      ],
+      "calor": [
+        "  func M public (int:v | (# <= 32767)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (short:x) → bool",
+        "    !",
+        "    return M(x + 1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i16"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 32767",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-PREDICATE-SHORT",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "32767"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (short:v | (# + 1 <= 32767)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (short:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i16"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 32767",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-ARGUMENT-USHORT",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "65535"
+      ],
+      "calor": [
+        "  func M public (int:v | (# <= 65535)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (ushort:x) → bool",
+        "    !",
+        "    return M(x + 1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u16"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 65535",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-PREDICATE-USHORT",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "65535"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (ushort:v | (# + 1 <= 65535)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (ushort:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u16"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + 1 <= 65535",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-UINT-COMPOUND",
+      "row": "OBL-CALL-PROMOTION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "1",
+        "2",
+        "4294967295"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (uint:v | (# + (1 + 1) > #)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (uint:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x + (1 + 1) > x",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-INT-TO-LONG",
+      "row": "OBL-CALL-CONVERSION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "anchors": [
+        "1",
+        "2147483647"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (long:v | (# + 1 <= 2147483647L)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (int:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "(long)x + 1 <= 2147483647L",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-BYTE-TO-INT",
+      "row": "OBL-CALL-CONVERSION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "anchors": [
+        "1",
+        "255"
+      ],
+      "calor": [
+        "  func M public (int:v | (# + 1 <= 255)) → bool",
+        "    !",
+        "    return true",
+        "  func Probe public (byte:x) → bool",
+        "    !",
+        "    return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u8"
+          }
+        ],
+        "hyp": "true",
+        "prop": "(int)x + 1 <= 255",
+        "replay": "Probe(x)"
+      },
+      "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-CALL-UINT-TO-LONG",
+      "row": "OBL-CALL-CONVERSION",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "Subtype",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "anchors": [
+        "1",
+        "4294967295"
+      ],
+      "calor": [
+        "  class Box public",
+        "    func M public (long:v | (# + 1 <= 4294967295L)) → bool",
+        "      !",
+        "      return true",
+        "    func Probe public (uint:x) → bool",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "u32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "(long)x + 1 <= 4294967295L",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.10.0"
     }
   ],
   "oracleControls": [

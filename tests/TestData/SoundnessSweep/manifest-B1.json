@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "4.9.0",
+  "registrationVersion": "4.10.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2818,6 +2818,80 @@
         "R1-OBL-UINT-CONSTANT-002"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-UINT-CONSTANT.jsonl"
+    },
+    {
+      "id": "B1:OBL-CALL-INTEGER",
+      "row": "OBL-CALL-INTEGER",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-CALL-INTEGER-001",
+        "R1-OBL-CALL-INTEGER-002",
+        "R1-OBL-CALL-INTEGER-003",
+        "R1-OBL-CALL-INTEGER-004",
+        "R1-OBL-CALL-INTEGER-005",
+        "R1-OBL-CALL-INTEGER-006",
+        "R1-OBL-CALL-INTEGER-007",
+        "R1-OBL-CALL-INTEGER-008",
+        "R1-OBL-CALL-INTEGER-009",
+        "R1-OBL-CALL-INTEGER-010",
+        "R1-OBL-CALL-INTEGER-011",
+        "R1-OBL-CALL-INTEGER-012",
+        "R1-OBL-CALL-INTEGER-013",
+        "R1-OBL-CALL-INTEGER-014"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-CALL-INTEGER.jsonl"
+    },
+    {
+      "id": "B1:OBL-CALL-PROMOTION",
+      "row": "OBL-CALL-PROMOTION",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-CALL-PROMOTION-001",
+        "R1-OBL-CALL-PROMOTION-002",
+        "R1-OBL-CALL-PROMOTION-003",
+        "R1-OBL-CALL-PROMOTION-004",
+        "R1-OBL-CALL-PROMOTION-005",
+        "R1-OBL-CALL-PROMOTION-006",
+        "R1-OBL-CALL-PROMOTION-007",
+        "R1-OBL-CALL-PROMOTION-008",
+        "R1-OBL-CALL-PROMOTION-009"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-CALL-PROMOTION.jsonl"
+    },
+    {
+      "id": "B1:OBL-CALL-CONVERSION",
+      "row": "OBL-CALL-CONVERSION",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-CALL-CONVERSION-001",
+        "R1-OBL-CALL-CONVERSION-002",
+        "R1-OBL-CALL-CONVERSION-003"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-CALL-CONVERSION.jsonl"
     }
   ]
 }

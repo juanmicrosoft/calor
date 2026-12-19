@@ -986,7 +986,7 @@ public sealed class ContractTranslator
         return refusal == null ? _ctx.MkEq(_variables[name].Expr, value!) : null;
     }
 
-    private static string? CanonicalScalarType(string typeName) => NormalizeTypeName(typeName) switch
+    internal static string? CanonicalScalarType(string typeName) => NormalizeTypeName(typeName) switch
     {
         "i8" or "sbyte" => "i8",
         "i16" or "short" => "i16",

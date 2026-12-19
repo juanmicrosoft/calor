@@ -341,6 +341,13 @@ public sealed class ObligationSolver : IDisposable
             // assumptions are inconsistent, retry with preconditions only; if the
             // preconditions themselves are inconsistent, refuse to discharge.
             var consistency = solver.Check();
+            if (obligation.BoundCallSite != null && consistency != Status.SATISFIABLE)
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                    "Call assumptions are not established as satisfiable. Runtime guard kept.")));
+                obligation.SolverDuration = sw.Elapsed;
+                return;
+            }
             if ((usesThrowFallthrough || indexBound != null) && consistency != Status.SATISFIABLE)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
