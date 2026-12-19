@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.1",
   "registration": "F-4",
-  "whitelistSha256": "07663b31425e99339e34c45e81e58abda5a0f5d2b006686474f51eb193ca36fe",
+  "whitelistSha256": "b9a8e16399f5c926dc2788d524c449f271e151792fdceb93ba8528b203af3c52",
   "maximumNestingDepth": 3,
   "positions": [
     "precondition",
@@ -27,8 +27,8 @@
     "mismatches": 0
   },
   "outcomeCounts": {
-    "assumed": 156,
-    "proven": 429,
+    "assumed": 102,
+    "proven": 483,
     "refuted": 585
   },
   "encodingNotes": {
@@ -455,9 +455,7 @@
       "id": "expression-kind:StringLiteralNode",
       "category": "expression-kind",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -468,8 +466,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -676,9 +673,7 @@
       "id": "expression-kind:StringOperationNode",
       "category": "expression-kind",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -689,8 +684,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1119,9 +1113,7 @@
       "id": "string-operation:Contains",
       "category": "string-operation",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1132,8 +1124,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1141,9 +1132,7 @@
       "id": "string-operation:StartsWith",
       "category": "string-operation",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1154,8 +1143,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1163,9 +1151,7 @@
       "id": "string-operation:EndsWith",
       "category": "string-operation",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1176,8 +1162,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1185,9 +1170,7 @@
       "id": "string-operation:Equals",
       "category": "string-operation",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1198,8 +1181,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1207,9 +1189,7 @@
       "id": "string-operation:IsNullOrEmpty",
       "category": "string-operation",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1220,8 +1200,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1295,9 +1274,7 @@
       "id": "string-operation:Concat",
       "category": "string-operation",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1308,8 +1285,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
@@ -1317,9 +1293,7 @@
       "id": "string-comparison-mode:Ordinal",
       "category": "string-comparison-mode",
       "applicable": true,
-      "allowedAssumptions": [
-        "string-model \u2014 the solver\u0027s strings are total, non-null and UTF-8-byte-counted, while .NET\u0027s are nullable and UTF-16-code-unit-counted (D3/D12); a proof touching string semantics is conditional on the value being non-null and ASCII"
-      ],
+      "allowedAssumptions": [],
       "solverHandled": true,
       "cases": 18,
       "provableCases": 9,
@@ -1330,8 +1304,7 @@
       "elides": false,
       "mismatches": 0,
       "statuses": {
-        "assumed": 6,
-        "proven": 3,
+        "proven": 9,
         "refuted": 9
       }
     },
