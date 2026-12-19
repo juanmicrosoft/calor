@@ -15,6 +15,60 @@ namespace Calor.Verification.Tests;
 
 public sealed class QueryScopedDeclarationTests
 {
+    private static string Guarded(string body) => Source("int:x | (# >= -10)", "int", null, body + "\nreturn x")
+        .Replace("\n      !\n", "\n      ! alloc, throw\n", StringComparison.Ordinal);
+
+    [Fact]
+    public void ThrowFallthroughHoldsBothBoundsAndRetainsRuntimeGuardsAcrossEdits()
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var source = Guarded("""
+                if x <= 0
+                  throw new ArgumentException("low")
+                if x > 10
+                  throw new ArgumentException("high")
+                proof x > 0 && x <= 10
+                """);
+            var (result, options) = Compile(source, directory);
+            Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                && d.Message.Contains("1 misses", StringComparison.Ordinal));
+            var check = Assert.Single(options.ObligationResults!.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+            Assert.Equal(ProofStatus.Proven, check.Outcome!.Status);
+            Assert.True(check.Outcome.ElisionHeld);
+            Assert.Contains(check.Outcome.ModelDependencies, d => d.Form == ProofModelRegistry.ThrowFallthrough);
+            Assert.Contains("throw new InvalidOperationException", result.GeneratedCode);
+            // Only contracts are cached. The body obligation must be solved again
+            // even when the companion contract is served from a warm cache.
+            var (warm, repeated) = Compile(source, directory);
+            Assert.Contains(warm.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                && d.Message.Contains("1 hits", StringComparison.Ordinal));
+            Assert.Equal(result.GeneratedCode, warm.GeneratedCode);
+            Assert.True(Assert.Single(repeated.ObligationResults!.Obligations,
+                o => o.Kind == ObligationKind.ProofObligation).Outcome is { Status: ProofStatus.Proven, ElisionHeld: true });
+            using var runtime = Runtime(result);
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [10], out _, out var value));
+            Assert.Equal(10, value);
+            Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [0], out var error, out _));
+            Assert.Contains("ArgumentException", error);
+            Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [11], out error, out _));
+            Assert.Contains("ArgumentException", error);
+
+            var (edited, changed) = Compile(source.Replace("x <= 0", "x < 0", StringComparison.Ordinal), directory);
+            var stale = Assert.Single(changed.ObligationResults!.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+            Assert.Equal(ProofStatus.Unsupported, stale.Outcome!.Status);
+            Assert.Contains(edited.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                && d.Message.Contains("1 hits", StringComparison.Ordinal));
+            using var failing = Runtime(edited);
+            Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [0], out _, out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("string")]
     [InlineData("int[]")]
@@ -245,6 +299,7 @@ public sealed class QueryScopedDeclarationTests
         {
             VerifyContracts = true,
             VerifyRefinements = true,
+            Verbose = cacheDirectory != null,
             StatusWriter = TextWriter.Null,
             VerificationCacheOptions = new VerificationCacheOptions
             {

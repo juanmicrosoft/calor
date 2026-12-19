@@ -217,6 +217,10 @@ public sealed class ObligationSolver : IDisposable
             // when the asserted state is exactly the program's state at the obligation.
             // Every reason it is not is collected here; see the SAT handling below.
             var inexact = new List<string>();
+            var usesThrowFallthrough = false;
+            IEnumerable<string> ModelDependencies() => usesThrowFallthrough
+                ? translator.QueryModelDependencies.Append(ProofModelRegistry.ThrowFallthrough)
+                : translator.QueryModelDependencies;
             var isEntry = obligation.Kind == ObligationKind.RefinementEntry;
 
             // ASSUME: Assert all translatable preconditions. A precondition describes the
@@ -258,6 +262,7 @@ public sealed class ObligationSolver : IDisposable
                     var factExpr = translator.TranslateBoolExpr(fact.Fact);
                     if (factExpr != null)
                     {
+                        usesThrowFallthrough |= fact.IsThrowFallthrough;
                         solver.Assert(factExpr);
                     }
                     else
@@ -281,7 +286,15 @@ public sealed class ObligationSolver : IDisposable
             // discharge every obligation ("assume False, prove anything"). If the
             // assumptions are inconsistent, retry with preconditions only; if the
             // preconditions themselves are inconsistent, refuse to discharge.
-            if (solver.Check() == Status.UNSATISFIABLE)
+            var consistency = solver.Check();
+            if (usesThrowFallthrough && consistency != Status.SATISFIABLE)
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                    "Throwing guard fallthrough is not established as reachable. Runtime check kept.")));
+                obligation.SolverDuration = sw.Elapsed;
+                return;
+            }
+            if (consistency == Status.UNSATISFIABLE)
             {
                 inexact.Add("the path facts at this obligation are inconsistent (it may be unreachable)");
                 solver.Dispose();
@@ -370,7 +383,7 @@ public sealed class ObligationSolver : IDisposable
 
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.AssumedProof(
                     $"Proof is conditional on {string.Join("; and on ", reasons)}. Runtime check kept.",
-                    assumptions)).WithModelDependencies(translator.QueryModelDependencies));
+                    assumptions)).WithModelDependencies(ModelDependencies()));
                 return;
             }
 
@@ -414,7 +427,7 @@ public sealed class ObligationSolver : IDisposable
 
             obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                 status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation))
-                .WithModelDependencies(translator.QueryModelDependencies));
+                .WithModelDependencies(ModelDependencies()));
         }
         catch (Z3Exception ex)
         {
