@@ -4784,7 +4784,7 @@
       "version": "4.11.0",
       "utc": "2026-12-19T18:44:50Z",
       "justification": "https://github.com/juanmicrosoft/calor/issues/1878: append eight explicit scalar proof controls after unchanged 833-case replay. Decision 2 adds 16 executions without changing reserve, original credit, oracle or earlier verdicts.",
-      "reviewedPr": null,
+      "reviewedPr": 2217,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
       "baseCommit": "594ae3d04391e8370fc77ba4883c38f528bc3c07",
