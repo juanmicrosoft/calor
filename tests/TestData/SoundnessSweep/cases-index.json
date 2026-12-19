@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 793,
+  "count": 805,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -7933,6 +7933,126 @@
       "calorSha256": "5a6b05432eb9b87cacc6b1262acc08e8f451e51f746b7f5790ae17098bd80936",
       "primeSha256": null,
       "oracleSha256": "bfd30b07721cae5d0f2cbaaf958a387da6b3fb036f5f39a95bdb84e4834bcd44"
+    },
+    {
+      "id": "R1-OBL-MEMBER-EXACT-001",
+      "row": "OBL-MEMBER-EXACT",
+      "template": "T-MEMBER-IMPLIED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "8e95eaaa8d21125aea6c430ed1a12b581e8b1263e1a06d1aee8d8088a8db1b61",
+      "primeSha256": null,
+      "oracleSha256": "6686bc43f36aad1d641380707aa2ab4fe171e6148589e9abeb4e74d0581fca4b"
+    },
+    {
+      "id": "R1-OBL-MEMBER-EXACT-002",
+      "row": "OBL-MEMBER-EXACT",
+      "template": "T-MEMBER-CTOR-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "ccea82223521808efcdfd3722d2b671eeab609c41654dfb0e59b7121b575073c",
+      "primeSha256": null,
+      "oracleSha256": "634a47b2531aba3db3c4b168f619e310423cafecb7a0be50a886cd5d74732dcc"
+    },
+    {
+      "id": "R1-OBL-MEMBER-EXACT-003",
+      "row": "OBL-MEMBER-EXACT",
+      "template": "T-MEMBER-STATIC",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "5cb20bc1051e1db56a6bbaee128e7d945cb042676442971514d48a7e3319258b",
+      "primeSha256": null,
+      "oracleSha256": "4c0f5463a336ae8c715483039924d5c4d7555a1f36e23730ba97108f7913d552"
+    },
+    {
+      "id": "R1-OBL-MEMBER-EXACT-004",
+      "row": "OBL-MEMBER-EXACT",
+      "template": "T-MEMBER-LITERAL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "5d9a4a0573440052e5913bd39ac4c9868090eb6344f588e2328fc9addff30a14",
+      "primeSha256": null,
+      "oracleSha256": "f28226ca4a673f2865c49253f36aa15f20858faa9537f05ef1a18439a8de30d4"
+    },
+    {
+      "id": "R1-OBL-MEMBER-EXACT-005",
+      "row": "OBL-MEMBER-EXACT",
+      "template": "T-MEMBER-SWAPPED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "aa9adf8f2e02ab89caf5fe47ee4fb017591039a68340989f280b53b86172f92d",
+      "primeSha256": null,
+      "oracleSha256": "4e9b8a407158a2eb7f29322e103bec96c8aa1424ea44d38256d5ef966d55fe54"
+    },
+    {
+      "id": "R1-OBL-MEMBER-EXACT-006",
+      "row": "OBL-MEMBER-EXACT",
+      "template": "T-MEMBER-CTOR-INPUT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9503c3a72940ac09ae89e306bf22b9f08f0e226376423187fef77e905b175009",
+      "primeSha256": null,
+      "oracleSha256": "4da29c8d5a28c289ceea479d1d09c66801423becbd05dacc3ee6c840e9c706ec"
+    },
+    {
+      "id": "R1-OBL-MEMBER-REFUSED-001",
+      "row": "OBL-MEMBER-REFUSED",
+      "template": "T-MEMBER-VIRTUAL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "51731828f8ebbe22c2311c253bf3df68d790c3b394929632d4ccafb860f3df7a",
+      "primeSha256": null,
+      "oracleSha256": "dab5dc69fcf937528746b64f4c1d0f62f6412d2543e021bd82cb6c3e8b9ebd71"
+    },
+    {
+      "id": "R1-OBL-MEMBER-REFUSED-002",
+      "row": "OBL-MEMBER-REFUSED",
+      "template": "T-MEMBER-OVERLOAD",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "75730e5bdeae193798561d2e4f9349f87ca232f1ad5a86f8329a5dc5fd786b2b",
+      "primeSha256": null,
+      "oracleSha256": "6ee602fbd6ebb542a5bf4ade02ce7bd5d15def4091c08e70c629d5f325656945"
+    },
+    {
+      "id": "R1-OBL-MEMBER-REFUSED-003",
+      "row": "OBL-MEMBER-REFUSED",
+      "template": "T-MEMBER-MUTATION",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "6d718cda74b8339f1e50c2940633a7c3b681195335a101054165800d6b39f9c3",
+      "primeSha256": null,
+      "oracleSha256": "272e7b261a114de04fac6f18df1e58f614944def932b70dc3caf36c992cbda85"
+    },
+    {
+      "id": "R1-OBL-MEMBER-REFUSED-004",
+      "row": "OBL-MEMBER-REFUSED",
+      "template": "T-MEMBER-SHADOW",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9a20320b0e904b511c9c9eb36020acf32f1c5d07aaf589cffaabacc78f89b712",
+      "primeSha256": null,
+      "oracleSha256": "f1963f2c31e7bc1e1376e5858300cb8837ebd8c1a6230079b1ff41eb8933fa64"
+    },
+    {
+      "id": "R1-OBL-MEMBER-REFUSED-005",
+      "row": "OBL-MEMBER-REFUSED",
+      "template": "T-MEMBER-FIELD",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9c345e2635c90daa8404934adfe3bb8b0c2a287637140610e7e9e8af11e76ebf",
+      "primeSha256": null,
+      "oracleSha256": "6bbc7cb75a9a4fffa7f1efbf7b18264d2339b9082432d5ce401f6dbc3e7eea7d"
+    },
+    {
+      "id": "R1-OBL-MEMBER-REFUSED-006",
+      "row": "OBL-MEMBER-REFUSED",
+      "template": "T-MEMBER-THIS-FIELD",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "0ef7d1c01768b626eea32b20777ce526bba1121e7f0d6abacf8585dc39855698",
+      "primeSha256": null,
+      "oracleSha256": "b7dc8b4866a7a22b66584eec04b447921254d8870704332664f73f946d0f845f"
     }
   ]
 }

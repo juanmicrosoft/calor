@@ -376,15 +376,31 @@ public sealed class VerifyObligationsTests : IDisposable
     }
 
     [Fact]
-    public void MissingMemberCallEvidenceCannotPassAlongsideCleanProof()
+    public void ExactMemberCallSatisfiesStrictCoverageWithoutChangingSubtype()
+    {
+        var report = Strict(Clean + "\n" + """
+              class Box public
+                func Positive private (int:v | (# > 0)) → int
+                  return v
+                func Invoke private () → int
+                  return this.Positive(1)
+            """, 0);
+        var site = Assert.Single(report.GetProperty("files")[0].GetProperty("evidence").GetProperty("sites").EnumerateArray(),
+            s => s.GetProperty("kind").GetString() == "Subtype");
+        Assert.Equal("proven", site.GetProperty("status").GetString());
+        Assert.Equal("none", site.GetProperty("guard").GetString());
+    }
+
+    [Fact]
+    public void FailedMemberCallOverridesCleanProof()
     {
         var report = Strict(Clean + "\n" + """
               class Box public
                 func Invoke private () → int
                   return Identity(0)
-            """, 3);
-        Assert.Contains(report.GetProperty("files")[0].GetProperty("gaps").EnumerateArray(),
-            g => g.GetString()!.Contains("Missing call-site evidence", StringComparison.Ordinal));
+            """, 1);
+        Assert.Contains(report.GetProperty("files")[0].GetProperty("evidence").GetProperty("sites").EnumerateArray(),
+            s => s.GetProperty("kind").GetString() == "Subtype" && s.GetProperty("status").GetString() == "refuted");
     }
 
     [Fact]

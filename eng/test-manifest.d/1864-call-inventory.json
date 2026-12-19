@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 1,
+  "note": "#1864: count call goals separately from writes and entry satisfiability"
+}

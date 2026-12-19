@@ -48,6 +48,33 @@ public sealed class ProofInventoryTests
     }
 
     [Fact]
+    public void CallsAreCountedOnceApartFromWritesAndEntrySatisfiability()
+    {
+        var file = Measure("""
+            module Test
+              class Box public
+                func M private (int:v | (# > 0)) → int
+                  set v 1
+                  return v
+                func Probe public (int:x) → int
+                  ! mut
+                  return this.M(x)
+                func Local private () → int
+                  let y = 1
+                  return this.M(y)
+            """);
+        Assert.True(file.Verified);
+        Assert.Equal("Calor1121", file.FirstError);
+        var counts = Inventory.Count([file]);
+        Assert.Equal(2, counts.ByKind["CallSite"]);
+        Assert.Equal(1, counts.ByKind["Subtype"]);
+        Assert.Equal(1, counts.RefinementSatisfiability["satisfiable"]);
+        Assert.Equal(4, counts.Total);
+        Assert.Equal(["refuted", "unsupported"], file.Sites.Where(s => s.Kind == "CallSite" && s.Guard == "none")
+            .Select(s => s.Status));
+    }
+
+    [Fact]
     public void RefutedProofOnly_IsNotLostToCompilationFailure()
     {
         var file = Measure("""
