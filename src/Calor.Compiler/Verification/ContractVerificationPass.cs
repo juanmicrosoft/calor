@@ -31,8 +31,7 @@ public sealed class ContractVerificationPass
     public ModuleVerificationResult Verify(ModuleNode module)
         => Verify(module, null);
 
-    internal ModuleVerificationResult Verify(ModuleNode module,
-        IReadOnlyDictionary<ExpressionNode, BoundCallExpression>? boundCalls)
+    internal ModuleVerificationResult Verify(ModuleNode module, Binder? binder)
     {
         // Check if Z3 is available
         if (!Z3ContextFactory.IsAvailable)
@@ -48,18 +47,16 @@ public sealed class ContractVerificationPass
 
         // Call the core verification method which uses Z3 types
         // This is in a separate method to prevent JIT from loading Z3 types when Z3 is unavailable
-        if (boundCalls == null)
+        if (binder == null)
         {
-            var binder = new Binder(new DiagnosticBag());
+            binder = new Binder(new DiagnosticBag());
             binder.Bind(module);
-            boundCalls = binder.BoundVerificationCalls;
         }
-        return VerifyCore(module, boundCalls);
+        return VerifyCore(module, binder);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private ModuleVerificationResult VerifyCore(ModuleNode module,
-        IReadOnlyDictionary<ExpressionNode, BoundCallExpression> boundCalls)
+    private ModuleVerificationResult VerifyCore(ModuleNode module, Binder binder)
     {
         var results = new List<FunctionVerificationResult>();
         var userTypeRegistry = ContractTranslator.BuildUserTypeRegistry(module);
@@ -68,8 +65,9 @@ public sealed class ContractVerificationPass
         using var verifier = new Z3Verifier(
             ctx, _options.TimeoutMs, userTypeRegistry, module.ShouldCheckIntegerOverflow())
         {
-            BoundCalls = boundCalls,
-            AllowEstablishedArrayAllocations = !module.HasObliviousNullability()
+            BoundCalls = binder.BoundVerificationCalls,
+            NullGuards = binder.VerificationNullGuards,
+            AllowEstablishedReferences = !module.HasObliviousNullability()
         };
         // #778: the cache key/validity is solver-config-aware — pass the live timeout
         // so a cached Unproven from a smaller budget is not served to a larger one.

@@ -66,7 +66,7 @@ public sealed class ContractTranslator
     /// Z3 verification cache but forgot the version bump (the failure mode
     /// #961 landed by hand in 0.13.2).
     /// </remarks>
-    public const string SemanticsVersion = "z3-executable-semantics-v20";
+    public const string SemanticsVersion = "z3-executable-semantics-v21";
 
     private readonly Context _ctx;
     private readonly Dictionary<string, (Expr Expr, string Type)> _variables = new();
@@ -132,11 +132,14 @@ public sealed class ContractTranslator
 
     private record struct BitVecInfo(uint Width, bool IsSigned);
 
-    /// <summary>
-    /// Tracks metadata for string expressions (nullable flag for future null handling).
-    /// </summary>
-    private record struct StringInfo(bool IsNullable);
-    private readonly Dictionary<Expr, StringInfo> _stringInfo = new();
+    // Track sources, not solver expression identity: the same term can be reached
+    // through both an established binding and an untrusted declaration.
+    internal bool AllowEstablishedStrings { get; set; }
+    internal bool EstablishedStringResult { get; set; }
+    internal string? GuardedParameter { get; set; }
+    private bool _requiresStringAssumption;
+    internal bool RequiresStringAssumption =>
+        TouchedStringTheory && (!AllowEstablishedStrings || _requiresStringAssumption);
 
     /// <summary>
     /// Tracks metadata for array expressions (element type and length expression).
@@ -849,7 +852,7 @@ public sealed class ContractTranslator
         // `a$length`); a caller-supplied `a$length` would otherwise be the same variable.
         if (name.Contains('$'))
             return false;
-        var expr = CreateVariableForType(name, typeName);
+        var expr = CreateVariableForType(name, typeName, name == GuardedParameter || name == "result" && EstablishedStringResult);
         if (expr == null)
             return false;
 
@@ -894,6 +897,10 @@ public sealed class ContractTranslator
         {
             if (_touchedEstablishedArrayAllocation)
                 yield return ProofModelRegistry.EstablishedArrayAllocation;
+            if (TouchedStringTheory && !RequiresStringAssumption)
+                yield return ProofModelRegistry.EstablishedString;
+            if (GuardedParameter != null)
+                yield return ProofModelRegistry.ThrowFallthrough;
             if (_registeredVariableTypes.Any(pair =>
                 !_variables.ContainsKey(pair.Key) && CanonicalScalarType(pair.Value) == null))
                 yield return ProofModelRegistry.QueryLocalDeclarations;
@@ -927,7 +934,7 @@ public sealed class ContractTranslator
 
     /// <summary>
     /// #1516: declares an immutable local bound to <paramref name="definition"/> and returns the equation
-    /// `name == definition`, or null with <paramref name="refusal"/>. Only integer and bool locals are
+    /// `name == definition`, or null with <paramref name="refusal"/>. Only integer, bool and established string locals are
     /// declared, and only when the definition's modeled type (width and signedness) is exactly the
     /// declared type: an implicit conversion at the binding is not modeled.
     /// </summary>
@@ -937,6 +944,9 @@ public sealed class ContractTranslator
         var value = Translate(definition);
         string? modeledType = value switch
         {
+            SeqExpr when AllowEstablishedStrings && !RequiresStringAssumption
+                && definition is StringLiteralNode or ReferenceNode or StringOperationNode { Operation: StringOp.Concat }
+                => "string",
             BoolExpr => "bool",
             BitVecExpr bits when _exprInfo.TryGetValue(bits, out var info) && info.Width == bits.SortSize
                 && bits.SortSize is 8 or 16 or 32 or 64
@@ -947,11 +957,16 @@ public sealed class ContractTranslator
             refusal = "has a defining expression the verifier cannot model ("
                 + (DiagnoseTranslationFailure(definition) ?? "unsupported form") + ")";
         else if (modeledType == null)
-            refusal = "has a type the verifier does not model for locals (only integers and bool)";
-        else if (typeName != null && CanonicalScalarType(typeName) != modeledType)
+            refusal = "has a type the verifier does not model for locals (only integers, bool and established strings)";
+        else if (typeName != null && (modeledType == "string" ? typeName is not ("string" or "str")
+            : CanonicalScalarType(typeName) != modeledType))
             refusal = $"is declared '{typeName}' but defined by a '{modeledType}' expression; the conversion is not modeled";
-        else if (IsKnownVariable(name) || !DeclareVariable(name, modeledType))
+        else if (IsKnownVariable(name) || name.Contains('$'))
             refusal = "cannot be declared in the solver (its name is taken or reserved)";
+        else if (modeledType == "string")
+            _variables[name] = (value, modeledType);
+        else if (!DeclareVariable(name, modeledType))
+            refusal = "cannot be declared in the solver";
         return refusal == null ? _ctx.MkEq(_variables[name].Expr, value!) : null;
     }
 
@@ -1763,7 +1778,7 @@ public sealed class ContractTranslator
         return null;
     }
 
-    private Expr? CreateVariableForType(string name, string typeName)
+    private Expr? CreateVariableForType(string name, string typeName, bool establishedString = false)
     {
         // '$' names are reserved for synthetic solver variables (every caller-named path,
         // including quantifier bound variables, comes through here).
@@ -1808,7 +1823,7 @@ public sealed class ContractTranslator
 
             "bool" => _ctx.MkBoolConst(Z3Name(name)),
             // String type - uses Z3's native string theory
-            "string" or "str" => TrackString((SeqExpr)_ctx.MkConst(Z3Name(name), _ctx.StringSort)),
+            "string" or "str" => TrackString((SeqExpr)_ctx.MkConst(Z3Name(name), _ctx.StringSort), !establishedString),
             // Unsupported types
             "f32" or "f64" or "float" or "double" => null,
             _ => CreateUserDefinedTypeVariable(name, normalizedType, typeName)
@@ -1984,6 +1999,7 @@ public sealed class ContractTranslator
     private Sort MarkStringSort()
     {
         TouchedStringTheory = true;
+        _requiresStringAssumption = true;
         return _ctx.StringSort;
     }
 
@@ -2112,7 +2128,7 @@ public sealed class ContractTranslator
     private SeqExpr TrackString(SeqExpr expr, bool isNullable = false)
     {
         TouchedStringTheory = true;
-        _stringInfo[expr] = new StringInfo(isNullable);
+        _requiresStringAssumption |= isNullable;
         return expr;
     }
 
@@ -2336,6 +2352,9 @@ public sealed class ContractTranslator
         // Operations whose RESULT is not a string (Length, IndexOf, Contains…) never reach
         // TrackString, but they are still carried by the string theory's axioms.
         TouchedStringTheory = true;
+        if (node.Operation is not (StringOp.Contains or StringOp.StartsWith or StringOp.EndsWith
+            or StringOp.Equals or StringOp.IsNullOrEmpty or StringOp.Concat))
+            _requiresStringAssumption = true;
 
         // D4, closed by refusal (mirrors D9/string.Replace). A non-ordinal comparison mode used to
         // add a warning and then translate as ORDINAL anyway — the solver proved under one semantics

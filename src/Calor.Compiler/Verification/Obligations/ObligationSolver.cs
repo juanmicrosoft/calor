@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Calor.Compiler.Ast;
+using Calor.Compiler.Binding;
 using Calor.Compiler.Verification.Z3;
 using Microsoft.Z3;
 
@@ -16,6 +17,7 @@ public sealed class ObligationSolver : IDisposable
     private HashSet<string> _propertyNames = new(StringComparer.Ordinal);
     private bool _opaqueMembers;
     private bool _checkIntegerOverflow = true;
+    private bool _allowEstablishedReferences;
     private bool _disposed;
 
     public ObligationSolver(Context ctx, uint timeoutMs = VerificationOptions.DefaultTimeoutMs)
@@ -30,8 +32,13 @@ public sealed class ObligationSolver : IDisposable
     public void SolveAll(
         ObligationTracker tracker,
         ModuleNode module)
+        => SolveAll(tracker, module, null);
+
+    internal void SolveAll(ObligationTracker tracker, ModuleNode module,
+        Binder? binder)
     {
         _checkIntegerOverflow = module.ShouldCheckIntegerOverflow();
+        _allowEstablishedReferences = !module.HasObliviousNullability();
         _propertyNames = FactCollector.PropertyNames(module);
         _opaqueMembers = FactCollector.HasOpaqueMembers(module);
         // Build a lookup of function info for parameter declarations
@@ -45,7 +52,7 @@ public sealed class ObligationSolver : IDisposable
 
             if (functionInfo.TryGetValue(obligation.FunctionId, out var info))
             {
-                SolveObligation(obligation, info, userTypeRegistry);
+                SolveObligation(obligation, info, userTypeRegistry, binder);
             }
             else
             {
@@ -58,7 +65,8 @@ public sealed class ObligationSolver : IDisposable
     private void SolveObligation(
         Obligation obligation,
         FunctionInfo info,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> userTypeRegistry)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> userTypeRegistry,
+        Binder? binder)
     {
         var sw = Stopwatch.StartNew();
 
@@ -91,7 +99,15 @@ public sealed class ObligationSolver : IDisposable
             return;
         }
 
-        var translator = new ContractTranslator(_ctx);
+        var translator = new ContractTranslator(_ctx)
+        {
+            AllowEstablishedStrings = _allowEstablishedReferences,
+            BoundCalls = binder?.BoundVerificationCalls
+        };
+        if (_allowEstablishedReferences && info.Preconditions.Count == 0
+            && obligation.Kind == ObligationKind.ProofObligation
+            && !FunctionBodyEncoder.ContainsArrayElementRead(obligation.Condition))
+            translator.GuardedParameter = info.Facts.GuardedParameterAtProof(obligation.Span, binder?.VerificationNullGuards);
         translator.SetUserTypeRegistry(userTypeRegistry);
 
         // Register each true type; only terms translated into this query mint sorts.
@@ -144,7 +160,8 @@ public sealed class ObligationSolver : IDisposable
         {
             var locals = new List<(string Name, string? TypeName, ExpressionNode Definition)>();
             var refusal = info.Facts.ResolveProofLocals(
-                obligation.Condition, translator.KnownVariableNames.ToHashSet(StringComparer.Ordinal), locals);
+                obligation.Condition, translator.KnownVariableNames.ToHashSet(StringComparer.Ordinal), locals,
+                translator.NormalizeBclExpression);
             foreach (var (name, typeName, definition) in locals)
             {
                 if (refusal != null)
@@ -352,10 +369,10 @@ public sealed class ObligationSolver : IDisposable
             // `Discharged` makes CSharpEmitter drop the `if (!(cond)) throw` for a refinement
             // obligation, exactly as `Proven` elides a postcondition. It shares the string theory
             // with the contract path, so it needs the same demotion: a refinement predicate like
-            // `(> (len #) INT:0)` is carried by a null-blind, byte-counted model. Assumed maps
+            // `(> (len #) INT:0)` is carried by a null-blind model. Assumed maps
             // away from Discharged (ProofOutcome.ToObligationStatus), so the guard survives.
             if (status == Status.UNSATISFIABLE
-                && (translator.TouchedStringTheory || translator.TouchedNullableReferenceSort || arithmeticAssumed))
+                && (translator.RequiresStringAssumption || translator.TouchedNullableReferenceSort || arithmeticAssumed))
             {
                 // Name the divergence that ACTUALLY carried the proof. An earlier revision
                 // parameterized the assumption list but left the reason hardcoded to the string
@@ -368,7 +385,7 @@ public sealed class ObligationSolver : IDisposable
                     assumptions.Add(Z3Verifier.CheckedArithmeticAssumption);
                     reasons.Add("checked arithmetic completing without overflow");
                 }
-                if (translator.TouchedStringTheory)
+                if (translator.RequiresStringAssumption)
                 {
                     assumptions.Add(Z3Verifier.StringModelAssumption);
                     reasons.Add("the solver's string theory, whose strings are non-null while .NET's are " +

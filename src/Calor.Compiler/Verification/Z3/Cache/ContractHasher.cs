@@ -132,6 +132,11 @@ public sealed class ContractHasher
                     break;
 
                 case IfStatementNode ifStmt:
+                    // A terminating null guard depends on binder selection, not just syntax.
+                    if (ifStmt.ThenBody is [ThrowStatementNode] && ifStmt.Condition is BinaryOperationNode
+                        { Operator: BinaryOperator.Equal, Left: ReferenceNode { IsNullLiteral: true } }
+                        or BinaryOperationNode { Operator: BinaryOperator.Equal, Right: ReferenceNode { IsNullLiteral: true } })
+                        SawUnhashedKind = true;
                     sb.Append("IF(");
                     AppendExpression(sb, ifStmt.Condition);
                     sb.Append("){");
