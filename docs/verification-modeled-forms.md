@@ -63,7 +63,8 @@ Division, modulo, comparisons, and right-shift are signedness-aware: both-effect
 5. **Computed array bases** (method returns, nested accesses) for element access or length.
 6. **`object`/`dynamic`, delegate types** as variables.
 7. **Generic-typed values** (including `Option<T>`/`Result<T,E>`-typed ones) — they fall to uninterpreted sorts at best; contracts over their *contents* are not modeled. Constrains Phase 0 fixture authoring.
-8. Anything not listed in §2 (default case `:246`).
+8. **Null literals** in solver expressions remain unsupported by [the 0.35 reference-null decision](plans/0.35-reference-null-decision.md); a dereference does not establish a non-null fact.
+9. Anything not listed in §2 (default case `:246`).
 
 ## 4. Known semantic divergences from C# (tracked as defects per strategy §5.2 rule 4)
 
