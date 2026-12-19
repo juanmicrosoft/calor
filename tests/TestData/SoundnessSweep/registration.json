@@ -4016,6 +4016,31 @@
         "semanticsVersion": "z3-executable-semantics-v20"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.5.0",
+      "utc": "2026-12-19T02:21:00Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1849: add eleven throwing-guard controls after the unchanged 739-case replay. Decision 2 adds 22 executions, preserving reserves, original credit, oracle and all prior verdicts.",
+      "reviewedPr": 2198,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "cf443aecc3fd26a1ba397098c2961a86b5de0021",
+      "event": "1999050f5bda9b63f520fbdcaa3b5e416b9f7842",
+      "frozenAtUtc": "2026-12-19T03:52:29Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 750,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "d0159b72996301ac9f02335029742750a96ce218",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "0ed226b02799024742767ad86ad50f7a7cf0d5a9ddc09ff2317c93307b4f0387",
+      "fixtureSha256": "1ea58355310bd8e17be77f20dd6eb755c2e6224d0a57d591936192e8f74eb030",
+      "translator": {
+        "blob": "67a5198fb0143eee21fb81ef0121a7cbc5c040b1",
+        "semanticsVersion": "z3-executable-semantics-v20"
+      },
+      "verdictChanges": []
     }
   ]
 }
