@@ -163,5 +163,4 @@ tools/Calor.ProofInventory/Program.cs
 # #1966 — kernel mutation generator. Use the Calor compiler's AST to select
 # function-body sites and lexer spans to preserve source outside each edit.
 # The round-trip harness mutates C# before conversion, not frozen Calor.
-# pending
 tools/Calor.KernelMutations/Program.cs
