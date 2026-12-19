@@ -4,6 +4,7 @@ using Calor.Compiler.Binding.BoundTypes;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.TypeChecking;
+using Calor.Compiler.Verification.Z3;
 
 namespace Calor.Compiler.Verification.Obligations;
 
@@ -167,16 +168,28 @@ public sealed class ObligationGenerator
         }
 
         private static bool ExactArgumentType(BoundType actual, string type)
-            => (type, actual) switch
+        {
+            // Translator aliases such as Int64 can also name source declarations.
+            // Only accept the scalar itself or its exact emitted keyword.
+            if (ContractTranslator.CanonicalScalarType(type) is not { } scalar)
+                return false;
+            var keyword = Migration.TypeMapper.CalorToCSharp(scalar);
+            if (type != scalar && type != keyword)
+                return false;
+            return actual switch
             {
-                ("i32" or "int" or "INT", PrimitiveBoundType { Name: "INT", Bits: null or 32, Signed: null or true }) => true,
-                ("i32" or "int" or "INT", NominalBoundType { QualifiedName: "INT" or "int" or "i32", Declaration: null, RoslynSymbol: null }) => true,
-                ("i32" or "int" or "INT", NominalBoundType { RoslynSymbol.SpecialType: Microsoft.CodeAnalysis.SpecialType.System_Int32 }) => true,
-                ("bool" or "BOOL", PrimitiveBoundType { Name: "BOOL" }) => true,
-                ("bool" or "BOOL", NominalBoundType { QualifiedName: "BOOL" or "bool", Declaration: null, RoslynSymbol: null }) => true,
-                ("bool" or "BOOL", NominalBoundType { RoslynSymbol.SpecialType: Microsoft.CodeAnalysis.SpecialType.System_Boolean }) => true,
+                PrimitiveBoundType { Name: "BOOL" } => scalar == "bool",
+                PrimitiveBoundType { Name: "INT" } p =>
+                    ContractTranslator.TryGetIntegerType(scalar, out var width, out var signed)
+                    && (p.Bits ?? 32) == width && (p.Signed ?? true) == signed,
+                NominalBoundType { Declaration: null, RoslynSymbol: { } symbol } =>
+                    symbol.SpecialType != Microsoft.CodeAnalysis.SpecialType.None && symbol.ToDisplayString() == keyword,
+                NominalBoundType { Declaration: null, RoslynSymbol: null } n =>
+                    n.QualifiedName == scalar || n.QualifiedName == keyword
+                    || n.QualifiedName == TypeIdentity.Canonicalize(scalar),
                 _ => false
             };
+        }
 
         private static IEnumerable<(AstNode Node, bool Conditional)> Calls(AstNode node, bool conditional = false)
         {
@@ -288,6 +301,7 @@ public sealed class ObligationGenerator
                 var label = labels?.ElementAtOrDefault(i) ?? target.Parameters[i].Name;
                 var parameter = target.Parameters.FirstOrDefault(p => p.Name == label);
                 if (parameter == null || !FactCollector.IsPlainCallArgument(args[i])
+                    || ContractTranslator.ContainsRefusedLiteral(args[i])
                     || !ExactArgumentType(actuals[i].Type, parameter.TypeName) || !ParameterReads(actuals[i], caller)
                     || !arguments.TryAdd(label, args[i]))
                     return null;
@@ -305,10 +319,35 @@ public sealed class ObligationGenerator
                     parameters.Any(p => p.Name == variable.Name && p.IdentifierSpan == variable.DeclarationSpan
                         && p.Modifier == ParameterModifier.None && ExactArgumentType(argument.Type, p.TypeName)),
                 BoundIntLiteral or BoundBoolLiteral => true,
-                BoundBinaryExpression or BoundUnaryExpression or BoundConditionalExpression =>
-                    argument.Children.All(child => ParameterReads(child, parameters)),
+                BoundConditionalExpression c =>
+                    c.WhenTrue.Type.Equals(c.WhenFalse.Type)
+                    && argument.Children.All(child => ParameterReads(child, parameters)),
+                BoundBinaryExpression b => ExactPromotion(b)
+                    && argument.Children.All(child => ParameterReads(child, parameters)),
+                BoundUnaryExpression u => (u.Operator == UnaryOperator.Not
+                        || ExactArgumentType(u.Type, "int") || ExactArgumentType(u.Type, "long"))
+                    && ParameterReads(u.Operand, parameters),
                 _ => false
             };
+
+        // The binder uses numeric rank, which can keep a narrow operand's type
+        // or pick the first of int and uint. Neither is a C# promotion rule.
+        private static bool ExactPromotion(BoundBinaryExpression binary)
+        {
+            if (ExactArgumentType(binary.Type, "bool") || ExactArgumentType(binary.Type, "long")
+                || ExactArgumentType(binary.Type, "ulong"))
+                return true;
+            var unsigned = ExactArgumentType(binary.Type, "uint");
+            if (!unsigned && !ExactArgumentType(binary.Type, "int"))
+                return false;
+            if (binary.Operator is BinaryOperator.LeftShift or BinaryOperator.RightShift)
+                return true;
+            if (!unsigned)
+                return !binary.Children.Any(child => ExactArgumentType(child.Type, "uint"));
+            return binary.Children.All(child => ExactArgumentType(child.Type, "uint")
+                || ExactArgumentType(child.Type, "byte") || ExactArgumentType(child.Type, "ushort")
+                || child is BoundIntLiteral { Value: >= 0 } && ExactArgumentType(child.Type, "int"));
+        }
     }
 
     private void GenerateForMethod(MethodNode method, ClassDefinitionNode cls)

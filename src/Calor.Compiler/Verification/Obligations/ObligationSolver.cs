@@ -102,6 +102,7 @@ public sealed class ObligationSolver : IDisposable
         var translator = new ContractTranslator(_ctx)
         {
             AllowEstablishedStrings = _allowEstablishedReferences,
+            ObligationCallSite = obligation.BoundCallSite,
             BoundCalls = binder?.BoundVerificationCalls
         };
         if (_allowEstablishedReferences && info.Preconditions.Count == 0
@@ -330,7 +331,7 @@ public sealed class ObligationSolver : IDisposable
             foreach (var equation in localEquations)
                 solver.Assert(equation);
             AssertBindings();
-            if (translator.DeclarationRefusalReason is { } declarationRefusal)
+            if ((translator.DeclarationRefusalReason ?? translator.CallPromotionRefusal) is { } declarationRefusal)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(declarationRefusal)));
                 return;
@@ -341,6 +342,13 @@ public sealed class ObligationSolver : IDisposable
             // assumptions are inconsistent, retry with preconditions only; if the
             // preconditions themselves are inconsistent, refuse to discharge.
             var consistency = solver.Check();
+            if (obligation.BoundCallSite != null && consistency != Status.SATISFIABLE)
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                    "Call assumptions are not established as satisfiable. Runtime guard kept.")));
+                obligation.SolverDuration = sw.Elapsed;
+                return;
+            }
             if ((usesThrowFallthrough || indexBound != null) && consistency != Status.SATISFIABLE)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(

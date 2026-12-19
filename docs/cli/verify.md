@@ -38,8 +38,10 @@ calls from functions, methods, constructors and operator bodies. This includes
 static and instance methods and `new T(...)`. The CLI reports `Subtype` with
 role `call`; the proof inventory groups these sites as `CallSite`. A failed
 call reports `Calor1121` and exits 1. An unsupported call blocks a strict pass.
-The verifier requires a unique source target, exact `int` or `bool` arguments
-and predicates over the callee's own parameters. It refuses dynamic dispatch,
+The verifier requires a unique source target and predicates over the callee's
+own parameters. Arguments must match `bool` or the exact width and signedness
+of an 8-, 16-, 32- or 64-bit integer parameter. Implicit conversions, including
+an `int` literal passed to `long`, stay unsupported. It refuses dynamic dispatch,
 overloads and unmodeled argument evaluation. Calls into partial classes or
 partial named modules stay unsupported: a single file cannot rule out
 additional overloads in another part. A proof never removes the

@@ -76,6 +76,8 @@ public sealed class ContractTranslator
     private readonly Binder _receiverBinder = new(new DiagnosticBag());
     private readonly HashSet<ExpressionNode> _bclLengths = new(ReferenceEqualityComparer.Instance);
     internal IReadOnlyDictionary<ExpressionNode, BoundCallExpression>? BoundCalls { get; set; }
+    internal AstNode? ObligationCallSite { get; init; }
+    internal string? CallPromotionRefusal { get; private set; }
 
     internal IReadOnlyList<BoolExpr> BindingConstraints => _bindingConstraints;
 
@@ -980,7 +982,7 @@ public sealed class ContractTranslator
         return refusal == null ? _ctx.MkEq(_variables[name].Expr, value!) : null;
     }
 
-    private static string? CanonicalScalarType(string typeName) => NormalizeTypeName(typeName) switch
+    internal static string? CanonicalScalarType(string typeName) => NormalizeTypeName(typeName) switch
     {
         "i8" or "sbyte" => "i8",
         "i16" or "short" => "i16",
@@ -1245,6 +1247,13 @@ public sealed class ContractTranslator
         // Refuse operand typings that have no executable C# semantics.
         if (left is BitVecExpr lRefuse && right is BitVecExpr rRefuse)
         {
+            if (ObligationCallSite != null && node.Operator is not (BinaryOperator.LeftShift or BinaryOperator.RightShift)
+                && (UncertainCallPromotion(lRefuse, rRefuse, node.Right)
+                    || UncertainCallPromotion(rRefuse, lRefuse, node.Left)))
+            {
+                CallPromotionRefusal = "Constant-expression conversion beside uint is not established at this call.";
+                return Refuse(CallPromotionRefusal);
+            }
             var refusal = DiagnoseUnmodeledBitVecTyping(node.Operator, lRefuse, rRefuse);
             if (refusal != null)
                 return Refuse(refusal);
@@ -1313,6 +1322,15 @@ public sealed class ContractTranslator
             _ => null
         };
     }
+
+    // C# converts nonnegative int constants beside uint to uint, but the solver
+    // recognizes only literals. Conversely, substituting an int literal for a
+    // parameter must not turn the callee's long arithmetic into uint arithmetic.
+    private bool UncertainCallPromotion(BitVecExpr unsigned, BitVecExpr other, ExpressionNode source)
+        => unsigned.SortSize == 32 && !IsSigned(unsigned) && other.SortSize == 32 && IsSigned(other)
+            && source is not ReferenceNode and not SelfRefNode
+            && (source is not IntLiteralNode || Analysis.RecursiveAstWalker.GetAllChildren(ObligationCallSite!)
+                .Any(child => ReferenceEquals(child, source)));
 
     /// <summary>
     /// W1 Slice 1 (T1): names the bit-vector operand typings whose solver
