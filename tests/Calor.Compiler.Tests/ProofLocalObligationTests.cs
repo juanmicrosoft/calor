@@ -1,9 +1,13 @@
+using System.Reflection;
 using Calor.Compiler.Ast;
+using Calor.Compiler.CodeGen;
 using Calor.Compiler.Analysis;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification.Obligations;
 using Calor.Compiler.Verification.Z3;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Calor.Compiler.Tests;
@@ -16,6 +20,81 @@ namespace Calor.Compiler.Tests;
 /// </summary>
 public sealed class ProofLocalObligationTests
 {
+    [Theory]
+    [InlineData("unchecked", "x + (1 + 1)")]
+    [InlineData("unchecked", "((3 * 2) - 4) + x")]
+    [InlineData("checked", "x + (1 + 1)")]
+    [InlineData("checked", "(1 << 1) + x")]
+    public void CompoundConstantGuardMatchesClr(string mode, string sum)
+    {
+        var source = $$"""
+            module Probe Probe overflow {{mode}}
+              func Explicit public (uint:x) → void
+                !
+                proof {{sum}} > x
+            """;
+        var options = new CompilationOptions
+        {
+            VerifyRefinements = true, VerifyContracts = true, ElideProvenGuards = true,
+            VerificationCacheOptions = new() { Enabled = false }, StatusWriter = TextWriter.Null
+        };
+        var result = Program.Compile(source, "probe.calr", options);
+        Assert.NotNull(options.ObligationResults);
+        var proof = Assert.Single(options.ObligationResults.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+        AssertNotDischarged(proof);
+        if (mode == "unchecked")
+            Assert.Equal(ObligationStatus.Failed, proof.Status);
+        Assert.Contains("Proof obligation", result.GeneratedCode);
+        var compilation = CSharpCompilation.Create("Probe_" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble + result.GeneratedCode)],
+            GeneratedCSharpCompiler.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emission = compilation.Emit(stream);
+        Assert.True(emission.Success, string.Join("\n", emission.Diagnostics));
+        var method = Assembly.Load(stream.ToArray()).GetType("Probe.ProbeModule")!.GetMethod("Explicit")!;
+        foreach (var x in new[] { 0u, uint.MaxValue - 2, uint.MaxValue - 1, uint.MaxValue })
+        {
+            if (x <= uint.MaxValue - 2)
+                method.Invoke(null, [x]);
+            else
+                Assert.IsType(mode == "checked" ? typeof(OverflowException) : typeof(InvalidOperationException),
+                    Assert.Throws<TargetInvocationException>(() => method.Invoke(null, [x])).InnerException);
+        }
+    }
+
+    [SkippableFact]
+    public void RuntimeSignedOperandDoesNotAcquireConstantConversion()
+    {
+        Assert.Equal(ObligationStatus.Discharged, SolveProof("""
+            let int:k = 1 + 1
+            proof (k + x > x) && (x + ((n - n) + 2) > x)
+            """, "uint:x, int:n").Status);
+    }
+
+    [SkippableFact]
+    public void SubstitutedCompoundLocalStillUsesLongAtUIntMaxValue()
+    {
+        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        var options = new CompilationOptions
+        {
+            VerifyContracts = true, VerificationCacheOptions = new() { Enabled = false },
+            StatusWriter = TextWriter.Null
+        };
+        var result = Program.Compile("""
+            module Probe Probe overflow unchecked
+              func Larger public (uint:x) → bool
+                !
+                => result
+                let int:k = 1 + 1
+                return x + k > x
+            """, "local.calr", options);
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+        var outcome = Assert.Single(Assert.Single(options.VerificationResults!.Functions)
+            .PostconditionResults).EffectiveOutcome;
+        Assert.Equal(Verification.ProofStatus.Proven, outcome.Status);
+        Assert.False(outcome.IsVacuous);
+    }
+
     private static Obligation SolveProof(string body, string parameters = "int:x", string prelude = "")
     {
         Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");

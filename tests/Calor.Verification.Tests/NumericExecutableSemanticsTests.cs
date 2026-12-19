@@ -3,6 +3,8 @@ using Calor.Compiler.Ast;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification;
 using Calor.Compiler.Verification.Z3;
+using Calor.Compiler.Verification.Z3.Cache;
+using Calor.Compiler.Verification.Obligations;
 using Microsoft.CSharp.RuntimeBinder;
 using Xunit;
 
@@ -10,6 +12,69 @@ namespace Calor.Verification.Tests;
 
 public sealed class NumericExecutableSemanticsTests
 {
+    [SkippableFact]
+    public void SubstitutionPreservesRuntimePromotionWithoutChangingTheSourceExpression()
+    {
+        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        using var context = Z3ContextFactory.Create();
+        var translator = new ContractTranslator(context);
+        translator.DeclareVariable("x", "u32");
+        ExpressionNode Sum(ExpressionNode operand) => new BinaryOperationNode(Span, BinaryOperator.Add,
+            Reference("x"), new BinaryOperationNode(Span, BinaryOperator.Add, operand, Literal(1)));
+        foreach (var value in new ExpressionNode[] { Literal(1),
+            new BinaryOperationNode(Span, BinaryOperator.Subtract, Literal(3), Literal(2)) })
+        {
+            var substituted = FactCollector.SubstituteCallParameters(Sum(Reference("k")),
+                new Dictionary<string, ExpressionNode> { ["x"] = Reference("x"), ["k"] = value });
+            Assert.NotNull(substituted);
+            Assert.Equal(64u, translator.TranslateBitVecExpr(substituted)!.SortSize);
+            Assert.Equal(64u, translator.TranslateBitVecExpr(translator.NormalizeBclExpression(substituted))!.SortSize);
+            Assert.Equal(32u, translator.TranslateBitVecExpr(Sum(value))!.SortSize);
+        }
+        Assert.Equal(64u, translator.TranslateBitVecExpr(Sum(Literal(-3)))!.SortSize);
+        Assert.Equal(64u, translator.TranslateBitVecExpr(Sum(Literal(1L)))!.SortSize);
+    }
+
+    [SkippableFact]
+    public void WrappingCallerFactIsSatisfiable()
+    {
+        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        using var context = Z3ContextFactory.Create();
+        using var verifier = new Z3Verifier(context, checkIntegerOverflow: false);
+        var sum = new BinaryOperationNode(Span, BinaryOperator.Add, Reference("x"),
+            new BinaryOperationNode(Span, BinaryOperator.Add, Literal(1), Literal(1)));
+        var wraps = Requires(new BinaryOperationNode(Span, BinaryOperator.LessThan, sum, Reference("x")));
+        var result = verifier.VerifyPostcondition([("x", "u32")], "bool", [wraps],
+            Ensures(Equal(Reference("x"), Literal(0))));
+        Assert.Equal(ProofStatus.Refuted, result.EffectiveOutcome.Status);
+    }
+
+    [SkippableFact]
+    public void OldPromotionProofCannotBeServedFromDisk()
+    {
+        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var cache = new VerificationCache(new VerificationCacheOptions { CacheDirectory = directory.FullName });
+            var parameters = new[] { ("x", "u32") };
+            var sum = new BinaryOperationNode(Span, BinaryOperator.Add, Reference("x"),
+                new BinaryOperationNode(Span, BinaryOperator.Add, Literal(1), Literal(1)));
+            var pre = Requires(new BinaryOperationNode(Span, BinaryOperator.GreaterThan, sum, Reference("x")));
+            cache.CachePreconditionResult(parameters, pre, new(ContractVerificationStatus.Proven));
+            Assert.True(cache.TryGetPreconditionResult(parameters, pre, out _));
+            var file = Assert.Single(directory.GetFiles("*.json", SearchOption.AllDirectories));
+            var json = File.ReadAllText(file.FullName);
+            Assert.Contains(ContractTranslator.SemanticsVersion, json);
+            File.WriteAllText(file.FullName, json.Replace(ContractTranslator.SemanticsVersion, "z3-executable-semantics-v22"));
+            Assert.False(cache.TryGetPreconditionResult(parameters, pre, out _));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static readonly TextSpan Span = TextSpan.Empty;
     private static readonly AttributeCollection Attributes = new();
     private static readonly BinaryOperator[] Operators =
