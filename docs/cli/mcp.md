@@ -170,6 +170,12 @@ Verification distinguishes `proven`, `refuted`, `assumed`, `unknown`, `timeout`,
 `unsupported` and `unavailable`. Only `proven` is proof. Missing metadata or
 source context must not be interpreted as purity or safety.
 
+`calor_refine action=obligations` counts a proven obligation as `Discharged`
+even when the compiler keeps its runtime guard. In that case, `proof_status`
+stays `proven`, `elision_held` is `true`, and `display_status` reads
+`proven (elision held)`. When present, `model_dependencies` lists the forms
+used by the proof, with `form`, `introducedIn` (when known), and `elisionHeld`.
+
 `calor_refine action=bounds` currently checks only its supported indexed sites.
 Its `safe: true` field is **not** proof that every array access is safe: an empty
 site set or failed compilation can still return that value. Check compilation,

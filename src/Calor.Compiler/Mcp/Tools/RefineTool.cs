@@ -156,6 +156,10 @@ public sealed class RefineTool : McpToolBase
                     // Five-status wire name (envelope schema v1.1); null while
                     // Pending and for Boundary obligations (never solver-checked).
                     ProofStatus = o.Outcome?.StatusName,
+                    DisplayStatus = o.Outcome is { ElisionHeld: true } held ? held.DisplayStatus : null,
+                    ElisionHeld = o.Outcome?.ElisionHeld == true ? true : null,
+                    ModelDependencies = o.Outcome is { ModelDependencies.Count: > 0 } modeled
+                        ? modeled.ModelDependencies : null,
                     Line = o.Span.Line,
                     Column = o.Span.Column,
                     Counterexample = o.CounterexampleDescription,
@@ -687,6 +691,15 @@ public sealed class RefineTool : McpToolBase
         [JsonPropertyName("proof_status")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? ProofStatus { get; init; }
+
+        [JsonPropertyName("display_status")]
+        public string? DisplayStatus { get; init; }
+
+        [JsonPropertyName("elision_held")]
+        public bool? ElisionHeld { get; init; }
+
+        [JsonPropertyName("model_dependencies")]
+        public IReadOnlyList<Verification.ProofModelDependency>? ModelDependencies { get; init; }
 
         [JsonPropertyName("line")]
         public int Line { get; init; }
