@@ -543,6 +543,14 @@ public class ArchitectureTests
     {
         var allowances = new Dictionary<string, (string Reason, string Marker)>(StringComparer.Ordinal)
         {
+            ["Verification/Obligations/ObligationGenerator.cs:Generate"] =
+                ("Classifies the binder result for one source call, not traversal. Unrecognized " +
+                    "bindings provide no target or arguments and a refined candidate is refused.",
+                    "ProofEvidence.Unsupported("),
+            ["Verification/Obligations/ObligationGenerator.cs:ParameterReads"] =
+                ("Checks every child of modeled operations. Unlisted expression kinds " +
+                    "cannot establish exact parameter-only evaluation and refuse the call.",
+                    "_ => false"),
             ["Analysis/CallGraphAnalysis.cs:BuildResolved"] =
                 ("Universal DescendantsAndSelf traversal; unmatched calls are explicit.",
                     "unresolved.Add"),
