@@ -150,6 +150,13 @@ public class ContractTranslatorSemanticsVersionGuardTests
             "translator-fixture-v19", v19);
         Assert.Equal(Encoding.UTF8.GetBytes(
             "52c2c3d5a5742aae5c3fe57a665b93996bcd1a1ef8cbf7123491e68ed003187e|z3-executable-semantics-v19"), v19);
+
+        var v20 = File.ReadAllBytes(Path.Combine(
+            directory, "historical-translator", "v20", "generated", "translator-fixture-v20"));
+        VerifierRuntimeDifferential.DeterminismRecord.WriteGenerated(
+            "translator-fixture-v20", v20);
+        Assert.Equal(Encoding.UTF8.GetBytes(
+            "52c2c3d5a5742aae5c3fe57a665b93996bcd1a1ef8cbf7123491e68ed003187e|z3-executable-semantics-v20"), v20);
     }
 
     /// <summary>
