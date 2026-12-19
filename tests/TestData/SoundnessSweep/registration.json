@@ -4354,6 +4354,31 @@
         "semanticsVersion": "z3-executable-semantics-v22"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.7.0",
+      "utc": "2026-12-19T07:49:18Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1851: append twenty held array length, bounds and exclusion controls after unchanged 773-case replay. Decision 2 adds 40 executions without changing reserves, original credit, oracle or earlier verdicts.",
+      "reviewedPr": 2205,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "cecbdbcc4f0228e7057ea7ac1cb97df6d9e08041",
+      "event": "1bb006577efab4a3dac9427f73308b51f93a7dca",
+      "frozenAtUtc": "2026-12-19T09:33:18Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 793,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "e2f21e86ad4bab5f867ce331e7dc4a9e7c5122f1",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "2a895cc378d4b7ecc2c0e401d8d3432b18d5b691c8d3ce66119f6a4b87d459dc",
+      "fixtureSha256": "290109c69f474b979c08623095dea61089e2d821dbda49826f524ab977b963bf",
+      "translator": {
+        "blob": "399c3ed87f0242491bcdbd004d683996efac1184",
+        "semanticsVersion": "z3-executable-semantics-v22"
+      },
+      "verdictChanges": []
     }
   ]
 }
