@@ -4804,6 +4804,31 @@
         "semanticsVersion": "z3-executable-semantics-v24"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.11.0",
+      "utc": "2026-12-19T18:44:50Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1878: append eight explicit scalar proof controls after unchanged 833-case replay. Decision 2 adds 16 executions without changing reserve, original credit, oracle or earlier verdicts.",
+      "reviewedPr": 2217,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "594ae3d04391e8370fc77ba4883c38f528bc3c07",
+      "event": "ad6599a470e5c69315f24ef84e0a616e9c87275c",
+      "frozenAtUtc": "2026-12-19T20:23:48Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 841,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "82b6213e36b924d28a3ca00a633b121e10bd57ed",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "5d3bf89d18144b219d212011ea3b85545b2867297592037c22c71dfdc1122951",
+      "fixtureSha256": "f6b9b0a35a6913afdea2b6cdfd048af5cb8841bab7b9ddc48385476165c88a72",
+      "translator": {
+        "blob": "9a1ccd08d156196525903e27959aacdf58a821f7",
+        "semanticsVersion": "z3-executable-semantics-v24"
+      },
+      "verdictChanges": []
     }
   ]
 }
