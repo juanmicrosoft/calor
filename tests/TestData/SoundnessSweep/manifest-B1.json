@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "4.5.0",
+  "registrationVersion": "4.6.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2585,6 +2585,93 @@
         "R1-OBL-THROW-REFUSAL-009"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-THROW-REFUSAL.jsonl"
+    },
+    {
+      "id": "B1:STR-EST-POST",
+      "row": "STR-EST-POST",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-STR-EST-POST-001",
+        "R1-STR-EST-POST-002",
+        "R1-STR-EST-POST-003",
+        "R1-STR-EST-POST-004",
+        "R1-STR-EST-POST-005",
+        "R1-STR-EST-POST-006"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/STR-EST-POST.jsonl"
+    },
+    {
+      "id": "B1:STR-EST-EXCLUDED",
+      "row": "STR-EST-EXCLUDED",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-STR-EST-EXCLUDED-001",
+        "R1-STR-EST-EXCLUDED-002",
+        "R1-STR-EST-EXCLUDED-003",
+        "R1-STR-EST-EXCLUDED-004",
+        "R1-STR-EST-EXCLUDED-005",
+        "R1-STR-EST-EXCLUDED-006",
+        "R1-STR-EST-EXCLUDED-007",
+        "R1-STR-EST-EXCLUDED-008",
+        "R1-STR-EST-EXCLUDED-009",
+        "R1-STR-EST-EXCLUDED-010"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/STR-EST-EXCLUDED.jsonl"
+    },
+    {
+      "id": "B1:OBL-EST-STRING",
+      "row": "OBL-EST-STRING",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-EST-STRING-001",
+        "R1-OBL-EST-STRING-002",
+        "R1-OBL-EST-STRING-003"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-EST-STRING.jsonl"
+    },
+    {
+      "id": "B1:OBL-EST-EXCLUDED",
+      "row": "OBL-EST-EXCLUDED",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-EST-EXCLUDED-001",
+        "R1-OBL-EST-EXCLUDED-002",
+        "R1-OBL-EST-EXCLUDED-003",
+        "R1-OBL-EST-EXCLUDED-004"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-EST-EXCLUDED.jsonl"
     }
   ]
 }

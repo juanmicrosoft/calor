@@ -3006,6 +3006,98 @@
     "R1-OBL-THROW-REFUSAL-009": {
       "class": "refusal-validated",
       "token": "Unsupported"
+    },
+    "R1-STR-EST-POST-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-POST-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-POST-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-POST-004": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-POST-005": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-POST-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-004": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-005": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-007": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-008": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-009": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-STR-EST-EXCLUDED-010": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-STRING-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-STRING-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-STRING-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-EXCLUDED-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-EXCLUDED-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-EXCLUDED-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-EST-EXCLUDED-004": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
     }
   }
 }

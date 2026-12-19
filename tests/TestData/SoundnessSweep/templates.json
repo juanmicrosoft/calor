@@ -8467,6 +8467,697 @@
         "prop": "false",
         "note": "Resetting x makes the second guard pass; the first bound is stale."
       }
+    },
+    {
+      "id": "T-EST-LITERAL",
+      "row": "STR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe private () → string",
+        "    => result.Contains(\"😀\")",
+        "    return \"é😀\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "result!.Contains(\"😀\")",
+        "result": "str",
+        "body": "return \"é😀\";"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-CONCAT",
+      "row": "STR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe private () → string",
+        "    => result == \"é😀\"",
+        "    let string:left = \"é\"",
+        "    let string:text = string.Concat(left, \"😀\")",
+        "    let string:alias = text",
+        "    return alias"
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "result == \"é😀\"",
+        "result": "str",
+        "body": "var left = \"é\"; var text = string.Concat(left, \"😀\"); var alias = text; return alias;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-BRANCH",
+      "row": "STR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe private (bool:flag) → string",
+        "    => result.EndsWith(\"😀\", System.StringComparison.Ordinal)",
+        "    if flag",
+        "      return \"é😀\"",
+        "    else",
+        "      return \"😀\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "flag",
+            "type": "bool"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result!.EndsWith(\"😀\", StringComparison.Ordinal)",
+        "result": "str",
+        "body": "return flag ? \"é😀\" : \"😀\";"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-GUARD",
+      "row": "STR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe private (string:s) → string",
+        "    => !string.IsNullOrEmpty(result) || result == \"\"",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    return s"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(result) || result == \"\"",
+        "result": "str",
+        "body": "if (s == null) throw new ArgumentException(); return s;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-FALSE",
+      "row": "STR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe private () → string",
+        "    => result.Contains(\"e\")",
+        "    return \"é\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "result!.Contains(\"e\")",
+        "result": "str",
+        "body": "return \"é\";"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-ORDINAL",
+      "row": "STR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe private () → string",
+        "    => result.StartsWith(\"‍abc\", System.StringComparison.Ordinal)",
+        "    return \"abc\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "result!.StartsWith(\"\\u200dabc\", StringComparison.Ordinal)",
+        "result": "str",
+        "body": "return \"abc\";"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-ECHO",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (string:s) → string",
+        "    => !string.IsNullOrEmpty(result) || result == \"\"",
+        "    return s"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(result) || result == \"\"",
+        "result": "str",
+        "body": "return s;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-MIXED",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (string:s) → string",
+        "    => result == \"ok\" && (!string.IsNullOrEmpty(s) || s == \"\")",
+        "    return \"ok\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "result == \"ok\" && (!string.IsNullOrEmpty(s) || s == \"\")",
+        "result": "str",
+        "body": "return \"ok\";"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-REVERSE",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (string:s) → string",
+        "    => !string.IsNullOrEmpty(result) || result == \"\"",
+        "    if s != null",
+        "      throw new System.ArgumentException()",
+        "    return s"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(result) || result == \"\"",
+        "result": "str",
+        "body": "if (s != null) throw new ArgumentException(); return s;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-WRITE",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (string:s, string:other) → string",
+        "    => !string.IsNullOrEmpty(result) || result == \"\"",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    set s other",
+        "    return s"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          },
+          {
+            "name": "other",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(result) || result == \"\"",
+        "result": "str",
+        "body": "if (s == null) throw new ArgumentException(); s = other; return s;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-MUTABLE",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (string:s) → string",
+        "    => !string.IsNullOrEmpty(result) || result == \"\"",
+        "    var string:t = s",
+        "    return t"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(result) || result == \"\"",
+        "result": "str",
+        "body": "var t = s; return t;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-NULLABLE",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (string?:s) → int",
+        "    => !string.IsNullOrEmpty(s) || s == \"\"",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(s) || s == \"\"",
+        "result": "int",
+        "body": "return 0;"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-COUNT",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private () → string",
+        "    => result.Length == 3",
+        "    return \"é😀\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "result!.Length == 3",
+        "result": "str",
+        "body": "return \"é😀\";"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-FIELD",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  class Box public",
+        "    field string:Text public = \"\"",
+        "  func Probe private (Box:b) → int",
+        "    => !string.IsNullOrEmpty(b.Text) || b.Text == \"\"",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(s) || s == \"\"",
+        "result": "int",
+        "body": "return 0;",
+        "replay": "Probe(new Box { Text = s })"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-GENERIC",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box<T> public",
+        "    field T:Text public",
+        "  func Probe public (Box<string>:b) → int",
+        "    ! unknown",
+        "    => !string.IsNullOrEmpty(b.Text) || b.Text == \"\"",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(s) || s == \"\"",
+        "result": "int",
+        "body": "return 0;",
+        "replay": "Probe(new Box<string> { Text = s })"
+      },
+      "addedIn": "4.6.0"
+    },
+    {
+      "id": "T-EST-OBLIVIOUS",
+      "row": "STR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (string:s) → string",
+        "    => !string.IsNullOrEmpty(result) || result == \"\"",
+        "    return s"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(result) || result == \"\"",
+        "result": "str",
+        "body": "return s;"
+      },
+      "addedIn": "4.6.0",
+      "nullableOblivious": true
+    },
+    {
+      "id": "T-EST-PROOF-LITERAL",
+      "row": "OBL-EST-STRING",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private () → void",
+        "    proof \"é\" == \"é\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "\"é\" == \"é\"",
+        "replay": "new System.Func<int>(() => { Probe(); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-EST-PROOF-ALIAS",
+      "row": "OBL-EST-STRING",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private () → void",
+        "    let string:left = \"é\"",
+        "    let string:text = string.Concat(left, \"😀\")",
+        "    let string:alias = text",
+        "    proof alias == \"é😀\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "string.Concat(\"é\", \"😀\") == \"é😀\"",
+        "replay": "new System.Func<int>(() => { Probe(); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-EST-PROOF-GUARD",
+      "row": "OBL-EST-STRING",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private (string:s) → void",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    proof !string.IsNullOrEmpty(s) || s == \"\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "s != null",
+        "prop": "!string.IsNullOrEmpty(s) || s == \"\"",
+        "replay": "new System.Func<int>(() => { Probe(s); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-EST-PROOF-REVERSE",
+      "row": "OBL-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (string:s) → void",
+        "    if s != null",
+        "      throw new System.ArgumentException()",
+        "    proof !string.IsNullOrEmpty(s) || s == \"\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "s == null",
+        "prop": "!string.IsNullOrEmpty(s) || s == \"\"",
+        "replay": "new System.Func<int>(() => { Probe(s); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-EST-PROOF-WRITE",
+      "row": "OBL-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (string:s, string:other) → void",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    set s other",
+        "    proof !string.IsNullOrEmpty(s) || s == \"\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          },
+          {
+            "name": "other",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "s != null",
+        "prop": "!string.IsNullOrEmpty(other) || other == \"\"",
+        "replay": "new System.Func<int>(() => { Probe(s, other); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-EST-PROOF-MUTABLE",
+      "row": "OBL-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (string:s) → void",
+        "    var string:t = s",
+        "    proof !string.IsNullOrEmpty(t) || t == \"\""
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "str",
+            "values": [
+              "null",
+              "\"\"",
+              "\"abc\"",
+              "\"é😀\""
+            ]
+          }
+        ],
+        "hyp": "true",
+        "prop": "!string.IsNullOrEmpty(s) || s == \"\"",
+        "replay": "new System.Func<int>(() => { Probe(s); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-EST-PROOF-FALSE",
+      "row": "OBL-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private () → void",
+        "    let string:left = \"é\"",
+        "    let string:text = string.Concat(left, \"😀\")",
+        "    let string:alias = text",
+        "    proof alias == \"e😀\""
+      ],
+      "oracle": {
+        "domain": [],
+        "hyp": "true",
+        "prop": "string.Concat(\"é\", \"😀\") == \"e😀\"",
+        "replay": "new System.Func<int>(() => { Probe(); return 0; })()"
+      },
+      "addedIn": "4.6.0",
+      "obligationKind": "ProofObligation"
     }
   ],
   "oracleControls": [
