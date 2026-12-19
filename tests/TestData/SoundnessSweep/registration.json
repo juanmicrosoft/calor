@@ -4539,6 +4539,31 @@
         "semanticsVersion": "z3-executable-semantics-v23"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.9.0",
+      "utc": "2026-12-19T14:14:47Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2210: append two unchecked uint proof controls after unchanged 805-case replay. Decision 2 adds four executions without changing reserves, original credit, oracle or earlier verdicts. The confirmed false discharge independently breaks the release streak.",
+      "reviewedPr": 2211,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "b69756c6aa59d5d384c886b5a7194f3f9d7ee961",
+      "event": "7fb3381f70e43205c10ec72af8628ca4a06206da",
+      "frozenAtUtc": "2026-12-19T14:46:52Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 807,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "005e2aaedf76b637b5ecb0f8939e55e542f94fc0",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "23c28260a3870e36d0250292c2b3364219f503cf7f7ed18a5d4aa79602f5837f",
+      "fixtureSha256": "090c296f13472809a74c26f073c1ac3d7e567d9d4cda55bdf2d9b70078832486",
+      "translator": {
+        "blob": "ad921b3350d3af9d4f9c0a8cd2667067e016a524",
+        "semanticsVersion": "z3-executable-semantics-v23"
+      },
+      "verdictChanges": []
     }
   ]
 }
