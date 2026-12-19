@@ -5,7 +5,7 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "4.10.0",
+  "registrationVersion": "4.11.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
     "registrationVersion": "3.0.0",
@@ -3682,6 +3682,62 @@
           "T-CALL-BYTE-TO-INT",
           "T-CALL-UINT-TO-LONG"
         ]
+      },
+      {
+        "id": "OBL-SCALAR-SSA",
+        "family": "obligation",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "obligation",
+        "entryPoints": [
+          "facts",
+          "oblSolve",
+          "emitObl",
+          "translator",
+          "body"
+        ],
+        "samplingDimensions": [
+          "int-safe",
+          "join-safe",
+          "bool-safe",
+          "int-stale",
+          "join-stale",
+          "bool-stale"
+        ],
+        "casesPerBaseline": 6,
+        "title": "Live integer and boolean versions at explicit proofs, before later writes",
+        "templates": [
+          "T-PROOF-SSA-INT-SAFE",
+          "T-PROOF-SSA-JOIN-SAFE",
+          "T-PROOF-SSA-BOOL-SAFE",
+          "T-PROOF-SSA-INT-STALE",
+          "T-PROOF-SSA-JOIN-STALE",
+          "T-PROOF-SSA-BOOL-STALE"
+        ]
+      },
+      {
+        "id": "OBL-SCALAR-SSA-PARTIAL",
+        "family": "obligation",
+        "classification": "assumed",
+        "releaseCritical": true,
+        "channel": "obligation",
+        "entryPoints": [
+          "facts",
+          "oblSolve",
+          "emitObl",
+          "translator",
+          "body"
+        ],
+        "samplingDimensions": [
+          "early",
+          "checked"
+        ],
+        "casesPerBaseline": 2,
+        "title": "Early return and checked overflow before an explicit proof",
+        "templates": [
+          "T-PROOF-SSA-EARLY",
+          "T-PROOF-SSA-CHECKED"
+        ]
       }
     ]
   },
@@ -3744,21 +3800,21 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1754,
+      "s1-generated-cases": 1770,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,754 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,770 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 801,
+        "sweep": 809,
         "controls": 32
       },
       "N1": {
-        "sweep": 801,
+        "sweep": 809,
         "controls": 32
       },
       "P845": {
@@ -3766,11 +3822,11 @@
       },
       "minimizationReserve": 74,
       "unallocated": 8,
-      "total": 1754
+      "total": 1770
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 833 + 88 = 1,754. Twenty-six obligation cases raise 1,702 by 52. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 841 + 88 = 1,770. Eight obligation cases raise 1,754 by 16. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3939,7 +3995,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,754 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,770 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -4722,6 +4778,21 @@
         "blob": "c46e2f3fca2da334eb9a17bc3a29d05a58c37121",
         "semanticsVersion": "z3-executable-semantics-v23"
       },
+      "verdictChanges": []
+    },
+    {
+      "version": "4.11.0",
+      "utc": "2026-12-19T18:44:50Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1878: append eight explicit scalar proof controls after unchanged 833-case replay. Decision 2 adds 16 executions without changing reserve, original credit, oracle or earlier verdicts.",
+      "reviewedPr": null,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "594ae3d04391e8370fc77ba4883c38f528bc3c07",
+      "event": "Pending reviewed merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 841,
+      "retiredIdCount": 24,
       "verdictChanges": []
     }
   ]
