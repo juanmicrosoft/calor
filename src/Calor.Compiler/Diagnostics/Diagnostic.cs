@@ -781,6 +781,10 @@ public static class DiagnosticCode
     /// live when a per-contract Unavailable producer exists.
     /// </summary>
     public const string ContractVerificationUnavailable = "Calor0721";
+    public const string LoopEntryRefuted = "Calor0722";
+    public const string LoopPreservationRefuted = "Calor0723";
+    public const string LoopExitRefuted = "Calor0724";
+    public const string LoopPhaseProven = "Calor0725";
 
     // ID errors (Calor0800-0899)
     /// <summary>

@@ -818,6 +818,162 @@ public sealed class MutableLocalEncodingTests
         Assert.Contains("ContractViolationException", result.GeneratedCode);
     }
 
+    private const string CounterLoop = """
+        var int:n = 0
+        while n < 3
+          invariant n >= 0 && n <= 3
+          set n n + 1
+          continue
+        return n
+        """;
+
+    [Fact]
+    public void WrittenExitPathsInvalidateWarmProofsAndReplayAtTheFirstHead()
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var source = Source(CounterLoop, postcondition: "result == 3");
+            foreach (var transfer in new[] { "break", "return 7", "return n" })
+            {
+                var guarded = source.Replace("set n", $"if n == 0\n          {transfer}\n        set n", StringComparison.Ordinal);
+                foreach (var cache in new[] { null, directory })
+                {
+                    var valid = Compile(source, cacheDirectory: cache);
+                    Assert.Contains(valid.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+                    var result = Compile(guarded, cacheDirectory: cache);
+                    Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.LoopExitRefuted);
+                    using var runtime = Runtime(result);
+                    Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0], out _, out _));
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("n < 3", "n < 4")]
+    [InlineData("n <= 3", "n <= 2")]
+    [InlineData("n = 0", "n = 4")]
+    [InlineData("continue", "break")]
+    [InlineData("continue", "return 7")]
+    [InlineData("n + 1", "n * 2")]
+    public void WrittenCounterEditsCannotReuseExitProof(string before, string after)
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var source = Source(CounterLoop, postcondition: "result == 3");
+            var valid = Compile(source, cacheDirectory: directory);
+            Assert.Contains(valid.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+            var changed = source.Replace(before, after, StringComparison.Ordinal);
+            foreach (var cache in new[] { directory, null })
+            {
+                var result = Compile(changed, cacheDirectory: cache);
+                Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+                Assert.Contains(result.Diagnostics, d => d.Verification?.Status == ProofStatus.Unsupported);
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WrittenCounterConditionalContinueSkipsTheUpdate()
+    {
+        var source = Source(CounterLoop.Replace("set n", "if n == 3\n    continue\n  set n", StringComparison.Ordinal)
+            .Replace("n < 3", "n < 4", StringComparison.Ordinal), postcondition: "result == 3");
+        var result = Compile(source);
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCode.LoopPhaseProven));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+    }
+
+    [Fact]
+    public void WrittenCounterChecksEachPhaseAndRechecksChangedUpdates()
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var source = Source(CounterLoop, postcondition: "result == 3");
+            var valid = Compile(source, cacheDirectory: directory);
+            Assert.Equal(3, valid.Diagnostics.Count(d => d.Verification is
+                { Status: ProofStatus.Proven, IsVacuous: false, ElisionHeld: true }));
+            Assert.Contains("ContractKind.Invariant", valid.GeneratedCode);
+            Assert.Contains("ContractKind.Ensures", valid.GeneratedCode);
+            using var runtime = Runtime(valid);
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var value));
+            Assert.Equal(3, value);
+
+            var broken = Compile(source.Replace("n + 1", "n + 2", StringComparison.Ordinal), cacheDirectory: directory);
+            var failure = Assert.Single(broken.Diagnostics, d => d.Code == DiagnosticCode.LoopPreservationRefuted);
+            var bindings = failure.Verification!.Counterexample!.Bindings.ToDictionary(b => b.Name, b => b.Value);
+            Assert.Equal("2", bindings["pre.n"]);
+            Assert.Equal("4", bindings["post.n"]);
+            Assert.DoesNotContain(broken.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+            using var failing = Runtime(broken);
+            Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [0], out _, out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("4", "result == 3", DiagnosticCode.LoopEntryRefuted)]
+    [InlineData("3", "result == 2", DiagnosticCode.LoopExitRefuted)]
+    public void WrittenCounterRefutationsExecute(string initial, string post, string code)
+    {
+        var result = Compile(Source(CounterLoop.Replace("n = 0", "n = " + initial, StringComparison.Ordinal),
+            postcondition: post));
+        Assert.Single(result.Diagnostics, d => d.Code == code && d.Verification?.Status == ProofStatus.Refuted);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0], out _, out _));
+    }
+
+    [Fact]
+    public void WeakInvariantIsNotAReachablePostconditionCounterexample()
+    {
+        var result = Compile(Source(CounterLoop.Replace(" && n <= 3", "", StringComparison.Ordinal),
+            postcondition: "result == 3"));
+        Assert.Contains(result.Diagnostics, d => d.Verification?.Reason?.Contains("insufficient at loop exit") == true);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Verification?.Status == ProofStatus.Refuted);
+    }
+
+    [Theory]
+    [InlineData("n < 3", "n < 0", "satisfiable")]
+    [InlineData("n + 1", "n + 2147483647", "overflow")]
+    public void WrittenCounterRequiresFeasibleAndSafeBackEdge(string before, string after, string reason)
+    {
+        var source = Source(CounterLoop.Replace(before, after, StringComparison.Ordinal), postcondition: "result == 3")
+            .Replace("overflow unchecked", "overflow checked", StringComparison.Ordinal);
+        var result = Compile(source);
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Unsupported } outcome
+            && outcome.Reason?.Contains(reason, StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+    }
+
+    [Fact]
+    public void PreservationHavocsEvenWhenTheOnlyReachableStepPreservesTheInvariant()
+    {
+        var source = Source(CounterLoop.Replace("n = 0", "n = 1", StringComparison.Ordinal)
+            .Replace("n + 1", "n + 2", StringComparison.Ordinal), postcondition: "result == 3");
+        var result = Compile(source);
+        var failed = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.LoopPreservationRefuted);
+        Assert.Contains(failed.Verification!.Counterexample!.Bindings, b => b.Name == "pre.n" && b.Value == "2");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.LoopExitRefuted);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var actual));
+        Assert.Equal(3, actual);
+    }
+
     private static string ArraySource(string body, string output = "int", string postcondition = "result == x")
         => Source(body, output, postcondition)
             .Replace("\n      !\n", "\n      ! alloc, mut\n", StringComparison.Ordinal);

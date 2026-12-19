@@ -808,6 +808,187 @@ public sealed class Z3Verifier : IDisposable
             Duration: sw.Elapsed);
     }
 
+    internal (ContractVerificationResult Entry, ContractVerificationResult Preservation,
+        ContractVerificationResult? Exit)? VerifyWrittenWhile(
+        FunctionNode function, IReadOnlyList<RequiresNode> preconditions)
+    {
+        if (function.IsAsync || function.Postconditions.Count > 1
+            || !IsInt(function.Output?.TypeName)
+            || function.Parameters.Any(p => !IsInt(p.TypeName) || p.Modifier != ParameterModifier.None
+                || p.Name == "result")
+            || function.Body is not [BindStatementNode { IsMutable: true, Initializer: { } initial } local,
+                WhileStatementNode { Invariants: [var clause] } loop,
+                ReturnStatementNode { Expression: ReferenceNode returned }]
+            || !IsInt(local.TypeName) || local.Name == "result" || returned.Name != local.Name
+            || loop.Body.Count == 0)
+            return null;
+
+        var branch = loop.Body[0] as IfStatementNode;
+        var index = branch == null ? 0 : 1;
+        if (branch != null && (branch.ElseIfClauses.Count != 0 || branch.ElseBody != null
+                || branch.ThenBody is not [BreakStatementNode or ContinueStatementNode or ReturnStatementNode]
+                || !Predicate(branch.Condition)
+                || branch.ThenBody[0] is ReturnStatementNode ret && (ret.Expression == null || !Atom(ret.Expression)))
+            || loop.Body.Count <= index || loop.Body.Count > index + 2
+            || loop.Body.Count == index + 2 && loop.Body[^1] is not ContinueStatementNode
+            || loop.Body[index] is not AssignmentStatementNode { Target: ReferenceNode target } update
+            || target.Name != local.Name)
+            return null;
+
+        static bool IsInt(string? type) => type is "int" or "i32";
+        bool Atom(ExpressionNode node, bool post = false) => node is ReferenceNode { IsNullLiteral: false } r
+            && (r.Name == (post ? "result" : local.Name) || function.Parameters.Any(p => p.Name == r.Name))
+            || node is IntLiteralNode { IsUnsigned: false, IsLong: false } literal
+                && !ContractTranslator.IsRefusedLiteral(literal);
+        bool Predicate(ExpressionNode node, bool post = false) => node switch
+        {
+            BoolLiteralNode => true,
+            BinaryOperationNode { Operator: BinaryOperator.And or BinaryOperator.Or } b =>
+                Predicate(b.Left, post) && Predicate(b.Right, post),
+            BinaryOperationNode { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual
+                or BinaryOperator.LessThan or BinaryOperator.LessOrEqual
+                or BinaryOperator.GreaterThan or BinaryOperator.GreaterOrEqual } b => Atom(b.Left, post) && Atom(b.Right, post),
+            _ => false
+        };
+
+        if (!Atom(initial) || update.Value is not BinaryOperationNode
+            { Operator: BinaryOperator.Add or BinaryOperator.Subtract } step
+            || !Atom(step.Left) || !Atom(step.Right)
+            || !Predicate(loop.Condition) || !Predicate(clause.Condition)
+            || preconditions.Any(p => !Predicate(p.Condition) || !ModeledForms.TryValidate(p.Condition, out _))
+            || function.Postconditions.Any(p => !Predicate(p.Condition, post: true) || !ModeledForms.TryValidate(p.Condition, out _))
+            || !ModeledForms.TryValidate(clause.Condition, out _))
+            return null;
+
+        static ContractVerificationResult Refuse(string reason) =>
+            ContractVerificationResult.FromOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(reason)));
+        try
+        {
+            var translator = CreateTranslator();
+            foreach (var parameter in function.Parameters)
+                if (!translator.RegisterVariable(parameter.Name, parameter.TypeName))
+                    return null;
+            var domain = _ctx.MkTrue();
+            foreach (var pre in preconditions)
+            {
+                if (translator.TranslateBoolExpr(pre.Condition) is not { } condition)
+                    return null;
+                domain = _ctx.MkAnd(domain, condition);
+            }
+            if (translator.Translate(initial) is not BitVecExpr start || translator.IsKnownVariable(local.Name)
+                || !translator.DeclareVariable(local.Name, "i32"))
+                return null;
+
+            // The only write is to this local. Its unconstrained head value is the
+            // havoc state; the initializer must constrain entry only, never induction.
+            var head = translator.Variables[local.Name].Expr;
+            if (translator.TranslateBoolExpr(clause.Condition) is not { } invariant
+                || translator.TranslateBoolExpr(loop.Condition) is not { } guard
+                || translator.BindSsaValue(step, "i32", out _) is not { } version)
+                return null;
+            var next = translator.Variables[version.Name].Expr;
+            var entryDomain = _ctx.MkAnd(domain, _ctx.MkEq(head, start));
+            var enters = _ctx.MkAnd(domain, invariant, guard);
+            var backEdge = enters;
+            var exits = _ctx.MkAnd(domain, invariant, _ctx.MkNot(guard));
+            Expr exitValue = head;
+            if (branch != null)
+            {
+                if (translator.TranslateBoolExpr(branch.Condition) is not { } taken)
+                    return null;
+                backEdge = _ctx.MkAnd(enters, _ctx.MkNot(taken));
+                // A leading continue preserves the unchanged head. A break or
+                // return bypasses the update and need not satisfy !guard.
+                if (branch.ThenBody[0] is not ContinueStatementNode)
+                {
+                    var early = _ctx.MkAnd(enters, taken);
+                    exits = _ctx.MkOr(exits, early);
+                    if (branch.ThenBody[0] is ReturnStatementNode earlyReturn)
+                    {
+                        if (translator.Translate(earlyReturn.Expression!) is not BitVecExpr value)
+                            return null;
+                        exitValue = _ctx.MkITE(early, value, head);
+                    }
+                }
+            }
+            var entry = Check(entryDomain, invariant);
+            var preservation = !Established(entry)
+                ? Refuse("Loop preservation requires a non-vacuous entry proof.")
+                : _checkIntegerOverflow && (translator.GetCheckedArithmeticSafety(step) is not { } safe
+                    || !Entails(backEdge, safe))
+                ? Refuse("Checked loop update may overflow; preservation is not established.")
+                : Check(backEdge, (BoolExpr)invariant.Substitute(head, next), showTransition: true);
+            if (function.Postconditions.Count == 0)
+                return (entry, preservation, null);
+            if (!Established(entry) || !Established(preservation))
+                return (entry, preservation, Refuse("Loop exit requires non-vacuous entry and preservation proofs."));
+
+            var post = function.Postconditions[0].Condition;
+            if (!translator.DeclareVariable("result", "i32")
+                || translator.TranslateBoolExpr(post) is not { } goal)
+                return null;
+            var result = translator.Variables["result"].Expr;
+            var exitDomain = _ctx.MkAnd(exits, _ctx.MkEq(result, exitValue));
+            var exit = Check(exitDomain, goal);
+            if (exit.EffectiveOutcome.Status == ProofStatus.Refuted)
+            {
+                // An arbitrary invariant state need not be reachable. Only report a
+                // function counterexample for an exit witnessed at the initial head.
+                var reachable = Check(_ctx.MkAnd(exitDomain, entryDomain), goal);
+                exit = reachable.EffectiveOutcome.Status == ProofStatus.Refuted ? reachable
+                    : Refuse("The invariant is insufficient at loop exit; no reachable refutation was established.");
+            }
+            return (entry, preservation, exit);
+
+            static bool Established(ContractVerificationResult result) =>
+                result.EffectiveOutcome is { Status: ProofStatus.Proven, IsVacuous: false };
+
+            bool Entails(BoolExpr premise, BoolExpr goal)
+            {
+                using var solver = new IsolatedSolver(_ctx, _timeoutMs);
+                solver.Assert(premise, _ctx.MkNot(goal));
+                return solver.Check() == Status.UNSATISFIABLE;
+            }
+
+            ContractVerificationResult Check(BoolExpr premise, BoolExpr goal, bool showTransition = false)
+            {
+                using var solver = new IsolatedSolver(_ctx, _timeoutMs);
+                solver.Assert(premise);
+                if (showTransition)
+                    solver.Assert(translator.BindingConstraints.ToArray());
+                var feasibility = solver.Check();
+                if (feasibility == Status.UNKNOWN)
+                    return ContractVerificationResult.FromOutcome(ProofOutcome.Assign(ProofEvidence.SolverVerdict(
+                        feasibility, solver.CheckedSolver, solver.TranslateVariables(translator.Variables),
+                        SatPolarity.SatIsRefutation)));
+                if (feasibility != Status.SATISFIABLE)
+                    return Refuse("Loop proof requires a satisfiable, non-vacuous path.");
+                solver.Assert(_ctx.MkNot(goal));
+                var status = solver.Check();
+                var variables = status == Status.SATISFIABLE
+                    ? translator.ExitWitnesses(function.Parameters.Select(p => (p.Name, p.TypeName)).ToList()).ToDictionary()
+                    : [];
+                variables.Remove(version.Name);
+                if (showTransition)
+                {
+                    variables.Remove(local.Name);
+                    variables["pre." + local.Name] = (head, "i32");
+                    variables["post." + local.Name] = (next, "i32");
+                }
+                var evidence = ProofEvidence.SolverVerdict(status, solver.CheckedSolver,
+                    solver.TranslateVariables(variables), SatPolarity.SatIsRefutation);
+                return ContractVerificationResult.FromOutcome(ProofOutcome.Assign(evidence)
+                    .WithModelDependencies([ProofModelRegistry.WrittenWhile, ProofModelRegistry.ScalarSsa,
+                        .. translator.QueryModelDependencies]));
+            }
+        }
+        catch (Z3Exception ex)
+        {
+            var error = ContractVerificationResult.FromOutcome(ProofOutcome.Assign(ProofEvidence.SolverError(ex)));
+            return (error, error, function.Postconditions.Count == 0 ? null : error);
+        }
+    }
+
     private ContractTranslator CreateTranslator()
     {
         var translator = new ContractTranslator(_ctx);

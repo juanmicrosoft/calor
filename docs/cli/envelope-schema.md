@@ -80,7 +80,7 @@ MCP tools embed the same objects in their result DTOs.
   absent** — IDs stay optional per language policy — or when the position falls
   outside every ID-bearing declaration (e.g. lexer errors before any AST
   exists).
-- `verification` — present only on contract diagnostics (`Calor0710`–`Calor0721`
+- `verification` — present only on contract diagnostics (`Calor0710`–`Calor0725`
   band). `status` is the **closed seven-status vocabulary**; see below.
 - `suggestion` / `fix` — machine-applicable fix hint when one exists;
   `fix.edits[]` are 1-based, end-exclusive UTF-16 text edits.
@@ -121,6 +121,13 @@ as info (`Calor0717` / `Calor0716` / `Calor0718`). `unavailable` currently
 surfaces per-module as `Calor0710` plus per-contract envelope payloads;
 `Calor0721` is reserved for a per-contract producer (see the code's doc
 comment).
+
+Written `while` refutations use `Calor0722` (entry), `Calor0723`
+(preservation) and `Calor0724` (exit postcondition). `Calor0725` reports
+a proven entry or preservation condition. The CLI and MCP contract types
+are `loop-entry`, `loop-preservation` and `postcondition`, respectively.
+For preservation, `pre.` and `post.` bindings describe a counterexample
+to induction, not necessarily a reachable execution.
 
 ## The denominator
 

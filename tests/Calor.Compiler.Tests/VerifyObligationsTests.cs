@@ -45,6 +45,30 @@ public sealed class VerifyObligationsTests : IDisposable
     }
 
     [Fact]
+    public void WrittenLoopProofRequiresAllThreeNonVacuousChecks()
+    {
+        const string source = """
+            module Test
+              func Probe public () → int
+                !
+                => result == 3
+                var int:n = 0
+                while n < 3
+                  invariant n >= 0 && n <= 3
+                  set n n + 1
+                return n
+            """;
+        var sites = Strict(source, 0).GetProperty("files")[0].GetProperty("evidence")
+            .GetProperty("sites").EnumerateArray().ToArray();
+        Assert.Equal(["LoopEntry", "LoopPreservation", "Postcondition"],
+            sites.Select(s => s.GetProperty("kind").GetString()).Order());
+        Assert.All(sites, s => Assert.Equal("emitted", s.GetProperty("guard").GetString()));
+        Strict(source.Replace("n < 3", "n < 0"), 3);
+        Strict(source.Replace("n + 1", "n + 2"), 1);
+        Strict(source.Replace("=> result == 3", ""), 3);
+    }
+
+    [Fact]
     public void WrittenLoopInvariant_IsGuardedButIncomplete()
     {
         const string source = """

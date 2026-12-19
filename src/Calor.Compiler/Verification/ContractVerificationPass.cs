@@ -88,19 +88,42 @@ public sealed class ContractVerificationPass
                 continue;
 
             var result = VerifyFunction(verifier, cache, function, preconditions, module);
-            if (loopInvariants.Count != 0)
+            if (result.LoopPreservationResults.Count != 0)
+            {
+                ReportLoopPhase("entry", DiagnosticCode.LoopEntryRefuted, result.LoopInvariantResults[0]);
+                ReportLoopPhase("preservation", DiagnosticCode.LoopPreservationRefuted, result.LoopPreservationResults[0]);
+
+                void ReportLoopPhase(string phase, string code, ContractVerificationResult check)
+                {
+                    var outcome = check.EffectiveOutcome;
+                    var refuted = outcome.Status == ProofStatus.Refuted;
+                    _diagnostics.ReportVerification(loopInvariants[0].Span,
+                        refuted ? code : outcome.Status switch
+                        {
+                            ProofStatus.Proven => DiagnosticCode.LoopPhaseProven,
+                            ProofStatus.Timeout => DiagnosticCode.ContractVerificationTimeout,
+                            ProofStatus.Unknown => DiagnosticCode.ContractVerificationInconclusive,
+                            _ => DiagnosticCode.ContractVerificationUnsupported
+                        },
+                        $"Loop {phase} in function '{function.Name}': {outcome.DisplayStatus}. " +
+                            (refuted && phase == "preservation" ? "Induction step, not necessarily reachable. " : "") +
+                            (check.CounterexampleDescription ?? outcome.Reason),
+                        refuted ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info, outcome);
+                }
+            }
+            else if (loopInvariants.Count != 0)
             {
                 result = result with
                 {
                     LoopInvariantResults = loopInvariants.Select(_ =>
                         ContractVerificationResult.FromOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
-                            "Loop invariant verification is not implemented; runtime checks follow the selected contract mode."))))
+                            "Unsupported loop shape; runtime checks follow the selected contract mode."))))
                         .ToArray()
                 };
                 for (var i = 0; i < loopInvariants.Count; i++)
                     _diagnostics.ReportVerification(
                         loopInvariants[i].Span, DiagnosticCode.ContractVerificationUnsupported,
-                        $"Loop invariant in function '{function.Name}' is unsupported: loop invariant verification is not implemented.",
+                        $"Loop invariant in function '{function.Name}' is outside the modeled loop fragment.",
                         DiagnosticSeverity.Info, result.LoopInvariantResults[i].EffectiveOutcome);
             }
             results.Add(result);
@@ -167,6 +190,24 @@ public sealed class ContractVerificationPass
             preconditionResults.Add(result);
         }
 
+        // Induction depends on the guard, update and invariant even for a result-free
+        // postcondition. Never reuse the ordinary postcondition cache for these checks.
+        if (verifier.VerifyWrittenWhile(function, preconditions) is { } loop)
+            return new FunctionVerificationResult(function.Id, function.Name, preconditionResults,
+                loop.Exit is { } exit ? [exit] : [])
+            {
+                LoopInvariantResults = [loop.Entry],
+                LoopPreservationResults = [loop.Preservation]
+            };
+
+        if (GetLoopInvariants(function.Body).Count != 0)
+            return new FunctionVerificationResult(function.Id, function.Name, preconditionResults,
+                function.Postconditions.Select(_ => ContractVerificationResult.FromOutcome(
+                    ProofOutcome.Assign(ProofEvidence.Unsupported("Unsupported written loop shape.")))).ToArray())
+            {
+                ArrayWriteSet = FunctionBodyEncoder.GetArrayWriteSet(function.Body)
+            };
+
         // Verify postconditions with cache
         var postconditionResults = new List<ContractVerificationResult>();
         foreach (var post in function.Postconditions)
@@ -214,6 +255,14 @@ public sealed class ContractVerificationPass
 
         for (int i = 0; i < result.PostconditionResults.Count && i < function.Postconditions.Count; i++)
         {
+            if (result.LoopPreservationResults.Count != 0 &&
+                result.PostconditionResults[i].EffectiveOutcome is { Status: ProofStatus.Refuted } outcome)
+            {
+                _diagnostics.ReportVerification(function.Postconditions[i].Span, DiagnosticCode.LoopExitRefuted,
+                    $"Loop exit violates the postcondition in function '{function.Name}'. {result.PostconditionResults[i].CounterexampleDescription}",
+                    DiagnosticSeverity.Warning, outcome);
+                continue;
+            }
             ReportContractDiagnostic(
                 function, result.PostconditionResults[i], function.Postconditions[i].Span, isPrecondition: false);
         }

@@ -8,8 +8,9 @@ permalink: /cli/verify/
 
 # `calor verify` — static contract verification
 
-By default, checks parameter refinements and postconditions in each `.calr`
-file with Z3. It does not run the obligation tracker unless explicitly requested.
+By default, checks parameter refinements, postconditions and supported
+written `while` invariants in each `.calr` file with Z3. It does not run
+the obligation tracker unless explicitly requested.
 For the seven contract statuses, see the
 [Envelope Schema](/calor/cli/envelope-schema/).
 

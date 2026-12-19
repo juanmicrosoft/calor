@@ -335,8 +335,13 @@ reaches the check. A `break`, `return` or exception leaves the loop without
 another check. A failed check throws `ContractViolationException` with kind
 `Invariant`.
 
-The verifier does not prove loop invariants. `--verify` keeps these runtime
-checks. See [loop syntax](https://calor.dev/docs/syntax-reference/control-flow/#loop-invariants).
+`--verify` checks a limited `while` pattern: initialize one mutable `int`,
+update it by addition or subtraction under one written invariant, then
+return it. The verifier checks entry and preservation separately. A failed
+preservation check shows a possible step, not necessarily a reachable input.
+Only after both checks succeed can the exit proof use the invariant.
+Other loop shapes get no induction proof. Verification keeps the runtime checks
+above and does not prove termination. See [loop syntax](https://calor.dev/docs/syntax-reference/control-flow/#loop-invariants).
 
 ## Module invariants
 

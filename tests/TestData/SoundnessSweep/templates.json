@@ -7826,6 +7826,335 @@
         "    set a[0] x",
         "    return a[0]"
       ]
+    },
+    {
+      "id": "T-WHILE-CONTINUE",
+      "row": "BODY-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "checked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      set n n + 1",
+        "      continue",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) { n++; continue; } return n;",
+        "prop": "result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-BREAK",
+      "row": "BODY-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == x || result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      if x == n",
+        "        break",
+        "      set n n + 1",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) { if (x == n) break; n++; } return n;",
+        "prop": "result == x || result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-RETURN",
+      "row": "BODY-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 7 || result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      if x == n",
+        "        return 7",
+        "      set n n + 1",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) { if (x == n) return 7; n++; } return n;",
+        "prop": "result == 7 || result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-BREAK-SEED",
+      "row": "BODY-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      if x == n",
+        "        break",
+        "      set n n + 1",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) { if (x == n) break; n++; } return n;",
+        "prop": "result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-RETURN-SEED",
+      "row": "BODY-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      if x == n",
+        "        return 7",
+        "      set n n + 1",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) { if (x == n) return 7; n++; } return n;",
+        "prop": "result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-ZERO-SEED",
+      "row": "BODY-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 2",
+        "    var int:n = 3",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      set n n + 1",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 3; while (n < 3) n++; return n;",
+        "prop": "result == 2"
+      }
+    },
+    {
+      "id": "T-WHILE-ENTRY-SEED",
+      "row": "BODY-WHILE-PREMISES",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 4",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      set n n + 1",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 4; while (n < 3) n++; return n;",
+        "prop": "result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-HAVOC-SEED",
+      "row": "BODY-WHILE-PREMISES",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 1",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      set n n + 2",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 1; while (n < 3) n += 2; return n;",
+        "prop": "result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-OVERFLOW-SEED",
+      "row": "BODY-WHILE-PREMISES",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "checked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0",
+        "      set n n + 2147483647",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) n = checked(n + int.MaxValue); return n;",
+        "prop": "result == 3"
+      }
+    },
+    {
+      "id": "T-WHILE-STEP-SEED",
+      "row": "CACHE-WRITTEN-WHILE",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "4.4.0",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      set n n + 2",
+        "    return n"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "int n = 0; while (n < 3) n += 2; return n;",
+        "prop": "result == 3"
+      },
+      "calorPrime": [
+        "  func Probe public (int:x) → int",
+        "    !",
+        "    => result == 3",
+        "    var int:n = 0",
+        "    while n < 3",
+        "      invariant n >= 0 && n <= 3",
+        "      set n n + 1",
+        "    return n"
+      ]
     }
   ],
   "oracleControls": [

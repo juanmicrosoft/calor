@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "4.3.0",
+  "registrationVersion": "4.4.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2489,6 +2489,63 @@
         "R1-CACHE-ARRAY-STATE-001"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/CACHE-ARRAY-STATE.jsonl"
+    },
+    {
+      "id": "B1:BODY-WRITTEN-WHILE",
+      "row": "BODY-WRITTEN-WHILE",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "body",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-WRITTEN-WHILE-001",
+        "R1-BODY-WRITTEN-WHILE-002",
+        "R1-BODY-WRITTEN-WHILE-003",
+        "R1-BODY-WRITTEN-WHILE-004",
+        "R1-BODY-WRITTEN-WHILE-005",
+        "R1-BODY-WRITTEN-WHILE-006"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-WRITTEN-WHILE.jsonl"
+    },
+    {
+      "id": "B1:BODY-WHILE-PREMISES",
+      "row": "BODY-WHILE-PREMISES",
+      "classification": "unsupported-refused",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "post",
+        "body",
+        "translator",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-WHILE-PREMISES-001",
+        "R1-BODY-WHILE-PREMISES-002",
+        "R1-BODY-WHILE-PREMISES-003"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-WHILE-PREMISES.jsonl"
+    },
+    {
+      "id": "B1:CACHE-WRITTEN-WHILE",
+      "row": "CACHE-WRITTEN-WHILE",
+      "classification": "unsupported-refused",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "cache",
+        "hasher",
+        "cacheEntry"
+      ],
+      "caseIds": [
+        "R1-CACHE-WRITTEN-WHILE-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/CACHE-WRITTEN-WHILE.jsonl"
     }
   ]
 }
