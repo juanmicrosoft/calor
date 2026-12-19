@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "4b3f49572bc49a5ca93c686405e147fa33627ef0",
+    "commit": "d0159b72996301ac9f02335029742750a96ce218",
     "runner": "local macOS ARM64"
   },
   "cases": {
@@ -2964,48 +2964,48 @@
       "token": "Unsupported"
     },
     "R1-OBL-THROW-BOUNDS-001": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-THROW-BOUNDS-002": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-THROW-REFUSAL-001": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-002": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-003": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-004": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-005": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-006": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-007": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-008": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-THROW-REFUSAL-009": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     }
   }
 }
