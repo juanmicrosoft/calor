@@ -97,6 +97,31 @@ public sealed class MemberCallObligationTests
     }
 
     [Fact]
+    public void UnqualifiedStaticCallRequiresClosedContainer()
+    {
+        foreach (var partial in new[] { false, true })
+        {
+            var source = $$"""
+                module Test
+                  module Fees{{(partial ? " partial" : "")}}
+                    func Cost (int:amount | (# > 0)) → int
+                      !
+                      return amount
+                    func Probe (int:amount | (# > 0)) → int
+                      !
+                      let int:cost = Cost(amount)
+                      return cost
+                """;
+            var options = new CompilationOptions { VerifyContracts = true, VerifyRefinements = true,
+                VerificationCacheOptions = new() { Enabled = false }, StatusWriter = TextWriter.Null };
+            var result = Program.Compile(source, "fees.calr", options);
+            Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+            Assert.Equal(partial ? ObligationStatus.Unsupported : ObligationStatus.Discharged,
+                OnlyCall(options.ObligationResults!).Status);
+        }
+    }
+
+    [Fact]
     public void ExplicitReceiverUsesTheSelectedClassNotTheCallersMember()
     {
         var (_, tracker) = Solve("""
