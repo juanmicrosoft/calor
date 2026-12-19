@@ -10,6 +10,8 @@ namespace Calor.Compiler.Verification.Obligations;
 /// </summary>
 public sealed record ScopedFact(ExpressionNode Fact, int ScopeStart, int ScopeEnd)
 {
+    internal bool IsThrowFallthrough { get; init; }
+
     public static ScopedFact FunctionWide(ExpressionNode fact)
         => new(fact, 0, int.MaxValue);
 
@@ -23,8 +25,9 @@ public sealed record ScopedFact(ExpressionNode Fact, int ScopeStart, int ScopeEn
 /// inline refinement predicates.
 ///
 /// Facts are scoped to the statement range they dominate: an if-condition holds
-/// only inside the then-body, an elseif-condition only inside its own body, a
-/// while-condition only inside the loop body. Facts whose variables are rebound
+/// inside the then-body, and its negation also governs later siblings when
+/// the only branch ends with a throw. Loop guards govern only the loop body.
+/// Facts whose variables are rebound
 /// inside the governed range are dropped entirely (conservative assignment kill)
 /// because the guard may no longer hold at the obligation site.
 /// </summary>
@@ -242,8 +245,9 @@ public sealed class FactCollector
     private void Walk(IReadOnlyList<StatementNode> statements, bool exact)
     {
         var diverted = false;
-        foreach (var stmt in statements)
+        for (var index = 0; index < statements.Count; index++)
         {
+            var stmt = statements[index];
             var reachedExactly = exact && !diverted && !_hasJumps;
             switch (stmt)
             {
@@ -266,7 +270,7 @@ public sealed class FactCollector
                     break;
 
                 case IfStatementNode ifStmt:
-                    CollectFromIf(ifStmt, reachedExactly);
+                    CollectFromIf(ifStmt, reachedExactly, statements, index);
                     break;
 
                 case DoWhileStatementNode doWhile:
@@ -558,9 +562,7 @@ public sealed class FactCollector
         }
     }
 
-    /// <summary>Each condition is a fact only within the body it guards; #1413 (S1 OBL-BRANCH-FACTS):
-    /// elseif and else bodies also get the negations of the earlier conditions.</summary>
-    private void CollectFromIf(IfStatementNode ifStmt, bool exact)
+    private void CollectFromIf(IfStatementNode ifStmt, bool exact, IReadOnlyList<StatementNode> statements, int indexInList)
     {
         var conditions = new List<ExpressionNode> { ifStmt.Condition };
         conditions.AddRange(ifStmt.ElseIfClauses.Select(clause => clause.Condition));
@@ -587,6 +589,17 @@ public sealed class FactCollector
                 Conjoin(conditions.Select(Negate), ifStmt.Span),
                 ifStmt.ElseBody);
             Walk(ifStmt.ElseBody, exact && added && !conditions.Any(MayThrow));
+        }
+        else if (negationsUsable && !_hasJumps && !_refinementChangesState
+            && ifStmt.ElseIfClauses.Count == 0 && ifStmt.ThenBody is [.., ThrowStatementNode]
+            && indexInList + 1 < statements.Count
+            && !DescendantsAndSelf(ifStmt.Condition).Any(node =>
+                node is ExpressionCallNode or ReferenceNode { IsNullLiteral: true }))
+        {
+            // Only the false edge reaches later siblings. Walk still marks the
+            // path inexact, so a SAT model is not a reachable counterexample.
+            AddGuardFact(Negate(ifStmt.Condition), statements.Skip(indexInList + 1).ToArray(),
+                throwFallthrough: true);
         }
     }
 
@@ -715,7 +728,7 @@ public sealed class FactCollector
     /// Records a guard fact scoped to the body it governs, unless the body
     /// rebinds a variable the fact mentions (conservative assignment kill).
     /// </summary>
-    private bool AddGuardFact(ExpressionNode fact, IReadOnlyList<StatementNode> body)
+    private bool AddGuardFact(ExpressionNode fact, IReadOnlyList<StatementNode> body, bool throwFallthrough = false)
     {
         if (body.Count == 0 || HasOpaqueCode)
             return false;
@@ -732,7 +745,7 @@ public sealed class FactCollector
 
         var scopeStart = body.Min(s => s.Span.Start);
         var scopeEnd = body.Max(s => s.Span.End);
-        ScopedFacts.Add(new ScopedFact(fact, scopeStart, scopeEnd));
+        ScopedFacts.Add(new ScopedFact(fact, scopeStart, scopeEnd) { IsThrowFallthrough = throwFallthrough });
         return true;
     }
 

@@ -63,6 +63,7 @@ internal sealed class ProofModelRegistry
     internal const string ArrayState = "array-state";
     internal const string EstablishedArrayAllocation = "established-array-allocation";
     internal const string WrittenWhile = "written-while";
+    internal const string ThrowFallthrough = "throw-fallthrough";
 
     internal static ProofModelRegistry Current { get; } = new(
         new Version(0, 35),
@@ -71,7 +72,8 @@ internal sealed class ProofModelRegistry
             new ProofModelForm(QueryLocalDeclarations, new Version(0, 35)),
             new ProofModelForm(ArrayState, new Version(0, 35)),
             new ProofModelForm(EstablishedArrayAllocation, new Version(0, 35)),
-            new ProofModelForm(WrittenWhile, new Version(0, 35))
+            new ProofModelForm(WrittenWhile, new Version(0, 35)),
+            new ProofModelForm(ThrowFallthrough, new Version(0, 35))
         ]);
 
     private readonly Version _milestone;

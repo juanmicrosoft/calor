@@ -15,6 +15,79 @@ namespace Calor.Compiler.Tests;
 /// </summary>
 public sealed class FactScopingTests
 {
+    [Theory]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nproof x > 0", ObligationStatus.Discharged)]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nproof x > 100")]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nproof x <= 0")]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nset x 0\nproof x > 0")]
+    [InlineData("if x > 1\n  if x <= 0\n    throw new ArgumentException()\nproof x > 0")]
+    [InlineData("if x > 1\n  if x <= 0\n    throw new ArgumentException()\n  return x\nelse\n  proof x > 0", ObligationStatus.Failed)]
+    [InlineData("if x <= 0\n  if x < 0\n    throw new ArgumentException()\nproof x > 0")]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nif x > 0\n  throw new ArgumentException()\nproof false")]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nelse\n  set x 0\nproof x > 0")]
+    [InlineData("goto skip\nif x <= 0\n  throw new ArgumentException()\nskip:\nproof x > 0")]
+    [InlineData("if x <= 0 || s == null\n  throw new ArgumentException()\nproof x > 0")]
+    public void ThrowFallthroughIsScopedAndNeverCreatesAnExactFailure(
+        string body, ObligationStatus expected = ObligationStatus.Unsupported)
+    {
+        var source = $$"""
+            module Test
+              func Probe public (int:x, string?:s) → int
+                ! alloc, throw
+                {{body.Replace("\n", "\n    ", StringComparison.Ordinal)}}
+                return x
+            """;
+        var options = new CompilationOptions { VerifyRefinements = true, StatusWriter = TextWriter.Null };
+        var result = Program.Compile(source, "throw-guard.calr", options);
+        Assert.Equal(expected == ObligationStatus.Failed, result.HasErrors);
+        var proof = Assert.Single(options.ObligationResults!.Obligations, o => o.Kind == ObligationKind.ProofObligation);
+        Assert.Equal(expected, proof.Status);
+        if (!result.HasErrors)
+        {
+            Assert.Contains("throw new ArgumentException", result.GeneratedCode);
+            Assert.Contains("throw new InvalidOperationException", result.GeneratedCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("if Test(x)\n  throw new ArgumentException()\nproof x > 0")]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nskip:\nproof x > 0")]
+    [InlineData("if xs[0] <= 0\n  throw new ArgumentException()\nset xs[0] 0\nproof xs[0] > 0")]
+    [InlineData("if x <= 0\n  throw new ArgumentException()\nelse if x > 5\n  return x\nproof x > 0")]
+    public void UnstableOrBranchedGuardsDoNotSupplyFallthroughFacts(string body)
+    {
+        var module = Parse($$"""
+            module Test
+              func Probe public (int:x, int[]:xs) → int
+                ! alloc, throw, mut
+                {{body.Replace("\n", "\n    ", StringComparison.Ordinal)}}
+                return x
+            """, out var diagnostics);
+        Assert.False(diagnostics.HasErrors, string.Join("; ", diagnostics.Select(d => d.Message)));
+        var collector = new FactCollector();
+        var function = Assert.Single(module.Functions);
+        collector.CollectFromFunction(function);
+        Assert.DoesNotContain(collector.ScopedFacts, fact => fact.AppliesTo(function.Body[^2].Span));
+    }
+
+    [Fact]
+    public void ThrowFallthroughDoesNotCrossOpaqueCode()
+    {
+        var module = Parse("""
+            module Test
+              func Probe public (int:x) → void
+                ! alloc, throw
+                if x <= 0
+                  throw new ArgumentException()
+                proof x > 0
+            """, out var diagnostics);
+        Assert.False(diagnostics.HasErrors, string.Join("; ", diagnostics.Select(d => d.Message)));
+        var body = Assert.Single(module.Functions).Body;
+        var collector = new FactCollector();
+        collector.CollectFromStatements([body[0], new RawCSharpNode(TextSpan.Empty, "x = 0;"), body[1]]);
+        Assert.Empty(collector.ScopedFacts);
+    }
+
     [Fact]
     public void DoWhile_FirstIterationIsExactWithoutAssumingItsCondition()
     {

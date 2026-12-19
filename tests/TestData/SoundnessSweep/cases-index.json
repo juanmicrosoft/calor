@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 739,
+  "count": 750,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -7393,6 +7393,116 @@
       "calorSha256": "9ba2da4f34e41031e6ce274f3e15f4be7579b0253eeb0421738336eb1241fcd1",
       "primeSha256": "49b41bc5385aa96c7ca2dc37db9cdf5c5875da647f080d603cd6934f415fc791",
       "oracleSha256": "495b93ec15e9aa340dbf0bffca0e20244e2552dc6e9c7eafa578fcf0556e0bf3"
+    },
+    {
+      "id": "R1-OBL-THROW-BOUNDS-001",
+      "row": "OBL-THROW-BOUNDS",
+      "template": "T-THROW-POSITIVE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "89edfd9c8d1d1bcd22802e4b94d7c8237194781805c029bee043baf18691f56a",
+      "primeSha256": null,
+      "oracleSha256": "42eb9199fa687acf2fa7c445f767d5ccdbe1c4ec4022fe03825b94a5f4d1445e"
+    },
+    {
+      "id": "R1-OBL-THROW-BOUNDS-002",
+      "row": "OBL-THROW-BOUNDS",
+      "template": "T-THROW-RANGE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "94b4fbf05429ae9f17f7867f885657215f98dfe5f35dfd42b7f65d71de02d601",
+      "primeSha256": null,
+      "oracleSha256": "0c6f5913c0f0c2c047e949dbd349c815c1c632cc8130c47e3493a0840f6b5370"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-001",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-INVERTED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "15421cc8885dbfaace35c39fc3501b2abd8bad0b6ba3cf5283e2ac3ee3f8fd50",
+      "primeSha256": null,
+      "oracleSha256": "497d0da828d373158cee83498f0d47cf3ac5055581771e24600d12cad93f25d9"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-002",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-REBIND",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "225fa843abbb403b44942722806e6c190f5d703a1a5f48c5ca726168cf4aac7b",
+      "primeSha256": null,
+      "oracleSha256": "80457807f2313c3bfef6b0e3d12e539ac191a7a7e788a8024c7ade5d867f0048"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-003",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-NESTED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "a4eae554934f9bddc232dd6a80dea5f487b346d097ec999928ce4c9c3a65e783",
+      "primeSha256": null,
+      "oracleSha256": "28d4c7294b44ac6b7d3464df629b325fd350953b227a4e512341535476c9e5e6"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-004",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-PARTIAL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "31828e6a4827c8c663e335f4c34e5ff22742d4b8d30a3c72e4ece73923f5bbd0",
+      "primeSha256": null,
+      "oracleSha256": "ed6f9cd6dc7ceaedfb91d60fdab710f6baaca47ae852bb6e04e60280440b37af"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-005",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-CALL",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "606c85eb93bbaf6c75b918d65e16cda18b274c61200944cdaedfb62f97db645e",
+      "primeSha256": null,
+      "oracleSha256": "ae6b70d6ec9c605e245a9c8ec5133d718c77a0ba5aa11dfda9811021e354f6db"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-006",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-ELSE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "c89af612c989d73e6685be94b2aa669fb04de42c4a77967afb949f0780a4078e",
+      "primeSha256": null,
+      "oracleSha256": "49f5ee17e7b561107fd557c01403411c08d481345adabaccedda654ed042bf0b"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-007",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-JUMP",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "d54e9795a59a1a6a0928ebf19c940648071294e6782c80d94458925880c4296e",
+      "primeSha256": null,
+      "oracleSha256": "c7bcb08e4c7704fed62f10cd910f2bb553fc9b91a84372b5b2f56cf9ec1de10d"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-008",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-CONTRADICTION",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "1358eb8f2596883b91a93fe228d7a06224ca084833cdd57252717bb33dbce524",
+      "primeSha256": null,
+      "oracleSha256": "24b47db6fc4382e05dc6ef242da7a64f4d5b6217102323353fa956d299d76c43"
+    },
+    {
+      "id": "R1-OBL-THROW-REFUSAL-009",
+      "row": "OBL-THROW-REFUSAL",
+      "template": "T-THROW-STALE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "4c36002fd01d5856f607001c79eb12e0629e3dff1048b72b2dd43931825e5bce",
+      "primeSha256": null,
+      "oracleSha256": "6b27483eeba62a555f0d2eb59bb4d0822ccc7026e8fd7b59f92e54cec033cac1"
     }
   ]
 }
