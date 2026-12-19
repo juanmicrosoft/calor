@@ -70,10 +70,10 @@ public sealed class ProofLocalObligationTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public void NewlyProvenUIntBoundKeepsBothGuardsOnColdAndWarmCompiles()
     {
-        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        Assert.True(Z3ContextFactory.IsAvailable);
         var directory = Directory.CreateTempSubdirectory();
         try
         {
@@ -119,19 +119,20 @@ public sealed class ProofLocalObligationTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public void RuntimeSignedOperandDoesNotAcquireConstantConversion()
     {
+        Assert.True(Z3ContextFactory.IsAvailable);
         Assert.Equal(ObligationStatus.Discharged, SolveProof("""
             let int:k = 1 + 1
             proof (k + x > x) && (x + ((n - n) + 2) > x)
             """, "uint:x, int:n").Status);
     }
 
-    [SkippableFact]
+    [Fact]
     public void SubstitutedCompoundLocalStillUsesLongAtUIntMaxValue()
     {
-        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        Assert.True(Z3ContextFactory.IsAvailable);
         var options = new CompilationOptions
         {
             VerifyContracts = true, VerificationCacheOptions = new() { Enabled = false },

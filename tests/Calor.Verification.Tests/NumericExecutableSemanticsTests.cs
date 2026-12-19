@@ -12,10 +12,9 @@ namespace Calor.Verification.Tests;
 
 public sealed class NumericExecutableSemanticsTests
 {
-    [SkippableFact]
+    [Fact]
     public void SubstitutionPreservesRuntimePromotionWithoutChangingTheSourceExpression()
     {
-        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
         using var context = Z3ContextFactory.Create();
         var translator = new ContractTranslator(context);
         translator.DeclareVariable("x", "u32");
@@ -35,10 +34,9 @@ public sealed class NumericExecutableSemanticsTests
         Assert.Equal(64u, translator.TranslateBitVecExpr(Sum(Literal(1L)))!.SortSize);
     }
 
-    [SkippableFact]
+    [Fact]
     public void WrappingCallerFactIsSatisfiable()
     {
-        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
         using var context = Z3ContextFactory.Create();
         using var verifier = new Z3Verifier(context, checkIntegerOverflow: false);
         var sum = new BinaryOperationNode(Span, BinaryOperator.Add, Reference("x"),
@@ -49,10 +47,10 @@ public sealed class NumericExecutableSemanticsTests
         Assert.Equal(ProofStatus.Refuted, result.EffectiveOutcome.Status);
     }
 
-    [SkippableFact]
+    [Fact]
     public void OldPromotionProofCannotBeServedFromDisk()
     {
-        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        Assert.True(Z3ContextFactory.IsAvailable);
         var directory = Directory.CreateTempSubdirectory();
         try
         {
