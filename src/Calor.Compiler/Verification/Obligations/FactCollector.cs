@@ -929,7 +929,7 @@ public sealed class FactCollector
         ExpressionNode expr,
         ExpressionNode replacement)
     {
-        var substituted = SubstituteSelfRef(expr, replacement);
+        var substituted = SubstituteSelfRef(expr, replacement.AsSubstitutedValue());
         return ContainsSelfRef(substituted)
             ? new BoolLiteralNode(expr.Span, false)
             : substituted;
@@ -961,7 +961,7 @@ public sealed class FactCollector
         => expression switch
         {
             ReferenceNode reference when !reference.Name.Contains('.')
-                => arguments.GetValueOrDefault(reference.Name),
+                => arguments.GetValueOrDefault(reference.Name)?.AsSubstitutedValue(),
             IntLiteralNode or BoolLiteralNode => expression,
             BinaryOperationNode binary
                 when SubstituteCallParameters(binary.Left, arguments) is { } left

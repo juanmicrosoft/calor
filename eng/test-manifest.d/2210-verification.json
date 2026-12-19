@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 3,
+  "note": "#2210: substitution, wrapping caller fact and stale proof cache"
+}

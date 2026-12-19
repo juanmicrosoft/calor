@@ -8,6 +8,31 @@ namespace Calor.Compiler.Ast;
 public abstract class ExpressionNode : AstNode
 {
     protected ExpressionNode(TextSpan span) : base(span) { }
+
+    // Substitution preserves the value of a variable read, not C# constant-expression
+    // conversions. Never mark the original expression: it can also occur at its source site.
+    internal bool IsSubstitutedValue { get; private set => AstMutation.Set(ref field, value); }
+
+    internal ExpressionNode AsSubstitutedValue()
+    {
+        if (!IsIntegralConstantTree())
+            return this;
+        var copy = (ExpressionNode)MemberwiseClone();
+        copy.IsSubstitutedValue = true;
+        return copy;
+    }
+
+    // Syntactic eligibility only. The translator must still establish built-in
+    // operator semantics and evaluate the signed value before converting it.
+    internal bool IsIntegralConstantTree() => !IsSubstitutedValue && this switch
+    {
+        IntLiteralNode or BoolLiteralNode => true,
+        UnaryOperationNode unary => unary.Operand.IsIntegralConstantTree(),
+        BinaryOperationNode binary => binary.Left.IsIntegralConstantTree() && binary.Right.IsIntegralConstantTree(),
+        ConditionalExpressionNode conditional => conditional.Condition.IsIntegralConstantTree()
+            && conditional.WhenTrue.IsIntegralConstantTree() && conditional.WhenFalse.IsIntegralConstantTree(),
+        _ => false
+    };
 }
 
 /// <summary>

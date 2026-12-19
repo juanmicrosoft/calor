@@ -1906,7 +1906,7 @@ public static class FunctionBodyEncoder
                             ?? "binding initializer is outside the array-state model");
                     boundValue = substInit is IntLiteralNode { IsUnsigned: false, IsLong: false } literal
                         ? translator.BindInt32Constant(literal)
-                        : substInit;
+                        : substInit.AsSubstitutedValue();
                 }
                 if (boundValue == null)
                     return (null, "the binding initializer is an INT: literal outside the int32 range (D2)");

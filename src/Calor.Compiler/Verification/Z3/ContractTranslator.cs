@@ -66,7 +66,7 @@ public sealed class ContractTranslator
     /// Z3 verification cache but forgot the version bump (the failure mode
     /// #961 landed by hand in 0.13.2).
     /// </remarks>
-    public const string SemanticsVersion = "z3-executable-semantics-v22";
+    public const string SemanticsVersion = "z3-executable-semantics-v23";
 
     private readonly Context _ctx;
     private readonly Dictionary<string, (Expr Expr, string Type)> _variables = new();
@@ -130,7 +130,7 @@ public sealed class ContractTranslator
     private readonly Dictionary<Expr, BitVecInfo> _exprInfo =
         new(ReferenceEqualityComparer.Instance);
 
-    private record struct BitVecInfo(uint Width, bool IsSigned);
+    private record struct BitVecInfo(uint Width, bool IsSigned, bool NonNegativeConstant = false);
 
     // Track sources, not solver expression identity: the same term can be reached
     // through both an established binding and an untrusted declaration.
@@ -417,6 +417,9 @@ public sealed class ContractTranslator
         ExpressionNode expression, IReadOnlyList<(string Name, string Type)> variables)
     {
         ExpressionNode Normalize(ExpressionNode child) => NormalizeBclExpression(child, variables);
+        // A substituted constant tree contains no BCL calls. Keep its runtime provenance.
+        if (expression.IsSubstitutedValue)
+            return expression;
         switch (expression)
         {
             case ReferenceNode reference when reference.Name.LastIndexOf('.') is var dot && dot > 0:
@@ -899,11 +902,14 @@ public sealed class ContractTranslator
     }
 
     internal string? DeclarationRefusalReason { get; private set; }
+    private bool _usedUIntConstantPromotion;
 
     internal IEnumerable<string> QueryModelDependencies
     {
         get
         {
+            if (_usedUIntConstantPromotion)
+                yield return ProofModelRegistry.UIntConstantPromotion;
             if (_touchedEstablishedArrayAllocation)
                 yield return ProofModelRegistry.EstablishedArrayAllocation;
             if (TouchedStringTheory && !RequiresStringAssumption)
@@ -1077,6 +1083,15 @@ public sealed class ContractTranslator
             // unchanged, but bound and sign the BCL result before numeric promotion.
             _bindingConstraints.Add(_ctx.MkBVULE(length, _ctx.MkBV(int.MaxValue, 32)));
             return TrackBitVec(_ctx.MkBVAdd(length, _ctx.MkBV(0, 32)), 32, isSigned: true);
+        }
+        if (translated is BitVecExpr bits && IsSigned(bits) && node.IsIntegralConstantTree())
+        {
+            // Evaluate only after establishing source provenance. An undecided sign
+            // cannot safely default to long: that would discard uint wraparound.
+            var value = bits is BitVecNum || bits.SortSize != 32 ? bits : bits.Simplify();
+            if (bits.SortSize == 32 && value is not BitVecNum)
+                return Refuse("Cannot determine the value of an integral constant expression.");
+            _exprInfo[bits] = GetBitVecInfo(bits) with { NonNegativeConstant = IsNonNegativeLiteral(value) };
         }
         return translated;
     }
@@ -1405,8 +1420,12 @@ public sealed class ContractTranslator
         else if ((!leftSigned && leftWidth == 32) || (!rightSigned && rightWidth == 32))
         {
             var signedOperand = leftSigned ? left : rightSigned ? right : null;
-            var constantFitsUnsigned = signedOperand is not null
-                && IsNonNegativeLiteralWithin(signedOperand, uint.MaxValue);
+            var constantFitsUnsigned = signedOperand is { SortSize: 32 }
+                && GetBitVecInfo(signedOperand).NonNegativeConstant;
+            // Hold guards in both directions where v22's numeral-only rule chose
+            // the other width. Ordinary literal and variable proofs are unchanged.
+            if (signedOperand != null && constantFitsUnsigned != IsNonNegativeLiteral(signedOperand))
+                _usedUIntConstantPromotion = true;
             targetWidth = signedOperand is not null && !constantFitsUnsigned ? 64u : 32u;
             targetSigned = targetWidth == 64;
         }
@@ -2172,11 +2191,6 @@ public sealed class ContractTranslator
         return false;
     }
 
-    private bool IsNonNegativeLiteralWithin(Expr expr, ulong maximum) =>
-        IsNonNegativeLiteral(expr)
-        && expr is BitVecNum number
-        && number.BigInteger <= maximum;
-
     /// <summary>
     /// Normalizes two bit-vector expressions to the same width.
     /// Uses sign extension for signed types, zero extension for unsigned.
@@ -2272,7 +2286,7 @@ public sealed class ContractTranslator
     /// </summary>
     private bool EffectiveIsSigned(Expr operand, Expr other)
         => IsSigned(operand)
-           && !(IsNonNegativeLiteral(operand)
+           && !(GetBitVecInfo(operand).NonNegativeConstant && operand is BitVecNum
                 && !IsSigned(other)
                 && other is BitVecExpr otherBv
                 && otherBv.SortSize >= 32);

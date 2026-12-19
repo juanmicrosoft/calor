@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "4.8.0",
+  "registrationVersion": "4.9.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2800,6 +2800,24 @@
         "R1-OBL-MEMBER-REFUSED-006"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-MEMBER-REFUSED.jsonl"
+    },
+    {
+      "id": "B1:OBL-UINT-CONSTANT",
+      "row": "OBL-UINT-CONSTANT",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-UINT-CONSTANT-001",
+        "R1-OBL-UINT-CONSTANT-002"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-UINT-CONSTANT.jsonl"
     }
   ]
 }
