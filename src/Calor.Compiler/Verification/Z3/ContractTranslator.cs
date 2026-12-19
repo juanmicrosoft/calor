@@ -66,7 +66,7 @@ public sealed class ContractTranslator
     /// Z3 verification cache but forgot the version bump (the failure mode
     /// #961 landed by hand in 0.13.2).
     /// </remarks>
-    public const string SemanticsVersion = "z3-executable-semantics-v21";
+    public const string SemanticsVersion = "z3-executable-semantics-v22";
 
     private readonly Context _ctx;
     private readonly Dictionary<string, (Expr Expr, string Type)> _variables = new();
@@ -174,7 +174,7 @@ public sealed class ContractTranslator
             ? info.Identity ?? reference.Name : null;
 
     internal ReferenceNode? BindArrayValue(ExpressionNode definition, string? typeName, out string? refusal,
-        bool immutableSource = true)
+        bool immutableSource = true, string? localName = null)
     {
         refusal = null;
         if (typeName != null && (!typeName.EndsWith("[]", StringComparison.Ordinal)
@@ -186,9 +186,17 @@ public sealed class ContractTranslator
 
         ArrayExpr value;
         ArrayInfo info;
-        var ordinal = _variables.Count;
-        string name;
-        do { name = $"__calor_array_{ordinal++}"; } while (IsKnownVariable(name));
+        var name = localName;
+        if (name == null)
+        {
+            var ordinal = _variables.Count;
+            do { name = $"__calor_array_{ordinal++}"; } while (IsKnownVariable(name));
+        }
+        else if (name.Contains('$') || IsKnownVariable(name))
+        {
+            refusal = "has an ambiguous array binding";
+            return null;
+        }
         if (definition is ArrayCreationNode creation)
         {
             if (GetTypeWidthAndSignedness(creation.ElementType) != (32u, true)
@@ -219,6 +227,7 @@ public sealed class ContractTranslator
                 value = _ctx.MkStore(value, _ctx.MkBV(index, 64), element);
             }
             var established = immutableSource && AllowEstablishedArrayAllocations;
+            _touchedEstablishedArrayAllocation |= established;
             var companion = MarkArrayLength($"{name}$length", established);
             _bindingConstraints.Add(_ctx.MkEq(companion, _ctx.MkBV(length, 32)));
             info = new ArrayInfo("i32", companion, name, Fresh: true, EstablishedNonNull: established);
@@ -1779,7 +1788,7 @@ public sealed class ContractTranslator
         return null;
     }
 
-    private Expr? CreateVariableForType(string name, string typeName, bool establishedString = false)
+    private Expr? CreateVariableForType(string name, string typeName, bool establishedReference = false)
     {
         // '$' names are reserved for synthetic solver variables (every caller-named path,
         // including quantifier bound variables, comes through here).
@@ -1792,7 +1801,7 @@ public sealed class ContractTranslator
         if (normalizedType.EndsWith("[]"))
         {
             var elementType = normalizedType[..^2]; // Remove "[]" suffix
-            return CreateArrayVariable(name, elementType);
+            return CreateArrayVariable(name, elementType, establishedReference && name == GuardedParameter);
         }
 
         if (TryGetListElementType(typeName) != null)
@@ -1824,7 +1833,7 @@ public sealed class ContractTranslator
 
             "bool" => _ctx.MkBoolConst(Z3Name(name)),
             // String type - uses Z3's native string theory
-            "string" or "str" => TrackString((SeqExpr)_ctx.MkConst(Z3Name(name), _ctx.StringSort), !establishedString),
+            "string" or "str" => TrackString((SeqExpr)_ctx.MkConst(Z3Name(name), _ctx.StringSort), !establishedReference),
             // Unsupported types
             "f32" or "f64" or "float" or "double" => null,
             _ => CreateUserDefinedTypeVariable(name, normalizedType, typeName)
@@ -1870,7 +1879,7 @@ public sealed class ContractTranslator
     /// <summary>
     /// Creates an array variable expression. Called internally from CreateVariableForType.
     /// </summary>
-    private Expr? CreateArrayVariable(string name, string elementType)
+    private Expr? CreateArrayVariable(string name, string elementType, bool guarded)
     {
         var (elementWidth, _) = GetTypeWidthAndSignedness(elementType);
         if (elementWidth == 0)
@@ -1879,12 +1888,11 @@ public sealed class ContractTranslator
         // Create array sort: BitVec64 (index) -> BitVec[elementWidth] (element)
         var bv64Sort = _ctx.MkBitVecSort(64);
         var elementSort = _ctx.MkBitVecSort(elementWidth);
-        TouchedNullableReferenceSort = true;
         var arrayExpr = _ctx.MkArrayConst(Z3Name(name), bv64Sort, elementSort);
 
         // Create associated length variable (unsigned 32-bit)
         var lengthVarName = $"{name}$length";
-        var lengthExpr = MarkArrayLength(lengthVarName);
+        var lengthExpr = MarkArrayLength(lengthVarName, guarded);
         _variables[lengthVarName] = (lengthExpr, "u32");
 
         _arrayInfo[name] = new ArrayInfo(elementType, lengthExpr);
@@ -2015,15 +2023,13 @@ public sealed class ContractTranslator
     /// local `§ARR` therefore still discharged. The whole argument of this fix is that
     /// enumerating members of a class by hand is what keeps failing; the first attempt then
     /// enumerated by hand and missed one. Routing every mint through here is the invariant:
-    /// <b>no <c>$length</c> exists without either the flag or recorded allocation
-    /// establishment.</b> Only the immutable allocation encoder supplies that
-    /// establishment; parameters, mutable sources and oblivious modules keep the flag.</para>
+    /// <b>no <c>$length</c> exists without either the flag or recorded non-null
+    /// establishment.</b> Only immutable allocations and binder-selected
+    /// guarded parameters supply that evidence in non-oblivious modules.</para>
     /// </summary>
     private BitVecExpr MarkArrayLength(string lengthVarName, bool establishedNonNull = false)
     {
-        if (establishedNonNull)
-            _touchedEstablishedArrayAllocation = true;
-        else
+        if (!establishedNonNull)
             TouchedNullableReferenceSort = true;
         var length = TrackBitVec(_ctx.MkBVConst(Z3Name(lengthVarName), 32), 32, isSigned: false);
         if (_arrayEntryConditions != null)

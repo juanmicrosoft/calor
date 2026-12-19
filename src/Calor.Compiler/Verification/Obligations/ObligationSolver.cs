@@ -106,8 +106,10 @@ public sealed class ObligationSolver : IDisposable
         };
         if (_allowEstablishedReferences && info.Preconditions.Count == 0
             && obligation.Kind == ObligationKind.ProofObligation
-            && !FunctionBodyEncoder.ContainsArrayElementRead(obligation.Condition))
-            translator.GuardedParameter = info.Facts.GuardedParameterAtProof(obligation.Span, binder?.VerificationNullGuards);
+            && !FunctionBodyEncoder.ContainsArrayElementRead(obligation.Condition)
+            && info.Facts.GuardedParameterAtProof(obligation.Span, binder?.VerificationNullGuards) is { } guarded
+            && info.Parameters.Any(p => p.Name == guarded && p.TypeName is "string" or "str"))
+            translator.GuardedParameter = guarded;
         translator.SetUserTypeRegistry(userTypeRegistry);
 
         // Register each true type; only terms translated into this query mint sorts.
@@ -197,6 +199,39 @@ public sealed class ObligationSolver : IDisposable
             translator.PushSelfVariable(obligation.ParameterName);
         }
 
+        BoolExpr? indexBound = null;
+        if (obligation.Kind == ObligationKind.IndexBounds && info.Preconditions.Count == 0)
+        {
+            if (info.Facts.AllocationAtIndex(obligation.Span) is { Initializer: ArrayCreationNode creation } binding)
+            {
+                translator.AllowEstablishedArrayAllocations = _allowEstablishedReferences;
+                if (translator.BindArrayValue(creation, binding.TypeName, out var refusal,
+                    !binding.IsMutable && !binding.IsCollectionStatementForm, binding.Name) == null)
+                {
+                    obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        $"Array local '{binding.Name}' {refusal}. Runtime check kept.")));
+                    return;
+                }
+            }
+            // The throw establishes only non-nullness. The independent length test must
+            // resolve to the same parameter, not a similarly named member or another array.
+            else if (_allowEstablishedReferences
+                && info.Facts.GuardedIndexAt(obligation.Span, binder?.VerificationNullGuards) is { } read
+                && info.Parameters.Any(p => p.Name == read.Name && p.TypeName is "int[]" or "i32[]")
+                && translator.NormalizeBclExpression(read.Condition) is BinaryOperationNode
+                    { Left: ArrayLengthNode { Array: ReferenceNode receiver } } bound && receiver.Name == read.Name)
+            {
+                translator.GuardedParameter = read.Name;
+                indexBound = translator.TranslateBoolExpr(bound);
+                if (indexBound == null)
+                {
+                    obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        "The guarded array length condition could not be modeled.")));
+                    return;
+                }
+            }
+        }
+
         // Translate the obligation condition
         var conditionExpr = translator.TranslateBoolExpr(obligation.Condition);
         if (conditionExpr == null)
@@ -235,6 +270,8 @@ public sealed class ObligationSolver : IDisposable
             // Every reason it is not is collected here; see the SAT handling below.
             var inexact = new List<string>();
             var usesThrowFallthrough = false;
+            if (indexBound != null)
+                solver.Assert(indexBound);
             IEnumerable<string> ModelDependencies() => usesThrowFallthrough
                 ? translator.QueryModelDependencies.Append(ProofModelRegistry.ThrowFallthrough)
                 : translator.QueryModelDependencies;
@@ -304,7 +341,7 @@ public sealed class ObligationSolver : IDisposable
             // assumptions are inconsistent, retry with preconditions only; if the
             // preconditions themselves are inconsistent, refuse to discharge.
             var consistency = solver.Check();
-            if (usesThrowFallthrough && consistency != Status.SATISFIABLE)
+            if ((usesThrowFallthrough || indexBound != null) && consistency != Status.SATISFIABLE)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
                     "Throwing guard fallthrough is not established as reachable. Runtime check kept.")));

@@ -68,6 +68,7 @@ internal static class DifferentialFormRegistry
             "array-element-type",
             true,
             null,
+            // These are unguarded parameters, not the established source forms of #1851.
             ContainsReference(predicate, "values") ? [Z3Verifier.NullableReferenceModelAssumption] : [],
             polarity => new FormExpression(
                 polarity == CasePolarity.Provable
