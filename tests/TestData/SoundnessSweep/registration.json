@@ -4441,6 +4441,31 @@
         "semanticsVersion": "z3-executable-semantics-v22"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.8.0",
+      "utc": "2026-12-19T10:50:07Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1864: append twelve member and constructor call controls after unchanged 793-case replay. Decision 2 adds 24 executions without changing reserves, original credit, oracle or earlier verdicts.",
+      "reviewedPr": 2208,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "b352580f4969907876027799b4cb2907c13e1297",
+      "event": "Pending reviewed merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 805,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "493555b4228131ccc7f419fffb114eaa9eb45877",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "85dbc5bd5513013226fd7f3abea7454dfc20af820d4a079a94086c54838cd90d",
+      "fixtureSha256": "14783c4b374c10ff91124028faaa998e8824b9639a61c768b644c3fed18008b7",
+      "translator": {
+        "blob": "399c3ed87f0242491bcdbd004d683996efac1184",
+        "semanticsVersion": "z3-executable-semantics-v22"
+      },
+      "verdictChanges": []
     }
   ]
 }
