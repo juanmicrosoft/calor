@@ -111,22 +111,41 @@ class InventoryTests(unittest.TestCase):
             path = self.root / f"{row['stratum']}.json"
             path.write_text(json.dumps(dict(schemaVersion=1, files=[row])))
             observed[row["stratum"]] = self.measure(HOST, "--manifest", path)
+        # Make entry distinguishable from the live counter in both tables.
+        corpus = observed["corpus"]
+        corpus["compilerSha256"] = "a" * 64
+        corpus["trustRoots"].update(state="violated", reasonCodes=["fixture-policy"])
+        corpus["byLayer"]["hand"]["assumedByAssumption"] = {"entry-only": 1}
+        corpus["byLayer"]["hand"]["unsupportedByReason"] = {"before | <node>": 2}
         baseline.write_text(json.dumps(dict(inputFreezeCommit="fixture", entryCommit="entry",
             counterCommit="counter", strata={stratum: dict(inventory=observed[stratum])
                                             for stratum in ("corpus", "kernel")})))
         output = self.root / "yield.json"
+        summary = self.root / "yield.md"
         run = subprocess.run(["python3", str(ROOT / "scripts/proof_yield.py"),
                               "--manifest", str(manifest), "--before", str(baseline),
-                              "--counter", str(HOST), "--output", str(output)],
+                              "--counter", str(HOST), "--output", str(output), "--summary", str(summary)],
                              text=True, capture_output=True)
         self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(summary.read_text() + "\n", run.stdout)
+        self.assertIn("Entry commit: `entry`. Baseline counter commit: `counter`", run.stdout)
         result = json.loads(output.read_text())
         self.assertEqual({"corpus", "kernel"}, set(result["strata"]))
         for stratum, report in result["strata"].items():
             self.assertEqual({stratum}, {f["input"]["stratum"] for f in report["files"]})
             self.assertEqual(1, report["counts"]["given"])
-        self.assertIn("corpus/hand", run.stdout)
-        self.assertIn("kernel/hand", run.stdout)
+            for label, source in (("entry", observed[stratum]), ("current", report)):
+                run_info = run.stdout.split(f"**{stratum} / {label}**: ", 1)[1].split("\n- **", 1)[0]
+                self.assertIn("trustRoots: " + source["trustRoots"]["state"], run_info)
+                self.assertIn(source["compilerSha256"], run_info)
+                self.assertIn(source["adapterSha256"], run_info)
+        self.assertIn("violated (fixture-policy)", run.stdout)
+        corpus_details, kernel_details = run.stdout.split("#### corpus/hand")[1].split("#### kernel/hand")
+        self.assertIn("| entry-only | 1 | - |", corpus_details)
+        self.assertIn("| reference-model | - | 1 |", corpus_details)
+        self.assertIn("| before &#124; &lt;node&gt; | 2 | - |", corpus_details)
+        self.assertIn("| reference-model | 1 | 1 |", kernel_details)
+        self.assertNotIn("entry-only", kernel_details)
 
     def test_proof_yield_rejects_complete_but_unvisited_sources(self):
         self.source.write_text("not a module")

@@ -1,6 +1,7 @@
 """Run the existing proof inventory on each frozen stratum and print it beside E."""
 
 import argparse
+import html
 import json
 from pathlib import Path
 import subprocess
@@ -57,10 +58,15 @@ def measure(manifest_path, counter):
 
 def markdown(before, current):
     lines = ["## Frozen proof yield", "",
+             f"Entry commit: `{before['entryCommit']}`. Baseline counter commit: `{before['counterCommit']}`.",
+             f"Input freeze: `{before['inputFreezeCommit']}`.", "",
              "Goal counts from the common counter; SAT is separate, not Proven. "
              "Source-clause denominators/projections remain in before.json.", "",
              "| Stratum/layer | Compiler | " + " | ".join(STATUSES) + " | SAT / UNSAT / undecided |",
              "|---|---|" + "---:|" * (len(STATUSES) + 1)]
+    runs = ["", "### Run identities", ""]
+    details = ["", "### Assumptions and actual unsupported reasons", "",
+               "A dash means the counter did not list that key."]
     for stratum, report in current.items():
         old = before["strata"][stratum]["inventory"]
         def sources(value):
@@ -69,19 +75,33 @@ def markdown(before, current):
             raise ValueError(f"{stratum}: sources differ from the frozen baseline")
         if set(old["byLayer"]) != set(report["byLayer"]):
             raise ValueError(f"{stratum}: layers differ from the frozen baseline")
+        arms = (("entry", old), ("current", report))
+        for label, source in arms:
+            trust = source["trustRoots"]
+            reasons = ", ".join(trust["reasonCodes"])
+            state = trust["state"] + (f" ({reasons})" if reasons else "")
+            runs.extend([f"- **{stratum} / {label}**: trustRoots: {state}",
+                         f"  - Compiler SHA-256: `{source['compilerSha256']}`",
+                         f"  - Adapter SHA-256: `{source['adapterSha256']}`"])
         for layer in old["byLayer"]:
-            for label, source in (("entry", old), ("current", report)):
+            for label, source in arms:
                 counts = source["byLayer"][layer]
                 sat = counts["refinementSatisfiability"]
                 lines.append(f"| {stratum}/{layer} | {label} | " +
                              " | ".join(str(counts["status"][key]) for key in STATUSES) +
                              f" | {sat['satisfiable']} / {sat['unsatisfiable']} / {sat['undecided']} |")
-    lines += ["", "### Assumptions and actual unsupported reasons", "", "```json",
-              json.dumps({stratum: {layer: {key: counts[key] for key in
-                         ("assumedByAssumption", "unsupportedByReason")}
-                         for layer, counts in report["byLayer"].items()}
-                         for stratum, report in current.items()}, indent=2), "```", ""]
-    return "\n".join(lines)
+            details.extend(["", f"#### {stratum}/{layer}", ""])
+            for key in ("assumedByAssumption", "unsupportedByReason"):
+                entry, now = (source["byLayer"][layer][key] for _, source in arms)
+                if not entry and not now:
+                    details.extend([f"`{key}`: none in either run.", ""])
+                    continue
+                details.extend([f"| {key} | entry | current |", "|---|---:|---:|"])
+                for reason in sorted(entry.keys() | now.keys()):
+                    text = html.escape(reason, quote=False).replace("|", "&#124;").replace("\n", "<br>")
+                    details.append(f"| {text} | {entry.get(reason, '-')} | {now.get(reason, '-')} |")
+                details.append("")
+    return "\n".join(lines + runs + details)
 
 
 def main():
