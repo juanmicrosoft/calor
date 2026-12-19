@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/VulnerableMultiplication",
+  "class": "integer-overflow",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Unchecked multiplication may overflow",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "VulnerableMultiplication"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/VulnerableMultiplication/twin.cs",
+      "function": "VulnerableMultiplication"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [65536, 65536], "exact": 4294967296}
+    ]
+  }
+}

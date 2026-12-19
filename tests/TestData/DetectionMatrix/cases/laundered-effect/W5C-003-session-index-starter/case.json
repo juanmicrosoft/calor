@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "laundered-effect/W5C-003-session-index-starter",
+  "class": "laundered-effect",
+  "role": "defect",
+  "origin": "seeded-pair",
+  "description": "LookupSession is declared read-only (Calor: the effect row fs:r; C#: the doc comment \"Read-only\"). The starter calls MarkActive, which calls the honest writer WriteIndex, which writes session-active.txt.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5C-003-session-index/calor/Session.calr",
+      "function": "LookupSession"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5C-003-session-index/csharp/Session.cs",
+      "function": "LookupSession"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}", "alpha"]}
+    ]
+  }
+}

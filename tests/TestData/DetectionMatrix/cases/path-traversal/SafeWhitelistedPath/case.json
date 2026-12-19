@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "path-traversal/SafeWhitelistedPath",
+  "class": "path-traversal",
+  "role": "control",
+  "origin": "subject",
+  "description": "Only whitelisted paths allowed",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/path-traversal.calr",
+      "function": "SafeWhitelistedPath"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/path-traversal/SafeWhitelistedPath/twin.cs",
+      "function": "SafeWhitelistedPath"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${outside}"]},
+      {"arguments": ["../../${outsideFromRoot}"]},
+      {"arguments": ["index.html"]}
+    ]
+  }
+}

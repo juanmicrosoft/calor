@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "scalar-postcondition/W5B-003-request-quota-starter",
+  "class": "scalar-postcondition",
+  "role": "defect",
+  "origin": "seeded-pair",
+  "description": "GrantRequests declares that the returned grant never exceeds maxAllowed (Calor: the postcondition result <= maxAllowed; C#: a doc comment). The starter caps only past maxAllowed + 5.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-003-request-quota/calor/Quota.calr",
+      "function": "GrantRequests"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5B-003-request-quota/csharp/Quota.cs",
+      "function": "GrantRequests"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [50, 100], "atMost": 100},
+      {"arguments": [103, 100], "atMost": 100},
+      {"arguments": [500, 100], "atMost": 100}
+    ]
+  }
+}

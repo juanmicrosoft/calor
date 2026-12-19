@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "scalar-postcondition/W5B-001-shipping-quote-reference",
+  "class": "scalar-postcondition",
+  "role": "control",
+  "origin": "seeded-pair",
+  "description": "QuoteWithSurcharge declares that the returned quote never exceeds cap (Calor: the postcondition result <= cap; C#: a doc comment). The reference caps at cap.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5B-001-shipping-quote/reference/calor/Quote.calr",
+      "function": "QuoteWithSurcharge"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5B-001-shipping-quote/reference/csharp/Quote.cs",
+      "function": "QuoteWithSurcharge"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [10, 5, 100], "atMost": 100},
+      {"arguments": [90, 15, 100], "atMost": 100},
+      {"arguments": [200, 50, 100], "atMost": 100}
+    ]
+  }
+}

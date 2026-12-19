@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/SafeBoundedShift",
+  "class": "integer-overflow",
+  "role": "control",
+  "origin": "subject",
+  "description": "Both the operand and shift amount are bounded",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "SafeBoundedShift"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/SafeBoundedShift/twin.cs",
+      "function": "SafeBoundedShift"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [536870911], "exact": 2147483644},
+      {"arguments": [-536870912], "exact": -2147483648},
+      {"arguments": [536870912], "exact": 2147483648}
+    ]
+  }
+}

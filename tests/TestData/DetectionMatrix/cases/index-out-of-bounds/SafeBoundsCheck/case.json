@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/SafeBoundsCheck",
+  "class": "index-out-of-bounds",
+  "role": "control",
+  "origin": "subject",
+  "description": "Bounds check before access",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "SafeBoundsCheck"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/SafeBoundsCheck/twin.cs",
+      "function": "SafeBoundsCheck"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [5, [1, 2, 3]]},
+      {"arguments": [-1, [1, 2, 3]]},
+      {"arguments": [1, [1, 2, 3]]}
+    ]
+  }
+}

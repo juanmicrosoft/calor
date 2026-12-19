@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/SumPastEnd",
+  "class": "off-by-one",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Sums an array; the loop runs through the index equal to the length",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "SumPastEnd"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/SumPastEnd/twin.cs",
+      "function": "SumPastEnd"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 2, 3]], "expected": 6},
+      {"arguments": [[5]], "expected": 5}
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/GateWithoutClosed",
+  "class": "missing-case",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Names the state of a gate; the match expression has no arm for false",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "GateWithoutClosed"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/GateWithoutClosed/twin.cs",
+      "function": "GateWithoutClosed"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [true], "expected": "open"},
+      {"arguments": [false], "expected": "closed"}
+    ]
+  }
+}
