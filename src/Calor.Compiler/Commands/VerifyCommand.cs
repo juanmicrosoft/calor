@@ -406,7 +406,11 @@ public static class VerifyCommand
     internal sealed record Coverage(string Id, string Name, string Role, string Presence,
         DomainCheck Consistency, DomainCheck Definedness);
 
-    internal sealed record TrackerRole(string Status, string Role);
+    internal sealed record TrackerRole(string Status, string Role)
+    {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? HeldStatus { get; init; }
+    }
 
     internal sealed record ObservedFile(ProofFile Evidence, List<Coverage> Coverage, List<string> Gaps,
         Dictionary<string, TrackerRole> Tracker)
@@ -452,7 +456,10 @@ public static class VerifyCommand
                     ObligationKind.Subtype when obligation.ParameterName != null => "write",
                     _ => "unclassified"
                 };
-                file.Tracker.Add(obligation.Id, new(obligation.Status.ToString(), role));
+                file.Tracker.Add(obligation.Id, new(obligation.Status.ToString(), role)
+                {
+                    HeldStatus = obligation.Outcome is { ElisionHeld: true } held ? held.DisplayStatus : null
+                });
             }
             var refinedFunctions = new HashSet<string>(StringComparer.Ordinal);
             var refinedConstructors = new HashSet<string>(StringComparer.Ordinal);
@@ -698,7 +705,7 @@ public static class VerifyCommand
                 {
                     var raw = f.Tracker.GetValueOrDefault(s.Id);
                     var role = raw == null ? "" : $" {raw.Role} ({raw.Status})";
-                    text.AppendLine($"  {s.FunctionId}/{s.Id} {s.Channel} {s.Kind}{role} at {s.Start}: {s.Status} guard={s.Guard ?? "-"} vacuous={s.IsVacuous} {string.Join(", ", s.Assumptions)} {s.Reason} {s.Counterexample?.Render()}".TrimEnd());
+                    text.AppendLine($"  {s.FunctionId}/{s.Id} {s.Channel} {s.Kind}{role} at {s.Start}: {raw?.HeldStatus ?? s.Status} guard={s.Guard ?? "-"} vacuous={s.IsVacuous} {string.Join(", ", s.Assumptions)} {s.Reason} {s.Counterexample?.Render()}".TrimEnd());
                 }
                 foreach (var gap in e.ObservationErrors.Concat(f.Gaps))
                     text.AppendLine($"  incomplete: {gap}");

@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 7,
+  "note": "#1878: explicit scalar proof versions, CLR replay, cache edits and partial prefixes"
+}

@@ -152,18 +152,34 @@ public sealed class ObligationSolver : IDisposable
             return;
         }
 
-        // #1516: a §PROOF may read immutable §B locals bound on every path to it; each is declared
-        // and constrained to its definition (over unchanged parameters), or the proof is refused
-        // with the reason that local's value at the proof is not known.
+        // Keep immutable proofs on their original path. Only retry an unresolved
+        // local with a complete scalar prefix, before declaring any local equations.
         var localEquations = new List<BoolExpr>();
         var localDefinitions = new List<ExpressionNode>();
         var resolvedLocals = new HashSet<string>(StringComparer.Ordinal);
+        BoolExpr? scalarCondition = null;
+        BoolExpr? scalarSafety = null;
+        IReadOnlyList<string> bodyModels = [];
         if (obligation.Kind == ObligationKind.ProofObligation)
         {
             var locals = new List<(string Name, string? TypeName, ExpressionNode Definition)>();
             var refusal = info.Facts.ResolveProofLocals(
                 obligation.Condition, translator.KnownVariableNames.ToHashSet(StringComparer.Ordinal), locals,
                 translator.NormalizeBclExpression);
+            if (refusal != null && info.Preconditions.Count == 0 && info.ExtraVariables.Count == 0
+                && info.Parameters.All(p => p.TypeName is "int" or "i32" or "INT" or "bool" or "BOOL")
+                && info.Facts.ScalarProofBody(obligation.Condition) is { } body)
+            {
+                var parameters = info.Parameters.Select(p => p.Name).ToArray();
+                var (value, reason) = FunctionBodyEncoder.TryEncodeResult(
+                    translator, _ctx, body, parameters, out bodyModels);
+                scalarCondition = value as BoolExpr;
+                if (scalarCondition != null && _checkIntegerOverflow)
+                    scalarSafety = FunctionBodyEncoder.TryEncodeResult(
+                        translator, _ctx, body, parameters, arithmeticSafetyOnly: true).Result as BoolExpr;
+                refusal = scalarCondition == null ? reason ?? refusal : null;
+                locals.Clear();
+            }
             foreach (var (name, typeName, definition) in locals)
             {
                 if (refusal != null)
@@ -233,7 +249,7 @@ public sealed class ObligationSolver : IDisposable
         }
 
         // Translate the obligation condition
-        var conditionExpr = translator.TranslateBoolExpr(obligation.Condition);
+        var conditionExpr = scalarCondition ?? translator.TranslateBoolExpr(obligation.Condition);
         if (conditionExpr == null)
         {
             obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -272,7 +288,9 @@ public sealed class ObligationSolver : IDisposable
             var usesThrowFallthrough = false;
             if (indexBound != null)
                 solver.Assert(indexBound);
-            IEnumerable<string> ModelDependencies() => usesThrowFallthrough
+            IEnumerable<string> ModelDependencies() => scalarCondition != null
+                ? translator.QueryModelDependencies.Concat(bodyModels)
+                : usesThrowFallthrough
                 ? translator.QueryModelDependencies.Append(ProofModelRegistry.ThrowFallthrough)
                 : translator.QueryModelDependencies;
             var isEntry = obligation.Kind == ObligationKind.RefinementEntry;
@@ -348,6 +366,12 @@ public sealed class ObligationSolver : IDisposable
                 obligation.SolverDuration = sw.Elapsed;
                 return;
             }
+            if (scalarCondition != null && (consistency != Status.SATISFIABLE || inexact.Count != 0))
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                    "Scalar proof assumptions are not established as reachable. Runtime check kept.")));
+                return;
+            }
             if ((usesThrowFallthrough || indexBound != null) && consistency != Status.SATISFIABLE)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -379,11 +403,11 @@ public sealed class ObligationSolver : IDisposable
 
             // #1516: a local's checked definition joins the condition's arithmetic safety, so a proof
             // that needs it to complete without overflow is Assumed (guard kept), not Discharged.
-            var arithmeticSafety = _checkIntegerOverflow
-                ? localDefinitions.Prepend(obligation.Condition)
+            var arithmeticSafety = !_checkIntegerOverflow ? _ctx.MkTrue()
+                : scalarCondition != null ? scalarSafety
+                : localDefinitions.Prepend(obligation.Condition)
                     .Select(translator.GetCheckedArithmeticSafety)
-                    .Aggregate((BoolExpr?)_ctx.MkTrue(), (all, next) => all == null || next == null ? null : _ctx.MkAnd(all, next))
-                : _ctx.MkTrue();
+                    .Aggregate((BoolExpr?)_ctx.MkTrue(), (all, next) => all == null || next == null ? null : _ctx.MkAnd(all, next));
             if (arithmeticSafety == null)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -393,7 +417,8 @@ public sealed class ObligationSolver : IDisposable
             AssertBindings();
             var arithmeticAssumed = !Z3Verifier.ArithmeticSafetyEntailed(_ctx, solver, [arithmeticSafety]);
             solver.Assert(arithmeticSafety);
-            if (solver.Check() == Status.UNSATISFIABLE)
+            var safeState = solver.Check();
+            if (safeState == Status.UNSATISFIABLE || scalarCondition != null && safeState != Status.SATISFIABLE)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
                     "No overflow-free state satisfies the modeled obligation assumptions. Runtime check kept.")));
@@ -452,11 +477,14 @@ public sealed class ObligationSolver : IDisposable
             {
                 if (obligation.Kind == ObligationKind.RefinementReturn)
                     inexact.Add("the returned value is not modeled (the solver's `result` is unconstrained)");
-                if (!info.Facts.IsExact(obligation.Span))
+                // IsExact conservatively treats even unchecked addition as a
+                // possible exit. Scalar prefixes model every branch and assert
+                // safety for every executed checked operation before querying SAT.
+                if (scalarCondition == null && !info.Facts.IsExact(obligation.Span))
                     inexact.Add("the path to the obligation is not fully modeled (an enclosing guard, loop, try, or earlier exit is not asserted)");
-                if (obligation.Kind == ObligationKind.ProofObligation
+                if (scalarCondition == null && (obligation.Kind == ObligationKind.ProofObligation
                         ? info.Facts.IsStaleBefore(obligation.Condition, obligation.Span, resolvedLocals)
-                        : info.Facts.IsStaleAfterEntry(obligation.Condition))
+                        : info.Facts.IsStaleAfterEntry(obligation.Condition)))
                     inexact.Add("the obligation reads a variable or heap state the body may change, whose current value is not modeled");
                 if (info.Preconditions.Select(pre => pre.Condition)
                         .Concat(info.CollectedFacts.Where(f => f.AppliesTo(obligation.Span)).Select(f => f.Fact))
@@ -486,8 +514,11 @@ public sealed class ObligationSolver : IDisposable
                 return;
             }
 
+            var witnesses = scalarCondition != null && status == Status.SATISFIABLE
+                ? translator.ExitWitnesses(info.Parameters).Where(p => info.Parameters.Any(input => input.Name == p.Key)).ToDictionary()
+                : translator.Variables;
             obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.SolverVerdict(
-                status, solver.CheckedSolver, solver.TranslateVariables(translator.Variables), SatPolarity.SatIsRefutation))
+                status, solver.CheckedSolver, solver.TranslateVariables(witnesses), SatPolarity.SatIsRefutation))
                 .WithModelDependencies(ModelDependencies()));
         }
         catch (Z3Exception ex)
