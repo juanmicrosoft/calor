@@ -4698,6 +4698,31 @@
         "semanticsVersion": "z3-executable-semantics-v23"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.10.0",
+      "utc": "2026-12-19T15:54:56Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1863: append 26 exact integer call, promotion and conversion controls after unchanged 807-case replay. Decision 2 adds 52 executions without changing reserve, original credit, oracle or earlier verdicts.",
+      "reviewedPr": 2214,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "dd1b9b9c1a1e135b5a50d737e8567bfacd87832a",
+      "event": "dc12bd73e2354f39e80fd1d049f038606fbbade7",
+      "frozenAtUtc": "2026-12-19T17:31:49Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 833,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "9118e2cc714966745db017842ae27797d80bf833",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "0cdbd97716bd6f56c43ab3014fb5749885567dce6db9fb13a0ac19409fec2eac",
+      "fixtureSha256": "712265b042a0b99b43b21fa8fe03e0f838d43e09ab4a901e0de7b94f74e81e41",
+      "translator": {
+        "blob": "c46e2f3fca2da334eb9a17bc3a29d05a58c37121",
+        "semanticsVersion": "z3-executable-semantics-v23"
+      },
+      "verdictChanges": []
     }
   ]
 }
