@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 807,
+  "count": 833,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -8073,6 +8073,266 @@
       "calorSha256": "c497689eb887f606061304ff81f71b64ddecfd2eaaaf914955b8592f2f8ab368",
       "primeSha256": null,
       "oracleSha256": "3f164f1c0f0c9b95052382ad609b8a06adda5cfba091cd95e64dc99d79cd0f14"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-001",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-SBYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "f830e3c69a452330727d21755659800de0c1c68d8a239deef93e8c089d8f5ba4",
+      "primeSha256": null,
+      "oracleSha256": "008e474d0f90a8474878a06f654a14403d1e47e3cc0e81ad72bcc1e157c05059"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-002",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-BYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "9f9424ac61ad2941bce08dc794f8d1d4e2925be5f19b5fc74a80e3c8716d0fa9",
+      "primeSha256": null,
+      "oracleSha256": "f44377b18692ee18d360b68bf3730fd7f29f61746878ef7bfc1d12373a299c23"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-003",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-SHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "2b3b2e695f8bdc7e7a7494efd42da1aa56b9f0fc566f5e580b63bc8ddd51c11d",
+      "primeSha256": null,
+      "oracleSha256": "f9f2cacc1ee48bd74a283538cb642fa476c2eda824f137b67df039dcd0654296"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-004",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-USHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "1ab7dc88fddf6036f9dbf54ad78198203cd2acb533a135d6b98df85760ae77c0",
+      "primeSha256": null,
+      "oracleSha256": "c542967292b06a0d3f4eb74bea1fbd616ddecca90601ebac59a908faa60c484a"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-005",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-LONG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "8141fe7d166aa2814737ab272259ab5fbf8dd56bda0a29c92d4e8c7fdc45b30a",
+      "primeSha256": null,
+      "oracleSha256": "fb0718bd07d296918e28db15858bb3e747a9f41e36a30cc3e52c7980a159b128"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-006",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-UINT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "94471dd3cf4dec48c27f2635281e67f50e9ca0b2ae1ea322611a5c3de158fb3a",
+      "primeSha256": null,
+      "oracleSha256": "eb86e59252725399e8f707422ba991b25ae52e8768cd4d3c56b71c50aaf48896"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-007",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-SAFE-ULONG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "d7f38baf7be03c4e58cd857927d4f7858699a0aede1e0b002d37d5bb1577f066",
+      "primeSha256": null,
+      "oracleSha256": "d22a89edd5a4d61dadfb8e6a324357eb7e44260dbbfb81c21007d8ef281a70ed"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-008",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-SBYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "ed6e97c808921d553f5c0a654fccb43e076bbbff805f1eabff96ac4d7222c68d",
+      "primeSha256": null,
+      "oracleSha256": "d78a2f4d187ab3ced4e95cb857b54a581c57fc94b5678da95d749c25f8fb35d0"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-009",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-BYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "1a88163949db48dc41bf4fea4c2af79cac4414c81083dcc69bc8fee9a354a929",
+      "primeSha256": null,
+      "oracleSha256": "2ea4dd24d649d95acba08b1cb2f914dbed3d255d41032a980257a24b6d5ec676"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-010",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-SHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "f142d67121275e4561a17a4688240473eaf18bf82c89670e9a388ede0a1dd91d",
+      "primeSha256": null,
+      "oracleSha256": "24f05f774e559f3a9343a0ff1fdb0b6866a5cf62858484f531ba39fe2a024859"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-011",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-USHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "55982aeedc0405e194a46e419b0ee31174c717373370580d6cb799546bec8df2",
+      "primeSha256": null,
+      "oracleSha256": "291b5951125b3d19fd9cb4d2f48076b2b1531cb9d39fed056a3bf451037dd38b"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-012",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-LONG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "eec21195284313a8db69dec62bb5f4560d8a2beb90ecb8521e93708673461c61",
+      "primeSha256": null,
+      "oracleSha256": "e6fd3aa02b2b5d978d5fb8bf0d2885b96c15145bad09c1885b13ce6866dd8900"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-013",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-UINT",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "8abdfc8fd2331280d32ad3eb8bb3fe52c97017a77d89ddc397456e08410a32d7",
+      "primeSha256": null,
+      "oracleSha256": "e317029dbd62fdfda946da2246e774e6ddf34d6e9e76245f2000ab0cdc128dd9"
+    },
+    {
+      "id": "R1-OBL-CALL-INTEGER-014",
+      "row": "OBL-CALL-INTEGER",
+      "template": "T-CALL-EDGE-ULONG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "5ef89283ad25a1ceffa69e48c3f15fb1e4073fc1ce26b125d2c673fc96703614",
+      "primeSha256": null,
+      "oracleSha256": "3d8570a6d37c13d7c4bf24433d387573d4a635c4809b8f1f49904b2a9c102e18"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-001",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-ARGUMENT-SBYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "0014698ef76f439c0a89e14bfd8e536869fab1e677655dc4b0367ac541a63315",
+      "primeSha256": null,
+      "oracleSha256": "0e18e4b53b846407b93053ddf8249242d46b4a0143afff0d434a2de4f24aaadd"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-002",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-PREDICATE-SBYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "e0c9ee99715a9c4b2f13605072f7004e3d6bf87c7f5b4f91191539e6463e64a9",
+      "primeSha256": null,
+      "oracleSha256": "e4d140901f5460876cdd7820621f7e9e1f33f22fba151eb4b222f6098019fa1a"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-003",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-ARGUMENT-BYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "d32b8fd861f804fdc1eb57fdc04f89e01c45a45356d65ffd99ee8309612352d2",
+      "primeSha256": null,
+      "oracleSha256": "e4bff52bb482113e66f27b08caec5f22905bb4d3338d1978b51e31c0d64344df"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-004",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-PREDICATE-BYTE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "05c24d06bfc731e31112508012a45109f19c7e87d0b9c23b2891d5498700ab73",
+      "primeSha256": null,
+      "oracleSha256": "35d9a1660bc7fb0950b5ec4269954444bf3a5b8fb56c7fd4f335ae9a99ed1947"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-005",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-ARGUMENT-SHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "17e744278928611aeada8a028f844fd52b8658f85455b0681dbb47491c9e3d57",
+      "primeSha256": null,
+      "oracleSha256": "8e181bc3ff0a30cff6803abb99d7a28ddc433b3383428e642dcb1962624e90c3"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-006",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-PREDICATE-SHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "e1477f844b9886c60f89c03596a583139a37d55f32d72805ab98ba9eaffe2728",
+      "primeSha256": null,
+      "oracleSha256": "09e50d3f632703fe67b8d84e87b3eded0e549741a063f2891ebd0e50f6506e8b"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-007",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-ARGUMENT-USHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "9e218574f68bbd98ab7a0cf7c24739ccf0fe72a5629d34d284187352bcac4809",
+      "primeSha256": null,
+      "oracleSha256": "33a3397c82bddb199ace98238c252d8a2b9a2d66e032efec8f50d184d038ccfe"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-008",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-PREDICATE-USHORT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "5ca599c9909112c6d19b352c5b90af322955666aef2d35c873c56b2c0c6165ba",
+      "primeSha256": null,
+      "oracleSha256": "4a6d63a30c737ea818480b4a33352010785dac700a27d873beaa610b873f871e"
+    },
+    {
+      "id": "R1-OBL-CALL-PROMOTION-009",
+      "row": "OBL-CALL-PROMOTION",
+      "template": "T-CALL-UINT-COMPOUND",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "659652946160315be65bdf88220e0a22eab583807c46e728fd7f692bea0d5d47",
+      "primeSha256": null,
+      "oracleSha256": "5c72a67748d241a24a33e6cc82e8d8ee0eff2b79232dd22ab134fc61770cbdf9"
+    },
+    {
+      "id": "R1-OBL-CALL-CONVERSION-001",
+      "row": "OBL-CALL-CONVERSION",
+      "template": "T-CALL-INT-TO-LONG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "55970f5b357b5dfd7f1ab6ef863f190324882f295b6954484c588dd2028bb40d",
+      "primeSha256": null,
+      "oracleSha256": "f0b1e69fbacf85e263645df29cdad057d9dcf9c4e277c0804c24663baefc36c2"
+    },
+    {
+      "id": "R1-OBL-CALL-CONVERSION-002",
+      "row": "OBL-CALL-CONVERSION",
+      "template": "T-CALL-BYTE-TO-INT",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "6532c599c2f327a1a57a4004df26f42f87ef2b880d559a338485a77389c885dd",
+      "primeSha256": null,
+      "oracleSha256": "c8c6aa624fd954617ff0b07be9a84c121980b57de1c74a56869b47437fe919e8"
+    },
+    {
+      "id": "R1-OBL-CALL-CONVERSION-003",
+      "row": "OBL-CALL-CONVERSION",
+      "template": "T-CALL-UINT-TO-LONG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "9fdee15471a93c8d8846a1e09378f76756579088353c6d5231000760f2a18c3a",
+      "primeSha256": null,
+      "oracleSha256": "c5be02983cab0d3fe5c4dc4a96ab4fe488825deaaeda613ce73675a02cbee3c1"
     }
   ]
 }
