@@ -47,6 +47,13 @@ a by-value string parameter for an immediate `return s` or final `proof`.
 An annotation or dereference alone cannot. `Length`, `IndexOf` and `Substring`
 still require `string-model`. See [the exact limits](../verification-modeled-forms.md#41-the-string-model-demotion-d3d12-v012).
 
+For `int[]`, the same leading null throw can establish an immediate
+`return s.Length`. A separate `if s.Length > 0` can then justify a direct
+`return s[0]` with a literal fallback. A literal index into a fresh immutable
+allocation can also be proven from its size. The compiler keeps the throw,
+the postcondition guard and CLR bounds checks. A dereference alone does not
+establish non-nullness, and `List<T>.Count` is not an array length.
+
 Strict checks **conditional normal-return correctness**. For inputs meeting
 the entry conditions, the stated postconditions must hold if the body returns
 normally. This does not establish termination, exception freedom or a complete

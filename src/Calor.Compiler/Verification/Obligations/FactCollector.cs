@@ -112,6 +112,29 @@ public sealed class FactCollector
         => !_hasJumps && !HasOpaqueCode && !_refinementChangesState
             && _body is [_, ProofObligationNode proof] && proof.Span.Equals(span)
             ? Z3.FunctionBodyEncoder.LeadingNullGuard(_body, guards) : null;
+
+    internal BindStatementNode? AllocationAtIndex(TextSpan span)
+        => !_hasJumps && !HasOpaqueCode && !_refinementChangesState
+            && _body is [BindStatementNode { Initializer: ArrayCreationNode creation } binding,
+                ReturnStatementNode { Expression: ArrayAccessNode
+                    { Array: ReferenceNode array, Index: IntLiteralNode } access }]
+            && access.Span.Equals(span) && array.Name == binding.Name
+            && creation.Initializer.All(element => element is IntLiteralNode)
+            ? binding : null;
+
+    internal (string Name, BinaryOperationNode Condition)? GuardedIndexAt(TextSpan span,
+        IReadOnlyDictionary<BinaryOperationNode, string>? guards)
+        => !_hasJumps && !HasOpaqueCode && !_refinementChangesState
+            && Z3.FunctionBodyEncoder.LeadingNullGuard(_body, guards) is { } guarded
+            && _body is [_, IfStatementNode
+                {
+                    ThenBody: [ReturnStatementNode { Expression: ArrayAccessNode
+                        { Array: ReferenceNode array, Index: IntLiteralNode } access }],
+                    Condition: BinaryOperationNode { Operator: BinaryOperator.GreaterThan,
+                        Right: IntLiteralNode { Value: 0 } } condition
+                }, ReturnStatementNode { Expression: IntLiteralNode }]
+            && access.Span.Equals(span) && array.Name == guarded
+            ? (guarded, condition) : null;
     private bool _refinementChangesState;
     private bool _heapWritten;
     private List<TextSpan> _heapReads = new();

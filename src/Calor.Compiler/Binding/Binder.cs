@@ -5713,7 +5713,7 @@ public sealed class Binder
             && variable.Variable.StorageIdentity is { IsField: false, IsProperty: false }
             && excludedNarrowings?.Contains(local.Name) != true)
         {
-            if (variable.Variable.StorageIdentity is { IsParameter: true, TypeName: "string" } parameter
+            if (variable.Variable.StorageIdentity is { IsParameter: true, TypeName: "string" or "int[]" or "i32[]" } parameter
                 && (parameter.Modifier & (ParameterModifier.Ref | ParameterModifier.Out | ParameterModifier.In)) == 0)
                 VerificationNullGuards[comparison] = local.Name;
             DeclareNarrowedNonNullVariable(local, variable.Variable);

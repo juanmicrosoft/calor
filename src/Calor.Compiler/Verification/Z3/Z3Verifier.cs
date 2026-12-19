@@ -44,11 +44,8 @@ public sealed class Z3Verifier : IDisposable
     /// sort over: Z3's array and uninterpreted sorts are TOTAL and non-null, while C#'s <c>T[]</c>
     /// and class types are nullable references — so <c>a.Length &gt;= 0</c> is a solver tautology
     /// and a runtime throw.
-    /// <para><b>Reach:</b> the flag is set when the sort is MINTED, and parameters are declared
-    /// before any contract is translated — so this fires for any signature naming an array or a
-    /// non-primitive type, even when the postcondition mentions only <c>result</c>. Coarse on
-    /// purpose: narrow is how the previous four attempts failed, and the cost of broad is an
-    /// elision rather than a deleted check.</para>
+    /// <para>Only a read mints a sort. Every user type and every array without
+    /// allocation or selected guard evidence sets the flag for the whole query.</para>
     /// </summary>
     public const string NullableReferenceModelAssumption =
         "reference-model — the solver's arrays and user-type sorts are total and non-null, while .NET's are nullable references (D14); a proof touching them is conditional on the value being non-null";
@@ -307,9 +304,12 @@ public sealed class Z3Verifier : IDisposable
         postcondition = new EnsuresNode(postcondition.Span,
             translator.NormalizeBclExpression(postcondition.Condition), postcondition.Message, postcondition.Attributes);
         if (AllowEstablishedReferences && parametersAreByValue && preconditions.Count == 0
-            && body is [_, ReturnStatementNode { Expression: ReferenceNode returned }]
+            && body is [_, ReturnStatementNode { Expression: { } returned }]
             && FunctionBodyEncoder.LeadingNullGuard(body, NullGuards) is { } guarded
-            && returned.Name == guarded
+            && (returned is ReferenceNode reference && reference.Name == guarded
+                    && parameters.Any(p => p.Name == guarded && p.Type is "string" or "str")
+                || translator.NormalizeBclExpression(returned) is ArrayLengthNode { Array: ReferenceNode array }
+                    && array.Name == guarded && outputType is "int" or "i32")
             && !FunctionBodyEncoder.ContainsArrayElementRead(postcondition.Condition))
         {
             translator.GuardedParameter = guarded;

@@ -15,10 +15,10 @@ namespace Calor.Verification.Tests.VerifierRuntimeDifferential;
 
 internal static class DifferentialGate
 {
-    // Re-pinned 2026-12-19 under F-4's additive established-string amendment.
+    // Re-pinned 2026-12-19 under F-4's additive established-array amendment.
     // The modeled-form denominator and runtime oracle are unchanged.
     public const string PinnedWhitelistSha256 =
-        "b9a8e16399f5c926dc2788d524c449f271e151792fdceb93ba8528b203af3c52";
+        "c279d8de82b787424cb90c9e7ef4dcf87945dda64c8d97a6ce00791f07785c77";
     internal const string ProbeFieldType = "u8";
     internal const byte ProbeFieldWitness = byte.MaxValue;
     internal const string RuntimeCultureName = "en-US";
@@ -365,7 +365,8 @@ internal static class DifferentialGate
             return outcome.Status == ProofStatus.Refuted;
 
         if (outcome.Status == ProofStatus.Proven)
-            return true;
+            return testCase.Position == ContractPosition.Precondition
+                || !testCase.AllowedAssumptions.Contains(Z3Verifier.NullableReferenceModelAssumption);
 
         return outcome.Status == ProofStatus.Assumed
             && outcome.Assumptions.SequenceEqual(

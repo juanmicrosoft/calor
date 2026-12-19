@@ -157,9 +157,9 @@ stops compiling.
 said "numeric and array contracts are unaffected". That was accurate and it was the hole: the class
 is not *strings*, it is **a sort Z3 models as total where the .NET value can be null**, and arrays
 and user-type sorts are two more members of it. `TouchedNullableReferenceSort` is set where those
-sorts are minted and drives the same demotion. The only array exception is
-recorded immutable fresh-allocation establishment in §4.2; input references
-and user-type sorts keep the flag.
+sorts are minted and drives the same demotion unless an array has the
+establishment evidence below. `List<T>` remains a user type: its `Count`
+can change through mutation, unlike array length. No user type qualifies.
 
 **The query, not the signature, determines the reach.** Unread arrays and
 class-typed parameters create no reference sort. An unread floating-point
@@ -185,14 +185,34 @@ operations anywhere in the query retain the assumption (D12/D13).
 
 The structural guard slice accepts a leading binder-selected built-in
 `if s == null` (either operand order) with only a throw, no alternatives,
-no entry predicates, and a by-value string parameter. Only an immediate
-`return s` or final `proof` consumes that fact. The compiler keeps the throw
+no entry predicates, and a by-value string or `int[]` parameter. For a string,
+only an immediate `return s` or final `proof` consumes that fact. The compiler keeps the throw
 and never translates null. No fact crosses mutation, an intervening statement
 or a join. An annotation, dereference, field, generic payload, mutable local,
 unknown call or oblivious module cannot establish a string. Unsupported
 expressions may be refused rather than assumed. Neither implication nor
 precondition vacuity checks use this lift. Newly proven predicates carry
 `established-string` provenance and retain runtime guards throughout 0.35.
+
+**Established arrays (#1851).** Both types require a known non-null source
+or the kept guard above, in a non-oblivious module. A string literal supplies
+its own value; an array needs a fresh allocation with modeled length (§4.2).
+Unlike strings, arrays have mutable elements. Guard evidence covers only an
+immediate `return s.Length` for postconditions without element reads, or
+`if s.Length > 0` with a direct `return s[k]` and a literal fallback return.
+Here `k` is a literal and the separate test must prove its bounds. No alias,
+loop or element state is inferred. A direct literal index returned immediately
+after a `let` allocation uses its exact literal size or integer initializer.
+Mutable and oblivious bindings cannot lift the demotion. Unmodeled paths can
+be `Unsupported` rather than `Assumed`.
+
+Neither an earlier dereference nor the access itself establishes non-null:
+it may throw or be caught, and using the access would assume its own safety.
+For plain arrays the emitter retains CLR indexing; `ShouldEmitObligationGuard`
+controls additional logical bounds for indexed types. The kept throw and
+postcondition remain observable, including to null callers from C#. New
+proofs retain guards through `throw-fallthrough` or `established-array-allocation`.
+Binder-dependent null throws bypass the syntax-only postcondition cache.
 
 ### 4.2 Bounded array-state encoding
 
@@ -211,11 +231,9 @@ normal-return assumption that silently drops out-of-range paths.
 
 **Immutable fresh allocations can be `Proven`; their guards remain.** In a
 non-oblivious module, an allocation, its immutable aliases and a result returned
-from them have recorded non-null establishment. Only this allocation path can
-mint a length without the `reference-model` flag. A mutable binding or alias,
-an input array, and every oblivious module retain demotion. No dereference
-establishes non-null. Guard-based establishment remains pending the shared
-string/array work in #875; this is only the allocation slice of #1851.
+from them have recorded non-null establishment. A mutable binding or alias,
+an input array outside the guarded slice in §4.1, and every oblivious module
+retain demotion.
 
 Queries that read multiple array parameters and write to one additionally name
 `array-parameter-separation`; an aliased caller can violate that assumption,

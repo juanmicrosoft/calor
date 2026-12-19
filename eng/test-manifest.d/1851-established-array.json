@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 9,
+  "note": "#1851: guarded array length and index, fresh index, cache edits and CLR differential controls"
+}
