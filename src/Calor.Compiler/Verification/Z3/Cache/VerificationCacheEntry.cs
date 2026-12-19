@@ -104,7 +104,9 @@ public sealed class VerificationCacheEntry
     // number above int.MaxValue); the bump evicts them so a warm cache shows the fixed text.
     // 1.26: persist new-form dependencies and reapply the current elision registry
     // on cache hits. Entries predating provenance must be reverified.
-    public const string CurrentFormatVersion = "1.26";
+    // 1.27: early v23 builds could cache a corrected uint proof without its
+    // elision hold. Reverify rather than trusting missing dependency data.
+    public const string CurrentFormatVersion = "1.27";
 
     /// <summary>#778: the compiler-semantics ledger version that produced this entry.
     /// A verdict computed under different compile semantics must not be served, even

@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 6,
+  "totalDelta": 7,
   "note": "#2210: CLR proof guards and runtime signed operand promotion"
 }

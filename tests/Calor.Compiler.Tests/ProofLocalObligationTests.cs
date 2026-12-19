@@ -1,7 +1,7 @@
 using System.Reflection;
+using Calor.Compiler.Analysis;
 using Calor.Compiler.Ast;
 using Calor.Compiler.CodeGen;
-using Calor.Compiler.Analysis;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification.Obligations;
@@ -32,6 +32,10 @@ public sealed class ProofLocalObligationTests
               func Explicit public (uint:x) → void
                 !
                 proof {{sum}} > x
+              func Signed public (uint:x, int:n) → bool
+                !
+                let int:k = 1 + 1
+                return (k + x > x) && (x + ((n - n) + 2) > x)
             """;
         var options = new CompilationOptions
         {
@@ -51,14 +55,67 @@ public sealed class ProofLocalObligationTests
         using var stream = new MemoryStream();
         var emission = compilation.Emit(stream);
         Assert.True(emission.Success, string.Join("\n", emission.Diagnostics));
-        var method = Assembly.Load(stream.ToArray()).GetType("Probe.ProbeModule")!.GetMethod("Explicit")!;
+        var module = Assembly.Load(stream.ToArray()).GetType("Probe.ProbeModule")!;
+        var method = module.GetMethod("Explicit")!;
+        var signed = module.GetMethod("Signed")!.CreateDelegate<Func<uint, int, bool>>();
         foreach (var x in new[] { 0u, uint.MaxValue - 2, uint.MaxValue - 1, uint.MaxValue })
         {
+            Assert.True(signed(x, int.MinValue));
+            Assert.True(signed(x, int.MaxValue));
             if (x <= uint.MaxValue - 2)
                 method.Invoke(null, [x]);
             else
                 Assert.IsType(mode == "checked" ? typeof(OverflowException) : typeof(InvalidOperationException),
                     Assert.Throws<TargetInvocationException>(() => method.Invoke(null, [x])).InnerException);
+        }
+    }
+
+    [SkippableFact]
+    public void NewlyProvenUIntBoundKeepsBothGuardsOnColdAndWarmCompiles()
+    {
+        Skip.IfNot(Z3ContextFactory.IsAvailable, "Z3 not available");
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var elide in new[] { true, true, false })
+            {
+                var options = new CompilationOptions
+                {
+                    VerifyContracts = true, VerifyRefinements = true, ElideProvenGuards = elide,
+                    VerificationCacheOptions = new() { Enabled = true, CacheDirectory = directory.FullName },
+                    StatusWriter = TextWriter.Null
+                };
+                var result = Program.Compile("""
+                    module Twin Twin overflow unchecked
+                      func Probe public (uint:x) → void
+                        !
+                        proof x + (1 + 1) <= 4294967295u
+                      func Bound public (uint:x) → bool
+                        !
+                        => result
+                        return (1 + 1) + x <= 4294967295u
+                    """, "twin.calr", options);
+                Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+                var proof = Assert.Single(options.ObligationResults!.Obligations,
+                    o => o.Kind == ObligationKind.ProofObligation);
+                Assert.Equal(ObligationStatus.Discharged, proof.Status);
+                var post = Assert.Single(options.VerificationResults!.Functions
+                    .SelectMany(f => f.PostconditionResults)).EffectiveOutcome;
+                foreach (var outcome in new[] { proof.Outcome!, post })
+                {
+                    Assert.False(outcome.IsVacuous);
+                    Assert.Equal("proven (elision held)", outcome.DisplayStatus);
+                    Assert.Contains(outcome.ModelDependencies, m => m.Form == "uint-constant-promotion" && m.ElisionHeld);
+                }
+                Assert.Contains("Proof obligation [", result.GeneratedCode);
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+                Assert.Contains(directory.GetFiles("*.json", SearchOption.AllDirectories),
+                    f => File.ReadAllText(f.FullName).Contains("uint-constant-promotion"));
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
         }
     }
 

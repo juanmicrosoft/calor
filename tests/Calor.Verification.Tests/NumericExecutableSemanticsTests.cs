@@ -68,6 +68,8 @@ public sealed class NumericExecutableSemanticsTests
             Assert.Contains(ContractTranslator.SemanticsVersion, json);
             File.WriteAllText(file.FullName, json.Replace(ContractTranslator.SemanticsVersion, "z3-executable-semantics-v22"));
             Assert.False(cache.TryGetPreconditionResult(parameters, pre, out _));
+            File.WriteAllText(file.FullName, json.Replace(VerificationCacheEntry.CurrentFormatVersion, "1.26"));
+            Assert.False(cache.TryGetPreconditionResult(parameters, pre, out _));
         }
         finally
         {

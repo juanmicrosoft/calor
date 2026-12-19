@@ -902,11 +902,14 @@ public sealed class ContractTranslator
     }
 
     internal string? DeclarationRefusalReason { get; private set; }
+    private bool _usedUIntConstantPromotion;
 
     internal IEnumerable<string> QueryModelDependencies
     {
         get
         {
+            if (_usedUIntConstantPromotion)
+                yield return ProofModelRegistry.UIntConstantPromotion;
             if (_touchedEstablishedArrayAllocation)
                 yield return ProofModelRegistry.EstablishedArrayAllocation;
             if (TouchedStringTheory && !RequiresStringAssumption)
@@ -1419,6 +1422,10 @@ public sealed class ContractTranslator
             var signedOperand = leftSigned ? left : rightSigned ? right : null;
             var constantFitsUnsigned = signedOperand is { SortSize: 32 }
                 && GetBitVecInfo(signedOperand).NonNegativeConstant;
+            // Hold guards in both directions where v22's numeral-only rule chose
+            // the other width. Ordinary literal and variable proofs are unchanged.
+            if (signedOperand != null && constantFitsUnsigned != IsNonNegativeLiteral(signedOperand))
+                _usedUIntConstantPromotion = true;
             targetWidth = signedOperand is not null && !constantFitsUnsigned ? 64u : 32u;
             targetSigned = targetWidth == 64;
         }
