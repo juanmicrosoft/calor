@@ -79,7 +79,11 @@ Proofs carry the `scalar-ssa` dependency and retain runtime guards under #1879.
 This does not complete W0: writes with entry predicates require assignment-refinement
 recheck modeling; division in exit-state queries requires state-aware exceptional-path
 constraints. Both fail closed, as do widening declarations, by-reference/heap writes
-and loops. Arrays and obligation-channel state integration remain separate acceptance work.
+and loops. A top-level explicit `proof` can also read mutable `int` and `bool`
+locals after a loop-free scalar prefix, including `if` joins. The encoder stops
+at the proof, not the function exit. Earlier exits, other proof guards, calls,
+division, parameter writes, by-reference parameters and refinements are outside
+this bounded path. The immutable-local path is unchanged.
 
 - **SSA over `var`/`set` in loop-free code.** Each `set x e` mints a fresh solver constant `x#k`.
   An `if` merges with `ite` at the join, reusing the existing branch continuation structure in
@@ -237,8 +241,8 @@ The agent loop is where Calor can clearly beat Truss, which has no counterexampl
    the live registry. CLI diagnostics show the held disposition; the shared
    JSON/MCP envelope retains canonical `status: proven` and adds `displayStatus`,
    `elisionHeld` and `modelDependencies`. Unknown form identities keep guards.
-   This plumbing does not itself model SSA; #1879 remains open until the first
-   #1878 form produces these dependencies through both verification channels.
+   Both postconditions and explicit scalar proofs now produce the `scalar-ssa`
+   dependency. Explicit proofs are solved afresh even on a contract cache hit.
 4. **Write the fixtures adversarially.** Each item ships with three kinds of fixture: a
    true-positive (proven), a seeded-bug (refuted with a counterexample), and an
    out-of-surface case (unsupported, guard kept).

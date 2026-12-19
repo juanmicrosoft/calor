@@ -122,6 +122,37 @@ public sealed class ProofModelElisionHoldTests
     }
 
     [Fact]
+    public async Task RealScalarProofReportsHoldInObligationTextAndJson()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "hold.calr");
+            File.WriteAllText(path, """
+                module Hold Hold overflow unchecked
+                  func Increment public (int:x) → void
+                    !
+                    var int:m = x
+                    set m m + 1
+                    proof m == x + 1
+                """);
+            var report = Path.Combine(directory.FullName, "report.txt");
+            Assert.Equal(0, await VerifyCommand.Create().Parse([path, "--obligations", "--output", report]).InvokeAsync());
+            Assert.Contains("proven (elision held) guard=emitted vacuous=False", File.ReadAllText(report));
+            Assert.Equal(0, await VerifyCommand.Create().Parse(
+                [path, "--obligations", "--format", "json", "--output", report]).InvokeAsync());
+            using var json = JsonDocument.Parse(File.ReadAllText(report));
+            AssertHeld(Assert.Single(json.RootElement.GetProperty("diagnostics").EnumerateArray(),
+                d => d.GetProperty("code").GetString() == DiagnosticCode.ProofObligationDischarged)
+                .GetProperty("verification"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void RefinementWriteKeepsGuardUntilApprovedAndAged()
     {
         var options = Options(ContractMode.Debug);

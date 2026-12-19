@@ -1273,8 +1273,9 @@ public class Program
                         $"Obligation [{obl.Id}] unsupported: {obl.Description}. {obl.CounterexampleDescription}"
                 };
 
-                if (obl.Outcome is { ElisionHeld: true } heldOutcome)
-                    diagnostics.ReportVerification(obl.Span, code, message, severity, heldOutcome);
+                if (obl.Outcome is { } outcome && (outcome.ElisionHeld
+                    || outcome.ModelDependencies.Any(m => m.Form == Verification.ProofModelRegistry.ScalarSsa)))
+                    diagnostics.ReportVerification(obl.Span, code, message, severity, outcome);
                 else
                     diagnostics.Report(obl.Span, code, message, severity);
             }

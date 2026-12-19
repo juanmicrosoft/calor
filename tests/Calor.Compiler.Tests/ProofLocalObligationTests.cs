@@ -14,7 +14,7 @@ namespace Calor.Compiler.Tests;
 
 /// <summary>
 /// #1516: a §PROOF may read an immutable §B local whose value at the proof is its definition.
-/// Soundness first: a local whose value at the proof is not known (mutable, reassigned, bound on
+/// Soundness first: a local whose value at the proof is not known (escaping, shadowed, bound on
 /// only some paths, defined from changing state) must never let the proof be Discharged, which
 /// deletes the runtime guard.
 /// </summary>
@@ -254,22 +254,43 @@ public sealed class ProofLocalObligationTests
               proof (y > 0)
             """).Status);
 
+    [SkippableFact]
+    public void MutableScalar_IsProvenWithGuardHeld()
+    {
+        var proof = SolveProof("""
+            var int:m = 5
+            proof (m == 5)
+            """);
+        Assert.Equal(ObligationStatus.Discharged, proof.Status);
+        Assert.True(proof.Outcome!.ElisionHeld);
+    }
+
     // ───── Soundness negatives: never Discharged ─────
 
     [SkippableFact]
-    public void MutableLocal_IsRefused()
-        => AssertNotDischarged(SolveProof("""
-            var int:m = 5
-            proof (m == 5)
-            """), "local 'm' is mutable");
-
-    [SkippableFact]
     public void ReassignedMutableLocal_IsNotDischarged()
-        => AssertNotDischarged(SolveProof("""
+        => Assert.Equal(ObligationStatus.Failed, SolveProof("""
             var int:m = 5
             set m -1
             proof (m >= 0)
-            """), "local 'm'");
+            """).Status);
+
+    [SkippableTheory]
+    [InlineData("var int:m = x\nMutate(in m)\nproof m == x")]
+    [InlineData("var int:m = x\nset x 0\nproof m == x")]
+    [InlineData("var int:m = x\nif x > 0\n  var int:m = 0\nproof m == x")]
+    [InlineData("if x > 0\n  var int:m = x\nproof m == x")]
+    [InlineData("var int:m = missing\nproof m == m")]
+    [InlineData("var int:m = x\nif x > 0\n  proof m == x")]
+    public void AmbiguousOrUnmodeledScalarStateKeepsTheGuard(string body)
+        => Assert.Equal(ObligationStatus.Unsupported, SolveProof(body).Status);
+
+    [SkippableFact]
+    public void MutableStringStillRefusesEstablishedReferenceProof()
+        => Assert.Equal(ObligationStatus.Unsupported, SolveProof("""
+            var string:t = s
+            proof !string.IsNullOrEmpty(t) || t == ""
+            """, "string:s").Status);
 
     [SkippableFact]
     public void LocalDefinedFromReassignedParameter_IsRefused()

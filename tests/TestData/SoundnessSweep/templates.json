@@ -10990,6 +10990,288 @@
         "replay": "new Box().Probe(x)"
       },
       "addedIn": "4.10.0"
+    },
+    {
+      "id": "T-PROOF-SSA-INT-SAFE",
+      "row": "OBL-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var int:m = x",
+        "    set m m + 1",
+        "    proof m == x + 1",
+        "    set m x + 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x + 1;",
+        "prop": "result == x + 1",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-JOIN-SAFE",
+      "row": "OBL-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var int:m = x",
+        "    if x > 0",
+        "      set m m + 1",
+        "    else",
+        "      set m m - 1",
+        "    proof (x > 0 && m == x + 1) || (x <= 0 && m == x - 1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x > 0 ? x + 1 : x - 1;",
+        "prop": "result == x + (x > 0 ? 1 : -1)",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-BOOL-SAFE",
+      "row": "OBL-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var bool:b = x > 0",
+        "    set b !b",
+        "    proof b == (x <= 0)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "bool",
+        "body": "return !(x > 0);",
+        "prop": "result == (x <= 0)",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-INT-STALE",
+      "row": "OBL-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var int:m = x",
+        "    set m m + 2",
+        "    proof m == x + 1",
+        "    set m x + 1"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x + 2;",
+        "prop": "result == x + 1",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-JOIN-STALE",
+      "row": "OBL-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var int:m = x",
+        "    if x > 0",
+        "      set m m + 2",
+        "    else",
+        "      set m m - 1",
+        "    proof (x > 0 && m == x + 1) || (x <= 0 && m == x - 1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x > 0 ? x + 2 : x - 1;",
+        "prop": "result == x + (x > 0 ? 1 : -1)",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-BOOL-STALE",
+      "row": "OBL-SCALAR-SSA",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var bool:b = x > 0",
+        "    set b x >= 0",
+        "    proof b == (x <= 0)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "bool",
+        "body": "return x >= 0;",
+        "prop": "result == (x <= 0)",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-EARLY",
+      "row": "OBL-SCALAR-SSA-PARTIAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var int:m = x",
+        "    if x == 0",
+        "      return",
+        "    set m m + 2",
+        "    proof m == x + 1"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x != 0",
+        "result": "int",
+        "body": "return x + 2;",
+        "prop": "result == x + 1",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
+    },
+    {
+      "id": "T-PROOF-SSA-CHECKED",
+      "row": "OBL-SCALAR-SSA-PARTIAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "overflow": "checked",
+      "expectedOutcome": "Assumed",
+      "anchors": [
+        "0",
+        "1",
+        "2"
+      ],
+      "calor": [
+        "  func Probe private (int:x) → void",
+        "    var int:m = x",
+        "    set m m + 1",
+        "    proof m > x"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "result": "int",
+        "body": "return x + 1;",
+        "prop": "result > x",
+        "replay": "new System.Func<int>(() => { Probe(x); return 0; })()"
+      },
+      "addedIn": "4.11.0"
     }
   ],
   "oracleControls": [

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 833,
+  "count": 841,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -8333,6 +8333,86 @@
       "calorSha256": "9fdee15471a93c8d8846a1e09378f76756579088353c6d5231000760f2a18c3a",
       "primeSha256": null,
       "oracleSha256": "c5be02983cab0d3fe5c4dc4a96ab4fe488825deaaeda613ce73675a02cbee3c1"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-001",
+      "row": "OBL-SCALAR-SSA",
+      "template": "T-PROOF-SSA-INT-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "bb0be1d19dcfbf27480f56f24c5409577984d81f11a9b9ad22415c2383a99e85",
+      "primeSha256": null,
+      "oracleSha256": "f9f147003d444f646cd0b4527fd433918b4a89253f2a4969261000a99371c63b"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-002",
+      "row": "OBL-SCALAR-SSA",
+      "template": "T-PROOF-SSA-JOIN-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "09983f5beae839893c3045d1715d32f21aee643e6ce81cedccd640533dc27f67",
+      "primeSha256": null,
+      "oracleSha256": "d46fcd5529d364ddf9f6143cf4481d683640c193580e6210f6ea597cf3759ac5"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-003",
+      "row": "OBL-SCALAR-SSA",
+      "template": "T-PROOF-SSA-BOOL-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "11907c930ae81b0e8920c69ec61c5ae18f3c122e68b44861a394527a5f7b679c",
+      "primeSha256": null,
+      "oracleSha256": "45733761397cdc352a1dd5ece3683858534988fefd02ba9cb400b142d11f1263"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-004",
+      "row": "OBL-SCALAR-SSA",
+      "template": "T-PROOF-SSA-INT-STALE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "b9bd315529666c428611a9b1c4578b81a14e666349ff1745d2c4464b22ead64a",
+      "primeSha256": null,
+      "oracleSha256": "504932a095f9df176612e582edcf97f8af9dad2758505d92b403be13b5ea7cd1"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-005",
+      "row": "OBL-SCALAR-SSA",
+      "template": "T-PROOF-SSA-JOIN-STALE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "ede9002289afc2804087bad8fc6aa7b2dd542d4f08610d5f56d9cbba40ff21fa",
+      "primeSha256": null,
+      "oracleSha256": "a22f77b58d98e00e76e1c370ece3fef42cbd54607f65ca8f639636e360e9038f"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-006",
+      "row": "OBL-SCALAR-SSA",
+      "template": "T-PROOF-SSA-BOOL-STALE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "a75d951fe03077a004712af330d0872ee279e6759eeb9451cfc6e7b643294135",
+      "primeSha256": null,
+      "oracleSha256": "81f62272bcd23660a5451e0898e0b5b96af807d480b9a59a37207416806754bb"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-PARTIAL-001",
+      "row": "OBL-SCALAR-SSA-PARTIAL",
+      "template": "T-PROOF-SSA-EARLY",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "228d75d58d6ea5aeb0ec9585055e5ad895d544d4f18c231c8965fed5f4ea8f65",
+      "primeSha256": null,
+      "oracleSha256": "690cb8e032d9d963a2a4db5488185faedd57f3c1efdc3bb18835001e5f95b040"
+    },
+    {
+      "id": "R1-OBL-SCALAR-SSA-PARTIAL-002",
+      "row": "OBL-SCALAR-SSA-PARTIAL",
+      "template": "T-PROOF-SSA-CHECKED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "8fb8b72746bbdc3fcfea1a4bf6376e54856524851da29ac9699b8e0a90a7b5f4",
+      "primeSha256": null,
+      "oracleSha256": "5be64d8af39e85c5507890f23f0e92140d968890286285a6b6b57e09f2ea9d26"
     }
   ]
 }

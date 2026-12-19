@@ -2,6 +2,7 @@ using System.Globalization;
 using Calor.Compiler;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Verification;
+using Calor.Compiler.Verification.Obligations;
 using Calor.Compiler.Verification.Z3;
 using Calor.Compiler.Verification.Z3.Cache;
 using Calor.Verification.Tests.VerifierRuntimeDifferential;
@@ -11,6 +12,135 @@ namespace Calor.Verification.Tests;
 
 public sealed class MutableLocalEncodingTests
 {
+    private static string ProofSource(string body) => $$"""
+        module MutableLocal MutableLocal overflow unchecked
+          module MutableLocalModule
+            func Compute public (int:x) → void
+              !
+              {{body.Replace("\n", "\n      ", StringComparison.Ordinal)}}
+        """;
+
+    [Fact]
+    public void ProofUsesTheLiveVersionAcrossColdWarmAndEditedCompiles()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var (increment, hits) in new[] { (1, 0), (1, 1), (2, 1), (2, 1) })
+            {
+                var source = ProofSource($$"""
+                    var int:m = x
+                    set m m + {{increment}}
+                    proof m == x + 1
+                    set m x + 1
+                    """) + """
+
+                        func ContractTwin public (int:x) → int
+                          !
+                          => result == x + 1
+                          var int:m = x
+                          set m m + 1
+                          return m
+                    """;
+                var options = new CompilationOptions
+                {
+                    VerifyContracts = true, VerifyRefinements = true, ElideProvenGuards = true, Verbose = true,
+                    ObligationPolicy = ObligationPolicy.Permissive, StatusWriter = TextWriter.Null,
+                    VerificationCacheOptions = new() { Enabled = true, CacheDirectory = directory.FullName }
+                };
+                var result = Program.Compile(source, "twins.calr", options);
+                Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+                Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                    && d.Message.Contains($"Verification cache: {hits} hits", StringComparison.Ordinal));
+                var post = Assert.Single(options.VerificationResults!.Functions.SelectMany(f => f.PostconditionResults));
+                AssertHeld(post.EffectiveOutcome);
+                Assert.Contains(directory.GetFiles("*.json", SearchOption.AllDirectories),
+                    file => File.ReadAllText(file.FullName).Contains(ProofModelRegistry.ScalarSsa));
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+                Assert.Contains("Proof obligation [", result.GeneratedCode);
+                using var runtime = Runtime(result);
+                if (increment == 1)
+                {
+                    var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.ProofObligationDischarged);
+                    AssertHeld(diagnostic.Verification!);
+                    Assert.Contains("proven (elision held)", diagnostic.Message);
+                    foreach (var x in new[] { int.MinValue, -1, 0, int.MaxValue })
+                        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x], out _));
+                }
+
+                else
+                {
+                    var model = ExpectedRefutation.Verify(result, DiagnosticCode.ProofObligationFailed);
+                    var input = Assert.Single(model.Bindings);
+                    Assert.Equal("x", input.Name);
+                    var x = int.Parse(input.Value, CultureInfo.InvariantCulture);
+                    Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [x], out var detail));
+                    Assert.Contains("Proof obligation", detail);
+                }
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+
+        static void AssertHeld(ProofOutcome outcome)
+        {
+            Assert.Equal(ProofStatus.Proven, outcome.Status);
+            Assert.False(outcome.IsVacuous);
+            Assert.True(outcome.ElisionHeld);
+            Assert.Equal(ProofModelRegistry.ScalarSsa, Assert.Single(outcome.ModelDependencies).Form);
+        }
+    }
+
+    [Fact]
+    public void CheckedPrefixCannotProveByIgnoringOverflow()
+    {
+        var source = ProofSource("""
+            var int:m = x
+            set m m + 1
+            proof m > x
+            """).Replace("overflow unchecked", "overflow checked", StringComparison.Ordinal);
+        var result = Compile(source);
+        var outcome = Assert.Single(result.Diagnostics, d => d.Verification?.Status == ProofStatus.Assumed).Verification!;
+        Assert.Contains(Z3Verifier.CheckedArithmeticAssumption, outcome.Assumptions);
+        Assert.Contains("Proof obligation [", result.GeneratedCode);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [int.MaxValue], out var detail));
+        Assert.Contains("OverflowException", detail);
+    }
+
+    [Fact]
+    public void ProofJoinsBooleanAndIntegerVersionsBeforeLaterWrites()
+    {
+        var result = Compile(ProofSource("""
+            var int:m = x
+            var bool:positive = x > 0
+            if positive
+              set m m + 1
+            else
+              set m m - 1
+            set positive !positive
+            proof (positive && m == x - 1) || (!positive && m == x + 1)
+            set m 0
+            """));
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        using var runtime = Runtime(result);
+        foreach (var x in new[] { int.MinValue, -1, 0, 1, int.MaxValue })
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x], out _));
+    }
+
+    [Theory]
+    [InlineData("set m m / x")]
+    [InlineData("while m > 0\n  set m m - 1")]
+    [InlineData("if x == 0\n  return")]
+    public void PartialPrefixesDoNotProveEvenAnIdentity(string prefix)
+    {
+        var result = Compile(ProofSource($"var int:m = x\n{prefix}\nproof m == m"));
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.ObligationUnsupported);
+        Assert.Contains("Proof obligation [", result.GeneratedCode);
+    }
+
     private const string Accumulator = """
         var int:total = x
         set total total + 1

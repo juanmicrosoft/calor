@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "4.10.0",
+  "registrationVersion": "4.11.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -2892,6 +2892,48 @@
         "R1-OBL-CALL-CONVERSION-003"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-CALL-CONVERSION.jsonl"
+    },
+    {
+      "id": "B1:OBL-SCALAR-SSA",
+      "row": "OBL-SCALAR-SSA",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator",
+        "body"
+      ],
+      "caseIds": [
+        "R1-OBL-SCALAR-SSA-001",
+        "R1-OBL-SCALAR-SSA-002",
+        "R1-OBL-SCALAR-SSA-003",
+        "R1-OBL-SCALAR-SSA-004",
+        "R1-OBL-SCALAR-SSA-005",
+        "R1-OBL-SCALAR-SSA-006"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-SCALAR-SSA.jsonl"
+    },
+    {
+      "id": "B1:OBL-SCALAR-SSA-PARTIAL",
+      "row": "OBL-SCALAR-SSA-PARTIAL",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator",
+        "body"
+      ],
+      "caseIds": [
+        "R1-OBL-SCALAR-SSA-PARTIAL-001",
+        "R1-OBL-SCALAR-SSA-PARTIAL-002"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/OBL-SCALAR-SSA-PARTIAL.jsonl"
     }
   ]
 }

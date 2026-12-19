@@ -136,6 +136,7 @@ public sealed class FactCollector
             && access.Span.Equals(span) && array.Name == guarded
             ? (guarded, condition) : null;
     private bool _refinementChangesState;
+    private bool _hasByReferenceParameters;
     private bool _heapWritten;
     private List<TextSpan> _heapReads = new();
     private readonly HashSet<string> _aliasWritten = new(StringComparer.Ordinal);
@@ -211,6 +212,7 @@ public sealed class FactCollector
             .Where(p => (p.Modifier & (ParameterModifier.Ref | ParameterModifier.Out | ParameterModifier.In)) != 0)
             .Select(p => p.Name)
             .ToArray();
+        _hasByReferenceParameters = byReference.Length != 0;
         if (byReference.Length > 1 && byReference.Any(_assignedNames.Contains)
             || byReference.Length > 0 && MutatesHeap)
         {
@@ -465,7 +467,6 @@ public sealed class FactCollector
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         bool SharesEmittedName(string name)
             => emittedNames.GetValueOrDefault(LettersAndDigits(name)) > 1;
-        static string LettersAndDigits(string name) => string.Concat(name.Where(char.IsLetterOrDigit));
         return Resolve(normalize?.Invoke(condition) ?? condition, proof);
 
         string? Resolve(ExpressionNode expression, AstNode site)
@@ -538,6 +539,59 @@ public sealed class FactCollector
             locals.Add((name, bind.TypeName, definition));
             return null;
         }
+    }
+
+    private static string LettersAndDigits(string name) => string.Concat(name.Where(char.IsLetterOrDigit));
+
+    // A top-level proof following a total scalar prefix has no unmodeled path to
+    // the site. Branches may update outer locals, but may not exit or throw.
+    internal IReadOnlyList<StatementNode>? ScalarProofBody(ExpressionNode condition)
+    {
+        if (HasOpaqueCode || HasOpaqueEntry || OperatorsMayBeOverloaded || _hasJumps || _hasByReferenceParameters
+            || _refinementChangesState || _refinedNames.Count != 0 || EntryMayThrow || MutatesHeap)
+            return null;
+
+        var prefix = _body.TakeWhile(s => s is not ProofObligationNode p
+            || !ReferenceEquals(p.Condition, condition)).ToList();
+        if (prefix.Count == _body.Count)
+            return null;
+
+        var nodes = _body.SelectMany(DescendantsAndSelf).ToList();
+        var binds = nodes.OfType<BindStatementNode>().ToList();
+        var reads = ReferencedNames(condition);
+        if (!binds.Any(b => b.IsMutable && reads.Contains(b.Name)))
+            return null;
+        var names = binds.Select(b => b.Name).Concat(_parameterNames).ToHashSet(StringComparer.Ordinal);
+        if (names.Any(n => n is "null" or "true" or "false" or "default" or "this" or "base" or "result")
+            || names.Select(LettersAndDigits).Distinct(StringComparer.Ordinal).Count() != binds.Count + _parameterNames.Count)
+            return null;
+
+        // Reject escaping storage and parameter writes even in the suffix. The
+        // encoder independently checks declaration order and lexical visibility.
+        foreach (var node in nodes)
+        {
+            switch (node)
+            {
+                case BindStatementNode { TypeName: "int" or "i32" or "INT" or "bool" or "BOOL",
+                    Initializer: not null, IsCollectionStatementForm: false }:
+                case AssignmentStatementNode { Target: ReferenceNode target } when !_parameterNames.Contains(target.Name):
+                case IfStatementNode or ElseIfClauseNode or ProofObligationNode or ReturnStatementNode:
+                case IntLiteralNode { IsUnsigned: false, IsLong: false } or BoolLiteralNode:
+                case ReferenceNode reference when names.Contains(reference.Name):
+                case BinaryOperationNode { Operator: not (BinaryOperator.Divide or BinaryOperator.Modulo or BinaryOperator.Power) }:
+                case UnaryOperationNode unary when !IsIncrement(unary):
+                case ConditionalExpressionNode:
+                    break;
+                default:
+                    return null;
+            }
+        }
+        if (prefix.SelectMany(DescendantsAndSelf).Any(n => n is ReturnStatementNode or ProofObligationNode))
+            return null;
+
+        // Evaluate the condition with the versions live here, never at function exit.
+        prefix.Add(new ReturnStatementNode(condition.Span, condition));
+        return prefix;
     }
 
     // #1516: the forms a resolvable local's definition may use: never a call, member or element read,
