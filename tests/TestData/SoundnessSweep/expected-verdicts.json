@@ -2962,6 +2962,50 @@
     "R1-CACHE-WRITTEN-WHILE-001": {
       "class": "refusal-validated",
       "token": "Unsupported"
+    },
+    "R1-OBL-THROW-BOUNDS-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-BOUNDS-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-003": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-004": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-005": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-006": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-007": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-008": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-THROW-REFUSAL-009": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
     }
   }
 }

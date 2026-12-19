@@ -8155,6 +8155,318 @@
         "      set n n + 1",
         "    return n"
       ]
+    },
+    {
+      "id": "T-THROW-POSITIVE",
+      "row": "OBL-THROW-BOUNDS",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0",
+        "prop": "x > 0",
+        "note": "Only positive inputs reach the division."
+      }
+    },
+    {
+      "id": "T-THROW-RANGE",
+      "row": "OBL-THROW-BOUNDS",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    if x > 10",
+        "      throw new System.ArgumentException()",
+        "    proof x > 0 && x <= 10",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0 && x <= 10",
+        "prop": "x >= 1 && x < 11",
+        "note": "Both tests must fall through."
+      }
+    },
+    {
+      "id": "T-THROW-INVERTED",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    proof x <= 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0",
+        "prop": "x <= 0",
+        "note": "The claim repeats the throw condition."
+      }
+    },
+    {
+      "id": "T-THROW-REBIND",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    set x 0",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0",
+        "prop": "0 > 0",
+        "note": "The assignment overwrites every surviving input with zero."
+      }
+    },
+    {
+      "id": "T-THROW-NESTED",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x != 0",
+        "      if x <= 0",
+        "        throw new System.ArgumentException()",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= 0",
+        "prop": "x > 0",
+        "note": "Zero bypasses the inner statement list."
+      }
+    },
+    {
+      "id": "T-THROW-PARTIAL",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      if x < 0",
+        "        throw new System.ArgumentException()",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= 0",
+        "prop": "x > 0",
+        "note": "Zero enters the outer branch but does not throw."
+      }
+    },
+    {
+      "id": "T-THROW-CALL",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if System.Math.Sign(x) < 0",
+        "      throw new System.ArgumentException()",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "Math.Sign(x) >= 0",
+        "prop": "x > 0",
+        "note": "The call permits zero."
+      }
+    },
+    {
+      "id": "T-THROW-ELSE",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    else",
+        "      set x 0",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0",
+        "prop": "0 > 0",
+        "note": "The else arm resets x before the proof."
+      }
+    },
+    {
+      "id": "T-THROW-JUMP",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    goto skip",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    skip:",
+        "    proof x > 0",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x > 0",
+        "note": "The jump bypasses the guard for all inputs."
+      }
+    },
+    {
+      "id": "T-THROW-CONTRADICTION",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    if x > 0",
+        "      throw new System.ArgumentException()",
+        "    proof false",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0 && x <= 0",
+        "prop": "false",
+        "note": "There is no reaching input; inconsistent facts cannot justify proof by vacuity.",
+        "vacuousByConstruction": true
+      }
+    },
+    {
+      "id": "T-THROW-STALE",
+      "row": "OBL-THROW-REFUSAL",
+      "instances": 1,
+      "claimSite": "obligation",
+      "obligationKind": "ProofObligation",
+      "addedIn": "4.5.0",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int:x) → int",
+        "    if x <= 0",
+        "      throw new System.ArgumentException()",
+        "    set x 0",
+        "    if x > 0",
+        "      throw new System.ArgumentException()",
+        "    proof false",
+        "    return x / 2"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 0",
+        "prop": "false",
+        "note": "Resetting x makes the second guard pass; the first bound is stale."
+      }
     }
   ],
   "oracleControls": [

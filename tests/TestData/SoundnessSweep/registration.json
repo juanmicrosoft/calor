@@ -5,7 +5,7 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "4.4.0",
+  "registrationVersion": "4.5.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
     "registrationVersion": "3.0.0",
@@ -3193,6 +3193,63 @@
           "T-WHILE-STEP-SEED"
         ],
         "frontEndRefusalCodes": []
+      },
+      {
+        "id": "OBL-THROW-BOUNDS",
+        "family": "obligation",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "obligation",
+        "entryPoints": [
+          "facts",
+          "oblSolve"
+        ],
+        "samplingDimensions": [
+          "positive",
+          "range"
+        ],
+        "casesPerBaseline": 2,
+        "title": "Stable fallthrough facts bound the value at a guarded proof",
+        "templates": [
+          "T-THROW-POSITIVE",
+          "T-THROW-RANGE"
+        ]
+      },
+      {
+        "id": "OBL-THROW-REFUSAL",
+        "family": "obligation",
+        "classification": "unsupported-refused",
+        "releaseCritical": true,
+        "channel": "obligation",
+        "entryPoints": [
+          "facts",
+          "oblSolve"
+        ],
+        "samplingDimensions": [
+          "inverted",
+          "rebind",
+          "nested",
+          "partial",
+          "call",
+          "else",
+          "jump",
+          "contradiction",
+          "stale"
+        ],
+        "casesPerBaseline": 9,
+        "title": "Inexact paths cannot establish a refutation or discharge a false proof",
+        "templates": [
+          "T-THROW-INVERTED",
+          "T-THROW-REBIND",
+          "T-THROW-NESTED",
+          "T-THROW-PARTIAL",
+          "T-THROW-CALL",
+          "T-THROW-ELSE",
+          "T-THROW-JUMP",
+          "T-THROW-CONTRADICTION",
+          "T-THROW-STALE"
+        ],
+        "frontEndRefusalCodes": []
       }
     ]
   },
@@ -3255,21 +3312,21 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1566,
+      "s1-generated-cases": 1588,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,566 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,588 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 707,
+        "sweep": 718,
         "controls": 32
       },
       "N1": {
-        "sweep": 707,
+        "sweep": 718,
         "controls": 32
       },
       "P845": {
@@ -3277,11 +3334,11 @@
       },
       "minimizationReserve": 74,
       "unallocated": 8,
-      "total": 1566
+      "total": 1588
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 739 + 88 = 1,566. Ten ordinary additions raise 1,546 by twenty. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 750 + 88 = 1,588. Eleven ordinary additions raise 1,566 by 22. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3450,7 +3507,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,566 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,588 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -3929,6 +3986,31 @@
       },
       "casesIndexSha256": "a676bf72f73eb9650ee5c1961d64159a30a1de74a5e4c3ec4b56d630e13978f8",
       "fixtureSha256": "7351ddfd57fdf781ef528d478bfb48ce825d816ec8d6ac431bb92dccd3de3de9",
+      "translator": {
+        "blob": "67a5198fb0143eee21fb81ef0121a7cbc5c040b1",
+        "semanticsVersion": "z3-executable-semantics-v20"
+      },
+      "verdictChanges": []
+    },
+    {
+      "version": "4.5.0",
+      "utc": "2026-12-19T02:21:00Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1849: add eleven throwing-guard controls after the unchanged 739-case replay. Decision 2 adds 22 executions, preserving reserves, original credit, oracle and all prior verdicts.",
+      "reviewedPr": 0,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "cf443aecc3fd26a1ba397098c2961a86b5de0021",
+      "event": "Pending reviewed merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 750,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "pending-freeze",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "pending-freeze",
+      "fixtureSha256": "pending-freeze",
       "translator": {
         "blob": "67a5198fb0143eee21fb81ef0121a7cbc5c040b1",
         "semanticsVersion": "z3-executable-semantics-v20"

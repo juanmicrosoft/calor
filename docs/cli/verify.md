@@ -33,6 +33,13 @@ The report checks files independently, not as a linked project. It bypasses
 the verification cache and inspects guards with elision disabled in memory.
 It writes no C# and changes no build policy. `-o` writes the report only.
 
+For body obligations, an `if` with no other branches whose last statement
+is `throw` can establish the opposite of its condition for later statements
+in the same block. For example, throwing when `x <= 0` can prove `x > 0`.
+The verifier drops the fact if the block reassigns `x`. It keeps both runtime
+checks and imposes no new requirement on callers. A possible counterexample
+on this incompletely modeled path stays `Unsupported`, not `Failed`.
+
 Strict checks **conditional normal-return correctness**. For inputs meeting
 the entry conditions, the stated postconditions must hold if the body returns
 normally. This does not establish termination, exception freedom or a complete
