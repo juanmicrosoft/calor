@@ -9158,6 +9158,550 @@
       },
       "addedIn": "4.6.0",
       "obligationKind": "ProofObligation"
+    },
+    {
+      "id": "T-BOUNDS-LENGTH",
+      "row": "ARR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Proven",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    => result == s.Length",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    return s.Length"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result == s!.Length",
+        "result": "int",
+        "body": "if (s == null) throw new ArgumentException(); return s.Length;"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-EMPTY",
+      "row": "ARR-EST-POST",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    => result > 0",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    return s.Length"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result > 0",
+        "result": "int",
+        "body": "if (s == null) throw new ArgumentException(); return s.Length;"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-PARAM",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    => s.Length >= 0",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "s!.Length >= 0",
+        "result": "int",
+        "body": "return 0;"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-NULLABLE",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]?:s) → int",
+        "    => s.Length >= 0",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "s!.Length >= 0",
+        "result": "int",
+        "body": "return 0;"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-FIELD",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    field int[]:Items public",
+        "  func Probe private (Box:b) → int",
+        "    => b.Items.Length >= 0",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "s!.Length >= 0",
+        "result": "int",
+        "body": "return 0;",
+        "replay": "Probe(new Box { Items = s })"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-LIST",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (System.Collections.Generic.List<int>:s) → int",
+        "    => s.Count >= 0",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "s!.Length >= 0",
+        "result": "int",
+        "body": "return 0;",
+        "replay": "Probe(s == null ? null : new System.Collections.Generic.List<int>(s))"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-OBLIVIOUS",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    => s.Length >= 0",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "s!.Length >= 0",
+        "result": "int",
+        "body": "return 0;"
+      },
+      "addedIn": "4.7.0",
+      "nullableOblivious": true
+    },
+    {
+      "id": "T-BOUNDS-REVERSE",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    => s.Length >= 0",
+        "    if s != null",
+        "      throw new System.ArgumentException()",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "s!.Length >= 0",
+        "result": "int",
+        "body": "if (s != null) throw new ArgumentException(); return 0;"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-MIXED",
+      "row": "ARR-EST-EXCLUDED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (int[]:s, int[]:other) → int",
+        "    => result == s.Length && other.Length >= 0",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    return s.Length"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          },
+          {
+            "name": "other",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "result == s!.Length && other!.Length >= 0",
+        "result": "int",
+        "body": "if (s == null) throw new ArgumentException(); return s.Length;"
+      },
+      "addedIn": "4.7.0"
+    },
+    {
+      "id": "T-BOUNDS-SIZE",
+      "row": "OBL-EST-ARRAY",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    let int[]:items = new int[2]",
+        "    return items[1]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 < new int[2].Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-INIT",
+      "row": "OBL-EST-ARRAY",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    let int[]:items = new int[]{3, 4}",
+        "    return items[1]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 < new int[]{3, 4}.Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-FIRST",
+      "row": "OBL-EST-ARRAY",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    if s.Length > 0",
+        "      return s[0]",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "s != null && s.Length > 0",
+        "prop": "0 < s!.Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-SHORT",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    let int[]:items = new int[1]",
+        "    return items[1]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 < new int[1].Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-MUTABLE",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    var int[]:items = new int[2]",
+        "    return items[1]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 < new int[2].Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-REBOUND",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    var int[]:items = new int[2]",
+        "    set items new int[1]",
+        "    return items[1]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 < new int[1].Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-UNCHECKED",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Assumed",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    let int[]:items = new int[2]",
+        "    return items[1]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 < new int[2].Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds",
+      "nullableOblivious": true
+    },
+    {
+      "id": "T-BOUNDS-SECOND",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    if s.Length > 0",
+        "      return s[1]",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "s != null && s.Length > 0",
+        "prop": "1 < s!.Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-WEAK",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    if s.Length >= 0",
+        "      return s[0]",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "s != null",
+        "prop": "0 < s!.Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-OTHER",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s, int[]:other) → int",
+        "    if s == null",
+        "      throw new System.ArgumentException()",
+        "    if other.Length > 0",
+        "      return s[0]",
+        "    return 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          },
+          {
+            "name": "other",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "s != null && other != null && other.Length > 0",
+        "prop": "0 < s!.Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-BOUNDS-ALIAS",
+      "row": "OBL-EST-ARRAY-EXCLUDED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  func Probe private (int[]:s) → int",
+        "    let int[]:items = s",
+        "    return items[0]"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "s",
+            "type": "i32[]"
+          }
+        ],
+        "hyp": "s != null",
+        "prop": "0 < s!.Length"
+      },
+      "addedIn": "4.7.0",
+      "obligationKind": "IndexBounds"
     }
   ],
   "oracleControls": [

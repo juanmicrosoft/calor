@@ -1,7 +1,7 @@
 # Soundness sweep
 
 `Calor.Soundness.Sweep` is the harness from the 0.24 soundness sweep (#1311, #1419). It
-generates 773 single-function cases from the packet in `tests/TestData/SoundnessSweep/`,
+generates 793 single-function cases from the packet in `tests/TestData/SoundnessSweep/`,
 compiles each one with a compiler loaded by path, and compares the verifier's claim with an
 independent oracle. A **false proof** is a contract the verifier reports as proven while the
 oracle finds an input that violates it.
@@ -21,7 +21,7 @@ dotnet build bench/Calor.Soundness.Sweep/Calor.Soundness.Sweep.csproj -c Release
 scripts/run-soundness-sweep.sh --out /tmp/sweep-$(date +%s)
 ```
 
-The run takes about 5 minutes (1,572 case executions). The script points `HOME`, `CALOR_HOME`
+The run takes about 5 minutes (1,612 case executions). The script points `HOME`, `CALOR_HOME`
 and `DOTNET_CLI_HOME` at a fresh directory under `--out`, so it does not touch your home
 directory. It then runs `scripts/soundness_sweep_gate.py gate`, prints the summary, and exits
 1 on failure. The harness's own `run` exits 0 even with findings, so always read the gate.
@@ -94,13 +94,17 @@ The 4.5.0 amendment adds two safe throwing guards and nine refusal cases.
 Eight have reachable false claims. The ninth has contradictory guards and
 checks that an unreachable claim cannot earn a proof.
 The 4.6.0 amendment adds 23 string predicate cases across postconditions and
-proof obligations. Only `T-EST-OBLIVIOUS` requests the `nullable oblivious`
+proof obligations. Of these, only `T-EST-OBLIVIOUS` requests the `nullable oblivious`
 module header. No existing claim, guard marker or replay changes.
+The 4.7.0 amendment adds 20 array controls. They distinguish a kept null
+throw from a length bound and check fresh sizes, initializers, empty and
+short arrays, reassignment, aliases, unrelated receivers and excluded sources.
+Plain array indexing still relies on the CLR bounds check.
 
 Timeouts count as verdicts. The successor has three observed timeout cases:
 `NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, and `STR-NULL-NONASCII-005`.
-With six retry executions, the complete run is 1,572 executions (2 x 773 cases,
-20 P845 controls, and six retries). The 1,634 ceiling is 2 x 773 plus six
+With six retry executions, the complete run is 1,612 executions (2 x 793 cases,
+20 P845 controls, and six retries). The 1,674 ceiling is 2 x 793 plus six
 P845 controls, 74 reserve and eight unallocated executions. The other 14 P845
 executions and retries use the reserve. `OBL-UNGATED-REFERENCE-002` stopped timing out
 when #1943 was fixed.

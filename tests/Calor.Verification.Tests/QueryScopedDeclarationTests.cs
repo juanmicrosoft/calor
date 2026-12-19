@@ -278,18 +278,19 @@ public sealed class QueryScopedDeclarationTests
             .Replace("\n      !\n", "\n      ! alloc, throw\n", StringComparison.Ordinal);
 
     [Theory]
-    [InlineData("int[]:s", "s.Length", "")]
-    [InlineData("int[]?:s", "s.Length", "")]
-    [InlineData("Box:b", "b.Items.Length", "  class Box public\n    field int[]:Items public\n")]
-    [InlineData("System.Collections.Generic.List<int>:s", "s.Count", "")]
-    public void UnguardedLengthsCannotLoseTheirRuntimeCheck(string parameter, string length, string declaration)
+    [InlineData("int[]:s", "s.Length", "", ProofStatus.Assumed)]
+    [InlineData("int[]?:s", "s.Length", "", ProofStatus.Unsupported)]
+    [InlineData("Box:b", "b.Items.Length", "  class Box public\n    field int[]:Items public\n", ProofStatus.Unsupported)]
+    [InlineData("System.Collections.Generic.List<int>:s", "s.Count", "", ProofStatus.Assumed)]
+    public void UnguardedLengthsCannotLoseTheirRuntimeCheck(
+        string parameter, string length, string declaration, ProofStatus expected)
     {
         var source = Source(parameter, "int", $"{length} >= 0", "return 0")
             .Replace("  module QueryScopeModule", declaration + "  module QueryScopeModule", StringComparison.Ordinal);
         var (result, _) = Compile(source);
-        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Unsupported }
-            || d.Verification is { Status: ProofStatus.Assumed } proof
-                && proof.Assumptions.Contains(Z3Verifier.NullableReferenceModelAssumption));
+        var outcome = Assert.Single(result.Diagnostics, d => d.Verification?.Status == expected).Verification!;
+        if (expected == ProofStatus.Assumed)
+            Assert.Contains(Z3Verifier.NullableReferenceModelAssumption, outcome.Assumptions);
         Assert.Contains("ContractViolationException", result.GeneratedCode);
     }
 
@@ -314,13 +315,20 @@ public sealed class QueryScopedDeclarationTests
                 Assert.DoesNotContain(proof.ModelDependencies, d => d.Form == ProofModelRegistry.EstablishedArrayAllocation);
                 Assert.Contains("ContractViolationException", result.GeneratedCode);
             }
+            var (falseLength, _) = Compile(source.Replace("result == s.Length", "result > 0"), cache.FullName);
+            var refutation = Assert.Single(falseLength.Diagnostics, d => d.Verification?.Status == ProofStatus.Refuted);
+            var model = refutation.Verification!.Counterexample!.Bindings;
+            Assert.Contains(model, b => b.Name == "result" && b.Value == "0");
+            Assert.DoesNotContain(model, b => b.Name.Contains('$'));
+            var (mixed, _) = Compile(source.Replace("int[]:s", "int[]:s, int[]:other")
+                .Replace("=> result == s.Length", "=> result == s.Length && other.Length >= 0"), cache.FullName);
+            Assert.Contains(mixed.Diagnostics, d => d.Verification is { Status: ProofStatus.Assumed } proof
+                && proof.Assumptions.Contains(Z3Verifier.NullableReferenceModelAssumption));
             foreach (var edit in new[]
             {
                 source.Replace("s == null", "s != null"),
                 source.Replace("overflow unchecked", "overflow unchecked nullable oblivious"),
-                source.Replace("int[]:s", "int[]:s, int[]:other").Replace("=> result == s.Length", "=> result == s.Length && other.Length >= 0"),
-                source.Replace("return s.Length", "set s new int[0]\n      return s.Length"),
-                source.Replace("result == s.Length", "result > 0")
+                source.Replace("return s.Length", "set s new int[0]\n      return s.Length")
             })
             {
                 var (result, _) = Compile(edit, cache.FullName);
@@ -410,8 +418,13 @@ public sealed class QueryScopedDeclarationTests
     public void ArrayGuardsAndCounterexamplesAgreeWithClr(bool verify)
     {
         const string guard = "if s == null\n  throw new ArgumentException(\"null\")\n";
-        GeneratedRuntime Build(string body, string? post = null) => Runtime(Program.Compile(
-            ArraySource(body, post), "array.calr", new CompilationOptions { VerifyContracts = verify, VerifyRefinements = verify }));
+        GeneratedRuntime Build(string body, string? post = null)
+        {
+            var compilation = Program.Compile(ArraySource(body, post), "array.calr",
+                new CompilationOptions { VerifyContracts = verify, VerifyRefinements = verify });
+            Assert.False(compilation.HasErrors);
+            return Runtime(compilation);
+        }
         using var length = Build(guard + "return s.Length", "result == s.Length");
         using var index = Build(guard + "if s.Length > 0\n  return s[0]\nreturn 0");
         foreach (var runtime in new[] { length, index })
@@ -426,6 +439,9 @@ public sealed class QueryScopedDeclarationTests
         using var fresh = Build("let int[]:items = new int[]{3, 4}\nreturn items[1]");
         Assert.Equal(RuntimeVerdict.Completed, fresh.InvokeArguments("Compute", [null], out _, out var value));
         Assert.Equal(4, value);
+        using var shortArray = Build("let int[]:items = new int[1]\nreturn items[1]");
+        Assert.Equal(RuntimeVerdict.RuntimeError, shortArray.InvokeArguments("Compute", [null], out var bounds));
+        Assert.Contains("IndexOutOfRangeException", bounds);
         using var wrong = Build(guard + "return s.Length", "result > 0");
         Assert.Equal(RuntimeVerdict.GuardFailed, wrong.InvokeArguments("Compute", [Array.Empty<int>()], out _));
         using var unsafeRead = Build(guard + "if s.Length > 0\n  return s[1]\nreturn 0");

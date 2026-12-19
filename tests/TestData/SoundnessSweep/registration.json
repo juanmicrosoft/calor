@@ -5,7 +5,7 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "4.6.0",
+  "registrationVersion": "4.7.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
     "registrationVersion": "3.0.0",
@@ -3372,6 +3372,122 @@
           "T-EST-PROOF-MUTABLE",
           "T-EST-PROOF-FALSE"
         ]
+      },
+      {
+        "id": "ARR-EST-POST",
+        "family": "body",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "body",
+          "post",
+          "translator",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "length",
+          "empty"
+        ],
+        "casesPerBaseline": 2,
+        "title": "Kept null throw, exact length and empty-array counterexample",
+        "templates": [
+          "T-BOUNDS-LENGTH",
+          "T-BOUNDS-EMPTY"
+        ]
+      },
+      {
+        "id": "ARR-EST-EXCLUDED",
+        "family": "body",
+        "classification": "assumed",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "body",
+          "post",
+          "translator",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "param",
+          "nullable",
+          "field",
+          "list",
+          "oblivious",
+          "reverse",
+          "mixed"
+        ],
+        "casesPerBaseline": 7,
+        "title": "Unguarded, nullable, field, list, oblivious, inverted and mixed references",
+        "templates": [
+          "T-BOUNDS-PARAM",
+          "T-BOUNDS-NULLABLE",
+          "T-BOUNDS-FIELD",
+          "T-BOUNDS-LIST",
+          "T-BOUNDS-OBLIVIOUS",
+          "T-BOUNDS-REVERSE",
+          "T-BOUNDS-MIXED"
+        ]
+      },
+      {
+        "id": "OBL-EST-ARRAY",
+        "family": "obligation",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "obligation",
+        "entryPoints": [
+          "facts",
+          "oblSolve",
+          "emitObl",
+          "translator"
+        ],
+        "samplingDimensions": [
+          "size",
+          "init",
+          "first"
+        ],
+        "casesPerBaseline": 3,
+        "title": "Immediate allocation, initializer and same-receiver length bound",
+        "templates": [
+          "T-BOUNDS-SIZE",
+          "T-BOUNDS-INIT",
+          "T-BOUNDS-FIRST"
+        ]
+      },
+      {
+        "id": "OBL-EST-ARRAY-EXCLUDED",
+        "family": "obligation",
+        "classification": "assumed",
+        "releaseCritical": true,
+        "channel": "obligation",
+        "entryPoints": [
+          "facts",
+          "oblSolve",
+          "emitObl",
+          "translator"
+        ],
+        "samplingDimensions": [
+          "short",
+          "mutable",
+          "rebound",
+          "unchecked",
+          "second",
+          "weak",
+          "other",
+          "alias"
+        ],
+        "casesPerBaseline": 8,
+        "title": "Out-of-range witnesses, mutable, reassigned, oblivious and unrelated bounds",
+        "templates": [
+          "T-BOUNDS-SHORT",
+          "T-BOUNDS-MUTABLE",
+          "T-BOUNDS-REBOUND",
+          "T-BOUNDS-UNCHECKED",
+          "T-BOUNDS-SECOND",
+          "T-BOUNDS-WEAK",
+          "T-BOUNDS-OTHER",
+          "T-BOUNDS-ALIAS"
+        ]
       }
     ]
   },
@@ -3434,21 +3550,21 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1634,
+      "s1-generated-cases": 1674,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,634 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,674 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 741,
+        "sweep": 761,
         "controls": 32
       },
       "N1": {
-        "sweep": 741,
+        "sweep": 761,
         "controls": 32
       },
       "P845": {
@@ -3456,11 +3572,11 @@
       },
       "minimizationReserve": 74,
       "unallocated": 8,
-      "total": 1634
+      "total": 1674
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 773 + 88 = 1,634. Twenty-three ordinary additions raise 1,588 by 46. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 793 + 88 = 1,674. Twenty ordinary additions raise 1,634 by 40. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -3629,7 +3745,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,634 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,674 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -4211,6 +4327,31 @@
       "translator": {
         "blob": "a8d45edd5823e628faae2bae68302053b3d74aef",
         "semanticsVersion": "z3-executable-semantics-v21"
+      },
+      "verdictChanges": []
+    },
+    {
+      "version": "4.7.0",
+      "utc": "2026-12-19T07:49:18Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1851: append twenty held array length, bounds and exclusion controls after unchanged 773-case replay. Decision 2 adds 40 executions without changing reserves, original credit, oracle or earlier verdicts.",
+      "reviewedPr": 0,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "cecbdbcc4f0228e7057ea7ac1cb97df6d9e08041",
+      "event": "Pending reviewed merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 793,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "pending-freeze",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "pending-freeze",
+      "fixtureSha256": "pending-freeze",
+      "translator": {
+        "blob": "399c3ed87f0242491bcdbd004d683996efac1184",
+        "semanticsVersion": "z3-executable-semantics-v22"
       },
       "verdictChanges": []
     }
