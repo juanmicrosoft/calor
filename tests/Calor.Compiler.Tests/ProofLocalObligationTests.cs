@@ -275,6 +275,23 @@ public sealed class ProofLocalObligationTests
             proof (m >= 0)
             """).Status);
 
+    [SkippableTheory]
+    [InlineData("var int:m = x\nMutate(in m)\nproof m == x")]
+    [InlineData("var int:m = x\nset x 0\nproof m == x")]
+    [InlineData("var int:m = x\nif x > 0\n  var int:m = 0\nproof m == x")]
+    [InlineData("if x > 0\n  var int:m = x\nproof m == x")]
+    [InlineData("var int:m = missing\nproof m == m")]
+    [InlineData("var int:m = x\nif x > 0\n  proof m == x")]
+    public void AmbiguousOrUnmodeledScalarStateKeepsTheGuard(string body)
+        => Assert.Equal(ObligationStatus.Unsupported, SolveProof(body).Status);
+
+    [SkippableFact]
+    public void MutableStringStillRefusesEstablishedReferenceProof()
+        => Assert.Equal(ObligationStatus.Unsupported, SolveProof("""
+            var string:t = s
+            proof !string.IsNullOrEmpty(t) || t == ""
+            """, "string:s").Status);
+
     [SkippableFact]
     public void LocalDefinedFromReassignedParameter_IsRefused()
         => AssertNotDischarged(SolveProof("""
