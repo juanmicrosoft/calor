@@ -44,7 +44,7 @@ public enum ObligationKind
     /// <summary>Array/collection index bounds check.</summary>
     IndexBounds,
 
-    /// <summary>Assignment from unrefined type to refined type.</summary>
+    /// <summary>Refinement required by a write or a call argument.</summary>
     Subtype
 }
 
@@ -83,6 +83,10 @@ public sealed class Obligation
     /// Used by ObligationSolver to bind # (self-ref) to the correct Z3 variable.
     /// </summary>
     public string? ParameterName { get; internal set; }
+
+    /// <summary>Source target for call-site Subtypes, including refusals. Not a binding identity.</summary>
+    public string? CalleeName { get; internal set; }
+    internal AstNode? BoundCallSite { get; set; }
 
     /// <summary>
     /// For Subtype obligations: which refinement the condition checks, as

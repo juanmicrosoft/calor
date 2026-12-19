@@ -980,7 +980,8 @@ public class Program
         {
             CrossModuleFunctionModules = options.CrossModuleFunctionModules,
             CrossModuleTypes = options.CrossModuleTypes,
-            ProjectionContractMode = options.ContractMode
+            ProjectionContractMode = options.ContractMode,
+            ObligationCalls = options.VerifyRefinements ? new(ReferenceEqualityComparer.Instance) : null
         };
         binder.Bind(ast);
         foreach (var span in binder.UnboundOldCalls)
@@ -1215,7 +1216,7 @@ public class Program
             phaseSw.Restart();
             var obligationTracker = new Verification.Obligations.ObligationTracker();
             var obligationGenerator = new Verification.Obligations.ObligationGenerator(obligationTracker);
-            obligationGenerator.Generate(ast);
+            obligationGenerator.Generate(ast, binder, inheritanceResult);
 
             // Solve obligations with Z3 if available
             if (Verification.Z3.Z3ContextFactory.IsAvailable)

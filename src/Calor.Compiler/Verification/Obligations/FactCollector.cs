@@ -866,6 +866,9 @@ public sealed class FactCollector
                 case CallExpressionNode call:
                     AddByReferenceArguments(call.Arguments, call.ArgumentModifiers, names);
                     break;
+                case ExpressionCallNode member:
+                    AddByReferenceArguments(member.Arguments, member.ArgumentModifiers, names);
+                    break;
                 case CallStatementNode callStatement:
                     AddByReferenceArguments(
                         callStatement.Arguments, callStatement.ArgumentModifiers, names);
@@ -958,7 +961,7 @@ public sealed class FactCollector
         => expression switch
         {
             ReferenceNode reference when !reference.Name.Contains('.')
-                => arguments.GetValueOrDefault(reference.Name, reference),
+                => arguments.GetValueOrDefault(reference.Name),
             IntLiteralNode or BoolLiteralNode => expression,
             BinaryOperationNode binary
                 when SubstituteCallParameters(binary.Left, arguments) is { } left

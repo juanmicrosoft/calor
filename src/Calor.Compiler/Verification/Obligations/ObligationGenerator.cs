@@ -41,6 +41,17 @@ public sealed class ObligationGenerator
     /// </summary>
     public void Generate(ModuleNode module)
     {
+        var diagnostics = new DiagnosticBag();
+        using var checker = new ContractInheritanceChecker(diagnostics, useZ3: false);
+        var inheritance = checker.Check(module);
+        var binder = new Binder(diagnostics) { ObligationCalls = new(ReferenceEqualityComparer.Instance) };
+        binder.Bind(module, inheritance);
+        Generate(module, binder, inheritance);
+    }
+
+    internal void Generate(ModuleNode module, Binder binder, ModuleInheritanceResult inheritance)
+    {
+        var calls = new CallObligations(module, binder, inheritance, _tracker);
         // Register refinement type definitions
         foreach (var rtype in module.RefinementTypes)
         {
@@ -58,7 +69,7 @@ public sealed class ObligationGenerator
         foreach (var func in module.Functions)
         {
             GenerateForFunction(func);
-            GenerateCallObligations(func, module.Functions);
+            calls.Generate(func.Id, func.Parameters, func.Body);
         }
         foreach (var enumExtension in module.EnumExtensions)
         {
@@ -74,14 +85,17 @@ public sealed class ObligationGenerator
             foreach (var constructor in cls.Constructors)
             {
                 GenerateForConstructor(constructor);
+                calls.Generate(constructor.Id, constructor.Parameters, constructor.Body);
             }
             foreach (var method in cls.Methods)
             {
                 GenerateForMethod(method, cls);
+                calls.Generate(method.Id, method.Parameters, method.Body);
             }
             foreach (var operatorOverload in cls.OperatorOverloads)
             {
                 GenerateForOperator(operatorOverload);
+                calls.Generate(operatorOverload.Id, operatorOverload.Parameters, operatorOverload.Body);
             }
         }
     }
@@ -103,107 +117,198 @@ public sealed class ObligationGenerator
         GenerateIndexBoundsForBody(func.Body, func.Parameters, func.Id, func.Visibility);
     }
 
-    private void GenerateCallObligations(FunctionNode caller, IReadOnlyList<FunctionNode> functions)
+    private sealed class CallObligations
     {
-        var candidates = functions.GroupBy(function => function.Name, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
-        var shadowed = caller.Parameters.Select(parameter => parameter.Name)
-            .Concat(caller.Body.SelectMany(DescendantsAndSelf).OfType<BindStatementNode>().Select(bind => bind.Name))
-            .Concat(caller.Body.SelectMany(DescendantsAndSelf).OfType<LocalFunctionStatementNode>()
-                .Select(local => local.Function.Name))
-            .ToHashSet(StringComparer.Ordinal);
-        var opaqueCaller = caller.Body.Any(FactCollector.IsOpaque);
-        var bindingDiagnostics = new DiagnosticBag();
-        var binder = new Binder(bindingDiagnostics);
-        var variables = caller.Parameters.Select(parameter => (parameter.Name, parameter.TypeName)).ToArray();
+        private sealed record Target(IReadOnlyList<ParameterNode> Parameters,
+            IReadOnlyList<RequiresNode> Requires, bool Refined, bool Exact);
 
-        bool ExactArgumentType(ExpressionNode argument, string type)
+        private readonly Binder _binder;
+        private readonly ObligationTracker _tracker;
+        private readonly Dictionary<SymbolId, Target> _targets = [];
+        private readonly HashSet<string> _refinedNames = new(StringComparer.Ordinal);
+
+        public CallObligations(ModuleNode module, Binder binder, ModuleInheritanceResult inheritance,
+            ObligationTracker tracker)
         {
-            var errorsBefore = bindingDiagnostics.Errors.Count();
-            var actual = binder.BindVerificationReceiver(argument, variables).Type;
-            return bindingDiagnostics.Errors.Count() == errorsBefore && (type, actual) switch
+            _binder = binder;
+            _tracker = tracker;
+            var inherited = inheritance.Classes.SelectMany(c => c.Methods).Select(m => m.MethodId).ToHashSet();
+            foreach (var group in module.Functions.GroupBy(f => f.Name))
+                foreach (var f in group)
+                    Register(f, f.Name, f.Parameters, f.Preconditions, group.Count() == 1 && f.TypeParameters.Count == 0);
+            foreach (var cls in module.Classes)
+            {
+                var closed = !cls.IsPartial && cls.TypeParameters.Count == 0;
+                foreach (var group in cls.Methods.GroupBy(m => m.Name))
+                    foreach (var m in group)
+                        Register(m, m.Name, m.Parameters, m.Preconditions,
+                            closed && group.Count() == 1 && m.TypeParameters.Count == 0
+                            && !m.IsVirtual && !m.IsAbstract && !m.IsOverride && !m.IsExtern && !m.IsPartial
+                            && !inherited.Contains(m.Id) && (m.IsStatic || cls.ImplementedInterfaces.Count == 0));
+                var constructors = cls.Constructors.Where(c => !c.IsStatic).ToArray();
+                foreach (var c in constructors)
+                    Register(c, "new " + cls.Name, c.Parameters, c.Preconditions, closed && constructors.Length == 1);
+            }
+            foreach (var signature in module.Interfaces.SelectMany(i => i.Methods))
+                if (signature.Parameters.Any(p => p.InlineRefinement != null))
+                    _refinedNames.Add(signature.Name);
+
+            void Register(AstNode declaration, string name, IReadOnlyList<ParameterNode> parameters,
+                IReadOnlyList<RequiresNode> requires, bool exact)
+            {
+                var refined = parameters.Any(p => p.InlineRefinement != null)
+                    || declaration is MethodNode method
+                    && inheritance.RuntimeContracts.GetValueOrDefault(method)?.RefinementGuards.Count > 0;
+                if (refined)
+                    _refinedNames.Add(name);
+                if (binder.FunctionSymbols.TryGetValue(declaration, out var symbol))
+                    _targets.Add(symbol.Id, new(parameters, requires, refined, exact));
+            }
+        }
+
+        private static bool ExactArgumentType(BoundType actual, string type)
+            => (type, actual) switch
             {
                 ("i32" or "int" or "INT", PrimitiveBoundType { Name: "INT", Bits: null or 32, Signed: null or true }) => true,
-                ("i32" or "int" or "INT", NominalBoundType { QualifiedName: "INT", Declaration: null, RoslynSymbol: null }) => true,
+                ("i32" or "int" or "INT", NominalBoundType { QualifiedName: "INT" or "int" or "i32", Declaration: null, RoslynSymbol: null }) => true,
                 ("i32" or "int" or "INT", NominalBoundType { RoslynSymbol.SpecialType: Microsoft.CodeAnalysis.SpecialType.System_Int32 }) => true,
                 ("bool" or "BOOL", PrimitiveBoundType { Name: "BOOL" }) => true,
-                ("bool" or "BOOL", NominalBoundType { QualifiedName: "BOOL", Declaration: null, RoslynSymbol: null }) => true,
+                ("bool" or "BOOL", NominalBoundType { QualifiedName: "BOOL" or "bool", Declaration: null, RoslynSymbol: null }) => true,
                 ("bool" or "BOOL", NominalBoundType { RoslynSymbol.SpecialType: Microsoft.CodeAnalysis.SpecialType.System_Boolean }) => true,
                 _ => false
             };
-        }
 
-        IEnumerable<AstNode> Calls(AstNode node)
+        private static IEnumerable<(AstNode Node, bool Conditional)> Calls(AstNode node, bool conditional = false)
         {
             if (node is LambdaExpressionNode or LocalFunctionStatementNode)
                 yield break;
-            if (node is CallExpressionNode or CallStatementNode)
-                yield return node;
+            if (node is CallExpressionNode or CallStatementNode or ExpressionCallNode or NewExpressionNode)
+                yield return (node, conditional);
             foreach (var child in Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node))
-                foreach (var call in Calls(child))
+            {
+                // A statement-level path does not establish execution of a short-circuit operand.
+                var skipped = node is ConditionalExpressionNode choice && child != choice.Condition
+                    || node is BinaryOperationNode { Operator: BinaryOperator.And or BinaryOperator.Or } binary
+                        && child == binary.Right
+                    || node is NullConditionalNode or ExpressionCallNode { TargetExpression: NullConditionalNode };
+                foreach (var call in Calls(child, conditional || skipped))
                     yield return call;
+            }
         }
 
-        foreach (var node in caller.Body.SelectMany(Calls))
+        public void Generate(string owner, IReadOnlyList<ParameterNode> parameters, IReadOnlyList<StatementNode> body)
         {
-            var call = node is CallStatementNode statement
-                ? new CallExpressionNode(statement.Span, statement.Target, statement.Arguments,
-                    statement.ArgumentNames, statement.ArgumentModifiers, statement.TypeArguments)
-                : (CallExpressionNode)node;
-            if (!candidates.TryGetValue(call.Target, out var targets)
-                || !targets.Any(target => target.Parameters.Any(parameter => parameter.InlineRefinement != null)))
-                continue;
-
-            var target = targets.Length == 1 ? targets[0] : null;
-            var canBind = target != null && !opaqueCaller && !shadowed.Contains(call.Target)
-                && target.TypeParameters.Count == 0
-                && call.TypeArguments?.Count is not > 0
-                && call.Arguments.Count == target.Parameters.Count
-                && target.Parameters.All(parameter => parameter.Modifier == ParameterModifier.None)
-                && call.ArgumentModifiers?.Any(modifier => modifier != null) != true
-                && call.Arguments.All(FactCollector.IsPlainCallArgument);
-            var arguments = new Dictionary<string, ExpressionNode>(StringComparer.Ordinal);
-            if (canBind)
+            if (_refinedNames.Count == 0) return;
+            var shadowed = parameters.Select(p => p.Name)
+                .Concat(body.SelectMany(DescendantsAndSelf).OfType<BindStatementNode>().Select(b => b.Name))
+                .Concat(body.SelectMany(DescendantsAndSelf).OfType<LocalFunctionStatementNode>().Select(l => l.Function.Name))
+                .ToHashSet(StringComparer.Ordinal);
+            var opaque = body.Any(FactCollector.IsOpaque);
+            foreach (var (node, conditional) in body.SelectMany(statement => Calls(statement)))
             {
-                for (var index = 0; index < call.Arguments.Count; index++)
+                var (name, args, labels) = node switch
                 {
-                    var name = call.ArgumentNames?.ElementAtOrDefault(index) ?? target!.Parameters[index].Name;
-                    if (!target!.Parameters.Any(parameter => parameter.Name == name)
-                        || !arguments.TryAdd(name, call.Arguments[index])
-                        || !ExactArgumentType(call.Arguments[index],
-                            target.Parameters.Single(parameter => parameter.Name == name).TypeName))
+                    CallExpressionNode c => (c.Target, c.Arguments, c.ArgumentNames),
+                    CallStatementNode c => (c.Target, c.Arguments, c.ArgumentNames),
+                    ExpressionCallNode { TargetExpression: FieldAccessNode member } c =>
+                        (member.FieldName, c.Arguments, c.ArgumentNames),
+                    ExpressionCallNode { TargetExpression: NullConditionalNode member } c =>
+                        (member.MemberName, c.Arguments, c.ArgumentNames),
+                    ExpressionCallNode { TargetExpression: ReferenceNode r } c => (r.Name, c.Arguments, c.ArgumentNames),
+                    NewExpressionNode n => ("new " + n.TypeName, n.Arguments, n.ArgumentNames),
+                    _ => (null, null, null)
+                };
+                if (name == null || args == null) continue;
+                BoundNode? bound = node is ExpressionNode expr && _binder.BoundVerificationCalls.TryGetValue(expr, out var call)
+                    ? call : _binder.ObligationCalls?.GetValueOrDefault(node);
+                var (symbol, actuals, matches) = bound switch
+                {
+                    BoundCallExpression { ResolvedSymbols: [var s], IsInaccessibleCall: false,
+                        HasOpaqueOverloads: false, HasUnresolvedArguments: false, IsSourceExtensionCall: false,
+                        CallableStorageIdentity: null } b
+                        when b.TypeArguments?.Count is not > 0 && b.ArgumentModifiers?.Any(m => m != null) != true
+                        => (s, b.Arguments, b.SelectedOverloadMatches),
+                    BoundCallStatement { ResolvedSymbols: [var s], IsInaccessibleCall: false,
+                        HasOpaqueOverloads: false, HasUnresolvedArguments: false, CallableStorageIdentity: null } b
+                        when b.TypeArguments?.Count is not > 0 && b.ArgumentModifiers?.Any(m => m != null) != true
+                        => (s, b.Arguments, b.SelectedOverloadMatches),
+                    BoundNewExpression { ResolvedConstructor: { } s, ResolvedConstructors.Count: 1, TypeArguments.Count: 0 } b
+                        => (s, b.Arguments, Array.Empty<ResolvedOverloadMatch>()),
+                    _ => (null, null, null)
+                };
+                var target = symbol == null ? null : _targets.GetValueOrDefault(symbol.Id);
+                // A name can trigger a refusal, never a proof.
+                var simple = name[(name.LastIndexOf('.') + 1)..];
+                if (node is NewExpressionNode && simple != name) simple = "new " + simple;
+                if (!(target?.Refined ?? _refinedNames.Contains(simple))) continue;
+
+                Obligation Add(string description, ExpressionNode condition)
+                {
+                    var obligation = _tracker.Add(ObligationKind.Subtype, owner, $"Call to '{name}' must satisfy {description}",
+                        condition, node.Span);
+                    obligation.CalleeName = name;
+                    if (target != null) obligation.BoundCallSite = node;
+                    return obligation;
+                }
+
+                if (target is { Exact: true } && !opaque && !conditional
+                    && bound is not BoundCallExpression { EvaluatedReceiver: not (null or BoundThisExpression
+                        or BoundTypeReferenceExpression or BoundVariableExpression) }
+                    && (node is ExpressionCallNode { TargetExpression: FieldAccessNode } || !shadowed.Contains(name))
+                    && actuals != null && matches is { Count: <= 1 }
+                    && (matches.Count == 0 || matches[0].Function.Id == symbol!.Id)
+                    && BindArguments(target, parameters, args, labels, actuals, matches.FirstOrDefault()) is { } arguments)
+                {
+                    var pre = ContractVerifier.EffectivePreconditions(target.Parameters, target.Requires);
+                    var conditions = pre.Select(p => FactCollector.SubstituteCallParameters(p.Condition, arguments)).ToArray();
+                    if (pre.Count > 0 && conditions.All(c => c != null))
                     {
-                        canBind = false;
-                        break;
+                        for (var i = 0; i < pre.Count; i++)
+                            Add($"its precondition at line {pre[i].Span.Line}", conditions[i]!);
+                        continue;
                     }
                 }
-            }
-
-            if (!canBind || target == null || arguments.Count != target.Parameters.Count)
-            {
-                var refusal = _tracker.Add(ObligationKind.Subtype, caller.Id,
-                    $"Call to '{call.Target}' must satisfy its parameter refinements",
-                    new BoolLiteralNode(call.Span, false), call.Span);
-                refusal.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
-                    "Call binding or argument evaluation is not modeled exactly. Callee runtime guards kept.")));
-                continue;
-            }
-
-            var preconditions = ContractVerifier.EffectivePreconditions(target.Parameters, target.Preconditions);
-            var conditions = preconditions.Select(precondition =>
-                FactCollector.SubstituteCallParameters(precondition.Condition, arguments)).ToArray();
-            for (var index = 0; index < preconditions.Count; index++)
-            {
-                var precondition = preconditions[index];
-                var condition = conditions[index];
-                var obligation = _tracker.Add(ObligationKind.Subtype, caller.Id,
-                    $"Call to '{call.Target}' must satisfy its precondition at line {precondition.Span.Line}",
-                    condition ?? precondition.Condition, call.Span);
-                if (conditions.Any(condition => condition == null))
-                    obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
-                        "Call precondition substitution is outside the plain expression model. Callee runtime guards kept.")));
+                Add("its parameter refinements", new BoolLiteralNode(node.Span, false))
+                    .ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                        "Call binding or argument evaluation is not modeled exactly. Callee runtime guards kept.")));
             }
         }
+
+        private static Dictionary<string, ExpressionNode>? BindArguments(Target target,
+            IReadOnlyList<ParameterNode> caller, IReadOnlyList<ExpressionNode> args, IReadOnlyList<string?>? labels,
+            IReadOnlyList<BoundExpression> actuals, ResolvedOverloadMatch? match)
+        {
+            if (actuals.Count != args.Count || args.Count != target.Parameters.Count
+                || target.Parameters.Any(p => p.Modifier != ParameterModifier.None)
+                || match != null && match.Arguments.Count != args.Count)
+                return null;
+            var arguments = new Dictionary<string, ExpressionNode>(StringComparer.Ordinal);
+            for (var i = 0; i < args.Count; i++)
+            {
+                var label = labels?.ElementAtOrDefault(i) ?? target.Parameters[i].Name;
+                var parameter = target.Parameters.FirstOrDefault(p => p.Name == label);
+                if (parameter == null || !FactCollector.IsPlainCallArgument(args[i])
+                    || !ExactArgumentType(actuals[i].Type, parameter.TypeName) || !ParameterReads(actuals[i], caller)
+                    || !arguments.TryAdd(label, args[i]))
+                    return null;
+                if (match?.Arguments[i] is { } mapping && (mapping.IsExpandedParams || mapping.ArgumentIndex != i
+                    || target.Parameters.ElementAtOrDefault(mapping.ParameterIndex) != parameter))
+                    return null;
+            }
+            return arguments;
+        }
+
+        private static bool ParameterReads(BoundExpression argument, IReadOnlyList<ParameterNode> parameters)
+            => argument switch
+            {
+                BoundVariableExpression { ResolvedSymbols: [ { IsParameter: true } variable ] } =>
+                    parameters.Any(p => p.Name == variable.Name && p.IdentifierSpan == variable.DeclarationSpan
+                        && p.Modifier == ParameterModifier.None && ExactArgumentType(argument.Type, p.TypeName)),
+                BoundIntLiteral or BoundBoolLiteral => true,
+                BoundBinaryExpression or BoundUnaryExpression or BoundConditionalExpression =>
+                    argument.Children.All(child => ParameterReads(child, parameters)),
+                _ => false
+            };
     }
 
     private void GenerateForMethod(MethodNode method, ClassDefinitionNode cls)

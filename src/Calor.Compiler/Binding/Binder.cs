@@ -154,6 +154,7 @@ public sealed class Binder
         new(ReferenceEqualityComparer.Instance);
     internal IReadOnlyDictionary<ExpressionNode, BoundCallExpression> BoundVerificationCalls =>
         _boundVerificationCalls;
+    internal Dictionary<AstNode, BoundNode>? ObligationCalls { get; init; }
     internal Dictionary<BinaryOperationNode, string> VerificationNullGuards { get; } =
         new(ReferenceEqualityComparer.Instance);
     private bool _bindingContract;
@@ -1356,6 +1357,7 @@ public sealed class Binder
         _boundMetadataStaticFieldReads.Clear();
         _boundContractExpressions.Clear();
         _boundVerificationCalls.Clear();
+        ObligationCalls?.Clear();
         CrossModuleCallTargets.Clear();
         SourceExtensionCallTargets.Clear();
         ExternalSourceCalls.Clear();
@@ -3108,6 +3110,8 @@ public sealed class Binder
             HasOpaqueOverloads = resolution.HasOpaqueOverloads,
             HasUnresolvedArguments = resolution.Kind == OverloadResolutionKind.UnresolvedArguments
         };
+        if (ObligationCalls != null)
+            ObligationCalls[call] = boundCall;
         return boundCall;
     }
 
@@ -4759,6 +4763,8 @@ public sealed class Binder
             _boundContractExpressions[expr] = bound;
         if (expr is CallExpressionNode or ExpressionCallNode && bound is BoundCallExpression call)
             _boundVerificationCalls[expr] = call;
+        if (ObligationCalls != null && expr is NewExpressionNode)
+            ObligationCalls[expr] = bound;
         if (MayChangeHeap(bound))
             InvalidateByReferenceParameterNarrowing();
         if (bound is BoundFieldAccessExpression

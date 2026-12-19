@@ -346,7 +346,8 @@ public static class VerifyCommand
             // This run already forces all guards. Inspect that in-memory control;
             // never publish generated code or borrow a hash from a logical path.
             var input = new ProofInput(file.FullName, file.FullName, ProofInventory.Digest(bytes), "", "", "");
-            var evidence = ProofObservations.Read(input, bytes.Length, source, options, result, loader, result.GeneratedCode);
+            var evidence = ProofObservations.Read(input, bytes.Length, source, options, result, loader, result.GeneratedCode,
+                splitCalls: false);
             observations.Add(ObservedFile.Read(evidence, result, source, options));
         }
 
@@ -447,8 +448,8 @@ public static class VerifyCommand
                     ObligationKind.RefinementReturn => "return",
                     ObligationKind.ProofObligation => "proof",
                     ObligationKind.IndexBounds => "body-safety",
-                    ObligationKind.Subtype when obligation.ParameterName == null => "call",
-                    ObligationKind.Subtype => "write",
+                    ObligationKind.Subtype when obligation.CalleeName != null => "call",
+                    ObligationKind.Subtype when obligation.ParameterName != null => "write",
                     _ => "unclassified"
                 };
                 file.Tracker.Add(obligation.Id, new(obligation.Status.ToString(), role));
@@ -562,8 +563,8 @@ public static class VerifyCommand
                 file.Coverage.Add(new(d.Id, name, role, presence, consistency, definedness));
             }
 
-            var callSpans = tracker?.Obligations.Where(o => o.Kind == ObligationKind.Subtype && o.ParameterName == null)
-                .Select(o => o.Span).ToHashSet() ?? [];
+            var callSites = tracker?.Obligations.Select(o => o.BoundCallSite).OfType<AstNode>()
+                .ToHashSet(ReferenceEqualityComparer.Instance) ?? [];
             var proofs = evidence.Sites.Where(s => s.Kind == "ProofObligation").Select(s => s.Start).ToHashSet();
             var direct = new Dictionary<(string Target, TextSpan Span), string>();
             if (nodes.Any(n => n.Node is CallExpressionNode or CallStatementNode))
@@ -588,17 +589,17 @@ public static class VerifyCommand
                     ExpressionCallNode { TargetExpression: FieldAccessNode member } => member.FieldName,
                     _ => null
                 };
-                if (node is ExpressionCallNode or CallExpressionNode or CallStatementNode)
+                if (node is ExpressionCallNode or CallExpressionNode or CallStatementNode && !callSites.Contains(node))
                 {
                     if (node is ExpressionCallNode || target == null || !direct.TryGetValue((target, node.Span), out var id))
                         file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: unresolved target {target ?? "expression"}.");
-                    else if (refinedFunctions.Contains(id) && !callSpans.Contains(node.Span))
+                    else if (refinedFunctions.Contains(id))
                         file.Gaps.Add($"Missing call-site evidence at {node.Span.Start}: {target}.");
                 }
                 switch (node)
                 {
                     case NewExpressionNode n when refinedConstructors.Contains(n.TypeName[(n.TypeName.LastIndexOf('.') + 1)..])
-                        && !callSpans.Contains(n.Span):
+                        && !callSites.Contains(n):
                         file.Gaps.Add($"Missing call-site evidence at {n.Span.Start}: {n.TypeName}.");
                         break;
                     case LocalFunctionStatementNode or LambdaExpressionNode or DelegateDefinitionNode

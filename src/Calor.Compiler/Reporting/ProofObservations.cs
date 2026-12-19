@@ -18,6 +18,10 @@ public static class ProofObservations
 {
     public static ProofFile Read(ProofInput input, int bytes, string source, CompilationOptions options,
         CompilationResult result, ManifestLoader loader, string? forcedCode)
+        => Read(input, bytes, source, options, result, loader, forcedCode, splitCalls: true);
+
+    internal static ProofFile Read(ProofInput input, int bytes, string source, CompilationOptions options,
+        CompilationResult result, ManifestLoader loader, string? forcedCode, bool splitCalls)
     {
         var errors = new List<string>();
         var sites = new List<ProofSite>();
@@ -88,7 +92,11 @@ public static class ProofObservations
                     ObligationStatus.Pending when !Z3ContextFactory.IsAvailable => "unavailable",
                     _ => o.Outcome?.StatusName
                 };
-                Add(o.FunctionId, o.Id, "obligation", o.Kind.ToString(), o.Span, status,
+                var kind = o.Kind.ToString();
+#if !ENTRY_COMPILER
+                if (splitCalls && o.CalleeName != null) kind = "CallSite";
+#endif
+                Add(o.FunctionId, o.Id, "obligation", kind, o.Span, status,
                     guards.Observe(o, bodies.GetValueOrDefault(o.FunctionId)), o.Outcome, o.SourceProofId);
             }
         }
@@ -355,7 +363,11 @@ public static class ProofObservations
                 bool SameSite(ObjectCreationExpressionSyntax n) => IsIndexed(n) && AtStatement(n, o);
                 return Throws(_actual).Any(SameSite) || Throws(_forced).Any(SameSite) ? null : "none";
             }
+#if ENTRY_COMPILER
             if (o.Kind == ObligationKind.Subtype && o.ParameterName == null)
+#else
+            if (o.CalleeName != null)
+#endif
             {
                 // E emits no caller-side check for a call obligation. Callee entry
                 // checks, when present, have their own distinct evidence sites.

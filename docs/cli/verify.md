@@ -33,6 +33,16 @@ The report checks files independently, not as a linked project. It bypasses
 the verification cache and inspects guards with elision disabled in memory.
 It writes no C# and changes no build policy. `-o` writes the report only.
 
+`--obligations` checks arguments against parameter refinements at same-module
+calls from functions, methods, constructors and operator bodies. This includes
+static and instance methods and `new T(...)`. The CLI reports `Subtype` with
+role `call`; the proof inventory groups these sites as `CallSite`. A failed
+call reports `Calor1121` and exits 1. An unsupported call blocks a strict pass.
+The verifier requires a unique source target, exact `int` or `bool` arguments
+and predicates over the callee's own parameters. It refuses dynamic dispatch,
+overloads and unmodeled argument evaluation. A proof never removes the
+callee's entry guard or assumes its postcondition.
+
 For body obligations, an `if` with no other branches whose last statement
 is `throw` can establish the opposite of its condition for later statements
 in the same block. For example, throwing when `x <= 0` can prove `x > 0`.
