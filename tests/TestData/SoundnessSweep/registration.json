@@ -4678,7 +4678,7 @@
       "version": "4.10.0",
       "utc": "2026-12-19T15:54:56Z",
       "justification": "https://github.com/juanmicrosoft/calor/issues/1863: append 26 exact integer call, promotion and conversion controls after unchanged 807-case replay. Decision 2 adds 52 executions without changing reserve, original credit, oracle or earlier verdicts.",
-      "reviewedPr": null,
+      "reviewedPr": 2214,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
       "baseCommit": "dd1b9b9c1a1e135b5a50d737e8567bfacd87832a",
