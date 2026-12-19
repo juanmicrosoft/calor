@@ -52,19 +52,58 @@ Division, modulo, comparisons, and right-shift are signedness-aware: both-effect
 
 **User-type fields:** `obj.Field` and dot-paths, modeled as uninterpreted functions; result sorts **must come from the user-type registry** — a field the registry doesn't know is `Unsupported` (the old i32 default guessed a width/signedness; D7, closed W1 Slice 1).
 
-**String operations (exhaustive):** `Length`, `Contains`, `StartsWith`, `EndsWith`, `Equals`, `IsNullOrEmpty`, `IndexOf` (2- and 3-arg), `Substring` (3-arg), `SubstringFrom`, `Concat`. Everything else is out (see §3) — including `Replace`, un-whitelisted W1 Slice 1 (D9).
+**BCL recognition:** The translator checks the receiver type and selected
+overload before rewriting a supported member to a form in Appendix A. A
+matching name alone is not enough. Recognition does not establish non-nullness
+or guarantee a proof (see §4.1).
+
+| Receiver | Modeled members | Boundary |
+|---|---|---|
+| Array variable | `Length`, element access | `Length` measures the array; indexing reads an element. Translating a read does not prove its bounds. See §4.2 for array state. |
+| `System.Collections.Generic.List<T>` variable | `Count` property | An uninterpreted function of the list supplies the synthetic length. It does not model elements or mutations. Proofs using it remain `Assumed` with `reference-model`. |
+| `string` instance | `Length`, `Contains`, `Equals` | Searches and comparisons take a string, not a character. `Contains` and `Equals` default to ordinal comparison. |
+| `string` instance | `StartsWith`, `EndsWith`, `IndexOf` | A string argument followed by explicit `StringComparison.Ordinal` (§3). |
+| `string` instance | `Substring` | `Substring(start)` maps to `SubstringFrom`; `Substring(start, length)` maps to `Substring`. Both arguments use `int`. |
+| `string` static | `IsNullOrEmpty`, `Equals`, `Concat` | One, two and two to four string arguments respectively. No object or `params` overloads. |
 
 ## 3. Explicitly NOT modeled (→ `Unsupported`, runtime check retained)
 
-1. **Function and method calls of any kind** in contracts (`CallExpressionNode → null`, `:245`). Calls-in-contracts via callee summaries is Phase 2b work and will carry `Assumed` status, never `Proven`.
+1. **Calls that remain after §2 normalization.** There is no general callee model. Named, by-reference and generic calls do not qualify for the string rewrite.
 2. **All floating-point** types and literals.
-3. **String operations:** `Replace` (first-vs-all-occurrence divergence, D9 — refused W1 Slice 1), `ToUpper`, `ToLower`, `Trim`, `TrimStart`, `TrimEnd`, `PadLeft`, `PadRight`, `Split`, `Join`, `Format`, `ToString`, `IsNullOrWhiteSpace`, all Regex operations.
-4. **Non-ordinal string comparison** — **refused** (D4, closed v0.12), in two forms. (a) Any `StringComparison` mode other than `Ordinal`, on any modeled string operation. (b) **`StartsWith`, `EndsWith`, `IndexOf` with no mode at all** — .NET resolves those single-argument overloads to `CurrentCulture`, so omitting the mode is *not* the safe default it looks like; `:ordinal` must be stated explicitly for them to be provable. `Contains` and `Equals` are ordinal in .NET and need nothing. Both forms → `Unsupported`, runtime check retained, on both the `§Q` and `§S` paths. See D4 for the reproductions.
+3. **String operations outside §2**, including all regex operations. See the refusal reasons below.
+4. **Non-ordinal string comparison** (D4). Any mode other than `StringComparison.Ordinal` is refused. The single-string overloads of `StartsWith`, `EndsWith` and `IndexOf` default to `CurrentCulture`, so omitting the mode also fails.
 5. **Computed array bases** (method returns, nested accesses) for element access or length.
 6. **`object`/`dynamic`, delegate types** as variables.
 7. **Generic-typed values** (including `Option<T>`/`Result<T,E>`-typed ones) — they fall to uninterpreted sorts at best; contracts over their *contents* are not modeled. Constrains Phase 0 fixture authoring.
 8. **Null literals** in solver expressions remain unsupported by [the 0.35 reference-null decision](plans/0.35-reference-null-decision.md); a dereference does not establish a non-null fact.
 9. Anything not listed in §2 (default case `:246`).
+
+### BCL refusals
+
+Neither the [project inventory](plans/0.35-proof-status-inventory.md) nor
+the [frozen proof-yield baseline](../bench/proof-yield/before.json) identifies
+a missing overload below as the cause of a refusal. An `IndexBounds` goal
+is not evidence of a missing indexer. These limits describe the current
+translator, not what Z3 could express.
+
+| Refused operation | Why the existing model does not cover it |
+|---|---|
+| `ToUpper`, `ToLower` | The defaults use the current culture. Ordinal comparison does not implement Unicode case conversion, even for invariant casing. |
+| `TrimStart`, `TrimEnd`, `Trim` | Removing the maximal matching prefix, suffix or both requires .NET whitespace classification or the supplied character set. Neither rule is encoded. |
+| `PadLeft`, `PadRight` | The model does not compute left or right fill from the UTF-16 width, preserve an already wide string and check for negative widths. |
+| `Split` | Separator matching and options determine an array of substrings. The array model has no string elements. |
+| `Join` | Fixed-arity string concatenation does not enumerate elements, place separators or handle null elements as empty strings. |
+| `Format`, `ToString` | Composite formatting can dispatch to type-specific conversions. Neither those conversions nor provider and current-culture rules are modeled. |
+| `IsNullOrWhiteSpace` | Requires a null case and .NET whitespace classification for every character. A length test cannot distinguish spaces from other nonempty text. |
+| `Regex.IsMatch` | No translation for .NET pattern syntax, matching options or exceptional cases such as invalid patterns. |
+| `Replace` (D9) | The solver primitive replaces the first match; .NET replaces all occurrences. |
+| `IndexOf` with a start index | .NET throws for an out-of-range start; the solver returns `-1`. |
+| Array `Count`, sequence `Count()` on arrays or lists | Arrays expose `Length`, not a public `Count` property. Interface dispatch and LINQ counting are not the `List<T>.Count` property rewrite. |
+| List indexing | A count accessor supplies no element values or relation between reads and writes. |
+| Array or list `Contains` | String containment is not collection membership. Neither a search over valid indices nor .NET element equality and comparer semantics are encoded. |
+| Integer `Math.Min`, `Math.Max` | No rewrite selects the overload's signed or unsigned comparison and returns the lesser or greater operand. |
+| Integer `Math.Abs` | Negating the signed minimum wraps in bit-vector arithmetic; .NET throws `OverflowException`. No exceptional-path check is encoded for this call. |
+| Integer `Math.Clamp` | A pair of comparisons alone misses `ArgumentException` when `min > max`. No bound-order check is encoded for this call. |
 
 ## 4. Known semantic divergences from C# (tracked as defects per strategy §5.2 rule 4)
 
@@ -359,6 +398,12 @@ D-G2.3). The block below is generated from `ModeledForms.RenderWhitelist()` and
 byte-checked by `ModeledFormsTests.Doc_GeneratedAppendix_MatchesCodeWhitelist` —
 when the whitelist changes, regenerate this block from the test's failure
 output.
+
+**Reading BCL members:** The generated block lists normalized forms, not
+method names. Array indexing uses `ArrayAccessNode`; array `Length` and
+list `Count` use `ArrayLengthNode`. String members use `StringOperationNode`
+and the `string-operations` row. See §2 for the accepted overloads and §3
+for refusals; no general call or `Math` node is whitelisted.
 
 **Scope:** the whitelist gates the `§Q`/`§S` contract path in `Z3Verifier`.
 The obligation solver, implication prover, and guard discovery instantiate
