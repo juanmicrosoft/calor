@@ -3226,6 +3226,14 @@
     "R1-OBL-MEMBER-REFUSED-006": {
       "class": "refusal-validated",
       "token": "Unsupported"
+    },
+    "R1-OBL-UINT-CONSTANT-001": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
+    },
+    "R1-OBL-UINT-CONSTANT-002": {
+      "class": "pending-freeze",
+      "token": "pending-freeze"
     }
   }
 }
