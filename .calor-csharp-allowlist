@@ -168,5 +168,4 @@ tools/Calor.KernelMutations/Program.cs
 # #1966 — kernel runtime observer. Use Roslyn to identify generated contract
 # and refinement throw sites and record guard failures even when caught.
 # CLI flags retain guards but test outcomes cannot identify caught throws.
-# pending
 tools/Calor.KernelRuntime/Program.cs
