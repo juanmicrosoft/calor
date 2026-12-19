@@ -843,6 +843,7 @@ public sealed class MutableLocalEncodingTests
                     Assert.Contains(valid.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
                     var result = Compile(guarded, cacheDirectory: cache);
                     Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.LoopExitRefuted);
+                    ExpectedRefutation.Verify(result, DiagnosticCode.LoopExitRefuted);
                     using var runtime = Runtime(result);
                     Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0], out _, out _));
                 }
@@ -911,8 +912,9 @@ public sealed class MutableLocalEncodingTests
             Assert.Equal(3, value);
 
             var broken = Compile(source.Replace("n + 1", "n + 2", StringComparison.Ordinal), cacheDirectory: directory);
-            var failure = Assert.Single(broken.Diagnostics, d => d.Code == DiagnosticCode.LoopPreservationRefuted);
-            var bindings = failure.Verification!.Counterexample!.Bindings.ToDictionary(b => b.Name, b => b.Value);
+            Assert.Single(broken.Diagnostics, d => d.Code == DiagnosticCode.LoopPreservationRefuted);
+            var model = ExpectedRefutation.Verify(broken, DiagnosticCode.LoopPreservationRefuted);
+            var bindings = model.Bindings.ToDictionary(b => b.Name, b => b.Value);
             Assert.Equal("2", bindings["pre.n"]);
             Assert.Equal("4", bindings["post.n"]);
             Assert.DoesNotContain(broken.Diagnostics, d => d.Code == DiagnosticCode.PostconditionProven);
@@ -932,7 +934,7 @@ public sealed class MutableLocalEncodingTests
     {
         var result = Compile(Source(CounterLoop.Replace("n = 0", "n = " + initial, StringComparison.Ordinal),
             postcondition: post));
-        Assert.Single(result.Diagnostics, d => d.Code == code && d.Verification?.Status == ProofStatus.Refuted);
+        ExpectedRefutation.Verify(result, code);
         using var runtime = Runtime(result);
         Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0], out _, out _));
     }
@@ -966,8 +968,9 @@ public sealed class MutableLocalEncodingTests
         var source = Source(CounterLoop.Replace("n = 0", "n = 1", StringComparison.Ordinal)
             .Replace("n + 1", "n + 2", StringComparison.Ordinal), postcondition: "result == 3");
         var result = Compile(source);
-        var failed = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.LoopPreservationRefuted);
-        Assert.Contains(failed.Verification!.Counterexample!.Bindings, b => b.Name == "pre.n" && b.Value == "2");
+        Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCode.LoopPreservationRefuted);
+        var model = ExpectedRefutation.Verify(result, DiagnosticCode.LoopPreservationRefuted);
+        Assert.Contains(model.Bindings, b => b.Name == "pre.n" && b.Value == "2");
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCode.LoopExitRefuted);
         using var runtime = Runtime(result);
         Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var actual));
