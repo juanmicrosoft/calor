@@ -938,13 +938,14 @@ public sealed class ContractTranslator
     /// declared, and only when the definition's modeled type (width and signedness) is exactly the
     /// declared type: an implicit conversion at the binding is not modeled.
     /// </summary>
-    internal BoolExpr? DeclareBoundLocal(string name, string? typeName, ExpressionNode definition, out string? refusal)
+    internal BoolExpr? DeclareBoundLocal(string name, string? typeName, ExpressionNode definition,
+        out string? refusal, bool immutableProofLocal = false)
     {
         refusal = null;
         var value = Translate(definition);
         string? modeledType = value switch
         {
-            SeqExpr when AllowEstablishedStrings && !RequiresStringAssumption
+            SeqExpr when immutableProofLocal && AllowEstablishedStrings && !RequiresStringAssumption
                 && definition is StringLiteralNode or ReferenceNode or StringOperationNode { Operation: StringOp.Concat }
                 => "string",
             BoolExpr => "bool",

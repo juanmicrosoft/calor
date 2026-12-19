@@ -167,7 +167,7 @@ public sealed class ObligationSolver : IDisposable
                 if (refusal != null)
                     break;
                 var type = typeName == null ? null : ResolveRefinementBaseType(typeName, info.RefinementTypes);
-                if (translator.DeclareBoundLocal(name, type, definition, out var why) is { } equation)
+                if (translator.DeclareBoundLocal(name, type, definition, out var why, immutableProofLocal: true) is { } equation)
                 {
                     localEquations.Add(equation);
                     localDefinitions.Add(definition);

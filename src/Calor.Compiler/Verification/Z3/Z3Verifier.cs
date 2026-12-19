@@ -1043,10 +1043,12 @@ public static class FunctionBodyEncoder
             StringOperationNode { Operation: StringOp.Concat } concat => concat.Arguments.All(arg => Known(arg, names)),
             _ => false
         };
-        return AllReturns(body, established);
+        return AllReturns(body, established, 0);
 
-        bool AllReturns(IReadOnlyList<StatementNode> statements, HashSet<string> names)
+        static bool AllReturns(IReadOnlyList<StatementNode> statements, HashSet<string> names, int depth)
         {
+            if (depth > MaxEncodeDepth)
+                return false;
             for (var i = 0; i < statements.Count; i++)
             {
                 var statement = statements[i];
@@ -1054,10 +1056,11 @@ public static class FunctionBodyEncoder
                     return i == statements.Count - 1 && Known(result, names);
                 if (statement is IfStatementNode { ElseBody: { } otherwise } branch)
                     return i == statements.Count - 1
-                        && AllReturns(branch.ThenBody, new(names, StringComparer.Ordinal))
-                        && branch.ElseIfClauses.All(c => AllReturns(c.Body, new(names, StringComparer.Ordinal)))
-                        && AllReturns(otherwise, names);
-                if (statement is not BindStatementNode { IsMutable: false, Initializer: { } init } binding
+                        && AllReturns(branch.ThenBody, new(names, StringComparer.Ordinal), depth + 1)
+                        && branch.ElseIfClauses.All(c => AllReturns(c.Body, new(names, StringComparer.Ordinal), depth + 1))
+                        && AllReturns(otherwise, names, depth + 1);
+                if (statement is not BindStatementNode
+                    { IsMutable: false, TypeName: null or "string" or "str", Initializer: { } init } binding
                     || !Known(init, names) || !names.Add(binding.Name))
                     return false;
             }
