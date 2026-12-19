@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "11454644b5c2a346a67b1ca087caa73da4298a2d",
+    "commit": "e2f21e86ad4bab5f867ce331e7dc4a9e7c5122f1",
     "runner": "local macOS ARM64"
   },
   "cases": {
@@ -3100,84 +3100,84 @@
       "token": "Unsupported"
     },
     "R1-ARR-EST-POST-001": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Proven"
     },
     "R1-ARR-EST-POST-002": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "no-claim",
+      "token": "Failed"
     },
     "R1-ARR-EST-EXCLUDED-001": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-ARR-EST-EXCLUDED-002": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-EST-EXCLUDED-003": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-EST-EXCLUDED-004": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-ARR-EST-EXCLUDED-005": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-ARR-EST-EXCLUDED-006": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-ARR-EST-EXCLUDED-007": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-OBL-EST-ARRAY-001": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-EST-ARRAY-002": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-EST-ARRAY-003": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "validated-proof",
+      "token": "Discharged"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-001": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-002": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-003": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-004": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Assumed"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-005": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-006": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-007": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     },
     "R1-OBL-EST-ARRAY-EXCLUDED-008": {
-      "class": "pending-freeze",
-      "token": "pending-freeze"
+      "class": "refusal-validated",
+      "token": "Unsupported"
     }
   }
 }
