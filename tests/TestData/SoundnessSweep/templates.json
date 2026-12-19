@@ -9702,6 +9702,386 @@
       },
       "addedIn": "4.7.0",
       "obligationKind": "IndexBounds"
+    },
+    {
+      "id": "T-MEMBER-IMPLIED",
+      "row": "OBL-MEMBER-EXACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  class Box public",
+        "    func M public (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (int:x | (# > 1)) → int",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > 1",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-CTOR-SAFE",
+      "row": "OBL-MEMBER-EXACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  class Box public",
+        "    field int:Value public",
+        "    ctor public (int:v | (# > 0))",
+        "      set Value v",
+        "    func Probe public static (int:x) → Box",
+        "      ! alloc, mut, throw",
+        "      return new Box(1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 > 0",
+        "replay": "Box.Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-STATIC",
+      "row": "OBL-MEMBER-EXACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Discharged",
+      "calor": [
+        "  class Box public",
+        "    func M public static (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (int:x) → int",
+        "      !",
+        "      return Box.M(1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "1 > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-LITERAL",
+      "row": "OBL-MEMBER-EXACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  class Box public",
+        "    func M public (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (int:x) → int",
+        "      !",
+        "      return this.M(-1)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "-1 > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-SWAPPED",
+      "row": "OBL-MEMBER-EXACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  class Box public",
+        "    func Upper private (int:lo, int:hi | (# > lo)) → int",
+        "      return hi",
+        "    func Probe public (int:lo, int:hi | (# > lo)) → int",
+        "      !",
+        "      return this.Upper(hi, lo)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "lo",
+            "type": "i32"
+          },
+          {
+            "name": "hi",
+            "type": "i32"
+          }
+        ],
+        "hyp": "hi > lo",
+        "prop": "lo > hi",
+        "replay": "new Box().Probe(lo, hi)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-CTOR-INPUT",
+      "row": "OBL-MEMBER-EXACT",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Failed",
+      "calor": [
+        "  class Box public",
+        "    field int:Value public",
+        "    ctor public (int:v | (# > 0))",
+        "      set Value v",
+        "    func Probe public static (int:x) → Box",
+        "      ! alloc, mut, throw",
+        "      return new Box(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x > 0",
+        "replay": "Box.Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-VIRTUAL",
+      "row": "OBL-MEMBER-REFUSED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    func M public virtual (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (Box:other, int:x) → int",
+        "      !",
+        "      return other.M(x)",
+        "  class Child public",
+        "    extends Box"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(new Child(), x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-OVERLOAD",
+      "row": "OBL-MEMBER-REFUSED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    func M public (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func M public (bool:v) → int",
+        "      !",
+        "      return 1",
+        "    func Probe public (int:x) → int",
+        "      !",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-MUTATION",
+      "row": "OBL-MEMBER-REFUSED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    func M public (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (int:x) → int",
+        "      !",
+        "      set x -1",
+        "      return this.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "-1 > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-SHADOW",
+      "row": "OBL-MEMBER-REFUSED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    func M public (int:v | (# > 0)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (int:x) → int",
+        "      ! alloc, mut, throw",
+        "      let M = (int:a) => this.M(a)",
+        "      return M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "true",
+        "prop": "x > 0",
+        "replay": "new Box().Probe(x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-FIELD",
+      "row": "OBL-MEMBER-REFUSED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    field int:limit public = 5",
+        "    func M public (int:v | (# > limit)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (Box:other, int:limit, int:x | (# > limit)) → int",
+        "      !",
+        "      return other.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "limit",
+            "type": "i32"
+          },
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > limit",
+        "prop": "x > 5",
+        "replay": "new Box().Probe(new Box(), limit, x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
+    },
+    {
+      "id": "T-MEMBER-THIS-FIELD",
+      "row": "OBL-MEMBER-REFUSED",
+      "instances": 1,
+      "claimSite": "obligation",
+      "overflow": "unchecked",
+      "expectedOutcome": "Unsupported",
+      "calor": [
+        "  class Box public",
+        "    field int:limit public = 5",
+        "    func M public (int:v | (# > this.limit)) → int",
+        "      !",
+        "      return v",
+        "    func Probe public (Box:other, int:limit, int:x | (# > limit)) → int",
+        "      !",
+        "      return other.M(x)"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "limit",
+            "type": "i32"
+          },
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x > limit",
+        "prop": "x > 5",
+        "replay": "new Box().Probe(new Box(), limit, x)"
+      },
+      "addedIn": "4.8.0",
+      "obligationKind": "Subtype"
     }
   ],
   "oracleControls": [

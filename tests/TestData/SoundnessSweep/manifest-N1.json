@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "N1",
   "commit": "88b5d38df97fd7e438882c956b9f9dcdc7a6cef5",
-  "registrationVersion": "4.7.0",
+  "registrationVersion": "4.8.0",
   "binary": "nuget-package",
   "resultPath": "bench/correctness/false-established/v024/N1/",
   "entryPoints": {
@@ -2756,6 +2756,50 @@
         "R1-OBL-EST-ARRAY-EXCLUDED-008"
       ],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-EST-ARRAY-EXCLUDED.jsonl"
+    },
+    {
+      "id": "N1:OBL-MEMBER-EXACT",
+      "row": "OBL-MEMBER-EXACT",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-MEMBER-EXACT-001",
+        "R1-OBL-MEMBER-EXACT-002",
+        "R1-OBL-MEMBER-EXACT-003",
+        "R1-OBL-MEMBER-EXACT-004",
+        "R1-OBL-MEMBER-EXACT-005",
+        "R1-OBL-MEMBER-EXACT-006"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-MEMBER-EXACT.jsonl"
+    },
+    {
+      "id": "N1:OBL-MEMBER-REFUSED",
+      "row": "OBL-MEMBER-REFUSED",
+      "classification": "assumed",
+      "releaseCritical": true,
+      "channel": "obligation",
+      "entryPoints": [
+        "facts",
+        "oblSolve",
+        "emitObl",
+        "translator"
+      ],
+      "caseIds": [
+        "R1-OBL-MEMBER-REFUSED-001",
+        "R1-OBL-MEMBER-REFUSED-002",
+        "R1-OBL-MEMBER-REFUSED-003",
+        "R1-OBL-MEMBER-REFUSED-004",
+        "R1-OBL-MEMBER-REFUSED-005",
+        "R1-OBL-MEMBER-REFUSED-006"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/OBL-MEMBER-REFUSED.jsonl"
     }
   ]
 }
