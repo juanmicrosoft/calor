@@ -76,8 +76,9 @@ class InventoryTests(unittest.TestCase):
         for expected in [("Postcondition", "proven", "elided"), ("Postcondition", "refuted", "emitted"),
                          ("Postcondition", "assumed", "emitted"), ("RefinementEntry", "runtime-only", "emitted"),
                          ("IndexBounds", "refuted", "none"), ("ProofObligation", "proven", "elided"),
-                         ("Subtype", "refuted", "none")]:
+                         ("CallSite", "refuted", "none")]:
             self.assertIn(expected, [(s["kind"], s["status"], s["guard"]) for s in sites])
+        self.assertEqual(1, result["counts"]["byKind"]["CallSite"])
         self.assertEqual(1, result["counts"]["assumedByAssumption"]["reference-model"])
         if ENTRY:
             before = self.measure(ENTRY, ".")
