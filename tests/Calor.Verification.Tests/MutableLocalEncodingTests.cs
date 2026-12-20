@@ -304,6 +304,13 @@ public sealed class MutableLocalEncodingTests
         using var runtime = Runtime(result);
         Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var value));
         Assert.Equal(1, Assert.IsType<int>(value));
+        Assert.DoesNotContain("__refinementCandidate", result.GeneratedCode);
+
+        // Same independently discharged write, but this claim uses the recheck model.
+        var held = Compile(source.Replace("result == x", "result == 1", StringComparison.Ordinal));
+        Assert.Contains(held.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        Assert.Contains("__refinementCandidate", held.GeneratedCode);
+        Assert.Contains("ContractKind.Ensures", held.GeneratedCode);
     }
 
     private static string Refined(string body, string goal, string parameters = "int:x | (# >= 0)",
@@ -339,16 +346,16 @@ public sealed class MutableLocalEncodingTests
     }
 
     [Theory]
-    [InlineData("if x >= 0\n  set x -1\nreturn x", "result == 0")]
-    [InlineData("set x 0\nreturn x", "result == result && x == 0")]
-    [InlineData("set x 0\nreturn x", "x == 0")]
-    [InlineData("set x x / 2\nreturn x", "result >= 0")]
-    public void RefinedReturnRefusesMissingNormalPathsAndUnmodeledClaims(string body, string goal)
+    [InlineData("if x >= 0\n  set x -1\nreturn x", "result == 0", true)]
+    [InlineData("set x 0\nreturn x", "result == result && x == 0", false)]
+    [InlineData("set x 0\nreturn x", "x == 0", false)]
+    [InlineData("set x x / 2\nreturn x", "result >= 0", true)]
+    public void RefinedReturnRefusesMissingNormalPathsAndUnmodeledClaims(string body, string goal, bool writeGuard)
     {
         var result = Compile(Refined(body, goal));
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.ContractVerificationUnsupported);
         Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
-        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+        Assert.Equal(writeGuard, result.GeneratedCode.Contains("__refinementCandidate", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -374,6 +381,8 @@ public sealed class MutableLocalEncodingTests
                 Assert.Contains(result.Diagnostics, d => increasing
                     ? d.Code == DiagnosticCode.ContractVerificationUnsupported
                     : d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+                if (!increasing)
+                    Assert.Contains("__refinementCandidate", result.GeneratedCode);
                 using var runtime = Runtime(result);
                 Assert.Equal(increasing ? RuntimeVerdict.RuntimeError : RuntimeVerdict.Completed,
                     runtime.InvokeArguments("Compute", [2], out _));
