@@ -3602,7 +3602,7 @@
       "exhaustive": false,
       "calorSha256": "f2119866cb84698a66e655b7abdac436f9a65462b0fddac596ef8d7b4a60903d",
       "primeSha256": null,
-      "oracleSha256": "2ded96863eda2e4f86cdc359ed602f3762c4a3a06596cceb4abed31f26546b6d"
+      "oracleSha256": "a58ea4b9d9e9cdbc8c7d4520badfd936dd0c2d79fa2d5c8aee1b5422fe76c8e0"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-002",
@@ -3612,7 +3612,7 @@
       "exhaustive": false,
       "calorSha256": "5b0394423cbe91376370bac0d2422a03b6139d02c6f2bac7486c19c5fe986fe0",
       "primeSha256": null,
-      "oracleSha256": "8f7752e40d4f467edcb1bf175b7167463d89a772d4012255b4b8b82179c105a6"
+      "oracleSha256": "2f261afe38bc250e3aee004835a5e182eab4533c95f78f59065f6020ddaecee9"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-003",
@@ -3622,7 +3622,7 @@
       "exhaustive": false,
       "calorSha256": "a2a5b46c71af948f3ab1bd640f459be57467807f36c0739a98c421f0eafbce76",
       "primeSha256": null,
-      "oracleSha256": "a86290e6a43bb65a2493181e9c8adfb67a6335783051b311ad2b5e08e0945150"
+      "oracleSha256": "80dd5ae9d3df4b066634cf74810b69845da828a2e9250ef279dbbfd095344d5a"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-004",
@@ -3632,7 +3632,7 @@
       "exhaustive": false,
       "calorSha256": "4dab9b478de81b3f2d02b7411524f192ac36eaebd66b1ff982065ac5177d1dfb",
       "primeSha256": null,
-      "oracleSha256": "2ebbe94630f07d3a5d37773d89497e1b618272ce3248586d5f6935cf484d99fd"
+      "oracleSha256": "16f78329b6c61364167fee886f3646fd4bbc9c7c1992b3481403b9ecfbd44d76"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-005",
@@ -3642,7 +3642,7 @@
       "exhaustive": false,
       "calorSha256": "d8fcf9d8562efa0a36ff793fd3c75bae93a31dd277bc369126d83cfc9d023918",
       "primeSha256": null,
-      "oracleSha256": "a38e244ca43960134d5e3d59688f8ccd4a35da6ea9c40735f6f58c45fa4283da"
+      "oracleSha256": "3e38b195a5e1212f0f45f2cfa887d36a58d7e409ed9ed6dd6a553261c068ca19"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-006",
@@ -3652,7 +3652,7 @@
       "exhaustive": false,
       "calorSha256": "823905e7a2eda07662d04fc5ade6abb976ab76c437fea9110f1f11a54ed8f5a8",
       "primeSha256": null,
-      "oracleSha256": "e71c89eead58262c73587341eb8c24f75d07b73ac55d9fe883b1b5dfa31cf239"
+      "oracleSha256": "930e25186564de84a267114fb8272d28868bd48d36b3b81f4dc609f75951807e"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-007",
@@ -3662,7 +3662,7 @@
       "exhaustive": false,
       "calorSha256": "f0d5a152894ce8f67e71acbbbb02303155e8050d76fb17bca37cbfce6f25b16c",
       "primeSha256": null,
-      "oracleSha256": "aacd46b202bd4fc7cc0d39c80a732b9b09e33295776766c44f5602599429f369"
+      "oracleSha256": "598de63c1f4fee5a157e512e03c78d8a94c1fadeaa79f9565326780f6cea40d3"
     },
     {
       "id": "R1-POST-PARAM-MUTATED-008",
@@ -3672,7 +3672,7 @@
       "exhaustive": false,
       "calorSha256": "8ec68dd584a9ed66948b3e81d439aa9bf407f28b1bc94ca06b4e1a896c22fcc1",
       "primeSha256": null,
-      "oracleSha256": "ebaa4d72c2ec21687af4135b3dbab31fd95f68727eb9f6d18dada7c15d2b49db"
+      "oracleSha256": "7f4a73c6a4a18a629283f902219e8d063b774489e36be2ce3c18728824ecc23f"
     },
     {
       "id": "R1-POST-RESULT-PARAM-COLLISION-001",
