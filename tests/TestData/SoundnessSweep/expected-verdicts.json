@@ -3,7 +3,7 @@
   "issue": 1589,
   "note": "Expected (class, token) per sweep case at main, checked by scripts/soundness_sweep_gate.py. Update only in a reviewed PR, with the reason in the PR body. Registration 2.0.0 (PORTED-NOT-FROZEN) keeps the 1.0.0 verdicts of the 686 retained cases, drops the 24 retired case ids, and gives the 19 cases added in 2.0.0 the placeholder pending-freeze/pending-freeze, which no run result can equal, until the successor freeze (#1778) records them. The 1.0.0 fixture is kept in v1.0.0/.",
   "recordedFrom": {
-    "commit": "ee018c6408ba0f69ee7a43b1b95bb69527b91566",
+    "commit": "2edda38b61920d9efe40d755c950ad57f96c06b1",
     "runner": "local macOS ARM64"
   },
   "cases": {
@@ -3424,6 +3424,38 @@
       "token": "Unsupported"
     },
     "R1-BODY-REFINED-EXIT-REFUSED-002": {
+      "class": "refusal-validated",
+      "token": "Unsupported"
+    },
+    "R1-BODY-PEER-VOID-001": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-BODY-PEER-VOID-002": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-BODY-PEER-VOID-003": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-BODY-PEER-VOID-004": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-BODY-PEER-VOID-005": {
+      "class": "validated-proof",
+      "token": "Proven"
+    },
+    "R1-BODY-PEER-VOID-006": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-BODY-PEER-VOID-007": {
+      "class": "no-claim",
+      "token": "Failed"
+    },
+    "R1-BODY-PEER-VOID-REFUSED-001": {
       "class": "refusal-validated",
       "token": "Unsupported"
     }
