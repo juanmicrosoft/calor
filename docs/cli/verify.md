@@ -70,9 +70,17 @@ establish non-nullness, and `List<T>.Count` is not an array length.
 
 For loop-free `int` and `bool` code, `scalar-ssa` tracks the value after
 each `set`. A top-level `proof` reads locals at that statement. Postconditions
-check normal exits instead. With entry predicates and parameter writes, the
-postcondition must mention `result` without reading a reassigned parameter.
-`proven (elision held)` keeps runtime checks, including assignment rechecks.
+check normal exits instead. A postcondition can read a reassigned, inline-refined
+parameter directly (`x == 0`) or alongside `result` (`result == x && x == 0`).
+It sees the last value that passed the refinement check on that path, or the
+input if no write occurred. A failed check throws before the write.
+
+With entry predicates and parameter writes, all parameters must be passed by
+value, even those the claim never reads. Every parameter type and the return
+type must be `int` or `bool`. The claim must mention `result` or a reassigned
+parameter. Each reassigned parameter it reads needs its own modeled refinement
+check. Loops and division remain unsupported on this path.
+`proven (elision held)` retains assignment rechecks and postcondition guards.
 
 Strict checks **conditional normal-return correctness**. For inputs meeting
 the entry conditions, the stated postconditions must hold if the body returns
