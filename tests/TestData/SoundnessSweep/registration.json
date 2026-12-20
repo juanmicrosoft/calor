@@ -4947,9 +4947,12 @@
       "caseCount": 849,
       "creditFreeze": "4.0.0",
       "retiredIdCount": 24,
-      "recordedFrom": null,
+      "recordedFrom": {
+        "commit": "25b74a2ae73f5e0b2301f05a15002b578702259c",
+        "runner": "local macOS ARM64"
+      },
       "casesIndexSha256": "24946920d19d8d0a3d1796448c67641a7b5a3b46da90169e5ce2cbe927967cee",
-      "fixtureSha256": null,
+      "fixtureSha256": "1abd52d399d85085301c59a123797d4cdd078728cee458d71c4014ed4ff98660",
       "translator": {
         "blob": "b9744da33a08e184a23ee94ae9e5b07dc4dc5cff",
         "semanticsVersion": "z3-executable-semantics-v25"
