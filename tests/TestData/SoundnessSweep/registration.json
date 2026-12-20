@@ -4907,6 +4907,31 @@
         "semanticsVersion": "z3-executable-semantics-v25"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "4.12.0",
+      "utc": "2026-12-20T12:26:31Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1878: append six refined scalar return controls and two refusals. Decision 2 adds 16 executions without changing reserve, original credit, oracle implementation or earlier verdicts.",
+      "reviewedPr": 2226,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "d49636691d35cda4cdbe14690058ae33d9a7eb33",
+      "event": "a0cca773821cbb6b018ed9b0e69d58700046501a",
+      "frozenAtUtc": "2026-12-20T13:40:09Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 849,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "da6427715fef262796831ea5139de2cbdcf4d078",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "fa0ac0feab68b95591fc88b5a3ea3a20905ca22049ab1d4c7966396f679e19ca",
+      "fixtureSha256": "5b6466a8451648534b5f24de1638b030da5ba93068f8ee2517736580a6f63c19",
+      "translator": {
+        "blob": "b9744da33a08e184a23ee94ae9e5b07dc4dc5cff",
+        "semanticsVersion": "z3-executable-semantics-v25"
+      },
+      "verdictChanges": []
     }
   ]
 }
