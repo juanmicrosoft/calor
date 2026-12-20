@@ -39,7 +39,7 @@ For an additive amendment, set each new template's `addedIn` to its registered
 version (for example `3.1.0`). The original cases must remain a prefix matching
 the major freeze's `caseCount`. From 3.0.0 onward, the report requires that
 count in the major version's `re-registration` amendment, not the legacy
-top-level freeze. Until the next major registration, `rows/*.jsonl` labels additions
+top-level freeze, except for the 5.x carry-forward below. `rows/*.jsonl` labels additions
 `post-registration`. Their counts appear under `postRegistration`, outside the
 original allocation, class counts and exhaustive domains. Findings and blockers
 still apply, but new cases cannot satisfy the original #845 discrimination check.
@@ -129,6 +129,19 @@ candidate. Their independent bodies throw on invalid assignment before
 committing the candidate, so only normal returns test the postcondition.
 A mixed exit-parameter claim and an always-throwing assignment stay
 unsupported. These rows do not change the earlier parameter-only oracle.
+
+**5.0.0 re-registration (#2225).** `T-POST-MUTATED` now checks the candidate
+before writing `x`. In 005 all 14 admitted inputs throw during assignment;
+none reach the postcondition. In 007 no input satisfies the entry condition.
+Neither earns proof credit. O2 samples reached inputs, so the registration
+test also executes excluded writes in both emission modes.
+
+The eight changed oracle hashes restart the observation window on reviewed
+merge. They do not change the allocation. Both 5.0.0 amendment records must
+name `creditFreeze: "4.0.0"` and `caseCount: 849`. The report checks the
+archived 4.12.0 ID prefix and uses the 4.0.0 count for credit throughout
+5.x: 705 original cases, 144 existing additions and any later additions
+outside original credit.
 
 Timeouts count as verdicts. The successor has three observed timeout cases:
 `NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, and `STR-NULL-NONASCII-005`.

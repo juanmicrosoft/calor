@@ -413,6 +413,65 @@ class ReportTests(unittest.TestCase):
                 self.run_report(repo)
             self.assertIn("invalid or unknown addedIn '2.4.0'", error.exception.stderr)
 
+    def test_oracle_reset_preserves_credit_through_effective_append_and_later_additions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            packet = repo / gate.PACKET
+            archive = REPO_ROOT / gate.PACKET / "v4.12.0"
+            for major in (2, 3):
+                path = f"v{major}.0.0/registration.json"
+                write(packet / path, gate.load_json(archive.parent / path))
+            for name in ("registration.json", "cases-index.json"):
+                write(packet / "v4.12.0" / name, gate.load_json(archive / name))
+            registration = gate.load_json(archive / "registration.json")
+            templates = gate.load_json(archive / "templates.json")
+            ids = [c["id"] for c in gate.load_json(archive / "cases-index.json")["cases"]]
+            registration.update(registrationVersion="5.0.0",
+                                supersedes={"registrationVersion": "4.12.0", "path": f"{gate.PACKET.as_posix()}/v4.12.0/"})
+            proposal = {"version": "5.0.0", "kind": "re-registration", "caseCount": 849, "creditFreeze": "4.0.0"}
+            amendments = registration["amendmentLog"]
+            amendments.append(proposal)
+            for slot in ("B1", "N1"):
+                name = f"manifest-{slot}.json"
+                write(packet / name, gate.load_json(archive / name))
+                write(repo / "results" / slot / "pins.json", {"binaryDirectory": "bin"})
+
+            def check_credit():
+                write(packet / "templates.json", templates)
+                write(packet / "registration.json", registration)
+                out, _, _ = self.run_report(repo)
+                for slot in ("B1", "N1"):
+                    rows = [r for path in (out / slot / "rows").glob("*.jsonl") for r in gate.read_lines(path)]
+                    self.assertCountEqual(ids[:705], [r["caseId"] for r in rows if "registration" not in r])
+                    self.assertCountEqual(ids[705:], [r["caseId"] for r in rows if r.get("registration") == "post-registration"])
+
+            check_credit()
+            effective = dict(proposal, event="merge")
+            amendments.append(effective)
+            check_credit()
+            registration["registrationVersion"] = "5.1.0"
+            amendments.append({"version": "5.1.0", "kind": "additive"})
+            last = templates["templates"][-1]
+            templates["templates"].append(dict(last, id="later", addedIn="5.1.0"))
+            for slot in ("B1", "N1"):
+                path = packet / f"manifest-{slot}.json"
+                manifest = gate.load_json(path)
+                row = next(r for r in manifest["rows"] if r["row"] == last["row"])
+                row["caseIds"].append(f"R1-{last['row']}-003")
+                write(path, manifest)
+            ids.append(row["caseIds"][-1])
+            check_credit()
+            for record in (proposal, effective):
+                for bad in (None, "5.0.0", "4.12.0"):
+                    if bad is None:
+                        del record["creditFreeze"]
+                    else:
+                        record["creditFreeze"] = bad
+                    with self.assertRaises(subprocess.CalledProcessError) as error:
+                        check_credit()
+                    self.assertIn("4.0.0 credit freeze", error.exception.stderr)
+                record["creditFreeze"] = "4.0.0"
+
     def test_invalid_added_in_is_not_original_credit(self):
         for invalid in [None, "3.1", "2.4.0", "3.3.0"]:
             with self.subTest(invalid=invalid):
