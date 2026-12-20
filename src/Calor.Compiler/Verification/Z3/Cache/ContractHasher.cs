@@ -59,8 +59,9 @@ public sealed class ContractHasher
         // #1413 review: length-prefixed like every other caller-supplied spelling —
         // a raw output type could forge the ":PRECS:" delimiter (SDK-built ASTs).
         AppendRaw(sb, outputType ?? "void");
-        if (body != null && FunctionBodyEncoder.WritesParameter(
-            body, parameters.Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal)))
+        var writesParameter = body != null && FunctionBodyEncoder.WritesParameter(
+            body, parameters.Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal));
+        if (writesParameter)
             sb.Append(parametersAreByValue ? ":VALUE-PARAMETERS" : ":UNKNOWN-PASSING");
         sb.Append(":PRECS:");
 
@@ -68,6 +69,12 @@ public sealed class ContractHasher
         foreach (var pre in preconditions)
         {
             AppendExpression(sb, pre.Condition);
+            if (writesParameter && pre.AssignmentRefinement is { } recheck)
+            {
+                sb.Append(":RECHECK:");
+                AppendRaw(sb, recheck.Parameter);
+                AppendExpression(sb, recheck.Predicate);
+            }
             sb.Append(';');
         }
 

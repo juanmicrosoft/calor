@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 10,
+  "note": "#1878: refined scalar return rechecks, normal exits and cache invalidation"
+}

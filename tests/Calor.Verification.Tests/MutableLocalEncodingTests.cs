@@ -293,7 +293,7 @@ public sealed class MutableLocalEncodingTests
     }
 
     [Fact]
-    public void RefinedParameterWritesWaitForAssignmentRecheckModeling()
+    public void MixedReturnAndReassignedParameterClaimsStayUnsupported()
     {
         var source = Source("set x 1\nreturn x", postcondition: "result == x")
             .Replace("(int:x)", "(int:x | (# >= 0))", StringComparison.Ordinal);
@@ -304,6 +304,139 @@ public sealed class MutableLocalEncodingTests
         using var runtime = Runtime(result);
         Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var value));
         Assert.Equal(1, Assert.IsType<int>(value));
+    }
+
+    private static string Refined(string body, string goal, string parameters = "int:x | (# >= 0)",
+        string output = "int") => Source(body, output, goal)
+        .Replace("(int:x)", $"({parameters})", StringComparison.Ordinal);
+
+    [Fact]
+    public void RechecksFilterOnlyTheTakenBranchAndKeepBothGuards()
+    {
+        var result = Compile(Refined("if x > 0\n  set x -1\nreturn x", "result == 0"));
+        Assert.Contains(result.Diagnostics, d => d.Verification is
+            { Status: ProofStatus.Proven, ElisionHeld: true, IsVacuous: false });
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var value));
+        Assert.Equal(0, value);
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [1], out var error));
+        Assert.Contains("ArgumentOutOfRangeException: Value violates inline refinement", error);
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [-1], out var entry));
+        Assert.Contains("Violation of inline refinement", entry);
+    }
+
+    [Fact]
+    public void RecheckRefutationReachesThePostcondition()
+    {
+        var (result, model) = ExpectedRefutation.Verify(
+            Refined("if x > 1\n  set x -1\nreturn x", "result == 0"));
+        Assert.Equal("1", Assert.Single(model.Bindings, b => b.Name == "x").Value);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [1], out var detail));
+        Assert.Contains("ContractViolationException", detail);
+    }
+
+    [Theory]
+    [InlineData("if x >= 0\n  set x -1\nreturn x", "result == 0")]
+    [InlineData("set x 0\nreturn x", "result == result && x == 0")]
+    [InlineData("set x 0\nreturn x", "x == 0")]
+    [InlineData("set x x / 2\nreturn x", "result >= 0")]
+    public void RefinedReturnRefusesMissingNormalPathsAndUnmodeledClaims(string body, string goal)
+    {
+        var result = Compile(Refined(body, goal));
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.ContractVerificationUnsupported);
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+    }
+
+    [Fact]
+    public void RecheckReadsNamedTargetBeforeCommitAndInvalidatesProjectedCache()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var (predicate, hits) in new[] { ("# >= x", 0), ("x >= #", 1), ("x >= #", 2), ("# >= x", 1) })
+            {
+                // Both project to x >= x at entry; on the second write x is 2, not the input.
+                var source = Refined("set x 2\nset x 1\nreturn x", "result == 1", $"int:x | ({predicate})");
+                var result = Program.Compile(source, "mutable.calr", new CompilationOptions
+                {
+                    VerifyContracts = true, VerifyRefinements = true, Verbose = true,
+                    StatusWriter = TextWriter.Null,
+                    VerificationCacheOptions = new() { Enabled = true, CacheDirectory = directory.FullName }
+                });
+                Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics.Errors));
+                Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                    && d.Message.Contains($"Verification cache: {hits} hits", StringComparison.Ordinal));
+                var increasing = predicate == "# >= x";
+                Assert.Contains(result.Diagnostics, d => increasing
+                    ? d.Code == DiagnosticCode.ContractVerificationUnsupported
+                    : d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+                using var runtime = Runtime(result);
+                Assert.Equal(increasing ? RuntimeVerdict.RuntimeError : RuntimeVerdict.Completed,
+                    runtime.InvokeArguments("Compute", [2], out _));
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void EntryPredicateDoesNotFollowAnotherParametersWrite()
+    {
+        var source = Refined("set y 1\nreturn x", "result >= 1", "int:y, int:x | (# >= y)");
+        var (result, model) = ExpectedRefutation.Verify(source);
+        int Input(string name) => int.Parse(Assert.Single(model.Bindings, b => b.Name == name).Value,
+            CultureInfo.InvariantCulture);
+        var x = Input("x");
+        var y = Input("y");
+        Assert.True(y <= x && x < 1);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [y, x], out _));
+    }
+
+    [Fact]
+    public void BooleanRechecksUseLivePeersNotEntryFacts()
+    {
+        var source = Refined("let bool:entry = x\nset y !y\nset x y\nreturn x != entry", "result == true",
+            "bool:y, bool:x | (# == y)", "bool");
+        var result = Compile(source);
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        using var runtime = Runtime(result);
+        foreach (var input in new[] { false, true })
+        {
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [input, input], out _, out var value));
+            Assert.Equal(true, value);
+        }
+        var (bug, witness) = ExpectedRefutation.Verify(source.Replace("return x != entry", "return x", StringComparison.Ordinal));
+        Assert.Contains(witness.Bindings, b => b.Name == "y" && bool.Parse(b.Value));
+        using var broken = Runtime(bug);
+        Assert.Equal(RuntimeVerdict.GuardFailed, broken.InvokeArguments("Compute", [true, true], out _));
+    }
+
+    [Fact]
+    public void CheckedRecheckArithmeticCannotTurnAnOverflowIntoAProof()
+    {
+        var partial = Compile(Refined("set x x + 1\nreturn x", "result > 0")
+            .Replace("overflow unchecked", "overflow checked", StringComparison.Ordinal));
+        var assumed = Assert.Single(partial.Diagnostics,
+            d => d.Code == DiagnosticCode.ContractVerificationAssumed).Verification!;
+        Assert.Contains(Z3Verifier.CheckedArithmeticAssumption, assumed.Assumptions);
+        using var increment = Runtime(partial);
+        Assert.Equal(RuntimeVerdict.Completed, increment.InvokeArguments("Compute", [0], out _));
+        Assert.Equal(RuntimeVerdict.RuntimeError, increment.InvokeArguments("Compute", [int.MaxValue], out var overflow));
+        Assert.Contains("OverflowException", overflow);
+
+        var result = Compile(Refined("set x 2147483647\nreturn x", "result > 0",
+            "int:x | (# + 1 != 0)").Replace("overflow unchecked", "overflow checked", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.ContractVerificationUnsupported);
+        using var runtime = Runtime(result);
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [0], out var detail));
+        Assert.Contains("OverflowException", detail);
     }
 
     [Fact]

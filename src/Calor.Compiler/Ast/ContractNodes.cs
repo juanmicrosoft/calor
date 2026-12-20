@@ -8,6 +8,8 @@ namespace Calor.Compiler.Ast;
 /// </summary>
 public sealed class RequiresNode : AstNode
 {
+    // Projection loses the distinction between # (candidate) and a named read (old value).
+    internal (string Parameter, ExpressionNode Predicate)? AssignmentRefinement { get; init; }
     public ExpressionNode Condition { get; }
     public string? Message { get; }
     public AttributeCollection Attributes { get; }
@@ -185,7 +187,10 @@ public static class RefinementPreconditions
                 refined.InlineRefinement.Predicate,
                 new ReferenceNode(refined.InlineRefinement.Predicate.Span, refined.Name, isVerbatim: true)),
             null,
-            new AttributeCollection()));
+            new AttributeCollection())
+        {
+            AssignmentRefinement = (refined.Name, refined.InlineRefinement.Predicate)
+        });
 
     /// <summary>
     /// Replaces every <c>#</c> with <paramref name="replacement"/>. Unchanged subtrees keep

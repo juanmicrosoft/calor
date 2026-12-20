@@ -129,18 +129,26 @@ dotnet test tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj \
   -c Release --no-build --filter "FullyQualifiedName~${fixture}." \
   --logger "trx;LogFileName=mutable.trx" --results-directory "$results"
 python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
-  --no-guard --min-passed 79 \
+  --no-guard --min-passed 89 \
+  --require "$fixture.EntryPredicateDoesNotFollowAnotherParametersWrite" \
+  --require "$fixture.RechecksFilterOnlyTheTakenBranchAndKeepBothGuards" \
+  --require "$fixture.RecheckRefutationReachesThePostcondition" \
+  --require "$fixture.RecheckReadsNamedTargetBeforeCommitAndInvalidatesProjectedCache" \
+  --require "$fixture.BooleanRechecksUseLivePeersNotEntryFacts" \
+  --require "$fixture.CheckedRecheckArithmeticCannotTurnAnOverflowIntoAProof" \
   --require "$fixture.BuggyAccumulatorIsRefutedAtAnExecutableCounterexample" \
   --require "$fixture.ColdWarmAndEditedBodiesCannotLoseTheHoldOrReuseTheOldProof" \
   --require "$fixture.BranchAssignmentEditInvalidatesAColdAndWarmHeldProof" \
   --require "$fixture.ProofUsesTheLiveVersionAcrossColdWarmAndEditedCompiles"
 ```
 
-The TRX must contain at least the existing 79 passing cases, including all four named tests,
+The TRX must contain at least 89 passing cases, including all ten named tests,
 with no skips or failures. `--no-guard` excludes only the unrelated `Z3ConsumerGuardTests`
 requirement, not runtime contract checks. A missing or empty result fails the step.
 
-The four named tests change a body while keeping its predicate fixed. Each edit must be
+The first six named checks distinguish assignment exceptions from failed postconditions,
+exercise entry and pre-write reads, and check cache edits and overflow. The last four
+change a body while keeping its predicate fixed. Each edit must be
 refuted, not accepted as `Proven` or served a stale proof. The buggy accumulator and explicit
 proof tests also replay solver witnesses on the CLR and require the generated guard to fire.
 A pass means **4/4 named edits refuted**, not a full mutation score or an estimate for other

@@ -56,6 +56,7 @@ CALL_SITES = {"tests/Calor.Verification.Tests/VerifierRuntimeDifferential/Differ
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v22"',
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v23"',
                   'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v24"',
+                  'DeterminismRecord.WriteGenerated(\n            "translator-fixture-v25"',
                   "RecordHistoricalTranslator();"],
               "scripts/determinism_runner.py": [
                   'str(ROOT / "scripts/registered_ledger_historical_replay.py")',
@@ -69,7 +70,8 @@ CALL_SITES = {"tests/Calor.Verification.Tests/VerifierRuntimeDifferential/Differ
                   'replay_translator(args.record_dir / "v20", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",\n                              v19_record=args.record_dir / "v19")',
                   'replay_translator(args.record_dir / "v21", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",\n                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20")',
                   'replay_translator(args.record_dir / "v22", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",\n                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",\n                              v21_record=args.record_dir / "v21")',
-                  'replay_translator(args.record_dir / "v23", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",\n                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",\n                              v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22")']}
+                  'replay_translator(args.record_dir / "v23", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",\n                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",\n                              v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22")',
+                  'replay_translator(args.record_dir / "v24", v2_record=args.record_dir, v4_record=args.record_dir / "v4",\n                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",\n                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",\n                              v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22",\n                              v23_record=args.record_dir / "v23")']}
 CELL_FIELDS = {"id": str, "formId": str, "category": str, "position": str, "nestingDepth": int, "polarity": str, "solverStatus": str,
                "runtimeVerdict": str, "guardForced": bool, "elidedWhenEnabled": bool, "solverHandled": bool, "mismatch": bool,
                "detail": (str, type(None))}
