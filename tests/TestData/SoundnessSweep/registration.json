@@ -5234,6 +5234,89 @@
         }
       ],
       "unchangedVacuity": "R1-POST-PARAM-MUTATED-007 remains refusal-validated/ProvenVacuous with zero admitted inputs and no proof credit."
+    },
+    {
+      "version": "6.0.0",
+      "utc": "2026-12-20T18:30:05Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2231#issuecomment-7892062094: unchanged 5.0.0 preflight failed on seven required demotions per full slot. Model direct and mixed reads on feasible refined scalar exits. Retain all old inputs and oracles, append six controls outside credit and restart observation at zero on reviewed merge.",
+      "reviewedPr": 2232,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "dab000646e4fbef1778603a369a0d5b32424e837",
+      "event": "d20ae2a437dda810e97589b044a5722bd80dd9f4",
+      "frozenAtUtc": "2026-12-20T20:08:52Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 855,
+      "creditFreeze": "4.0.0",
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "ee018c6408ba0f69ee7a43b1b95bb69527b91566",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "eb3fdbe8c257df76865c2b7b90e7dc572d0d19445a5665231c316127fc951063",
+      "fixtureSha256": "e288fa20b6125395d1eafc23b3d082ad1a43b2a221c5a279153b823259eb0c6c",
+      "translator": {
+        "blob": "7d4b73d776d77819dbcbbc3b23e1e7b356a74822",
+        "semanticsVersion": "z3-executable-semantics-v26"
+      },
+      "rowChanges": [
+        {
+          "rows": ["POST-PARAM-MUTATED", "BODY-REFINED-RETURN-REFUSED"],
+          "from": "unsupported-refused",
+          "to": "modeled",
+          "reason": "Exit SSA follows successful candidate checks on the taken path. Both emissions must retain guards."
+        }
+      ],
+      "verdictChanges": [
+        {
+          "case": "R1-POST-PARAM-MUTATED-001",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-002",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-003",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-004",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-005",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Unsupported",
+          "reason": "All 14 admitted inputs throw at assignment. No proof credit."
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-006",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-008",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-BODY-REFINED-RETURN-REFUSED-001",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-BODY-REFINED-RETURN-REFUSED-002",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Unsupported",
+          "reason": "All seven admitted inputs throw at assignment. No proof credit."
+        }
+      ],
+      "unchangedVacuity": "R1-POST-PARAM-MUTATED-007 remains refusal-validated/ProvenVacuous with zero admitted inputs and no proof credit."
     }
   ]
 }
