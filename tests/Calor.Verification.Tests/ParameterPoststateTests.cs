@@ -18,7 +18,7 @@ public class ParameterPoststateTests
     [InlineData(true, true)]
     public void ParameterMutation_KeepsFailingRuntimeGuard(bool isVoid, bool verify)
     {
-        foreach (var (mutation, scalarStatus) in new[]
+        foreach (var (mutation, expected) in new[]
         {
             ("set x -1", ProofStatus.Unsupported),
             ("if x > 0\n      set x -1", ProofStatus.Proven),
@@ -29,7 +29,6 @@ public class ParameterPoststateTests
             var result = Compile(Source(isVoid, mutation), verify);
             if (verify)
             {
-                var expected = isVoid ? ProofStatus.Unsupported : scalarStatus;
                 Assert.Contains(result.Diagnostics, d => d.Verification?.Status == expected
                     && (expected != ProofStatus.Proven || d.Verification is { IsVacuous: false, ElisionHeld: true }));
                 Assert.Contains("ContractKind.Ensures", result.GeneratedCode);

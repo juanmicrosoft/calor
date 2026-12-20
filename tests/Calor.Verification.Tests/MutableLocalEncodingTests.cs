@@ -390,21 +390,111 @@ public sealed class MutableLocalEncodingTests
         Assert.Equal(writeGuard, result.GeneratedCode.Contains("__refinementCandidate", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites()
+    [Theory]
+    [InlineData("int:y")]
+    [InlineData("int:y | (# >= 0)")]
+    public void RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites(string peer)
     {
-        var source = Refined("set x y\nset y 1\nreturn 0", "x >= y", "int:y, int:x | (# >= y)");
-        var refused = Compile(source);
-        Assert.Contains(refused.Diagnostics, d => d.Code == DiagnosticCode.ContractVerificationUnsupported);
-        Assert.Contains("ContractKind.Ensures", refused.GeneratedCode);
-
-        // With both parameters refined, y may change after x's last successful check.
-        var (broken, model) = ExpectedRefutation.Verify(source.Replace("int:y,", "int:y | (# >= 0),",
-            StringComparison.Ordinal));
-        Assert.Equal("0", Assert.Single(model.Bindings, b => b.Name == "y").Value);
+        var source = Refined("set x y\nset y 1\nreturn 0", "x >= y", $"{peer}, int:x | (# >= y)");
+        var (broken, model) = ExpectedRefutation.Verify(source);
+        var y = int.Parse(Assert.Single(model.Bindings, b => b.Name == "y").Value, CultureInfo.InvariantCulture);
         var x = int.Parse(Assert.Single(model.Bindings, b => b.Name == "x").Value, CultureInfo.InvariantCulture);
+        Assert.True(x >= y && y < 1);
         using var runtime = Runtime(broken);
-        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0, x], out _));
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [y, x], out _));
+    }
+
+    [Theory]
+    [InlineData(ContractMode.Debug, "x != y")]
+    [InlineData(ContractMode.Release, "result == x && x != y")]
+    public void PeerExitUsesTheLastWriteWithoutRecheckingTheOtherParameter(ContractMode mode, string goal)
+    {
+        var source = Refined("set y !y\nset x y\nset y !x\nreturn x", goal, "bool:y, bool:x | (# == y)", "bool");
+        var result = Compile(source, mode);
+        Assert.Contains(result.Diagnostics, d => d.Verification is
+            { Status: ProofStatus.Proven, ElisionHeld: true, IsVacuous: false });
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+        using var runtime = Runtime(result);
+        foreach (var input in new[] { false, true })
+        {
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [input, input], out _, out var value));
+            Assert.Equal(!input, value);
+        }
+        var broken = Compile(source.Replace("set y !x", "set y x", StringComparison.Ordinal), mode);
+        var model = ExpectedRefutation.Verify(broken, DiagnosticCode.PostconditionMayBeViolated);
+        var y = bool.Parse(Assert.Single(model.Bindings, b => b.Name == "y").Value);
+        var x = bool.Parse(Assert.Single(model.Bindings, b => b.Name == "x").Value);
+        Assert.Equal(y, x);
+        using var failing = Runtime(broken);
+        Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [y, x], out _));
+    }
+
+    [Theory]
+    [InlineData(ContractMode.Debug, 1)]
+    [InlineData(ContractMode.Release, 0)]
+    public void RefinedVoidExitsCheckBothEarlyReturnAndFallthrough(ContractMode mode, int witness)
+    {
+        CompilationResult Check(int early, int fallthrough) => Compile(Refined(
+            $"if x > 1\n  set x -1\nif x == 1\n  set x {early}\n  return\nset x {fallthrough}",
+            "x == 0", output: "void"), mode);
+        var result = Check(0, 0);
+        Assert.Contains(result.Diagnostics, d => d.Verification is
+            { Status: ProofStatus.Proven, ElisionHeld: true, IsVacuous: false });
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+        using var runtime = Runtime(result);
+        foreach (var x in new[] { 0, 1 })
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x], out _));
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [2], out var error));
+        Assert.Contains("Value violates inline refinement", error);
+
+        var broken = witness == 1 ? Check(1, 0) : Check(0, 1);
+        var model = ExpectedRefutation.Verify(broken, DiagnosticCode.PostconditionMayBeViolated);
+        Assert.Equal(witness.ToString(CultureInfo.InvariantCulture), Assert.Single(model.Bindings).Value);
+        using var failing = Runtime(broken);
+        Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [witness], out _));
+    }
+
+    [Theory]
+    [InlineData("void", "y == 0", "")]
+    [InlineData("int", "result == y && y == 0", "\nreturn y")]
+    public void PeerWriteInvalidatesHeldExitProofAndCannotRescueFailedCandidates(string output, string goal, string tail)
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            CompilationResult Check(string body) => Compile(
+                Refined(body + tail, goal, "int:y, int:x | (# >= y)", output), cacheDirectory: directory.FullName);
+            for (var pass = 0; pass < 2; pass++)
+            {
+                var result = Check("set y 0\nset x 0");
+                Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCode.VerificationCacheStats
+                    && d.Message.Contains($"Verification cache: {pass * 2} hits", StringComparison.Ordinal));
+                Assert.Contains(result.Diagnostics, d => d.Verification is
+                    { Status: ProofStatus.Proven, ElisionHeld: true, IsVacuous: false });
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+                Assert.Contains("__refinementCandidate", result.GeneratedCode);
+            }
+            Assert.NotEmpty(directory.GetFiles("*.json", SearchOption.AllDirectories));
+            var broken = Check("set y -1\nset x 0");
+            var model = ExpectedRefutation.Verify(broken, DiagnosticCode.PostconditionMayBeViolated);
+            int Input(string name) => int.Parse(Assert.Single(model.Bindings, b => b.Name == name).Value,
+                CultureInfo.InvariantCulture);
+            using var failing = Runtime(broken);
+            Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [Input("y"), Input("x")], out _));
+
+            var blocked = Check("set y 1\nset x 0\nset y 0");
+            Assert.Contains(blocked.Diagnostics, d => d.Code == DiagnosticCode.ContractVerificationUnsupported
+                && d.Message.Contains("No feasible normal return", StringComparison.Ordinal));
+            using var rejected = Runtime(blocked);
+            Assert.Equal(RuntimeVerdict.RuntimeError, rejected.InvokeArguments("Compute", [0, 0], out var error));
+            Assert.Contains("Value violates inline refinement", error);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Fact]
@@ -1350,6 +1440,7 @@ public sealed class MutableLocalEncodingTests
         {
             VerifyContracts = true,
             VerifyRefinements = true,
+            Verbose = cacheDirectory != null,
             ContractMode = mode,
             StatusWriter = TextWriter.Null,
             VerificationCacheOptions = new VerificationCacheOptions
