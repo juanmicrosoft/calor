@@ -1,7 +1,7 @@
 # Soundness sweep
 
 `Calor.Soundness.Sweep` is the harness from the 0.24 soundness sweep (#1311, #1419). It
-generates 849 cases from the packet in `tests/TestData/SoundnessSweep/`,
+generates 855 cases from the packet in `tests/TestData/SoundnessSweep/`,
 compiles each one with a compiler loaded by path, and compares the verifier's claim with an
 independent oracle. A **false proof** is a contract the verifier reports as proven while the
 oracle finds an input that violates it.
@@ -21,7 +21,7 @@ dotnet build bench/Calor.Soundness.Sweep/Calor.Soundness.Sweep.csproj -c Release
 scripts/run-soundness-sweep.sh --out /tmp/sweep-$(date +%s)
 ```
 
-The run takes about 5 minutes (1,724 case executions). The script points `HOME`, `CALOR_HOME`
+The run takes about 5 minutes (1,736 case executions). The script points `HOME`, `CALOR_HOME`
 and `DOTNET_CLI_HOME` at a fresh directory under `--out`, so it does not touch your home
 directory. It then runs `scripts/soundness_sweep_gate.py gate`, prints the summary, and exits
 1 on failure. The harness's own `run` exits 0 even with findings, so always read the gate.
@@ -39,7 +39,7 @@ For an additive amendment, set each new template's `addedIn` to its registered
 version (for example `3.1.0`). The original cases must remain a prefix matching
 the major freeze's `caseCount`. From 3.0.0 onward, the report requires that
 count in the major version's `re-registration` amendment, not the legacy
-top-level freeze, except for the 5.x carry-forward below. `rows/*.jsonl` labels additions
+top-level freeze, except for the 5.x and 6.x carry-forward below. `rows/*.jsonl` labels additions
 `post-registration`. Their counts appear under `postRegistration`, outside the
 original allocation, class counts and exhaustive domains. Findings and blockers
 still apply, but new cases cannot satisfy the original #845 discrimination check.
@@ -145,10 +145,25 @@ archived 4.12.0 ID prefix and uses the 4.0.0 count for credit throughout
 5.x: 705 original cases, 144 existing additions and any later additions
 outside original credit.
 
+**6.0.0 re-registration (#2231).** The unchanged 5.0.0 gate rejected seven
+v26 proofs per full slot. POST-PARAM-MUTATED and BODY-REFINED-RETURN-REFUSED
+now permit proofs on feasible scalar exits. Both rows keep their historical
+IDs. POST 005 and REFUSED 002 still have no normal return (`no-claim/Unsupported`);
+POST 007 still has no admitted input (`refusal-validated/ProvenVacuous`).
+None counts as a validated proof. Rows marked `requireRetainedGuard` record a
+control mismatch if either emission lacks the postcondition guard, even on a proof.
+
+The archived effective 5.0.0 packet supplies the first 849 cases. Six more
+exercise repeated named writes, Boolean peer updates, division and loop refusal.
+The proposal and effective record use `caseCount: 855` and `creditFreeze: "4.0.0"`.
+Throughout 6.x only the same first 705 IDs can earn original credit; all 150
+additions and later extensions remain outside it. Reviewed merge restarts
+observation at zero. Neither local nor PR runs count as observation days.
+
 Timeouts count as verdicts. The successor has three observed timeout cases:
 `NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, and `STR-NULL-NONASCII-005`.
-With six retry executions, the complete run is 1,724 executions (2 x 849 cases,
-20 P845 controls, and six retries). The 1,786 ceiling is 2 x 849 plus six
+With six retry executions, the complete run is 1,736 executions (2 x 855 cases,
+20 P845 controls, and six retries). The 1,798 ceiling is 2 x 855 plus six
 P845 controls, 74 reserve and eight unallocated executions. The other 14 P845
 executions and retries use the reserve. `OBL-UNGATED-REFERENCE-002` stopped timing out
 when #1943 was fixed.
