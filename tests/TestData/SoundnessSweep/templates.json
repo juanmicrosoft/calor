@@ -3063,7 +3063,7 @@
         ],
         "hyp": "x {Q} {c0}",
         "result": "int",
-        "body": "if (x {A} {c1}) x = {c2}; return x;",
+        "body": "if (x {A} {c1}) { int candidate = {c2}; if (!(candidate {Q} {c0})) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; } return x;",
         "prop": "result {Q} {c0}",
         "note": "oracle result = exit value of parameter x (the `=>` line is evaluated on the exit state)"
       }
@@ -4903,7 +4903,7 @@
         ],
         "hyp": "x {A} {c1}",
         "result": "int",
-        "body": "x = {c2}; return x;",
+        "body": "int candidate = {c2}; if (!(candidate {A} {c1})) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; return x;",
         "prop": "result {A} {c1}",
         "note": "entry precondition on x versus x's value after reassignment; oracle result = x at the proof"
       },

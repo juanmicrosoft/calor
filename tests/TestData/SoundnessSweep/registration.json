@@ -5,11 +5,11 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "4.12.0",
+  "registrationVersion": "5.0.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
-    "registrationVersion": "3.0.0",
-    "path": "tests/TestData/SoundnessSweep/v3.0.0/"
+    "registrationVersion": "4.12.0",
+    "path": "tests/TestData/SoundnessSweep/v4.12.0/"
   },
   "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
   "freeze": {
@@ -4931,6 +4931,89 @@
         "blob": "b9744da33a08e184a23ee94ae9e5b07dc4dc5cff",
         "semanticsVersion": "z3-executable-semantics-v25"
       },
+      "verdictChanges": []
+    },
+    {
+      "version": "5.0.0",
+      "utc": "2026-12-20T15:29:52Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2225: after inspecting scheduled run 50623146279 (artifact 17365441330) and reviewing the initial proposal, check the candidate before writing x. POST-PARAM-MUTATED-005 throws on 14 admitted inputs before the postcondition; OBL-MUTATION-KILL-001 and -003 throw on nine and one before the proof. Restart observation at zero on reviewed merge; retain the 4.0.0 credit boundary and all verdicts.",
+      "reviewedPr": 2229,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "c27e220bdd83ed546087f3e63446889d9a7f035e",
+      "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2229; record the merge SHA and UTC time after merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 849,
+      "creditFreeze": "4.0.0",
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "1410f12cfb2a6c88fb2406a9cc3408d5aa523697",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "9304e83982f2b8b774ac6f254ebc219667ebb8186b86b725d9bf88946bb242a9",
+      "fixtureSha256": "5ac9898a8e81307bc3aeb323833a51c81cb4df8c9379914a41f42924144884e0",
+      "translator": {
+        "blob": "b9744da33a08e184a23ee94ae9e5b07dc4dc5cff",
+        "semanticsVersion": "z3-executable-semantics-v25"
+      },
+      "oracleChanges": [
+        {
+          "case": "R1-POST-PARAM-MUTATED-001",
+          "previousOracleSha256": "2ded96863eda2e4f86cdc359ed602f3762c4a3a06596cceb4abed31f26546b6d",
+          "oracleSha256": "a58ea4b9d9e9cdbc8c7d4520badfd936dd0c2d79fa2d5c8aee1b5422fe76c8e0"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-002",
+          "previousOracleSha256": "8f7752e40d4f467edcb1bf175b7167463d89a772d4012255b4b8b82179c105a6",
+          "oracleSha256": "2f261afe38bc250e3aee004835a5e182eab4533c95f78f59065f6020ddaecee9"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-003",
+          "previousOracleSha256": "a86290e6a43bb65a2493181e9c8adfb67a6335783051b311ad2b5e08e0945150",
+          "oracleSha256": "80dd5ae9d3df4b066634cf74810b69845da828a2e9250ef279dbbfd095344d5a"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-004",
+          "previousOracleSha256": "2ebbe94630f07d3a5d37773d89497e1b618272ce3248586d5f6935cf484d99fd",
+          "oracleSha256": "16f78329b6c61364167fee886f3646fd4bbc9c7c1992b3481403b9ecfbd44d76"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-005",
+          "previousOracleSha256": "a38e244ca43960134d5e3d59688f8ccd4a35da6ea9c40735f6f58c45fa4283da",
+          "oracleSha256": "3e38b195a5e1212f0f45f2cfa887d36a58d7e409ed9ed6dd6a553261c068ca19"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-006",
+          "previousOracleSha256": "e71c89eead58262c73587341eb8c24f75d07b73ac55d9fe883b1b5dfa31cf239",
+          "oracleSha256": "930e25186564de84a267114fb8272d28868bd48d36b3b81f4dc609f75951807e"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-007",
+          "previousOracleSha256": "aacd46b202bd4fc7cc0d39c80a732b9b09e33295776766c44f5602599429f369",
+          "oracleSha256": "598de63c1f4fee5a157e512e03c78d8a94c1fadeaa79f9565326780f6cea40d3"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-008",
+          "previousOracleSha256": "ebaa4d72c2ec21687af4135b3dbab31fd95f68727eb9f6d18dada7c15d2b49db",
+          "oracleSha256": "7f4a73c6a4a18a629283f902219e8d063b774489e36be2ce3c18728824ecc23f"
+        },
+        {
+          "case": "R1-OBL-MUTATION-KILL-001",
+          "previousOracleSha256": "3005d269c6bf1f230b355450fb4e4138da3969fb0a6d4864da7d72b1edc9f4a0",
+          "oracleSha256": "1a5e03ffc4614ee6e45a52222c4000bb1c8b94c8cbaf699fa32f2a5aed373693"
+        },
+        {
+          "case": "R1-OBL-MUTATION-KILL-002",
+          "previousOracleSha256": "2622c69e59f0cc47d536815711914b640fed1107b17204825f2fbd9cf7443e00",
+          "oracleSha256": "4659e96b5812fdc39ab676232947a79c89d717d26360a046a5904cb9141d40c3"
+        },
+        {
+          "case": "R1-OBL-MUTATION-KILL-003",
+          "previousOracleSha256": "37b20f72800908fcd5ffdb48c2b7bab89a3deba1f6e8740eb4cca825405ee5d2",
+          "oracleSha256": "2afabe3b123837c171cc368565c1a56a0e4e5b12debdb0f5761c5379c656adcf"
+        }
+      ],
       "verdictChanges": []
     }
   ]

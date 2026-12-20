@@ -1,7 +1,9 @@
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Calor.Compiler.CodeGen;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
 using Calor.Compiler.Verification.Z3.Cache;
@@ -147,6 +149,122 @@ public class SoundnessRegistrationTests
             };
             Assert.True(outcome.Status.ToString() == expectedStatus,
                 $"{c.Id}: expected {expectedStatus}, got {outcome.Status}: {outcome.Reason}");
+        }
+    }
+
+    [Fact]
+    public void RefinedWritesSeparateAssignmentThrowsFromPostconditionFailures()
+    {
+        var cases = SweepCaseGenerator.Generate(Registration(), Templates())
+            .Where(c => c.TemplateId is "T-POST-MUTATED" or "T-RECHECK-BRANCH-SAFE"
+                or "T-RECHECK-BRANCH-BUG" or "T-RECHECK-NO-RETURN" or "T-OBL-KILL-PRE" or "T-OBL-KILL").ToList();
+        Assert.Equal(18, cases.Count);
+        foreach (var c in cases)
+        {
+            var proof = c.TemplateId is "T-OBL-KILL-PRE" or "T-OBL-KILL";
+            var verdict = IndependentOracle.Evaluate(c.OracleSource);
+            Assert.Null(verdict.Error);
+            switch (c.TemplateId)
+            {
+                case "T-OBL-KILL-PRE":
+                    Assert.Equal(0, verdict.Violations);
+                    Assert.Equal(c.Id switch
+                    {
+                        "R1-OBL-MUTATION-KILL-001" => (0, 9),
+                        "R1-OBL-MUTATION-KILL-002" => (9, 0),
+                        "R1-OBL-MUTATION-KILL-003" => (0, 1),
+                        _ => throw new InvalidOperationException(c.Id),
+                    }, (verdict.Reached, verdict.BodyThrew));
+                    break;
+                case "T-OBL-KILL":
+                    Assert.Equal(0, verdict.BodyThrew);
+                    Assert.Equal(c.Id == "R1-OBL-MUTATION-KILL-004" ? 1 : 0, verdict.Violations);
+                    break;
+                case "T-POST-MUTATED":
+                    Assert.Equal(0, verdict.Violations);
+                    Assert.Equal(c.Id == "R1-POST-PARAM-MUTATED-005" ? 14 : 0, verdict.BodyThrew);
+                    Assert.Equal(c.Id is "R1-POST-PARAM-MUTATED-005" or "R1-POST-PARAM-MUTATED-007"
+                        ? "vacuous-in-domain" : "holds-sampled", verdict.Kind);
+                    break;
+                case "T-RECHECK-BRANCH-SAFE":
+                    Assert.True(verdict.Reached > 0 && verdict.BodyThrew > 0);
+                    Assert.Equal(0, verdict.Violations);
+                    break;
+                case "T-RECHECK-BRANCH-BUG":
+                    Assert.Equal("prop-false", verdict.ViolationKind);
+                    Assert.True(verdict.BodyThrew > 0);
+                    break;
+                case "T-RECHECK-NO-RETURN":
+                    Assert.True(verdict.BodyThrew > 0);
+                    Assert.Equal("vacuous-in-domain", verdict.Kind);
+                    break;
+            }
+
+            // O2 normally samples only reached inputs. Also execute every excluded body throw.
+            var oracle = CompileType(c.OracleSource, IndependentOracle.BclReferences, "R1Oracle");
+            var inputs = (IEnumerable<object?[]>)oracle.GetMethod("Inputs")!.Invoke(null, null)!;
+            var admitted = inputs.Where(a => (bool)oracle.GetMethod("HypO")!.Invoke(null, [a])!).ToList();
+            Assert.Equal(verdict.HypothesisHeld, admitted.Count);
+            foreach (var elide in new[] { false, true })
+            {
+                var options = new CompilationOptions
+                {
+                    VerifyContracts = true, VerifyRefinements = proof, VerificationTimeoutMs = 5000,
+                    ContractMode = ContractMode.Debug, ElideProvenGuards = elide,
+                    EnableTypeChecking = true, VerificationCacheOptions = new VerificationCacheOptions { Enabled = false },
+                    StatusWriter = TextWriter.Null,
+                };
+                var result = Program.Compile(c.CalorSource, "case.calr", options);
+                if (c.Id is "R1-OBL-MUTATION-KILL-001" or "R1-OBL-MUTATION-KILL-003")
+                {
+                    // The failed assignment obligation is distinct from the later, unreachable proof.
+                    var diagnostic = Assert.Single(result.Diagnostics.Errors);
+                    Assert.Equal(DiagnosticCode.ObligationFailed, diagnostic.Code);
+                    Assert.Contains("Assignment to 'x' must preserve inline refinement", diagnostic.Message);
+                }
+                else
+                    Assert.False(result.HasErrors, $"{c.Id}: {string.Join("; ", result.Diagnostics.Errors)}");
+                var probe = CompileType(result.GeneratedCode, GeneratedCSharpCompiler.References, "GlobalModule")
+                    .GetMethod("Probe", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;
+                foreach (var input in admitted)
+                {
+                    object? exit;
+                    try
+                    {
+                        exit = oracle.GetMethod("BodyO")!.Invoke(null, [input]);
+                    }
+                    catch (TargetInvocationException e) when (e.InnerException is ArgumentOutOfRangeException)
+                    {
+                        var error = Assert.Throws<TargetInvocationException>(() => probe.Invoke(null, input));
+                        var range = Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                        Assert.Equal("x", range.ParamName);
+                        Assert.Contains("Value violates inline refinement", range.Message);
+                        continue;
+                    }
+                    if ((bool)oracle.GetMethod("PropO")!.Invoke(null, [input, exit])!)
+                        Assert.Equal(c.TemplateId == "T-POST-MUTATED" ? 0 : exit, probe.Invoke(null, input));
+                    else
+                    {
+                        var error = Assert.Throws<TargetInvocationException>(() => probe.Invoke(null, input));
+                        if (proof)
+                            Assert.StartsWith("Proof obligation [", Assert.IsType<InvalidOperationException>(error.InnerException).Message);
+                        else
+                            Assert.Equal(Runtime.ContractKind.Ensures,
+                                Assert.IsType<Runtime.ContractViolationException>(error.InnerException).Kind);
+                    }
+                }
+            }
+        }
+
+        static Type CompileType(string source, IEnumerable<MetadataReference> references, string name)
+        {
+            var compilation = CSharpCompilation.Create("Recheck_" + Guid.NewGuid().ToString("N"),
+                [CSharpSyntaxTree.ParseText(source)], references,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, checkOverflow: name == "R1Oracle"));
+            using var stream = new MemoryStream();
+            var emission = compilation.Emit(stream);
+            Assert.True(emission.Success, string.Join("\n", emission.Diagnostics));
+            return Assembly.Load(stream.ToArray()).GetType(name, throwOnError: true)!;
         }
     }
 

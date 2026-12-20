@@ -25,6 +25,25 @@ internal static class Report
     {
         var version = Version.Parse(S(registration["registrationVersion"]));
         var freeze = new Version(version.Major, 0, 0);
+        // The 5.0.0 oracle correction restarts observation, not credit. Check both the
+        // proposal and any effective append against the packet that owned the allocation.
+        if (version.Major == 5)
+        {
+            var archive = Path.Combine(repo, "tests/TestData/SoundnessSweep/v4.12.0");
+            var prior = JsonNode.Parse(File.ReadAllText(Path.Combine(archive, "registration.json")))!;
+            var priorCases = JsonNode.Parse(File.ReadAllText(Path.Combine(archive, "cases-index.json")))!["cases"]!.AsArray();
+            var amendments = registration["amendmentLog"]!.AsArray();
+            var records = amendments.Where(a => S(a!["version"]) == "5.0.0").ToList();
+            if (records.Count == 0 || records.Any(a => a!["kind"]?.GetValue<string>() != "re-registration" ||
+                    a["creditFreeze"]?.GetValue<string>() != "4.0.0" || a["caseCount"]?.GetValue<int>() != priorCases.Count) ||
+                (version == freeze && cases.Count != priorCases.Count) ||
+                !cases.Take(priorCases.Count).Select(c => c.Id).SequenceEqual(priorCases.Select(c => S(c!["id"]))))
+                throw new InvalidDataException("5.0.0 must preserve the 4.12.0 packet and 4.0.0 credit freeze");
+            freeze = new Version(4, 0, 0);
+            var original = prior["amendmentLog"]!.AsArray().Last(a => S(a!["version"]) == "4.0.0");
+            if (!JsonNode.DeepEquals(original, amendments.LastOrDefault(a => S(a!["version"]) == "4.0.0")))
+                throw new InvalidDataException("Changed 4.0.0 credit freeze");
+        }
         var known = registration["amendmentLog"]!.AsArray().Select(a => S(a!["version"])).ToHashSet(StringComparer.Ordinal);
         known.Add(freeze.ToString());
         known.Add(version.ToString());
