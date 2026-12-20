@@ -316,6 +316,38 @@ ordinary postcondition cache and retain runtime guards under the 0.35 hold.
 Other loop shapes, including later branches, array writes, multiple clauses and
 nested loops, do not use this rule. No termination claim follows.
 
+### 4.4 Loop-free scalar state
+
+The verifier tracks mutable `int` and `bool` locals in single static assignment
+(SSA) form. Each `set` creates a fresh version. After an `if`, each path uses
+the values its branch left behind. A `let` snapshot keeps the version it read.
+
+**Postconditions** see each normal exit. For unrefined by-value `int` and
+`bool` parameters, a name refers to its value at exit, including an early
+`return` or `void` fallthrough. Entry predicates stay attached to the inputs.
+With entry predicates and parameter writes, the claim must mention `result`
+and must not read a reassigned parameter. This excludes `void` exits.
+
+On `set`, the target's inline refinement reads `#` as the proposed value and
+names as their values just before the write. For example, with
+`(int:x | (# >= x))` and input `0`, `set x 2` passes, but `set x 1` then
+checks `1 >= 2`, not `1 >= 0`. The second check throws before updating `x`.
+Only successful checks on the taken path reach the postcondition. If no
+feasible normal return can be established, the verifier reports `Unsupported`,
+not a vacuous proof.
+
+**A top-level `proof`** reads mutable locals at that statement, not at return.
+The prefix may include `if` joins, but not earlier exits, other proof guards,
+calls, division or parameter writes. By-reference parameters and refinements
+also exclude this proof path.
+
+The scalar model refuses loops, width-changing bindings, by-reference and
+heap writes, and more than 1,024 statement steps. Division in parameter
+exit-state queries is also `Unsupported`. Checked arithmetic can still throw:
+a proof that depends on excluding overflow is `Assumed`. Even `Proven`
+results marked `scalar-ssa` retain runtime guards, including assignment
+rechecks and postconditions.
+
 ## 5. Typed bug-pattern analysis
 
 Division-by-zero, integer-overflow, index-bounds, off-by-one, and null/option
