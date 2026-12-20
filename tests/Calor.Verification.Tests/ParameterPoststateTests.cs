@@ -18,19 +18,27 @@ public class ParameterPoststateTests
     [InlineData(true, true)]
     public void ParameterMutation_KeepsFailingRuntimeGuard(bool isVoid, bool verify)
     {
-        foreach (var mutation in new[]
+        foreach (var (mutation, scalarStatus) in new[]
         {
-            "set x -1",
-            "if x > 0\n      set x -1",
-            "set x x - 1\n    let int:first = x\n    set x x - 1\n    let int:second = x",
-            "let int:first = x\n    set x x - 1\n    let int:second = x\n    set x x - 1"
+            ("set x -1", ProofStatus.Unsupported),
+            ("if x > 0\n      set x -1", ProofStatus.Proven),
+            ("set x x - 1\n    let int:first = x\n    set x x - 1\n    let int:second = x", ProofStatus.Assumed),
+            ("let int:first = x\n    set x x - 1\n    let int:second = x\n    set x x - 1", ProofStatus.Assumed)
         })
         {
             var result = Compile(Source(isVoid, mutation), verify);
-            Assert.DoesNotContain(result.Diagnostics, d =>
-                d.Verification is { Status: ProofStatus.Proven, IsVacuous: false });
             if (verify)
-                Assert.Contains(result.Diagnostics, d => d.Verification?.Status == ProofStatus.Unsupported);
+            {
+                var expected = isVoid ? ProofStatus.Unsupported : scalarStatus;
+                Assert.Contains(result.Diagnostics, d => d.Verification?.Status == expected
+                    && (expected != ProofStatus.Proven || d.Verification is { IsVacuous: false, ElisionHeld: true }));
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+            }
+            else
+            {
+                Assert.DoesNotContain(result.Diagnostics, d =>
+                    d.Verification is { Status: ProofStatus.Proven, IsVacuous: false });
+            }
             var exception = Assert.Throws<TargetInvocationException>(() => Invoke(result));
             // #1618: x is refined, so the write that breaks x >= 0 fails its refinement check.
             Assert.Equal("ArgumentOutOfRangeException", exception.InnerException!.GetType().Name);

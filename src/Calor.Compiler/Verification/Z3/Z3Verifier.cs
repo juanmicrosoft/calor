@@ -439,7 +439,7 @@ public sealed class Z3Verifier : IDisposable
                         body!, parameters, outputType, entryPredicates, postcondition.Condition))
                         return ContractVerificationResult.FromOutcome(
                             ProofOutcome.Assign(ProofEvidence.Unsupported(
-                                "Parameter writes with entry predicates require a scalar return claim without reassigned parameter reads and modeled assignment-refinement rechecks. Runtime check kept.")),
+                                "Parameter writes with entry predicates require a scalar return claim and modeled assignment-refinement rechecks for reassigned parameter reads. Runtime check kept.")),
                             Duration: sw.Elapsed);
                     rechecks = entryPredicates.Where(pre => pre.AssignmentRefinement.HasValue)
                         .ToDictionary(pre => pre.AssignmentRefinement!.Value.Parameter,
@@ -1168,8 +1168,14 @@ public static class FunctionBodyEncoder
 
         var referenced = parameters.Where(p => ReferencesName(goal, p.Name))
             .Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        // Only a projected refinement supplies the candidate check for a new exit read.
+        // Other entry predicates do not constrain a parameter after reassignment.
+        if (!ReferencesResult(goal) && !WritesParameter(body, referenced))
+            return false;
+        referenced.ExceptWith(predicates.Where(pre => pre.AssignmentRefinement.HasValue)
+            .Select(pre => pre.AssignmentRefinement!.Value.Parameter));
         return Scalar(outputType) && parameters.All(p => Scalar(p.Type))
-            && ReferencesResult(goal) && !WritesParameter(body, referenced)
+            && !WritesParameter(body, referenced)
             && Simple(goal) && body.All(Simple)
             && predicates.All(pre => Simple(pre.Condition) && !ContainsDivision(pre.Condition)
                 && !ReferencesResult(pre.Condition));

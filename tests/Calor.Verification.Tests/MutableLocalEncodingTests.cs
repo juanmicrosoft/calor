@@ -292,25 +292,56 @@ public sealed class MutableLocalEncodingTests
         Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [x], out _));
     }
 
-    [Fact]
-    public void MixedReturnAndReassignedParameterClaimsStayUnsupported()
+    [Theory]
+    [InlineData(ContractMode.Debug, "x == 0")]
+    [InlineData(ContractMode.Release, "x == 0")]
+    [InlineData(ContractMode.Debug, "result == x && x == 0")]
+    [InlineData(ContractMode.Release, "result == x && x == 0")]
+    public void RefinedExitReadsUseOnlySuccessfulWrites(ContractMode mode, string goal)
     {
-        var source = Source("set x 1\nreturn x", postcondition: "result == x")
-            .Replace("(int:x)", "(int:x | (# >= 0))", StringComparison.Ordinal);
-        var result = Compile(source);
-        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Verification is
-            { Status: ProofStatus.Unsupported, Reason: not null } proof
-            && proof.Reason.Contains("assignment-refinement", StringComparison.Ordinal));
+        var source = Refined("if x > 1\n  set x -1\nelse if x == 1\n  set x 0\nreturn 0", goal);
+        var result = Compile(source, mode);
+        Assert.Contains(result.Diagnostics, d => d.Verification is
+            { Status: ProofStatus.Proven, ElisionHeld: true, IsVacuous: false });
+        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
         using var runtime = Runtime(result);
-        Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [0], out _, out var value));
-        Assert.Equal(1, Assert.IsType<int>(value));
-        Assert.DoesNotContain("__refinementCandidate", result.GeneratedCode);
+        foreach (var x in new[] { 0, 1 })
+        {
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x], out _, out var value));
+            Assert.Equal(0, value);
+        }
+        Assert.Equal(RuntimeVerdict.RuntimeError, runtime.InvokeArguments("Compute", [2], out var error));
+        Assert.Contains("Value violates inline refinement", error);
 
-        // Same independently discharged write, but this claim uses the recheck model.
-        var held = Compile(source.Replace("result == x", "result == 1", StringComparison.Ordinal));
-        Assert.Contains(held.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
-        Assert.Contains("__refinementCandidate", held.GeneratedCode);
-        Assert.Contains("ContractKind.Ensures", held.GeneratedCode);
+        var broken = Compile(source.Replace("set x 0", "set x 2", StringComparison.Ordinal), mode);
+        var model = ExpectedRefutation.Verify(broken, DiagnosticCode.PostconditionMayBeViolated);
+        Assert.Equal("1", Assert.Single(model.Bindings).Value);
+        using var failing = Runtime(broken);
+        Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [1], out _));
+    }
+
+    [Theory]
+    [InlineData(ContractMode.Debug)]
+    [InlineData(ContractMode.Release)]
+    public void RefinedBooleanExitCannotReuseEntryEquality(ContractMode mode)
+    {
+        const string parameters = "bool:y, bool:x | (# == y)";
+        const string body = "let bool:entry = x\nset y !y\nset x y\nreturn entry";
+        var result = Compile(Refined(body, "result != x", parameters, "bool"), mode);
+        Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+        Assert.Contains("__refinementCandidate", result.GeneratedCode);
+        Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+        using var runtime = Runtime(result);
+        var broken = Compile(Refined(body, "result == x", parameters, "bool"), mode);
+        ExpectedRefutation.Verify(broken, DiagnosticCode.PostconditionMayBeViolated);
+        using var failing = Runtime(broken);
+        foreach (var x in new[] { false, true })
+        {
+            Assert.Equal(RuntimeVerdict.Completed, runtime.InvokeArguments("Compute", [x, x], out _, out var value));
+            Assert.Equal(x, value);
+            Assert.Equal(RuntimeVerdict.GuardFailed, failing.InvokeArguments("Compute", [x, x], out _));
+        }
     }
 
     private static string Refined(string body, string goal, string parameters = "int:x | (# >= 0)",
@@ -347,8 +378,9 @@ public sealed class MutableLocalEncodingTests
 
     [Theory]
     [InlineData("if x >= 0\n  set x -1\nreturn x", "result == 0", true)]
-    [InlineData("set x 0\nreturn x", "result == result && x == 0", false)]
-    [InlineData("set x 0\nreturn x", "x == 0", false)]
+    [InlineData("if x >= 0\n  set x -1\nset x 0\nreturn x", "x == 0", true)]
+    [InlineData("set x 0\nreturn x", "result == x / 2", false)]
+    [InlineData("while x > 0\n  set x 0\nreturn x", "x == 0", false)]
     [InlineData("set x x / 2\nreturn x", "result >= 0", true)]
     public void RefinedReturnRefusesMissingNormalPathsAndUnmodeledClaims(string body, string goal, bool writeGuard)
     {
@@ -359,7 +391,62 @@ public sealed class MutableLocalEncodingTests
     }
 
     [Fact]
+    public void RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites()
+    {
+        var source = Refined("set x y\nset y 1\nreturn 0", "x >= y", "int:y, int:x | (# >= y)");
+        var refused = Compile(source);
+        Assert.Contains(refused.Diagnostics, d => d.Code == DiagnosticCode.ContractVerificationUnsupported);
+        Assert.Contains("ContractKind.Ensures", refused.GeneratedCode);
+
+        // With both parameters refined, y may change after x's last successful check.
+        var (broken, model) = ExpectedRefutation.Verify(source.Replace("int:y,", "int:y | (# >= 0),",
+            StringComparison.Ordinal));
+        Assert.Equal("0", Assert.Single(model.Bindings, b => b.Name == "y").Value);
+        var x = int.Parse(Assert.Single(model.Bindings, b => b.Name == "x").Value, CultureInfo.InvariantCulture);
+        using var runtime = Runtime(broken);
+        Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0, x], out _));
+    }
+
+    [Fact]
+    public void RefinedExitCacheDistinguishesLastWriteAndPassingMode()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var source = Refined("set x 2\nset x 1\nreturn 0", "x == 1");
+            for (var pass = 0; pass < 2; pass++)
+            {
+                var result = Compile(source, cacheDirectory: directory.FullName);
+                Assert.Contains(result.Diagnostics, d => d.Verification is { Status: ProofStatus.Proven, ElisionHeld: true });
+                Assert.Contains("__refinementCandidate", result.GeneratedCode);
+                Assert.Contains("ContractKind.Ensures", result.GeneratedCode);
+            }
+            Assert.NotEmpty(directory.GetFiles("*.json", SearchOption.AllDirectories));
+            var alias = source.Replace("(int:x", "(ref int:x", StringComparison.Ordinal)
+                .Replace("\n      !\n", "\n      ! mut\n", StringComparison.Ordinal);
+            Assert.Contains(Compile(alias, cacheDirectory: directory.FullName).Diagnostics,
+                d => d.Code == DiagnosticCode.ContractVerificationUnsupported);
+            var broken = Compile(source.Replace("set x 1", "set x 3", StringComparison.Ordinal),
+                cacheDirectory: directory.FullName);
+            ExpectedRefutation.Verify(broken, DiagnosticCode.PostconditionMayBeViolated);
+            using var runtime = Runtime(broken);
+            Assert.Equal(RuntimeVerdict.GuardFailed, runtime.InvokeArguments("Compute", [0], out _));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void RecheckReadsNamedTargetBeforeCommitAndInvalidatesProjectedCache()
+        => CheckProjectedCache("result == 1");
+
+    [Fact]
+    public void MixedExitReadsInvalidateProjectedCache()
+        => CheckProjectedCache("result == x && x == 1");
+
+    private static void CheckProjectedCache(string goal)
     {
         var directory = Directory.CreateTempSubdirectory();
         try
@@ -367,7 +454,7 @@ public sealed class MutableLocalEncodingTests
             foreach (var (predicate, hits) in new[] { ("# >= x", 0), ("x >= #", 1), ("x >= #", 2), ("# >= x", 1) })
             {
                 // Both project to x >= x at entry; on the second write x is 2, not the input.
-                var source = Refined("set x 2\nset x 1\nreturn x", "result == 1", $"int:x | ({predicate})");
+                var source = Refined("set x 2\nset x 1\nreturn x", goal, $"int:x | ({predicate})");
                 var result = Program.Compile(source, "mutable.calr", new CompilationOptions
                 {
                     VerifyContracts = true, VerifyRefinements = true, Verbose = true,
