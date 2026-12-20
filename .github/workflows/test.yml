@@ -273,7 +273,13 @@ jobs:
             -c Release --no-build --filter "FullyQualifiedName~${fixture}." \
             --logger "trx;LogFileName=mutable.trx" --results-directory "$results"
           python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
-            --no-guard --min-passed 79 \
+            --no-guard --min-passed 89 \
+            --require "$fixture.EntryPredicateDoesNotFollowAnotherParametersWrite" \
+            --require "$fixture.RechecksFilterOnlyTheTakenBranchAndKeepBothGuards" \
+            --require "$fixture.RecheckRefutationReachesThePostcondition" \
+            --require "$fixture.RecheckReadsNamedTargetBeforeCommitAndInvalidatesProjectedCache" \
+            --require "$fixture.BooleanRechecksUseLivePeersNotEntryFacts" \
+            --require "$fixture.CheckedRecheckArithmeticCannotTurnAnOverflowIntoAProof" \
             --require "$fixture.BuggyAccumulatorIsRefutedAtAnExecutableCounterexample" \
             --require "$fixture.ColdWarmAndEditedBodiesCannotLoseTheHoldOrReuseTheOldProof" \
             --require "$fixture.BranchAssignmentEditInvalidatesAColdAndWarmHeldProof" \

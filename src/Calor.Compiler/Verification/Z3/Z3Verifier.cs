@@ -299,6 +299,7 @@ public sealed class Z3Verifier : IDisposable
             }
         }
 
+        var entryPredicates = preconditions;
         preconditions = preconditions.Select(pre => new RequiresNode(pre.Span,
             translator.NormalizeBclExpression(pre.Condition), pre.Message, pre.Attributes)).ToArray();
         postcondition = new EnsuresNode(postcondition.Span,
@@ -422,6 +423,7 @@ public sealed class Z3Verifier : IDisposable
                     && !FunctionBodyEncoder.PreservesEntryState(body, parameterNames)));
         IReadOnlyList<string> bodyModels = Array.Empty<string>();
         BoolExpr? bodyArithmeticSafety = null;
+        BoolExpr? normalExit = null;
 
         // Translate the postcondition
         BoolExpr? postconditionExpr;
@@ -430,11 +432,28 @@ public sealed class Z3Verifier : IDisposable
             if (encodeExitState)
             {
                 translator.AllowEstablishedArrayAllocations = AllowEstablishedReferences;
-                if (preconditions.Count > 0 && FunctionBodyEncoder.WritesParameter(body!, parameterNames))
-                    return ContractVerificationResult.FromOutcome(
-                        ProofOutcome.Assign(ProofEvidence.Unsupported(
-                            "Parameter writes with entry predicates require modeled assignment-refinement rechecks. Runtime check kept.")),
-                        Duration: sw.Elapsed);
+                Dictionary<string, ExpressionNode>? rechecks = null;
+                if (entryPredicates.Count > 0 && FunctionBodyEncoder.WritesParameter(body!, parameterNames))
+                {
+                    if (!parametersAreByValue || !FunctionBodyEncoder.SupportsRefinedReturn(
+                        body!, parameters, outputType, entryPredicates, postcondition.Condition))
+                        return ContractVerificationResult.FromOutcome(
+                            ProofOutcome.Assign(ProofEvidence.Unsupported(
+                                "Parameter writes with entry predicates require a scalar return claim without reassigned parameter reads and modeled assignment-refinement rechecks. Runtime check kept.")),
+                            Duration: sw.Elapsed);
+                    rechecks = entryPredicates.Where(pre => pre.AssignmentRefinement.HasValue)
+                        .ToDictionary(pre => pre.AssignmentRefinement!.Value.Parameter,
+                            pre => pre.AssignmentRefinement!.Value.Predicate, StringComparer.Ordinal);
+                    var (normal, refusal) = FunctionBodyEncoder.TryEncodePostcondition(
+                        translator, _ctx, body!, parameters, parametersAreByValue,
+                        outputType, postcondition.Condition, out _, rechecks: rechecks);
+                    if (normal is not BoolExpr reachable)
+                        return ContractVerificationResult.FromOutcome(
+                            ProofOutcome.Assign(ProofEvidence.Unsupported(
+                                $"Assignment rechecks cannot be modeled: {refusal}. Runtime check kept.")),
+                            Duration: sw.Elapsed);
+                    normalExit = reachable;
+                }
                 var (encoded, reason) = FunctionBodyEncoder.TryEncodePostcondition(
                     translator, _ctx, body!, parameters, parametersAreByValue,
                     outputType, postcondition.Condition, out bodyModels);
@@ -449,7 +468,7 @@ public sealed class Z3Verifier : IDisposable
                 {
                     var (safety, safetyReason) = FunctionBodyEncoder.TryEncodePostcondition(
                         translator, _ctx, body!, parameters, parametersAreByValue,
-                        outputType, postcondition.Condition, out _, arithmeticSafetyOnly: true);
+                        outputType, postcondition.Condition, out _, arithmeticSafetyOnly: true, rechecks: rechecks);
                     if (safety is not BoolExpr checkedSafety)
                         return ContractVerificationResult.FromOutcome(
                             ProofOutcome.Assign(ProofEvidence.Unsupported(
@@ -630,6 +649,15 @@ public sealed class Z3Verifier : IDisposable
             var checkedArithmeticAssumed = IsOverflowSensitive(_ctx, checkedArithmeticConditions);
             foreach (var condition in checkedArithmeticConditions)
                 solver.Assert(condition);
+            if (normalExit != null)
+            {
+                solver.Assert(normalExit);
+                if (solver.Check() != Status.SATISFIABLE)
+                    return ContractVerificationResult.FromOutcome(
+                        ProofOutcome.Assign(ProofEvidence.Unsupported(
+                            "No feasible normal return established after assignment rechecks. Runtime check kept.")),
+                        Duration: sw.Elapsed);
+            }
             if ((checkedArithmeticAssumed || bodyArithmeticSafety is { IsTrue: false })
                 && solver.Check() == Status.UNSATISFIABLE)
                 return ContractVerificationResult.FromOutcome(
@@ -1068,7 +1096,8 @@ public static class FunctionBodyEncoder
         }
     }
 
-    private sealed record BodyBinding(ExpressionNode Value, bool Mutable, string? Type = null);
+    private sealed record BodyBinding(ExpressionNode Value, bool Mutable, string? Type = null,
+        ExpressionNode? Recheck = null);
     private sealed class EncodingBudget
     {
         public int Remaining { get; set; } = MaxEncodedSteps;
@@ -1126,6 +1155,26 @@ public static class FunctionBodyEncoder
             _ => false
         });
 
+    internal static bool SupportsRefinedReturn(
+        IReadOnlyList<StatementNode> body, IReadOnlyList<(string Name, string Type)> parameters,
+        string? outputType, IReadOnlyList<RequiresNode> predicates, ExpressionNode goal)
+    {
+        static bool Scalar(string? type) => type is "int" or "i32" or "INT" or "bool" or "BOOL";
+        static bool Simple(AstNode node) =>
+            (node is not ExpressionNode || node is IntLiteralNode or BoolLiteralNode or ReferenceNode
+                or SelfRefNode or BinaryOperationNode or UnaryOperationNode or ConditionalExpressionNode)
+            && (node is not BindStatementNode { TypeName: { } type } || Scalar(type))
+            && Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node).All(Simple);
+
+        var referenced = parameters.Where(p => ReferencesName(goal, p.Name))
+            .Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        return Scalar(outputType) && parameters.All(p => Scalar(p.Type))
+            && ReferencesResult(goal) && !WritesParameter(body, referenced)
+            && Simple(goal) && body.All(Simple)
+            && predicates.All(pre => Simple(pre.Condition) && !ContainsDivision(pre.Condition)
+                && !ReferencesResult(pre.Condition));
+    }
+
     internal static (Expr? Result, string? Reason) TryEncodePostcondition(
         ContractTranslator translator,
         Context ctx,
@@ -1135,7 +1184,8 @@ public static class FunctionBodyEncoder
         string? outputType,
         ExpressionNode postcondition,
         out IReadOnlyList<string> modelDependencies,
-        bool arithmeticSafetyOnly = false)
+        bool arithmeticSafetyOnly = false,
+        IReadOnlyDictionary<string, ExpressionNode>? rechecks = null)
     {
         modelDependencies = Array.Empty<string>();
         if (ContainsDivision(postcondition) || body.Any(ContainsDivision))
@@ -1156,12 +1206,17 @@ public static class FunctionBodyEncoder
         var initial = new Dictionary<string, BodyBinding>(StringComparer.Ordinal);
         foreach (var (name, type) in parameters)
             if (parametersAreByValue || type.EndsWith("[]", StringComparison.Ordinal))
-                initial.Add(name, new BodyBinding(new ReferenceNode(postcondition.Span, name), Mutable: true, type));
+                initial.Add(name, new BodyBinding(new ReferenceNode(postcondition.Span, name), Mutable: true, type,
+                    rechecks?.GetValueOrDefault(name)));
 
         (Expr?, string?) AtExit(ExpressionNode? returned, Dictionary<string, BodyBinding> env)
         {
             if ((returned == null) != (outputType == null))
                 return (null, "a normal exit does not match the declared return type");
+            // A separate Boolean fold through the same branch continuations computes
+            // which executions reach a return, independent of the truth of the goal.
+            if (rechecks != null && !arithmeticSafetyOnly)
+                return (ctx.MkTrue(), null);
             var goalEnv = env;
             if (returned != null)
             {
@@ -1972,11 +2027,25 @@ public static class FunctionBodyEncoder
                 modelDependencies.Add(ProofModelRegistry.ScalarSsa);
                 var updated = new Dictionary<string, BodyBinding>(env, StringComparer.Ordinal)
                 {
-                    [target.Name] = new BodyBinding(next, Mutable: true)
+                    [target.Name] = binding with { Value = next }
                 };
                 var result = EncodeSequence(
                     translator, ctx, statements, index + 1, updated, depth, continuation,
                     arithmeticSafetyOnly, modelDependencies, budget, atExit);
+                if (binding.Recheck != null && result.Result is BoolExpr tail)
+                {
+                    // Named reads still see the pre-write environment. Only # reads the candidate.
+                    var (predicate, failure) = SubstituteBindings(binding.Recheck, env);
+                    if (predicate == null)
+                        return (null, failure);
+                    var condition = RefinementPreconditions.SubstituteSelf(predicate, next);
+                    var guard = arithmeticSafetyOnly
+                        ? translator.GetCheckedArithmeticSafety(condition)
+                        : translator.TranslateBoolExpr(condition);
+                    if (guard == null)
+                        return (null, "the assignment refinement is outside the modeled surface");
+                    result = (ctx.MkAnd(guard, tail), null);
+                }
                 if (!arithmeticSafetyOnly || result.Result == null)
                     return result;
                 var safety = translator.GetCheckedArithmeticSafety(value);

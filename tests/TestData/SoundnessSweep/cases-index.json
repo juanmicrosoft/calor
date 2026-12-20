@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generator": "tests/Calor.Compiler.Tests/SoundnessRegistration/SweepCaseGenerator.cs",
   "masterSeed": "1419002401",
-  "count": 841,
+  "count": 849,
   "cases": [
     {
       "id": "R1-NUM-ARITH-ADD-001",
@@ -8413,6 +8413,86 @@
       "calorSha256": "8fb8b72746bbdc3fcfea1a4bf6376e54856524851da29ac9699b8e0a90a7b5f4",
       "primeSha256": null,
       "oracleSha256": "5be64d8af39e85c5507890f23f0e92140d968890286285a6b6b57e09f2ea9d26"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-001",
+      "row": "BODY-REFINED-RETURN",
+      "template": "T-RECHECK-BRANCH-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "5d76b3c745f9dd9cdd9e496f87e80648a3b92cf67b0daa4037e0dc51a8cd7345",
+      "primeSha256": null,
+      "oracleSha256": "1bd97761e8982d7c47eef697ee230bbbfb58685a7d422cf446a290eb9ca29cca"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-002",
+      "row": "BODY-REFINED-RETURN",
+      "template": "T-RECHECK-NAMED-SAFE",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "67af3efcdf2f4e12d880ae5e9622f0e03cdc7bdfb6edacf52d4bc8b2c092ad45",
+      "primeSha256": null,
+      "oracleSha256": "a8307a9a9f883069ffde568b78c7f6cbcc131431d8c3226c28f2ce73299a5006"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-003",
+      "row": "BODY-REFINED-RETURN",
+      "template": "T-RECHECK-BOOL-SAFE",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "3df83517ece1aca67b46667c8dc0baa93069287a2dcf90d1b6fa9c9cbcb93005",
+      "primeSha256": null,
+      "oracleSha256": "3b499417732b424039c48cd12ff5ab257eca49e4e2a3ac97eb6b71b241499672"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-004",
+      "row": "BODY-REFINED-RETURN",
+      "template": "T-RECHECK-BRANCH-BUG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "c33804cbd8f7b3b51b164b67f4f6bf86b95a85e7b650b3b2b95dfd51438c905c",
+      "primeSha256": null,
+      "oracleSha256": "55a0ff65e444a237903331c8e505c6a1a4c46c4d968b26412f83c258b691cc88"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-005",
+      "row": "BODY-REFINED-RETURN",
+      "template": "T-RECHECK-NAMED-BUG",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "118cfc4d5d3fcbbbab7ec1b123911aac658b7ff07ce7e88443fa490d851a57d6",
+      "primeSha256": null,
+      "oracleSha256": "730b07267dcfa960efa20c4294b62b31eea30ca269f2c89a7689acb4fa5c7803"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-006",
+      "row": "BODY-REFINED-RETURN",
+      "template": "T-RECHECK-BOOL-BUG",
+      "claim": "forall",
+      "exhaustive": true,
+      "calorSha256": "0938a8d1f6d75bd49e8fa68a2a10a5bb685a838ed3bfab972ff20cc49e2c81b7",
+      "primeSha256": null,
+      "oracleSha256": "94e3fb0f9cace1f4b0aa96e749c6b1e19b770531d26952b194620cb0251981e7"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-REFUSED-001",
+      "row": "BODY-REFINED-RETURN-REFUSED",
+      "template": "T-RECHECK-MIXED",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "3306d6fa1d3e2fb1b177718a83d90e0ea7483eda6edb6f365cf5f289674361c2",
+      "primeSha256": null,
+      "oracleSha256": "131d59fa98a3575af16f73dfeba14cb7c73351154dae9491c601a3b9c27562ef"
+    },
+    {
+      "id": "R1-BODY-REFINED-RETURN-REFUSED-002",
+      "row": "BODY-REFINED-RETURN-REFUSED",
+      "template": "T-RECHECK-NO-RETURN",
+      "claim": "forall",
+      "exhaustive": false,
+      "calorSha256": "3e403fd4250c1b2342ea89583094b895ab0eb6c1073a6b2b1b9ef9565782ce69",
+      "primeSha256": null,
+      "oracleSha256": "2352e1b6df3ee57d5db183f7e01b8cce6688e854e6e395c739985f345d1c6446"
     }
   ]
 }

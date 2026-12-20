@@ -88,6 +88,7 @@ TRANSLATOR_V20_PRODUCER = "3789415a0a6a17572e8b8a9682f1daf71cb24b04"
 TRANSLATOR_V21_PRODUCER = "cecbdbcc4f0228e7057ea7ac1cb97df6d9e08041"
 TRANSLATOR_V22_PRODUCER = "d0c0521df0634865ba7178a1f957a28f2eede3d3"
 TRANSLATOR_V23_PRODUCER = "bb54712fcbf9002557aa8a89d6eeb0923e3a7d10"
+TRANSLATOR_V24_PRODUCER = "d49636691d35cda4cdbe14690058ae33d9a7eb33"
 TRANSLATOR_TEST = "Calor.Verification.Tests.ContractTranslatorSemanticsVersionGuardTests.TranslatorOutputMatchesCommittedBaseline"
 TRANSLATOR_GUARD = "tests/Calor.Verification.Tests/ContractTranslatorSemanticsVersionGuardTests.cs"
 DETERMINISM_CASES = "tests/TestData/DeterminismProtocol/cases.json"
@@ -247,7 +248,8 @@ def archive_submodules(producer: str, source: Path, scratch: Path) -> None:
 def replay_translator(record: Path, *, v2_record: Path | None = None, v4_record: Path | None = None,
                       v17_record: Path | None = None, v18_record: Path | None = None,
                       v19_record: Path | None = None, v20_record: Path | None = None,
-                      v21_record: Path | None = None, v22_record: Path | None = None) -> None:
+                      v21_record: Path | None = None, v22_record: Path | None = None,
+                      v23_record: Path | None = None) -> None:
     """Replay an unmodified producer with all its measured prerequisites."""
     from determinism_runner import check_isolation, invocation_env
 
@@ -285,6 +287,10 @@ def replay_translator(record: Path, *, v2_record: Path | None = None, v4_record:
         if not v21_record:
             raise ValueError("v23 replay requires v2, v4, v17, v18, v19, v20, v21 and v22 records")
         producer, name = TRANSLATOR_V23_PRODUCER, "translator-fixture-v23"
+    if v23_record:
+        if not v22_record:
+            raise ValueError("v24 replay requires v2, v4, v17, v18, v19, v20, v21, v22 and v23 records")
+        producer, name = TRANSLATOR_V24_PRODUCER, "translator-fixture-v24"
     require_commit(producer)
     original_cases = json.loads(git("show", f"{producer}:{cases_path}"))
     artifact = next(a for a in original_cases["artifacts"] if a["name"] == name)
@@ -366,6 +372,10 @@ def replay_translator(record: Path, *, v2_record: Path | None = None, v4_record:
             prerequisite = record / "historical-translator/v22/generated/translator-fixture-v22"
             prerequisite.parent.mkdir(parents=True)
             shutil.copyfile(v22_record / "generated/translator-fixture-v22", prerequisite)
+        if v23_record:
+            prerequisite = record / "historical-translator/v23/generated/translator-fixture-v23"
+            prerequisite.parent.mkdir(parents=True)
+            shutil.copyfile(v23_record / "generated/translator-fixture-v23", prerequisite)
         print(f"translator historical exact replay: producer {producer}", flush=True)
         run_dotnet(["restore", project, "--locked-mode"], source, environment, timeout=RESTORE_SECONDS)
         run_dotnet(
@@ -580,6 +590,11 @@ if __name__ == "__main__":
                               v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",
                               v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",
                               v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22")
+            replay_translator(args.record_dir / "v24", v2_record=args.record_dir, v4_record=args.record_dir / "v4",
+                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",
+                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",
+                              v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22",
+                              v23_record=args.record_dir / "v23")
         elif args.ledger == "archived-closers":
             if args.record_dir is not None:
                 raise ValueError("--record-dir is only valid for translator replay")

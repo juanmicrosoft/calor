@@ -703,6 +703,14 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             .ToArray();
         if (enforcedConstraints != null)
         {
+            // Scalar return proofs use successful inline rechecks to define normal exits.
+            // A separate subtype discharge must not remove that path condition.
+            if (enforcedConstraints.Any(constraint => constraint.HasInlineRefinement)
+                && _verificationResults?.GetFunctionResult(_currentFunctionId)?.PostconditionResults
+                    .Any(post => post.EffectiveOutcome.ModelDependencies
+                        .Any(model => model.Form == ProofModelRegistry.ScalarSsa)) == true)
+                return true;
+
             // A write guard may be elided only by obligations for exactly the refinements it
             // enforces, and only if every one of them is covered. The generator tracks
             // variables by name and the emitter by scope, so they can disagree on which

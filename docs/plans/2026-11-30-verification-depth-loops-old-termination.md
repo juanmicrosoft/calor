@@ -76,9 +76,18 @@ state, including void returns and fallthrough, for unrefined by-value `int`/`boo
 parameters. Entry predicates and immutable snapshots are never rebound to exit
 versions. Checked body and postcondition arithmetic still retain their assumptions.
 Proofs carry the `scalar-ssa` dependency and retain runtime guards under #1879.
-This does not complete W0: writes with entry predicates require assignment-refinement
-recheck modeling; division in exit-state queries requires state-aware exceptional-path
-constraints. Both fail closed, as do widening declarations, by-reference/heap writes
+With entry predicates, the scalar slice requires a return-value claim that does
+not read a reassigned parameter. Entry facts stay on the input. At each `set`,
+the target's inline refinement reads `#` from the candidate and named parameters
+from the state before the write. Only the taken branch's successful rechecks
+reach the postcondition. The solver must establish a feasible normal return;
+an always-throwing assignment is not a proof. Assignment and postcondition
+guards remain in place. Cache keys distinguish the original predicates and
+their owners even when entry projection makes them identical.
+
+This does not complete W0: refined result-free and mixed exit-parameter claims,
+void exits with entry predicates and division in exit-state queries still
+fail closed, as do widening declarations, by-reference/heap writes
 and loops. A top-level explicit `proof` can also read mutable `int` and `bool`
 locals after a loop-free scalar prefix, including `if` joins. The encoder stops
 at the proof, not the function exit. Earlier exits, other proof guards, calls,
