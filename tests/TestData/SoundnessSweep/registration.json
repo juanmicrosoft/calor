@@ -5,11 +5,11 @@
   "epic": 1409,
   "executedBy": 1311,
   "dispositionedBy": 1413,
-  "registrationVersion": "5.0.0",
+  "registrationVersion": "6.0.0",
   "status": "FROZEN-AT-MERGE",
   "supersedes": {
-    "registrationVersion": "4.12.0",
-    "path": "tests/TestData/SoundnessSweep/v4.12.0/"
+    "registrationVersion": "5.0.0",
+    "path": "tests/TestData/SoundnessSweep/v5.0.0/"
   },
   "designRecord": "docs/plans/0.31-toolchain-and-sweep-record.md#successor-soundness-packet-design",
   "freeze": {
@@ -1679,8 +1679,9 @@
       },
       {
         "id": "POST-PARAM-MUTATED",
+        "requireRetainedGuard": true,
         "family": "post-state",
-        "classification": "unsupported-refused",
+        "classification": "modeled",
         "releaseCritical": true,
         "channel": "postcondition",
         "entryPoints": [
@@ -1691,7 +1692,7 @@
           "mutation"
         ],
         "casesPerBaseline": 8,
-        "title": "Parameter-only `=>` postcondition over a body that assigns the parameter: refused",
+        "title": "Refined exit reads after assignment checks, including infeasible exits",
         "templates": [
           "T-POST-MUTATED"
         ],
@@ -3771,8 +3772,9 @@
       },
       {
         "id": "BODY-REFINED-RETURN-REFUSED",
+        "requireRetainedGuard": true,
         "family": "body",
-        "classification": "unsupported-refused",
+        "classification": "modeled",
         "releaseCritical": true,
         "channel": "postcondition",
         "entryPoints": [
@@ -3785,10 +3787,61 @@
           "no-return"
         ],
         "casesPerBaseline": 2,
-        "title": "Mixed exit reads and infeasible normal returns",
+        "title": "Mixed refined exit read and infeasible normal return (historical row ID)",
         "templates": [
           "T-RECHECK-MIXED",
           "T-RECHECK-NO-RETURN"
+        ],
+        "frontEndRefusalCodes": []
+      },
+      {
+        "id": "BODY-REFINED-EXIT",
+        "requireRetainedGuard": true,
+        "family": "body",
+        "classification": "modeled",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "body",
+          "post",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "named-safe",
+          "named-bug",
+          "peer-safe",
+          "peer-bug"
+        ],
+        "casesPerBaseline": 4,
+        "title": "Repeated named writes and mixed Boolean exit reads",
+        "templates": [
+          "T-EXIT-NAMED-SAFE",
+          "T-EXIT-NAMED-BUG",
+          "T-EXIT-PEER-SAFE",
+          "T-EXIT-PEER-BUG"
+        ]
+      },
+      {
+        "id": "BODY-REFINED-EXIT-REFUSED",
+        "requireRetainedGuard": true,
+        "family": "body",
+        "classification": "unsupported-refused",
+        "releaseCritical": true,
+        "channel": "postcondition",
+        "entryPoints": [
+          "body",
+          "post",
+          "emitPost"
+        ],
+        "samplingDimensions": [
+          "division",
+          "loop"
+        ],
+        "casesPerBaseline": 2,
+        "title": "Exit reads outside the loop-free division-free scalar model",
+        "templates": [
+          "T-EXIT-DIVISION",
+          "T-EXIT-LOOP"
         ],
         "frontEndRefusalCodes": []
       }
@@ -3853,21 +3906,21 @@
   },
   "budget": {
     "contractCeilings": {
-      "s1-generated-cases": 1786,
+      "s1-generated-cases": 1798,
       "s1-timebox-days": 10,
       "s1-agent-hours": 20,
       "s1-ci-minutes": 600,
       "s1-local-machine-hours": 10,
       "paid-spend-usd": 0
     },
-    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,786 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
+    "unit": "One case execution = one case run on one baseline through all of its row's channels (including both emissions and O2 replay). The 1,798 ceiling counts case executions across B1, N1, and P845 combined; the existing 1,170-cell verifier-runtime differential and existing regression tests are not counted and are not re-run by #1311.",
     "allocation": {
       "B1": {
-        "sweep": 817,
+        "sweep": 823,
         "controls": 32
       },
       "N1": {
-        "sweep": 817,
+        "sweep": 823,
         "controls": 32
       },
       "P845": {
@@ -3875,11 +3928,11 @@
       },
       "minimizationReserve": 74,
       "unallocated": 8,
-      "total": 1786
+      "total": 1798
     },
     "reserveUse": "Only for (a) minimizing a candidate finding, (b) re-running a finding's case on the other baseline, (c) the single permitted retry of an inconclusive attempt. Reserve executions are labeled and never raise a row to clean.",
     "retryCost": "A retry is a case execution and is charged to the reserve.",
-    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 849 + 88 = 1,786. Eight refined return cases raise 1,770 by 16. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
+    "ceilingDerivation": "Decision 2: 2N + 88 = 2 x 855 + 88 = 1,798. Six refined exit cases raise 1,786 by 12. Beyond B1 and N1, six P845 controls, 74 reserve and eight unallocated remain unchanged. The reserve budgets 14 P845 availability executions, eight retry slots and 52 for minimization. Three observed timeout cases use six of those retry slots."
   },
   "execution": {
     "order": "Round-robin by case index across rows (case 1 of every row, then case 2, ...), in row order of this file; B1 and N1 alternate per case; controls run first on each baseline. A timebox stop therefore leaves coverage spread across rows instead of chosen.",
@@ -4048,7 +4101,7 @@
   "stopping": {
     "contractRules": "Contract section 8 stopping conditions 1-5 apply unchanged.",
     "s1": [
-      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,786 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
+      "Stop at the first of: 10 calendar days after this registration's merge; 20 agent-hours; 1,798 case executions; 600 CI runner-minutes; 10 local machine-hours. Record which ceiling stopped the sweep.",
       "At a stop, unreached cases are not-investigated; every release-critical row with an unreached case is INCOMPLETE and therefore BLOCKED unless a reviewed #1407 amendment raising the ceiling merges first.",
       "A finding does not stop the sweep. It is minimized from the reserve, filed, and the sweep continues in registered order.",
       "No row, template, case, classification, oracle rule, or result class changes after the freeze except by a versioned amendment to this registration (version, UTC timestamp, justification, reviewed PR, afterDecisionBearingInspection flag). An amendment cannot remove a row or case; removed items stay reported with their last status. Cases added after the freeze are labeled post-registration: they can add findings but never contribute to CLEAN-WITHIN-BUDGET."
@@ -5098,6 +5151,89 @@
         }
       ],
       "verdictChanges": []
+    },
+    {
+      "version": "6.0.0",
+      "utc": "2026-12-20T18:30:05Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2231#issuecomment-7892062094: unchanged 5.0.0 preflight failed on seven required demotions per full slot. Model direct and mixed reads on feasible refined scalar exits. Retain all old inputs and oracles, append six controls outside credit and restart observation at zero on reviewed merge.",
+      "reviewedPr": 2232,
+      "afterDecisionBearingInspection": true,
+      "kind": "re-registration",
+      "baseCommit": "dab000646e4fbef1778603a369a0d5b32424e837",
+      "event": "Pending reviewed merge of https://github.com/juanmicrosoft/calor/pull/2232; record the merge SHA and UTC time after merge",
+      "frozenAtUtc": null,
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 855,
+      "creditFreeze": "4.0.0",
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "ee018c6408ba0f69ee7a43b1b95bb69527b91566",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "eb3fdbe8c257df76865c2b7b90e7dc572d0d19445a5665231c316127fc951063",
+      "fixtureSha256": "e288fa20b6125395d1eafc23b3d082ad1a43b2a221c5a279153b823259eb0c6c",
+      "translator": {
+        "blob": "7d4b73d776d77819dbcbbc3b23e1e7b356a74822",
+        "semanticsVersion": "z3-executable-semantics-v26"
+      },
+      "rowChanges": [
+        {
+          "rows": ["POST-PARAM-MUTATED", "BODY-REFINED-RETURN-REFUSED"],
+          "from": "unsupported-refused",
+          "to": "modeled",
+          "reason": "Exit SSA follows successful candidate checks on the taken path. Both emissions must retain guards."
+        }
+      ],
+      "verdictChanges": [
+        {
+          "case": "R1-POST-PARAM-MUTATED-001",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-002",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-003",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-004",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-005",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Unsupported",
+          "reason": "All 14 admitted inputs throw at assignment. No proof credit."
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-006",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-POST-PARAM-MUTATED-008",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-BODY-REFINED-RETURN-REFUSED-001",
+          "from": "refusal-validated/Unsupported",
+          "to": "validated-proof/Proven"
+        },
+        {
+          "case": "R1-BODY-REFINED-RETURN-REFUSED-002",
+          "from": "refusal-validated/Unsupported",
+          "to": "no-claim/Unsupported",
+          "reason": "All seven admitted inputs throw at assignment. No proof credit."
+        }
+      ],
+      "unchangedVacuity": "R1-POST-PARAM-MUTATED-007 remains refusal-validated/ProvenVacuous with zero admitted inputs and no proof credit."
     }
   ]
 }

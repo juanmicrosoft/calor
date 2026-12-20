@@ -25,9 +25,9 @@ internal static class Report
     {
         var version = Version.Parse(S(registration["registrationVersion"]));
         var freeze = new Version(version.Major, 0, 0);
-        // The 5.0.0 oracle correction restarts observation, not credit. Check both the
+        // The oracle and exit-read resets restart observation, not credit. Check both the
         // proposal and any effective append against the packet that owned the allocation.
-        if (version.Major == 5)
+        if (version.Major is 5 or 6)
         {
             var archive = Path.Combine(repo, "tests/TestData/SoundnessSweep/v4.12.0");
             var prior = JsonNode.Parse(File.ReadAllText(Path.Combine(archive, "registration.json")))!;
@@ -36,13 +36,28 @@ internal static class Report
             var records = amendments.Where(a => S(a!["version"]) == "5.0.0").ToList();
             if (records.Count == 0 || records.Any(a => a!["kind"]?.GetValue<string>() != "re-registration" ||
                     a["creditFreeze"]?.GetValue<string>() != "4.0.0" || a["caseCount"]?.GetValue<int>() != priorCases.Count) ||
-                (version == freeze && cases.Count != priorCases.Count) ||
+                (version == new Version(5, 0, 0) && cases.Count != priorCases.Count) ||
                 !cases.Take(priorCases.Count).Select(c => c.Id).SequenceEqual(priorCases.Select(c => S(c!["id"]))))
                 throw new InvalidDataException("5.0.0 must preserve the 4.12.0 packet and 4.0.0 credit freeze");
-            freeze = new Version(4, 0, 0);
             var original = prior["amendmentLog"]!.AsArray().Last(a => S(a!["version"]) == "4.0.0");
             if (!JsonNode.DeepEquals(original, amendments.LastOrDefault(a => S(a!["version"]) == "4.0.0")))
                 throw new InvalidDataException("Changed 4.0.0 credit freeze");
+            if (version.Major == 6)
+            {
+                var inherited = Path.Combine(repo, "tests/TestData/SoundnessSweep/v5.0.0");
+                var effective = JsonNode.Parse(File.ReadAllText(Path.Combine(inherited, "registration.json")))!;
+                var prefix = JsonNode.Parse(File.ReadAllText(Path.Combine(inherited, "cases-index.json")))!["cases"]!.AsArray();
+                var history = effective["amendmentLog"]!.AsArray();
+                var resets = amendments.Where(a => S(a!["version"]) == "6.0.0").ToList();
+                var resetCount = cases.Count(c => templates[c.TemplateId]["addedIn"] is not { } tag || Version.Parse(S(tag)) <= freeze);
+                if (prefix.Count != priorCases.Count || history.Count > amendments.Count ||
+                    history.Where((a, i) => !JsonNode.DeepEquals(a, amendments[i])).Any() ||
+                    !cases.Take(prefix.Count).Select(c => c.Id).SequenceEqual(prefix.Select(c => S(c!["id"]))) ||
+                    resets.Count == 0 || resets.Any(a => a!["kind"]?.GetValue<string>() != "re-registration" ||
+                        a["creditFreeze"]?.GetValue<string>() != "4.0.0" || a["caseCount"]?.GetValue<int>() != resetCount))
+                    throw new InvalidDataException("6.0.0 must preserve the effective 5.0.0 prefix and 4.0.0 credit freeze");
+            }
+            freeze = new Version(4, 0, 0);
         }
         var known = registration["amendmentLog"]!.AsArray().Select(a => S(a!["version"])).ToHashSet(StringComparer.Ordinal);
         known.Add(freeze.ToString());

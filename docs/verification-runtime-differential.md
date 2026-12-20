@@ -129,7 +129,16 @@ dotnet test tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj \
   -c Release --no-build --filter "FullyQualifiedName~${fixture}." \
   --logger "trx;LogFileName=mutable.trx" --results-directory "$results"
 python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
-  --no-guard --min-passed 89 \
+  --no-guard --min-passed 98 \
+  --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Debug, goal: \"x == 0\")" \
+  --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Release, goal: \"x == 0\")" \
+  --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Debug, goal: \"result == x && x == 0\")" \
+  --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Release, goal: \"result == x && x == 0\")" \
+  --require "$fixture.RefinedBooleanExitCannotReuseEntryEquality(mode: Debug)" \
+  --require "$fixture.RefinedBooleanExitCannotReuseEntryEquality(mode: Release)" \
+  --require "$fixture.RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites" \
+  --require "$fixture.RefinedExitCacheDistinguishesLastWriteAndPassingMode" \
+  --require "$fixture.MixedExitReadsInvalidateProjectedCache" \
   --require "$fixture.EntryPredicateDoesNotFollowAnotherParametersWrite" \
   --require "$fixture.RechecksFilterOnlyTheTakenBranchAndKeepBothGuards" \
   --require "$fixture.RecheckRefutationReachesThePostcondition" \
@@ -142,11 +151,13 @@ python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
   --require "$fixture.ProofUsesTheLiveVersionAcrossColdWarmAndEditedCompiles"
 ```
 
-The TRX must contain at least 89 passing cases, including all ten named tests,
+The TRX must contain at least 98 passing cases, including all 19 named tests,
 with no skips or failures. `--no-guard` excludes only the unrelated `Z3ConsumerGuardTests`
 requirement, not runtime contract checks. A missing or empty result fails the step.
 
-The first six named checks distinguish assignment exceptions from failed postconditions,
+The first nine checks cover direct and mixed exit reads, including Debug and Release
+CLR counterexamples, live peer values and edits to warm cache inputs.
+The next six named checks distinguish assignment exceptions from failed postconditions,
 exercise entry and pre-write reads, and check cache edits and overflow. The last four
 change a body while keeping its predicate fixed. Each edit must be
 refuted, not accepted as `Proven` or served a stale proof. The buggy accumulator and explicit

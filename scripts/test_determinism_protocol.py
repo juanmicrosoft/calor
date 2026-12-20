@@ -133,6 +133,9 @@ class HistoricalTranslatorRunnerControls(unittest.TestCase):
                         prior = generated.parent / "v24/generated"
                         prior.mkdir(parents=True)
                         (prior / "translator-fixture-v24").write_bytes(b"observed v24 output")
+                        prior = generated.parent / "v25/generated"
+                        prior.mkdir(parents=True)
+                        (prior / "translator-fixture-v25").write_bytes(b"observed v25 output")
                     return replay_result if len(calls) == 1 else (0, False)
                 with mock.patch.object(dr, "run_with_timeout", side_effect=run), \
                         mock.patch.object(dr.time, "monotonic", side_effect=lambda: clock[0]):
@@ -163,6 +166,8 @@ class HistoricalTranslatorRunnerControls(unittest.TestCase):
                                  result["artifacts"]["translator-fixture-v23"])
                 self.assertEqual(dp.sha256_bytes(b"observed v24 output"),
                                  result["artifacts"]["translator-fixture-v24"])
+                self.assertEqual(dp.sha256_bytes(b"observed v25 output"),
+                                 result["artifacts"]["translator-fixture-v25"])
                 if replay_result == (0, False):
                     self.assertEqual(2, len(calls))
                     self.assertEqual("dotnet", calls[1][0][0])
@@ -174,7 +179,7 @@ class HistoricalTranslatorRunnerControls(unittest.TestCase):
                     self.assertNotEqual("completed", result["status"])
                     self.assertEqual({"Timeout" if replay_result[1] else "Crash"},
                                      {value for name, value in result["artifacts"].items()
-                                      if name not in ("translator-fixture", "translator-fixture-v3", "translator-fixture-v17", "translator-fixture-v18", "translator-fixture-v19", "translator-fixture-v20", "translator-fixture-v21", "translator-fixture-v22", "translator-fixture-v23", "translator-fixture-v24")})
+                                      if name not in ("translator-fixture", "translator-fixture-v3", "translator-fixture-v17", "translator-fixture-v18", "translator-fixture-v19", "translator-fixture-v20", "translator-fixture-v21", "translator-fixture-v22", "translator-fixture-v23", "translator-fixture-v24", "translator-fixture-v25")})
 
 
 class RegistrationTests(unittest.TestCase):
@@ -186,7 +191,7 @@ class RegistrationTests(unittest.TestCase):
 
     def test_translator_split_only_adds_to_the_old_artifact_and_contributions(self):
         old_cases, old_protocol = CASES, PROTOCOL
-        for added in ("translator-fixture-v25", "translator-fixture-v24", "translator-fixture-v23", "translator-fixture-v22", "translator-fixture-v21", "translator-fixture-v20", "translator-fixture-v19", "translator-fixture-v18", "translator-fixture-v17", "translator-fixture-v3"):
+        for added in ("translator-fixture-v26", "translator-fixture-v25", "translator-fixture-v24", "translator-fixture-v23", "translator-fixture-v22", "translator-fixture-v21", "translator-fixture-v20", "translator-fixture-v19", "translator-fixture-v18", "translator-fixture-v17", "translator-fixture-v3"):
             self.assertEqual(added, old_cases["artifacts"][-1]["name"])
             old_cases = mutate(lambda c: c["artifacts"].pop(), old_cases)
             old_protocol = mutate(lambda p: next(
@@ -195,7 +200,7 @@ class RegistrationTests(unittest.TestCase):
             )["cases"].remove("artifact:" + added), old_protocol)
             self.assertEqual(set(), codes(baseline=(old_protocol, old_cases)))
         self.assertEqual("translator-fixture", old_cases["artifacts"][-1]["name"])
-        for name in ("translator-fixture", "translator-fixture-v3", "translator-fixture-v17", "translator-fixture-v18", "translator-fixture-v19", "translator-fixture-v20", "translator-fixture-v21", "translator-fixture-v22", "translator-fixture-v23", "translator-fixture-v24", "translator-fixture-v25"):
+        for name in ("translator-fixture", "translator-fixture-v3", "translator-fixture-v17", "translator-fixture-v18", "translator-fixture-v19", "translator-fixture-v20", "translator-fixture-v21", "translator-fixture-v22", "translator-fixture-v23", "translator-fixture-v24", "translator-fixture-v25", "translator-fixture-v26"):
             changed = mutate(lambda c: next(a for a in c["artifacts"] if a["name"] == name)
                              .update(expected="changed"), CASES)
             self.assertIn("D016", codes(cases=changed, baseline=(PROTOCOL, CASES)))
@@ -539,7 +544,7 @@ class DecisionControls(unittest.TestCase):
         self.assertEqual("DISAGREE", self.klass(self.decide(records), "artifact:translator-fixture")["class"])
 
     def test_historical_and_current_translator_artifacts_are_independently_enforced(self) -> None:
-        for name in ("translator-fixture", "translator-fixture-v3", "translator-fixture-v17", "translator-fixture-v18", "translator-fixture-v19", "translator-fixture-v20", "translator-fixture-v21", "translator-fixture-v22", "translator-fixture-v23", "translator-fixture-v24", "translator-fixture-v25"):
+        for name in ("translator-fixture", "translator-fixture-v3", "translator-fixture-v17", "translator-fixture-v18", "translator-fixture-v19", "translator-fixture-v20", "translator-fixture-v21", "translator-fixture-v22", "translator-fixture-v23", "translator-fixture-v24", "translator-fixture-v25", "translator-fixture-v26"):
             for value, expected in (("0" * 64, "AGREE-FAIL"), ("Missing", "AGREE-FAIL"),
                                     (dp.sha256_bytes(b""), "AGREE-FAIL")):
                 with self.subTest(name=name, value=value):

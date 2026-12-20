@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Verification.Tests/Calor.Verification.Tests.csproj",
+  "totalDelta": 9,
+  "note": "#1878: direct and mixed refined exit reads, refusal boundaries and cache invalidation"
+}

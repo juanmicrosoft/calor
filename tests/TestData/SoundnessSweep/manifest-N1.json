@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "N1",
   "commit": "88b5d38df97fd7e438882c956b9f9dcdc7a6cef5",
-  "registrationVersion": "5.0.0",
+  "registrationVersion": "6.0.0",
   "binary": "nuget-package",
   "resultPath": "bench/correctness/false-established/v024/N1/",
   "entryPoints": {
@@ -1048,7 +1048,7 @@
     {
       "id": "N1:POST-PARAM-MUTATED",
       "row": "POST-PARAM-MUTATED",
-      "classification": "unsupported-refused",
+      "classification": "modeled",
       "releaseCritical": true,
       "channel": "postcondition",
       "entryPoints": [
@@ -2959,7 +2959,7 @@
     {
       "id": "N1:BODY-REFINED-RETURN-REFUSED",
       "row": "BODY-REFINED-RETURN-REFUSED",
-      "classification": "unsupported-refused",
+      "classification": "modeled",
       "releaseCritical": true,
       "channel": "postcondition",
       "entryPoints": [
@@ -2972,6 +2972,42 @@
         "R1-BODY-REFINED-RETURN-REFUSED-002"
       ],
       "resultPath": "bench/correctness/false-established/v024/N1/rows/BODY-REFINED-RETURN-REFUSED.jsonl"
+    },
+    {
+      "id": "N1:BODY-REFINED-EXIT",
+      "row": "BODY-REFINED-EXIT",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-REFINED-EXIT-001",
+        "R1-BODY-REFINED-EXIT-002",
+        "R1-BODY-REFINED-EXIT-003",
+        "R1-BODY-REFINED-EXIT-004"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/BODY-REFINED-EXIT.jsonl"
+    },
+    {
+      "id": "N1:BODY-REFINED-EXIT-REFUSED",
+      "row": "BODY-REFINED-EXIT-REFUSED",
+      "classification": "unsupported-refused",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-REFINED-EXIT-REFUSED-001",
+        "R1-BODY-REFINED-EXIT-REFUSED-002"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/N1/rows/BODY-REFINED-EXIT-REFUSED.jsonl"
     }
   ]
 }

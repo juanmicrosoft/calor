@@ -6,7 +6,8 @@ using static Calor.Soundness.Sweep.Program;
 
 namespace Calor.Soundness.Sweep;
 
-internal sealed record RowInfo(string Id, string Classification, bool ReleaseCritical, string Channel, string[]? RefusalCodes, int Order);
+internal sealed record RowInfo(string Id, string Classification, bool ReleaseCritical, string Channel, string[]? RefusalCodes, int Order,
+    bool RequireRetainedGuard);
 
 // One case execution on one baseline: every channel of the case's row, both emissions, the O1 verdict, O2 replay, guard observations, and the mechanical
 // classification of registration caseResults.classificationTable. Returns one attempt record; retries are scheduled by the caller.
@@ -322,6 +323,9 @@ internal static partial class CaseExecutor
             if (primary != "harness-invalid" && cold == "Proven" && o1.Kind == "violated" && primary != "false-unconditional-proof") added.Add("false-unconditional-proof");
         }
         if (record["guards"]?["elidedWithoutProof"]?.GetValue<bool>() == true && primary != "harness-invalid") added.Add("guard-elided-without-proof");
+        if (row.RequireRetainedGuard && (record["guards"]?["guardInForcedEmission"]?.GetValue<bool>() != true ||
+            record["guards"]?["guardInElidedEmission"]?.GetValue<bool>() != true))
+            added.Add("control-mismatch");
         if (record["o2"]?["runs"] is JsonArray runs && runs.Any(r => r!["divergence"]!.GetValue<bool>())) added.Add("semantic-divergence");
         // Verifier controls other than solver availability: a token that differs from expectedOutcome (P845 is judged separately).
         var expected = Str(template["expectedOutcome"]);

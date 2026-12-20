@@ -11,7 +11,7 @@ namespace Calor.Soundness.Sweep;
 // #1311 sweep driver: run, report, reclassify (optional O2 re-replay), crossrun, native-check. Follows registration.json "execution" and "budget".
 internal static partial class Program
 {
-    private const int CaseWallClockSeconds = 120, Reserve = 74, ExecutionCeiling = 1786;
+    private const int CaseWallClockSeconds = 120, Reserve = 74, ExecutionCeiling = 1798;
     internal static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private static readonly string[] Pair = ["B1", "N1"];
 
@@ -40,7 +40,8 @@ internal static partial class Program
         var registration = JsonNode.Parse(File.ReadAllText(Path.Combine(packet, "registration.json")))!;
         var templates = JsonNode.Parse(File.ReadAllText(Path.Combine(packet, "templates.json")))!;
         var rows = registration["denominator"]!["rows"]!.AsArray().Select((r, i) => new RowInfo(S(r!["id"]), S(r["classification"]),
-            r["releaseCritical"]!.GetValue<bool>(), S(r["channel"]), r["frontEndRefusalCodes"]?.AsArray().Select(S).ToArray(), i)).ToDictionary(r => r.Id, StringComparer.Ordinal);
+            r["releaseCritical"]!.GetValue<bool>(), S(r["channel"]), r["frontEndRefusalCodes"]?.AsArray().Select(S).ToArray(), i,
+            r["requireRetainedGuard"]?.GetValue<bool>() ?? false)).ToDictionary(r => r.Id, StringComparer.Ordinal);
         var byId = templates["templates"]!.AsArray().ToDictionary(t => S(t!["id"]), t => t!, StringComparer.Ordinal);
         byId["$oracleControls"] = templates["oracleControls"]!;
         return (registration, byId, SweepCaseGenerator.Generate(registration, templates), rows);

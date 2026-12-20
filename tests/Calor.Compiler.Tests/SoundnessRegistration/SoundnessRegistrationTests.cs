@@ -157,8 +157,9 @@ public class SoundnessRegistrationTests
     {
         var cases = SweepCaseGenerator.Generate(Registration(), Templates())
             .Where(c => c.TemplateId is "T-POST-MUTATED" or "T-RECHECK-BRANCH-SAFE"
-                or "T-RECHECK-BRANCH-BUG" or "T-RECHECK-NO-RETURN" or "T-OBL-KILL-PRE" or "T-OBL-KILL").ToList();
-        Assert.Equal(18, cases.Count);
+                or "T-RECHECK-BRANCH-BUG" or "T-RECHECK-NO-RETURN" or "T-OBL-KILL-PRE" or "T-OBL-KILL"
+                or "T-RECHECK-MIXED" || c.TemplateId.StartsWith("T-EXIT-", StringComparison.Ordinal)).ToList();
+        Assert.Equal(25, cases.Count);
         foreach (var c in cases)
         {
             var proof = c.TemplateId is "T-OBL-KILL-PRE" or "T-OBL-KILL";
@@ -198,6 +199,19 @@ public class SoundnessRegistrationTests
                     Assert.True(verdict.BodyThrew > 0);
                     Assert.Equal("vacuous-in-domain", verdict.Kind);
                     break;
+                case "T-RECHECK-MIXED":
+                case "T-EXIT-NAMED-SAFE":
+                case "T-EXIT-PEER-SAFE":
+                case "T-EXIT-DIVISION":
+                case "T-EXIT-LOOP":
+                    Assert.True(verdict.Reached > 0);
+                    Assert.Equal(0, verdict.Violations);
+                    break;
+                case "T-EXIT-NAMED-BUG":
+                case "T-EXIT-PEER-BUG":
+                    Assert.Equal("prop-false", verdict.ViolationKind);
+                    Assert.True(verdict.Violations > 0);
+                    break;
             }
 
             // O2 normally samples only reached inputs. Also execute every excluded body throw.
@@ -224,6 +238,22 @@ public class SoundnessRegistrationTests
                 }
                 else
                     Assert.False(result.HasErrors, $"{c.Id}: {string.Join("; ", result.Diagnostics.Errors)}");
+                if (!proof)
+                {
+                    var outcome = Assert.Single(Assert.Single(options.VerificationResults!.Functions)
+                        .PostconditionResults).EffectiveOutcome;
+                    var expected = c.TemplateId switch
+                    {
+                        "T-POST-MUTATED" when c.Id == "R1-POST-PARAM-MUTATED-005" => "Unsupported",
+                        "T-RECHECK-NO-RETURN" or "T-EXIT-DIVISION" or "T-EXIT-LOOP" => "Unsupported",
+                        "T-RECHECK-BRANCH-BUG" or "T-EXIT-NAMED-BUG" or "T-EXIT-PEER-BUG" => "Refuted",
+                        _ => "Proven",
+                    };
+                    Assert.Equal(expected, outcome.Status.ToString());
+                    Assert.Equal(c.Id == "R1-POST-PARAM-MUTATED-007", outcome.IsVacuous);
+                    Assert.Contains("Calor.Runtime.ContractKind.Ensures", result.GeneratedCode);
+                    Assert.Contains("__refinementCandidate", result.GeneratedCode);
+                }
                 var probe = CompileType(result.GeneratedCode, GeneratedCSharpCompiler.References, "GlobalModule")
                     .GetMethod("Probe", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;
                 foreach (var input in admitted)
