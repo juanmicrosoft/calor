@@ -197,8 +197,8 @@ jobs:
   compiler-shards:
     # #1749: Calor.Compiler.Tests on three runners, as in test.yml. Five test hosts on one 4-vCPU
     # runner lost the runner in the 0.30.0 release run (44947647159 attempt 1: load 36, then "The
-    # hosted runner lost communication with the server"). compiler-1 runs parts 1 and 4,
-    # compiler-2 parts 2 and 3, compiler-replay the historical replays
+    # hosted runner lost communication with the server"). compiler-1 runs parts 1 and 2,
+    # compiler-2 parts 3 and 4, compiler-replay the historical replays
     # (scripts/compiler-shard-filter.sh --job). Each job checks its own parts; `test (compiler)`
     # below checks all of them against the manifest.
     name: test (${{ matrix.name }})

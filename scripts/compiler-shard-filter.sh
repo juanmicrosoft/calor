@@ -38,8 +38,8 @@
 # commit and reruns one test with it (scripts/registered_ledger_historical_replay.py),
 # about 2-4 minutes on a hosted runner. Nine of them in the serial parts cost the
 # shard about half an hour, so the four parts exclude them and run-shard-tests.sh runs
-# them in their own test host beside the parts, on cores the serial suite leaves idle.
-# Coverage loops use --parts only: a replay measures an archived tree, not this one.
+# them in their own test host. Coverage excludes replays: a replay measures an
+# archived tree, not this one.
 #
 # Usage:
 #   bash scripts/compiler-shard-filter.sh --parts    # prints all part numbers
@@ -48,11 +48,11 @@
 # or:
 #   filter="$(bash scripts/compiler-shard-filter.sh --replay)"  # the historical replays
 # or:
-#   bash scripts/compiler-shard-filter.sh --pairs    # "1,4" and "2,3": parts the shard runs together
+#   bash scripts/compiler-shard-filter.sh --pairs    # "1,2" and "3,4"
 #
-# PAIRS (0.30, #1730): the four parts run two at a time, each in its own test host (separate
-# environment, console and CALOR_HOME). Paired by measured duration so the pairs finish close
-# together: parts 1 and 4, then 2 and 3. Coverage loops still run --parts one at a time.
+# PAIRS (#2223): keep parts 1 and 4 on separate runners in the compiler jobs
+# and in separate waves during coverage. Running them together left as little
+# as 44 MiB available on a hosted coverage runner. Each part keeps its own host.
 # or:
 #   bash scripts/compiler-shard-filter.sh --job compiler-1   # the parts one CI job runs (#1749)
 # or:
@@ -70,7 +70,7 @@ set -euo pipefail
 
 SHARD_LETTERS=("C D J U P" "B F I Y" "A E S T V")
 REPLAY_FILTER="Category=HistoricalReplay"
-PAIRS=("1,4" "2,3")
+PAIRS=("1,2" "3,4")
 JOBS=("compiler" "compiler-1" "compiler-2" "compiler-replay")
 NOT_REPLAY="Category!=HistoricalReplay"
 FILTERS=()
