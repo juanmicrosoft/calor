@@ -69,10 +69,19 @@ static assignment (SSA) form. Each `set` creates a new version. After an
 `if`, each path uses the values its branch left behind. A `let` snapshot
 keeps the version it read.
 
-For unrefined `int` and `bool` parameters passed by value, postconditions
+Without entry predicates, postconditions on by-value `int` and `bool` parameters
 check each normal exit, including early returns and `void` fallthrough.
-With entry predicates and parameter writes, the postcondition must mention
-`result` and cannot read a reassigned parameter. This excludes `void` exits.
+With entry predicates and parameter writes, all parameters and the return
+value must be `int` or `bool`. The postcondition must mention `result`, a
+reassigned parameter (`x == 0`), or both (`result == x && x == 0`). Each reassigned
+parameter it reads must be passed by value and have an inline refinement
+the verifier can recheck. Reading a reassigned, unrefined parameter in the
+same claim is unsupported.
+
+At each normal exit, `x` means the last value successfully assigned on that
+path, or the input if the path skipped every write to `x`. Entry conditions
+describe the inputs. Changing another parameter later does not recheck `x`
+against that parameter's new value.
 
 When `set` rechecks a parameter's refinement, `#` means the proposed value.
 Names refer to values just before the write. For example, with
