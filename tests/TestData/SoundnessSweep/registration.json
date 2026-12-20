@@ -4935,8 +4935,8 @@
     },
     {
       "version": "5.0.0",
-      "utc": "2026-12-20T15:12:57Z",
-      "justification": "https://github.com/juanmicrosoft/calor/issues/2225: after inspecting scheduled run 50623146279 (artifact 17365441330), check the candidate against the parameter refinement before writing x. Case 005 throws on all 14 admitted inputs before the postcondition. Restart observation at zero on reviewed merge; retain the 4.0.0 credit boundary and all verdicts.",
+      "utc": "2026-12-20T15:29:52Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/2225: after inspecting scheduled run 50623146279 (artifact 17365441330) and reviewing the initial proposal, check the candidate before writing x. POST-PARAM-MUTATED-005 throws on 14 admitted inputs before the postcondition; OBL-MUTATION-KILL-001 and -003 throw on nine and one before the proof. Restart observation at zero on reviewed merge; retain the 4.0.0 credit boundary and all verdicts.",
       "reviewedPr": 2229,
       "afterDecisionBearingInspection": true,
       "kind": "re-registration",
@@ -4947,12 +4947,9 @@
       "caseCount": 849,
       "creditFreeze": "4.0.0",
       "retiredIdCount": 24,
-      "recordedFrom": {
-        "commit": "25b74a2ae73f5e0b2301f05a15002b578702259c",
-        "runner": "local macOS ARM64"
-      },
-      "casesIndexSha256": "24946920d19d8d0a3d1796448c67641a7b5a3b46da90169e5ce2cbe927967cee",
-      "fixtureSha256": "1abd52d399d85085301c59a123797d4cdd078728cee458d71c4014ed4ff98660",
+      "recordedFrom": null,
+      "casesIndexSha256": "9304e83982f2b8b774ac6f254ebc219667ebb8186b86b725d9bf88946bb242a9",
+      "fixtureSha256": null,
       "translator": {
         "blob": "b9744da33a08e184a23ee94ae9e5b07dc4dc5cff",
         "semanticsVersion": "z3-executable-semantics-v25"
@@ -4997,6 +4994,21 @@
           "case": "R1-POST-PARAM-MUTATED-008",
           "previousOracleSha256": "ebaa4d72c2ec21687af4135b3dbab31fd95f68727eb9f6d18dada7c15d2b49db",
           "oracleSha256": "7f4a73c6a4a18a629283f902219e8d063b774489e36be2ce3c18728824ecc23f"
+        },
+        {
+          "case": "R1-OBL-MUTATION-KILL-001",
+          "previousOracleSha256": "3005d269c6bf1f230b355450fb4e4138da3969fb0a6d4864da7d72b1edc9f4a0",
+          "oracleSha256": "1a5e03ffc4614ee6e45a52222c4000bb1c8b94c8cbaf699fa32f2a5aed373693"
+        },
+        {
+          "case": "R1-OBL-MUTATION-KILL-002",
+          "previousOracleSha256": "2622c69e59f0cc47d536815711914b640fed1107b17204825f2fbd9cf7443e00",
+          "oracleSha256": "4659e96b5812fdc39ab676232947a79c89d717d26360a046a5904cb9141d40c3"
+        },
+        {
+          "case": "R1-OBL-MUTATION-KILL-003",
+          "previousOracleSha256": "37b20f72800908fcd5ffdb48c2b7bab89a3deba1f6e8740eb4cca825405ee5d2",
+          "oracleSha256": "2afabe3b123837c171cc368565c1a56a0e4e5b12debdb0f5761c5379c656adcf"
         }
       ],
       "verdictChanges": []

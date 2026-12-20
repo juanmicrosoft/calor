@@ -130,13 +130,15 @@ committing the candidate, so only normal returns test the postcondition.
 A mixed exit-parameter claim and an always-throwing assignment stay
 unsupported. These rows do not change the earlier parameter-only oracle.
 
-**5.0.0 re-registration (#2225).** `T-POST-MUTATED` now checks the candidate
-before writing `x`. In 005 all 14 admitted inputs throw during assignment;
+**5.0.0 re-registration (#2225).** `T-POST-MUTATED` and `T-OBL-KILL-PRE`
+now check the candidate before writing `x`. In POST-PARAM-MUTATED 005 all 14 admitted inputs throw during assignment;
 none reach the postcondition. In 007 no input satisfies the entry condition.
-Neither earns proof credit. O2 samples reached inputs, so the registration
+Neither earns proof credit. In OBL-MUTATION-KILL, 001 and 003 throw before
+the proof, 002 reaches it safely, and the unrefined 004 still fails the proof.
+O2 samples reached inputs, so the registration
 test also executes excluded writes in both emission modes.
 
-The eight changed oracle hashes restart the observation window on reviewed
+The eleven changed oracle hashes restart the observation window on reviewed
 merge. They do not change the allocation. Both 5.0.0 amendment records must
 name `creditFreeze: "4.0.0"` and `caseCount: 849`. The report checks the
 archived 4.12.0 ID prefix and uses the 4.0.0 count for credit throughout

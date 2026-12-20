@@ -157,14 +157,29 @@ public class SoundnessRegistrationTests
     {
         var cases = SweepCaseGenerator.Generate(Registration(), Templates())
             .Where(c => c.TemplateId is "T-POST-MUTATED" or "T-RECHECK-BRANCH-SAFE"
-                or "T-RECHECK-BRANCH-BUG" or "T-RECHECK-NO-RETURN").ToList();
-        Assert.Equal(11, cases.Count);
+                or "T-RECHECK-BRANCH-BUG" or "T-RECHECK-NO-RETURN" or "T-OBL-KILL-PRE" or "T-OBL-KILL").ToList();
+        Assert.Equal(18, cases.Count);
         foreach (var c in cases)
         {
+            var proof = c.TemplateId is "T-OBL-KILL-PRE" or "T-OBL-KILL";
             var verdict = IndependentOracle.Evaluate(c.OracleSource);
             Assert.Null(verdict.Error);
             switch (c.TemplateId)
             {
+                case "T-OBL-KILL-PRE":
+                    Assert.Equal(0, verdict.Violations);
+                    Assert.Equal(c.Id switch
+                    {
+                        "R1-OBL-MUTATION-KILL-001" => (0, 9),
+                        "R1-OBL-MUTATION-KILL-002" => (9, 0),
+                        "R1-OBL-MUTATION-KILL-003" => (0, 1),
+                        _ => throw new InvalidOperationException(c.Id),
+                    }, (verdict.Reached, verdict.BodyThrew));
+                    break;
+                case "T-OBL-KILL":
+                    Assert.Equal(0, verdict.BodyThrew);
+                    Assert.Equal(c.Id == "R1-OBL-MUTATION-KILL-004" ? 1 : 0, verdict.Violations);
+                    break;
                 case "T-POST-MUTATED":
                     Assert.Equal(0, verdict.Violations);
                     Assert.Equal(c.Id == "R1-POST-PARAM-MUTATED-005" ? 14 : 0, verdict.BodyThrew);
@@ -194,14 +209,23 @@ public class SoundnessRegistrationTests
             {
                 var options = new CompilationOptions
                 {
-                    VerifyContracts = true, ContractMode = ContractMode.Debug, ElideProvenGuards = elide,
+                    VerifyContracts = true, VerifyRefinements = proof, VerificationTimeoutMs = 5000,
+                    ContractMode = ContractMode.Debug, ElideProvenGuards = elide,
                     EnableTypeChecking = true, VerificationCacheOptions = new VerificationCacheOptions { Enabled = false },
                     StatusWriter = TextWriter.Null,
                 };
                 var result = Program.Compile(c.CalorSource, "case.calr", options);
-                Assert.False(result.HasErrors, $"{c.Id}: {string.Join("; ", result.Diagnostics.Errors)}");
+                if (c.Id is "R1-OBL-MUTATION-KILL-001" or "R1-OBL-MUTATION-KILL-003")
+                {
+                    // The failed assignment obligation is distinct from the later, unreachable proof.
+                    var diagnostic = Assert.Single(result.Diagnostics.Errors);
+                    Assert.Equal(DiagnosticCode.ObligationFailed, diagnostic.Code);
+                    Assert.Contains("Assignment to 'x' must preserve inline refinement", diagnostic.Message);
+                }
+                else
+                    Assert.False(result.HasErrors, $"{c.Id}: {string.Join("; ", result.Diagnostics.Errors)}");
                 var probe = CompileType(result.GeneratedCode, GeneratedCSharpCompiler.References, "GlobalModule")
-                    .GetMethod("Probe")!;
+                    .GetMethod("Probe", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;
                 foreach (var input in admitted)
                 {
                     object? exit;
@@ -222,8 +246,11 @@ public class SoundnessRegistrationTests
                     else
                     {
                         var error = Assert.Throws<TargetInvocationException>(() => probe.Invoke(null, input));
-                        Assert.Equal(Runtime.ContractKind.Ensures,
-                            Assert.IsType<Runtime.ContractViolationException>(error.InnerException).Kind);
+                        if (proof)
+                            Assert.StartsWith("Proof obligation [", Assert.IsType<InvalidOperationException>(error.InnerException).Message);
+                        else
+                            Assert.Equal(Runtime.ContractKind.Ensures,
+                                Assert.IsType<Runtime.ContractViolationException>(error.InnerException).Kind);
                     }
                 }
             }
