@@ -76,8 +76,12 @@ state, including void returns and fallthrough, for unrefined by-value `int`/`boo
 parameters. Entry predicates and immutable snapshots are never rebound to exit
 versions. Checked body and postcondition arithmetic still retain their assumptions.
 Proofs carry the `scalar-ssa` dependency and retain runtime guards under #1879.
-With entry predicates, a scalar return claim can read a reassigned by-value
-`int` or `bool` with an inline refinement, alone or alongside `result`.
+With inline entry predicates and parameter writes, the whole parameter list
+must consist of by-value `int` or `bool` parameters. An `int` or `bool` return
+claim can read reassigned parameters with or without their own refinements,
+alone or alongside `result`. A `void` claim reads reassigned parameters at
+early returns and fallthrough. A write to an unrefined peer creates a new
+value without rechecking any other parameter or transferring entry facts.
 The postcondition reads the last committed version on that path. Entry facts
 stay on the input. At each `set`,
 the target's inline refinement reads `#` from the candidate and named parameters
@@ -87,8 +91,7 @@ an always-throwing assignment is not a proof. Assignment and postcondition
 guards remain in place. Cache keys distinguish the original predicates and
 their owners even when entry projection makes them identical.
 
-This does not complete W0: reads of reassigned unrefined peers in this slice,
-void exits with entry predicates and division in exit-state queries still
+This does not complete W0: division and remainder in exit-state queries still
 fail closed, as do widening declarations, by-reference/heap writes
 and loops. A top-level explicit `proof` can also read mutable `int` and `bool`
 locals after a loop-free scalar prefix, including `if` joins. The encoder stops

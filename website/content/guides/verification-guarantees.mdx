@@ -72,12 +72,13 @@ keeps the version it read.
 Without entry predicates, postconditions on by-value `int` and `bool` parameters
 check each normal exit, including early returns and `void` fallthrough.
 
-With entry predicates and parameter writes, all parameters must be passed by
-value, even those the postcondition never reads. Every parameter type and the
-return type must be `int` or `bool`. The postcondition must mention `result`,
-a reassigned parameter (`x == 0`), or both (`result == x && x == 0`). Each
-reassigned parameter it reads needs its own inline refinement that the
-verifier can recheck.
+With inline entry predicates and parameter writes, every parameter must be
+a by-value `int` or `bool`, even those the postcondition never reads. The
+return type can be `int`, `bool` or `void`. The postcondition must mention
+`result`, a reassigned parameter (`x == 0`), or both (`result == x && x == 0`).
+It can read parameters without refinements too. A `void` function has no
+`result`; the verifier checks the parameter values at early returns and
+fallthrough.
 
 At each normal exit, `x` means the last value successfully assigned on that
 path, or the input if the path skipped every write to `x`. Entry conditions

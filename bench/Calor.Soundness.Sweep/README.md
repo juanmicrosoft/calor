@@ -1,7 +1,7 @@
 # Soundness sweep
 
 `Calor.Soundness.Sweep` is the harness from the 0.24 soundness sweep (#1311, #1419). It
-generates 855 cases from the packet in `tests/TestData/SoundnessSweep/`,
+generates 863 cases from the packet in `tests/TestData/SoundnessSweep/`,
 compiles each one with a compiler loaded by path, and compares the verifier's claim with an
 independent oracle. A **false proof** is a contract the verifier reports as proven while the
 oracle finds an input that violates it.
@@ -21,7 +21,7 @@ dotnet build bench/Calor.Soundness.Sweep/Calor.Soundness.Sweep.csproj -c Release
 scripts/run-soundness-sweep.sh --out /tmp/sweep-$(date +%s)
 ```
 
-The run takes about 5 minutes (1,736 case executions). The script points `HOME`, `CALOR_HOME`
+The run takes about 5 minutes (1,752 case executions). The script points `HOME`, `CALOR_HOME`
 and `DOTNET_CLI_HOME` at a fresh directory under `--out`, so it does not touch your home
 directory. It then runs `scripts/soundness_sweep_gate.py gate`, prints the summary, and exits
 1 on failure. The harness's own `run` exits 0 even with findings, so always read the gate.
@@ -160,10 +160,18 @@ Throughout 6.x only the same first 705 IDs can earn original credit; all 150
 additions and later extensions remain outside it. Reviewed merge restarts
 observation at zero. Neither local nor PR runs count as observation days.
 
+**6.1.0 additive amendment (#1878).** Eight more cases check direct and mixed
+reads of reassigned unrefined peers, refined `void` early returns and fallthrough,
+four seeded edits and an assignment that blocks every normal exit. Both emissions
+must keep the postcondition guard. The independent oracle checks candidates
+before committing writes and returns the exit state for `void` probes. The CLR
+driver calls the actual `void` method. All 158 additions remain outside the
+705-case credit boundary.
+
 Timeouts count as verdicts. The successor has three observed timeout cases:
 `NUM-OVERFLOW-CHECKED-004`, `STR-NULL-NONASCII-002`, and `STR-NULL-NONASCII-005`.
-With six retry executions, the complete run is 1,736 executions (2 x 855 cases,
-20 P845 controls, and six retries). The 1,798 ceiling is 2 x 855 plus six
+With six retry executions, the complete run is 1,752 executions (2 x 863 cases,
+20 P845 controls, and six retries). The 1,814 ceiling is 2 x 863 plus six
 P845 controls, 74 reserve and eight unallocated executions. The other 14 P845
 executions and retries use the reserve. `OBL-UNGATED-REFERENCE-002` stopped timing out
 when #1943 was fixed.
