@@ -36,7 +36,7 @@ internal static class Report
             var records = amendments.Where(a => S(a!["version"]) == "5.0.0").ToList();
             if (records.Count == 0 || records.Any(a => a!["kind"]?.GetValue<string>() != "re-registration" ||
                     a["creditFreeze"]?.GetValue<string>() != "4.0.0" || a["caseCount"]?.GetValue<int>() != priorCases.Count) ||
-                (version == freeze && cases.Count != priorCases.Count) ||
+                (version == new Version(5, 0, 0) && cases.Count != priorCases.Count) ||
                 !cases.Take(priorCases.Count).Select(c => c.Id).SequenceEqual(priorCases.Select(c => S(c!["id"]))))
                 throw new InvalidDataException("5.0.0 must preserve the 4.12.0 packet and 4.0.0 credit freeze");
             var original = prior["amendmentLog"]!.AsArray().Last(a => S(a!["version"]) == "4.0.0");

@@ -472,6 +472,87 @@ class ReportTests(unittest.TestCase):
                     self.assertIn("4.0.0 credit freeze", error.exception.stderr)
                 record["creditFreeze"] = "4.0.0"
 
+    def test_exit_reset_preserves_original_ids_after_effective_append_and_later_additions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            packet = repo / gate.PACKET
+            source = REPO_ROOT / gate.PACKET
+            for version in ("2.0.0", "3.0.0", "4.12.0", "5.0.0"):
+                for name in ("registration.json", "cases-index.json"):
+                    path = f"v{version}/{name}"
+                    write(packet / path, gate.load_json(source / path))
+            registration = gate.load_json(source / "registration.json")
+            templates = gate.load_json(source / "templates.json")
+            ids = [c["id"] for c in gate.load_json(source / "cases-index.json")["cases"]]
+            inherited = [c["id"] for c in gate.load_json(packet / "v5.0.0/cases-index.json")["cases"]]
+            self.assertEqual(849, len(inherited))
+            self.assertEqual(inherited, ids[:849])
+            for slot in ("B1", "N1"):
+                name = f"manifest-{slot}.json"
+                write(packet / name, gate.load_json(source / name))
+                write(repo / "results" / slot / "pins.json", {"binaryDirectory": "bin"})
+
+            def check():
+                write(packet / "registration.json", registration)
+                write(packet / "templates.json", templates)
+                out, _, _ = self.run_report(repo)
+                for slot in ("B1", "N1"):
+                    rows = [r for path in (out / slot / "rows").glob("*.jsonl") for r in gate.read_lines(path)]
+                    self.assertCountEqual(inherited[:705], [r["caseId"] for r in rows if "registration" not in r])
+                    self.assertCountEqual(ids[705:], [r["caseId"] for r in rows if r.get("registration") == "post-registration"])
+
+            amendments = registration["amendmentLog"]
+            proposal = next(a for a in amendments if a["version"] == "6.0.0")
+            self.assertEqual(855, proposal["caseCount"])
+            check()
+            effective = dict(proposal, event="merge")
+            amendments.append(effective)
+            check()
+            registration["registrationVersion"] = "6.99.0"
+            amendments.append({"version": "6.99.0", "kind": "additive"})
+            last = templates["templates"][-1]
+            templates["templates"].append(dict(last, id="later", addedIn="6.99.0", instances=1))
+            for slot in ("B1", "N1"):
+                path = packet / f"manifest-{slot}.json"
+                manifest = gate.load_json(path)
+                row = next(r for r in manifest["rows"] if r["row"] == last["row"])
+                row["caseIds"].append(f"R1-{last['row']}-{len(row['caseIds']) + 1:03}")
+                write(path, manifest)
+            ids.append(row["caseIds"][-1])
+            check()
+            for record in (proposal, effective):
+                for key, bad in (("caseCount", 849), ("caseCount", len(ids)), ("creditFreeze", "5.0.0")):
+                    original, record[key] = record[key], bad
+                    with self.assertRaises(subprocess.CalledProcessError) as error:
+                        check()
+                    self.assertIn("4.0.0 credit freeze", error.exception.stderr)
+                    record[key] = original
+            del templates["templates"][-1]["addedIn"]
+            with self.assertRaises(subprocess.CalledProcessError):
+                check()
+
+    def test_proven_claim_cannot_drop_a_required_guard_in_either_emission(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            case = "R1-POST-PARAM-MUTATED-001"
+            for slot in ("B1", "N1", "P845"):
+                def emission(present):
+                    return {"emitted": "Calor.Runtime.ContractKind.Ensures" if present else "return 0;",
+                            "diagnostics": [], "contracts": [{"functionName": "Probe", "postconditions": [
+                                {"outcome": {"status": "Proven", "isVacuous": False, "assumptions": []}}]}]}
+                write(out / slot / "case-results.jsonl", {"caseId": case, "bucket": "sweep", "class": "validated-proof",
+                      "addedFindings": [], "attempts": [{"path": "raw.json"}]})
+                write(out / slot / "raw.json", {"baseline": slot, "status": "executed", "bucket": "sweep",
+                      "attempt": 1, "startedUtc": "test", "durationMs": 1, "o1": {"Kind": "holds-sampled", "Reached": 1},
+                      "channels": {"CH-CONTRACT": {"forced": emission(slot != "N1"), "elided": emission(slot != "B1")}}})
+            subprocess.run(["dotnet", "bench/Calor.Soundness.Sweep/bin/Release/net10.0/Calor.Soundness.Sweep.dll",
+                            "reclassify", "--repo", REPO_ROOT, "--out", out, "--runtime-harness", "old", "--harness", "new"],
+                           cwd=REPO_ROOT, check=True, capture_output=True, text=True)
+            for slot in ("B1", "N1", "P845"):
+                result = gate.read_lines(out / slot / "case-results.jsonl")[0]
+                self.assertEqual("validated-proof", result["class"])
+                self.assertEqual(slot != "P845", "control-mismatch" in result["addedFindings"])
+
     def test_invalid_added_in_is_not_original_credit(self):
         for invalid in [None, "3.1", "2.4.0", "3.3.0"]:
             with self.subTest(invalid=invalid):
