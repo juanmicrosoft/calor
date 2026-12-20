@@ -4887,7 +4887,7 @@
       "version": "4.12.0",
       "utc": "2026-12-20T12:26:31Z",
       "justification": "https://github.com/juanmicrosoft/calor/issues/1878: append six refined scalar return controls and two refusals. Decision 2 adds 16 executions without changing reserve, original credit, oracle implementation or earlier verdicts.",
-      "reviewedPr": null,
+      "reviewedPr": 2226,
       "afterDecisionBearingInspection": true,
       "kind": "additive",
       "baseCommit": "d49636691d35cda4cdbe14690058ae33d9a7eb33",
