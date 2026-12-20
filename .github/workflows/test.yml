@@ -620,8 +620,8 @@ jobs:
   compiler-shards:
     # #1749: Calor.Compiler.Tests on three runners. Five test hosts on one 4-vCPU runner took 32-33 min
     # on a good runner and hit the 40-minute cap on slow ones with every test passing (main runs
-    # 44932686266 and 45077844186, PR #1740 twice). compiler-1 runs parts 1 and 4, compiler-2 parts 2
-    # and 3, compiler-replay the historical replays (scripts/compiler-shard-filter.sh --job). Each job
+    # 44932686266 and 45077844186, PR #1740 twice). compiler-1 runs parts 1 and 2, compiler-2 parts 3
+    # and 4, compiler-replay the historical replays (scripts/compiler-shard-filter.sh --job). Each job
     # checks its own parts; `tests (compiler)` below checks all of them against the manifest.
     # The checkout includes the recursively checked-out corpus ratchets.
     name: tests (${{ matrix.name }})
