@@ -64,6 +64,34 @@ The parameter-poststate fix rejects unmodeled mutations, including implicit
 getter/conversion paths that may mutate ref aliases, rather than claiming a
 proof. Read the returned status and retain runtime checks where supported.
 
+In loop-free code, the verifier tracks `int` and `bool` locals in single
+static assignment (SSA) form. Each `set` creates a new version. After an
+`if`, each path uses the values its branch left behind. A `let` snapshot
+keeps the version it read.
+
+For unrefined `int` and `bool` parameters passed by value, postconditions
+check each normal exit, including early returns and `void` fallthrough.
+With entry predicates and parameter writes, the postcondition must mention
+`result` and cannot read a reassigned parameter. This excludes `void` exits.
+
+When `set` rechecks a parameter's refinement, `#` means the proposed value.
+Names refer to values just before the write. For example, with
+`(int:x | (# >= x))` and input `0`, `set x 2` passes. A subsequent `set x 1`
+checks `1 >= 2`, not `1 >= 0`, and throws before changing `x`. Only successful
+checks on the taken path reach the postcondition. The verifier must establish
+that a normal return is possible. An assignment that always throws proves nothing.
+
+A top-level `proof` reads mutable locals at that statement, not at return.
+The preceding code can include `if` branches but not earlier exits, other
+proof guards, calls, division or parameter writes. By-reference parameters
+and refinements also exclude this proof path.
+
+This scalar model rejects loops, width-changing bindings, writes through
+references, heap updates and division in parameter exit-state queries.
+Encoding stops after 1,024 steps across branches. Even when the status is
+`proven`, `scalar-ssa` keeps runtime checks in place, including assignment
+rechecks and postcondition guards.
+
 ### Integer overflow policy
 
 Native Calor defaults to **TRAP**, using checked arithmetic. For example,

@@ -68,6 +68,12 @@ allocation can also be proven from its size. The compiler keeps the throw,
 the postcondition guard and CLR bounds checks. A dereference alone does not
 establish non-nullness, and `List<T>.Count` is not an array length.
 
+For loop-free `int` and `bool` code, `scalar-ssa` tracks the value after
+each `set`. A top-level `proof` reads locals at that statement. Postconditions
+check normal exits instead. With entry predicates and parameter writes, the
+postcondition must mention `result` without reading a reassigned parameter.
+`proven (elision held)` keeps runtime checks, including assignment rechecks.
+
 Strict checks **conditional normal-return correctness**. For inputs meeting
 the entry conditions, the stated postconditions must hold if the body returns
 normally. This does not establish termination, exception freedom or a complete
