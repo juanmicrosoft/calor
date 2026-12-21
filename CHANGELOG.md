@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Verification
+
+Run `calor verify <file> --obligations --strict` to check contracts and
+proof obligations without emitting C# or changing build defaults. Exit `0`
+requires complete coverage and clean proofs for normal returns, not proof
+of termination. A failure (`1`) takes precedence over incomplete verification
+(`3`), which includes empty or fully exempt scopes. Using `--strict` without
+`--obligations` exits `2`.
+
+At unambiguous same-module calls, including constructors, the verifier can
+check arguments against parameter refinements for matching `bool` or integer
+types. In loop-free code, it can track `int` and `bool` assignments across
+branches and prove lengths, index bounds and element values for some freshly
+allocated `int[]` arrays. These proofs keep the runtime checks in place.
+
 ### Loop invariants
 
 `while`, `do`, both forms of `for` and `each` now accept `invariant condition`
@@ -38,6 +53,9 @@ The frozen inputs, source-clause denominators and limitations are in
 
 ### Fixed
 
+- **The verifier no longer falsely proves `x + (1 + 1) > x` for every `uint`
+  input** (#2210). The compound `int` constant keeps the addition unsigned,
+  so unchecked arithmetic wraps to zero when `x` is `4294967294`.
 - **A `match` over a `bool` that misses a case now gets a warning** (#2002).
   `return match open` with only `case true` compiled with no diagnostic, and the generated
   C# threw `SwitchExpressionException` when `open` was `false`. The check for this,
