@@ -5397,6 +5397,31 @@
         "semanticsVersion": "z3-executable-semantics-v27"
       },
       "verdictChanges": []
+    },
+    {
+      "version": "6.1.0",
+      "utc": "2026-12-20T22:36:56Z",
+      "justification": "https://github.com/juanmicrosoft/calor/issues/1878: append direct and mixed unrefined peer reads, refined void exits, four seeded body edits and one infeasible assignment refusal. Decision 2 adds 16 executions without changing reserve, original credit, oracle implementation or earlier verdicts.",
+      "reviewedPr": 2235,
+      "afterDecisionBearingInspection": true,
+      "kind": "additive",
+      "baseCommit": "2426a2c754c069107871859d2f9b0e9712cd1d9f",
+      "event": "ad49fecb7c5051d8bc303b572d04887072f2f4c9",
+      "frozenAtUtc": "2026-12-21T00:28:14Z",
+      "decisionBearingInspectionBeforeFreeze": true,
+      "caseCount": 863,
+      "retiredIdCount": 24,
+      "recordedFrom": {
+        "commit": "2edda38b61920d9efe40d755c950ad57f96c06b1",
+        "runner": "local macOS ARM64"
+      },
+      "casesIndexSha256": "6adf68890aac45c3663103e75b6d35c38c14ca32f2c5295a5ee359c135ef5d93",
+      "fixtureSha256": "785fc605f6feff890d9799578792c0b9c2f0dc27501cc74bc7d97a8cf6fbdc28",
+      "translator": {
+        "blob": "32dd578c4b69cdd744ce5af68df68af23a5f5cc6",
+        "semanticsVersion": "z3-executable-semantics-v27"
+      },
+      "verdictChanges": []
     }
   ]
 }
