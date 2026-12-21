@@ -114,6 +114,7 @@ jobs:
           python3 scripts/test_tier2_verification.py
           python3 scripts/test_benchmark_publication_gate.py
           python3 scripts/test_reproducible_builds.py
+          python3 scripts/test_evidence_readiness.py
           python3 scripts/test_release_checks.py
           python3 scripts/test_ppe1_historical_replay.py
           python3 scripts/test_registered_ledger_historical_replay.py
