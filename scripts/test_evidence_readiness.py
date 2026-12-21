@@ -13,18 +13,68 @@ from pathlib import Path
 from unittest import mock
 
 import evidence_readiness as readiness
-from test_soundness_sweep_gate import Sweep, write
+from test_soundness_sweep_gate import CASES, EXPECTED, Sweep, write
 
 CANDIDATE = "a" * 64
 REVISION = "b" * 40
 COMPILER = "c" * 64
 
 
+class ReadinessSweep(Sweep):
+    """Complete retained-attempt shapes, without running a compiler or solver."""
+
+    def __init__(self, root):
+        super().__init__(root)
+        self.results["P845"] = {case: dict(EXPECTED[case]) for case in CASES[:3]}
+
+    def judge(self, *args):
+        report = super().judge(*args)
+        cases = {}
+        for index, identifier in enumerate(CASES):
+            cases[identifier] = {
+                "id": identifier,
+                "row": ("CTRL-POSITIVE", "CTRL-NEGATIVE", "CTRL-RETRO-845", "B")[index],
+                "template": f"template-{index}",
+                "calorSha256": "1" * 64, "oracleSha256": "2" * 64, "primeSha256": None,
+            }
+        write(self.repo / readiness.sweep_gate.PACKET / "cases-index.json", {"cases": list(cases.values())})
+
+        def complete(raw, case, slot, token):
+            raw.update(baseline=slot, caseId=case["id"])
+            if raw.get("status") == "over-time":
+                raw["lateObservation"].setdefault("status", "executed")
+                complete(raw["lateObservation"], case, slot, token)
+                return
+            raw.update(
+                rowId=case["row"], templateId=case["template"],
+                caseSha256={"calor": case["calorSha256"], "oracle": case["oracleSha256"], "prime": None},
+                claim={"claimFound": True, "compileErrors": [], "token": token},
+                forcedClaim={"claimFound": True, "compileErrors": [], "token": token},
+                channels={"CH-CONTRACT": {"elided": {}, "forced": {}}},
+                guards={"applicable": False}, o1={"Kind": "holds-sampled"},
+                o2={"status": "not-applicable"},
+            )
+            raw.setdefault("addedFindings", [])
+
+        for slot in readiness.sweep_gate.SLOTS:
+            path = self.out / slot / "case-results.jsonl"
+            records = readiness.sweep_gate.read_lines(path)
+            for record in records:
+                for attempt in record["attempts"]:
+                    raw_path = self.out / slot / attempt["path"]
+                    raw = json.loads(raw_path.read_text())
+                    complete(raw, cases[record["caseId"]], slot, record["token"])
+                    write(raw_path, raw)
+                    attempt.update(status=raw["status"], token=raw.get("claim", {}).get("token"))
+            path.write_text("".join(json.dumps(record) + "\n" for record in records))
+        return report
+
+
 class ReadinessTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
-        self.sweeps = [Sweep(self.root / f"sweep-{n}") for n in (1, 2)]
+        self.sweeps = [ReadinessSweep(self.root / f"sweep-{n}") for n in (1, 2)]
         for sweep in self.sweeps:
             self.assertEqual([], sweep.judge()["failures"])
             for name in ("registration.json", "templates.json", "manifest-B1.json", "manifest-N1.json"):
@@ -99,7 +149,7 @@ class ReadinessTests(unittest.TestCase):
                 sweep = self.sweeps[0]
                 sweep.extra_attempts[("B1", "R1-A-001")] = [{
                     "status": "over-time", "lateObservation": {"class": kind},
-                }]
+                }, {"status": "executed", "class": "validated-proof"}]
                 sweep.judge()
                 report = self.evaluate()
                 self.assert_rejected(report, kind)
@@ -264,6 +314,50 @@ class ReadinessTests(unittest.TestCase):
         self.assert_rejected(self.evaluate(), "duplicate JSON key")
         path.write_text("{incomplete")
         self.assertFalse(self.evaluate()["ready"])
+
+    def test_partial_p845_results_and_duplicate_finals_fail(self):
+        sweep = self.sweeps[0]
+        path = sweep.out / "P845" / "case-results.jsonl"
+        lines = path.read_text().splitlines()
+        for omitted in range(len(lines)):
+            with self.subTest(omitted=omitted):
+                path.write_text("\n".join(line for index, line in enumerate(lines) if index != omitted) + "\n")
+                self.assert_rejected(self.evaluate(), "required cases not executed")
+        for slot in readiness.sweep_gate.SLOTS:
+            path = sweep.out / slot / "case-results.jsonl"
+            sweep.judge()
+            original = path.read_text()
+            prior = json.loads(original.splitlines()[0])
+            prior["class"] = "false-unconditional-proof"
+            path.write_text(json.dumps(prior) + "\n" + original)
+            self.assert_rejected(self.evaluate(), "duplicate case IDs")
+
+    def test_incomplete_or_stale_raw_attempt_payloads_fail(self):
+        sweep = self.sweeps[0]
+        path = sweep.out / "B1" / "attempts" / "R1-A-001" / "sweep-attempt-1.json"
+        original = json.loads(path.read_text())
+        write(path, {})
+        self.assert_rejected(self.evaluate(), "raw attempt identity mismatch")
+        for field in ("status", "class", "claim", "forcedClaim", "guards", "channels", "o1", "o2"):
+            with self.subTest(field=field):
+                raw = copy.deepcopy(original)
+                del raw[field]
+                write(path, raw)
+                self.assert_rejected(self.evaluate(), "incomplete raw attempt")
+        raw = copy.deepcopy(original)
+        raw["caseSha256"]["calor"] = "0" * 64
+        write(path, raw)
+        self.assert_rejected(self.evaluate(), "stale raw attempt inputs")
+        raw = copy.deepcopy(original)
+        raw["claim"]["token"] = "Unsupported"
+        write(path, raw)
+        self.assert_rejected(self.evaluate(), "raw attempt and summary token differ")
+
+    def test_unreferenced_retained_finding_cannot_be_hidden(self):
+        sweep = self.sweeps[0]
+        path = sweep.out / "B1" / "attempts" / "R1-A-001" / "unreferenced.json"
+        write(path, {"class": "false-unconditional-proof"})
+        self.assert_rejected(self.evaluate(), "retained raw attempts differ")
 
 
 if __name__ == "__main__":

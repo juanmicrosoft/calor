@@ -54,6 +54,53 @@ def _integer(value, label: str) -> int:
     return value
 
 
+def _attempt(raw: dict, case: dict, slot: str) -> None:
+    label = f"{slot}/{case['id']}"
+    _require(raw.get("baseline") == slot and raw.get("caseId") == case["id"],
+             f"{label}: raw attempt identity mismatch")
+    status = raw.get("status")
+    _require(status in {"executed", "over-time", "crashed", "harness-crash"},
+             f"{label}: incomplete raw attempt status")
+    if status == "over-time":
+        late = raw.get("lateObservation")
+        _require(isinstance(late, dict), f"{label}: missing late observation")
+        _attempt(late, case, slot)
+        return
+    if status in {"crashed", "harness-crash"}:
+        _require(isinstance(raw.get("crash"), str) and bool(raw["crash"]),
+                 f"{label}: missing crash details")
+        return
+    _require(raw.get("rowId") == case["row"] and raw.get("templateId") == case["template"],
+             f"{label}: raw attempt registration mismatch")
+    hashes = raw.get("caseSha256")
+    _require(hashes == {"calor": case["calorSha256"], "oracle": case["oracleSha256"],
+                        "prime": case.get("primeSha256")}, f"{label}: stale raw attempt inputs")
+    for name in ("claim", "forcedClaim"):
+        claim = raw.get(name)
+        _require(isinstance(claim, dict) and type(claim.get("claimFound")) is bool
+                 and isinstance(claim.get("compileErrors"), list),
+                 f"{label}: incomplete raw attempt {name}")
+        if claim["claimFound"]:
+            _require("token" in claim and claim["token"] in {
+                None, "Proven", "ProvenVacuous", "Discharged", "Assumed", "Unsupported",
+                "TimeoutOrUnavailable", "Failed", "Boundary",
+            }, f"{label}: incomplete raw attempt token")
+    _require(isinstance(raw.get("class"), str) and bool(raw["class"])
+             and isinstance(raw.get("addedFindings"), list),
+             f"{label}: incomplete raw attempt classification")
+    _require(isinstance(raw.get("channels"), dict) and bool(raw["channels"])
+             and all(isinstance(value, dict) and bool(value) for value in raw["channels"].values()),
+             f"{label}: incomplete raw attempt channels")
+    _require(isinstance(raw.get("guards"), dict)
+             and type(raw["guards"].get("applicable")) is bool
+             and (raw["guards"]["applicable"] is False
+                  or type(raw["guards"].get("observed")) is bool),
+             f"{label}: incomplete raw attempt guards")
+    _require(isinstance(raw.get("o1"), dict) and isinstance(raw["o1"].get("Kind"), str)
+             and isinstance(raw.get("o2"), dict) and isinstance(raw["o2"].get("status"), str),
+             f"{label}: incomplete raw attempt oracle/replay")
+
+
 def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path = ROOT) -> dict:
     """Rejudge raw results using a separately governed plan and trusted checker/fixture."""
     result = {
@@ -69,7 +116,10 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
     def capture(path: Path) -> bytes:
         _require(not path.is_symlink(), f"symlink evidence is unsupported: {path}")
         raw = path.read_bytes()
-        inputs[str(path.resolve())] = hashlib.sha256(raw).hexdigest()
+        identifier, digest = str(path.resolve()), hashlib.sha256(raw).hexdigest()
+        _require(identifier not in inputs or inputs[identifier] == digest,
+                 f"evidence changed during validation: {path}")
+        inputs[identifier] = digest
         return raw
 
     def load(path: Path) -> dict:
@@ -104,6 +154,7 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
         report_exit = _integer(status.get("report"), "sweep report exit")
         observation.update(runExit=run_exit, reportExit=report_exit)
         out = directory / "results"
+        cases = {case["id"]: case for case in load(repo / sweep_gate.PACKET / "cases-index.json")["cases"]}
         for slot in sweep_gate.SLOTS:
             pins = load(out / slot / "pins.json")
             _require(pins.get("registrationCommit") == plan["sourceRevision"],
@@ -128,6 +179,14 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
                      f"{slot}: matching native solver loaded-image evidence missing or ambiguous")
             records = sweep_gate.read_lines(out / slot / "case-results.jsonl")
             _require(bool(records), f"{slot}: missing case results")
+            identifiers = [record["caseId"] for record in records]
+            _require(len(identifiers) == len(set(identifiers)), f"{slot}: duplicate case IDs")
+            expected = {identifier for identifier, case in cases.items()
+                        if slot != "P845" or case["row"] in {
+                            "CTRL-POSITIVE", "CTRL-NEGATIVE", "CTRL-RETRO-845",
+                        }}
+            _require(set(identifiers) == expected, f"{slot}: required cases not executed or unexpected cases present")
+            retained = set()
             for record in records:
                 attempts = record.get("attempts")
                 _require(isinstance(attempts, list) and bool(attempts),
@@ -136,6 +195,19 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
                     path = locate(out / slot, attempt.get("path"))
                     _require(path.resolve().is_relative_to((out / slot).resolve()),
                              f"{slot}: attempt path escapes sweep output")
+                    _require(path.resolve() not in retained, f"{slot}: raw attempt reused")
+                    retained.add(path.resolve())
+                    raw = load(path)
+                    _attempt(raw, cases[record["caseId"]], slot)
+                    for field in ("status", "class"):
+                        _require(attempt.get(field) == raw.get(field),
+                                 f"{slot}: raw attempt and summary {field} differ")
+                    _require(attempt.get("token") == raw.get("claim", {}).get("token"),
+                             f"{slot}: raw attempt and summary token differ")
+                _require(record.get("token") == raw.get("claim", {}).get("token"),
+                         f"{slot}: final token differs from retained attempt")
+            _require(retained == {path.resolve() for path in (out / slot / "attempts").rglob("*.json")},
+                     f"{slot}: retained raw attempts differ from referenced attempts")
         judgement = sweep_gate.judge(repo, out, run_exit, report_exit)
         observation["executed"] = judgement["executed"]
         for message in judgement["failures"]:

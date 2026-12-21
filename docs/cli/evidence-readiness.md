@@ -122,9 +122,13 @@ The sweep is
 **macOS ARM64 only**, not a deployment-platform matrix. The trusted checker's
 current registered packet and expected verdicts govern rejudging.
 
-The existing gate checks complete cases, actual run/report exits, availability
-and mutation controls, known counterexamples, all retained attempts and late
-observations. Its refusal and timeout semantics are unchanged. Readiness reports
+The existing gate checks actual run/report exits, availability and mutation
+controls, known counterexamples, retained attempts and late observations.
+Readiness additionally requires every registered case in B1/N1 and every
+positive, negative and retrospective control in P845. It refuses duplicate
+case IDs, incomplete or stale raw-attempt payloads, unreferenced attempts,
+and summaries that disagree with the raw observations. The existing gate's
+refusal and timeout semantics are unchanged. Readiness reports
 `verifier-finding`, `invalid-evidence`, `verdict-change`, and timeout-related
 differences separately; unknown/refusal never becomes a proof. Missing or
 malformed files, stale candidate/compiler/source identity, unavailable solver
