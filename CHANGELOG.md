@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-22
+
+Calor 0.35 adds strict verification and loop invariants. This release
+publishes no new benchmark results.
+
 ### Verification
 
 Run `calor verify <file> --obligations --strict` to check contracts and
@@ -31,25 +36,49 @@ iteration, `release` checks only on entry, and `off` skips the checks.
 
 ### Verification evidence
 
-The 0.35 entry baseline is frozen before verifier changes. Both authored
-corpus layers have no clean proofs yet. The kernel layers use different
-contracts, so their counts are not a compiler improvement comparison.
+Each cell shows verification goals at entry (`c42bbabf174c2dc0b81693da4cb17ed3fdf31740`)
+and before release (`d46354432c1353ef1d3bc7a2206cd50c377cd90c`), in that order.
+The [scheduled corpus report](https://github.com/juanmicrosoft/calor/actions/runs/50806893733)
+used unlocked trust roots (no policy). Neither corpus layer gained a clean proof.
+The kernel layers use different contracts. Generated goals can change the totals
+even when the source clauses stay the same.
 
-| Stratum/layer | Proven | Assumed | Unsupported | Runtime-only |
+| Layer | Proven | Assumed | Unsupported | Runtime-only |
 |---|---:|---:|---:|---:|
-| Corpus, hand | 0 | 0 | 9 | 0 |
-| Corpus, agent | 0 | 0 | 10 | 0 |
-| Kernel, as authored | 10 | 0 | 109 | 51 |
-| Kernel, hand | 14 | 7 | 149 | 51 |
+| Corpus, hand | 0 → 0 | 0 → 0 | 9 → 9 | 0 → 0 |
+| Corpus, agent | 0 → 0 | 0 → 0 | 10 → 10 | 0 → 0 |
+| Kernel, as authored | 10 → 11 | 0 → 1 | 109 → 124 | 51 → 51 |
+| Kernel, hand | 14 → 16 | 7 → 8 | 149 → 163 | 51 → 51 |
 
-Assumed results depend on checked arithmetic (six) or the reference model
-(one); they are not clean Proven. Runtime-only input refinements stay guarded.
-Refinement satisfiability is separate and is not proof.
+Assumed goals are not clean proofs. A goal can depend on multiple assumptions.
+
+| Kernel layer | Checked arithmetic | Reference model | Array parameter separation |
+|---|---:|---:|---:|
+| As authored | 0 → 1 | 0 → 1 | 0 → 1 |
+| Hand | 6 → 7 | 1 → 2 | 0 → 1 |
+
+Runtime-only input refinements stay guarded. Refinement satisfiability is
+separate and is not proof. See [#1843](https://github.com/juanmicrosoft/calor/issues/1843)
+for the verification counts at the release commit.
+
 Build `tools/Calor.ProofInventory` in Release, then run
 `python3 scripts/proof_yield.py --output proof-yield.json` with a fresh output
 path to print the same entry table beside the current compiler's results.
 The frozen inputs, source-clause denominators and limitations are in
-`bench/proof-yield/README.md`. Release-commit results are still pending.
+`bench/proof-yield/README.md`.
+
+### Release health
+
+- **Silent wrong-output reports since 0.34.0: 0 new reports** under the 0.25
+  definition among the nine issues opened from publication through 2026-12-21
+  at 19:48 UTC. In [#2210](https://github.com/juanmicrosoft/calor/issues/2210),
+  the verifier reported a false proof, but the generated code retained the
+  runtime guard. It did not silently produce a wrong result.
+- **Pre-release soundness sweep streak: one qualifying UTC day** as of
+  [2026-12-21](https://github.com/juanmicrosoft/calor/actions/runs/50830598528/job/156876500126).
+  See [#2243](https://github.com/juanmicrosoft/calor/pull/2243) for the sweep
+  record for the exact release commit.
+- **Merge-to-publication lag: not measured** for this release.
 
 ### Fixed
 
