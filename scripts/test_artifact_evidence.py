@@ -27,6 +27,7 @@ class ArtifactEvidenceTests(unittest.TestCase):
         self.compiler.write_bytes(b"compiler fixture")
         self.counter = self.root / "toolchain/counter.dll"
         self.counter.write_bytes(b"counter fixture")
+        (self.root / "toolchain/Calor.Runtime.dll").write_bytes(b"runtime fixture")
         (self.root / "toolchain/z3-native").write_bytes(b"native fixture")
         (self.root / "toolchain/z3-managed").write_bytes(b"managed fixture")
         state = dict(formatVersion="4.1", compilerHash="compiler", optionsHash="options",
@@ -80,6 +81,14 @@ class ArtifactEvidenceTests(unittest.TestCase):
 
     def check(self, record):
         return evidence.check_identity(self.root, self.output, record["candidate"])
+
+    def readiness_plan(self):
+        return dict(sourceRevision=self.config["sourceRevision"],
+                    compilerSha256=self.inventory["compilerSha256"],
+                    runtimeSha256=evidence.digest(b"runtime fixture"),
+                    managedZ3Sha256=self.inventory["options"]["z3ManagedSha256"],
+                    nativeZ3Sha256=self.inventory["options"]["z3NativeSha256"],
+                    repetitions=2, validations=[dict(id="control")])
 
     def test_roundtrip_preserves_inventory_and_detects_final_assembly_change(self):
         raw = json.dumps(self.inventory, indent=3) + "\n"
@@ -221,17 +230,14 @@ class ArtifactEvidenceTests(unittest.TestCase):
 
     def test_readiness_absence_fails_closed(self):
         record = self.capture()
-        self.config_path.write_text(json.dumps(dict(sourceRevision=self.config["sourceRevision"],
-                                                    compilerSha256=self.inventory["compilerSha256"])))
+        self.config_path.write_text(json.dumps(self.readiness_plan()))
         with patch.dict(sys.modules, {"evidence_readiness": None}):
             with self.assertRaisesRegex(ValueError, "readiness validator unavailable"):
                 evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
 
     def test_readiness_recomputed_and_raw_inputs_checked_without_effect_claim(self):
         record = self.capture()
-        self.config_path.write_text(json.dumps(dict(sourceRevision=self.config["sourceRevision"],
-                                                    compilerSha256=self.inventory["compilerSha256"],
-                                                    repetitions=2, validations=[dict(id="control")])))
+        self.config_path.write_text(json.dumps(self.readiness_plan()))
         report = dict(schemaVersion=1, candidate=record["candidate"], ready=True, failures=[],
                       attempts=[dict(kind="sweep", attempt=n, directory=f"fixture-{n}", runExit=0,
                                      reportExit=0, executed=1) for n in (1, 2)] +
@@ -259,6 +265,15 @@ class ArtifactEvidenceTests(unittest.TestCase):
             self.assertEqual(report, result["readiness"])
             self.config_path.write_text(self.config_path.read_text() + " ")
             with self.assertRaisesRegex(ValueError, "plan is not"):
+                evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+
+    def test_readiness_cannot_pin_a_different_runtime_or_solver(self):
+        record = self.capture()
+        for field in ("runtimeSha256", "managedZ3Sha256", "nativeZ3Sha256"):
+            plan = self.readiness_plan()
+            plan[field] = "0" * 64
+            self.config_path.write_text(json.dumps(plan))
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "runtime/solver differs"):
                 evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
 
 

@@ -148,6 +148,10 @@ def check_inventory(root, config, rows, report, *, observed_root=None):
             and options.get("cacheEnabled") is False,
             "Inventory must observe both channels without cache")
     tools = members(rows, "toolchain")
+    tool_directory = Path(config["compiler"]).parent
+    require(tool_directory == Path(config["counter"]).parent
+            and (tool_directory / "Calor.Runtime.dll").as_posix() in tools,
+            "Capture a colocated compiler, counter and Calor.Runtime.dll")
     require(report["compilerSha256"] == tools[config["compiler"]]
             and report["adapterSha256"] == tools[config["counter"]],
             "Inventory used a different compiler/counter binary")
@@ -267,9 +271,16 @@ def release_check(root, output, candidate, plan):
     plan_bytes = plan.read_bytes()
     policy = read_json(plan)
     record = read_json(output / "record.json")
-    require(policy["sourceRevision"] == record["descriptor"]["configuration"]["sourceRevision"]
+    config = record["descriptor"]["configuration"]
+    tools = members(record["descriptor"]["files"], "toolchain")
+    runtime = (Path(config["compiler"]).parent / "Calor.Runtime.dll").as_posix()
+    require(policy["sourceRevision"] == config["sourceRevision"]
             and policy["compilerSha256"] == inventory["compilerSha256"],
             "Readiness plan source/compiler differs from artifact descriptor")
+    require(policy["runtimeSha256"] == tools[runtime]
+            and policy["managedZ3Sha256"] == inventory["options"]["z3ManagedSha256"]
+            and policy["nativeZ3Sha256"] == inventory["options"]["z3NativeSha256"],
+            "Readiness plan runtime/solver differs from artifact descriptor")
     # This is deliberately unavailable until the independently owned #1704 lands.
     try:
         from evidence_readiness import validate_readiness

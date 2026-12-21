@@ -37,6 +37,9 @@ inputs must match that commit's bytes. `baselineRef` is the independently chosen
 full base commit for the existing classifier/review packet, not an author-selected
 shortcut around obligation governance.
 
+Use the inventory host's single colocated build output for the compiler,
+counter, `Calor.Runtime.dll` and solver binaries, not mixed installations.
+
 ```json
 {
   "schemaVersion": 1,
@@ -167,6 +170,9 @@ and raw-input digests, and rechecks artifact identity afterwards. Missing
 #1704 code, missing/stale/failed/skipped evidence or reporting failure blocks
 release. Readiness is excluded from the candidate descriptor to avoid a
 circular identity; the separately governed plan binds to that candidate.
+Its `runtimeSha256`, `managedZ3Sha256` and `nativeZ3Sha256` must also match
+the captured Calor runtime and the inventory's actual managed/native solver
+identities; a matching compiler alone is insufficient.
 Require exit 0 and `ready: true`; exit 1 is refusal and usage errors exit 2.
 Never replace a failed attempt with a successful retry.
 
