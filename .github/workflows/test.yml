@@ -273,14 +273,21 @@ jobs:
             -c Release --no-build --filter "FullyQualifiedName~${fixture}." \
             --logger "trx;LogFileName=mutable.trx" --results-directory "$results"
           python3 scripts/test_z3_hermetic.py --check-trx "$results/mutable.trx" \
-            --no-guard --min-passed 98 \
+            --no-guard --min-passed 105 \
             --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Debug, goal: \"x == 0\")" \
             --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Release, goal: \"x == 0\")" \
             --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Debug, goal: \"result == x && x == 0\")" \
             --require "$fixture.RefinedExitReadsUseOnlySuccessfulWrites(mode: Release, goal: \"result == x && x == 0\")" \
             --require "$fixture.RefinedBooleanExitCannotReuseEntryEquality(mode: Debug)" \
             --require "$fixture.RefinedBooleanExitCannotReuseEntryEquality(mode: Release)" \
-            --require "$fixture.RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites" \
+            --require "$fixture.RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites(peer: \"int:y\")" \
+            --require "$fixture.RefinedExitDoesNotReassertTheEntryPredicateAfterPeerWrites(peer: \"int:y | (# >= 0)\")" \
+            --require "$fixture.PeerExitUsesTheLastWriteWithoutRecheckingTheOtherParameter(mode: Debug, goal: \"x != y\")" \
+            --require "$fixture.PeerExitUsesTheLastWriteWithoutRecheckingTheOtherParameter(mode: Release, goal: \"result == x && x != y\")" \
+            --require "$fixture.RefinedVoidExitsCheckBothEarlyReturnAndFallthrough(mode: Debug, witness: 1)" \
+            --require "$fixture.RefinedVoidExitsCheckBothEarlyReturnAndFallthrough(mode: Release, witness: 0)" \
+            --require "$fixture.PeerWriteInvalidatesHeldExitProofAndCannotRescueFailedCandidates(output: \"int\", goal: \"result == y && y == 0\", tail: \"\nreturn y\")" \
+            --require "$fixture.PeerWriteInvalidatesHeldExitProofAndCannotRescueFailedCandidates(output: \"void\", goal: \"y == 0\", tail: \"\")" \
             --require "$fixture.RefinedExitCacheDistinguishesLastWriteAndPassingMode" \
             --require "$fixture.MixedExitReadsInvalidateProjectedCache" \
             --require "$fixture.EntryPredicateDoesNotFollowAnotherParametersWrite" \

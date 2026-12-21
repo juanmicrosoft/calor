@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "B1",
   "commit": "72a0a855d8cd7f1e85c5bcd99474b83d1556d4e1",
-  "registrationVersion": "6.0.0",
+  "registrationVersion": "6.1.0",
   "binary": "built-from-tag",
   "resultPath": "bench/correctness/false-established/v024/B1/",
   "entryPoints": {
@@ -3008,6 +3008,44 @@
         "R1-BODY-REFINED-EXIT-REFUSED-002"
       ],
       "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-REFINED-EXIT-REFUSED.jsonl"
+    },
+    {
+      "id": "B1:BODY-PEER-VOID",
+      "row": "BODY-PEER-VOID",
+      "classification": "modeled",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-PEER-VOID-001",
+        "R1-BODY-PEER-VOID-002",
+        "R1-BODY-PEER-VOID-003",
+        "R1-BODY-PEER-VOID-004",
+        "R1-BODY-PEER-VOID-005",
+        "R1-BODY-PEER-VOID-006",
+        "R1-BODY-PEER-VOID-007"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-PEER-VOID.jsonl"
+    },
+    {
+      "id": "B1:BODY-PEER-VOID-REFUSED",
+      "row": "BODY-PEER-VOID-REFUSED",
+      "classification": "unsupported-refused",
+      "releaseCritical": true,
+      "channel": "postcondition",
+      "entryPoints": [
+        "body",
+        "post",
+        "emitPost"
+      ],
+      "caseIds": [
+        "R1-BODY-PEER-VOID-REFUSED-001"
+      ],
+      "resultPath": "bench/correctness/false-established/v024/B1/rows/BODY-PEER-VOID-REFUSED.jsonl"
     }
   ]
 }

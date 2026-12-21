@@ -11705,6 +11705,300 @@
         "body": "while (x > 0) { int next = 0; if (next < 0) throw new ArgumentOutOfRangeException(nameof(x)); x = next; } return x;",
         "prop": "result == 0"
       }
+    },
+    {
+      "id": "T-EXIT-DIRECT-SAFE",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Proven",
+      "overflow": "unchecked",
+      "anchors": [
+        "1"
+      ],
+      "calor": [
+        "  func Probe public (int:y, int:x | (# >= y)) → int",
+        "    !",
+        "    => x >= y",
+        "    set x y",
+        "    set y x",
+        "    return y"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "y",
+            "type": "i32"
+          },
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= y",
+        "result": "int",
+        "body": "int candidate = y; if (candidate < y) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; y = x; return y;",
+        "prop": "y >= result"
+      }
+    },
+    {
+      "id": "T-EXIT-DIRECT-BUG",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Failed",
+      "overflow": "unchecked",
+      "anchors": [
+        "1"
+      ],
+      "calor": [
+        "  func Probe public (int:y, int:x | (# >= y)) → int",
+        "    !",
+        "    => x >= y",
+        "    set x y",
+        "    set y 1",
+        "    return y"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "y",
+            "type": "i32"
+          },
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= y",
+        "result": "int",
+        "body": "int candidate = y; if (candidate < y) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; y = 1; return y;",
+        "prop": "y >= result"
+      }
+    },
+    {
+      "id": "T-EXIT-MIXED-SAFE",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Proven",
+      "overflow": "unchecked",
+      "calor": [
+        "  func Probe public (bool:y, bool:x | (# == y)) → bool",
+        "    !",
+        "    => result == y && x != y",
+        "    let bool:entry = x",
+        "    set y !y",
+        "    set x y",
+        "    set y !x",
+        "    return entry"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "y",
+            "type": "bool"
+          },
+          {
+            "name": "x",
+            "type": "bool"
+          }
+        ],
+        "hyp": "x == y",
+        "result": "bool[]",
+        "body": "bool entry = x; y = !y; bool candidate = y; if (candidate != y) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; y = !x; return new[] { entry, x, y };",
+        "prop": "result![0] == result[2] && result[1] != result[2]"
+      }
+    },
+    {
+      "id": "T-EXIT-MIXED-BUG",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Failed",
+      "overflow": "unchecked",
+      "calor": [
+        "  func Probe public (bool:y, bool:x | (# == y)) → bool",
+        "    !",
+        "    => result == y && x != y",
+        "    let bool:entry = x",
+        "    set y !y",
+        "    set x y",
+        "    set y x",
+        "    return entry"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "y",
+            "type": "bool"
+          },
+          {
+            "name": "x",
+            "type": "bool"
+          }
+        ],
+        "hyp": "x == y",
+        "result": "bool[]",
+        "body": "bool entry = x; y = !y; bool candidate = y; if (candidate != y) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; y = x; return new[] { entry, x, y };",
+        "prop": "result![0] == result[2] && result[1] != result[2]"
+      }
+    },
+    {
+      "id": "T-EXIT-VOID-SAFE",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Proven",
+      "overflow": "unchecked",
+      "anchors": [
+        "-1",
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func Probe public (int:x | (# >= 0)) → void",
+        "    !",
+        "    => x == 0",
+        "    if x > 1",
+        "      set x -1",
+        "    if x == 1",
+        "      set x 0",
+        "      return",
+        "    set x 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= 0",
+        "result": "int",
+        "body": "static int Check(int candidate) => candidate >= 0 ? candidate : throw new ArgumentOutOfRangeException(\"x\"); if (x > 1) x = Check(-1); if (x == 1) { x = Check(0); return x; } x = Check(0); return x;",
+        "prop": "result == 0",
+        "replay": "((System.Func<object?>)(() => { Probe(x); return null; }))()"
+      }
+    },
+    {
+      "id": "T-EXIT-VOID-EARLY-BUG",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Failed",
+      "overflow": "unchecked",
+      "anchors": [
+        "-1",
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func Probe public (int:x | (# >= 0)) → void",
+        "    !",
+        "    => x == 0",
+        "    if x > 1",
+        "      set x -1",
+        "    if x == 1",
+        "      set x 1",
+        "      return",
+        "    set x 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= 0",
+        "result": "int",
+        "body": "static int Check(int candidate) => candidate >= 0 ? candidate : throw new ArgumentOutOfRangeException(\"x\"); if (x > 1) x = Check(-1); if (x == 1) { x = Check(1); return x; } x = Check(0); return x;",
+        "prop": "result == 0",
+        "replay": "((System.Func<object?>)(() => { Probe(x); return null; }))()"
+      }
+    },
+    {
+      "id": "T-EXIT-VOID-FALLTHROUGH-BUG",
+      "row": "BODY-PEER-VOID",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Failed",
+      "overflow": "unchecked",
+      "anchors": [
+        "-1",
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func Probe public (int:x | (# >= 0)) → void",
+        "    !",
+        "    => x == 0",
+        "    if x > 1",
+        "      set x -1",
+        "    if x == 1",
+        "      set x 0",
+        "      return",
+        "    set x 1"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= 0",
+        "result": "int",
+        "body": "static int Check(int candidate) => candidate >= 0 ? candidate : throw new ArgumentOutOfRangeException(\"x\"); if (x > 1) x = Check(-1); if (x == 1) { x = Check(0); return x; } x = Check(1); return x;",
+        "prop": "result == 0",
+        "replay": "((System.Func<object?>)(() => { Probe(x); return null; }))()"
+      }
+    },
+    {
+      "id": "T-EXIT-VOID-NO-RETURN",
+      "row": "BODY-PEER-VOID-REFUSED",
+      "instances": 1,
+      "claimSite": "postcondition",
+      "addedIn": "6.1.0",
+      "expectedOutcome": "Unsupported",
+      "overflow": "unchecked",
+      "anchors": [
+        "0",
+        "1"
+      ],
+      "calor": [
+        "  func Probe public (int:y, int:x | (# >= y)) → void",
+        "    !",
+        "    => y == 0",
+        "    set y 1",
+        "    set x 0",
+        "    set y 0"
+      ],
+      "oracle": {
+        "domain": [
+          {
+            "name": "y",
+            "type": "i32"
+          },
+          {
+            "name": "x",
+            "type": "i32"
+          }
+        ],
+        "hyp": "x >= y",
+        "result": "int",
+        "body": "y = 1; int candidate = 0; if (candidate < y) throw new ArgumentOutOfRangeException(nameof(x)); x = candidate; y = 0; return y;",
+        "prop": "result == 0",
+        "replay": "((System.Func<object?>)(() => { Probe(y, x); return null; }))()"
+      }
     }
   ],
   "oracleControls": [

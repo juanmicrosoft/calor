@@ -159,7 +159,7 @@ public class SoundnessRegistrationTests
             .Where(c => c.TemplateId is "T-POST-MUTATED" or "T-RECHECK-BRANCH-SAFE"
                 or "T-RECHECK-BRANCH-BUG" or "T-RECHECK-NO-RETURN" or "T-OBL-KILL-PRE" or "T-OBL-KILL"
                 or "T-RECHECK-MIXED" || c.TemplateId.StartsWith("T-EXIT-", StringComparison.Ordinal)).ToList();
-        Assert.Equal(25, cases.Count);
+        Assert.Equal(33, cases.Count);
         foreach (var c in cases)
         {
             var proof = c.TemplateId is "T-OBL-KILL-PRE" or "T-OBL-KILL";
@@ -196,10 +196,21 @@ public class SoundnessRegistrationTests
                     Assert.True(verdict.BodyThrew > 0);
                     break;
                 case "T-RECHECK-NO-RETURN":
+                case "T-EXIT-VOID-NO-RETURN":
                     Assert.True(verdict.BodyThrew > 0);
+                    Assert.Equal(verdict.HypothesisHeld, verdict.BodyThrew);
                     Assert.Equal("vacuous-in-domain", verdict.Kind);
                     break;
+                case "T-EXIT-VOID-SAFE":
+                case "T-EXIT-VOID-EARLY-BUG":
+                case "T-EXIT-VOID-FALLTHROUGH-BUG":
+                    Assert.Equal(2, verdict.Reached);
+                    Assert.True(verdict.BodyThrew > 0);
+                    Assert.Equal(c.TemplateId == "T-EXIT-VOID-SAFE" ? 0 : 1, verdict.Violations);
+                    break;
                 case "T-RECHECK-MIXED":
+                case "T-EXIT-DIRECT-SAFE":
+                case "T-EXIT-MIXED-SAFE":
                 case "T-EXIT-NAMED-SAFE":
                 case "T-EXIT-PEER-SAFE":
                 case "T-EXIT-DIVISION":
@@ -209,6 +220,8 @@ public class SoundnessRegistrationTests
                     break;
                 case "T-EXIT-NAMED-BUG":
                 case "T-EXIT-PEER-BUG":
+                case "T-EXIT-DIRECT-BUG":
+                case "T-EXIT-MIXED-BUG":
                     Assert.Equal("prop-false", verdict.ViolationKind);
                     Assert.True(verdict.Violations > 0);
                     break;
@@ -245,7 +258,8 @@ public class SoundnessRegistrationTests
                     var expected = c.TemplateId switch
                     {
                         "T-POST-MUTATED" when c.Id == "R1-POST-PARAM-MUTATED-005" => "Unsupported",
-                        "T-RECHECK-NO-RETURN" or "T-EXIT-DIVISION" or "T-EXIT-LOOP" => "Unsupported",
+                        "T-RECHECK-NO-RETURN" or "T-EXIT-VOID-NO-RETURN" or "T-EXIT-DIVISION" or "T-EXIT-LOOP" => "Unsupported",
+                        "T-EXIT-DIRECT-BUG" or "T-EXIT-MIXED-BUG" or "T-EXIT-VOID-EARLY-BUG" or "T-EXIT-VOID-FALLTHROUGH-BUG" => "Refuted",
                         "T-RECHECK-BRANCH-BUG" or "T-EXIT-NAMED-BUG" or "T-EXIT-PEER-BUG" => "Refuted",
                         _ => "Proven",
                     };
@@ -272,7 +286,18 @@ public class SoundnessRegistrationTests
                         continue;
                     }
                     if ((bool)oracle.GetMethod("PropO")!.Invoke(null, [input, exit])!)
-                        Assert.Equal(c.TemplateId == "T-POST-MUTATED" ? 0 : exit, probe.Invoke(null, input));
+                    {
+                        // The void oracle returns the exit parameter, and mixed probes
+                        // carry [return value, x, y] so Prop can inspect the full exit.
+                        var expectedReturn = c.TemplateId switch
+                        {
+                            "T-POST-MUTATED" => 0,
+                            "T-EXIT-MIXED-SAFE" or "T-EXIT-MIXED-BUG" => Assert.IsType<bool[]>(exit)[0],
+                            _ when probe.ReturnType == typeof(void) => null,
+                            _ => exit,
+                        };
+                        Assert.Equal(expectedReturn, probe.Invoke(null, input));
+                    }
                     else
                     {
                         var error = Assert.Throws<TargetInvocationException>(() => probe.Invoke(null, input));

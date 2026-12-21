@@ -90,6 +90,7 @@ TRANSLATOR_V22_PRODUCER = "d0c0521df0634865ba7178a1f957a28f2eede3d3"
 TRANSLATOR_V23_PRODUCER = "bb54712fcbf9002557aa8a89d6eeb0923e3a7d10"
 TRANSLATOR_V24_PRODUCER = "d49636691d35cda4cdbe14690058ae33d9a7eb33"
 TRANSLATOR_V25_PRODUCER = "3e038a329f8ea363494e065934bd2dce1a9ff698"
+TRANSLATOR_V26_PRODUCER = "2426a2c754c069107871859d2f9b0e9712cd1d9f"
 TRANSLATOR_TEST = "Calor.Verification.Tests.ContractTranslatorSemanticsVersionGuardTests.TranslatorOutputMatchesCommittedBaseline"
 TRANSLATOR_GUARD = "tests/Calor.Verification.Tests/ContractTranslatorSemanticsVersionGuardTests.cs"
 DETERMINISM_CASES = "tests/TestData/DeterminismProtocol/cases.json"
@@ -250,7 +251,8 @@ def replay_translator(record: Path, *, v2_record: Path | None = None, v4_record:
                       v17_record: Path | None = None, v18_record: Path | None = None,
                       v19_record: Path | None = None, v20_record: Path | None = None,
                       v21_record: Path | None = None, v22_record: Path | None = None,
-                      v23_record: Path | None = None, v24_record: Path | None = None) -> None:
+                      v23_record: Path | None = None, v24_record: Path | None = None,
+                      v25_record: Path | None = None) -> None:
     """Replay an unmodified producer with all its measured prerequisites."""
     from determinism_runner import check_isolation, invocation_env
 
@@ -296,6 +298,10 @@ def replay_translator(record: Path, *, v2_record: Path | None = None, v4_record:
         if not v23_record:
             raise ValueError("v25 replay requires v2, v4, v17, v18, v19, v20, v21, v22, v23 and v24 records")
         producer, name = TRANSLATOR_V25_PRODUCER, "translator-fixture-v25"
+    if v25_record:
+        if not v24_record:
+            raise ValueError("v26 replay requires v2, v4, v17, v18, v19, v20, v21, v22, v23, v24 and v25 records")
+        producer, name = TRANSLATOR_V26_PRODUCER, "translator-fixture-v26"
     require_commit(producer)
     original_cases = json.loads(git("show", f"{producer}:{cases_path}"))
     artifact = next(a for a in original_cases["artifacts"] if a["name"] == name)
@@ -385,6 +391,10 @@ def replay_translator(record: Path, *, v2_record: Path | None = None, v4_record:
             prerequisite = record / "historical-translator/v24/generated/translator-fixture-v24"
             prerequisite.parent.mkdir(parents=True)
             shutil.copyfile(v24_record / "generated/translator-fixture-v24", prerequisite)
+        if v25_record:
+            prerequisite = record / "historical-translator/v25/generated/translator-fixture-v25"
+            prerequisite.parent.mkdir(parents=True)
+            shutil.copyfile(v25_record / "generated/translator-fixture-v25", prerequisite)
         print(f"translator historical exact replay: producer {producer}", flush=True)
         run_dotnet(["restore", project, "--locked-mode"], source, environment, timeout=RESTORE_SECONDS)
         run_dotnet(
@@ -609,6 +619,12 @@ if __name__ == "__main__":
                               v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",
                               v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22",
                               v23_record=args.record_dir / "v23", v24_record=args.record_dir / "v24")
+            replay_translator(args.record_dir / "v26", v2_record=args.record_dir, v4_record=args.record_dir / "v4",
+                              v17_record=args.record_dir / "v17", v18_record=args.record_dir / "v18",
+                              v19_record=args.record_dir / "v19", v20_record=args.record_dir / "v20",
+                              v21_record=args.record_dir / "v21", v22_record=args.record_dir / "v22",
+                              v23_record=args.record_dir / "v23", v24_record=args.record_dir / "v24",
+                              v25_record=args.record_dir / "v25")
         elif args.ledger == "archived-closers":
             if args.record_dir is not None:
                 raise ValueError("--record-dir is only valid for translator replay")

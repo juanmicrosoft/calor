@@ -430,7 +430,8 @@ def run_profile(protocol, cases, profile, env, invocation_dir: Path, base, nuget
                                 (historical / "v22", "translator-fixture-v22"),
                                 (historical / "v23", "translator-fixture-v23"),
                                 (historical / "v24", "translator-fixture-v24"),
-                                (historical / "v25", "translator-fixture-v25")):
+                                (historical / "v25", "translator-fixture-v25"),
+                                (historical / "v26", "translator-fixture-v26")):
             observed = directory / "generated" / name
             if observed.is_file():
                 generated = Path(child["CALOR_DETERMINISM_RECORD_DIR"]) / "generated"
