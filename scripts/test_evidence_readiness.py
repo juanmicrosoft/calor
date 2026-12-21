@@ -258,6 +258,13 @@ class ReadinessTests(unittest.TestCase):
         write(path, pins)
         self.assert_rejected(self.evaluate(), "loaded-image evidence missing")
 
+    def test_ambiguous_or_malformed_raw_sweep_reports_fail(self):
+        path = self.sweeps[0].out / "oracle-controls.json"
+        path.write_text('{"pass":false,"pass":true,"controls":[]}')
+        self.assert_rejected(self.evaluate(), "duplicate JSON key")
+        path.write_text("{incomplete")
+        self.assertFalse(self.evaluate()["ready"])
+
 
 if __name__ == "__main__":
     unittest.main()

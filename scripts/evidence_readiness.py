@@ -92,7 +92,13 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
         for path in sorted(paths):
             _require(not path.is_symlink(), f"symlink evidence is unsupported: {path}")
             if path.is_file():
-                capture(path)
+                raw = capture(path)
+                if path.suffix == ".json":
+                    json.loads(raw, object_pairs_hook=_object)
+                elif path.suffix == ".jsonl":
+                    for line in raw.splitlines():
+                        if line.strip():
+                            json.loads(line, object_pairs_hook=_object)
         status = load(directory / "exit-status.json")
         run_exit = _integer(status.get("run"), "sweep run exit")
         report_exit = _integer(status.get("report"), "sweep report exit")
