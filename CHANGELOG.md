@@ -74,6 +74,11 @@ The frozen inputs, source-clause denominators and limitations are in
   `char` cases reported `Calor0502`. The generated `switch` was correct each time. A
   repeated case, and a case after `case _`, are still reported. A repeated literal is now
   reported once; it used to be reported twice.
+- **Projects set up by `calor init` now find `Calor.Runtime.dll` on Windows.** The injected
+  reference looked under `$(HOME)/.dotnet/tools`, but Windows shells usually have no `HOME`,
+  so a contract in a `.calr` file failed the build with `CS0246` for the `Calor` namespace.
+  The path now follows the dotnet CLI's global tool folder: `DOTNET_CLI_HOME`, else
+  `USERPROFILE` on Windows, else `HOME`. Run `calor init --force` to update an existing project.
 
 ## [0.34.0] - 2026-12-17
 

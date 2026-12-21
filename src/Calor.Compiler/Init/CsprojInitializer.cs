@@ -190,13 +190,21 @@ public sealed class CsprojInitializer
 
         root.Add(propertyGroup);
 
-        // Add PropertyGroup for Calor.Runtime reference
+        // Add PropertyGroup for Calor.Runtime reference. The global tool store is found the way
+        // the dotnet CLI finds it: DOTNET_CLI_HOME, else USERPROFILE on Windows, else HOME.
         var runtimePropertyGroup = new XElement("PropertyGroup",
             new XElement("CalorToolVersion",
                 new XAttribute("Condition", "'$(CalorToolVersion)' == ''"),
                 EmbeddedResourceHelper.GetVersion()),
+            new XElement("_CalorToolHome", "$(DOTNET_CLI_HOME)"),
+            new XElement("_CalorToolHome",
+                new XAttribute("Condition", "'$(_CalorToolHome)' == '' and '$(OS)' == 'Windows_NT'"),
+                "$(USERPROFILE)"),
+            new XElement("_CalorToolHome",
+                new XAttribute("Condition", "'$(_CalorToolHome)' == ''"),
+                "$(HOME)"),
             new XElement("CalorRuntimePath",
-                @"$(HOME)/.dotnet/tools/.store/calor/$(CalorToolVersion)/calor/$(CalorToolVersion)/tools/net10.0/any/Calor.Runtime.dll"));
+                @"$(_CalorToolHome)/.dotnet/tools/.store/calor/$(CalorToolVersion)/calor/$(CalorToolVersion)/tools/net10.0/any/Calor.Runtime.dll"));
 
         root.Add(runtimePropertyGroup);
 
@@ -336,7 +344,10 @@ public sealed class CsprojInitializer
 
             <PropertyGroup>
               <CalorToolVersion Condition="'$(CalorToolVersion)' == ''">{EmbeddedResourceHelper.GetVersion()}</CalorToolVersion>
-              <CalorRuntimePath>$(HOME)/.dotnet/tools/.store/calor/$(CalorToolVersion)/calor/$(CalorToolVersion)/tools/net10.0/any/Calor.Runtime.dll</CalorRuntimePath>
+              <_CalorToolHome>$(DOTNET_CLI_HOME)</_CalorToolHome>
+              <_CalorToolHome Condition="'$(_CalorToolHome)' == '' and '$(OS)' == 'Windows_NT'">$(USERPROFILE)</_CalorToolHome>
+              <_CalorToolHome Condition="'$(_CalorToolHome)' == ''">$(HOME)</_CalorToolHome>
+              <CalorRuntimePath>$(_CalorToolHome)/.dotnet/tools/.store/calor/$(CalorToolVersion)/calor/$(CalorToolVersion)/tools/net10.0/any/Calor.Runtime.dll</CalorRuntimePath>
             </PropertyGroup>
 
             <ItemGroup Condition="'$(CalorSkipRuntimeReference)' != 'true'">
