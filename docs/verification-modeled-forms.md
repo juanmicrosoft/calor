@@ -416,6 +416,41 @@ method identities are interpreted only when the receiver has the corresponding
 bound type. Contract proofs still use `ContractTranslator`; bug-pattern findings
 and contract proofs therefore remain separate analyses.
 
+### 5.1 Bounded taint sanitization
+
+These are sink-local taint rules, not contract proofs or general sanitizer
+registrations. `BenchmarkSubjectRegressionTests` is their registered instrument;
+the soundness sweep has no taint-diagnostics channel.
+
+For command execution, immutable string bindings may build
+`"'" + x.Replace("'", "'\\''") + "'"` with the resolved .NET string
+overload. The admitted later operation is literal concatenation: the recorded
+script is exactly `echo ` followed by that single-quoted word, optionally
+followed by one space. Both forms recover the original hostile input after
+.NET's actual argument handling and a restricted POSIX literal check.
+Only a straight-line `/bin/sh` `ProcessStartInfo.ArgumentList` sequence
+`Add("-c")`, `Add(script)` qualifies. Other transformations, argument-string
+transport, interpreters, `eval`, and quoting contexts retain command taint.
+Adding a tainted argument to a shell or unknown process configuration is a
+conservative sink even if no later `Start` is visible; direct argv for a known
+non-shell executable does not receive shell-script treatment.
+
+For file paths, an immutable basename must come from the resolved
+`System.IO.Path.GetFileName(string)` overload, optionally coalesced with `""`.
+CFG edges must exclude both `"."` and `".."` on every path to the read or
+write. Only an untainted prefix may be concatenated with that value; later
+suffixes or transformations retain taint. Late or
+non-dominating guards, mutable basename bindings, the original input, and
+user-declared `GetFileName` helpers do not qualify. This rule assumes the
+platform's path separators and a trusted parent directory and prefix. It
+establishes lexical confinement, not protection against symlinks or filesystem
+races. Runtime controls intercept the requested paths; they perform no real
+file operation.
+
+Neither rule clears taint for another sink category or for a later unmodeled
+transformation. The original security findings and the subject-file negative
+controls remain required diagnostics.
+
 ## 6. Maintenance rule
 
 Any change to `ContractTranslator`'s accepted forms MUST update this document in the same PR. When Phase 2b lands the positive-whitelist rearchitecture, this document becomes generated output and the hand-maintained version is retired.

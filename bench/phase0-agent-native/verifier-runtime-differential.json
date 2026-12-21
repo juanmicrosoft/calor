@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.1",
   "registration": "F-4",
-  "whitelistSha256": "a856f4f6b900252ab1b921e9ed368a9adedda948fe44c2c43fd48274668b205e",
+  "whitelistSha256": "80db1124707999554dd5a8878fce9905d67c922526051691828cee70d1a209df",
   "maximumNestingDepth": 3,
   "positions": [
     "precondition",
