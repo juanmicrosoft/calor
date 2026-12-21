@@ -7,9 +7,12 @@ All notable changes to this project will be documented in this file.
 ### Loop invariants
 
 `while`, `do`, both forms of `for` and `each` now accept `invariant condition`
-lines before the first body statement. Debug mode checks each condition on
-entry and after each completed iteration. Release checks only on entry, and
-`off` skips the checks. The verifier does not prove loop invariants.
+lines before the first body statement. `--verify` can prove a single written
+invariant for a limited `while` pattern: initialize one mutable `int`, update
+it by addition or subtraction, then return it. The verifier checks entry and
+preservation separately. It does not prove termination or remove runtime
+checks. `debug` checks each invariant on entry and after each completed
+iteration, `release` checks only on entry, and `off` skips the checks.
 
 ### Verification evidence
 
