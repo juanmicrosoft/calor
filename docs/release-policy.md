@@ -170,14 +170,14 @@ longer drift apart unnoticed.
 | Use | Consecutive green UTC days on `main` |
 |---|---:|
 | Release 0.31 | 3 |
-| Release 0.35.0, including proof claims in its notes | No minimum; scheduled release-commit sweep required |
+| The initial 0.35 release (patch zero), including proof claims in its notes | No minimum; scheduled release-commit sweep required |
 | Enter the 0.36 external pilot or claim a proof in any other release's notes | 14 |
 
-**0.35.0 only, 2026-12-21.** Recorded by the agent at the maintainer's
+**Initial 0.35 release (patch zero) only, 2026-12-21.** Recorded by the agent at the maintainer's
 direction in the 0.35 execution session. This supersedes both calendar
 requirements retained on December 17 and in #1662: 14 consecutive qualifying
 green UTC days and 14 days after the last freeze that changed an existing
-sweep verdict. Neither wait applies to 0.35.0, including proof-status counts
+sweep verdict. Neither wait applies to that release, including proof-status counts
 in its release notes.
 
 The scheduled `soundness-sweep.yml` run on `main` must still pass its `sweep`
