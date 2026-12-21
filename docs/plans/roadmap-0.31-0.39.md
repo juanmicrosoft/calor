@@ -205,15 +205,31 @@ choices. The operative limits are:
 
 ### 0.36
 
-**Entry criteria**
+**Engineering entry (2026-12-20 amendment).** At the maintainer's direction,
+bring the pilot-independent parts of #1703 and #1704 forward from 0.37.
+They may proceed in parallel with the 0.35 observation window, without
+waiting for release, external consent or the full sweep count:
 
-- Adopter checkpoint passed with a named external maintainer (#1833). Otherwise the milestone is held and the fallback table applies.
+- #1704: build readiness controls that reject invalid or missing evidence,
+  using the #1694 dispositions. Keep failed attempts visible.
+- #1703: bind property-level evidence to the exact build artifact and check
+  it at release. Reuse #1853; release use requires #1704 readiness. Without
+  a pilot, record the component inventory as **not run**, not as a fixture result.
+
+This text-only amendment displaces no issue. It changes only the scheduling
+of those two parts under the
+[adopter checkpoint](0.33-adopter-checkpoint.md). It does not authorize
+outreach, paid collection or pilot work, or change the 0.35 release gates.
+
+**Pilot entry criteria** (all required)
+
+- A dated #1833 consent record names the external maintainer. Otherwise the pilot stays held and the fallback table applies.
 - #1694 closed with a disposition for every failure, no open issue carries the soundness-sweep label, and the sweep is green for the proof-claim count of #1783, counted from the latest re-registration.
 - Edition in force with the written compatibility promise: declared (#1805, or #1846 after a 0.32 deferral), re-affirmed (#1846), and the #1084 marker in the compiler release the pilot pins.
 
 **Exit criteria**
 
-- The exit record #1697 defines is posted as a comment on the epic and entered in the evidence ledger.
+- The external maintainer integrates, changes, deploys and recovers the component under #1697's acceptance criteria. Post the exit record on the epic and enter it in the evidence ledger. Engineering alone cannot close #1697 or satisfy 0.36 exit.
 
 ### 0.37
 
@@ -253,10 +269,10 @@ choices. The operative limits are:
 - #1605 Stage 2 → #1823 (the `calor init` delivery default): Stage 2 is not run under option B, so it must be recorded on #1605 as not run before #1823 is decided; #1823 then takes its not-run branch ("not measured, default unchanged"). Stage 2 and the end-to-end leg do not hold the 0.31 release.
 - 0.32 → 0.33: edition declared or its deferral recorded (#1805); #1823 decided.
 - 0.33 → 0.34: #1647 closed (the 0.32 → 0.34 edge until 2026-12-10).
-- 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; 0.36 is entered only on recorded consent.
+- 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; the 0.36 pilot requires recorded consent.
 - 0.31 and 0.32 → 0.35: immutable baseline compiler and actual soundness history recorded on #1662; seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816). Under the December 17 development/release amendment, the full proof-claim observation count in `docs/release-policy.md` (#1783) gates release rather than development. The complete immutable before measurement still precedes every proof-affecting merge.
 - 0.34 → 0.35: the pilot-independent half of #1702 merged on `main`, or its slip recorded on #1702. On a slip, the strict rule of #1868 compares frozen contracts with `--weakening-check` as rule 7 of the depth plan's §4 wrote it, and the 0.35 reading states that limit: one top-level function per call, no effect rows, no members.
-- 0.36 entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, the sweep green for the proof-claim count of #1783 counted from the latest re-registration, and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
+- 0.36 pilot entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, the sweep green for the proof-claim count of #1783 counted from the latest re-registration, and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
 - 0.36 → 0.37: #1697 closed on its exit record, or the fallback scope of section 4; #1702 landed (defined in section 4), or no task counted as effect-boundary evidence; the replication result recorded as an input (#1810).
 - 0.37 → 0.38: a published positive verdict for the task class from the full comparison, with a `proceed` or `narrow` decision (#1699).
 - 0.37 → 0.39: a published positive verdict for a task class from the full comparison, and the pilot continuing (#1700). 0.39 does not wait for 0.38.
@@ -513,7 +529,7 @@ Release commit `2ce70771dedde565128198e1b0c9dbbd8e1515d8` (#2111). Code readings
 | 0.35, epic #1662 (verification depth) | All rows stay. The repeat of the proof-status inventory on the pilot component (#1703) is recorded as not run. Decision S10 (2026-12-08): a first-run path for an existing C# repository (#1973: fixture, page, workflow sample, focused `calor --help`) claims that capacity, off the 0.35 exit chain; under consent it rides #1705 instead. |
 | 0.35, epics #1861 and #1872 | Unchanged. Their conditional rows already carry gates and hold branches. |
 | 0.36: #1697, #1701, #1705, #1706, #1707 | Held. A held issue stays open in its milestone with a comment that links the #1833 record (the #1777 record on early application); no work is scheduled on it, and it is not closed as not planned. #1701 says that failing to recruit a maintainer is a blocker that creator self-evaluation does not replace. |
-| 0.36: #1702, #1703, #1704 | Their bodies say that part of each needs no pilot, and those parts still run: for #1702 the policy, the checker, a command that classifies a base-to-head change, and their demonstrations; for #1703 the evidence record and release check without pilot-specific records; for #1704 the readiness controls. They run under F1 as well as F2. The #1702 part is delivered in 0.34 under either adopter outcome (direction decision, 2026-12-08; its 0.34 exit criterion carries the slip branch). The #1703 and #1704 parts are delivered in 0.37, ahead of any 0.37 collection. The pilot-specific parts are held, so the three issues stay open in 0.36 and are not moved in the tracker. "#1702 landed", as the 0.37 entry criterion uses it, means that the pilot-independent part is merged on `main` and linked from a comment on #1702; it does not mean #1702 is closed. |
+| 0.36: #1702, #1703, #1704 | Under F1 and F2 the pilot-independent work still runs. The #1702 policy, checker, classification command and demonstrations remain in 0.34 (2026-12-08 decision, including its slip branch). Deliver the #1703 evidence record and release check and #1704 readiness controls in [0.36 engineering](#036), before any 0.37 collection. Pilot-specific work remains held; all three issues stay open in 0.36. "#1702 landed" means its pilot-independent part is merged on `main` and linked from a comment on #1702, not that the issue is closed. |
 | 0.37: #1698, #1708–#1712, #1865 to #1867 | One of the two options below. |
 | 0.38, 0.39 | Held. #1699, #1700 and their children stay open with entry criteria unmet and no work scheduled. They are closed as not planned only if the maintainer records that the epic will not be pursued. |
 
@@ -528,10 +544,10 @@ Rules that hold under either option:
 - *Verdict not collected* means #1712 did not run: #1867 recorded a decline or F1 applies, #1712 is closed as not planned, and #1698 records "not collected". *Verdict not positive* means #1712 published a verdict that names no task class in which Calor added value beyond equipped C#; 0.38 and 0.39 then stay held. Separately, 0.38 is held when the decision #1712 records for 0.38 is `revise` or `stop`, even beside a supported task class; that decision is not read by the 0.39 entry criterion (#1700). When the verdict is not collected, 0.38 and 0.39 stay held.
 - Nothing published under a fallback-scope 0.37 opens 0.38. The 0.38 entry criterion needs the full comparison on independent tasks.
 - Early application: if #1777 records a decline in 0.31, the table applies from that date, held issues link the #1777 record until the #1833 record exists, and the choice between F1 and F2 waits for the replication. If #1777 carries only its default line ("not decided, treated as decline until changed"), no outreach happens and the issues this table holds are held from that date, but "demand unproven" is not written and nothing is closed, narrowed or re-scoped (the 0.34 cut and F1/F2 included) until an explicit decline or #1833.
-- Lifting the hold: only a later dated maintainer entry in the #1833 record that names a consenting external maintainer lifts it, and 0.36 is then entered at the next milestone close. Creator self-evaluation, AI review and the maintainer's own projects do not lift it.
+- Lifting the pilot hold: only a later dated maintainer entry in the #1833 record that names a consenting external maintainer lifts it. The 0.36 pilot can then start at the next milestone close if the other pilot entry criteria are met. Creator self-evaluation, AI review and the maintainer's own projects do not lift it.
 - Decision S7 (2026-12-08), outreach after the default line: a later dated authorise entry in `docs/plans/0.31-outreach-decision.md` may open staged outreach at any time (conversation first; a trial only after the 0.34 half of #1702 is on `main`). It changes nothing in this table. Held issues stay held, an interested candidate is outcome F at #1833, a trial is not the pilot, and only the consent entry above lifts the hold.
 
-The proposed 0.34 coverage cut, the two 0.37 options and their selection rule, and delivery of the pilot-independent parts of #1703 and #1704 in 0.37 require recorded maintainer approval. Delivery of the #1702 part in 0.34 rests on the direction decision of 2026-12-08. Approval of this plan does not itself decline outreach or select F1/F2. Stage 1 rests only on the dated 2026-12-03 decision on #1770, and approval of this plan authorises no other paid run.
+The proposed 0.34 coverage cut, the two 0.37 options and their selection rule require recorded maintainer approval. The 2026-12-20 engineering amendment supersedes the #1703 and #1704 delivery dates in the checkpoint, not its F1 selection or pilot hold. Delivery of the #1702 part in 0.34 rests on the direction decision of 2026-12-08. Approval of this plan does not itself decline outreach or select F1/F2. Stage 1 rests only on the dated 2026-12-03 decision on #1770, and approval of this plan authorises no other paid run.
 
 ### Checkpoint log
 

@@ -170,7 +170,12 @@ longer drift apart unnoticed.
 | Use | Consecutive green UTC days on `main` |
 |---|---:|
 | Release 0.31 | 3 |
-| Release 0.35, enter 0.36, or claim a proof in release notes | 14 |
+| Release 0.35, enter the 0.36 external pilot, or claim a proof in release notes | 14 |
+
+**0.36 engineering/pilot split, 2026-12-20.** The [roadmap](plans/roadmap-0.31-0.39.md#036)
+allows pilot-independent evidence checks (#1703) and readiness controls
+(#1704) during 0.35 observation. Building these checks does not satisfy
+pilot entry or exit, earn observation days or change any release or restart rule.
 
 **0.35 development/release split, 2026-12-17.** Recorded by the agent from
 the maintainer's explicit approval in the execution session. The 14-day window
