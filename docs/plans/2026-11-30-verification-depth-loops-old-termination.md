@@ -368,7 +368,7 @@ improved support for mutable bodies. The separately frozen kernel/authoring
 strata in [`before.json`](../../bench/proof-yield/before.json) retain their own
 source-clause and goal denominators; they do not replace this scope.
 
-### Body coverage after entry (#1887, through #2213)
+### Body coverage after entry (#1887, through #2235)
 
 Every checkpoint matched E on this measure. The 267 offered corpus files
 (659 callables) had no written postconditions, so the share was **undefined**.
@@ -381,10 +381,16 @@ The 11 samples had 33 declarations and 12 bodies with 14 written postconditions
 | Exact merges | #1878 SSA `a2c30fe58`, #1881 invariant syntax `c9014d425`, #2189 array stores `9074af4ed`, #2193 written loops `4ff642073`, #2198 throwing guards `1999050f5` |
 | Measured product, not a merge rerun | #2211 `005e2aaed` (merge `7fb3381f7`) |
 | [Product equivalence through #2213](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7871654279) | #2214 product `64bc3a6c5` matched the prior-base #2213 reading. The #2213 merge `bb54712fc` changed no compiler, inventory tool or build inputs relative to that product. |
+| [#2217 SSA obligations](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7874124220) | Measured `bf1a18db3`; merge `ad6599a47`. |
+| [#2226 parameter rechecks](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7889152500) | Measured `da6427715`; merge `a0cca7738`. Product equivalence held through #2228 (`c3dce48a2`). |
+| [#2232 refined scalar exit reads](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7893682935) | Measured `9810ee27e`; merge `d20ae2a43`. |
+| [#2235 peer writes and void exits](https://github.com/juanmicrosoft/calor/issues/1887#issuecomment-7897645666) | Measured `04517c8aa`; merge `ad49fecb7`. |
 
-Neither scope supports a relative halving claim. These counts say nothing
-about other obligation kinds. Readings after the upcoming SSA obligation
-change and at the release commit are still pending.
+The last four readings are product-equivalent, not reruns at the merge commits.
+Each measured commit matched its merge on the compiler, inventory tool, build
+inputs and frozen proof-yield inputs. Neither scope supports a relative halving
+claim. These counts say nothing about other obligation kinds. The reading at
+the release SHA is still pending.
 
 ## 7. Decisions (maintainer, 2026-11-30)
 
