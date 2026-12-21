@@ -2,6 +2,7 @@
 """Capture #1703 artifact identity; recheck it and require #1704 before release."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -279,6 +280,23 @@ def release_check(root, output, candidate, plan):
     readiness = validate_readiness(plan.resolve(), candidate)
     require(readiness.get("schemaVersion") == 1 and readiness.get("candidate") == candidate,
             "Readiness reporting identity/schema failure")
+    require(type(readiness.get("ready")) is bool and isinstance(readiness.get("failures"), list)
+            and isinstance(readiness.get("inputs"), list) and isinstance(readiness.get("attempts"), list),
+            "Incomplete readiness response")
+    if readiness["ready"]:
+        require(bool(readiness["attempts"]), "Readiness omitted attempt observations")
+        observed = []
+        for attempt in readiness["attempts"]:
+            fields = ({"kind", "attempt", "directory", "runExit", "reportExit", "executed"}
+                      if attempt.get("kind") == "sweep" else
+                      {"kind", "attempt", "id", "exitCode", "total", "executed", "passed"})
+            require(attempt.get("kind") in ("sweep", "validation") and fields <= attempt.keys(),
+                    "Incomplete readiness attempt observation")
+            observed.append((attempt["kind"], attempt.get("id", ""), attempt["attempt"]))
+        expected = [("sweep", "", ordinal) for ordinal in range(1, policy["repetitions"] + 1)]
+        expected.extend(("validation", group["id"], ordinal) for group in policy["validations"]
+                        for ordinal in range(1, policy["repetitions"] + 1))
+        require(Counter(observed) == Counter(expected), "Readiness omitted or duplicated attempt observations")
     require(bool(readiness.get("inputs")), "Readiness did not identify raw evidence")
     require(dict((item["path"], item["sha256"]) for item in readiness["inputs"]).get(str(plan.resolve()))
             == digest(plan_bytes), "Readiness plan is not the plan evaluated for this artifact")
@@ -312,7 +330,7 @@ def main():
             result = capture(args.root, args.config, args.output)
         else:
             result = release_check(args.root, args.record, args.candidate, args.plan)
-    except (OSError, ValueError, KeyError, TypeError, ImportError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, subprocess.SubprocessError) as error:
         result = dict(schemaVersion=1, ready=False, failures=[str(error)])
         if args.action == "check":
             args.output.write_bytes(canonical(result) + b"\n")

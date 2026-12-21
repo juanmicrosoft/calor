@@ -230,8 +230,13 @@ class ArtifactEvidenceTests(unittest.TestCase):
     def test_readiness_recomputed_and_raw_inputs_checked_without_effect_claim(self):
         record = self.capture()
         self.config_path.write_text(json.dumps(dict(sourceRevision=self.config["sourceRevision"],
-                                                    compilerSha256=self.inventory["compilerSha256"])))
+                                                    compilerSha256=self.inventory["compilerSha256"],
+                                                    repetitions=2, validations=[dict(id="control")])))
         report = dict(schemaVersion=1, candidate=record["candidate"], ready=True, failures=[],
+                      attempts=[dict(kind="sweep", attempt=n, directory=f"fixture-{n}", runExit=0,
+                                     reportExit=0, executed=1) for n in (1, 2)] +
+                               [dict(kind="validation", id="control", attempt=n, exitCode=0,
+                                     total=1, executed=1, passed=1) for n in (1, 2)],
                       inputs=[dict(path=str(self.config_path),
                                    sha256=evidence.digest(self.config_path.read_bytes()))])
         module = types.ModuleType("evidence_readiness")
@@ -240,6 +245,14 @@ class ArtifactEvidenceTests(unittest.TestCase):
             result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
             self.assertTrue(result["ready"])
             self.assertFalse(result["effectContainment"])
+            attempts = report.pop("attempts")
+            with self.assertRaisesRegex(ValueError, "Incomplete readiness"):
+                evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+            for value in ([], [dict(kind="sweep", attempt=1)], attempts[:2]):
+                report["attempts"] = value
+                with self.assertRaisesRegex(ValueError, "observations?"):
+                    evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+            report["attempts"] = attempts
             report.update(ready=False, failures=[dict(kind="invalid-harness", code="control", message="failed")])
             result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
             self.assertFalse(result["ready"])
