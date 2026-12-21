@@ -60,6 +60,10 @@ Machine-readable diagnostics: the compile and lint commands support
 `--format json|sarif` — see [Structured Output](/calor/cli/structured-output/)
 for the JSON schema, SARIF mapping, and exit-code contract.
 
+Release engineering: [artifact-linked evidence](artifact-evidence.md) captures
+the final build's identities and requires independently governed readiness
+before release use. It is not a new `calor` command or a pilot approval.
+
 ## Single-call validation
 
 ```bash

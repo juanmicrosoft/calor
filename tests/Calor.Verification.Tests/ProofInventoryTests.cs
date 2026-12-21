@@ -149,6 +149,34 @@ public sealed class ProofInventoryTests
     }
 
     [Fact]
+    public void ArtifactIdentity_FollowsGeneratedGuardPolicyNotOnlySourceIdentity()
+    {
+        const string source = """
+            module Test
+              func Identity public (int:x) → int
+                !
+                => result == x
+                return x
+            """;
+        var elided = Measure(source);
+        var guarded = Measure(source, elide: false);
+        var compilation = Program.Compile(source, "test.calr", new CompilationOptions
+        {
+            VerifyContracts = true,
+            VerifyRefinements = true,
+            ElideProvenGuards = false,
+            VerificationCacheOptions = new VerificationCacheOptions { Enabled = false }
+        });
+
+        Assert.False(compilation.HasErrors);
+        Assert.Equal(elided.Input.Sha256, guarded.Input.Sha256);
+        Assert.NotEqual(elided.GeneratedSha256, guarded.GeneratedSha256);
+        Assert.Equal(Inventory.Digest(Encoding.UTF8.GetBytes(compilation.GeneratedCode)), guarded.GeneratedSha256);
+        Assert.Equal(("proven", "elided"), (Assert.Single(elided.Sites).Status, Assert.Single(elided.Sites).Guard));
+        Assert.Equal(("proven", "emitted"), (Assert.Single(guarded.Sites).Status, Assert.Single(guarded.Sites).Guard));
+    }
+
+    [Fact]
     public void ParseFailure_DoesNotLookLikeTwoEmptyResultSets()
     {
         var file = Measure("not a module");
