@@ -58,8 +58,8 @@ Assumed goals are not clean proofs. A goal can depend on multiple assumptions.
 | Hand | 6 → 7 | 1 → 2 | 0 → 1 |
 
 Runtime-only input refinements stay guarded. Refinement satisfiability is
-separate and is not proof. The release-commit reading is pending; see
-[#1843](https://github.com/juanmicrosoft/calor/issues/1843).
+separate and is not proof. See [#1843](https://github.com/juanmicrosoft/calor/issues/1843)
+for the verification counts at the release commit.
 
 Build `tools/Calor.ProofInventory` in Release, then run
 `python3 scripts/proof_yield.py --output proof-yield.json` with a fresh output
@@ -69,7 +69,15 @@ The frozen inputs, source-clause denominators and limitations are in
 
 ### Release health
 
-- **Silent wrong-output reports since 0.34.0: see the release PR** for the issue count.
+- **Silent wrong-output reports since 0.34.0: 0 new reports** under the 0.25
+  definition among the nine issues opened from publication through 2026-12-21
+  at 19:48 UTC. In [#2210](https://github.com/juanmicrosoft/calor/issues/2210),
+  the verifier reported a false proof, but the generated code retained the
+  runtime guard. It did not silently produce a wrong result.
+- **Pre-release soundness sweep streak: one qualifying UTC day** as of
+  [2026-12-21](https://github.com/juanmicrosoft/calor/actions/runs/50830598528/job/156876500126).
+  See [#2243](https://github.com/juanmicrosoft/calor/pull/2243) for the sweep
+  record for the exact release commit.
 - **Merge-to-publication lag: not measured** for this release.
 
 ### Fixed

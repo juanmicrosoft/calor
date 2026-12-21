@@ -606,7 +606,7 @@ test('research milestones stay distinct from software releases', async () => {
   expect(rootCurrentSection).not.toMatch(/Benchmark Results|Statistical: \d+ runs|Overall Advantage/);
   expect(normalizedRootCurrentSection).toContain('This release publishes no new benchmark results');
   expect(normalizedRootCurrentSection).toContain('### Release health');
-  expect(normalizedRootCurrentSection).toContain('Silent wrong-output reports since 0.34.0: see the release PR');
+  expect(normalizedRootCurrentSection).toContain('Silent wrong-output reports since 0.34.0: 0 new reports');
   expect(normalizedRootCurrentSection).toContain('Merge-to-publication lag: not measured');
   const previousReleaseSection = rootChangelog.match(
     /^## \[0\.27\.0\][\s\S]*?(?=^## \[)/m,
