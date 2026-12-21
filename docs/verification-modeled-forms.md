@@ -282,8 +282,9 @@ Queries that read multiple array parameters and write to one additionally name
 `array-parameter-separation`; an aliased caller can violate that assumption,
 and its runtime postcondition guard remains. Unread parameters are not minted
 while updating known aliases. Both `array-state` and `established-array-allocation` are under the
-0.35 elision hold. The fixtures cover held proofs, executable refutations and
-unsupported cases; #1880's soundness-sweep acceptance is still outstanding.
+0.35 elision hold. All ten array-state sweep cases retain postcondition guards
+in both emissions, including the three `Proven` cases. This coverage does not
+extend to general aliasing, array `old()` snapshots or loop havoc.
 
 Each function result records syntactic array-write targets. This is not a
 complete interprocedural heap summary: computed targets carry `<computed>`,
@@ -315,6 +316,31 @@ ordinary postcondition cache and retain runtime guards under the 0.35 hold.
 
 Other loop shapes, including later branches, array writes, multiple clauses and
 nested loops, do not use this rule. No termination claim follows.
+
+### 4.4 Bounded scalar SSA
+
+In loop-free `int` and `bool` code, `scalar-ssa` gives each `set` a new
+version on its path. A `let` snapshot keeps the version it read. A top-level
+`proof` reads mutable locals at that statement, not at exit. Its prefix may
+branch but cannot contain earlier exits, proof guards, calls, division,
+remainder or parameter writes. By-reference parameters and refinements also
+exclude this proof path.
+
+Postconditions read the last committed parameter values at each normal exit,
+including early returns and `void` fallthrough. Unwritten parameters keep their
+input values. With inline entry predicates and parameter writes, all parameters
+must be by-value `int` or `bool`, the return type `int`, `bool` or `void`, and
+the claim must read `result` or a reassigned parameter. A write rechecks only
+its target's refinement: `#` denotes the candidate and names read pre-write
+values. Failure throws before commit. The verifier must establish a feasible
+normal return; always throwing cannot prove the postcondition.
+
+The scalar model excludes width-changing bindings, reference writes and heap
+updates. Parameter exit-state queries also exclude division and remainder.
+The body encoder allows 32 levels of branch nesting, 1,024 steps across
+branches and 10,000 nodes per substituted expression. The 0.35 elision hold
+keeps assignment rechecks and postcondition guards even for `Proven` results.
+See [`calor verify`](cli/verify.md).
 
 ## 5. Typed bug-pattern analysis
 
