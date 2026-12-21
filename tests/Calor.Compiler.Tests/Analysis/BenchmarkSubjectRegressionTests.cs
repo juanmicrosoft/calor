@@ -1,4 +1,6 @@
 using Assembly = System.Reflection.Assembly;
+using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Calor.Compiler.Analysis;
 using Calor.Compiler.Analysis.Security;
@@ -8,6 +10,7 @@ using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -15,16 +18,15 @@ namespace Calor.Compiler.Tests.Analysis;
 
 public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
 {
-    // These are false-positive limitations, never waivers for a missing seeded finding.
+    // These are unresolved analysis observations, never waivers for a missing seeded finding.
     // Keep EXPECTED unchanged in the subjects and remove a gap when its analysis is fixed.
     private static readonly IReadOnlyDictionary<string, string> SafeCaseGaps = new Dictionary<string, string>
     {
-        ["security/command-injection.calr:SafeEscapedCommand"] = DiagnosticCode.CommandInjection,
         ["security/path-traversal.calr:SafeSanitizedPath"] = DiagnosticCode.PathTraversal,
     };
 
     [Theory]
-    [InlineData("security/command-injection.calr", 6, 3)]
+    [InlineData("security/command-injection.calr", 7, 4)]
     [InlineData("security/sql-injection.calr", 6, 3)]
     [InlineData("security/path-traversal.calr", 6, 3)]
     [InlineData("arithmetic/div-by-zero.calr", 8, 4)]
@@ -92,7 +94,7 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
                 Assert.Equal("No warnings", expected);
                 Assert.Equal(new[] { gapCode }, actual);
                 observedGaps.Add(key);
-                output.WriteLine($"KNOWN SAFE-CASE GAP (#901): {key}");
+                output.WriteLine($"UNRESOLVED SAFE-CASE OBSERVATION (#1858): {key}");
             }
             else
             {
@@ -125,6 +127,189 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
                     new TaintCallIdentity(FunctionSymbolId: escape.Symbol.Id), TaintSink.SqlQuery),
             ],
         };
+    }
+
+    private static Assembly CompileRecordingSubject(string subject, string sink, string recorderSource)
+    {
+        var result = Program.Compile(ReadSubject(subject), subject,
+            new CompilationOptions { EnforceEffects = false });
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+        var syntax = CSharpSyntaxTree.ParseText(GeneratedCSharpCompiler.GlobalUsingsPreamble + result.GeneratedCode);
+        var root = syntax.GetRoot();
+        var calls = root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(call => call.Expression.ToString() == sink).ToArray();
+        Assert.NotEmpty(calls);
+        root = root.ReplaceNodes(calls, (call, _) =>
+            call.WithExpression(SyntaxFactory.ParseExpression("RecordingSink.Invoke")));
+        var compilation = CSharpCompilation.Create($"RecordingBenchmark_{Guid.NewGuid():N}",
+            [root.SyntaxTree, CSharpSyntaxTree.ParseText(recorderSource)], GeneratedCSharpCompiler.References,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emit = compilation.Emit(stream);
+        Assert.True(emit.Success, string.Join("\n", emit.Diagnostics));
+        return Assembly.Load(stream.ToArray());
+    }
+
+    [Fact]
+    public async Task SafeEscapedCommand_PreservesOnePosixEchoArgument_AfterDotNetSplitting()
+    {
+        var assembly = CompileRecordingSubject("security/command-injection.calr", "System.Diagnostics.Process.Start", """
+            public static class RecordingSink
+            {
+                public static System.Diagnostics.ProcessStartInfo Last;
+                public static int Calls;
+                public static System.Diagnostics.Process Invoke(string file, string arguments)
+                    => Invoke(new System.Diagnostics.ProcessStartInfo(file, arguments));
+                public static System.Diagnostics.Process Invoke(System.Diagnostics.ProcessStartInfo info)
+                {
+                    Calls++;
+                    Last = info;
+                    return null;
+                }
+                public static System.Diagnostics.Process Invoke(string file)
+                    => Invoke(new System.Diagnostics.ProcessStartInfo(file));
+            }
+            """);
+        var sink = assembly.GetType("RecordingSink", throwOnError: true)!;
+        var methods = assembly.GetTypes().SelectMany(type => type.GetMethods()).Where(method => method.IsStatic).ToArray();
+        var safe = Assert.Single(methods.Where(method => method.Name == "SafeEscapedCommand"));
+        var original = Assert.Single(methods.Where(method => method.Name == "VulnerableEscapedArgumentString"));
+        var directory = Path.Combine(Path.GetTempPath(), $"calor-argv-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var recorderPath = Path.Combine(directory, "Recorder.dll");
+            var recorder = CSharpCompilation.Create("Recorder",
+                [CSharpSyntaxTree.ParseText("""
+                    public static class Recorder
+                    {
+                        public static void Main(string[] args)
+                            => System.Console.Write(System.Text.Json.JsonSerializer.Serialize(args));
+                    }
+                    """)], GeneratedCSharpCompiler.References,
+                new CSharpCompilationOptions(OutputKind.ConsoleApplication));
+            var emit = recorder.Emit(recorderPath);
+            Assert.True(emit.Success, string.Join("\n", emit.Diagnostics));
+            var runtimeConfig = Path.ChangeExtension(typeof(BenchmarkSubjectRegressionTests).Assembly.Location, ".runtimeconfig.json");
+            Assert.True(File.Exists(runtimeConfig), runtimeConfig);
+
+            async Task<string[]> RecordArguments(ProcessStartInfo captured)
+            {
+                Assert.Equal("/bin/sh", captured.FileName);
+                Assert.False(captured.UseShellExecute);
+                // Execute only the managed argv recorder, never the captured executable or script.
+                var start = new ProcessStartInfo("dotnet")
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                string[] prefix = ["exec", "--runtimeconfig", runtimeConfig, recorderPath];
+                if (captured.ArgumentList.Count > 0)
+                {
+                    Assert.Empty(captured.Arguments);
+                    foreach (var argument in prefix.Concat(captured.ArgumentList))
+                        start.ArgumentList.Add(argument);
+                }
+                else
+                {
+                    start.Arguments = string.Join(" ", prefix.Select(argument => $"\"{argument}\""))
+                        + " " + captured.Arguments;
+                }
+                using var process = Process.Start(start)!;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                try
+                {
+                    var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+                    var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+                    await process.WaitForExitAsync(timeout.Token);
+                    var error = await stderr;
+                    Assert.True(process.ExitCode == 0, error);
+                    return JsonSerializer.Deserialize<string[]>(await stdout)!;
+                }
+                finally
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                        await process.WaitForExitAsync();
+                    }
+                }
+            }
+
+            string[] inputs = ["", "ordinary", "'", "\"", "\\", ";", "$(echo INJECTED)",
+                "it's", "'; echo INJECTED; '", "'\"\\;$(echo INJECTED)", "line\nbreak"];
+            foreach (var input in inputs)
+            {
+                sink.GetField("Calls")!.SetValue(null, 0);
+                Assert.Equal(0, safe.Invoke(null, [input]));
+                Assert.Equal(1, sink.GetField("Calls")!.GetValue(null));
+                var captured = Assert.IsType<ProcessStartInfo>(sink.GetField("Last")!.GetValue(null));
+                var arguments = await RecordArguments(captured);
+                Assert.Equal(2, arguments.Length);
+                Assert.Equal("-c", arguments[0]);
+                var script = arguments[1];
+                Assert.StartsWith("echo '", script);
+                Assert.EndsWith("'", script);
+                var literal = script["echo '".Length..^1];
+                // Only POSIX single-quoted text and the exact close/escaped-quote/reopen sequence.
+                Assert.DoesNotContain("'", literal.Replace("'\\''", "", StringComparison.Ordinal));
+                Assert.Equal(input, literal.Replace("'\\''", "'", StringComparison.Ordinal));
+            }
+
+            const string hostile = "'; echo INJECTED; '";
+            sink.GetField("Calls")!.SetValue(null, 0);
+            Assert.Equal(0, original.Invoke(null, [hostile]));
+            Assert.Equal(1, sink.GetField("Calls")!.GetValue(null));
+            var oldArguments = await RecordArguments(
+                Assert.IsType<ProcessStartInfo>(sink.GetField("Last")!.GetValue(null)));
+            Assert.Equal(new[] { "-c", "echo ''\\\\''; echo INJECTED; '\\\\'''" }, oldArguments);
+            Assert.Contains("'", oldArguments[1]["echo '".Length..^1]
+                .Replace("'\\''", "", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SafeSanitizedPath_RejectsDotSegments_OrRecordsAConfinedPath()
+    {
+        var assembly = CompileRecordingSubject("security/path-traversal.calr", "System.IO.File.ReadAllText", """
+            public static class RecordingSink
+            {
+                public static string Last;
+                public static int Calls;
+                public static string Invoke(string path) { Calls++; Last = path; return "recorded"; }
+            }
+            """);
+        var last = assembly.GetType("RecordingSink", throwOnError: true)!.GetField("Last")!;
+        var calls = assembly.GetType("RecordingSink", throwOnError: true)!.GetField("Calls")!;
+        var method = Assert.Single(assembly.GetTypes().SelectMany(type => type.GetMethods())
+            .Where(candidate => candidate.IsStatic && candidate.Name == "SafeSanitizedPath"));
+        const string prefix = "/safe/directory/";
+        string[] inputs = ["..", ".", "../../etc/passwd", "a/../b", "/etc/passwd",
+            "ordinary.txt", "", "a\\..\\b", "C:\\Windows\\win.ini"];
+        foreach (var input in inputs)
+        {
+            last.SetValue(null, null);
+            calls.SetValue(null, 0);
+            var result = method.Invoke(null, [input]);
+            if (input is "." or "..")
+            {
+                Assert.Equal("", result);
+                Assert.Null(last.GetValue(null));
+                Assert.Equal(0, calls.GetValue(null));
+                continue;
+            }
+            Assert.Equal("recorded", result);
+            Assert.Equal(1, calls.GetValue(null));
+            var path = Assert.IsType<string>(last.GetValue(null));
+            Assert.Equal(prefix + Path.GetFileName(input), path);
+            var parent = Path.GetFullPath(prefix);
+            Assert.StartsWith(parent, Path.GetFullPath(path));
+        }
     }
 
     [Fact]

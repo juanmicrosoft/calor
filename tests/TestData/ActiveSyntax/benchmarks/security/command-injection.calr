@@ -41,6 +41,20 @@ module CommandInjectionBenchmark CommandInjectionBenchmark
     let string:quoted = user_input.Replace("'", "'\\''")
     let string:safe = "'" + (quoted + "'")
     let string:cmd = "echo " + safe
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add(cmd)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func VulnerableEscapedArgumentString public (string:user_input) → int
+    // BUG: Argument-string escaping changes the POSIX quote escape
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let string:quoted = user_input.Replace("'", "'\\''")
+    let string:safe = "'" + (quoted + "'")
+    let string:cmd = "echo " + safe
     let string:slashes = cmd.Replace("\\", "\\\\")
     let string:argument = slashes.Replace("\"", "\\\"")
     System.Diagnostics.Process.Start("/bin/sh", "-c \"" + (argument + "\""))
