@@ -33,13 +33,15 @@ class ReadinessTests(unittest.TestCase):
                 write(sweep.out / slot / "pins.json", {
                     "registrationCommit": REVISION, "calorDllSha256": COMPILER,
                     "calorRuntimeDllSha256": "d" * 64, "microsoftZ3DllSha256": "e" * 64,
-                    "nativeZ3Sha256": "f" * 64, "processLoadedZ3": [{"sha256": "f" * 64}],
+                    "nativeZ3Sha256": None, "binaryDirectory": "/trusted/compiler",
+                    "processLoadedZ3": [{"path": "/trusted/compiler/libz3.dylib", "sha256": "f" * 64}],
                     "rid": "osx-arm64", "z3Available": True,
                 })
         self.plan_path = self.root / "plan.json"
         self.plan = {
             "schemaVersion": 1, "candidate": CANDIDATE, "run": "run.json",
             "sourceRevision": REVISION, "compilerSha256": COMPILER, "repetitions": 2,
+            "runtimeSha256": "d" * 64, "managedZ3Sha256": "e" * 64, "nativeZ3Sha256": "f" * 64,
             "validations": [{
                 "id": "acceptance", "assembly": "Acceptance.dll", "tests": ["control"],
                 "controls": sorted(readiness.CONTROLS),
@@ -242,6 +244,19 @@ class ReadinessTests(unittest.TestCase):
 
         with mock.patch.object(readiness.sweep_gate, "judge", side_effect=mutate):
             self.assert_rejected(self.evaluate(), "evidence changed during validation")
+
+    def test_solver_and_runtime_images_must_match_protected_plan(self):
+        for field in ("runtimeSha256", "managedZ3Sha256", "nativeZ3Sha256"):
+            with self.subTest(field=field):
+                original = self.plan[field]
+                self.plan[field] = "0" * 64
+                self.assertFalse(self.evaluate()["ready"])
+                self.plan[field] = original
+        path = self.sweeps[0].out / "B1" / "pins.json"
+        pins = json.loads(path.read_text())
+        pins["processLoadedZ3"][0]["path"] = "/outside/libz3.dylib"
+        write(path, pins)
+        self.assert_rejected(self.evaluate(), "loaded-image evidence missing")
 
 
 if __name__ == "__main__":

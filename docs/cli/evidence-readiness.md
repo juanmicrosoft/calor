@@ -44,6 +44,9 @@ are relative to that manifest. Absolute paths are also accepted.
   "candidate": "<64 lowercase hex characters>",
   "sourceRevision": "<full lowercase Git commit>",
   "compilerSha256": "<64 lowercase hex characters>",
+  "runtimeSha256": "<Calor.Runtime.dll SHA-256>",
+  "managedZ3Sha256": "<Microsoft.Z3.dll SHA-256>",
+  "nativeZ3Sha256": "<loaded native Z3 image SHA-256>",
   "repetitions": 2,
   "run": "../retained/readiness-run.json",
   "validations": [{
@@ -111,8 +114,11 @@ its actual authorized owner's approval for the specific revision.
 Each sweep directory is an unchanged output of
 [`run-soundness-sweep.sh`](../../scripts/run-soundness-sweep.sh), including
 `exit-status.json` and `results/`. Do not pass only its green summary. Pins in
-all three slots must identify the planned source revision and compiler binary,
-available solver, loaded native solver image, and `osx-arm64`. The sweep is
+all three slots must identify the planned source revision, compiler, runtime,
+managed Z3 and actually loaded native Z3 image, available solver, and `osx-arm64`.
+The native identity comes from `processLoadedZ3` under `binaryDirectory`,
+not the optional `nativeZ3Path` lookup (which may be null on a healthy run).
+The sweep is
 **macOS ARM64 only**, not a deployment-platform matrix. The trusted checker's
 current registered packet and expected verdicts govern rejudging.
 

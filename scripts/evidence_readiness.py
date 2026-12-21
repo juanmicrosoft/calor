@@ -107,12 +107,19 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
             _require(pins.get("rid") == "osx-arm64",
                      f"{slot}: sweep supports macOS ARM64 only")
             _require(pins.get("z3Available") is True, f"{slot}: solver unavailable")
-            for name in ("calorRuntimeDllSha256", "microsoftZ3DllSha256", "nativeZ3Sha256"):
-                _digest(pins.get(name), f"{slot} {name}")
+            for name, planned_name in (("calorRuntimeDllSha256", "runtimeSha256"),
+                                       ("microsoftZ3DllSha256", "managedZ3Sha256")):
+                _require(pins.get(name) == plan[planned_name], f"{slot}: stale sweep {name}")
             loaded = pins.get("processLoadedZ3")
-            _require(isinstance(loaded, list) and any(
-                isinstance(image, dict) and image.get("sha256") == pins["nativeZ3Sha256"]
-                for image in loaded), f"{slot}: native solver loaded-image evidence missing")
+            binary_directory = pins.get("binaryDirectory")
+            _require(isinstance(binary_directory, str) and bool(binary_directory),
+                     f"{slot}: binary directory missing from pins")
+            _require(isinstance(loaded, list), f"{slot}: native solver loaded-image evidence missing")
+            images = [image for image in loaded if isinstance(image, dict)
+                      and isinstance(image.get("path"), str)
+                      and image["path"].startswith(binary_directory.rstrip("/") + "/")]
+            _require(len(images) == 1 and images[0].get("sha256") == plan["nativeZ3Sha256"],
+                     f"{slot}: matching native solver loaded-image evidence missing or ambiguous")
             records = sweep_gate.read_lines(out / slot / "case-results.jsonl")
             _require(bool(records), f"{slot}: missing case results")
             for record in records:
@@ -144,7 +151,8 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
         _require(type(plan.get("repetitions")) is int and plan["repetitions"] == 2,
                  "readiness requires two predeclared attempts, not retry-until-green")
         _digest(plan.get("sourceRevision"), "sourceRevision", (40, 64))
-        _digest(plan.get("compilerSha256"), "compilerSha256")
+        for name in ("compilerSha256", "runtimeSha256", "managedZ3Sha256", "nativeZ3Sha256"):
+            _digest(plan.get(name), name)
         specifications = plan.get("validations")
         _require(isinstance(specifications, list) and bool(specifications), "missing validation plan")
         planned = {}
@@ -227,8 +235,11 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
         except (OSError, ValueError) as error:
             fail("invalid-evidence", "evidence-changed", str(error))
     for directory, paths in directories.items():
-        if set(directory.rglob("*")) != paths:
-            fail("invalid-evidence", "evidence-changed", f"evidence tree changed during validation: {directory}")
+        try:
+            _require(set(directory.rglob("*")) == paths,
+                     f"evidence tree changed during validation: {directory}")
+        except (OSError, ValueError) as error:
+            fail("invalid-evidence", "evidence-changed", str(error))
     result["inputs"] = [{"path": path, "sha256": digest} for path, digest in sorted(inputs.items())]
     result["ready"] = not result["failures"]
     return result
