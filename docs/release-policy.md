@@ -170,7 +170,24 @@ longer drift apart unnoticed.
 | Use | Consecutive green UTC days on `main` |
 |---|---:|
 | Release 0.31 | 3 |
-| Release 0.35, enter the 0.36 external pilot, or claim a proof in release notes | 14 |
+| Release 0.35.0, including proof claims in its notes | No minimum; scheduled release-commit sweep required |
+| Enter the 0.36 external pilot or claim a proof in any other release's notes | 14 |
+
+**0.35.0 only, 2026-12-21.** Recorded by the agent at the maintainer's
+direction in the 0.35 execution session. This supersedes both calendar
+requirements retained on December 17 and in #1662: 14 consecutive qualifying
+green UTC days and 14 days after the last freeze that changed an existing
+sweep verdict. Neither wait applies to 0.35.0, including proof-status counts
+in its release notes.
+
+The scheduled `soundness-sweep.yml` run on `main` must still pass its `sweep`
+job on the **exact release commit**. Verify the checkout, not just the event
+SHA. A PR, local run, manual dispatch or green run on another commit cannot
+substitute. Same-day replacements below apply to streak accounting only.
+Report the actual streak, last qualifying UTC completion date and run link
+in release health. Keep all resets and findings in the history; the exception
+earns no days. Registration, controls, runtime guards and all other
+non-calendar gates remain in force.
 
 **0.36 engineering/pilot split, 2026-12-20.** The [roadmap](plans/roadmap-0.31-0.39.md#036)
 allows pilot-independent evidence checks (#1703) and readiness controls
@@ -186,9 +203,8 @@ corpus and kernel before measurements, including body coverage and actual
 guard observations from that unchanged compiler, before merging any
 proof-affecting change. Missing baseline observations block those merges.
 
-The 0.35 release still requires 14 consecutive qualifying green UTC days and
-must be no earlier than the last freeze that changed an existing sweep verdict
-plus 14 days. Use the later boundary, not 14 days from development kickoff.
+The December 17 split retained the later of the two release boundaries
+superseded above. Development kickoff did not start a new clock.
 Count days by the actual `sweep` job's UTC completion date, at most once per
 day; never backfill. All restart, finding, control, same-day replacement and
 runtime-guard requirements remain unchanged. This amendment changes no packet,

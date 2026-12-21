@@ -124,7 +124,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Entry criteria**
 
-- Record the immutable baseline compiler commit and actual soundness history on #1662. The 14-day soundness window gates release, not development, under the December 17 amendment below.
+- Record the immutable baseline compiler commit and actual soundness history on #1662. Development does not wait for the 14-day soundness window.
 - Seeded-defect replication published or declined; its registered consequence for 0.35 applied (#1816).
 
 **Development/release amendment, 2026-12-17**
@@ -133,8 +133,7 @@ Recorded by the agent from the maintainer's approval in the 0.35 execution
 session. The maintainer approved starting development while the release
 observation window runs. This supersedes the older work-start restriction in
 the filed bundle and on #1662; it does not declare the existing 3/14-day streak
-complete. The [release policy](../release-policy.md#soundness-sweep-gate)
-retains the full release gate.
+complete. That amendment retained both calendar requirements for release.
 
 The entry commit is the immutable baseline compiler **E**, recorded before
 product changes. First deliver the report-only counter **C**, then collect both
@@ -197,11 +196,22 @@ choices. The operative limits are:
   questions. Prepare the release-ready handoff; workflow dispatch and
   independent environment approval remain with the maintainer.
 
+**0.35.0 release amendment, 2026-12-21**
+
+Recorded by the agent at the maintainer's direction in the 0.35 execution
+session. For 0.35.0 only, including proof counts in its release notes, the
+[release policy](../release-policy.md#soundness-sweep-gate) supersedes both
+waits in #1662 and the December 17 amendment: 14 consecutive qualifying
+green UTC days and 14 days after the last freeze that changed an existing
+sweep verdict. Keep the actual history, resets and findings. All non-calendar
+gates remain. Other proof-claim releases and the 0.36 external pilot still
+require 14 consecutive qualifying days.
+
 **Exit criteria**
 
 - Proof yield (Proven, Assumed, Unsupported) reported before and after on a named set of native modules; or, if fewer than six corpus modules qualify under the selection rule of #1843, the outcome the maintainer recorded on #1662 (a relaxed rule fixed before measuring, or "not measurable on the corpus" with the yield reported under that caveat). The same report carries the kernel stratum (#1966) with its kill table at the entry and release commits, or "not measurable" under that issue's rule. The kill table may slip without holding the release; the before and after yield on the kernel stratum may not. Decision S9 (2026-12-08): the report states the `trustRoots` value of the run that produced it. Decision S11 (2026-12-08): the close-out groups the non-proven obligations of the kernel stratum by cause (call, string, array or collection, possibly-null reference, other) as the input to decision D5 on VC-5; that table may slip with the kill table.
 - Every new verifier step has seeded unsound controls and safe controls in the registered instrument for that analysis (the sweep for the contract and obligation engines; BenchmarkSubjectRegressionTests and BugPatternRuntimeOracleTests for the bug-pattern and taint analyses), and that instrument is green.
-- The release has 14 consecutive qualifying green UTC days under docs/release-policy.md and is not earlier than the last freeze in the milestone that changed an existing sweep verdict plus the proof-claim count in days. Use the later boundary; development kickoff does not start a substitute release clock.
+- The scheduled `main` soundness sweep passes on the exact release commit. PR, local and manual runs cannot substitute. Release health reports the actual qualifying streak, last UTC completion date and run link.
 
 ### 0.36
 
@@ -270,7 +280,7 @@ outreach, paid collection or pilot work, or change the 0.35 release gates.
 - 0.32 → 0.33: edition declared or its deferral recorded (#1805); #1823 decided.
 - 0.33 → 0.34: #1647 closed (the 0.32 → 0.34 edge until 2026-12-10).
 - 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; the 0.36 pilot requires recorded consent.
-- 0.31 and 0.32 → 0.35: immutable baseline compiler and actual soundness history recorded on #1662; seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816). Under the December 17 development/release amendment, the full proof-claim observation count in `docs/release-policy.md` (#1783) gates release rather than development. The complete immutable before measurement still precedes every proof-affecting merge.
+- 0.31 and 0.32 → 0.35: immutable baseline compiler and actual soundness history recorded on #1662; seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816). The complete immutable before measurement still precedes every proof-affecting merge. The December 21 exception removes only the two calendar waits for 0.35.0, not the scheduled release-commit sweep.
 - 0.34 → 0.35: the pilot-independent half of #1702 merged on `main`, or its slip recorded on #1702. On a slip, the strict rule of #1868 compares frozen contracts with `--weakening-check` as rule 7 of the depth plan's §4 wrote it, and the 0.35 reading states that limit: one top-level function per call, no effect rows, no members.
 - 0.36 pilot entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, the sweep green for the proof-claim count of #1783 counted from the latest re-registration, and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
 - 0.36 → 0.37: #1697 closed on its exit record, or the fallback scope of section 4; #1702 landed (defined in section 4), or no task counted as effect-boundary evidence; the replication result recorded as an input (#1810).
