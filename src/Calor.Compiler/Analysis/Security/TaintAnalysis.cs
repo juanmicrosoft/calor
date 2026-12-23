@@ -1130,26 +1130,31 @@ public sealed class TaintAnalysis
             };
     }
 
-    private bool HasProcessConfigurationWrites(BoundExpression receiver) =>
-        ExpandImmutable(receiver) is not BoundNewExpression { Initializers.Count: 0, CollectionInitializers.Count: 0 }
-        || NodesWithReceivers().Any(node => node switch
-        {
-            BoundAssignmentStatement { Target: BoundFieldAccessExpression field } assignment =>
-                UsesProcess(field.Target, receiver)
-                    && (field.FieldName != "UseShellExecute" || assignment.Value is not BoundBoolLiteral { Value: false })
-                    || UsesProcess(assignment.Value, receiver),
-            BoundAssignmentStatement assignment => UsesProcess(assignment.Value, receiver),
-            { DirectWriteTarget: BoundFieldAccessExpression field } =>
-                UsesProcess(field.Target, receiver),
-            BoundBindStatement { Initializer: BoundVariableExpression alias } bind =>
-                !bind.Variable.IsImmutableBinding && SameProcessObject(alias, receiver),
-            BoundNewExpression creation =>
+    private bool HasProcessConfigurationWrites(BoundExpression receiver)
+    {
+        if (ExpandImmutable(receiver) is not BoundNewExpression { Initializers.Count: 0, CollectionInitializers.Count: 0 })
+            return true;
+
+        var nodes = NodesWithReceivers().ToArray();
+        return nodes.OfType<BoundAssignmentStatement>().Any(assignment =>
+                UsesProcess(assignment.Value, receiver)
+                    || assignment.Target is BoundFieldAccessExpression field
+                        && UsesProcess(field.Target, receiver)
+                        && (field.FieldName != "UseShellExecute" || assignment.Value is not BoundBoolLiteral { Value: false }))
+            || nodes.Where(node => node is not BoundAssignmentStatement)
+                .Select(node => node.DirectWriteTarget).OfType<BoundFieldAccessExpression>()
+                .Any(field => UsesProcess(field.Target, receiver))
+            || nodes.OfType<BoundBindStatement>().Any(bind =>
+                !bind.Variable.IsImmutableBinding && bind.Initializer is BoundVariableExpression alias
+                    && SameProcessObject(alias, receiver))
+            || nodes.OfType<BoundNewExpression>().Any(creation =>
                 creation.Arguments.Any(argument => UsesProcess(argument, receiver))
-                    || creation.Initializers.Any(initializer => UsesProcess(initializer.Value, receiver)),
-            BoundCallExpression expression => CallMayMutateProcess(TaintCallDescriptor.From(expression), expression.Arguments, receiver),
-            BoundCallStatement statement => CallMayMutateProcess(TaintCallDescriptor.From(statement), statement.Arguments, receiver),
-            _ => false,
-        });
+                    || creation.Initializers.Any(initializer => UsesProcess(initializer.Value, receiver)))
+            || nodes.OfType<BoundCallExpression>().Any(call =>
+                CallMayMutateProcess(TaintCallDescriptor.From(call), call.Arguments, receiver))
+            || nodes.OfType<BoundCallStatement>().Any(call =>
+                CallMayMutateProcess(TaintCallDescriptor.From(call), call.Arguments, receiver));
+    }
 
     private bool CallMayMutateProcess(TaintCallDescriptor call, IReadOnlyList<BoundExpression> arguments, BoundExpression receiver) =>
         !IsProcessStart(call) && arguments.Any(argument => UsesProcess(argument, receiver))
@@ -1175,19 +1180,17 @@ public sealed class TaintAnalysis
         pending.Push(_function);
         while (pending.TryPop(out var node))
         {
-            if (!visited.Add(node))
-                continue;
-            yield return node;
-            foreach (var child in node.ChildNodes)
-                pending.Push(child);
-            var receiver = node switch
+            var descendants = BoundNodeHelpers.DescendantsAndSelf(node).Where(visited.Add).ToArray();
+            foreach (var descendant in descendants)
+                yield return descendant;
+
+            // Side-band receivers can themselves contain calls with side-band receivers.
+            foreach (var receiver in descendants.OfType<BoundCallExpression>().Select(call => call.Receiver)
+                .Concat(descendants.OfType<BoundCallStatement>().Select(call => call.Receiver))
+                .OfType<BoundExpression>())
             {
-                BoundCallExpression expression => expression.Receiver,
-                BoundCallStatement statement => statement.Receiver,
-                _ => null,
-            };
-            if (receiver != null)
                 pending.Push(receiver);
+            }
         }
     }
 

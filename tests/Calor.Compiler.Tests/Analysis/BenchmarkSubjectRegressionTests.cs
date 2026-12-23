@@ -320,6 +320,7 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
     [InlineData("command-injection", "extra-list-use")]
     [InlineData("command-injection", "aliased-list")]
     [InlineData("command-injection", "nested-list-use")]
+    [InlineData("command-injection", "deep-list-use")]
     [InlineData("command-injection", "missing-launch")]
     [InlineData("command-injection", "reordered-named-replace")]
     [InlineData("command-injection", "array-unknown-executable")]
@@ -375,6 +376,8 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
                 "    let arguments = startInfo.ArgumentList\n    arguments.Clear()\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
             (_, "nested-list-use") => body.Replace("    System.Diagnostics.Process.Start(startInfo)",
                 "    let ignored = startInfo.ArgumentList.Remove(\"-c\")\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
+            (_, "deep-list-use") => body.Replace("    System.Diagnostics.Process.Start(startInfo)",
+                "    let ignored = startInfo.ArgumentList.GetEnumerator().MoveNext()\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
             (_, "missing-launch") => body.Replace("    System.Diagnostics.Process.Start(startInfo)\n", "", StringComparison.Ordinal),
             (_, "reordered-named-replace") => body.Replace("Replace(\"'\", \"'\\\\''\")",
                 "Replace(newValue: \"'\", oldValue: \"'\\\\''\")", StringComparison.Ordinal),
@@ -405,6 +408,13 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
         var bound = new Binder(diagnostics).Bind(module);
         Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
         var target = Assert.Single(bound.Functions.Where(candidate => candidate.Symbol.Name == function));
+        if (variant == "deep-list-use")
+        {
+            var ignored = Assert.Single(target.Body.OfType<BoundBindStatement>()
+                .Where(bind => bind.Variable.Name == "ignored"));
+            var outerCall = Assert.IsType<BoundCallExpression>(ignored.Initializer);
+            Assert.IsType<BoundCallExpression>(outerCall.Receiver);
+        }
         if (variant is "compound-config" or "array-compound-config")
         {
             var bodyStatements = target.Body.Select(statement =>
