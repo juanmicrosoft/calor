@@ -4,7 +4,8 @@ The seven pre-0.30 `.calr` subjects are `retained-original`. Keep them
 byte-identical; they are not syntax examples. Current copies are under
 `tests/TestData/ActiveSyntax/benchmarks/`.
 
-The seven current subjects contain 41 deliberately vulnerable cases and 27 safe controls.
+The seven current subjects contain 41 deliberately vulnerable top-level cases
+and 27 safe top-level controls. Both local helpers are checked independently.
 They are analysis inputs, not programs to execute against real services: security
 cases include shell execution, file writes, and SQL sinks. SQL runtime regression
 tests use only an injected recording provider. Command and path runtime tests
@@ -18,7 +19,8 @@ dotnet test tests/Calor.Compiler.Tests/ --filter FullyQualifiedName~BenchmarkSub
 ```
 
 The tests read the actual files, require successful parsing and binding, and check
-every function's unchanged `EXPECTED` declaration at its source location. There
+every function's `EXPECTED` declaration within its own source span, including
+the path and SQL helpers. There
 are no parse-error early returns or missing-file skips. "No warnings" means no
 finding in that subject's bug category, not an absence of unrelated diagnostics
 (for example, unchecked division can also overflow).
@@ -82,7 +84,7 @@ Runtime tests check its actual quote-escaping output and all six subjects' query
 operation, and separate parameter delivery to a recording provider. Default
 analysis intentionally does not infer a sanitizer from a local helper's name or
 implementation: without the explicit contract, `SafeEscapedInput` is also flagged,
-as a separate regression asserts. Thus the 31/31 seeded findings and 25/26 safe
+as a separate regression asserts. Thus the 41/41 seeded findings and 27/27 safe
 controls above describe the benchmark's explicit API model, not an unconditional
 default-analysis proof of SQL escaping.
 

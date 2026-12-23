@@ -1,5 +1,5 @@
 {
   "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
-  "totalDelta": 14,
-  "note": "#1858 steps 2-5: thirteen unmodeled-variant cases and one additional executable command concatenation case"
+  "totalDelta": 38,
+  "note": "#1858 steps 2-5 and PR2247 review: 31 unmodeled-variant cases, one additional executable command case, four configured-sink cases, named Replace and helper-expectation regressions"
 }

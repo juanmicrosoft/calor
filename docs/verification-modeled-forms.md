@@ -424,23 +424,33 @@ the soundness sweep has no taint-diagnostics channel.
 
 For command execution, immutable string bindings may build
 `"'" + x.Replace("'", "'\\''") + "'"` with the resolved .NET string
-overload. The admitted later operation is literal concatenation: the recorded
+overload, with arguments mapped to `oldValue` and `newValue` in that order.
+The admitted later operation is literal concatenation: the recorded
 script is exactly `echo ` followed by that single-quoted word, optionally
 followed by one space. Both forms recover the original hostile input after
 .NET's actual argument handling and a restricted POSIX literal check.
 Only a straight-line `/bin/sh` `ProcessStartInfo.ArgumentList` sequence
-`Add("-c")`, `Add(script)` qualifies. Other transformations, argument-string
-transport, interpreters, `eval`, and quoting contexts retain command taint.
+`Add("-c")`, `Add(script)`, `Process.Start(startInfo)` qualifies. All three
+calls must be standalone statements in order. Object initializers,
+configuration writes other than `UseShellExecute=false`, configuration
+escapes, control-flow blocks, collection aliases and extra collection uses
+reject this proof. Other transformations, argument-string transport,
+interpreters, `eval`, and quoting contexts retain command taint.
 Adding a tainted argument to a shell or unknown process configuration is a
-conservative sink even if no later `Start` is visible; direct argv for a known
-non-shell executable does not receive shell-script treatment.
+conservative sink even if no later `Start` is visible. Only the subject's
+unmodified `ProcessStartInfo("ls")` direct-argv case is exempt; an executable
+missing from a shell-name list is not trusted. Explicit `AdditionalSinks`
+contracts remain independent and never receive the POSIX exemption, including
+through function summaries.
 
-For file paths, an immutable basename must come from the resolved
+For file paths, an immutable built-in string basename must come from the resolved
 `System.IO.Path.GetFileName(string)` overload, optionally coalesced with `""`.
 CFG edges must exclude both `"."` and `".."` on every path to the read or
-write. Only an untainted prefix may be concatenated with that value; later
-suffixes or transformations retain taint. Late or
-non-dominating guards, mutable basename bindings, the original input, and
+write. An untainted literal directory prefix ending in `/` must precede that
+value; a bare basename, later suffixes and transformations retain taint.
+Each immutable alias is checked separately; an intervening mutable read
+cannot be reinterpreted using its sink-time value. Late or
+non-dominating guards, object-typed or mutable basename bindings, the original input, and
 user-declared `GetFileName` helpers do not qualify. This rule assumes the
 platform's path separators and a trusted parent directory and prefix. It
 establishes lexical confinement, not protection against symlinks or filesystem
