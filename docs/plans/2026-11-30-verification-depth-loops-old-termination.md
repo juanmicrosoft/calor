@@ -368,7 +368,7 @@ improved support for mutable bodies. The separately frozen kernel/authoring
 strata in [`before.json`](../../bench/proof-yield/before.json) retain their own
 source-clause and goal denominators; they do not replace this scope.
 
-### Body coverage after entry (#1887, through #2235)
+### Body coverage after entry (#1887, through 0.35.0)
 
 Every checkpoint matched E on this measure. The 267 offered corpus files
 (659 callables) had no written postconditions, so the share was **undefined**.
@@ -389,8 +389,14 @@ The 11 samples had 33 declarations and 12 bodies with 14 written postconditions
 The last four readings are product-equivalent, not reruns at the merge commits.
 Each measured commit matched its merge on the compiler, inventory tool, build
 inputs and frozen proof-yield inputs. Neither scope supports a relative halving
-claim. These counts say nothing about other obligation kinds. The reading at
-the release SHA is still pending.
+claim. These counts say nothing about other obligation kinds.
+
+The [serial release rerun](https://github.com/juanmicrosoft/calor/issues/1843#issuecomment-7929532559)
+at `8f992a6179ba8e25f33307f9c940fc461d0d87c6` matched all records in
+their original contexts. The 267 corpus files still have no written
+postconditions (undefined share). The 11 samples still have 0 of 12
+postcondition-bearing bodies unsupported for these reasons. A zero baseline
+does not establish a relative reduction.
 
 ## 7. Decisions (maintainer, 2026-11-30)
 

@@ -27,6 +27,20 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Displacement ledger.** Source: [filed 0.31 plan](roadmap-0.31-0.39/0.31.md). An unclaimed row is not a second allocation of capacity.
 
+| Moved out of 0.35 | Capacity claimed by |
+|---|---|
+| #1703 pilot-component inventory repeat (not run under fallback; engineering stays in 0.36) | [#1973](https://github.com/juanmicrosoft/calor/issues/1973) first-run path |
+| #1858 to 0.36 (taint precision and safe controls) | Unclaimed |
+| #1861 and #1866 to 0.36 (guard lift held for a dated maintainer entry) | Unclaimed |
+| #1870 to 0.38 (disposal: no eligible locals) | Unclaimed |
+| #1871 to 0.38 (enum: 29 of 30 required runs) | [#1966](https://github.com/juanmicrosoft/calor/issues/1966) while held. Both 0.38 checks depend on an eligible, authorized #1717 comparison. |
+| #851 (venue retired), #1643 (.NET 11 fixture hosts), #1836 (warm check over budget), unscheduled | Unclaimed |
+| #875 and #1851 (reference assumptions), #1869 (null-gap record approval), unscheduled | Unclaimed |
+| #1878 (remaining SSA forms), #1882 and #1884 (wider loops and diagnostics), unscheduled | Unclaimed |
+| #1661 and #1883 (synthesis), #1877, #1888, #1889, #1890 and #1891 (termination and `old()`), unscheduled | Unclaimed |
+| #1966 (mutant tables) and #1967 (admission decision), unscheduled | Unclaimed |
+| #1662 (exact-revision reporting in the release notes; see [#1843 comparison](0.35-close-out.md#entry-and-release-comparison)), unscheduled | Unclaimed |
+
 | Moved out of 0.31 | Capacity claimed by |
 |---|---|
 | #1642 | #1766 |
@@ -509,6 +523,24 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
 | A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). 0.33: the example bank (#1835) serves 104 compiler-checked programs through `calor_help`, 16 of them whole-task programs; its effect on agents is not measured. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
 | Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Rust (#1831, 0.33): one cost-distance reading on two green-field tasks with one agent and one model. Rust against C# is mixed; Calor costs more than Rust on both tasks ([report](../../bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md)). It is not a benefit test. | #1605 (0.31), #1831 (0.33) |
+
+### Scorecard at 0.35.0
+
+At `8f992a6179ba8e25f33307f9c940fc461d0d87c6`, [proof yield and release health](0.35-close-out.md)
+show no corpus proof gain. [0.36 pilot entry](0.35-close-out.md#036-entry) is not met.
+
+| Capability | At 0.35.0 | Last measured |
+|---|---|---|
+| Whole bug classes rejected at build | No new default null, enum or disposal check. [Four null gaps](0.35-null-gap-decision.md) lack a measurable base rate. | Archive review in 0.35; no new eligible agent sample since the 0.30 runs. |
+| Diagnostics that carry a fix | Written-loop diagnostics distinguish entry from preservation; no synthesized repair. | Release code reading. Agent use of fixes not measured since 0.30. |
+| Tests written in the language | `calor test` and `calor check` run Calor and C# tests. | Available since 0.33; agent uptake not measured since introduction. |
+| One command that builds, tests and checks | Warm `calor check` compile segment: 3,875 ms, over the 1,000 ms budget (#1836). | [Release-commit latency job](https://github.com/juanmicrosoft/calor/actions/runs/51078768930/job/157718071401) |
+| Fast warm feedback | `CompileCalor` edits a/b/c: 818/777/706 ms. MCP write P50/P99: 39/122.97 ms. | Same release job. Watch did not produce a one-file rebuild; no comparable result since the 0.30 baseline. |
+| A run that fails unless contracts are proven | `calor verify --obligations --strict` requires complete normal-return evidence, not termination. | [0.35 release](0.35-verified-core-admission.md): 0/22 complete kernel inputs. |
+| A check that fails when a change alters what a function promises | [Base-policy checks](../cli/classify-change.md) support locked inputs. The yield run used no policy. | #2163 demonstrations in 0.35; pilot deployment not measured since introduction in 0.34. |
+| A stable language | Edition 2026 and its [compatibility promise](../semantics/editions.md) remain in force. | Declared in 0.33; release code reading. |
+| A reference the agent already knows | Generated reference and example bank; no measured training prior. | Delivery variants unmeasured since 0.31; bank effect unmeasured since 0.33. |
+| Cost per accepted task | No new agent comparison. Static proof counts are not task costs. | Not remeasured since 0.33 on 0.30 syntax; [sizing refresh](0.37-sizing-and-budget-request.md#7-refresh-log). |
 
 ### Scorecard at 0.33.0
 
