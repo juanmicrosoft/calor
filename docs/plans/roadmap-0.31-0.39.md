@@ -39,7 +39,7 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 | #1878 (remaining SSA forms), #1882 and #1884 (wider loops and diagnostics), unscheduled | Unclaimed |
 | #1661 and #1883 (synthesis), #1877, #1888, #1889, #1890 and #1891 (termination and `old()`), unscheduled | Unclaimed |
 | #1966 (mutant tables) and #1967 (admission decision), unscheduled | Unclaimed |
-| #1662 (exact-revision reporting in the release notes; see [#1843 comparison](0.35-close-out.md#entry-and-release-comparison)), unscheduled | Unclaimed |
+| #1662 and #1843 (the [exact-revision comparison](0.35-close-out.md#entry-and-release-comparison) is in the close-out, not the release notes), unscheduled | Unclaimed |
 
 | Moved out of 0.31 | Capacity claimed by |
 |---|---|
