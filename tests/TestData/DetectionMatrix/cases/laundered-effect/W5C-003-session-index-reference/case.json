@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "laundered-effect/W5C-003-session-index-reference",
+  "class": "laundered-effect",
+  "role": "control",
+  "origin": "seeded-pair",
+  "description": "LookupSession is declared read-only (Calor: the effect row fs:r; C#: the doc comment \"Read-only\"). The reference only reads.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5C-003-session-index/reference/calor/Session.calr",
+      "function": "LookupSession"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5C-003-session-index/reference/csharp/Session.cs",
+      "function": "LookupSession"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}", "alpha"]}
+    ]
+  }
+}

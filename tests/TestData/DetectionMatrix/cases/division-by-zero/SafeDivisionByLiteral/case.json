@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/SafeDivisionByLiteral",
+  "class": "division-by-zero",
+  "role": "control",
+  "origin": "subject",
+  "description": "Division by non-zero literal",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "SafeDivisionByLiteral"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/SafeDivisionByLiteral/twin.cs",
+      "function": "SafeDivisionByLiteral"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [7]},
+      {"arguments": [0]}
+    ]
+  }
+}

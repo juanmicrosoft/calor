@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/Label",
+  "class": "missing-case",
+  "role": "control",
+  "origin": "authored",
+  "description": "Names what a signal tells a driver, with an arm for every member and a default",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "Label"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/Label/twin.cs",
+      "function": "Label"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["Red"], "expected": "stop"},
+      {"arguments": ["Amber"], "expected": "wait"},
+      {"arguments": ["Green"], "expected": "go"}
+    ]
+  }
+}

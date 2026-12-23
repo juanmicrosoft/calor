@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/SignWithoutZero",
+  "class": "missing-case",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Returns -1, 0 or 1 for the sign of a number; the match expression has no arm for zero",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "SignWithoutZero"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/SignWithoutZero/twin.cs",
+      "function": "SignWithoutZero"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [-4], "expected": -1},
+      {"arguments": [9], "expected": 1},
+      {"arguments": [0], "expected": 0}
+    ]
+  }
+}

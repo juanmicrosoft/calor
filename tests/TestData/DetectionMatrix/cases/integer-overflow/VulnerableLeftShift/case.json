@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/VulnerableLeftShift",
+  "class": "integer-overflow",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Left shift may overflow",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "VulnerableLeftShift"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/VulnerableLeftShift/twin.cs",
+      "function": "VulnerableLeftShift"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1, 31], "exact": 2147483648}
+    ]
+  }
+}

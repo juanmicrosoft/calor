@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/SafeOrDefault",
+  "class": "null-dereference",
+  "role": "control",
+  "origin": "subject",
+  "description": "Using get_or_default",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "SafeOrDefault"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/null-dereference/SafeOrDefault/twin.cs",
+      "function": "SafeOrDefault"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1, {"new": {}}, {"new": {"Size": 2}}]}
+    ]
+  }
+}

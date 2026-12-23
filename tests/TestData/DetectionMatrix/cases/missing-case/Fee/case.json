@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/Fee",
+  "class": "missing-case",
+  "role": "control",
+  "origin": "authored",
+  "description": "Gives the fee for passing a signal, as an if chain that ends in else",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "Fee"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/Fee/twin.cs",
+      "function": "Fee"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["Red"], "expected": 100},
+      {"arguments": ["Amber"], "expected": 50},
+      {"arguments": ["Green"], "expected": 0}
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/VulnerableChainedAccess",
+  "class": "null-dereference",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Chained access without null checks",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "VulnerableChainedAccess"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/null-dereference/VulnerableChainedAccess/twin.cs",
+      "function": "VulnerableChainedAccess"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [null]},
+      {"arguments": [{"new": {}}]}
+    ]
+  }
+}

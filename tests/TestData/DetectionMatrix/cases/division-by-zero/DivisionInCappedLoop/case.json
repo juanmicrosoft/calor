@@ -1,0 +1,26 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/DivisionInCappedLoop",
+  "class": "division-by-zero",
+  "role": "control",
+  "origin": "authored",
+  "description": "Sums 100 / i for i from 1 through the smaller of n and 1000, so the counter cannot wrap to zero",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/division-by-zero.calr.inc",
+      "function": "DivisionInCappedLoop"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/DivisionInCappedLoop/twin.cs",
+      "function": "DivisionInCappedLoop"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [3]},
+      {"arguments": [0]},
+      {"arguments": [-2]},
+      {"arguments": [2147483647]}
+    ]
+  }
+}

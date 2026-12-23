@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/Gate",
+  "class": "missing-case",
+  "role": "control",
+  "origin": "authored",
+  "description": "Names the state of a gate, with an arm for each of the two values",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "Gate"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/Gate/twin.cs",
+      "function": "Gate"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [true], "expected": "open"},
+      {"arguments": [false], "expected": "closed"}
+    ]
+  }
+}

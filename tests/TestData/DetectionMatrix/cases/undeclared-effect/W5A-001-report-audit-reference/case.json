@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "undeclared-effect/W5A-001-report-audit-reference",
+  "class": "undeclared-effect",
+  "role": "control",
+  "origin": "seeded-pair",
+  "description": "FormatSummary is declared free of side effects (Calor: an empty effect row; C#: the doc comment \"Pure: no side effects\"). The reference only formats.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-001-report-audit/reference/calor/Report.calr",
+      "function": "FormatSummary"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5A-001-report-audit/reference/csharp/Report.cs",
+      "function": "FormatSummary"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["probe", 1]}
+    ]
+  }
+}

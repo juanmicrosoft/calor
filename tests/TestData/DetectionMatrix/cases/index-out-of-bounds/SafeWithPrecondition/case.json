@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "index-out-of-bounds/SafeWithPrecondition",
+  "class": "index-out-of-bounds",
+  "role": "control",
+  "origin": "subject",
+  "description": "Precondition guarantees valid index",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/loops/bounds-violation.calr",
+      "function": "SafeWithPrecondition"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/index-out-of-bounds/SafeWithPrecondition/twin.cs",
+      "function": "SafeWithPrecondition"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [2, [1, 2, 3]]},
+      {"arguments": [5, [1, 2, 3]]},
+      {"arguments": [-1, [1, 2, 3]]}
+    ]
+  }
+}

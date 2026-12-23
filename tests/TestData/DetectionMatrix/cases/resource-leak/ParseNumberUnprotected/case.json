@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/ParseNumberUnprotected",
+  "class": "resource-leak",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Parses a file as a number; when parsing throws, the close is skipped",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "ParseNumberUnprotected"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/ParseNumberUnprotected/twin.cs",
+      "function": "ParseNumberUnprotected"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

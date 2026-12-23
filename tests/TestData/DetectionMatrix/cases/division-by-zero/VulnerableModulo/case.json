@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/VulnerableModulo",
+  "class": "division-by-zero",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Modulo by unchecked parameter",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "VulnerableModulo"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/VulnerableModulo/twin.cs",
+      "function": "VulnerableModulo"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1, 0]}
+    ]
+  }
+}
