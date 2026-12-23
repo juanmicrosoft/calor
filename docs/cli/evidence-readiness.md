@@ -127,7 +127,9 @@ controls, known counterexamples, retained attempts and late observations.
 Readiness additionally requires every registered case in B1/N1 and every
 positive, negative and retrospective control in P845. It refuses duplicate
 case IDs, incomplete or stale raw-attempt payloads, unreferenced attempts,
-and summaries that disagree with the raw observations. The existing gate's
+and summaries that disagree with the raw observations. It recomputes the
+combined class from the ordered attempts: a late false proof takes priority,
+and a timeout followed by a proof is flaky, not a stable proof. The existing gate's
 refusal and timeout semantics are unchanged. Readiness reports
 `verifier-finding`, `invalid-evidence`, `verdict-change`, and timeout-related
 differences separately; unknown/refusal never becomes a proof. Missing or

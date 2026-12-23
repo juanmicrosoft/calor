@@ -63,9 +63,11 @@ def _attempt(raw: dict, case: dict, slot: str) -> None:
              f"{label}: incomplete raw attempt status")
     if status == "over-time":
         late = raw.get("lateObservation")
-        _require(isinstance(late, dict), f"{label}: missing late observation")
+        _require(isinstance(late, dict) and late.get("status") != "over-time",
+                 f"{label}: missing or invalid late observation")
         _attempt(late, case, slot)
         return
+    _require("lateObservation" not in raw, f"{label}: unexpected late observation")
     if status in {"crashed", "harness-crash"}:
         _require(isinstance(raw.get("crash"), str) and bool(raw["crash"]),
                  f"{label}: missing crash details")
@@ -99,6 +101,22 @@ def _attempt(raw: dict, case: dict, slot: str) -> None:
     _require(isinstance(raw.get("o1"), dict) and isinstance(raw["o1"].get("Kind"), str)
              and isinstance(raw.get("o2"), dict) and isinstance(raw["o2"].get("status"), str),
              f"{label}: incomplete raw attempt oracle/replay")
+
+
+def _combined_class(attempts: list[dict], tokens: list) -> str:
+    # Match Program.Combine: a late false proof takes precedence over retry disagreement.
+    for raw in attempts:
+        observed = raw.get("lateObservation") or raw
+        if observed["status"] == "executed" and observed["class"] == "false-unconditional-proof":
+            return "false-unconditional-proof"
+    last = attempts[-1]
+    if tokens[0] != tokens[-1] or attempts[0]["status"] != last["status"]:
+        return "flaky"
+    if tokens[-1] == sweep_gate.TIMEOUT_TOKEN:
+        return "timed-out"
+    if last["status"] == "executed":
+        return last["class"]
+    return "crashed" if last["status"] in {"over-time", "crashed"} else "harness-invalid"
 
 
 def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path = ROOT) -> dict:
@@ -191,7 +209,9 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
                 attempts = record.get("attempts")
                 _require(isinstance(attempts, list) and bool(attempts),
                          f"{slot}: missing retained attempts for {record.get('caseId')}")
-                for attempt in attempts:
+                _require(len(attempts) <= 2, f"{slot}: more than one retry for {record['caseId']}")
+                observations = []
+                for number, attempt in enumerate(attempts, 1):
                     path = locate(out / slot, attempt.get("path"))
                     _require(path.resolve().is_relative_to((out / slot).resolve()),
                              f"{slot}: attempt path escapes sweep output")
@@ -199,13 +219,27 @@ def validate_readiness(plan_path: Path, expected_candidate: str, *, repo: Path =
                     retained.add(path.resolve())
                     raw = load(path)
                     _attempt(raw, cases[record["caseId"]], slot)
+                    _require(_integer(raw.get("attempt"), "raw attempt") == number
+                             and _integer(attempt.get("attempt"), "summary attempt") == number,
+                             f"{slot}: incorrect attempt order for {record['caseId']}")
+                    observations.append(raw)
                     for field in ("status", "class"):
                         _require(attempt.get(field) == raw.get(field),
                                  f"{slot}: raw attempt and summary {field} differ")
                     _require(attempt.get("token") == raw.get("claim", {}).get("token"),
                              f"{slot}: raw attempt and summary token differ")
-                _require(record.get("token") == raw.get("claim", {}).get("token"),
-                         f"{slot}: final token differs from retained attempt")
+                tokens = [item.get("claim", {}).get("token") for item in observations]
+                _require("token" in record and record["token"] == tokens[-1] and record.get("tokens") == tokens,
+                         f"{slot}: final tokens differ from retained attempts")
+                if len(observations) == 2:
+                    _require(observations[0]["status"] in {"crashed", "over-time"}
+                             or tokens[0] == sweep_gate.TIMEOUT_TOKEN,
+                             f"{slot}: unexpected retry for {record['caseId']}")
+                combined = _combined_class(observations, tokens)
+                if record.get("class") != combined:
+                    fail("invalid-evidence", "sweep-class",
+                         f"attempt {ordinal}: {slot}/{record['caseId']}: expected combined class {combined}, "
+                         f"got {record.get('class')}")
             _require(retained == {path.resolve() for path in (out / slot / "attempts").rglob("*.json")},
                      f"{slot}: retained raw attempts differ from referenced attempts")
         judgement = sweep_gate.judge(repo, out, run_exit, report_exit)

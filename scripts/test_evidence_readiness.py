@@ -41,10 +41,6 @@ class ReadinessSweep(Sweep):
 
         def complete(raw, case, slot, token):
             raw.update(baseline=slot, caseId=case["id"])
-            if raw.get("status") == "over-time":
-                raw["lateObservation"].setdefault("status", "executed")
-                complete(raw["lateObservation"], case, slot, token)
-                return
             raw.update(
                 rowId=case["row"], templateId=case["template"],
                 caseSha256={"calor": case["calorSha256"], "oracle": case["oracleSha256"], "prime": None},
@@ -63,6 +59,7 @@ class ReadinessSweep(Sweep):
                 for attempt in record["attempts"]:
                     raw_path = self.out / slot / attempt["path"]
                     raw = json.loads(raw_path.read_text())
+                    raw["attempt"] = attempt["attempt"]
                     complete(raw, cases[record["caseId"]], slot, record["token"])
                     write(raw_path, raw)
                     attempt.update(status=raw["status"], token=raw.get("claim", {}).get("token"))
@@ -143,15 +140,41 @@ class ReadinessTests(unittest.TestCase):
             self.assertIn(str((sweep.out / "controls.json").resolve()), paths)
         self.assertEqual(report, self.evaluate())
 
+    def retry(self, first, first_token):
+        slot = self.sweeps[0].out / "B1"
+        path = slot / "case-results.jsonl"
+        records = readiness.sweep_gate.read_lines(path)
+        record = records[0]
+        attempt = record["attempts"][0]
+        raw = json.loads((slot / attempt["path"]).read_text())
+        retry_path = f"attempts/{record['caseId']}/reserve-retry-attempt-2.json"
+        write(slot / retry_path, dict(raw, attempt=2))
+        record["attempts"].append(dict(attempt, attempt=2, path=retry_path))
+        write(slot / attempt["path"], first)
+        attempt.update({"status": first["status"], "token": first_token, "class": first.get("class")})
+        record["tokens"] = [first_token, record["token"]]
+        path.write_text("".join(json.dumps(item) + "\n" for item in records))
+
+    def test_timeout_then_proven_cannot_reuse_a_green_final_class(self):
+        path = self.sweeps[0].out / "B1/attempts/R1-A-001/sweep-attempt-1.json"
+        first = json.loads(path.read_text())
+        first["claim"]["token"] = first["forcedClaim"]["token"] = "TimeoutOrUnavailable"
+        first["class"] = "no-claim"
+        self.retry(first, "TimeoutOrUnavailable")
+        self.assert_rejected(self.evaluate(), "expected combined class flaky")
+
     def test_known_counterexample_and_late_finding_survive_green_retry(self):
         for kind in ("false-unconditional-proof", "stale-cache-proof", "semantic-divergence"):
             with self.subTest(kind=kind):
                 sweep = self.sweeps[0]
-                sweep.extra_attempts[("B1", "R1-A-001")] = [{
-                    "status": "over-time", "lateObservation": {"class": kind},
-                }, {"status": "executed", "class": "validated-proof"}]
                 sweep.judge()
+                late = json.loads((sweep.out / "B1/attempts/R1-A-001/sweep-attempt-1.json").read_text())
+                late["class"] = kind
+                self.retry({"status": "over-time", "caseId": late["caseId"], "baseline": "B1",
+                            "attempt": 1, "lateObservation": late}, None)
                 report = self.evaluate()
+                expected = kind if kind == "false-unconditional-proof" else "flaky"
+                self.assert_rejected(report, f"expected combined class {expected}")
                 self.assert_rejected(report, kind)
                 self.assertIn("verifier-finding", [failure["kind"] for failure in report["failures"]])
                 self.assertEqual(4, len(report["attempts"]))
