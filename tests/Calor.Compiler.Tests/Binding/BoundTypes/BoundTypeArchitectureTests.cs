@@ -289,7 +289,7 @@ public class BoundTypeArchitectureTests
     }
 
     [Theory]
-    [InlineData("benchmarks/security/command-injection.calr", "Replace", 9, "string")]
+    [InlineData("benchmarks/security/command-injection.calr", "Replace", 10, "string")]
     [InlineData("benchmarks/security/sql-injection.calr", "Replace", 1, "string")]
     public void CorpusScalarInstanceCalls_UseSelectedStringMetadata(
         string relativePath, string methodName, int expectedCount, string expectedDisplay)

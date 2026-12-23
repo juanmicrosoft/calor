@@ -59,23 +59,23 @@
   "benchmarks/security/command-injection.calr": {
     "histogram": {
       "BoundBinaryExpression|BOOL": 2,
-      "BoundBinaryExpression|STRING": 14,
-      "BoundBoolLiteral|BOOL": 1,
-      "BoundCallExpression|OBJECT": 2,
+      "BoundBinaryExpression|STRING": 17,
+      "BoundBoolLiteral|BOOL": 2,
+      "BoundCallExpression|OBJECT": 4,
       "BoundCallExpression|System.Diagnostics.Process": 7,
-      "BoundCallExpression|System.Diagnostics.Process?": 1,
-      "BoundCallExpression|string": 9,
-      "BoundFieldAccessExpression|<unresolved: The member result is outside supported scalar reads.>": 2,
-      "BoundFieldAccessExpression|BOOL": 1,
-      "BoundIntLiteral|INT": 7,
-      "BoundNewExpression|System.Diagnostics.ProcessStartInfo": 1,
-      "BoundStringLiteral|STRING": 42,
-      "BoundTypeReferenceExpression|System.Diagnostics.Process": 8,
-      "BoundVariableExpression|System.Diagnostics.ProcessStartInfo": 4,
+      "BoundCallExpression|System.Diagnostics.Process?": 2,
+      "BoundCallExpression|string": 10,
+      "BoundFieldAccessExpression|<unresolved: The member result is outside supported scalar reads.>": 4,
+      "BoundFieldAccessExpression|BOOL": 2,
+      "BoundIntLiteral|INT": 8,
+      "BoundNewExpression|System.Diagnostics.ProcessStartInfo": 2,
+      "BoundStringLiteral|STRING": 49,
+      "BoundTypeReferenceExpression|System.Diagnostics.Process": 9,
+      "BoundVariableExpression|System.Diagnostics.ProcessStartInfo": 8,
       "BoundVariableExpression|int": 2,
-      "BoundVariableExpression|string": 19
+      "BoundVariableExpression|string": 23
     },
-    "functions": ["VulnerableShellExec", "SafeWhitelistedCommand", "VulnerablePopen", "SafeEscapedCommand", "VulnerableSystemCall", "SafeArrayExec"]
+    "functions": ["VulnerableShellExec", "SafeWhitelistedCommand", "VulnerablePopen", "SafeEscapedCommand", "VulnerableEscapedArgumentString", "VulnerableSystemCall", "SafeArrayExec"]
   },
   "benchmarks/security/path-traversal.calr": {
     "histogram": {

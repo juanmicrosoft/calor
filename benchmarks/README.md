@@ -4,10 +4,11 @@ The seven pre-0.30 `.calr` subjects are `retained-original`. Keep them
 byte-identical; they are not syntax examples. Current copies are under
 `tests/TestData/ActiveSyntax/benchmarks/`.
 
-The seven current subjects contain 30 deliberately vulnerable cases and 26 safe controls.
+The seven current subjects contain 31 deliberately vulnerable cases and 26 safe controls.
 They are analysis inputs, not programs to execute against real services: security
 cases include shell execution, file writes, and SQL sinks. SQL runtime regression
-tests use only an injected recording provider; do not run the security subjects
+tests use only an injected recording provider. Command and path runtime tests
+replace generated sink calls with recorders; do not run the security subjects
 against a real shell, filesystem, or database.
 
 Run their executable regression coverage with:
@@ -22,16 +23,31 @@ are no parse-error early returns or missing-file skips. "No warnings" means no
 finding in that subject's bug category, not an absence of unrelated diagnostics
 (for example, unchecked division can also overflow).
 
-All **30 vulnerable cases produce their declared diagnostic**. Parameter
+All **31 vulnerable cases produce their declared diagnostic**. Parameter
 refinements now narrow integer ranges and index bounds at entry. Assigning
 to the index or replacing the array invalidates their relationship.
-24 safe controls have no finding in their category. The remaining two are explicitly
-pinned false-positive limitations, not successful safety proofs:
+25 safe controls have no finding in their category. One unresolved analysis
+observation remains pinned; it is not itself a safety verdict:
 
 | Subject | Safe control | Current finding | Limitation |
 |---|---|---|---|
-| command-injection | SafeEscapedCommand | Calor0982 | Taint propagation does not prove POSIX single-quote escaping safe. |
 | path-traversal | SafeSanitizedPath | Calor0983 | The analyzer does not prove that basename extraction plus rejection of `.` and `..` confines the path. This assumes trusted parent directories, not protection against symlink attacks. |
+
+`SafeEscapedCommand` now passes its POSIX-quoted script through
+`ProcessStartInfo.ArgumentList`. Its former argument-string form changed the
+quote escape during .NET argument splitting and is preserved as the seeded
+`VulnerableEscapedArgumentString`. Runtime tests execute generated code with
+recording sinks. A harmless managed child records the actual argument vector
+after .NET splitting; no script is executed. A restricted POSIX literal check
+requires exactly one `echo` argument equal to each hostile input. Path tests
+record the requested path and require confinement or rejection of dot segments.
+Both tests run on every platform, with no platform skips.
+
+The repaired command has no finding under the existing analyzer because its
+`ProcessStartInfo` sink shape is not tracked. This is **not sanitizer precision
+credit**: no POSIX-escaping model was added, and unsafe scripts through that
+shape are not established as detected. #1858's precision and negative controls
+remain separate work.
 
 `SafeCaseGaps` in the regression test names these exact controls. Removing a
 warning requires removing its gap entry; an unexpected warning or a missing
@@ -66,7 +82,7 @@ Runtime tests check its actual quote-escaping output and all six subjects' query
 operation, and separate parameter delivery to a recording provider. Default
 analysis intentionally does not infer a sanitizer from a local helper's name or
 implementation: without the explicit contract, `SafeEscapedInput` is also flagged,
-as a separate regression asserts. Thus the 30/30 seeded findings and 24/26 safe
+as a separate regression asserts. Thus the 31/31 seeded findings and 25/26 safe
 controls above describe the benchmark's explicit API model, not an unconditional
 default-analysis proof of SQL escaping.
 
@@ -77,9 +93,9 @@ The security parameter names use the analyzer's explicit API-boundary source
 manifest (`user_input`, `user_data`, `user_path`). They remain externally supplied
 values; constants are not substituted for vulnerable inputs. Native indexing,
 nullable receiver/member access, Option unwrap, BCL path operations, and BCL
-process calls replace obsolete pseudo-operations. Shell commands are passed as
-one `-c` argument; quoting for .NET's argument splitting is separate from shell
-escaping. The safe array-execution control passes user input through
+process calls replace obsolete pseudo-operations. The repaired command control
+passes one `-c` script through `ArgumentList`; the seeded argument-string
+forms intentionally retain unsafe quoting. The safe array-execution control passes user input through
 `ArgumentList` with `UseShellExecute=false`, rather than treating a generic
 `sanitize` call as a shell sanitizer.
 
