@@ -15,7 +15,7 @@ namespace Calor.Verification.Tests.VerifierRuntimeDifferential;
 
 internal static class DifferentialGate
 {
-    // Proposed re-pin 2026-12-23 under F-4's additive #1858 taint documentation amendment.
+    // Agent-reviewed additive documentation re-pin 2026-12-23 implementing #1858.
     // The modeled-form denominator and runtime oracle are unchanged.
     public const string PinnedWhitelistSha256 =
         "8d281f4c4313ae6fdfac9fb8d927774f0c9061480de5e99f169d80931aaa1b2a";
