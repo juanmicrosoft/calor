@@ -75,6 +75,13 @@ def snapshot(root, config):
         path = local(root, item["path"])
         require(path.exists(), f"Missing {item['role']} input: {path}")
         files = sorted(path.rglob("*")) if path.is_dir() else [path]
+        if item["role"] in COMMITTED and path.is_dir():
+            committed = git(root, "ls-tree", "-r", "--name-only", "-z", f"{revision}:{item['path']}")
+            expected = {f"{item['path']}/{name.decode()}" for name in committed.split(b"\0") if name}
+            actual = {file.relative_to(root).as_posix() for file in files if not file.is_dir()}
+            require(actual == expected,
+                    f"Committed {item['role']} directory membership differs: {item['path']}; "
+                    f"missing={sorted(expected - actual)}, unexpected={sorted(actual - expected)}")
         require(files, f"Empty evidence input: {path}")
         found = False
         for file in files:
@@ -289,35 +296,40 @@ def release_check(root, output, candidate, plan):
             raise
         raise ValueError("#1704 readiness validator unavailable; release blocked") from error
     readiness = validate_readiness(plan.resolve(), candidate)
-    require(readiness.get("schemaVersion") == 1 and readiness.get("candidate") == candidate,
-            "Readiness reporting identity/schema failure")
-    require(type(readiness.get("ready")) is bool and isinstance(readiness.get("failures"), list)
-            and isinstance(readiness.get("inputs"), list) and isinstance(readiness.get("attempts"), list),
-            "Incomplete readiness response")
-    if readiness["ready"]:
-        require(bool(readiness["attempts"]), "Readiness omitted attempt observations")
-        observed = []
-        for attempt in readiness["attempts"]:
-            fields = ({"kind", "attempt", "directory", "runExit", "reportExit", "executed"}
-                      if attempt.get("kind") == "sweep" else
-                      {"kind", "attempt", "id", "exitCode", "total", "executed", "passed"})
-            require(attempt.get("kind") in ("sweep", "validation") and fields <= attempt.keys(),
-                    "Incomplete readiness attempt observation")
-            observed.append((attempt["kind"], attempt.get("id", ""), attempt["attempt"]))
-        expected = [("sweep", "", ordinal) for ordinal in range(1, policy["repetitions"] + 1)]
-        expected.extend(("validation", group["id"], ordinal) for group in policy["validations"]
-                        for ordinal in range(1, policy["repetitions"] + 1))
-        require(Counter(observed) == Counter(expected), "Readiness omitted or duplicated attempt observations")
-    require(bool(readiness.get("inputs")), "Readiness did not identify raw evidence")
-    require(dict((item["path"], item["sha256"]) for item in readiness["inputs"]).get(str(plan.resolve()))
-            == digest(plan_bytes), "Readiness plan is not the plan evaluated for this artifact")
-    for item in readiness["inputs"]:
-        require(digest(Path(item["path"]).read_bytes()) == item["sha256"],
-                f"Readiness input changed: {item['path']}")
-    check_identity(root.resolve(), output, candidate)
-    ready = readiness.get("ready") is True and readiness.get("failures") == []
-    return dict(schemaVersion=1, candidate=candidate, ready=ready, readiness=readiness,
-                effectContainment=inventory["trustRoots"]["state"] == "locked")
+    result = dict(schemaVersion=1, candidate=candidate, ready=False, readiness=readiness,
+                  effectContainment=False)
+    try:
+        require(readiness.get("schemaVersion") == 1 and readiness.get("candidate") == candidate,
+                "Readiness reporting identity/schema failure")
+        require(type(readiness.get("ready")) is bool and isinstance(readiness.get("failures"), list)
+                and isinstance(readiness.get("inputs"), list) and isinstance(readiness.get("attempts"), list),
+                "Incomplete readiness response")
+        if readiness["ready"]:
+            require(bool(readiness["attempts"]), "Readiness omitted attempt observations")
+            observed = []
+            for attempt in readiness["attempts"]:
+                fields = ({"kind", "attempt", "directory", "runExit", "reportExit", "executed"}
+                          if attempt.get("kind") == "sweep" else
+                          {"kind", "attempt", "id", "exitCode", "total", "executed", "passed"})
+                require(attempt.get("kind") in ("sweep", "validation") and fields <= attempt.keys(),
+                        "Incomplete readiness attempt observation")
+                observed.append((attempt["kind"], attempt.get("id", ""), attempt["attempt"]))
+            expected = [("sweep", "", ordinal) for ordinal in range(1, policy["repetitions"] + 1)]
+            expected.extend(("validation", group["id"], ordinal) for group in policy["validations"]
+                            for ordinal in range(1, policy["repetitions"] + 1))
+            require(Counter(observed) == Counter(expected), "Readiness omitted or duplicated attempt observations")
+        require(bool(readiness.get("inputs")), "Readiness did not identify raw evidence")
+        require(dict((item["path"], item["sha256"]) for item in readiness["inputs"]).get(str(plan.resolve()))
+                == digest(plan_bytes), "Readiness plan is not the plan evaluated for this artifact")
+        for item in readiness["inputs"]:
+            require(digest(Path(item["path"]).read_bytes()) == item["sha256"],
+                    f"Readiness input changed: {item['path']}")
+        check_identity(root.resolve(), output, candidate)
+        result.update(ready=readiness["ready"] and readiness["failures"] == [],
+                      effectContainment=inventory["trustRoots"]["state"] == "locked")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+        result["failures"] = [dict(kind="invalid-evidence", code="post-readiness-check", message=str(error))]
+    return result
 
 
 def main():

@@ -84,8 +84,10 @@ counter, `Calor.Runtime.dll` and solver binaries, not mixed installations.
 Select every applicable input, including sidecars, manifests, transitive spec
 helpers, SDK/compiler/runtime binaries, lockfiles, build imports and validation
 oracles. A directory selection detects added/deleted files; a single-file
-selection covers only that file. Capture every final deployment file, including
-package/archive bytes when that is what is installed. For multiple outputs,
+selection covers only that file. For committed roles, each selected directory's
+file membership must also exactly match `sourceRevision`, so a file deleted
+before capture cannot silently leave the evidence scope. Capture every final
+deployment file, including package/archive bytes when that is what is installed. For multiple outputs,
 list one source/generated/state-key link per source. `key` is the exact key
 already written by the CLI/MSBuild cache, not necessarily root-relative.
 
@@ -168,7 +170,11 @@ reports, then calls #1704's `validate_readiness` again. It cross-checks the
 plan's source/compiler with this record, retains the complete readiness verdict
 and raw-input digests, and rechecks artifact identity afterwards. Missing
 #1704 code, missing/stale/failed/skipped evidence or reporting failure blocks
-release. Readiness is excluded from the candidate descriptor to avoid a
+release. A post-validation failure keeps the unchanged `readiness` response,
+including classified failures, attempts and original raw-input digests. The
+wrapper adds its own error under `failures` and returns `ready: false`; it never
+replaces that response with a generic error. Readiness is excluded from the
+candidate descriptor to avoid a
 circular identity; the separately governed plan binds to that candidate.
 Its `runtimeSha256`, `managedZ3Sha256` and `nativeZ3Sha256` must also match
 the captured Calor runtime and the inventory's actual managed/native solver

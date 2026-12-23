@@ -1,6 +1,8 @@
 """Offline boundary controls for #1703, not pilot measurements."""
 
 import copy
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import shutil
@@ -90,6 +92,15 @@ class ArtifactEvidenceTests(unittest.TestCase):
                     nativeZ3Sha256=self.inventory["options"]["z3NativeSha256"],
                     repetitions=2, validations=[dict(id="control")])
 
+    def readiness_report(self, candidate):
+        return dict(schemaVersion=1, candidate=candidate, ready=True, failures=[],
+                    attempts=[dict(kind="sweep", attempt=n, directory=f"fixture-{n}", runExit=0,
+                                   reportExit=0, executed=1) for n in (1, 2)] +
+                             [dict(kind="validation", id="control", attempt=n, exitCode=0,
+                                   total=1, executed=1, passed=1) for n in (1, 2)],
+                    inputs=[dict(path=str(self.config_path),
+                                 sha256=evidence.digest(self.config_path.read_bytes()))])
+
     def test_roundtrip_preserves_inventory_and_detects_final_assembly_change(self):
         raw = json.dumps(self.inventory, indent=3) + "\n"
         record = self.capture()
@@ -119,6 +130,44 @@ class ArtifactEvidenceTests(unittest.TestCase):
         (self.root / "dependency/new.dll").write_bytes(b"new")
         with self.assertRaisesRegex(ValueError, "Stale input"):
             self.check(record)
+
+    def test_capture_rejects_a_deleted_committed_specification(self):
+        required = self.root / "spec/required.txt"
+        required.write_text("must remain in the declared revision")
+        self.git("add", "spec/required.txt")
+        self.git("-c", "user.name=Control", "-c", "user.email=control@example.invalid",
+                 "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "required specification")
+        revision = self.git("rev-parse", "HEAD").decode().strip()
+        self.config.update(sourceRevision=revision, baselineRef=revision)
+        self.config_path.write_text(json.dumps(self.config))
+        required.unlink()
+
+        with self.assertRaisesRegex(ValueError, "directory membership.*required.txt"):
+            self.capture()
+        self.assertFalse(self.output.exists())
+
+    def test_each_committed_directory_requires_exact_revision_membership(self):
+        for role in evidence.COMMITTED:
+            (self.root / role / "required.txt").write_text(f"required {role} input")
+        self.git("add", ".")
+        self.git("-c", "user.name=Control", "-c", "user.email=control@example.invalid",
+                 "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "required directory inputs")
+        self.config["sourceRevision"] = self.git("rev-parse", "HEAD").decode().strip()
+        before = evidence.snapshot(self.root, self.config)
+        for role in sorted(evidence.COMMITTED):
+            with self.subTest(role=role):
+                required = self.root / role / "required.txt"
+                raw = required.read_bytes()
+                required.unlink()
+                with self.assertRaisesRegex(ValueError, "directory membership.*required.txt"):
+                    evidence.snapshot(self.root, self.config)
+                required.write_bytes(raw)
+                extra = self.root / role / "unexpected.txt"
+                extra.write_text("not committed")
+                with self.assertRaisesRegex(ValueError, "directory membership.*unexpected.txt"):
+                    evidence.snapshot(self.root, self.config)
+                extra.unlink()
+                self.assertEqual(before, evidence.snapshot(self.root, self.config))
 
     def test_retained_absolute_inventory_paths_survive_retrieval_elsewhere(self):
         self.inventory["files"][0]["input"]["path"] = str(self.root / "source/input")
@@ -238,13 +287,7 @@ class ArtifactEvidenceTests(unittest.TestCase):
     def test_readiness_recomputed_and_raw_inputs_checked_without_effect_claim(self):
         record = self.capture()
         self.config_path.write_text(json.dumps(self.readiness_plan()))
-        report = dict(schemaVersion=1, candidate=record["candidate"], ready=True, failures=[],
-                      attempts=[dict(kind="sweep", attempt=n, directory=f"fixture-{n}", runExit=0,
-                                     reportExit=0, executed=1) for n in (1, 2)] +
-                               [dict(kind="validation", id="control", attempt=n, exitCode=0,
-                                     total=1, executed=1, passed=1) for n in (1, 2)],
-                      inputs=[dict(path=str(self.config_path),
-                                   sha256=evidence.digest(self.config_path.read_bytes()))])
+        report = self.readiness_report(record["candidate"])
         module = types.ModuleType("evidence_readiness")
         module.validate_readiness = lambda *args: report
         with patch.dict(sys.modules, {"evidence_readiness": module}):
@@ -252,20 +295,26 @@ class ArtifactEvidenceTests(unittest.TestCase):
             self.assertTrue(result["ready"])
             self.assertFalse(result["effectContainment"])
             attempts = report.pop("attempts")
-            with self.assertRaisesRegex(ValueError, "Incomplete readiness"):
-                evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+            result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+            self.assertFalse(result["ready"])
+            self.assertEqual(report, result["readiness"])
+            self.assertIn("Incomplete readiness", result["failures"][0]["message"])
             for value in ([], [dict(kind="sweep", attempt=1)], attempts[:2]):
                 report["attempts"] = value
-                with self.assertRaisesRegex(ValueError, "observations?"):
-                    evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+                result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+                self.assertFalse(result["ready"])
+                self.assertEqual(report, result["readiness"])
+                self.assertRegex(result["failures"][0]["message"], "observations?")
             report["attempts"] = attempts
             report.update(ready=False, failures=[dict(kind="invalid-harness", code="control", message="failed")])
             result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
             self.assertFalse(result["ready"])
             self.assertEqual(report, result["readiness"])
             self.config_path.write_text(self.config_path.read_text() + " ")
-            with self.assertRaisesRegex(ValueError, "plan is not"):
-                evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+            result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+            self.assertFalse(result["ready"])
+            self.assertEqual(report, result["readiness"])
+            self.assertIn("plan is not", result["failures"][0]["message"])
 
     def test_readiness_cannot_pin_a_different_runtime_or_solver(self):
         record = self.capture()
@@ -275,6 +324,67 @@ class ArtifactEvidenceTests(unittest.TestCase):
             self.config_path.write_text(json.dumps(plan))
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "runtime/solver differs"):
                 evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+
+    def test_cli_retains_readiness_failures_when_raw_evidence_changes_or_disappears(self):
+        record = self.capture()
+        self.config_path.write_text(json.dumps(self.readiness_plan()))
+        raw_path = self.root / "readiness-raw.json"
+        module = types.ModuleType("evidence_readiness")
+        for mutation in ("changed", "deleted"):
+            with self.subTest(mutation=mutation):
+                raw_path.write_text('{"original":"evidence"}')
+                report = dict(
+                    schemaVersion=1, candidate=record["candidate"], ready=False,
+                    failures=[dict(kind="invalid-evidence", code="evidence-changed",
+                                   message="raw evidence changed during validation")],
+                    attempts=[dict(kind="validation", id="control", attempt=1, exitCode=1)],
+                    inputs=[dict(path=str(path), sha256=evidence.digest(path.read_bytes()))
+                            for path in (self.config_path, raw_path)])
+                original = copy.deepcopy(report)
+
+                def validate(*args):
+                    if mutation == "changed":
+                        raw_path.write_text('{"replaced":"evidence"}')
+                    else:
+                        raw_path.unlink()
+                    return report
+
+                module.validate_readiness = validate
+                output = self.root / f"release-{mutation}.json"
+                command = ["artifact_evidence.py", "check", "--root", str(self.root),
+                           "--record", str(self.output), "--candidate", record["candidate"],
+                           "--plan", str(self.config_path), "--output", str(output)]
+                with patch.dict(sys.modules, {"evidence_readiness": module}), \
+                        patch.object(sys, "argv", command), redirect_stdout(io.StringIO()):
+                    self.assertEqual(1, evidence.main())
+                result = evidence.read_json(output)
+                self.assertFalse(result["ready"])
+                self.assertEqual(record["candidate"], result["candidate"])
+                self.assertEqual(original, result["readiness"])
+                self.assertEqual(original, report)
+                self.assertFalse(result["effectContainment"])
+                self.assertIn("readiness-raw.json", result["failures"][0]["message"])
+
+    def test_artifact_change_after_ready_verdict_retains_report_but_refuses_release(self):
+        self.inventory["trustRoots"]["state"] = "locked"
+        record = self.capture()
+        self.config_path.write_text(json.dumps(self.readiness_plan()))
+        report = self.readiness_report(record["candidate"])
+        original = copy.deepcopy(report)
+        module = types.ModuleType("evidence_readiness")
+
+        def validate(*args):
+            (self.root / "artifact/input").write_bytes(b"changed during readiness validation")
+            return report
+
+        module.validate_readiness = validate
+        with patch.dict(sys.modules, {"evidence_readiness": module}):
+            result = evidence.release_check(self.root, self.output, record["candidate"], self.config_path)
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["effectContainment"])
+        self.assertEqual(original, result["readiness"])
+        self.assertEqual(original, report)
+        self.assertIn("Stale input", result["failures"][0]["message"])
 
 
 if __name__ == "__main__":
