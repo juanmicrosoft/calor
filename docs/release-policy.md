@@ -171,7 +171,28 @@ longer drift apart unnoticed.
 |---|---:|
 | Release 0.31 | 3 |
 | The initial 0.35 release (patch zero), including proof claims in its notes | No minimum; scheduled release-commit sweep required |
-| Enter the 0.36 external pilot or claim a proof in any other release's notes | 14 |
+| Enter the 0.36 external pilot | No minimum; healthy scheduled sweep and candidate readiness required |
+| Claim a proof in any other release's notes | 14 |
+
+**0.36 pilot-entry amendment, 2026-12-24.** Recorded by the agent from the
+maintainer's explicit direction in the 0.36 execution session: remove the
+14-day observation block so intermediate milestones can advance without a
+calendar wait. Pilot entry requires neither a consecutive-day minimum nor
+a waiting period after a freeze. This supersedes the pilot-entry count in
+#1783, the roadmap and #1697; it does not change the separate release
+proof-claim rule.
+
+The scheduled `main` sweep must still demonstrate a healthy instrument for
+the compiler and registered packet the pilot uses. Check the actual checkout,
+retained results and controls, not just a green workflow conclusion. #1704
+still requires fresh, valid evidence for the immutable pilot candidate.
+Findings, failed controls, invalid or missing evidence and unresolved
+soundness issues remain blockers; no result is rebaselined or relabeled.
+External consent, independently controlled obligations and acceptance,
+edition compatibility, artifact identity and recovery requirements remain.
+Keep reporting actual observation dates, resets and findings without treating
+them as a completed 14-day window. This amendment authorizes no release,
+outreach, spend or repository-settings change.
 
 **Initial 0.35 release (patch zero) only, 2026-12-21.** Recorded by the agent at the maintainer's
 direction in the 0.35 execution session. This supersedes both calendar

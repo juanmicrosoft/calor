@@ -218,8 +218,9 @@ session. For 0.35.0 only, including proof counts in its release notes, the
 waits in #1662 and the December 17 amendment: 14 consecutive qualifying
 green UTC days and 14 days after the last freeze that changed an existing
 sweep verdict. Keep the actual history, resets and findings. All non-calendar
-gates remain. Other proof-claim releases and the 0.36 external pilot still
-require 14 consecutive qualifying days.
+gates remain. Other proof-claim releases still require 14 consecutive
+qualifying days. The later December 24 pilot-entry amendment below removes
+that wait for the 0.36 external pilot only.
 
 **Exit criteria**
 
@@ -275,10 +276,23 @@ parts of #1703 and #1704 on `main` (#2244, #2246), is met. Its steps are
   the 0.38 and 0.39 holds and the 0.36 exit criteria are unchanged.
   Engineering still cannot close 0.36.
 
+**Pilot-entry observation amendment (2026-12-24).** At the maintainer's
+explicit direction in the 0.36 execution session, remove the 14-day
+observation block. There is no minimum consecutive-day count or post-freeze
+waiting period for pilot entry. The
+[release policy](../release-policy.md#soundness-sweep-gate) retains healthy
+scheduled evidence for the pilot's compiler/packet and fresh immutable
+candidate readiness under #1704. Findings, failed controls and invalid or
+missing evidence still block entry. This changes only the calendar gate:
+external consent, independent obligation/acceptance ownership, compatibility,
+deployment and recovery remain required. It does not change release
+proof-claim requirements, authorize a release or lift another milestone's
+prerequisites. No issue is moved or displaced.
+
 **Pilot entry criteria** (all required)
 
 - A dated #1833 consent record names the external maintainer. Otherwise the pilot stays held and the fallback table applies.
-- #1694 closed with a disposition for every failure, no open issue carries the soundness-sweep label, and the sweep is green for the proof-claim count of #1783, counted from the latest re-registration.
+- #1694 closed with a disposition for every failure, no open issue carries the soundness-sweep label, and healthy scheduled sweep evidence covers the pilot's compiler and registered packet, with fresh candidate readiness under #1704. No consecutive-day minimum or post-freeze waiting period applies.
 - Edition in force with the written compatibility promise: declared (#1805, or #1846 after a 0.32 deferral), re-affirmed (#1846), and the #1084 marker in the compiler release the pilot pins.
 
 **Exit criteria**
@@ -326,7 +340,7 @@ parts of #1703 and #1704 on `main` (#2244, #2246), is met. Its steps are
 - 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; the 0.36 pilot requires recorded consent.
 - 0.31 and 0.32 → 0.35: immutable baseline compiler and actual soundness history recorded on #1662; seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816). The complete immutable before measurement still precedes every proof-affecting merge. The December 21 exception removes only the two calendar waits for 0.35.0, not the scheduled release-commit sweep.
 - 0.34 → 0.35: the pilot-independent half of #1702 merged on `main`, or its slip recorded on #1702. On a slip, the strict rule of #1868 compares frozen contracts with `--weakening-check` as rule 7 of the depth plan's §4 wrote it, and the 0.35 reading states that limit: one top-level function per call, no effect rows, no members.
-- 0.36 pilot entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, the sweep green for the proof-claim count of #1783 counted from the latest re-registration, and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
+- 0.36 pilot entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, healthy scheduled sweep evidence for the pilot's compiler and registered packet with fresh candidate readiness under #1704 (no calendar minimum under the December 24 amendment), and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
 - 0.36 → 0.37: #1697 closed on its exit record, or the fallback scope of section 4; #1702 landed (defined in section 4), or no task counted as effect-boundary evidence; the replication result recorded as an input (#1810).
 - 0.37 → 0.38: a published positive verdict for the task class from the full comparison, with a `proceed` or `narrow` decision (#1699).
 - 0.37 → 0.39: a published positive verdict for a task class from the full comparison, and the pilot continuing (#1700). 0.39 does not wait for 0.38.
