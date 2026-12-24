@@ -534,12 +534,40 @@ public sealed class ObligationGenerator
             obligation.CheckedRefinement = $"refinement type '{refinementType.Name}'";
         }
 
-        foreach (var assignment in nodes.OfType<AssignmentStatementNode>())
+        var byReferenceNames = parameters
+            .Where(parameter => (parameter.Modifier
+                & (ParameterModifier.Ref | ParameterModifier.Out | ParameterModifier.In)) != 0)
+            .Select(parameter => parameter.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var (assignment, location, value) in nodes
+                     .OfType<AssignmentStatementNode>()
+                     .SelectMany(assignment => PairAssignedValues(assignment.Target, assignment.Value)
+                         .Select(pair => (assignment, pair.Location, pair.Value))))
         {
-            if (assignment.Target is not ReferenceNode target
+            if (location is not ReferenceNode target
                 || ambiguousVariables.Contains(target.Name))
             {
                 continue;
+            }
+
+            // The runtime check reads the state after every store of the tuple, while a condition
+            // here is judged in the state before it. The two can differ when the predicate names a
+            // variable the same tuple writes, or when the target or a name in the predicate is a
+            // by-reference parameter, whose storage another store may share. Such a check is left
+            // unmodeled, so its guard is always kept (#2262).
+            ExpressionNode ModeledPredicate(ExpressionNode predicate)
+            {
+                if (assignment.Target is not TupleLiteralNode)
+                    return predicate;
+                var read = FactCollector.ReferencedNames(predicate);
+                var written = TupleLiteralNode.AssignedLocations(assignment.Target)
+                    .OfType<ReferenceNode>()
+                    .Select(reference => reference.Name);
+                return read.Overlaps(written)
+                    || byReferenceNames.Contains(target.Name)
+                    || read.Overlaps(byReferenceNames)
+                        ? new FieldAccessNode(assignment.Span, assignment.Value, "Item1")
+                        : predicate;
             }
 
             if (refinementByVariable.TryGetValue(target.Name, out var refinementType))
@@ -547,8 +575,9 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
-                    refinementType,
-                    assignment.Value,
+                    ModeledPredicate(GetEffectiveRefinementPredicate(refinementType)),
+                    $"refinement type '{refinementType.Name}'",
+                    value,
                     assignment.Span);
             }
             if (inlineRefinementByVariable.TryGetValue(
@@ -558,9 +587,9 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
-                    inlinePredicate,
+                    ModeledPredicate(inlinePredicate),
                     "inline refinement",
-                    assignment.Value,
+                    value,
                     assignment.Span);
             }
         }
@@ -638,6 +667,30 @@ public sealed class ObligationGenerator
                     unary.Span);
             }
         }
+    }
+
+    /// <summary>
+    /// Pairs each location an assignment writes with the value it receives (#2262). A tuple
+    /// target takes its values from a tuple literal element by element. All values are read
+    /// before any store, so each keeps its meaning in the state before the assignment, unless
+    /// one of them changes state; then, and for any other right-hand side, the value is an
+    /// unmodeled <c>ItemN</c> read, which leaves the obligation unproved and the guard in place.
+    /// </summary>
+    private static IEnumerable<(ExpressionNode Location, ExpressionNode Value)> PairAssignedValues(
+        ExpressionNode target,
+        ExpressionNode value)
+    {
+        if (target is not TupleLiteralNode targets)
+            return [(target, value)];
+
+        var values = value is TupleLiteralNode literal
+            && literal.Elements.Count == targets.Elements.Count
+            && FactCollector.IsPlainTupleValue(literal)
+                ? literal.Elements
+                : null;
+        return targets.Elements.SelectMany((element, index) => PairAssignedValues(
+            element,
+            values?[index] ?? new FieldAccessNode(value.Span, value, $"Item{index + 1}")));
     }
 
     /// <summary>

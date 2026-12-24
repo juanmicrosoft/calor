@@ -1233,5 +1233,14 @@ public sealed class TupleLiteralNode : ExpressionNode
         Elements = elements ?? throw new ArgumentNullException(nameof(elements));
     }
 
+    /// <summary>
+    /// The storage locations an assignment target writes: the target itself, or every element
+    /// of a (possibly nested) tuple target such as <c>set (i, (j, a[0])) ...</c>. Any scan that
+    /// asks "is this written?" must go through this, not test the target node alone (#2262).
+    /// </summary>
+    internal static IEnumerable<ExpressionNode> AssignedLocations(ExpressionNode target)
+        => target is TupleLiteralNode tuple
+            ? tuple.Elements.SelectMany(AssignedLocations)
+            : [target];
 
 }

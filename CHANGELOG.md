@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The verifier no longer reports a false proof after a tuple assignment. A
+  statement such as `set (i, j) (j, i)` was not counted as a write to `i`, so
+  `calor verify --obligations` could still use a fact like `i >= 0` that no
+  longer held (#2262).
+- Assigning to a refined variable through a tuple now checks its refinement at
+  run time, as a plain assignment already did. If `i` must be non-negative,
+  `set (i, j) (j, i)` now throws `ArgumentOutOfRangeException` when `j` is
+  negative; before, the program carried on with the invalid value. The check
+  runs after the whole tuple is stored, not before each store (#2262).
+
 ## [0.35.0] - 2026-12-22
 
 Calor 0.35 adds strict verification and loop invariants. This release
