@@ -51,7 +51,7 @@ The feasibility work led to false proofs in the shipped verifier. They are not p
 ## What this does and does not say
 
 - It does not show that change verification fails or works. No change was verified.
-- It does show that the registered rule supplied no component from these 200 repositories, which were the most-starred under three licences and the registered query. Other public repositories, file names and rules were not tested. The 16 relaxed classes in the 200 had 0 qualifying behaviour changes; four of them are stubs in one reference-assembly file.
+- It does show that the registered rule supplied no component from these 200 repositories, which were the most-starred under three licences and the registered query. Two named repositories outside the list were examined for counts only. Other repositories, file names and rules were not tested. The 16 relaxed classes in the 200 had 0 qualifying behaviour changes; four of them are stubs in one reference-assembly file.
 - The feasibility spike's result is unchanged, including its limits: a 22-line hand-written Z3 encoding gave the same verdicts on the four shipping-rule cases it was tried on, and the encoder reached none of the 36 value-returning functions in the agent-task pairs.
 - No hold is lifted. The pilot hold, the 0.38 and 0.39 holds and the F1 selection stand. 0.36 still needs its external maintainer.
 
