@@ -99,7 +99,8 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.17 (additive A-1.17, 2026-12-24 — registers the 0.36 change-verification study: selection of public components, the screen, and a comparison of deterministic checkers against equipped C#; no agent run, no spend, enters no verdict;
+**Annex version: A-1.17.1 (additive A-1.17.1, 2026-12-24 — records the A-1.17 selection outcome, "no public component found": the screen and the comparison do not run; enters no verdict;
+additive A-1.17, 2026-12-24 — registers the 0.36 change-verification study: selection of public components, the screen, and a comparison of deterministic checkers against equipped C#; no agent run, no spend, enters no verdict;
 additive A-1.16, 2026-12-13 — registers the optimization pilot (PP-O1, Stage 1, equipped C# only); authorises no spend by itself;
 additive A-1.15.1, 2026-12-14 — records the #1831 Rust cost reading (Rust against C# mixed; Calor costs more than Rust on both tasks), its client patch-version deviation, and client pinning by install path;
 additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
@@ -3267,3 +3268,16 @@ thresholds per the `loop-feasibility-dry-002` verdict
 PP-L5 tokens threshold approved by the maintainer 2026-07-24 (recorded in
 the PR #795 conversation; at bus factor 1 this approval is self-asserted —
 disclosed per the main document's §7 convention).
+
+**A-1.17.1 — records the A-1.17 selection outcome: no public component found (2026-12-24).**
+Additive record, not a verdict. Every prior frozen row, table header and entry stays
+byte-identical, and no A.2 row is added.
+
+All 200 pinned repositories were examined: 385 candidate files in 22 repositories, 629 classes,
+one component, and none with the registered minimum of 20 behaviour changes (the one component has
+0). The stop of §3.7 fires, so the screen and the comparison do not run. The four abandon
+conditions (soundness, reach, necessity and region cost) are each "not measurable", with this
+cause. No change was verified, so the outcome is not evidence for or
+against change verification. Label: AI-adjudicated, public proxy, non-independent. Spend: $0.
+Counts and disclosures: §11 of
+[`0.36-change-verification-registration.md`](0.36-change-verification-registration.md).
