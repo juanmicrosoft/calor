@@ -879,8 +879,15 @@ public sealed class FactCollector
                 case CompoundAssignmentStatementNode { Target: ReferenceNode compoundTarget }:
                     names.Add(compoundTarget.Name);
                     break;
-                case AssignmentStatementNode assignment when RootName(assignment.Target) is { } root:
-                    names.Add(root);
+                case AssignmentStatementNode assignment:
+                    // #2262: a tuple target writes every one of its elements.
+                    foreach (var location in TupleLiteralNode.AssignedLocations(assignment.Target))
+                    {
+                        if (location is ReferenceNode element)
+                            names.Add(element.Name);
+                        if (RootName(location) is { } root)
+                            names.Add(root);
+                    }
                     break;
                 case CompoundAssignmentStatementNode compound when RootName(compound.Target) is { } compoundRoot:
                     names.Add(compoundRoot);
@@ -1000,6 +1007,11 @@ public sealed class FactCollector
     /// </summary>
     internal static ExpressionNode SubstituteSelf(ExpressionNode expression, ExpressionNode replacement)
         => SubstituteSelfRef(expression, replacement);
+
+    /// <summary>Whether no element of a tuple value can change what a later element reads.</summary>
+    internal static bool IsPlainTupleValue(TupleLiteralNode value)
+        => DescendantsAndSelf(value).All(node => node is TupleLiteralNode or ArrayAccessNode
+            or StringLiteralNode || IsPlainDefinitionNode(node));
 
     internal static bool IsPlainCallArgument(ExpressionNode argument)
         => DescendantsAndSelf(argument).All(IsPlainDefinitionNode);

@@ -1132,10 +1132,13 @@ public static class FunctionBodyEncoder
                     or UnaryOperator.PreDecrement or UnaryOperator.PostDecrement } unary => unary.Operand,
                 _ => null
             };
-            if (target is ArrayAccessNode access)
-                writes.Add(access.Array is ReferenceNode reference ? reference.Name : "<computed>");
-            if (target is MultiDimArrayAccessNode)
-                writes.Add("<computed>");
+            foreach (var location in target == null ? [] : TupleLiteralNode.AssignedLocations(target))
+            {
+                if (location is ArrayAccessNode access)
+                    writes.Add(access.Array is ReferenceNode reference ? reference.Name : "<computed>");
+                if (location is MultiDimArrayAccessNode)
+                    writes.Add("<computed>");
+            }
             foreach (var child in Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node))
                 Visit(child);
         }
@@ -1148,7 +1151,8 @@ public static class FunctionBodyEncoder
         IReadOnlyList<StatementNode> body, IReadOnlySet<string> parameters)
         => body.Any(statement => statement switch
         {
-            AssignmentStatementNode { Target: ReferenceNode target } => parameters.Contains(target.Name),
+            AssignmentStatementNode assignment => TupleLiteralNode.AssignedLocations(assignment.Target)
+                .Any(location => location is ReferenceNode target && parameters.Contains(target.Name)),
             IfStatementNode conditional => WritesParameter(conditional.ThenBody, parameters)
                 || conditional.ElseIfClauses.Any(clause => WritesParameter(clause.Body, parameters))
                 || (conditional.ElseBody != null && WritesParameter(conditional.ElseBody, parameters)),
