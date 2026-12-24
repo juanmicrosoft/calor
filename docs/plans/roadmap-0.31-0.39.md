@@ -66,6 +66,10 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 | Moved out of 0.34 | Capacity claimed by |
 |---|---|
 | #1854 (to 0.35, 2026-12-13) | Stages 0 and 1 of the [optimization pilot](0.34-optimization-pilot-registration.md), a maintainer exception to the 0.38 hold. The hold itself is unchanged. #851 and #1859 depend on #1854 and wait for it. |
+| #851, #1177 and #1859 (to 0.35 behind #1854) | Unclaimed. The venue remains retired pending the feasibility decision. |
+| #1836 (to 0.35; warm check still over 1 s) | Unclaimed. No replacement work at close. |
+| #1643 (to 0.35; native conversion needs .NET 11 fixture hosts) | Unclaimed. Source support shipped in #2155; the two promotions did not. |
+| #1702 locked trust roots (S9 only, to 0.35 beside #1853) | Unclaimed. The change-only classifier shipped in #2128. |
 
 ## 2. Milestone criteria and dependencies
 
@@ -558,6 +562,34 @@ Release commit `2ce70771dedde565128198e1b0c9dbbd8e1515d8` (#2111). Code readings
 | A stable language | First edition `2026` declared on the agent's default in the #1846 record (`docs/plans/0.33-edition-reaffirmation.md`, #2105). The promise is in `docs/semantics/editions.md`; the compiler accepts `edition 2026` (`SemanticsVersion.cs:242`), and an unmarked module is the first edition. In force from 0.33.0. | Record of 2026-12-14. |
 | A reference the agent already knows | No training prior. The example bank (#1835) serves 104 compiler-checked programs through `calor_help`. `calor init` writes per-agent files from one reference (#1650). | Effect of the bank on agents: not measured since it shipped in 0.33. Delivery variants: not measured since 0.31 (Stage 2 not run). |
 | Cost per accepted task | Stage 1 on 0.30: Calor's API-price-equivalent cost ratio to C# has its whole 90% interval above 1 on the registered pool. #1645 re-run: Calor/C# 1.510 [1.468, 1.557] on the green-field pool; every regressed pair recovered against v0.29. Rust (#1831): Calor costs about twice Rust on both tasks. Codex not measured (#1811). | `rerun-1645-033` at `7ab96421d` and `rust-b1-033` at `b79971693` (0.33 epochs, `claude-opus-5-5`); not at the release commit. |
+
+### Scorecard at 0.34.0
+
+Release [`d839bb2ce`](https://github.com/juanmicrosoft/calor/releases/tag/v0.34.0) (#2158), 2026-12-17.
+The [final project-mode report](https://github.com/juanmicrosoft/calor/actions/runs/49989397986)
+measured `df436f725`, the release parent. The release changed only version metadata,
+notes and website files. This is not a second measurement at the tag.
+Native files: MediatR 23/33, Serilog 68/110, FluentValidation 62/140. Six files
+moved from partial to native since 0.33; none newly required whole-file preservation.
+The [coverage record](0.34-native-coverage.md) has 7 native rows and 67 preserved with reasons.
+
+| Capability | At 0.34.0 | Last measured |
+|---|---|---|
+| Whole bug classes rejected at build | Adds missing-case diagnostics for declared unions (#2155). Native conversion of C# unions and closed hierarchies still needs .NET 11 hosts. No disposal checker. | Agent defect-class base rates not measured since 0.30; [disposal sample](../design/disposal-check-spike.md) had no eligible runs. |
+| Diagnostics that carry a fix | `Calor1013` warns about stale preserved `using` declarations; rerun migration on the original source. It does not apply a patch. | Code reading at release. Agent use of fixes not measured since 0.30. |
+| Tests written in the language | `calor test` and `calor check` still run Calor and C# tests. | Shipped in 0.33 (#2094); no new agent measurement in 0.34. |
+| One command that builds, tests and checks | Warm `calor check` compile segment: 3,309 ms on 106 files, over the unchanged 1 s budget (#1836). | [Hosted run at `381e936e7`](https://github.com/juanmicrosoft/calor/actions/runs/49857685665/job/153633741945), not the tag. |
+| Fast warm feedback | `CompileCalor` edits (a), (b), (c): 709, 743, 756 ms, each within 1 s. | Same hosted run. No new release-commit MCP or watch measurement since 0.33. |
+| A run that fails unless contracts are proven | Still absent: `calor verify` permits unknown results. | Release code reading; #1868 remains open. |
+| A check that fails when a change alters what a function promises | [Change-only classifier](../cli/classify-change.md) shipped. It reports `trustRoots: unlocked`; it does not certify the entire head. | #2128 demonstrations. No pilot deployment. |
+| A stable language | Edition 2026 continues. The [release notes](../../CHANGELOG.md#0340---2026-12-17) list corrected .NET effects and the migration command. | Edition declared in 0.33; compatibility notes at release. |
+| A reference the agent already knows | The example bank and generated reference remain available. | Bank effect not measured since 0.33; delivery variants not measured since 0.31. |
+| Cost per accepted task | No new agent collection. The 0.33 readings above remain the latest; conversion token counts do not measure task cost. | Not remeasured since 0.33, which used 0.30 syntax. |
+
+**0.35 entry at close:** [replication and registered consequence](https://github.com/juanmicrosoft/calor/issues/1662#issuecomment-7663781991)
+met. The [14-day sweep requirement](../release-policy.md#soundness-sweep-gate) is **not met**:
+even counting every UTC day from the first qualifying day (December 6) through December 17
+gives at most 12 days, before any restart or missed day. This is an upper bound, not a streak.
 
 ## 4. Adopter fallback
 
