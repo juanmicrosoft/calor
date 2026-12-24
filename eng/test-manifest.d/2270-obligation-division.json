@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 26,
+  "note": "#2270: division that throws in refinement and proof obligations"
+}
