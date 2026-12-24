@@ -3275,8 +3275,9 @@ byte-identical, and no A.2 row is added.
 
 All 200 pinned repositories were examined: 385 candidate files in 22 repositories, 629 classes,
 one component, and none with the registered minimum of 20 behaviour changes (the one component has
-0). The stop of §3.7 fires, so the screen and the comparison do not run, and their readings are
-"not measurable" with this cause. No change was verified, so the outcome is not evidence for or
+0). The stop of §3.7 fires, so the screen and the comparison do not run. The four abandon
+conditions (soundness, reach, necessity and region cost) are each "not measurable", with this
+cause. No change was verified, so the outcome is not evidence for or
 against change verification. Label: AI-adjudicated, public proxy, non-independent. Spend: $0.
 Counts and disclosures: §11 of
 [`0.36-change-verification-registration.md`](0.36-change-verification-registration.md).
