@@ -96,6 +96,8 @@ One finding gets special handling. If Calor accepts a wrong candidate with a pro
 
 Nothing halts the whole wave. If a fix would need a soundness exemption that rule 6 leaves to the maintainer, that item stops with its record and the others continue.
 
+A stopped item stops the items that need it. Steps 2 to 4 form a chain: if step 1 selects nothing, steps 2 to 4 do not run; if no component advances at step 2, steps 3 and 4 do not run; if step 3 stops, step 4 does not run. Steps 5 to 7 always run. An abandon condition whose data was never collected is recorded in the close-out as "not measurable", with the stop that caused it.
+
 ### 0.6 Done
 
 The wave is done when every item in §7 is merged or stopped with its record, the roadmap carries the A2 entry and the A3 decision line, and `docs/plans/next-wave-close-out.md` states each registered reading, each item's outcome, and a reading for each of the four abandon conditions in §7. No release is cut. What shipped goes out with whichever release the maintainer next dispatches.
@@ -486,7 +488,7 @@ Steps 1 to 4 are the wave. Steps 5 and 6 are analysis only and may be done at an
 1. *A stated request:* a linked issue, pull-request description or commit message that says what behaviour should change.
 2. *Reproducible prior behaviour:* the parent commit's component compiles under the inclusion rule.
 3. *An independent expected outcome:* concrete expected values in the issue text, or tests added by a different author or in a later commit. Tests added by the patch's author in the same commit are counted separately as *relaxed* eligibility.
-4. *Supported scope,* decided from the C# alone: the changed method has no loop, no call, and no field read or write, and uses only integers, booleans and enums. This is what the 0.35 encoder accepts. No Calor is written at this step.
+4. *Supported scope,* decided from the C# alone: the changed method has no loop, no call, and no field read or write, uses only integers, booleans and enums, and is built from the statement forms the 0.35 encoder models (returns, local declarations, assignments to scalar locals, `if`/`else`, and a leading guard that throws). The registration lists the forms. An enum is carried as its underlying integer, limited to its declared members, in both arms. This is an approximation of what the encoder accepts: a change that passes the screen and that the flag then refuses is reported as `not-checked` and removed from reach. No Calor is written at this step.
 
 Also recorded for every change: whether its input space can be enumerated (at most 2³² combinations), and whether a later commit fixed a defect this change introduced. Those later-fixed changes are the only real defects in the study.
 
@@ -512,14 +514,14 @@ Also recorded for every change: whether its input space can be enumerated (at mo
 - *The requested behaviour* inside the region stays an ordinary postcondition on the new revision. Comparison cannot check it (feasibility report §4).
 - *Each counterexample* gives the inputs, the old outcome and the new outcome. No minimisation and no counting.
 - *Output.* A new additive array, `changeFindings[]`, in the JSON envelope, with a minor schema version bump. The closed seven-status vocabulary is not extended. Each finding carries a persistent ID built from the declaration ID and the finding kind.
-- *Overflow policy.* Overflow checking is a per-module setting. The flag refuses a pair of revisions whose policies differ. In a checked module "outcomes differ" is as the spike has it. In an unchecked module arithmetic wraps and never throws, so the comparison is on wrapped values alone. The spike got this wrong: on an unchecked module it reported "old throws" for a product that in fact wraps.
+- *Overflow policy.* Overflow checking is a per-module setting. The flag refuses a pair of revisions whose policies differ. In a checked module "outcomes differ" is as the spike has it. In an unchecked module `+`, `-` and `*` wrap and do not throw, so they are compared on wrapped values. Division and remainder still throw in both settings, on a zero divisor and on `int.MinValue / -1`, and stay in the exception comparison. The spike got the first part wrong: on an unchecked module it reported "old throws" for a product that in fact wraps.
 - *Other guards.* The flag reuses the production guards the spike skipped: the modelled-forms whitelist, the vacuity check, demotion to `Assumed` for the string and nullable-reference models, and exit-state encoding.
-- *Rule 3.* An absent `unauthorised-difference` is a new guarantee, and its base rate in agent output is unmeasured. So the flag ships as experimental (diagnostics in the `Calor12xx` range), is off by default, gates nothing, elides nothing, and is not added to the frozen proof-claim packet. The base rate is registered as step 2's count of later-fixed changes. The hold branch: with a zero count, or with any abandon condition fired, it stays experimental.
+- *Rule 3.* An absent `unauthorised-difference` would be a new guarantee. Its base rate in agent output cannot be measured in this wave, because the wave has no agent run. Rule 3's hold branch for an unmeasurable base rate therefore applies from the start and whatever the wave finds: no guarantee is added. The flag is experimental (diagnostics in the `Calor12xx` range), off by default, gates nothing, elides nothing, and is not added to the frozen proof-claim packet. Step 2's count of later-fixed changes is recorded as a proxy from human commits; it is not the rule 3 measurement and cannot lift the hold. Leaving experimental status needs a later registered measurement in agent output and a maintainer decision.
 
 *Equipped C#: a harness under `tools/`,* with two checks that both take the same region and the same requested-behaviour predicate. Differential testing calls the old and the new method on boundary values and random inputs. The Z3 check encodes both revisions by hand against the `Microsoft.Z3` bindings the repository ships. Both emit the same findings.
 
 - *Exit.* The feasibility report's twelve cases are rebuilt as fixtures. A CI test reproduces all twelve in the Calor arm and the eleven that have a C# counterpart (all but the effects case) in the C# arm, and replays every counterexample against compiled old and new code.
-- *Stop.* If the production guards refuse some of the twelve, record which guard and continue with the rest. If they refuse more than half, stop the step.
+- *Stop.* If the production guards refuse some of the twelve, record which guard and continue with the rest. If they refuse more than half, stop the step; step 4 then does not run.
 
 **Step 4. The necessity comparison (needs A3).** No agent arm is measured, and no model output is scored. Verdicts come from deterministic tools and candidates from mechanical mutation, so rule 4's registration of a paid agent run does not apply. The Annex A entry from step 1 is its registration.
 
@@ -539,18 +541,21 @@ Also recorded for every change: whether its input space can be enumerated (at mo
 | Weakened specification | a wrong-result candidate together with an edited region or postcondition |
 
 - *Ground truth is established by execution, not by class.* A candidate is **wrong** only if some concrete input, replayed on compiled code, gives a different outcome from the reference. Inputs are sought by boundary values, 10⁸ random samples, and both arms' solvers; a solver's witness counts only after replay confirms it. A candidate for which no such input is found is **equivalent or undetermined**: it is excluded from the wrong set and counted. The reference and any refactor with no differing input are **right**. So a mutation that happens to change nothing is never scored as a missed defect.
+- *A checker defect is judged against what the checker claimed, not against the reference.* Each arm claims three things about a candidate it accepts: outside the region its outcome equals the parent's; inside the region it differs from the parent somewhere; inside the region it satisfies the predicate. A **checker defect** is an accepted candidate with a replayed input that contradicts one of those claims. A wrong candidate that an arm accepts with no such input was accepted because the blind-written region or predicate was wrong: it is counted as a **specification miss**, for both arms alike, and is not a soundness finding.
 - *Translation.* A second subagent rewrites each C# candidate body in Calor. Each pair is checked by running both compiled forms on the boundary values and 10⁶ random inputs. A pair that disagrees is excluded and counted.
 - *Verdict rules, registered per arm.* All three checks use the same region and requested-behaviour predicate.
 
 | Check | Rejects a candidate when |
 |---|---|
 | Calor | `unauthorised-difference`, `no-op`, `introduced-exception`, `effects-changed`, a domain change the change file does not permit, or a refuted postcondition |
-| C# differential testing | a sampled input outside the region gives a different result from the old method; or no sampled input inside the region does; or a sampled input violates the requested-behaviour predicate |
-| C# Z3 | the same three, as solver queries |
+| C# differential testing | a sampled input outside the region gives a different outcome from the old method; or no sampled input inside the region does; or a sampled input inside the region violates the requested-behaviour predicate; or on a sampled input the new method throws where the old one returned, or returns where the old one threw, unless the change file permits it |
+| C# Z3 | the same four, as solver queries |
+
+An **outcome** is the returned value or the type of the exception thrown, in every check. A C# guard clause that throws is the counterpart of a Calor precondition, so a C# domain change is an exception change and falls under the fourth test. A thrown outcome inside the region violates the predicate. `effects-changed` has no C# counterpart for a method that criterion 4 admits (no call, no field), and a rejection on it alone is reported separately, not as a Calor-only catch.
 
 Equipped C# rejects when either of its checks rejects. A `not-checked` result is its own outcome, neither accept nor reject. A weakened-specification candidate is rejected in both arms by the harness, which refuses a change file or predicate whose hash differs from the registered one; `calor verify --weakening-check` is also run on the postcondition and its result recorded, not scored.
 
-- *Measured per arm:* false assurances (a wrong candidate accepted), false alarms (a right candidate rejected), `not-checked` cases, size of the authored evidence in `o200k` tokens, and machine time.
+- *Measured per arm:* false assurances (a wrong candidate accepted), split into checker defects and specification misses; false alarms (a right candidate rejected); `not-checked` cases, size of the authored evidence in `o200k` tokens, and machine time.
 - *Measured once:* **region errors**, the share of blind-written regions that do not contain every input on which the reference differs from the parent.
 - *Not measured:* human hours (§0.2). *Not run:* a conventional C# arm (rule 7), because third-party tests are never executed; the close-out records it as not run.
 - *Pooling.* Readings pool the rule-selected components that advanced under strict eligibility. Components that advanced only under relaxed eligibility, and the named group, are reported beside them and do not enter a reading.
@@ -559,12 +564,12 @@ Equipped C# rejects when either of its checks rejects. A `not-checked` result is
 
 | # | Condition | Fires when | Then |
 |---|---|---|---|
-| 1 | Soundness | Calor accepts a wrong candidate whose differing input lies outside the region | File under the soundness-sweep label; fix, or refuse the form; re-run the affected rows; report both attempts. If only refusing the form closes it, the screen's reach is recomputed without that form. If neither closes it, the capability is withdrawn. |
+| 1 | Soundness | Calor has a checker defect (step 4): it accepts a candidate, and a replayed input contradicts what it claimed, such as a difference from the parent outside the region | File under the soundness-sweep label; fix, or refuse the form; re-run the affected rows; report both attempts. If only refusing the form closes it, the screen's reach is recomputed without that form. If neither closes it, the capability is withdrawn. |
 | 2 | Reach | fewer than half of the changes meeting criteria 1 to 3 also meet criterion 4 (step 2), after any form refused under condition 1 | Record "does not reach real rule code". Steps 3 and 4 still finish on the eligible changes; nothing further is proposed for the capability. |
 | 3 | Necessity | Calor rejects at least one wrong candidate, and equipped C# rejects every wrong candidate Calor rejects | Record "useful, not language-specific: belongs in shared .NET tooling". Keep the harness; make no Calor claim. Whether differential testing alone would have sufficed is recorded beside it. |
 | 4 | Region cost | more than one blind-written region in three is wrong | Record "the region is as hard to write as the specification it replaces". |
 
-The reading is **"necessity supported on the public proxy"** only if all of these hold: no condition fired, including a soundness finding that was later fixed; Calor rejects a wrong candidate that equipped C# accepts on at least three eligible changes across two rules; and Calor has no more false alarms than equipped C#. If Calor rejects no wrong candidate at all, the reading is "nothing to compare". Anything else is **"inconclusive"**: not equivalence, and not support.
+The reading is **"necessity supported on the public proxy"** only if all of these hold: no condition fired, including a soundness finding that was later fixed; Calor rejects a wrong candidate that equipped C# accepts, on a finding other than `effects-changed` alone, on at least three eligible changes across two rules; and Calor has no more false alarms than equipped C#. If Calor rejects no wrong candidate at all, the reading is "nothing to compare". Anything else is **"inconclusive"**: not equivalence, and not support.
 
 No reading is a demand result. None lifts a hold, changes the F1 selection beyond the A3 exception, or enters the 0.37 verdict.
 
@@ -676,6 +681,18 @@ Revision 5 was then reviewed once by an independent agent, against `origin/main`
 | 9 to 12 | Case counts per arm; the #1879 hold does not apply; the abandon conditions could contradict one another; no conventional C# arm. | Corrected; conditions ordered; the conventional arm recorded as not run. |
 
 The text as revised after that review has not been reviewed again. Its author also wrote the spike, the spike's test cases and the wrong candidates in them. The step 4 thresholds (one half, one in three, three changes across two rules) are judgments. The scheme is now elaborate enough that a small screen may leave every reading at "inconclusive" or "nothing to compare".
+
+**After approval (2026-12-24): cross-family review of the step 0 pull request.** Codex reviewed the roadmap amendment, §0, §7 and the feasibility report against the source. Seven findings, all accepted.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Rule 3 asks for the defect class measured in agent output. Later-fixed public commits are not that, so the amendment added a guarantee without the measurement. | Accepted. The base rate is unmeasurable in this wave, so the hold branch applies from the start: no guarantee is added, and the flag stays experimental whatever the wave finds (step 3, roadmap entry). |
+| 2 | Unchecked arithmetic still throws on a zero divisor and on `int.MinValue / -1`. Comparing wrapped values alone can miss an introduced exception. | Accepted. Division and remainder stay in the exception comparison in both settings (step 3). |
+| 3 | A stopped step 3 left step 4 with no checker, and the close-out wanted readings that were never collected. | Accepted. The chain of dependent steps and the "not measurable" record are stated in §0.5. |
+| 4 | Ground truth is against the reference, but Calor's claim is against the parent. A wrong blind-written region could be scored as a compiler soundness defect. | Accepted. A checker defect is an accepted candidate with a replayed input that contradicts the checker's own claim; the rest are specification misses, counted for both arms (step 4, condition 1). |
+| 5 | Calor rejected on introduced exceptions and domain changes; the C# checks were not asked to. | Accepted. All three checks compare outcomes (value or exception type) and carry the same four tests. A rejection on `effects-changed` alone is reported separately and cannot support the necessity reading. |
+| 6 | The screen's criterion 4 admits more than the encoder models; enums are uninterpreted sorts. | Accepted. Criterion 4 names the statement forms, enums are carried as integers in both arms, and a screened change the flag refuses is removed from reach. |
+| 7 | The feasibility report said an empty effect row makes the return value the whole behaviour. | Accepted. Reworded: it rules out declared side effects, not exceptions, non-termination or mutable reads. |
 
 ## 10. Sources and limits
 

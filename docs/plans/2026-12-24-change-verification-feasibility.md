@@ -121,7 +121,7 @@ What comes from Calor being a language, and what does not:
 | Comes from the language | Does not |
 |---|---|
 | The encoding is the compiler's own, with the language's checked-arithmetic and divide-by-zero rules. A hand encoding is an unverified translation: mine silently used wraparound arithmetic where Calor checks. | The solver query |
-| An empty effect row means the return value is the whole behaviour. In C#, purity has to be assumed or separately analysed. | The counterexample |
+| An empty effect row rules out declared side effects, so the outcome (the returned value, or an overflow or divide exception) is what has to be compared. It does not cover non-termination or reads of mutable state. In C#, even that much has to be assumed or separately analysed. | The counterexample |
 | Parameter refinements give the input domain in the signature. In C# it is written again beside the check. | Differential testing against the old code |
 | Declaration IDs and `classify-change` approvals already tie a change to a named declaration. | |
 

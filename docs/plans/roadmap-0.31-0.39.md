@@ -264,8 +264,12 @@ parts of #1703 and #1704 on `main` (#2244, #2246), is met. Its steps are
   repositories, labelled "AI-adjudicated, public proxy, non-independent",
   registered in Annex A before collection. It enters no verdict. F1 stays
   the selected 0.37 option.
-- **Guarantee (rule 3).** The comparison ships as an experimental flag, off
-  by default. It gates nothing and is not added to the proof-claim packet.
+- **No guarantee is added (rule 3).** The defect class cannot be measured
+  in agent output without an agent run, so rule 3's hold branch applies from
+  the start: the comparison is an experimental flag, off by default, that
+  gates nothing and is not added to the proof-claim packet, whatever the
+  wave finds. Leaving experimental status needs a later registered
+  measurement and a maintainer decision.
 - **Not authorised.** A measured agent arm, spend, outreach, pilot work, a
   release, or a comparative claim on the public surface. The pilot hold,
   the 0.38 and 0.39 holds and the 0.36 exit criteria are unchanged.
