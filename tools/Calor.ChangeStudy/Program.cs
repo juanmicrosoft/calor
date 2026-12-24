@@ -1,521 +1,478 @@
-// Syntax-only analysis for the 0.36 change-verification study
-// (docs/plans/0.36-change-verification-registration.md, sections 3 and 4).
-// It parses and compiles source text. It never builds, restores or runs third-party code.
+// Syntax analysis for the 0.36 change-verification study, registration section 3
+// (docs/plans/0.36-change-verification-registration.md). It reads git objects and parses source
+// text. It never builds, restores, compiles or runs third-party code.
+//
+//   pin <job.json>      classes of the candidate files, with an index of every type in the tree
+//   history <job.json>  behaviour changes of the given classes over the given file versions
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Calor.ChangeStudy;
 
+public sealed record FileRef(string Path, string Oid);
+public sealed record PinJob(string GitDir, FileRef[] Files, string[] Candidates, string Index);
+public sealed record Version(string Commit, string? Before, string? After);
+public sealed record HistoryFile(string Path, string[] Classes, Version[] Versions);
+public sealed record HistoryJob(string GitDir, HistoryFile[] Files, string Index);
+public sealed record DeclaredType(string FullName, bool IntEnum, string Path);
+public sealed record TypeIndex(DeclaredType[] Types, string[] GlobalUsings, Dictionary<string, string> GlobalAliases);
+
 public static class Program
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static int Main(string[] args)
     {
-        if (args.Length == 0)
-            return Usage();
-        try
+        if (args is not [var command, var jobPath])
         {
-            switch (args[0])
+            Console.Error.WriteLine("usage: pin|history <job.json>");
+            return 2;
+        }
+
+        var job = File.ReadAllText(jobPath);
+        object result = command switch
+        {
+            "pin" => Pin(JsonSerializer.Deserialize<PinJob>(job, Json)!),
+            "history" => History(JsonSerializer.Deserialize<HistoryJob>(job, Json)!),
+            _ => throw new ArgumentException($"unknown command {command}"),
+        };
+        Console.Out.WriteLine(JsonSerializer.Serialize(result, Json));
+        return 0;
+    }
+
+    private static object Pin(PinJob job)
+    {
+        var candidates = job.Candidates.ToHashSet(StringComparer.Ordinal);
+        var roots = new ConcurrentDictionary<string, CompilationUnitSyntax>(StringComparer.Ordinal);
+        var types = new ConcurrentBag<DeclaredType>();
+        var globals = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
+        var aliases = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        Git.ReadAll(job.GitDir, job.Files, (file, bytes) =>
+        {
+            var root = Source.Parse(bytes);
+            foreach (var type in Source.DeclaredTypes(root, file.Path))
+                types.Add(type);
+            foreach (var use in root.Usings.Where(u => u.GlobalKeyword != default && u.StaticKeyword == default))
             {
-                case "classify":
-                    Print(Analysis.Classify(File.ReadAllText(args[1]), Enums(args)));
-                    return 0;
-                case "diff-batch":
-                    // Each input line: <id>\t<old file or "-">\t<new file or "-">
-                    foreach (var line in File.ReadLines(args[1]))
-                    {
-                        var parts = line.Split('\t');
-                        var older = parts[1] == "-" ? null : File.ReadAllText(parts[1]);
-                        var newer = parts[2] == "-" ? null : File.ReadAllText(parts[2]);
-                        Print(new { id = parts[0], result = Analysis.Diff(older, newer, Enums(args)) });
-                    }
-                    return 0;
-                case "compile":
-                    Print(Isolation.Compile(File.ReadAllText(args[1]), Option(args, "--type")!,
-                        Options(args, "--support").Select(File.ReadAllText).ToList()));
-                    return 0;
-                case "scope":
-                    Print(Scope.Check(File.ReadAllText(args[1]), Option(args, "--type")!, Option(args, "--method")!, Enums(args)));
-                    return 0;
-                default:
-                    return Usage();
+                if (use.Alias != null)
+                    aliases[use.Alias.Name.Identifier.ValueText] = Source.Dotted(use.NamespaceOrType);
+                else
+                    globals[Source.Dotted(use.NamespaceOrType)] = true;
+            }
+            if (candidates.Contains(file.Path))
+                roots[file.Path] = root;
+        });
+
+        var index = new TypeIndex(
+            [.. types.OrderBy(t => t.Path, StringComparer.Ordinal).ThenBy(t => t.FullName, StringComparer.Ordinal)],
+            [.. globals.Keys.Order(StringComparer.Ordinal)],
+            new Dictionary<string, string>(aliases));
+        File.WriteAllText(job.Index, JsonSerializer.Serialize(index, Json));
+        var resolver = new Resolver(index);
+        return job.Candidates.Select(path => new
+        {
+            path,
+            classes = Source.Classes(roots[path]).Select(type => Describe(type, resolver)).ToArray(),
+        }).ToArray();
+    }
+
+    private static object Describe(ClassDeclarationSyntax type, Resolver resolver)
+    {
+        var shape = Component.Describe(type, resolver);
+        return new
+        {
+            id = Source.Id(type),
+            component = shape.Component,
+            relaxed = shape.Relaxed,
+            exclusion = shape.NumericExclusion,
+            guessedTypes = resolver.TakeGuesses(),
+            methods = shape.Methods.Select(m => new { signature = m.Signature, m.Kind, m.Public }).ToArray(),
+        };
+    }
+
+    private static object History(HistoryJob job)
+    {
+        var resolver = new Resolver(JsonSerializer.Deserialize<TypeIndex>(File.ReadAllText(job.Index), Json)!);
+        var oids = job.Files.SelectMany(f => f.Versions).SelectMany(v => new[] { v.Before, v.After })
+            .OfType<string>().Distinct(StringComparer.Ordinal).Select(oid => new FileRef(oid, oid)).ToArray();
+        var roots = new ConcurrentDictionary<string, CompilationUnitSyntax>(StringComparer.Ordinal);
+        Git.ReadAll(job.GitDir, oids, (file, bytes) => roots[file.Oid] = Source.Parse(bytes));
+        return job.Files.SelectMany(file => file.Classes.Select(id =>
+            ClassHistory(file, id, oid => oid == null ? null : roots[oid], resolver))).ToArray();
+    }
+
+    /// <summary>Registration 3.4. Versions run newest to oldest; the walk ends where the class is absent.</summary>
+    private static object ClassHistory(
+        HistoryFile file, string id, Func<string?, CompilationUnitSyntax?> root, Resolver resolver)
+    {
+        var strict = new List<object>();
+        var relaxed = new List<object>();
+        var strictMethods = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var relaxedMethods = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var walked = 0;
+        var end = "start of history";
+        foreach (var version in file.Versions)
+        {
+            var after = Source.Find(root(version.After), id);
+            if (after == null)
+            {
+                end = $"class absent after {version.Commit}";
+                break;
+            }
+            walked++;
+            var newer = Component.Describe(after, resolver);
+            foreach (var method in newer.Methods)
+            {
+                strictMethods.TryAdd(method.Signature, 0);
+                if (method.Kind == MethodKind.Qualifying)
+                    relaxedMethods.TryAdd(method.Signature, 0);
+            }
+            var before = Source.Find(root(version.Before), id);
+            if (before == null)
+            {
+                end = $"class absent before {version.Commit}";
+                break;
+            }
+            var older = Component.Describe(before, resolver);
+            var prior = older.Methods.ToLookup(m => m.Identity, StringComparer.Ordinal);
+            var changed = newer.Methods
+                .Select(m => (Now: m, Then: prior[m.Identity].FirstOrDefault()))
+                .Where(p => p.Then != null && !Component.SameBody(p.Then.Syntax, p.Now.Syntax))
+                .ToArray();
+            if (newer.Component && older.Component && changed.Length > 0)
+            {
+                strict.Add(new { commit = version.Commit, methods = changed.Select(c => c.Now.Signature).ToArray() });
+                foreach (var (now, _) in changed)
+                    strictMethods[now.Signature] = strictMethods.GetValueOrDefault(now.Signature) + 1;
+            }
+            var qualifying = changed.Where(c =>
+                c.Now.Kind == MethodKind.Qualifying && c.Then!.Kind == MethodKind.Qualifying).ToArray();
+            if (qualifying.Length > 0)
+            {
+                relaxed.Add(new { commit = version.Commit, methods = qualifying.Select(c => c.Now.Signature).ToArray() });
+                foreach (var (now, _) in qualifying)
+                    relaxedMethods[now.Signature] = relaxedMethods.GetValueOrDefault(now.Signature) + 1;
             }
         }
-        catch (IndexOutOfRangeException)
+
+        return new
         {
-            return Usage();
-        }
+            path = file.Path, id, walked, end,
+            behaviourChanges = strict, perMethod = strictMethods,
+            relaxedChanges = relaxed, relaxedPerMethod = relaxedMethods,
+        };
     }
-
-    private static int Usage()
-    {
-        Console.Error.WriteLine("""
-            usage:
-              classify <file.cs> [--enums a,b]
-              diff-batch <pairs.tsv> [--enums a,b]
-              compile <file.cs> --type <Name> [--support <file.cs>]...
-              scope <file.cs> --type <Name> --method <signature> [--enums a,b]
-            """);
-        return 2;
-    }
-
-    private static void Print(object value) => Console.WriteLine(JsonSerializer.Serialize(value, Json));
-
-    private static string? Option(string[] args, string name)
-    {
-        var i = Array.IndexOf(args, name);
-        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-    }
-
-    private static IEnumerable<string> Options(string[] args, string name)
-    {
-        for (var i = 0; i + 1 < args.Length; i++)
-            if (args[i] == name)
-                yield return args[i + 1];
-    }
-
-    private static HashSet<string> Enums(string[] args) =>
-        (Option(args, "--enums") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
 }
 
-public sealed record MethodInfo(string Signature, bool Public, string Kind, string[] UnknownTypes);
-
-public sealed record TypeInfo(string Name, string Kind, bool Strict, bool Relaxed, bool NonIntegerOnly, bool DecimalOnly,
-    int PublicMethods, string[] Qualifying, string[] Possible, string[] UnknownTypes);
-
-public sealed record TypeDiff(string Name, string Before, string After, string[] Changed, string[] ChangedAny);
-
-public static class Analysis
+/// <summary>Reads blobs with one `git cat-file --batch`. A missing object is an error, never a skip.</summary>
+public static class Git
 {
-    private enum TypeClass { Int, Bool, Enum, Decimal, NonInteger, Unknown, Other }
-
-    public static SyntaxTree Parse(string text) =>
-        CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview));
-
-    public static IEnumerable<TypeDeclarationSyntax> Types(SyntaxTree tree) =>
-        tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>();
-
-    /// <summary>Registration 3.3: a component is a top-level, non-partial class.</summary>
-    public static bool ComponentShape(TypeDeclarationSyntax t) =>
-        t is ClassDeclarationSyntax
-        && !t.Modifiers.Any(SyntaxKind.PartialKeyword)
-        && t.TypeParameterList == null
-        && !t.Ancestors().OfType<TypeDeclarationSyntax>().Any();
-
-    private static TypeClass ClassOf(TypeSyntax? type, HashSet<string> enums, out string? unknown)
+    public static void ReadAll(string gitDir, FileRef[] files, Action<FileRef, byte[]> use)
     {
-        unknown = null;
-        switch (type)
+        if (files.Length == 0)
+            return;
+        var start = new ProcessStartInfo("git", ["--git-dir", gitDir, "cat-file", "--batch"])
         {
-            case PredefinedTypeSyntax p:
-                return p.Keyword.Kind() switch
-                {
-                    SyntaxKind.IntKeyword => TypeClass.Int,
-                    SyntaxKind.BoolKeyword => TypeClass.Bool,
-                    SyntaxKind.DecimalKeyword => TypeClass.Decimal,
-                    SyntaxKind.DoubleKeyword or SyntaxKind.FloatKeyword => TypeClass.NonInteger,
-                    _ => TypeClass.Other,
-                };
-            case IdentifierNameSyntax or QualifiedNameSyntax or AliasQualifiedNameSyntax:
-                var name = type switch
-                {
-                    IdentifierNameSyntax i => i.Identifier.ValueText,
-                    QualifiedNameSyntax q => q.Right.Identifier.ValueText,
-                    AliasQualifiedNameSyntax a => a.Name.Identifier.ValueText,
-                    _ => "",
-                };
-                if (type is QualifiedNameSyntax { Right: GenericNameSyntax } or AliasQualifiedNameSyntax { Name: GenericNameSyntax })
-                    return TypeClass.Other;
-                switch (name)
-                {
-                    case "Int32": return TypeClass.Int;
-                    case "Boolean": return TypeClass.Bool;
-                    case "Decimal": return TypeClass.Decimal;
-                    case "Double" or "Single": return TypeClass.NonInteger;
-                }
-                if (enums.Contains(name))
-                    return TypeClass.Enum;
-                unknown = name;
-                return TypeClass.Unknown;
-            default:
-                return TypeClass.Other;
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+        };
+        start.Environment["GIT_NO_LAZY_FETCH"] = "1";
+        using var process = Process.Start(start)!;
+        var writer = Task.Run(() =>
+        {
+            foreach (var file in files)
+                process.StandardInput.Write(file.Oid + "\n");
+            process.StandardInput.Close();
+        });
+        var output = new BufferedStream(process.StandardOutput.BaseStream, 1 << 20);
+
+        IEnumerable<(FileRef, byte[])> Blobs()
+        {
+            foreach (var file in files)
+            {
+                var header = new List<byte>();
+                for (int b; (b = output.ReadByte()) != '\n';)
+                    header.Add(b >= 0 ? (byte)b : throw new InvalidDataException($"cat-file ended before {file.Path}"));
+                var parts = System.Text.Encoding.ASCII.GetString([.. header]).Split(' ');
+                if (parts is not [_, "blob", var length])
+                    throw new InvalidDataException($"{file.Path}: {string.Join(' ', parts)}");
+                var bytes = new byte[int.Parse(length, CultureInfo.InvariantCulture)];
+                output.ReadExactly(bytes);
+                output.ReadByte();
+                yield return (file, bytes);
+            }
+        }
+
+        var partitioner = Partitioner.Create(Blobs(), EnumerablePartitionerOptions.NoBuffering);
+        Parallel.ForEach(partitioner, new ParallelOptions { MaxDegreeOfParallelism = 4 }, item => use(item.Item1, item.Item2));
+        writer.Wait();
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"git cat-file exited {process.ExitCode}");
+    }
+}
+
+public static class Source
+{
+    public static CompilationUnitSyntax Parse(byte[] bytes)
+    {
+        // SourceText detects a byte-order mark; without one it reads UTF-8.
+        using var stream = new MemoryStream(bytes);
+        return (CompilationUnitSyntax)CSharpSyntaxTree.ParseText(
+            SourceText.From(stream), new CSharpParseOptions(LanguageVersion.Preview)).GetRoot();
+    }
+
+    public static string Dotted(TypeSyntax name) =>
+        string.Concat(name.DescendantTokens().Select(t => t.ValueText)).Replace("global::", "", StringComparison.Ordinal);
+
+    /// <summary>Namespace and containing types, innermost first; each prefix is a lookup scope.</summary>
+    public static List<string> Scopes(SyntaxNode node)
+    {
+        var parts = new List<string>();
+        foreach (var ancestor in node.AncestorsAndSelf().Reverse())
+        {
+            if (ancestor is BaseNamespaceDeclarationSyntax ns)
+                parts.AddRange(Dotted(ns.Name).Split('.'));
+            else if (ancestor is TypeDeclarationSyntax type)
+                parts.Add(Named(type));
+        }
+        var scopes = new List<string>();
+        for (var length = parts.Count; length >= 0; length--)
+            scopes.Add(string.Join('.', parts.Take(length)));
+        return scopes;
+    }
+
+    private static string Named(TypeDeclarationSyntax type) =>
+        type.Identifier.ValueText + (type.TypeParameterList is { } p ? "`" + p.Parameters.Count : "");
+
+    public static IEnumerable<DeclaredType> DeclaredTypes(CompilationUnitSyntax root, string path)
+    {
+        foreach (var node in root.DescendantNodes(n => n is not (BaseMethodDeclarationSyntax or BasePropertyDeclarationSyntax)))
+        {
+            var (name, isIntEnum) = node switch
+            {
+                TypeDeclarationSyntax t => (Named(t), false),
+                EnumDeclarationSyntax e => (e.Identifier.ValueText,
+                    e.BaseList == null || Dotted(e.BaseList.Types[0].Type) is "int" or "Int32" or "System.Int32"),
+                DelegateDeclarationSyntax d => (d.Identifier.ValueText
+                    + (d.TypeParameterList is { } p ? "`" + p.Parameters.Count : ""), false),
+                _ => ((string?)null, false),
+            };
+            if (name == null)
+                continue;
+            var scope = Scopes(node.Parent!)[0];
+            yield return new DeclaredType(scope.Length == 0 ? name : scope + "." + name, isIntEnum, path);
         }
     }
+
+    public static IEnumerable<ClassDeclarationSyntax> Classes(CompilationUnitSyntax root) =>
+        root.DescendantNodes().OfType<ClassDeclarationSyntax>();
+
+    public static bool TopLevel(ClassDeclarationSyntax type) =>
+        !type.Ancestors().OfType<TypeDeclarationSyntax>().Any();
+
+    /// <summary>`namespace|Outer.Inner`: the simple name (registration 3.4) with its nesting.</summary>
+    public static string Id(ClassDeclarationSyntax type)
+    {
+        var ns = string.Join('.', type.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n => Dotted(n.Name)));
+        return ns + "|" + Nesting(type);
+    }
+
+    private static string Nesting(ClassDeclarationSyntax type) =>
+        string.Join('.', type.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().Reverse().Select(Named));
+
+    /// <summary>The class by name and nesting; a namespace change is followed, and decides only between twins.</summary>
+    public static ClassDeclarationSyntax? Find(CompilationUnitSyntax? root, string id)
+    {
+        if (root == null)
+            return null;
+        var nesting = id[(id.IndexOf('|', StringComparison.Ordinal) + 1)..];
+        var matches = Classes(root).Where(c => Nesting(c) == nesting).ToArray();
+        return matches.FirstOrDefault(c => Id(c) == id) ?? matches.FirstOrDefault();
+    }
+}
+
+public enum NumericClass { Integer, Decimal, FloatingPoint, Other }
+
+/// <summary>Decides whether a type name is `int`, `bool` or an `int`-backed enum of the repository.</summary>
+public sealed class Resolver
+{
+    private readonly TypeIndex _index;
+    private readonly ILookup<string, DeclaredType> _byFullName;
+    private readonly ILookup<string, DeclaredType> _bySimpleName;
+    private readonly SortedSet<string> _guesses = new(StringComparer.Ordinal);
+
+    public Resolver(TypeIndex index)
+    {
+        _index = index;
+        _byFullName = index.Types.ToLookup(t => t.FullName, StringComparer.Ordinal);
+        _bySimpleName = index.Types.ToLookup(t => t.FullName[(t.FullName.LastIndexOf('.') + 1)..], StringComparer.Ordinal);
+    }
+
+    /// <summary>Names resolved by simple name alone, because no visible scope holds a declaration.</summary>
+    public string[] TakeGuesses()
+    {
+        var result = _guesses.ToArray();
+        _guesses.Clear();
+        return result;
+    }
+
+    public NumericClass Classify(TypeSyntax? type)
+    {
+        if (type is PredefinedTypeSyntax predefined)
+            return Keyword(predefined.Keyword.ValueText) ?? NumericClass.Other;
+        if (type is not NameSyntax || type.DescendantNodesAndSelf().Any(n => n is GenericNameSyntax))
+            return NumericClass.Other;
+
+        var name = Source.Dotted(type);
+        var usings = type.Ancestors().SelectMany(a => a switch
+        {
+            BaseNamespaceDeclarationSyntax ns => ns.Usings.Select(u => (Scope: Source.Scopes(ns), Using: u)),
+            CompilationUnitSyntax unit => unit.Usings.Select(u => (Scope: new List<string> { "" }, Using: u)),
+            _ => [],
+        }).Where(u => u.Using.StaticKeyword == default).ToArray();
+        var head = name.Split('.')[0];
+        var alias = usings.FirstOrDefault(u => u.Using.Alias?.Name.Identifier.ValueText == head).Using is { } found
+            ? Source.Dotted(found.NamespaceOrType)
+            : _index.GlobalAliases.GetValueOrDefault(head);
+        if (alias != null)
+            name = alias + name[head.Length..];
+        if (Keyword(name) is { } keyword)
+            return keyword;
+
+        foreach (var scope in Source.Scopes(type))
+        {
+            if (Declared(scope, name) is { } declared)
+                return declared;
+        }
+        foreach (var (scopes, use) in usings.Where(u => u.Using.Alias == null))
+        {
+            foreach (var scope in scopes)
+            {
+                if (Declared(Join(scope, Source.Dotted(use.NamespaceOrType)), name) is { } declared)
+                    return declared;
+            }
+        }
+        foreach (var global in _index.GlobalUsings)
+        {
+            if (Declared(global, name) is { } declared)
+                return declared;
+        }
+
+        switch (name.StartsWith("System.", StringComparison.Ordinal) ? name[7..] : name)
+        {
+            case "Int32" or "Boolean": return NumericClass.Integer;
+            case "Decimal": return NumericClass.Decimal;
+            case "Double" or "Single": return NumericClass.FloatingPoint;
+        }
+
+        // Not visible by this lookup (an inherited nested enum, for example): take the first
+        // declaration of that name in the repository, and report the guess.
+        var guess = _bySimpleName[name[(name.LastIndexOf('.') + 1)..]]
+            .FirstOrDefault(t => t.FullName == name || t.FullName.EndsWith("." + name, StringComparison.Ordinal));
+        if (guess is not { IntEnum: true })
+            return NumericClass.Other;
+        _guesses.Add($"{name} -> {guess.FullName}");
+        return NumericClass.Integer;
+    }
+
+    private static string Join(string scope, string name) => scope.Length == 0 ? name : scope + "." + name;
+
+    private NumericClass? Declared(string scope, string name)
+    {
+        var declared = _byFullName[Join(scope, name)].FirstOrDefault();
+        return declared == null ? null : declared.IntEnum ? NumericClass.Integer : NumericClass.Other;
+    }
+
+    private static NumericClass? Keyword(string name) => name switch
+    {
+        "int" or "bool" => NumericClass.Integer,
+        "decimal" => NumericClass.Decimal,
+        "double" or "float" => NumericClass.FloatingPoint,
+        _ => null,
+    };
+}
+
+public enum MethodKind { Qualifying, DecimalOnly, FloatingPointOnly, MixedNumeric, Other }
+
+public sealed record MethodShape(
+    MethodDeclarationSyntax Syntax, string Signature, string Identity, bool Public, MethodKind Kind);
+
+public sealed record ClassShape(bool Component, bool Relaxed, string? NumericExclusion, MethodShape[] Methods);
+
+public static class Component
+{
+    /// <summary>Registration 3.3.</summary>
+    public static ClassShape Describe(ClassDeclarationSyntax type, Resolver resolver)
+    {
+        var methods = type.Members.OfType<MethodDeclarationSyntax>().Select(m => new MethodShape(
+            m, Signature(m), Identity(m), m.Modifiers.Any(SyntaxKind.PublicKeyword), Kind(m, resolver))).ToArray();
+        var publics = methods.Where(m => m.Public).ToArray();
+        var shape = Source.TopLevel(type)
+            && type.TypeParameterList == null
+            && !type.Modifiers.Any(SyntaxKind.PartialKeyword)
+            && publics.Length > 0;
+        var component = shape && publics.All(m => m.Kind == MethodKind.Qualifying);
+        string? exclusion = null;
+        if (shape && !component && publics.All(m => m.Kind != MethodKind.Other))
+        {
+            exclusion = publics.All(m => m.Kind is MethodKind.Qualifying or MethodKind.DecimalOnly) ? "decimal"
+                : publics.All(m => m.Kind is MethodKind.Qualifying or MethodKind.FloatingPointOnly) ? "floating"
+                : "mixed";
+        }
+        return new ClassShape(
+            component, !component && methods.Any(m => m.Kind == MethodKind.Qualifying), exclusion, methods);
+    }
+
+    private static MethodKind Kind(MethodDeclarationSyntax method, Resolver resolver)
+    {
+        if ((method.Body == null && method.ExpressionBody == null)
+            || method.TypeParameterList != null
+            || method.Modifiers.Any(m => m.Kind() is SyntaxKind.AbstractKeyword or SyntaxKind.ExternKeyword or SyntaxKind.AsyncKeyword)
+            || method.ParameterList.Parameters.Any(p => p.Modifiers.Count > 0))
+        {
+            return MethodKind.Other;
+        }
+        var classes = method.ParameterList.Parameters.Select(p => p.Type).Prepend(method.ReturnType)
+            .Select(resolver.Classify).Distinct().ToHashSet();
+        return classes.Contains(NumericClass.Other) ? MethodKind.Other
+            : classes.Contains(NumericClass.Decimal) && classes.Contains(NumericClass.FloatingPoint) ? MethodKind.MixedNumeric
+            : classes.Contains(NumericClass.Decimal) ? MethodKind.DecimalOnly
+            : classes.Contains(NumericClass.FloatingPoint) ? MethodKind.FloatingPointOnly
+            : MethodKind.Qualifying;
+    }
+
+    // Type spelling without trivia; the BCL names of the keyword types count as the keyword.
+    private static string Spelling(TypeSyntax? type) => type == null ? "?" : Source.Dotted(type) switch
+    {
+        "Int32" or "System.Int32" => "int",
+        "Boolean" or "System.Boolean" => "bool",
+        var text => text,
+    };
+
+    private static string Name(MethodDeclarationSyntax m) =>
+        (m.ExplicitInterfaceSpecifier is { } e ? Source.Dotted(e.Name) + "." : "")
+        + m.Identifier.ValueText + (m.TypeParameterList is { } p ? "`" + p.Parameters.Count : "");
+
+    private static string Signature(MethodDeclarationSyntax m) =>
+        Name(m) + "(" + string.Join(",", m.ParameterList.Parameters.Select(p => Spelling(p.Type))) + ")";
 
     /// <summary>Registration 3.4: name, return type, parameter types and parameter names.</summary>
-    public static string Identity(MethodDeclarationSyntax m) =>
-        m.ReturnType.ToString().Replace(" ", "") + " " + m.Identifier.ValueText + "("
-        + string.Join(",", m.ParameterList.Parameters.Select(p => (p.Type?.ToString().Replace(" ", "") ?? "?") + " " + p.Identifier.ValueText)) + ")";
+    private static string Identity(MethodDeclarationSyntax m) =>
+        Spelling(m.ReturnType) + " " + Name(m)
+        + "(" + string.Join(",", m.ParameterList.Parameters.Select(p => Spelling(p.Type) + " " + p.Identifier.ValueText)) + ")";
 
-    public static string Signature(MethodDeclarationSyntax m) =>
-        m.Identifier.ValueText + "(" + string.Join(",", m.ParameterList.Parameters.Select(p => p.Type?.ToString().Replace(" ", "") ?? "?")) + ")";
-
-    /// <summary>
-    /// Kind is "qualifying" (registration 3.3), "possible" (qualifying if every unknown type name
-    /// is an enum), "noninteger" (qualifying if decimal, double and float counted as integers),
-    /// or "other".
-    /// </summary>
-    public static MethodInfo Describe(MethodDeclarationSyntax m, HashSet<string> enums)
+    public static bool SameBody(MethodDeclarationSyntax a, MethodDeclarationSyntax b)
     {
-        var isPublic = m.Modifiers.Any(SyntaxKind.PublicKeyword);
-        var unknown = new List<string>();
-        var kind = "qualifying";
-        void Fold(TypeSyntax? t)
-        {
-            switch (ClassOf(t, enums, out var name))
-            {
-                case TypeClass.Int or TypeClass.Bool or TypeClass.Enum:
-                    break;
-                case TypeClass.Unknown:
-                    unknown.Add(name!);
-                    if (kind == "qualifying") kind = "possible";
-                    break;
-                case TypeClass.Decimal:
-                    if (kind is "qualifying" or "possible") kind = "decimal";
-                    break;
-                case TypeClass.NonInteger:
-                    if (kind != "other") kind = "noninteger";
-                    break;
-                default:
-                    kind = "other";
-                    break;
-            }
-        }
-
-        var hasBody = m.Body != null || m.ExpressionBody != null;
-        if (!hasBody
-            || m.TypeParameterList != null
-            || m.Modifiers.Any(x => x.Kind() is SyntaxKind.AbstractKeyword or SyntaxKind.ExternKeyword or SyntaxKind.AsyncKeyword)
-            || m.ParameterList.Parameters.Any(p => p.Modifiers.Count > 0 || p.Type == null))
-        {
-            kind = "other";
-        }
-        else
-        {
-            Fold(m.ReturnType);
-            foreach (var p in m.ParameterList.Parameters)
-                Fold(p.Type);
-        }
-
-        return new MethodInfo(Signature(m), isPublic, kind, unknown.Distinct().Order(StringComparer.Ordinal).ToArray());
-    }
-
-    public static TypeInfo Describe(TypeDeclarationSyntax t, HashSet<string> enums)
-    {
-        var methods = t.Members.OfType<MethodDeclarationSyntax>().Select(m => Describe(m, enums)).ToList();
-        var publics = methods.Where(m => m.Public).ToList();
-        var qualifying = methods.Where(m => m.Kind == "qualifying").Select(m => m.Signature).ToArray();
-        var strict = ComponentShape(t) && publics.Count > 0 && publics.All(m => m.Kind == "qualifying");
-        var nonIntegerOnly = !strict && publics.Count > 0
-            && publics.All(m => m.Kind is "qualifying" or "noninteger" or "decimal")
-            && publics.Any(m => m.Kind is "noninteger" or "decimal");
-        var decimalOnly = nonIntegerOnly && publics.All(m => m.Kind is "qualifying" or "decimal");
-        return new TypeInfo(
-            t.Identifier.ValueText,
-            t.Keyword.ValueText,
-            strict,
-            !strict && qualifying.Length > 0,
-            nonIntegerOnly,
-            decimalOnly,
-            publics.Count,
-            qualifying,
-            methods.Where(m => m.Kind == "possible").Select(m => m.Signature).ToArray(),
-            methods.Where(m => m.Kind == "possible").SelectMany(m => m.UnknownTypes).Distinct().Order(StringComparer.Ordinal).ToArray());
-    }
-
-    public static TypeInfo[] Classify(string text, HashSet<string> enums) =>
-        Types(Parse(text)).Select(t => Describe(t, enums)).ToArray();
-
-    private static string Status(TypeInfo? t) => t == null ? "absent" : t.Strict ? "strict" : t.Relaxed ? "relaxed" : "neither";
-
-    private static SyntaxNode? Body(MethodDeclarationSyntax m) => (SyntaxNode?)m.Body ?? m.ExpressionBody;
-
-    /// <summary>
-    /// For each type present in either revision: its status before and after, and the qualifying
-    /// methods present in both (same name and parameter types) whose bodies are not equivalent
-    /// syntax trees, ignoring trivia (registration 3.4).
-    /// </summary>
-    public static TypeDiff[] Diff(string? older, string? newer, HashSet<string> enums)
-    {
-        var before = older == null ? [] : Types(Parse(older)).Where(t => !t.Ancestors().OfType<TypeDeclarationSyntax>().Any()).GroupBy(t => t.Identifier.ValueText).ToDictionary(g => g.Key, g => g.First());
-        var after = newer == null ? [] : Types(Parse(newer)).Where(t => !t.Ancestors().OfType<TypeDeclarationSyntax>().Any()).GroupBy(t => t.Identifier.ValueText).ToDictionary(g => g.Key, g => g.First());
-        var result = new List<TypeDiff>();
-        foreach (var name in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
-        {
-            before.TryGetValue(name, out var b);
-            after.TryGetValue(name, out var a);
-            var changed = new List<string>();
-            var changedAny = new List<string>();
-            if (a != null && b != null)
-            {
-                var old = b.Members.OfType<MethodDeclarationSyntax>()
-                    .GroupBy(Identity).ToDictionary(g => g.Key, g => g.First());
-                foreach (var m in a.Members.OfType<MethodDeclarationSyntax>())
-                {
-                    if (!old.TryGetValue(Identity(m), out var prior))
-                        continue;
-                    var (x, y) = (Body(prior), Body(m));
-                    if (x == null && y == null)
-                        continue;
-                    if (x == null || y == null || !SyntaxFactory.AreEquivalent(x, y, topLevel: false))
-                    {
-                        changedAny.Add(Signature(m));
-                        if (Describe(m, enums).Kind == "qualifying" && Describe(prior, enums).Kind == "qualifying")
-                            changed.Add(Signature(m));
-                    }
-                }
-            }
-
-            result.Add(new TypeDiff(name,
-                Status(b == null ? null : Describe(b, enums)),
-                Status(a == null ? null : Describe(a, enums)),
-                changed.Distinct().ToArray(),
-                changedAny.Distinct().ToArray()));
-        }
-
-        return result.ToArray();
-    }
-}
-
-public sealed record CompileResult(bool Ok, string[] Errors, string[] Missing, string[] DroppedUsings, string[] SupportUsed);
-
-public static class Isolation
-{
-    private const string ImplicitUsings = """
-        global using System;
-        global using System.Collections.Generic;
-        global using System.IO;
-        global using System.Linq;
-        global using System.Threading;
-        global using System.Threading.Tasks;
-
-        """;
-
-    private static readonly Lazy<MetadataReference[]> Bcl = new(() =>
-    {
-        // The shared framework directory only: the base class library, nothing app-local.
-        var dir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        return Directory.GetFiles(dir, "*.dll")
-            .Where(f => Path.GetFileName(f) is var n && (n.StartsWith("System.", StringComparison.Ordinal) || n is "mscorlib.dll" or "netstandard.dll"))
-            .Select(f => (MetadataReference)MetadataReference.CreateFromFile(f))
-            .ToArray();
-    });
-
-    private static string Wrap(SyntaxNode declaration)
-    {
-        var text = declaration.ToFullString();
-        foreach (var ns in declaration.Ancestors().OfType<BaseNamespaceDeclarationSyntax>())
-            text = $"namespace {ns.Name} {{\n{text}\n}}";
-        foreach (var outer in declaration.Ancestors().OfType<TypeDeclarationSyntax>())
-            return ""; // nested declarations are not lifted
-        return text;
-    }
-
-    /// <summary>
-    /// Compiles one type alone against the base class library, with the enum and constants-only
-    /// declarations it names taken from the support files (registration 3.5). A using directive
-    /// that does not resolve is dropped. Nothing is executed.
-    /// </summary>
-    public static CompileResult Compile(string file, string typeName, IReadOnlyList<string> support)
-    {
-        var tree = Analysis.Parse(file);
-        var type = Analysis.Types(tree).FirstOrDefault(t => t.Identifier.ValueText == typeName);
-        if (type == null)
-            return new CompileResult(false, ["type not found"], [], [], []);
-        if (type.Ancestors().OfType<TypeDeclarationSyntax>().Any())
-            return new CompileResult(false, ["nested type"], [], [], []);
-
-        var usings = tree.GetRoot().DescendantNodes().OfType<UsingDirectiveSyntax>()
-            .Where(u => u.Ancestors().All(a => a is CompilationUnitSyntax || a.Contains(type)))
-            .Select(u => u.WithoutTrivia().ToFullString()).Distinct().ToList();
-
-        // Enum and constants-only declarations available from the support files, by simple name.
-        var available = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var text in support.Prepend(file))
-        {
-            var root = Analysis.Parse(text).GetRoot();
-            foreach (var d in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
-                if (d != type && Wrap(d) is { Length: > 0 } w) available.TryAdd(d.Identifier.ValueText, w);
-        }
-
-        var dropped = new List<string>();
-        var used = new List<string>();
-        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: false,
-            nullableContextOptions: NullableContextOptions.Enable);
-        var parse = new CSharpParseOptions(LanguageVersion.Preview);
-        for (var round = 0; round < 30; round++)
-        {
-            var main = string.Join("\n", usings) + "\n" + Wrap(type);
-            var trees = new List<SyntaxTree>
-            {
-                CSharpSyntaxTree.ParseText(ImplicitUsings, parse, "implicit.cs"),
-                CSharpSyntaxTree.ParseText(main, parse, "component.cs"),
-            };
-            trees.AddRange(used.Select((n, i) => CSharpSyntaxTree.ParseText(available[n], parse, $"support{i}.cs")));
-            var errors = CSharpCompilation.Create("scratch", trees, Bcl.Value, options).GetDiagnostics()
-                .Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
-            if (errors.Count == 0)
-                return new CompileResult(true, [], [], dropped.ToArray(), used.ToArray());
-
-            var progressed = false;
-            var missing = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (var d in errors)
-            {
-                var node = d.Location.SourceTree?.GetRoot().FindNode(d.Location.SourceSpan);
-                var directive = node?.AncestorsAndSelf().OfType<UsingDirectiveSyntax>().FirstOrDefault();
-                if (directive != null && d.Location.SourceTree!.FilePath == "component.cs")
-                {
-                    var text = directive.WithoutTrivia().ToFullString();
-                    if (usings.Remove(text))
-                    {
-                        dropped.Add(text);
-                        progressed = true;
-                    }
-
-                    continue;
-                }
-
-                if (d.Id is "CS0246" or "CS0103" && node != null)
-                {
-                    var name = node.ToString().Split('.')[0].Split('<')[0];
-                    if (available.ContainsKey(name) && !used.Contains(name) && used.Count < 20)
-                    {
-                        used.Add(name);
-                        progressed = true;
-                    }
-                    else
-                    {
-                        missing.Add(name);
-                    }
-                }
-            }
-
-            if (!progressed)
-            {
-                return new CompileResult(false,
-                    errors.Take(5).Select(d => $"{d.Id}: {d.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}").ToArray(),
-                    missing.ToArray(), dropped.ToArray(), used.ToArray());
-            }
-        }
-
-        return new CompileResult(false, ["did not settle in 30 rounds"], [], dropped.ToArray(), used.ToArray());
-    }
-}
-
-public sealed record ScopeResult(bool Found, bool Supported, string[] Reasons);
-
-public static class Scope
-{
-    /// <summary>
-    /// Criterion 4 of the screen (registration section 4): is the method built only from the
-    /// registered statement and expression forms? Reasons are grouped as call, loop, field, type
-    /// or other.
-    /// </summary>
-    public static ScopeResult Check(string file, string typeName, string signature, HashSet<string> enums)
-    {
-        var type = Analysis.Types(Analysis.Parse(file)).FirstOrDefault(t => t.Identifier.ValueText == typeName);
-        var method = type?.Members.OfType<MethodDeclarationSyntax>().FirstOrDefault(m => Analysis.Signature(m) == signature);
-        if (type == null || method == null)
-            return new ScopeResult(false, false, ["not found"]);
-        if (Analysis.Describe(method, enums).Kind != "qualifying")
-            return new ScopeResult(true, false, ["type"]);
-
-        var reasons = new SortedSet<string>(StringComparer.Ordinal);
-        var locals = new HashSet<string>(method.ParameterList.Parameters.Select(p => p.Identifier.ValueText), StringComparer.Ordinal);
-        var body = (SyntaxNode?)method.Body ?? method.ExpressionBody!;
-        foreach (var d in body.DescendantNodes().OfType<VariableDeclaratorSyntax>())
-            locals.Add(d.Identifier.ValueText);
-
-        foreach (var node in body.DescendantNodesAndSelf())
-        {
-            // A throw's operand is opaque: `throw new X(...)` is allowed where a throw is allowed.
-            if (node.Ancestors().Any(a => a is ThrowStatementSyntax or ThrowExpressionSyntax))
-                continue;
-            switch (node)
-            {
-                case ForStatementSyntax or ForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax:
-                    reasons.Add("loop");
-                    break;
-                case InvocationExpressionSyntax or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax
-                    or AwaitExpressionSyntax or ElementAccessExpressionSyntax:
-                    reasons.Add("call");
-                    break;
-                case MemberAccessExpressionSyntax access:
-                    // An enum member (Enum.Member) is a literal; anything else is a field or property.
-                    if (!(access.Expression is IdentifierNameSyntax owner && enums.Contains(owner.Identifier.ValueText)))
-                        reasons.Add("field");
-                    break;
-                case IdentifierNameSyntax id when id.Parent is not MemberAccessExpressionSyntax
-                    && id.Parent is not VariableDeclarationSyntax
-                    && id.Parent is not ConstantPatternSyntax
-                    && !locals.Contains(id.Identifier.ValueText)
-                    && !enums.Contains(id.Identifier.ValueText)
-                    && id.Identifier.ValueText != "var":
-                    reasons.Add("field");
-                    break;
-                case ThisExpressionSyntax or BaseExpressionSyntax:
-                    reasons.Add("field");
-                    break;
-                case PredefinedTypeSyntax p when p.Keyword.Kind() is not (SyntaxKind.IntKeyword or SyntaxKind.BoolKeyword):
-                    reasons.Add("type");
-                    break;
-                case LiteralExpressionSyntax lit when lit.Kind() is not (SyntaxKind.NumericLiteralExpression
-                    or SyntaxKind.TrueLiteralExpression or SyntaxKind.FalseLiteralExpression):
-                    reasons.Add("type");
-                    break;
-                case LiteralExpressionSyntax lit when lit.IsKind(SyntaxKind.NumericLiteralExpression) && lit.Token.Value is not int:
-                    reasons.Add("type");
-                    break;
-                case ThrowStatementSyntax t when !(t.Parent is BlockSyntax block
-                        && (block.Parent is IfStatementSyntax or ElseClauseSyntax && block.Statements.Count == 1
-                            || block == method.Body && block.Statements[^1] == t)
-                    || t.Parent is IfStatementSyntax or ElseClauseSyntax):
-                    reasons.Add("other");
-                    break;
-                case CheckedStatementSyntax or CheckedExpressionSyntax or TryStatementSyntax or CastExpressionSyntax
-                    or GotoStatementSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax
-                    or UsingStatementSyntax or LockStatementSyntax or YieldStatementSyntax or ThrowExpressionSyntax
-                    or IsPatternExpressionSyntax or InterpolatedStringExpressionSyntax or TupleExpressionSyntax
-                    or DefaultExpressionSyntax or SizeOfExpressionSyntax or TypeOfExpressionSyntax:
-                    reasons.Add("other");
-                    break;
-                case BinaryExpressionSyntax b when b.Kind() is SyntaxKind.BitwiseAndExpression or SyntaxKind.BitwiseOrExpression
-                    or SyntaxKind.ExclusiveOrExpression or SyntaxKind.LeftShiftExpression or SyntaxKind.RightShiftExpression
-                    or SyntaxKind.UnsignedRightShiftExpression or SyntaxKind.CoalesceExpression or SyntaxKind.IsExpression
-                    or SyntaxKind.AsExpression:
-                    reasons.Add("other");
-                    break;
-                case PrefixUnaryExpressionSyntax u when u.Kind() is SyntaxKind.BitwiseNotExpression:
-                    reasons.Add("other");
-                    break;
-                case PrefixUnaryExpressionSyntax or PostfixUnaryExpressionSyntax when
-                    node.Kind() is SyntaxKind.PreIncrementExpression or SyntaxKind.PreDecrementExpression
-                        or SyntaxKind.PostIncrementExpression or SyntaxKind.PostDecrementExpression
-                    && node.Parent is not (ExpressionStatementSyntax or ForStatementSyntax):
-                    reasons.Add("other");
-                    break;
-                case AssignmentExpressionSyntax assign when assign.Parent is not ExpressionStatementSyntax
-                    || assign.Kind() is not (SyntaxKind.SimpleAssignmentExpression or SyntaxKind.AddAssignmentExpression
-                        or SyntaxKind.SubtractAssignmentExpression or SyntaxKind.MultiplyAssignmentExpression
-                        or SyntaxKind.DivideAssignmentExpression or SyntaxKind.ModuloAssignmentExpression):
-                    reasons.Add("other");
-                    break;
-                case SwitchSectionSyntax section when section.Labels.Any(l => l is CasePatternSwitchLabelSyntax)
-                    || section.Statements.LastOrDefault() is not (BreakStatementSyntax or ReturnStatementSyntax or ThrowStatementSyntax):
-                    reasons.Add("other");
-                    break;
-                case SwitchExpressionArmSyntax arm when arm.Pattern is not (ConstantPatternSyntax or DiscardPatternSyntax) || arm.WhenClause != null:
-                    reasons.Add("other");
-                    break;
-                case ReturnStatementSyntax { Expression: null }:
-                    reasons.Add("other");
-                    break;
-            }
-        }
-
-        return new ScopeResult(true, reasons.Count == 0, reasons.ToArray());
+        var (x, y) = ((SyntaxNode?)a.Body ?? a.ExpressionBody, (SyntaxNode?)b.Body ?? b.ExpressionBody);
+        return x == null || y == null
+            ? x == y
+            : SyntaxFactory.AreEquivalent(x, y, topLevel: false);
     }
 }

@@ -1,391 +1,449 @@
 #!/usr/bin/env python3
-"""Selection and screen driver for the 0.36 change-verification study.
+"""Selection driver for the 0.36 change-verification study, registration section 3
+(docs/plans/0.36-change-verification-registration.md).
 
-Registration: docs/plans/0.36-change-verification-registration.md, sections 3 and 4.
-It lists repositories, finds candidate files, and walks git history. It clones
-(blobless, no checkout) into a git-ignored cache and reads file contents with
-`git show`. It never builds, restores or runs anything from a repository.
+It lists repositories, finds candidate files and walks git history. Repositories are fetched as
+bare git objects into a git-ignored cache; nothing is checked out, built, restored or run.
+A repository that cannot be read completely is an error to retry, never a zero count.
 
-  study.py repos     --out manifest.json            # 3.1
-  study.py select    --manifest manifest.json --cache DIR --out selection.json [--only owner/name]
+  study.py repos      # 3.1: writes manifest.json
+  study.py select     # 3.2 to 3.4: one file per repository under results/, resumable
+  study.py decide     # 3.6 and 3.7: writes selection.json
   study.py self-test
+
+The compile test of 3.5 can change the outcome only for a component with at least 20 behaviour
+changes. `decide` stops and names those components if there are any.
 """
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import datetime
 import json
 import os
-import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 TOOL = HERE / "bin" / "Release" / "net10.0" / "Calor.ChangeStudy.dll"
 LICENCES = ["mit", "apache-2.0", "bsd-3-clause"]
+FIELDS = "fullName,stargazersCount,license,defaultBranch,isArchived,isFork,visibility"
 NAMED = ["nopSolutions/nopCommerce", "OrchardCMS/OrchardCore", "jellyfin/jellyfin",
          "umbraco/Umbraco-CMS", "QuantConnect/Lean"]
+SELF = "juanmicrosoft/calor"
 SKIP_PARTS = {"spec", "specs", "benchmark", "benchmarks", "sample", "samples", "example", "examples",
               "demo", "demos", "docs", "generated", "obj", "bin"}
-TEST_WORDS = ("test", "tests")
 SKIP_SUFFIXES = (".g.cs", ".designer.cs", ".generated.cs")
 TERMS = {"pricing", "discount", "discounts", "quota", "quotas", "entitlement", "entitlements",
          "fee", "fees", "tax", "taxes", "shipping", "ratelimit", "ratelimiter"}
 LIMIT_WORDS = {"limit", "limits", "limiter", "limiting", "limited"}
+MIN_CHANGES = 20
 
 
-def run(cmd, cwd=None, check=True, env=None):
-    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env, errors="replace")
-    if check and result.returncode != 0:
-        raise RuntimeError(f"{' '.join(map(str, cmd))}\n{result.stderr[-2000:]}")
+def run(cmd, stdin: bytes | None = None, env=None) -> bytes:
+    result = subprocess.run([str(c) for c in cmd], input=stdin, capture_output=True, env=env)
+    if result.returncode != 0:
+        raise RuntimeError(f"exit {result.returncode}: {' '.join(map(str, cmd))[:300]}\n"
+                           + result.stderr.decode(errors="replace")[-1500:])
     return result.stdout
 
 
-def tool(*args):
-    out = run(["dotnet", str(TOOL), *map(str, args)])
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+def now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def words(name: str) -> list[str]:
-    """Split a file name at case changes, digits, '_', '-' and '.' (registration 3.2)."""
-    parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", name)
-    return [p.lower() for p in parts]
+def ordinal(path: str) -> bytes:
+    """.NET ordinal order compares UTF-16 code units."""
+    return path.encode("utf-16-be", "surrogatepass")
+
+
+# --- 3.1 repositories ------------------------------------------------------------------------
+
+def search_command(licence: str) -> list[str]:
+    return ["gh", "search", "repos", "--language", "C#", "--license", licence, "--visibility", "public",
+            "--archived=false", "--include-forks=false", "--sort", "stars", "--order", "desc",
+            "--limit", "200", "--json", FIELDS]
+
+
+def merge(lists: list[list[dict]]) -> list[dict]:
+    """First 200 by stars, then by full name; Calor leaves after the cut, and nothing refills."""
+    unique = {r["fullName"].lower(): r for rows in lists for r in rows}
+    ranked = sorted(unique.values(), key=lambda r: (-r["stargazersCount"], ordinal(r["fullName"])))
+    return [r for r in ranked[:200] if r["fullName"].lower() != SELF]
+
+
+def api(path: str) -> dict | None:
+    """None only when GitHub says the repository is not there (404, 451)."""
+    for attempt in range(4):
+        result = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+        if result.returncode == 0:
+            return json.loads(result.stdout)
+        if "HTTP 404" in result.stderr or "HTTP 451" in result.stderr:
+            return None
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"gh api {path}: {result.stderr[-300:]}")
+
+
+def pin(name: str) -> dict:
+    owner, repo = name.split("/")
+    info = api(f"repos/{quote(owner)}/{quote(repo)}")
+    if info is None or info.get("visibility") != "public":
+        return {"name": name, "dropped": "not public"}
+    head = api(f"repos/{quote(owner)}/{quote(repo)}/commits/{quote(info['default_branch'], safe='')}")
+    if head is None:
+        return {"name": name, "dropped": "no default-branch head"}
+    return {"name": name, "url": info["clone_url"], "branch": info["default_branch"], "commit": head["sha"],
+            "stars": info["stargazers_count"], "licence": (info.get("license") or {}).get("spdx_id")}
+
+
+def cmd_repos(args):
+    started = now()
+    searches = []
+    for licence in LICENCES:
+        command = search_command(licence)
+        at = now()
+        searches.append({"command": command, "at": at, "output": run(command).decode()})
+        time.sleep(3)
+    listed = merge([json.loads(s["output"]) for s in searches])
+    names = [r["fullName"] for r in listed]
+    known = {n.lower() for n in names}
+    extra = [n for n in NAMED if n.lower() not in known]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        pins = list(pool.map(pin, names + extra))
+    finished = now()
+    if started[:10] != finished[:10]:
+        raise SystemExit("the listing crossed midnight UTC; the registration asks for one day. Run it again.")
+    ranked = [{"rank": i + 1, **p} for i, p in enumerate(pins[:len(names)])]
+    manifest = {"date": started[:10], "started": started, "finished": finished, "searches": searches,
+                "repositories": ranked, "namedOnly": pins[len(names):]}
+    args.manifest.write_text(json.dumps(manifest, indent=1) + "\n")
+    print(f"{len(names)} listed, {sum('dropped' in p for p in ranked)} dropped, {len(extra)} named outside the list")
+
+
+# --- 3.2 candidate files ---------------------------------------------------------------------
+
+def words(stem: str) -> list[str]:
+    out, current = [], ""
+    for i, ch in enumerate(stem):
+        if ch.isdigit() or ch in "_-.":
+            out.append(current)
+            current = ""
+            continue
+        previous = stem[i - 1] if i else ""
+        following = stem[i + 1] if i + 1 < len(stem) else ""
+        if ch.isupper() and (previous.islower() or (previous.isupper() and following.islower())):
+            out.append(current)
+            current = ""
+        current += ch
+    return [w.lower() for w in out + [current] if w]
 
 
 def is_candidate(path: str) -> bool:
-    lower = path.lower()
-    if not lower.endswith(".cs") or lower.endswith(SKIP_SUFFIXES):
+    *directories, name = path.split("/")
+    if not name.endswith(".cs") or name.lower().endswith(SKIP_SUFFIXES):
         return False
-    segments = lower.split("/")
-    for segment in segments[:-1]:
-        for part in segment.split("."):
-            if part in SKIP_PARTS or part.startswith(TEST_WORDS) or part.endswith(TEST_WORDS):
-                return False
-    stem = path.rsplit("/", 1)[-1][:-3]
-    ws = words(stem)
-    if any(w in TERMS for w in ws):
-        return True
-    return any(a == "rate" and b in LIMIT_WORDS for a, b in zip(ws, ws[1:]))
+    for part in (p for d in directories for p in d.lower().split(".")):
+        if part in SKIP_PARTS or part.startswith("test") or part.endswith(("test", "tests")):
+            return False
+    found = words(name[:-3])
+    return any(w in TERMS for w in found) or any(
+        a == "rate" and b in LIMIT_WORDS for a, b in zip(found, found[1:]))
 
 
-# ---------------------------------------------------------------- 3.1 repositories
-
-def cmd_repos(args):
-    fields = "fullName,stargazersCount,license,defaultBranch,isArchived,isFork,visibility"
-    raw, merged = {}, {}
-    for lic in LICENCES:
-        out = run(["gh", "search", "repos", "--language", "C#", "--license", lic, "--archived=false",
-                   "--include-forks=false", "--visibility", "public", "--sort", "stars", "--order", "desc", "--limit", "200",
-                   "--json", fields])
-        raw[lic] = json.loads(out)
-        for repo in raw[lic]:
-            merged[repo["fullName"]] = repo
-    ranked = sorted(merged.values(), key=lambda r: (-r["stargazersCount"], r["fullName"]))
-    ranked = [r for r in ranked if r["fullName"].lower() != "juanmicrosoft/calor"][:200]
-
-    repos, dropped = [], []
-
-    def add(full_name, rank, group):
-        info = json.loads(run(["gh", "api", f"repos/{full_name}"]))
-        if info.get("visibility") != "public" or info.get("private"):
-            dropped.append(full_name)  # dropped and counted; the list is not refilled (3.1)
-            return
-        branch = info["default_branch"]
-        sha = run(["gh", "api", f"repos/{info['full_name']}/commits/{branch}", "--jq", ".sha"]).strip()
-        repos.append({"rank": rank, "repo": info["full_name"], "stars": info["stargazers_count"],
-                      "licence": (info.get("license") or {}).get("key"), "branch": branch, "commit": sha,
-                      "group": group})
-
-    for rank, r in enumerate(ranked, 1):
-        add(r["fullName"], rank, "rule-selected")
-    listed = {r["repo"].lower() for r in repos}
-    for name in NAMED:  # a named repository among the 200 belongs to the rule-selected group only (3.6)
-        if name.lower() not in listed:
-            add(name, None, "named")
-    Path(args.out).write_text(json.dumps({"listed": args.date, "query": {
-        "command": "gh search repos --language C# --license <L> --visibility public --archived=false "
-                   "--include-forks=false --sort stars --order desc --limit 200", "licences": LICENCES},
-        "raw": raw, "droppedNotPublic": dropped, "repos": repos}, indent=1) + "\n")
-    print(f"{len(repos)} repositories written to {args.out}")
+def git(directory: Path, *args, **kw) -> bytes:
+    return run(["git", "--literal-pathspecs", "--git-dir", directory, "-c", "core.quotePath=false", *args], **kw)
 
 
-# ---------------------------------------------------------------- git helpers
-
-def clone(repo: str, commit: str, cache: Path) -> Path:
-    target = cache / repo.replace("/", "__")
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    if not (target / "HEAD").exists():
-        target.mkdir(parents=True, exist_ok=True)
-        run(["git", "init", "--bare", "-q", str(target)])
-        run(["git", "-C", str(target), "remote", "add", "origin", f"https://github.com/{repo}.git"])
-        run(["git", "-C", str(target), "config", "remote.origin.promisor", "true"])
-        run(["git", "-C", str(target), "config", "remote.origin.partialclonefilter", "blob:none"])
-    have = subprocess.run(["git", "-C", str(target), "cat-file", "-e", commit + "^{commit}"],
-                          capture_output=True).returncode == 0
-    if not have:
-        run(["git", "-C", str(target), "fetch", "-q", "--filter=blob:none", "origin", commit], env=env)
-    return target
-
-
-def show(git: Path, commit: str, path: str) -> str | None:
-    result = subprocess.run(["git", "-C", str(git), "show", f"{commit}:{path}"], capture_output=True)
-    return result.stdout.decode("utf-8", errors="replace") if result.returncode == 0 else None
-
-
-def tree(git: Path, commit: str) -> list[str]:
-    return run(["git", "-C", str(git), "ls-tree", "-r", "--name-only", commit]).splitlines()
-
-
-def history(git: Path, commit: str, path: str) -> list[tuple[str, str, str | None]]:
-    """Newest first: (commit, path at that commit, path before it or None when added)."""
-    out = run(["git", "-C", str(git), "log", "--follow", "--first-parent", "--format=%x00%H",
-               "--name-status", commit, "--", path])
-    entries = []
-    for block in out.split("\x00")[1:]:
-        lines = [l for l in block.splitlines() if l.strip()]
-        sha, status = lines[0], lines[1:] if len(lines) > 1 else []
-        if not status:
-            continue
-        cols = status[0].split("\t")
-        if cols[0].startswith("R") or cols[0].startswith("C"):
-            entries.append((sha, cols[2], cols[1]))
-        elif cols[0] == "A":
-            entries.append((sha, cols[1], None))
-        elif cols[0] == "D":
-            continue
-        else:
-            entries.append((sha, cols[1], cols[1]))
-    return entries
-
-
-def enums_declared(git: Path, commit: str, names: set[str]) -> set[str]:
-    found = set()
-    for name in sorted(names):
-        hit = subprocess.run(["git", "-C", str(git), "grep", "-l", "-E", rf"(^|[^A-Za-z0-9_])enum[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)",
-                              commit, "--", "*.cs"], capture_output=True, text=True)
-        if not hit.stdout.strip():
-            continue
-        # Underlying type must be int (registration 3.3): reject `enum Name : byte` and the like.
-        lines = subprocess.run(["git", "-C", str(git), "grep", "-h", "-E",
-                                rf"(^|[^A-Za-z0-9_])enum[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)",
-                                commit, "--", "*.cs"], capture_output=True, text=True).stdout
-        bases = re.findall(rf"enum\s+{re.escape(name)}\s*:\s*([A-Za-z0-9_.]+)", lines)
-        if all(b in ("int", "Int32", "System.Int32") for b in bases):
-            found.add(name)
-    return found
-
-
-def enum_files(git: Path, commit: str, names: list[str], scratch: Path, start: int = 0) -> list[Path]:
-    files = []
-    for name in names:
-        hit = subprocess.run(["git", "-C", str(git), "grep", "-l", "-E",
-                              rf"(^|[^A-Za-z0-9_])(enum|class|struct|interface|record)[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)", commit, "--", "*.cs"],
-                             capture_output=True, text=True)
-        for line in sorted(hit.stdout.splitlines())[:1]:  # first declaration in ordinal path order
-            path = line.split(":", 1)[1]
-            text = show(git, commit, path)
-            if text is not None:
-                f = scratch / f"support_{start + len(files)}.cs"
-                f.write_text(text)
-                files.append(f)
+def tree(directory: Path, commit: str) -> dict[str, str]:
+    """Regular files only: a symlink's blob is a path, not source."""
+    files = {}
+    for entry in git(directory, "ls-tree", "-r", "-z", commit).split(b"\0"):
+        if entry:
+            meta, path = entry.split(b"\t", 1)
+            mode, kind, oid = meta.decode().split()
+            if kind == "blob" and mode in ("100644", "100755"):
+                files[path.decode("utf-8", "surrogateescape")] = oid
     return files
 
 
-# ---------------------------------------------------------------- 3.3 to 3.5
+# --- 3.4 history -----------------------------------------------------------------------------
 
-def compiles(git: Path, commit: str, path: str, type_name: str, scratch: Path) -> dict:
-    text = show(git, commit, path)
-    if text is None:
-        return {"Ok": False, "Errors": ["file absent"]}
-    src = scratch / "component.cs"
-    src.write_text(text)
-    result = tool("compile", src, "--type", type_name)[0]
-    support = []
-    for _ in range(8):
-        if result["Ok"] or not result["Missing"]:
+def history(directory: Path, commit: str, path: str) -> list[dict]:
+    """Versions of the file, newest to oldest, as blob ids on each side of every commit."""
+    raw = git(directory, "log", "--follow", "--first-parent", "--raw", "--no-abbrev", "-z",
+              "--format=%x01%H", commit, "--", path)
+    versions, expected = [], None
+    for record in raw.split(b"\x01")[1:]:
+        fields = [f for f in record.replace(b"\n", b"").split(b"\0") if f]
+        sha, rest = fields[0].decode(), fields[1:]
+        if not rest:
+            continue
+        meta = rest[0].decode().lstrip(":").split()
+        before, after, status = meta[2], meta[3], meta[4]
+        zero = lambda oid: None if set(oid) == {"0"} else oid
+        # An added or copied file has no earlier version of itself.
+        older = None if status[0] in "AC" else zero(before)
+        newer = zero(after)
+        if versions and newer != expected:
+            raise RuntimeError(f"{path}: history is not contiguous at {sha}")
+        versions.append({"commit": sha, "before": older, "after": newer})
+        expected = older
+        if older is None:
             break
-        more = enum_files(git, commit, result["Missing"], scratch, len(support))
-        if not more:
-            break
-        support += more
-        extra = [a for f in support for a in ("--support", f)]
-        result = tool("compile", src, "--type", type_name, *extra)[0]
+    return versions
+
+
+def fetch_objects(directory: Path, oids: set[str]):
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    check = git(directory, "cat-file", "--batch-check", stdin="\n".join(sorted(oids)).encode() + b"\n", env=env)
+    missing = [line.split()[0] for line in check.splitlines() if line.endswith(b"missing")]
+    if missing:
+        git(directory, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "origin", "--no-tags",
+            "--no-write-fetch-head", "--filter=blob:none", "--stdin", stdin=b"\n".join(missing) + b"\n")
+
+
+def tool(command: str, job: dict):
+    with tempfile.TemporaryDirectory() as scratch:
+        path = Path(scratch) / "job.json"
+        path.write_text(json.dumps(job))
+        return json.loads(run(["dotnet", TOOL, command, path]))
+
+
+def examine(repo: dict, cache: Path) -> dict:
+    """Everything of 3.7 for one pinned repository except the compile test."""
+    work = cache / repo["name"].replace("/", "__")
+    objects, snapshot = work / "history.git", work / "snapshot.git"
+    if not (work / "cloned").exists():
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        run(["git", "clone", "-q", "--bare", "--filter=blob:none", "--no-tags", "--single-branch",
+             "--branch", repo["branch"], repo["url"], objects])
+        (work / "cloned").touch()
+    commit = repo["commit"]
+    git(objects, "cat-file", "-e", commit)
+    files = tree(objects, commit)
+    source = {p: o for p, o in files.items() if p.lower().endswith(".cs")}
+    candidates = sorted((p for p in files if is_candidate(p)), key=ordinal)
+    result = {"name": repo["name"], "commit": commit, "candidateFiles": candidates, "classes": []}
+    if candidates:
+        # A depth-one fetch brings every blob of the pinned tree in one pack.
+        if not (work / "snapshot-ready").exists():
+            shutil.rmtree(snapshot, ignore_errors=True)
+            run(["git", "init", "-q", "--bare", snapshot])
+            git(snapshot, "fetch", "-q", "--depth", "1", "--no-tags", repo["url"], commit)
+            (work / "snapshot-ready").touch()
+        index = str(work / "index.json")
+        pinned = tool("pin", {"gitDir": str(snapshot), "index": index, "candidates": candidates,
+                              "files": [{"path": p, "oid": o} for p, o in source.items()]})
+        wanted = {f["path"]: [c["id"] for c in f["classes"] if c["component"] or c["relaxed"]] for f in pinned}
+        wanted = {p: ids for p, ids in wanted.items() if ids}
+        histories = [{"path": p, "classes": ids, "versions": history(objects, commit, p)} for p, ids in wanted.items()]
+        fetch_objects(objects, {o for h in histories for v in h["versions"] for o in (v["before"], v["after"]) if o})
+        walked = {(r["path"], r["id"]): r for r in
+                  tool("history", {"gitDir": str(objects), "index": index, "files": histories})}
+        for f in pinned:
+            for c in f["classes"]:
+                row = {"path": f["path"], **c}
+                if found := walked.get((f["path"], c["id"])):
+                    keys = ("behaviourChanges", "perMethod") if c["component"] else ("relaxedChanges", "relaxedPerMethod")
+                    row |= {"walked": found["walked"], "historyEnd": found["end"],
+                            "changes": found[keys[0]], "perMethod": found[keys[1]]}
+                result["classes"].append(row)
+    result["counts"] = {
+        "candidateFiles": len(candidates), "classes": len(result["classes"]),
+        "components": sum(c["component"] for c in result["classes"]),
+        "relaxed": sum(c["relaxed"] for c in result["classes"]),
+        **{f"excluded_{k}": sum(c["exclusion"] == k for c in result["classes"]) for k in ("decimal", "floating", "mixed")}}
+    shutil.rmtree(work)
     return result
 
 
-def analyse_file(git: Path, commit: str, path: str, scratch: Path) -> list[dict]:
-    """One record per type in the file that is a strict or relaxed component at the pin."""
-    text = show(git, commit, path)
-    if text is None:
-        return []
-    src = scratch / "head.cs"
-    src.write_text(text)
-    first = tool("classify", src)[0]
-    unknown = {u for t in first for u in t["UnknownTypes"]}
-    enums = enums_declared(git, commit, unknown) if unknown else set()
-    enum_arg = ["--enums", ",".join(sorted(enums))] if enums else []
-    types = tool("classify", src, *enum_arg)[0]
-    records = [{"type": t["Name"], "strict": t["Strict"], "relaxed": t["Relaxed"],
-                "nonIntegerOnly": t["NonIntegerOnly"], "decimalOnly": t["DecimalOnly"],
-                "qualifying": t["Qualifying"]}
-               for t in types if t["Strict"] or t["Relaxed"] or t["NonIntegerOnly"]]
-    wanted = [r for r in records if r["strict"] or r["relaxed"]]
-    if not wanted:
-        return records
-
-    log = history(git, commit, path)
-    pairs = scratch / "pairs.tsv"
-    blobs = scratch / "blobs"
-    blobs.mkdir(exist_ok=True)
-    rows = []
-    for i, (sha, now, before) in enumerate(log):
-        new = show(git, sha, now)
-        old = show(git, sha + "^", before) if before else None
-        fn, fo = blobs / f"{i}_new.cs", blobs / f"{i}_old.cs"
-        if new is not None:
-            fn.write_text(new)
-        if old is not None:
-            fo.write_text(old)
-        rows.append(f"{i}\t{fo if old is not None else '-'}\t{fn if new is not None else '-'}")
-    pairs.write_text("\n".join(rows) + "\n")
-    diffs = {int(d["id"]): d["result"] for d in tool("diff-batch", pairs, *enum_arg)} if rows else {}
-
-    for record in wanted:
-        strict = record["strict"]
-        changes, per_method = [], {}
-        for i, (sha, now, before) in enumerate(log):  # newest first
-            diff = next((t for t in diffs.get(i, []) if t["Name"] == record["type"]), None)
-            if diff is None or diff["After"] == "absent":
-                break  # the history ends where the class is absent (3.4); renames are not followed
-            if strict:
-                ok = diff["Before"] == "strict" and diff["After"] == "strict"
-                rules = diff["ChangedAny"]  # any method body, public or not (3.4)
-            else:
-                ok = diff["Before"] in ("strict", "relaxed") and diff["After"] in ("strict", "relaxed")
-                rules = diff["Changed"]
-            if not ok or not rules:
-                continue
-            changes.append({"commit": sha, "path": now, "parentPath": before, "rules": rules})
-            for rule in rules:
-                per_method[rule] = per_method.get(rule, 0) + 1
-        record["historyCommits"] = len(log)
-        record["behaviourChanges"] = len(changes)  # one per commit, however many rules it changes
-        record["perMethod"] = per_method
-        if not strict:
-            continue  # relaxed components are a count only
-        record["changes"] = changes
-        record["included"] = False
-        if len(changes) < 20:
-            record["inclusionFailure"] = "fewer than 20 behaviour changes"
-            continue
-        failure = None
-        for change in changes:  # every behaviour change must compile as the commit leaves it (3.5)
-            result = compiles(git, change["commit"], change["path"], record["type"], scratch)
-            if not result["Ok"]:
-                failure = {"at": change["commit"], "errors": result.get("Errors", [])[:2]}
-                break
-        if failure:
-            record["inclusionFailure"] = failure
-        else:
-            record["included"] = True
-    return records
-
-
 def cmd_select(args):
-    manifest = json.loads(Path(args.manifest).read_text())
-    cache = Path(args.cache)
-    out_path = Path(args.out)
-    done = json.loads(out_path.read_text()) if out_path.exists() else {"repos": {}}
-    for entry in manifest["repos"]:
-        repo = entry["repo"]
-        if args.only and repo != args.only:
-            continue
-        if repo in done["repos"]:
-            continue
-        record = {"rank": entry["rank"], "group": entry["group"], "commit": entry["commit"],
-                  "licence": entry["licence"]}
+    manifest = json.loads(args.manifest.read_text())
+    repos = [r for r in manifest["repositories"] + manifest["namedOnly"] if "dropped" not in r]
+    if args.only:
+        repos = [r for r in repos if r["name"].lower() == args.only.lower()]
+        if not repos:
+            raise SystemExit(f"{args.only} is not in the manifest")
+    args.results.mkdir(exist_ok=True)
+
+    def one(repo):
+        out = args.results / (repo["name"].replace("/", "__") + ".json")
+        if out.exists() and json.loads(out.read_text())["commit"] == repo["commit"]:
+            return None
+        begun = time.monotonic()
         try:
-            git = clone(repo, entry["commit"], cache)
-            paths = sorted(p for p in tree(git, entry["commit"]) if is_candidate(p))
-            record["candidateFiles"] = len(paths)
-            record["files"] = {}
-            for path in paths:
-                with tempfile.TemporaryDirectory() as scratch:
-                    types = analyse_file(git, entry["commit"], path, Path(scratch))
-                if types:
-                    record["files"][path] = types
-        except Exception as error:  # recorded, never silently skipped
-            record["error"] = str(error)[-500:]
-        done["repos"][repo] = record
-        out_path.write_text(json.dumps(done, indent=1) + "\n")
-        strict = sum(1 for f in record.get("files", {}).values() for t in f if t["strict"])
-        relaxed = sum(1 for f in record.get("files", {}).values() for t in f if t["relaxed"])
-        print(f"{entry['rank'] or 'named':>5} {repo}: {record.get('candidateFiles', '?')} candidate files, "
-              f"{strict} strict, {relaxed} relaxed{' ERROR' if 'error' in record else ''}", flush=True)
+            result = examine(repo, args.cache)
+        except Exception as error:  # reported and retried on the next run; never written as a result
+            print(f"ERROR {repo['name']}: {error}", flush=True)
+            return repo["name"]
+        out.write_text(json.dumps(result, indent=1) + "\n")
+        top = max((len(c.get("changes", [])) for c in result["classes"] if c["component"]), default=0)
+        print(f"{repo['name']}: {result['counts']} most changes {top} ({time.monotonic() - begun:.0f}s)", flush=True)
+        return None
+
+    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+        failed = [name for name in pool.map(one, repos) if name]
+    if failed:
+        raise SystemExit(f"{len(failed)} repositories incomplete: {', '.join(failed)}")
+    print("complete")
 
 
-# ---------------------------------------------------------------- self-test
+# --- 3.6 and 3.7 -----------------------------------------------------------------------------
 
-def cmd_self_test(_args):
-    assert is_candidate("src/Shop/ShippingFee.cs")
-    assert is_candidate("src/Billing/TaxCalculator.cs")
-    assert is_candidate("src/Api/RateLimiter.cs") and is_candidate("src/Api/Rate_Limit.cs")
-    assert is_candidate("src/Api/RateLimitingMiddleware.cs")
-    assert not is_candidate("src/Compilers/SyntaxNode.cs"), "Syntax must not match tax"
-    assert not is_candidate("src/Feeds/FeedReader.cs"), "Feed must not match fee"
-    assert not is_candidate("tests/Shop/ShippingFeeTests.cs")
-    assert not is_candidate("src/Shop.Tests/ShippingFee.cs")
-    assert not is_candidate("src/Shop/ShippingFee.g.cs")
-    assert not is_candidate("src/UnitTests/ShippingFee.cs")
-    assert is_candidate("src/Binding/TaxRule.cs"), "Binding must not match bin"
-    assert words("HTTPRateLimiter2") == ["http", "rate", "limiter", "2"]
+def decide(manifest: dict, results: dict[str, dict]) -> dict:
+    def components(name):
+        return [{"repository": name, "path": c["path"], "id": c["id"], "changes": len(c["changes"])}
+                for c in results[name]["classes"] if c["component"]]
 
-    with tempfile.TemporaryDirectory() as tmp:
-        work, cache = Path(tmp) / "work", Path(tmp) / "cache"
-        work.mkdir()
-        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
-                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
-        git = lambda *a: run(["git", "-C", str(work), "-c", "commit.gpgsign=false", *a], env=env)
-        git("init", "-q", "-b", "main")
-        (work / "src").mkdir()
-        body = ("namespace Shop {{ public enum Tier {{ Basic, Gold }}\n"
-                "public class ShippingFee {{\n"
-                "  public int Fee(int subtotal, Tier t) {{ if (subtotal >= {n}) return 0; return 5; }}\n"
-                "  public bool Free(int subtotal) => subtotal >= {n};\n}} }}\n")
-        for n in range(24):  # 24 commits
-            (work / "src" / "ShippingFee.cs").write_text(body.format(n=1000 + n))
-            git("add", "-A")
-            git("commit", "-q", "-m", f"threshold {n}")
-            if n == 5:  # a whitespace-only commit is not a behaviour change
-                (work / "src" / "ShippingFee.cs").write_text(body.format(n=1000 + n).replace("{ if", "{   if"))
-                git("commit", "-q", "-am", "format")
-        head = git("rev-parse", "HEAD").strip()
-        with tempfile.TemporaryDirectory() as scratch:
-            records = analyse_file(work / ".git", head, "src/ShippingFee.cs", Path(scratch))
-        (fee,) = [r for r in records if r["type"] == "ShippingFee"]
-        assert fee["strict"], fee
-        # 23 commits after the first each change two rules; the format commit is not a change.
-        assert fee["behaviourChanges"] == 23, fee["behaviourChanges"]
-        assert fee["perMethod"] == {"Fee(int,Tier)": 23, "Free(int)": 23}, fee["perMethod"]
-        assert fee["included"], fee
+    listed = [r["name"] for r in manifest["repositories"] if "dropped" not in r]
+    pins = {r["name"].lower(): r for r in manifest["repositories"] + manifest["namedOnly"] if "dropped" not in r}
+    named = [pins[n.lower()] for n in NAMED if n.lower() in pins]
+    rule = [c for name in listed for c in components(name)]
+    eligible_named = [r["name"] for r in named if (r["licence"] or "").lower() in LICENCES]
+    named_components = [c for name in eligible_named for c in components(name)]
+    reaching = [c for c in rule if c["changes"] >= MIN_CHANGES]
+    totals: dict[str, int] = {}
+    for name in listed:
+        for key, value in results[name]["counts"].items():
+            totals[key] = totals.get(key, 0) + value
+    return {
+        "date": manifest["date"],
+        "listed": len(manifest["repositories"]),
+        "dropped": [r["name"] for r in manifest["repositories"] if "dropped" in r],
+        "examined": len(listed),
+        "totals": totals,
+        "namedCounts": {r["name"]: {"licence": r["licence"], **results[r["name"]]["counts"]} for r in named},
+        "components": [{**c, "firstFailure": None if c["changes"] >= MIN_CHANGES
+                        else f"{c['changes']} behaviour changes, fewer than {MIN_CHANGES}"} for c in rule],
+        "namedComponents": named_components,
+        "needCompileTest": reaching,
+        "outcome": "compile test needed" if reaching else "no public component found",
+    }
+
+
+def cmd_decide(args):
+    manifest = json.loads(args.manifest.read_text())
+    results = {}
+    for repo in manifest["repositories"] + manifest["namedOnly"]:
+        if "dropped" in repo:
+            continue
+        path = args.results / (repo["name"].replace("/", "__") + ".json")
+        if not path.exists() or json.loads(path.read_text())["commit"] != repo["commit"]:
+            raise SystemExit(f"no complete result for {repo['name']}; run select first")
+        results[repo["name"]] = json.loads(path.read_text())
+    selection = decide(manifest, results)
+    args.selection.write_text(json.dumps(selection, indent=1) + "\n")
+    print(json.dumps({k: selection[k] for k in ("examined", "totals", "outcome")}, indent=1))
+
+
+# --- self-test -------------------------------------------------------------------------------
+
+def cmd_self_test(args):
+    yes = ["src/Discount.cs", "src/Quota.cs", "src/ShippingFeeCalculator.cs", "a/RateLimiter.cs", "a/rate_limit.cs",
+           "a/TAXRules.cs", "Shop.Binding/Tax.cs", "café/Tax.cs", "a[1]/Tax.cs", "a/Tax2.cs", "Latest1/Tax.cs"]
+    no = ["src/Syntax.cs", "src/Feed.cs", "src/Taxé.cs", "src/Tax+Code.cs", "a/Tax[1].cs", "src/Tax.CS", "src/Tax.Designer.cs",
+          "src/Shop.Tests/Tax.cs", "UnitTests/Tax.cs", "TestUtilities/Tax.cs", "docs/Tax.cs", "a/Tax.g.cs", "a/Rate.cs"]
+    assert not [p for p in yes if not is_candidate(p)] and not [p for p in no if is_candidate(p)]
+    row = lambda n, s: {"fullName": n, "stargazersCount": s}
+    merged = merge([[row("a/B", 5), row(SELF, 9)], [row("A/b", 5), row("c/d", 5)]])
+    assert [r["fullName"] for r in merged] == ["A/b", "c/d"], merged
+    many = merge([[row(f"o/r{i:03}", 1000 - i) for i in range(201)] + [row(SELF, 5000)]])
+    assert len(many) == 199 and many[-1]["fullName"] == "o/r198"
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        origin = root / "origin"
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        g = lambda *a: run(["git", "-C", origin, *a], env=env).decode().strip()
+
+        def commit(files: dict[str, str | bytes], message="c", remove=()):
+            for name, text in files.items():
+                target = origin / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(text if isinstance(text, bytes) else text.encode())
+            for name in remove:
+                (origin / name).unlink()
+            g("add", "-A")
+            g("commit", "-q", "-m", message)
+
+        origin.mkdir()
+        g("init", "-q", "-b", "release#1")
+        g("config", "uploadpack.allowFilter", "true")
+        g("config", "uploadpack.allowAnySHA1InWant", "true")
+
+        def tax(body, name="Tax", extra=""):
+            return (f"using Money = System.Int32;\nnamespace Shop;\npublic class {name}\n{{\n"
+                    f"    public Money Rate(Tier tier, int amount) {{ {body} }}\n    private int Floor() => 0;\n{extra}}}\n")
+
+        commit({"src/Tier.cs": "// enum Fake\nnamespace Shop;\npublic enum\n  Tier { A, B }\npublic enum Small\n : byte { X }\n",
+                "café/Tax.cs": tax("return amount;")})
+        for i in range(3):                                      # 3 behaviour changes
+            commit({"café/Tax.cs": tax(f"return amount + {i};")})
+        commit({"café/Tax.cs": tax("return amount +  2; /* note */")})       # trivia: no change
+        commit({"Billing/Tax.cs": tax("return amount + 2;")}, remove=["café/Tax.cs"])   # rename
+        g("checkout", "-q", "-b", "side")
+        commit({"Billing/Tax.cs": tax("return amount + 7;")})
+        commit({"Billing/Tax.cs": tax("return amount + 8;")})
+        g("checkout", "-q", "release#1")
+        commit({"other.txt": "x"})
+        g("merge", "-q", "--no-ff", "side", "-m", "merge")                # one change, not two
+        commit({"Billing/Tax.cs": tax("return amount + 8;").replace("=> 0", "=> 1")})   # private method counts
+        commit({
+            "src/Fee.cs": "namespace Shop; public class Fee { public decimal Of(int a) => a; }\n"
+                          "public class FeeText { public decimal Of(string a) => 1; }\n"
+                          "public class FeeSmall { public int Of(Small s) => 1; int G(int a) => a; }\n"
+                          "public partial class FeePart { public double Of() => 1; }\n",
+            "src/Quota.cs": "namespace Shop; public class Quota { public string Name() => \"\"; }\n",
+            "src/Discount.cs": ("\ufeff" + "namespace Shop; public class Discount { public bool Any(int a) => a > 0; }").encode("utf-16-le"),
+        })
+        (origin / "src/Shipping.cs").symlink_to("Tier.cs")
+        commit({})
+        repo = {"name": "t/shop", "url": f"file://{origin}", "branch": "release#1", "commit": g("rev-parse", "HEAD"), "licence": "MIT"}
+        result = examine(repo, root / "cache")
+        by = {c["id"]: c for c in result["classes"]}
+        assert result["candidateFiles"] == ["Billing/Tax.cs", "src/Discount.cs", "src/Fee.cs", "src/Quota.cs"], result["candidateFiles"]
+        found = by["Shop|Tax"]
+        assert found["component"] and len(found["changes"]) == 5, found
+        assert found["perMethod"] == {"Rate(Tier,int)": 4, "Floor()": 1}, found
+        assert by["Shop|Discount"]["component"] and by["Shop|Discount"]["perMethod"] == {"Any(int)": 0}
+        assert by["Shop|Fee"]["exclusion"] == "decimal" and by["Shop|FeeText"]["exclusion"] is None
+        assert by["Shop|FeePart"]["exclusion"] is None
+        assert not by["Shop|FeeSmall"]["component"] and by["Shop|FeeSmall"]["relaxed"]
+        assert result["counts"]["classes"] == 7, result["counts"]
+
+        manifest = {"date": "d", "repositories": [{"rank": 1, **repo}, {"rank": 2, "name": "x/y", "dropped": "not public"}], "namedOnly": []}
+        assert decide(manifest, {"t/shop": result})["outcome"] == "no public component found"
+        found["changes"] = [{}] * 20
+        assert decide(manifest, {"t/shop": result})["needCompileTest"][0]["id"] == "Shop|Tax"
+
+        try:                                                    # an unreadable blob must fail loudly
+            tool("pin", {"gitDir": str(origin / ".git"), "index": str(root / "i"), "candidates": [],
+                         "files": [{"path": "gone.cs", "oid": "1" * 40}]})
+            raise AssertionError("a missing blob was accepted")
+        except RuntimeError:
+            pass
     print("self-test: OK")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("repos"); p.add_argument("--out", required=True); p.add_argument("--date", required=True)
-    p.set_defaults(fn=cmd_repos)
-    p = sub.add_parser("select"); p.add_argument("--manifest", required=True)
-    p.add_argument("--cache", required=True); p.add_argument("--out", required=True); p.add_argument("--only")
-    p.set_defaults(fn=cmd_select)
-    p = sub.add_parser("self-test"); p.set_defaults(fn=cmd_self_test)
+    parser.add_argument("command", choices=["repos", "select", "decide", "self-test"])
+    parser.add_argument("--manifest", type=Path, default=HERE / "manifest.json")
+    parser.add_argument("--results", type=Path, default=HERE / "results")
+    parser.add_argument("--selection", type=Path, default=HERE / "selection.json")
+    parser.add_argument("--cache", type=Path, default=HERE / ".cache")
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--only")
     args = parser.parse_args()
-    if not TOOL.exists():
-        sys.exit(f"build the tool first: dotnet build -c Release {HERE}")
-    args.fn(args)
+    {"repos": cmd_repos, "select": cmd_select, "decide": cmd_decide, "self-test": cmd_self_test}[args.command](args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
