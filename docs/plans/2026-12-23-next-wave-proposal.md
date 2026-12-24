@@ -469,7 +469,7 @@ Each row gives the merit argument. The edition constraint is noted separately be
 
 Steps 1 to 4 are the wave. Steps 5 and 6 are analysis only and may be done at any point. Sizes are estimates; for step 3 the encoder's entry points were read, the rest were not.
 
-**Step 0. Housekeeping (one pull request).** Add this proposal, the feasibility report and a roadmap amendment: the second 0.36 engineering entry with its displacement line (A2) and the F1 exception (A3). File one issue per step below in 0.36.
+**Step 0. Housekeeping (one pull request).** Add this proposal, the feasibility report and a roadmap amendment: the second 0.36 engineering entry with its displacement line (A2) and the F1 exception (A3). File one issue per step below in 0.36. Filed 2026-12-24: steps 1 to 7 are #2252, #2253, #2254, #2255, #2256, #2257 and #2258.
 
 **Step 1. Register, then select components.** The registration is a new revision entry in Annex A of the agent-native gates, the registry of record. It is merged before any candidate repository is opened, and it freezes everything in steps 1, 2 and 4.
 

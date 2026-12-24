@@ -252,7 +252,8 @@ direction ([decision lines](2026-12-23-next-wave-proposal.md#01-answers-needed-o
 experimental comparison of two revisions of a function against a declared
 region, and test on public repository history whether it rejects wrong
 patches that equipped C# accepts. Its start condition, the pilot-independent
-parts of #1703 and #1704 on `main` (#2244, #2246), is met.
+parts of #1703 and #1704 on `main` (#2244, #2246), is met. Its steps are
+#2252 to #2258.
 
 - **Displacement (rule 1).** No issue is moved. The entry claims the held
   pilot capacity of #1705, #1706 and #1707. Those issues stay open and held
