@@ -403,9 +403,10 @@ the readings. It was merged before any candidate repository was listed or opened
   [next-wave proposal](2026-12-23-next-wave-proposal.md), and the second 0.36 engineering entry
   of the roadmap. The comparison runs as a dated maintainer exception to F1. F1 stays the
   selected 0.37 option.
-- **No agent run.** No agent arm is measured and no model output is scored, so rule 4's
-  registration of a paid run does not apply. Verdicts come from `calor verify`, differential
-  testing and Z3. Spend: $0.
+- **No agent run.** No agent is given a task in either language and compared, and nothing is
+  paid for, so rule 4's registration of a paid run does not apply. Verdicts come from
+  `calor verify`, differential testing and Z3. Spend: $0. Subagents write the evidence; the
+  share of wrong blind-written regions is reported as an instrument figure, "same-family author".
 - **Label.** Every result is "AI-adjudicated, public proxy, non-independent".
 - **Rule 3.** The defect class is unmeasurable in agent output here. The hold branch applies
   from the start: the comparison flag is experimental and off by default, and no guarantee is
