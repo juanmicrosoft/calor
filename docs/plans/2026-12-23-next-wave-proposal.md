@@ -507,7 +507,7 @@ Also recorded for every change: whether its input space can be enumerated (at mo
 | `no-op` | no input inside the region behaves differently |
 | `introduced-exception` | the new revision can throw where the old one returned |
 | `domain-narrowed`, `domain-widened` | an input accepted before is rejected now, or the reverse |
-| `effects-changed` | the inferred effect rows differ |
+| `effects-changed` | the declared effect rows of the two revisions differ |
 | `not-checked` | the reason the encoder refused a body |
 
 - *The change file,* passed with `--change <file>`, gives per declaration a region (a Boolean expression over the parameters) and, optionally, a permitted domain change. With no entry, nothing may change.
@@ -547,8 +547,8 @@ Also recorded for every change: whether its input space can be enumerated (at mo
 
 | Check | Rejects a candidate when |
 |---|---|
-| Calor | `unauthorised-difference`, `no-op`, `introduced-exception`, `effects-changed`, a domain change the change file does not permit, or a refuted postcondition |
-| C# differential testing | a sampled input outside the region gives a different outcome from the old method; or no sampled input inside the region does; or a sampled input inside the region violates the requested-behaviour predicate; or on a sampled input the new method throws where the old one returned, or returns where the old one threw, unless the change file permits it |
+| Calor | `unauthorised-difference`; `no-op`; a refuted postcondition; `effects-changed`; or an `introduced-exception`, `domain-narrowed` or `domain-widened` finding that the permission rule below does not allow |
+| C# differential testing | a sampled input outside the region gives a different outcome from the old method; or no sampled input inside the region does; or a sampled input inside the region violates the requested-behaviour predicate; or a sampled input that the permission rule below does not allow |
 | C# Z3 | the same four, as solver queries |
 
 An **outcome**, in every check and in ground truth, is the returned value or one of three exception classes: arithmetic overflow, division by zero, or guard rejection. Guard rejection is any exception raised by a `throw` statement in C#, whatever its type, and a failed precondition or refinement in Calor. A C# guard clause is re-authored in Calor as a precondition, because the 0.35 body encoder does not model a general `throw`; the two raise different CLR exception types, which is why outcomes are compared by class. Two throws of different classes are different outcomes. The flag is built to this rule; the spike treated any two throws as equal, and that is not carried over.
@@ -557,7 +557,7 @@ One permission rule holds for all three checks: an input where one revision retu
 
 Equipped C# rejects when either of its checks rejects. A `not-checked` result is its own outcome, neither accept nor reject. A weakened-specification candidate is rejected in both arms by the harness, which refuses a change file or predicate whose hash differs from the registered one; `calor verify --weakening-check` is also run on the postcondition and its result recorded, not scored.
 
-- *Measured per arm:* false assurances (a wrong candidate accepted), split into checker defects and specification misses; false alarms (a right candidate rejected); `not-checked` cases, size of the authored evidence in `o200k` tokens, and machine time.
+- *Measured per arm:* false assurances (a wrong candidate accepted), split into checker defects, specification misses and unresolved; false alarms (a right candidate rejected); `not-checked` cases, size of the authored evidence in `o200k` tokens, and machine time.
 - *Measured once:* **region errors**, the share of blind-written regions that do not contain every input on which the reference differs from the parent.
 - *Not measured:* human hours (§0.2). *Not run:* a conventional C# arm (rule 7), because third-party tests are never executed; the close-out records it as not run.
 - *Pooling.* Readings pool the rule-selected components that advanced under strict eligibility. Components that advanced only under relaxed eligibility, and the named group, are reported beside them and do not enter a reading.
@@ -706,6 +706,8 @@ The text as revised after that review has not been reviewed again. Its author al
 | 6 | The encoder models only a leading null guard, a precondition throws a different CLR type from a C# guard, and reach was frozen before the flag ran. | Accepted. Guards are re-authored as preconditions and compared by class; screen reach and final reach are separate. |
 | 8 | "No model output is scored" contradicted the blind-written region and its error rate. | Accepted. The sentence is corrected: no agent arm is compared; the region error rate describes the instrument, as the approved plan had it. |
 | 9 | A wrong candidate with no counterexample found was called a specification miss. | Accepted. A specification miss needs a replayed cause; the rest are "unresolved". |
+
+**Round 3 (2026-12-24).** Codex confirmed five of the six and raised two points, both accepted: the verdict table now refers every row to the one permission rule, and `effects-changed` compares declared effect rows, which is what the twelfth fixture changes. A verification-only pass follows.
 
 ## 10. Sources and limits
 
