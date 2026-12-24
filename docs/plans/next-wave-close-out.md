@@ -26,19 +26,19 @@ Status: 2026-12-24. Label for every study result: AI-adjudicated, public proxy, 
 | # | Condition | Reading | Cause |
 |---|---|---|---|
 | 1 | Soundness | not measurable | Step 1's stop: no candidate was checked |
-| 2 | Reach | not measurable | Step 1's stop: no change was screened |
+| 2 | Reach (screen reach, since step 4 did not run) | not measurable | Step 1's stop: no change was screened |
 | 3 | Necessity | not measurable | Step 1's stop: neither arm ran |
 | 4 | Region cost | not measurable | Step 1's stop: no region was written |
 
-**The comparison.** No reading is entered: not "supported", not "inconclusive", not "nothing to compare".
+**The comparison.** "Not measurable". Cause: step 1's stop, so step 4 did not run.
 
-**Not run or not collected.** The conventional C# arm (rule 7): not run. Human hours per accepted change: not collected, no human reviewers. Base rate of the defect class (rule 3), registered as step 2's count of later-fixed changes: not measured.
+**Not run or not collected.** The conventional C# arm (rule 7): not run. Human hours per accepted change: not collected, no human reviewers. Base rate of the defect class in agent output (rule 3): not measurable, because the wave has no agent run. The human proxy for it, step 2's count of later-fixed changes: not measurable, because step 2 did not run. Rule 3's hold applied from the start and still does.
 
 ## Analysis steps
 
 **Loop modelling.** With the loop counter modelled, 9 of 57 blocked kernel obligations (hand layer) and 10 of 57 (as authored) moved to `Assumed`. None moved to `Proven`, and 0 of 25 moved in the project inventory. Most then stop at a second construct. Nothing is scheduled; #1878 and #1883 stay unscheduled.
 
-**Context.** On the 6 tasks with a reference solution, reading signatures plus the edited bodies saves at most 4.9% of tokens. Those workspaces are at most 256 tokens, so the figure does not extrapolate to a project.
+**Context.** On the 6 tasks with a reference solution, reading signatures plus the edited bodies saves at most 4.9% of Calor tokens in total (677 to 644). The largest of those workspaces is 205 tokens, so the figure does not extrapolate to a project.
 
 ## Found along the way
 
@@ -51,8 +51,8 @@ The feasibility work led to false proofs in the shipped verifier. They are not p
 ## What this does and does not say
 
 - It does not show that change verification fails or works. No change was verified.
-- It does show that this selection rule cannot supply the study. The rule asks for a pricing-like file name, an all-integer, Boolean or enum surface, and 20 behaviour changes. Relaxing the surface rule gave 16 more classes in the 200, all with 0 changes.
-- The feasibility spike's result is unchanged, including its limits: a 22-line hand-written Z3 encoding did the same for C#, and the encoder reached none of the 36 value-returning functions in the agent-task pairs.
+- It does show that the registered rule supplied no component from these 200 repositories, which were the most-starred under three licences and the registered query. Other public repositories, file names and rules were not tested. The 16 relaxed classes in the 200 had 0 qualifying behaviour changes; four of them are stubs in one reference-assembly file.
+- The feasibility spike's result is unchanged, including its limits: a 22-line hand-written Z3 encoding gave the same verdicts on the four shipping-rule cases it was tried on, and the encoder reached none of the 36 value-returning functions in the agent-task pairs.
 - No hold is lifted. The pilot hold, the 0.38 and 0.39 holds and the F1 selection stand. 0.36 still needs its external maintainer.
 
 ## Deviations
@@ -63,4 +63,4 @@ The feasibility work led to false proofs in the shipped verifier. They are not p
 
 ## If the question is taken up again
 
-This wave schedules nothing. A new attempt would need a new registration, and a source of rule changes that does not depend on public repositories: an adopter's component, which is what 0.36 is waiting for, or constructed changes, which could test soundness and necessity but not reach.
+This wave schedules nothing. A new attempt would need a new registration. Possible sources of changes: an adopter's component, which is what 0.36 is waiting for; a different public sample or rule; or constructed changes, which could test soundness but say nothing about reach in real code.
