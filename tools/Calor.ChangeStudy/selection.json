@@ -1,0 +1,81 @@
+{
+ "date": "2026-12-24",
+ "listed": 200,
+ "dropped": [],
+ "examined": 200,
+ "totals": {
+  "candidateFiles": 385,
+  "classes": 629,
+  "components": 1,
+  "relaxed": 16,
+  "excluded_decimal": 0,
+  "excluded_floating": 1,
+  "excluded_mixed": 0
+ },
+ "namedCounts": {
+  "nopSolutions/nopCommerce": {
+   "licence": "NOASSERTION",
+   "candidateFiles": 194,
+   "classes": 110,
+   "components": 0,
+   "relaxed": 2,
+   "excluded_decimal": 0,
+   "excluded_floating": 0,
+   "excluded_mixed": 0
+  },
+  "OrchardCMS/OrchardCore": {
+   "licence": "BSD-3-Clause",
+   "candidateFiles": 58,
+   "classes": 53,
+   "components": 0,
+   "relaxed": 1,
+   "excluded_decimal": 0,
+   "excluded_floating": 0,
+   "excluded_mixed": 0
+  },
+  "jellyfin/jellyfin": {
+   "licence": "GPL-2.0",
+   "candidateFiles": 1,
+   "classes": 1,
+   "components": 0,
+   "relaxed": 0,
+   "excluded_decimal": 0,
+   "excluded_floating": 0,
+   "excluded_mixed": 0
+  },
+  "umbraco/Umbraco-CMS": {
+   "licence": "MIT",
+   "candidateFiles": 0,
+   "classes": 0,
+   "components": 0,
+   "relaxed": 0,
+   "excluded_decimal": 0,
+   "excluded_floating": 0,
+   "excluded_mixed": 0
+  },
+  "QuantConnect/Lean": {
+   "licence": "Apache-2.0",
+   "candidateFiles": 54,
+   "classes": 62,
+   "components": 0,
+   "relaxed": 1,
+   "excluded_decimal": 0,
+   "excluded_floating": 0,
+   "excluded_mixed": 0
+  }
+ },
+ "components": [
+  {
+   "repository": "Azure/azure-sdk-for-net",
+   "path": "sdk/monitor/Azure.Monitor.OpenTelemetry.Exporter/src/LiveMetrics/Internals/Filtering/QuickPulseQuotaTracker.cs",
+   "id": "Azure.Monitor.OpenTelemetry.LiveMetrics.Internals.Filtering|QuickPulseQuotaTracker",
+   "changes": 0,
+   "guessedTypes": [],
+   "firstFailure": "0 behaviour changes, fewer than 20"
+  }
+ ],
+ "namedComponents": [],
+ "needCompileTest": [],
+ "guessesToCheck": [],
+ "outcome": "no public component found"
+}
