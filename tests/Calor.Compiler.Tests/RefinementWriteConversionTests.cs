@@ -92,7 +92,7 @@ public sealed class RefinementWriteConversionTests
         var obligation = Verify(Function("long:i | (# > 0)", "set i -1"), out _).ObligationResults!.Obligations
             .Single(o => o.Kind == ObligationKind.Subtype);
         Assert.Equal(ObligationStatus.Failed, obligation.Status);
-        Assert.DoesNotContain("__calor", obligation.CounterexampleDescription ?? "");
+        Assert.DoesNotContain("stored", obligation.CounterexampleDescription ?? "");
     }
 
     // The conversion is modeled, so a write that is really safe keeps its proof.
@@ -111,6 +111,22 @@ public sealed class RefinementWriteConversionTests
     [InlineData("long:i | (# >= 0), int:j | (# >= 0), int:k", "set (i, k) (j, 0)")]
     public void ASafeConvertedWriteIsProved(string parameters, string write)
         => Assert.All(WriteStatuses(Function(parameters, write)), status => Assert.Equal(ObligationStatus.Discharged, status));
+
+    // The verifier's own variable for the stored value must not be reachable from source.
+    [Fact]
+    public void ASourceNameCannotReadOrCaptureTheStoredValue()
+    {
+        Assert.DoesNotContain(ObligationStatus.Discharged, WriteStatuses("""
+            module P
+              class C
+                field long:__calor_stored_0 private = 0
+                func F public (long:i | (# == __calor_stored_0)) → void
+                  !
+                  set i 1
+            """));
+        Assert.Equal([ObligationStatus.Discharged], WriteStatuses(Function(
+            "byte:i | (exists int:__calor_stored_0 in 0..2 : (# == __calor_stored_0))", "set i 1")));
+    }
 
     private static string Function(string parameters, string write)
         => $"module P\n  func F public ({parameters}) → void\n    !\n    {write.Replace("\n", "\n    ")}\n";

@@ -104,7 +104,8 @@ public sealed class ContractTranslator
         return new ReferenceNode(definition.Span, name);
     }
 
-    internal const string StoredValuePrefix = "__calor_stored_";
+    // Not a Calor identifier, so no source name can read this variable or capture it.
+    internal const string StoredValuePrefix = "<stored>";
 
     /// <summary>
     /// Models the implicit conversion of a written value to the declared type of its variable.
