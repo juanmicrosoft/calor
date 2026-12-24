@@ -253,6 +253,7 @@ def examine(repo: dict, cache: Path) -> dict:
                 row = {"path": f["path"], **c}
                 if found := walked.get((f["path"], c["id"])):
                     keys = ("behaviourChanges", "perMethod") if c["component"] else ("relaxedChanges", "relaxedPerMethod")
+                    row["guessedTypes"] = sorted({*c["guessedTypes"], *found["guessedTypes"]})
                     row |= {"walked": found["walked"], "historyEnd": found["end"],
                             "changes": found[keys[0]], "perMethod": found[keys[1]]}
                 result["classes"].append(row)
@@ -270,7 +271,7 @@ def current(path: Path, repo: dict) -> dict | None:
     if not path.exists():
         return None
     result = json.loads(path.read_text())
-    return result if (result["commit"], result["tool"]) == (repo["commit"], VERSION) else None
+    return result if (result.get("commit"), result.get("tool")) == (repo["commit"], VERSION) else None
 
 
 def cmd_select(args):
@@ -394,7 +395,7 @@ def cmd_self_test(args):
 
         def tax(body, name="Tax", extra=""):
             return (f"using Money = System.Int32;\nnamespace Shop;\npublic class {name}\n{{\n"
-                    f"    public Money Rate(Tier tier, int amount) {{ {body} }}\n    private int Floor() => 0;\n    int F(int a) => 0; int F(ref int a) => 1;\n{extra}}}\n")
+                    f"    public Money Rate(Tier tier, int amount) {{ {body} }}\n    private int Floor() => 0;\n    int F(int a) => 0; int F(ref int a) => 1; int S(string s) => 1;\n{extra}}}\n")
 
         commit({"src/Tier.cs": "// enum Fake\nnamespace Shop;\npublic enum\n  Tier { A, B }\npublic enum Small\n : byte { X }\n",
                 "café/Tax.cs": tax("return amount;")})
@@ -409,7 +410,8 @@ def cmd_self_test(args):
         g("checkout", "-q", "release#1")
         commit({"other.txt": "x"})
         g("merge", "-q", "--no-ff", "side", "-m", "merge")                # one change, not two
-        commit({"Billing/Tax.cs": tax("return amount + 8;").replace("=> 0", "=> 1")})   # private method counts
+        commit({"Billing/Tax.cs": tax("return amount + 8;").replace("=> 0", "=> 1")
+                .replace("S(string s) => 1", "S(System.String s) => 2")})   # private method counts
         commit({
             "src/Fee.cs": "namespace Shop; public class Fee { public decimal Of(int a) => a; }\n"
                           "public class FeeText { public decimal Of(string a) => 1; }\n"
@@ -426,7 +428,7 @@ def cmd_self_test(args):
         assert result["candidateFiles"] == ["Billing/Tax.cs", "src/Discount.cs", "src/Fee.cs", "src/Quota.cs"], result["candidateFiles"]
         found = by["Shop|Tax"]
         assert found["component"] and len(found["changes"]) == 5, found
-        assert found["perMethod"] == {"int Rate(Shop.Tier tier, int amount)": 4, "int Floor()": 1, "int F(ref int a)": 0, "int F(int a)": 1}, found
+        assert found["perMethod"] == {"int Rate(Shop.Tier tier, int amount)": 4, "int Floor()": 1, "int F(ref int a)": 0, "int F(int a)": 1, "int S(string s)": 1}, found
         assert by["Shop|Discount"]["component"] and by["Shop|Discount"]["perMethod"] == {"bool Any(int a)": 0}
         assert by["Shop|Fee"]["exclusion"] == "decimal" and by["Shop|FeeText"]["exclusion"] is None
         assert by["Shop|FeePart"]["exclusion"] is None
@@ -437,6 +439,12 @@ def cmd_self_test(args):
         assert decide(manifest, {"t/shop": result})["outcome"] == "no public component found"
         found["changes"] = [{}] * 20
         assert decide(manifest, {"t/shop": result})["needCompileTest"][0]["id"] == "Shop|Tax"
+
+        old = root / "old.json"
+        old.write_text(json.dumps({"commit": repo["commit"]}))
+        assert current(old, repo) is None
+        old.write_text(json.dumps(result))
+        assert current(old, repo) == result
 
         try:                                                    # an unreadable blob must fail loudly
             tool("pin", {"gitDir": str(origin / ".git"), "index": str(root / "i"), "candidates": [],

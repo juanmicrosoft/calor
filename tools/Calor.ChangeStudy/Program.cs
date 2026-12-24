@@ -164,7 +164,7 @@ public static class Program
 
         return new
         {
-            path = file.Path, id, walked, end,
+            path = file.Path, id, walked, end, guessedTypes = resolver.TakeGuesses(),
             behaviourChanges = strict, perMethod = strictMethods,
             relaxedChanges = relaxed, relaxedPerMethod = relaxedMethods,
         };
@@ -335,9 +335,21 @@ public sealed class Resolver
     {
         if (type is PredefinedTypeSyntax predefined)
             return Keyword(predefined.Keyword.ValueText) ?? (NumericClass.Other, predefined.Keyword.ValueText);
+        switch (type)
+        {
+            case NullableTypeSyntax nullable:
+                return (NumericClass.Other, Resolve(nullable.ElementType).Name + "?");
+            case ArrayTypeSyntax array:
+                return (NumericClass.Other, Resolve(array.ElementType).Name + string.Concat(array.RankSpecifiers.Select(r => r.ToString())));
+            case QualifiedNameSyntax { Right: GenericNameSyntax right }:
+                return Resolve(right);
+            case GenericNameSyntax generic:
+                return (NumericClass.Other, generic.Identifier.ValueText
+                    + "<" + string.Join(",", generic.TypeArgumentList.Arguments.Select(a => Resolve(a).Name)) + ">");
+            case not NameSyntax:
+                return (NumericClass.Other, string.Concat(type.DescendantTokens().Select(t => t.ValueText)));
+        }
         var name = Source.Dotted(type);
-        if (type is not NameSyntax || type.DescendantNodesAndSelf().Any(n => n is GenericNameSyntax))
-            return (NumericClass.Other, name);
 
         var usings = type.Ancestors().SelectMany(a => a switch
         {
@@ -387,10 +399,26 @@ public sealed class Resolver
         var guess = _bySimpleName[name[(name.LastIndexOf('.') + 1)..]]
             .FirstOrDefault(t => t.FullName == name || t.FullName.EndsWith("." + name, StringComparison.Ordinal));
         if (guess is not { IntEnum: true })
-            return (NumericClass.Other, name);
+            return (NumericClass.Other, External(name));
         _guesses.Add($"{name} -> {guess.FullName} ({guess.Path})");
         return (NumericClass.Integer, guess.FullName);
     }
+
+    /// <summary>A type from outside the repository, by simple name: `String` and `System.String` are `string`.</summary>
+    private static string External(string name) => name[(name.LastIndexOf('.') + 1)..] switch
+    {
+        "String" => "string",
+        "Object" => "object",
+        "Byte" => "byte",
+        "SByte" => "sbyte",
+        "Int16" => "short",
+        "UInt16" => "ushort",
+        "UInt32" => "uint",
+        "Int64" => "long",
+        "UInt64" => "ulong",
+        "Char" => "char",
+        var simple => simple,
+    };
 
     private static string Join(string scope, string name) => scope.Length == 0 ? name : scope + "." + name;
 
