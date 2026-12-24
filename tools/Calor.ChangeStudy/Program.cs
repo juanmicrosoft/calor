@@ -83,14 +83,14 @@ public static class Program
 
 public sealed record MethodInfo(string Signature, bool Public, string Kind, string[] UnknownTypes);
 
-public sealed record TypeInfo(string Name, string Kind, bool Strict, bool Relaxed, bool NonIntegerOnly,
+public sealed record TypeInfo(string Name, string Kind, bool Strict, bool Relaxed, bool NonIntegerOnly, bool DecimalOnly,
     int PublicMethods, string[] Qualifying, string[] Possible, string[] UnknownTypes);
 
-public sealed record TypeDiff(string Name, string Before, string After, string[] Changed, string[] ChangedPublic);
+public sealed record TypeDiff(string Name, string Before, string After, string[] Changed, string[] ChangedAny);
 
 public static class Analysis
 {
-    private enum TypeClass { Int, Bool, Enum, NonInteger, Unknown, Other }
+    private enum TypeClass { Int, Bool, Enum, Decimal, NonInteger, Unknown, Other }
 
     public static SyntaxTree Parse(string text) =>
         CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview));
@@ -102,6 +102,7 @@ public static class Analysis
     public static bool ComponentShape(TypeDeclarationSyntax t) =>
         t is ClassDeclarationSyntax
         && !t.Modifiers.Any(SyntaxKind.PartialKeyword)
+        && t.TypeParameterList == null
         && !t.Ancestors().OfType<TypeDeclarationSyntax>().Any();
 
     private static TypeClass ClassOf(TypeSyntax? type, HashSet<string> enums, out string? unknown)
@@ -114,7 +115,8 @@ public static class Analysis
                 {
                     SyntaxKind.IntKeyword => TypeClass.Int,
                     SyntaxKind.BoolKeyword => TypeClass.Bool,
-                    SyntaxKind.DecimalKeyword or SyntaxKind.DoubleKeyword or SyntaxKind.FloatKeyword => TypeClass.NonInteger,
+                    SyntaxKind.DecimalKeyword => TypeClass.Decimal,
+                    SyntaxKind.DoubleKeyword or SyntaxKind.FloatKeyword => TypeClass.NonInteger,
                     _ => TypeClass.Other,
                 };
             case IdentifierNameSyntax or QualifiedNameSyntax or AliasQualifiedNameSyntax:
@@ -131,7 +133,8 @@ public static class Analysis
                 {
                     case "Int32": return TypeClass.Int;
                     case "Boolean": return TypeClass.Bool;
-                    case "Decimal" or "Double" or "Single": return TypeClass.NonInteger;
+                    case "Decimal": return TypeClass.Decimal;
+                    case "Double" or "Single": return TypeClass.NonInteger;
                 }
                 if (enums.Contains(name))
                     return TypeClass.Enum;
@@ -141,6 +144,11 @@ public static class Analysis
                 return TypeClass.Other;
         }
     }
+
+    /// <summary>Registration 3.4: name, return type, parameter types and parameter names.</summary>
+    public static string Identity(MethodDeclarationSyntax m) =>
+        m.ReturnType.ToString().Replace(" ", "") + " " + m.Identifier.ValueText + "("
+        + string.Join(",", m.ParameterList.Parameters.Select(p => (p.Type?.ToString().Replace(" ", "") ?? "?") + " " + p.Identifier.ValueText)) + ")";
 
     public static string Signature(MethodDeclarationSyntax m) =>
         m.Identifier.ValueText + "(" + string.Join(",", m.ParameterList.Parameters.Select(p => p.Type?.ToString().Replace(" ", "") ?? "?")) + ")";
@@ -164,6 +172,9 @@ public static class Analysis
                 case TypeClass.Unknown:
                     unknown.Add(name!);
                     if (kind == "qualifying") kind = "possible";
+                    break;
+                case TypeClass.Decimal:
+                    if (kind is "qualifying" or "possible") kind = "decimal";
                     break;
                 case TypeClass.NonInteger:
                     if (kind != "other") kind = "noninteger";
@@ -199,14 +210,16 @@ public static class Analysis
         var qualifying = methods.Where(m => m.Kind == "qualifying").Select(m => m.Signature).ToArray();
         var strict = ComponentShape(t) && publics.Count > 0 && publics.All(m => m.Kind == "qualifying");
         var nonIntegerOnly = !strict && publics.Count > 0
-            && publics.All(m => m.Kind is "qualifying" or "noninteger")
-            && publics.Any(m => m.Kind == "noninteger");
+            && publics.All(m => m.Kind is "qualifying" or "noninteger" or "decimal")
+            && publics.Any(m => m.Kind is "noninteger" or "decimal");
+        var decimalOnly = nonIntegerOnly && publics.All(m => m.Kind is "qualifying" or "decimal");
         return new TypeInfo(
             t.Identifier.ValueText,
             t.Keyword.ValueText,
             strict,
             !strict && qualifying.Length > 0,
             nonIntegerOnly,
+            decimalOnly,
             publics.Count,
             qualifying,
             methods.Where(m => m.Kind == "possible").Select(m => m.Signature).ToArray(),
@@ -235,23 +248,23 @@ public static class Analysis
             before.TryGetValue(name, out var b);
             after.TryGetValue(name, out var a);
             var changed = new List<string>();
-            var changedPublic = new List<string>();
+            var changedAny = new List<string>();
             if (a != null && b != null)
             {
                 var old = b.Members.OfType<MethodDeclarationSyntax>()
-                    .GroupBy(Signature).ToDictionary(g => g.Key, g => g.First());
+                    .GroupBy(Identity).ToDictionary(g => g.Key, g => g.First());
                 foreach (var m in a.Members.OfType<MethodDeclarationSyntax>())
                 {
-                    if (Describe(m, enums).Kind != "qualifying" || !old.TryGetValue(Signature(m), out var prior))
-                        continue;
-                    if (Describe(prior, enums).Kind != "qualifying")
+                    if (!old.TryGetValue(Identity(m), out var prior))
                         continue;
                     var (x, y) = (Body(prior), Body(m));
+                    if (x == null && y == null)
+                        continue;
                     if (x == null || y == null || !SyntaxFactory.AreEquivalent(x, y, topLevel: false))
                     {
-                        changed.Add(Signature(m));
-                        if (m.Modifiers.Any(SyntaxKind.PublicKeyword) && prior.Modifiers.Any(SyntaxKind.PublicKeyword))
-                            changedPublic.Add(Signature(m));
+                        changedAny.Add(Signature(m));
+                        if (Describe(m, enums).Kind == "qualifying" && Describe(prior, enums).Kind == "qualifying")
+                            changed.Add(Signature(m));
                     }
                 }
             }
@@ -260,7 +273,7 @@ public static class Analysis
                 Status(b == null ? null : Describe(b, enums)),
                 Status(a == null ? null : Describe(a, enums)),
                 changed.Distinct().ToArray(),
-                changedPublic.Distinct().ToArray()));
+                changedAny.Distinct().ToArray()));
         }
 
         return result.ToArray();
@@ -290,9 +303,6 @@ public static class Isolation
             .Select(f => (MetadataReference)MetadataReference.CreateFromFile(f))
             .ToArray();
     });
-
-    private static bool ConstantsOnly(TypeDeclarationSyntax t) =>
-        t.Members.Count > 0 && t.Members.All(m => m is FieldDeclarationSyntax f && f.Modifiers.Any(SyntaxKind.ConstKeyword));
 
     private static string Wrap(SyntaxNode declaration)
     {
@@ -327,10 +337,8 @@ public static class Isolation
         foreach (var text in support.Prepend(file))
         {
             var root = Analysis.Parse(text).GetRoot();
-            foreach (var e in root.DescendantNodes().OfType<EnumDeclarationSyntax>())
-                if (Wrap(e) is { Length: > 0 } w) available.TryAdd(e.Identifier.ValueText, w);
-            foreach (var c in root.DescendantNodes().OfType<TypeDeclarationSyntax>().Where(ConstantsOnly))
-                if (c != type && Wrap(c) is { Length: > 0 } w) available.TryAdd(c.Identifier.ValueText, w);
+            foreach (var d in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
+                if (d != type && Wrap(d) is { Length: > 0 } w) available.TryAdd(d.Identifier.ValueText, w);
         }
 
         var dropped = new List<string>();
@@ -338,7 +346,7 @@ public static class Isolation
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: false,
             nullableContextOptions: NullableContextOptions.Enable);
         var parse = new CSharpParseOptions(LanguageVersion.Preview);
-        for (var round = 0; round < 12; round++)
+        for (var round = 0; round < 30; round++)
         {
             var main = string.Join("\n", usings) + "\n" + Wrap(type);
             var trees = new List<SyntaxTree>
@@ -373,7 +381,7 @@ public static class Isolation
                 if (d.Id is "CS0246" or "CS0103" && node != null)
                 {
                     var name = node.ToString().Split('.')[0].Split('<')[0];
-                    if (available.ContainsKey(name) && !used.Contains(name))
+                    if (available.ContainsKey(name) && !used.Contains(name) && used.Count < 20)
                     {
                         used.Add(name);
                         progressed = true;
@@ -393,7 +401,7 @@ public static class Isolation
             }
         }
 
-        return new CompileResult(false, ["did not settle in 12 rounds"], [], dropped.ToArray(), used.ToArray());
+        return new CompileResult(false, ["did not settle in 30 rounds"], [], dropped.ToArray(), used.ToArray());
     }
 }
 

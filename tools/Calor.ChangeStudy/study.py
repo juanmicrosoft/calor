@@ -176,17 +176,17 @@ def enums_declared(git: Path, commit: str, names: set[str]) -> set[str]:
     return found
 
 
-def enum_files(git: Path, commit: str, names: list[str], scratch: Path) -> list[Path]:
+def enum_files(git: Path, commit: str, names: list[str], scratch: Path, start: int = 0) -> list[Path]:
     files = []
     for name in names:
         hit = subprocess.run(["git", "-C", str(git), "grep", "-l", "-E",
-                              rf"(^|[^A-Za-z0-9_])(enum|class)[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)", commit, "--", "*.cs"],
+                              rf"(^|[^A-Za-z0-9_])(enum|class|struct|interface|record)[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)", commit, "--", "*.cs"],
                              capture_output=True, text=True)
-        for line in hit.stdout.splitlines()[:3]:
+        for line in sorted(hit.stdout.splitlines())[:1]:  # first declaration in ordinal path order
             path = line.split(":", 1)[1]
             text = show(git, commit, path)
             if text is not None:
-                f = scratch / f"support_{len(files)}.cs"
+                f = scratch / f"support_{start + len(files)}.cs"
                 f.write_text(text)
                 files.append(f)
     return files
@@ -201,12 +201,14 @@ def compiles(git: Path, commit: str, path: str, type_name: str, scratch: Path) -
     src = scratch / "component.cs"
     src.write_text(text)
     result = tool("compile", src, "--type", type_name)[0]
-    for _ in range(3):
+    support = []
+    for _ in range(8):
         if result["Ok"] or not result["Missing"]:
             break
-        support = enum_files(git, commit, result["Missing"], scratch)
-        if not support:
+        more = enum_files(git, commit, result["Missing"], scratch, len(support))
+        if not more:
             break
+        support += more
         extra = [a for f in support for a in ("--support", f)]
         result = tool("compile", src, "--type", type_name, *extra)[0]
     return result
@@ -225,7 +227,8 @@ def analyse_file(git: Path, commit: str, path: str, scratch: Path) -> list[dict]
     enum_arg = ["--enums", ",".join(sorted(enums))] if enums else []
     types = tool("classify", src, *enum_arg)[0]
     records = [{"type": t["Name"], "strict": t["Strict"], "relaxed": t["Relaxed"],
-                "nonIntegerOnly": t["NonIntegerOnly"], "qualifying": t["Qualifying"]}
+                "nonIntegerOnly": t["NonIntegerOnly"], "decimalOnly": t["DecimalOnly"],
+                "qualifying": t["Qualifying"]}
                for t in types if t["Strict"] or t["Relaxed"] or t["NonIntegerOnly"]]
     wanted = [r for r in records if r["strict"] or r["relaxed"]]
     if not wanted:
@@ -257,7 +260,7 @@ def analyse_file(git: Path, commit: str, path: str, scratch: Path) -> list[dict]
                 break  # the history ends where the class is absent (3.4); renames are not followed
             if strict:
                 ok = diff["Before"] == "strict" and diff["After"] == "strict"
-                rules = diff["ChangedPublic"]
+                rules = diff["ChangedAny"]  # any method body, public or not (3.4)
             else:
                 ok = diff["Before"] in ("strict", "relaxed") and diff["After"] in ("strict", "relaxed")
                 rules = diff["Changed"]
