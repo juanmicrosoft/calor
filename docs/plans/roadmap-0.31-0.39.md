@@ -245,6 +245,36 @@ of those two parts under the
 [adopter checkpoint](0.33-adopter-checkpoint.md). It does not authorize
 outreach, paid collection or pilot work, or change the 0.35 release gates.
 
+**Second engineering entry (2026-12-24 amendment).** At the maintainer's
+direction ([decision lines](2026-12-23-next-wave-proposal.md#01-answers-needed-once)),
+0.36 engineering also hosts the
+[change-verification wave](2026-12-23-next-wave-proposal.md): build an
+experimental comparison of two revisions of a function against a declared
+region, and test on public repository history whether it rejects wrong
+patches that equipped C# accepts. Its start condition, the pilot-independent
+parts of #1703 and #1704 on `main` (#2244, #2246), is met. Its steps are
+#2252 to #2258.
+
+- **Displacement (rule 1).** No issue is moved. The entry claims the held
+  pilot capacity of #1705, #1706 and #1707. Those issues stay open and held
+  in 0.36, and no work is scheduled on them.
+- **Exception to F1 (2026-12-24).** F1 is "no new run". Step 4 of the wave
+  collects new Calor-against-equipped-C# data, so it runs as a dated
+  maintainer exception: one comparison of deterministic checkers on public
+  repositories, labelled "AI-adjudicated, public proxy, non-independent",
+  registered in Annex A before collection. It enters no verdict. F1 stays
+  the selected 0.37 option.
+- **No guarantee is added (rule 3).** The defect class cannot be measured
+  in agent output without an agent run, so rule 3's hold branch applies from
+  the start: the comparison is an experimental flag, off by default, that
+  gates nothing and is not added to the proof-claim packet, whatever the
+  wave finds. Leaving experimental status needs a later registered
+  measurement and a maintainer decision.
+- **Not authorised.** A measured agent arm, spend, outreach, pilot work, a
+  release, or a comparative claim on the public surface. The pilot hold,
+  the 0.38 and 0.39 holds and the 0.36 exit criteria are unchanged.
+  Engineering still cannot close 0.36.
+
 **Pilot entry criteria** (all required)
 
 - A dated #1833 consent record names the external maintainer. Otherwise the pilot stays held and the fallback table applies.
