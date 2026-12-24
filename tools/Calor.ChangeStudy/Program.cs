@@ -86,7 +86,7 @@ public sealed record MethodInfo(string Signature, bool Public, string Kind, stri
 public sealed record TypeInfo(string Name, string Kind, bool Strict, bool Relaxed, bool NonIntegerOnly,
     int PublicMethods, string[] Qualifying, string[] Possible, string[] UnknownTypes);
 
-public sealed record TypeDiff(string Name, string Before, string After, string[] Changed);
+public sealed record TypeDiff(string Name, string Before, string After, string[] Changed, string[] ChangedPublic);
 
 public static class Analysis
 {
@@ -96,8 +96,13 @@ public static class Analysis
         CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview));
 
     public static IEnumerable<TypeDeclarationSyntax> Types(SyntaxTree tree) =>
-        tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>()
-            .Where(t => t is ClassDeclarationSyntax or StructDeclarationSyntax or RecordDeclarationSyntax);
+        tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>();
+
+    /// <summary>Registration 3.3: a component is a top-level, non-partial class.</summary>
+    public static bool ComponentShape(TypeDeclarationSyntax t) =>
+        t is ClassDeclarationSyntax
+        && !t.Modifiers.Any(SyntaxKind.PartialKeyword)
+        && !t.Ancestors().OfType<TypeDeclarationSyntax>().Any();
 
     private static TypeClass ClassOf(TypeSyntax? type, HashSet<string> enums, out string? unknown)
     {
@@ -192,7 +197,7 @@ public static class Analysis
         var methods = t.Members.OfType<MethodDeclarationSyntax>().Select(m => Describe(m, enums)).ToList();
         var publics = methods.Where(m => m.Public).ToList();
         var qualifying = methods.Where(m => m.Kind == "qualifying").Select(m => m.Signature).ToArray();
-        var strict = publics.Count > 0 && publics.All(m => m.Kind == "qualifying");
+        var strict = ComponentShape(t) && publics.Count > 0 && publics.All(m => m.Kind == "qualifying");
         var nonIntegerOnly = !strict && publics.Count > 0
             && publics.All(m => m.Kind is "qualifying" or "noninteger")
             && publics.Any(m => m.Kind == "noninteger");
@@ -222,14 +227,15 @@ public static class Analysis
     /// </summary>
     public static TypeDiff[] Diff(string? older, string? newer, HashSet<string> enums)
     {
-        var before = older == null ? [] : Types(Parse(older)).GroupBy(t => t.Identifier.ValueText).ToDictionary(g => g.Key, g => g.First());
-        var after = newer == null ? [] : Types(Parse(newer)).GroupBy(t => t.Identifier.ValueText).ToDictionary(g => g.Key, g => g.First());
+        var before = older == null ? [] : Types(Parse(older)).Where(t => !t.Ancestors().OfType<TypeDeclarationSyntax>().Any()).GroupBy(t => t.Identifier.ValueText).ToDictionary(g => g.Key, g => g.First());
+        var after = newer == null ? [] : Types(Parse(newer)).Where(t => !t.Ancestors().OfType<TypeDeclarationSyntax>().Any()).GroupBy(t => t.Identifier.ValueText).ToDictionary(g => g.Key, g => g.First());
         var result = new List<TypeDiff>();
         foreach (var name in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
         {
             before.TryGetValue(name, out var b);
             after.TryGetValue(name, out var a);
             var changed = new List<string>();
+            var changedPublic = new List<string>();
             if (a != null && b != null)
             {
                 var old = b.Members.OfType<MethodDeclarationSyntax>()
@@ -242,14 +248,19 @@ public static class Analysis
                         continue;
                     var (x, y) = (Body(prior), Body(m));
                     if (x == null || y == null || !SyntaxFactory.AreEquivalent(x, y, topLevel: false))
+                    {
                         changed.Add(Signature(m));
+                        if (m.Modifiers.Any(SyntaxKind.PublicKeyword) && prior.Modifiers.Any(SyntaxKind.PublicKeyword))
+                            changedPublic.Add(Signature(m));
+                    }
                 }
             }
 
             result.Add(new TypeDiff(name,
                 Status(b == null ? null : Describe(b, enums)),
                 Status(a == null ? null : Describe(a, enums)),
-                changed.Distinct().ToArray()));
+                changed.Distinct().ToArray(),
+                changedPublic.Distinct().ToArray()));
         }
 
         return result.ToArray();

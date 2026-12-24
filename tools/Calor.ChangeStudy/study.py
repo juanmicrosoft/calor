@@ -72,11 +72,11 @@ def is_candidate(path: str) -> bool:
 # ---------------------------------------------------------------- 3.1 repositories
 
 def cmd_repos(args):
-    fields = "fullName,stargazersCount,license,defaultBranch,isArchived,isFork"
+    fields = "fullName,stargazersCount,license,defaultBranch,isArchived,isFork,visibility"
     raw, merged = {}, {}
     for lic in LICENCES:
         out = run(["gh", "search", "repos", "--language", "C#", "--license", lic, "--archived=false",
-                   "--include-forks=false", "--sort", "stars", "--order", "desc", "--limit", "200",
+                   "--include-forks=false", "--visibility", "public", "--sort", "stars", "--order", "desc", "--limit", "200",
                    "--json", fields])
         raw[lic] = json.loads(out)
         for repo in raw[lic]:
@@ -84,28 +84,29 @@ def cmd_repos(args):
     ranked = sorted(merged.values(), key=lambda r: (-r["stargazersCount"], r["fullName"]))
     ranked = [r for r in ranked if r["fullName"].lower() != "juanmicrosoft/calor"][:200]
 
-    def pin(full_name, branch=None):
-        if branch is None:
-            branch = json.loads(run(["gh", "api", f"repos/{full_name}"]))["default_branch"]
-        sha = run(["gh", "api", f"repos/{full_name}/commits/{branch}", "--jq", ".sha"]).strip()
-        return branch, sha
+    repos, dropped = [], []
 
-    repos = []
-    for rank, r in enumerate(ranked, 1):
-        branch, sha = pin(r["fullName"], r["defaultBranch"])
-        repos.append({"rank": rank, "repo": r["fullName"], "stars": r["stargazersCount"],
-                      "licence": (r.get("license") or {}).get("key"), "branch": branch, "commit": sha,
-                      "group": "rule-selected"})
-    for name in NAMED:
-        info = json.loads(run(["gh", "api", f"repos/{name}"]))
-        branch, sha = pin(info["full_name"], info["default_branch"])
-        repos.append({"rank": None, "repo": info["full_name"], "stars": info["stargazers_count"],
+    def add(full_name, rank, group):
+        info = json.loads(run(["gh", "api", f"repos/{full_name}"]))
+        if info.get("visibility") != "public" or info.get("private"):
+            dropped.append(full_name)  # dropped and counted; the list is not refilled (3.1)
+            return
+        branch = info["default_branch"]
+        sha = run(["gh", "api", f"repos/{info['full_name']}/commits/{branch}", "--jq", ".sha"]).strip()
+        repos.append({"rank": rank, "repo": info["full_name"], "stars": info["stargazers_count"],
                       "licence": (info.get("license") or {}).get("key"), "branch": branch, "commit": sha,
-                      "group": "named"})
+                      "group": group})
+
+    for rank, r in enumerate(ranked, 1):
+        add(r["fullName"], rank, "rule-selected")
+    listed = {r["repo"].lower() for r in repos}
+    for name in NAMED:  # a named repository among the 200 belongs to the rule-selected group only (3.6)
+        if name.lower() not in listed:
+            add(name, None, "named")
     Path(args.out).write_text(json.dumps({"listed": args.date, "query": {
-        "command": "gh search repos --language C# --license <L> --archived=false --include-forks=false "
-                   "--sort stars --order desc --limit 200", "licences": LICENCES},
-        "repos": repos}, indent=1) + "\n")
+        "command": "gh search repos --language C# --license <L> --visibility public --archived=false "
+                   "--include-forks=false --sort stars --order desc --limit 200", "licences": LICENCES},
+        "raw": raw, "droppedNotPublic": dropped, "repos": repos}, indent=1) + "\n")
     print(f"{len(repos)} repositories written to {args.out}")
 
 
@@ -163,7 +164,14 @@ def enums_declared(git: Path, commit: str, names: set[str]) -> set[str]:
     for name in sorted(names):
         hit = subprocess.run(["git", "-C", str(git), "grep", "-l", "-E", rf"(^|[^A-Za-z0-9_])enum[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)",
                               commit, "--", "*.cs"], capture_output=True, text=True)
-        if hit.stdout.strip():
+        if not hit.stdout.strip():
+            continue
+        # Underlying type must be int (registration 3.3): reject `enum Name : byte` and the like.
+        lines = subprocess.run(["git", "-C", str(git), "grep", "-h", "-E",
+                                rf"(^|[^A-Za-z0-9_])enum[[:space:]]+{re.escape(name)}([^A-Za-z0-9_]|$)",
+                                commit, "--", "*.cs"], capture_output=True, text=True).stdout
+        bases = re.findall(rf"enum\s+{re.escape(name)}\s*:\s*([A-Za-z0-9_.]+)", lines)
+        if all(b in ("int", "Int32", "System.Int32") for b in bases):
             found.add(name)
     return found
 
@@ -241,36 +249,38 @@ def analyse_file(git: Path, commit: str, path: str, scratch: Path) -> list[dict]
     diffs = {int(d["id"]): d["result"] for d in tool("diff-batch", pairs, *enum_arg)} if rows else {}
 
     for record in wanted:
-        status = "strict" if record["strict"] else "relaxed"
+        strict = record["strict"]
         changes, per_method = [], {}
         for i, (sha, now, before) in enumerate(log):  # newest first
-            for t in diffs.get(i, []):
-                if t["Name"] != record["type"]:
-                    continue
-                # Skip revisions at which the class is not the same kind of component (3.4).
-                ok = (t["Before"] == "strict" and t["After"] == "strict") if status == "strict" \
-                    else (t["Before"] in ("strict", "relaxed") and t["After"] in ("strict", "relaxed"))
-                if not ok:
-                    continue
-                for method in t["Changed"]:
-                    changes.append({"commit": sha, "path": now, "parentPath": before, "method": method})
-                    per_method[method] = per_method.get(method, 0) + 1
+            diff = next((t for t in diffs.get(i, []) if t["Name"] == record["type"]), None)
+            if diff is None or diff["After"] == "absent":
+                break  # the history ends where the class is absent (3.4); renames are not followed
+            if strict:
+                ok = diff["Before"] == "strict" and diff["After"] == "strict"
+                rules = diff["ChangedPublic"]
+            else:
+                ok = diff["Before"] in ("strict", "relaxed") and diff["After"] in ("strict", "relaxed")
+                rules = diff["Changed"]
+            if not ok or not rules:
+                continue
+            changes.append({"commit": sha, "path": now, "parentPath": before, "rules": rules})
+            for rule in rules:
+                per_method[rule] = per_method.get(rule, 0) + 1
         record["historyCommits"] = len(log)
-        record["behaviourChanges"] = len(changes)
+        record["behaviourChanges"] = len(changes)  # one per commit, however many rules it changes
         record["perMethod"] = per_method
-        record["recent"] = changes[:20]
+        if not strict:
+            continue  # relaxed components are a count only
+        record["changes"] = changes
         record["included"] = False
         if len(changes) < 20:
             record["inclusionFailure"] = "fewer than 20 behaviour changes"
             continue
         failure = None
-        for change in changes[:20]:
-            for rev, p in ((change["commit"], change["path"]), (change["commit"] + "^", change["parentPath"])):
-                result = compiles(git, rev, p, record["type"], scratch)
-                if not result["Ok"]:
-                    failure = {"at": rev, "errors": result.get("Errors", [])[:2]}
-                    break
-            if failure:
+        for change in changes:  # every behaviour change must compile as the commit leaves it (3.5)
+            result = compiles(git, change["commit"], change["path"], record["type"], scratch)
+            if not result["Ok"]:
+                failure = {"at": change["commit"], "errors": result.get("Errors", [])[:2]}
                 break
         if failure:
             record["inclusionFailure"] = failure
@@ -340,7 +350,7 @@ def cmd_self_test(_args):
                 "public class ShippingFee {{\n"
                 "  public int Fee(int subtotal, Tier t) {{ if (subtotal >= {n}) return 0; return 5; }}\n"
                 "  public bool Free(int subtotal) => subtotal >= {n};\n}} }}\n")
-        for n in range(12):
+        for n in range(24):  # 24 commits
             (work / "src" / "ShippingFee.cs").write_text(body.format(n=1000 + n))
             git("add", "-A")
             git("commit", "-q", "-m", f"threshold {n}")
@@ -352,9 +362,9 @@ def cmd_self_test(_args):
             records = analyse_file(work / ".git", head, "src/ShippingFee.cs", Path(scratch))
         (fee,) = [r for r in records if r["type"] == "ShippingFee"]
         assert fee["strict"], fee
-        # 11 edits after the first commit, two methods each; the format commit adds none.
-        assert fee["behaviourChanges"] == 22, fee["behaviourChanges"]
-        assert fee["perMethod"] == {"Fee(int,Tier)": 11, "Free(int)": 11}, fee["perMethod"]
+        # 23 commits after the first each change two rules; the format commit is not a change.
+        assert fee["behaviourChanges"] == 23, fee["behaviourChanges"]
+        assert fee["perMethod"] == {"Fee(int,Tier)": 23, "Free(int)": 23}, fee["perMethod"]
         assert fee["included"], fee
     print("self-test: OK")
 
