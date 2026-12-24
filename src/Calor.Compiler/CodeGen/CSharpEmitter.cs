@@ -7391,6 +7391,9 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
             return indexedAssignment;
         }
 
+        if (node.Target is TupleLiteralNode tupleTarget)
+            return EmitTupleAssignment(node, tupleTarget);
+
         var target = node.Target.Accept(this);
         var value = node.Value.Accept(this);
         if (node.Target is ReferenceNode reference
@@ -7409,6 +7412,42 @@ public sealed class CSharpEmitter : IAstVisitor<string>, IAstResultObserver<stri
                 refinementConstraint);
         }
         return $"{target} = {value};";
+    }
+
+    /// <summary>
+    /// #2262: a tuple write to refined variables is checked once all of its stores are done. The
+    /// assignment itself is emitted unchanged, so store order is kept for aliased `ref`
+    /// parameters, and a refinement that reads another element sees that element's new value.
+    /// </summary>
+    private string EmitTupleAssignment(AssignmentStatementNode node, TupleLiteralNode tupleTarget)
+    {
+        var lines = new List<string>
+        {
+            $"{tupleTarget.Accept(this)} = {node.Value.Accept(this)};"
+        };
+        foreach (var reference in TupleLiteralNode.AssignedLocations(tupleTarget)
+                     .OfType<ReferenceNode>()
+                     .DistinctBy(reference => reference.Name))
+        {
+            if (!TryGetRefinementConstraint(reference.Name, out var constraint)
+                || !ShouldEmitObligationGuard(
+                    Verification.Obligations.ObligationKind.Subtype,
+                    node.Span,
+                    reference.Name,
+                    [constraint]))
+            {
+                continue;
+            }
+
+            var target = reference.Accept(this);
+            lines.Add($"if (!({EmitRefinementCondition(constraint.Predicate, target)})) "
+                + "throw new ArgumentOutOfRangeException("
+                + $"nameof({target}), \"Value violates {constraint.Description}\");");
+        }
+
+        return string.Join(
+            Environment.NewLine + new string(' ', _emissionContext.IndentLevel * 4),
+            lines);
     }
 
     public string Visit(CompoundAssignmentStatementNode node)
