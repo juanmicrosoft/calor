@@ -470,6 +470,7 @@ public sealed class ObligationGenerator
             StringComparer.Ordinal);
         var ambiguousVariables = new HashSet<string>(StringComparer.Ordinal);
         var bindRefinements = ResolveBindRefinements(nodes, parameters);
+        var declaredTypes = DeclaredTypes(nodes, parameters, bindRefinements);
         foreach (var group in nodes
                      .OfType<BindStatementNode>()
                      .Where(bindRefinements.ContainsKey)
@@ -520,8 +521,9 @@ public sealed class ObligationGenerator
             if (!bind.IsMutable || !hasEstablishedRefinement)
                 refinementByVariable[bind.Name] = refinementType;
 
+            var predicate = GetEffectiveRefinementPredicate(refinementType);
             var condition = FactCollector.SubstituteSelfRefStatic(
-                GetEffectiveRefinementPredicate(refinementType),
+                predicate,
                 bind.Initializer
                     ?? new ReferenceNode(bind.Span, bind.Name, isVerbatim: true));
             var obligation = _tracker.Add(
@@ -532,6 +534,8 @@ public sealed class ObligationGenerator
                 bind.Span);
             obligation.ParameterName = bind.Name;
             obligation.CheckedRefinement = $"refinement type '{refinementType.Name}'";
+            if (bind.Initializer != null)
+                obligation.Write = (predicate, bind.Initializer, declaredTypes.GetValueOrDefault(bind.Name));
         }
 
         var byReferenceNames = parameters
@@ -575,6 +579,7 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
+                    declaredTypes.GetValueOrDefault(target.Name),
                     ModeledPredicate(GetEffectiveRefinementPredicate(refinementType)),
                     $"refinement type '{refinementType.Name}'",
                     value,
@@ -587,6 +592,7 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
+                    declaredTypes.GetValueOrDefault(target.Name),
                     ModeledPredicate(inlinePredicate),
                     "inline refinement",
                     value,
@@ -608,6 +614,7 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
+                    declaredTypes.GetValueOrDefault(target.Name),
                     refinementType,
                     assignedValue,
                     assignment.Span);
@@ -619,6 +626,7 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
+                    declaredTypes.GetValueOrDefault(target.Name),
                     inlinePredicate,
                     "inline refinement",
                     assignedValue,
@@ -650,6 +658,7 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
+                    declaredTypes.GetValueOrDefault(target.Name),
                     refinementType,
                     assignedValue,
                     unary.Span);
@@ -661,6 +670,7 @@ public sealed class ObligationGenerator
                 AddAssignmentSubtypeObligation(
                     functionId,
                     target.Name,
+                    declaredTypes.GetValueOrDefault(target.Name),
                     inlinePredicate,
                     "inline refinement",
                     assignedValue,
@@ -766,15 +776,49 @@ public sealed class ObligationGenerator
         return result;
     }
 
+    /// <summary>
+    /// The declared type of each variable, with refinement types resolved to their base. A name
+    /// declared with two types, or first bound without one, maps to null: this walk is by name,
+    /// so it cannot tell which declaration a write reaches.
+    /// </summary>
+    private Dictionary<string, string?> DeclaredTypes(
+        IEnumerable<AstNode> nodes,
+        IReadOnlyList<ParameterNode> parameters,
+        IReadOnlyDictionary<BindStatementNode, RefinementTypeNode> bindRefinements)
+    {
+        var types = new Dictionary<string, string?>(StringComparer.Ordinal);
+        void Declare(string name, string? type)
+        {
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (type != null && visited.Add(type) && _refinementTypes.TryGetValue(type, out var refinement))
+                type = refinement.BaseTypeName;
+            type = type == null ? null : ContractTranslator.CanonicalScalarType(type) ?? type;
+            types[name] = types.TryGetValue(name, out var known) && known != type ? null : type;
+        }
+
+        foreach (var parameter in parameters)
+            Declare(parameter.Name, parameter.TypeName);
+        foreach (var bind in nodes.OfType<BindStatementNode>())
+        {
+            var type = bind.TypeName ?? bindRefinements.GetValueOrDefault(bind)?.Name;
+            // An unannotated mutable rebind of a known name keeps that name's type.
+            if (type != null || !bind.IsMutable || !types.ContainsKey(bind.Name))
+                Declare(bind.Name, type);
+        }
+        return types;
+    }
+
     private void AddAssignmentSubtypeObligation(
         string functionId,
         string variableName,
+        string? variableType,
         RefinementTypeNode refinementType,
         ExpressionNode assignedValue,
         TextSpan span)
         => AddAssignmentSubtypeObligation(
             functionId,
             variableName,
+            variableType,
             GetEffectiveRefinementPredicate(refinementType),
             $"refinement type '{refinementType.Name}'",
             assignedValue,
@@ -783,6 +827,7 @@ public sealed class ObligationGenerator
     private void AddAssignmentSubtypeObligation(
         string functionId,
         string variableName,
+        string? variableType,
         ExpressionNode predicate,
         string refinementDescription,
         ExpressionNode assignedValue,
@@ -799,6 +844,7 @@ public sealed class ObligationGenerator
             span);
         obligation.ParameterName = variableName;
         obligation.CheckedRefinement = refinementDescription;
+        obligation.Write = (predicate, assignedValue, variableType);
     }
 
     private static ExpressionNode BuildCompoundAssignmentValue(
