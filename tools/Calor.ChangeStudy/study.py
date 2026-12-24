@@ -201,6 +201,8 @@ def history(directory: Path, commit: str, path: str) -> list[dict]:
 
 
 def fetch_objects(directory: Path, oids: set[str]):
+    if not oids:
+        return
     env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
     check = git(directory, "cat-file", "--batch-check", stdin="\n".join(sorted(oids)).encode() + b"\n", env=env)
     missing = [line.split()[0] for line in check.splitlines() if line.endswith(b"missing")]
@@ -291,7 +293,7 @@ def cmd_select(args):
         try:
             result = examine(repo, args.cache)
         except Exception as error:  # reported and retried on the next run; never written as a result
-            print(f"ERROR {repo['name']}: {error}", flush=True)
+            print(f"ERROR {repo['name']}: {str(error).strip().splitlines()[-1]}", flush=True)
             return repo["name"]
         out.write_text(json.dumps(result, indent=1) + "\n")
         top = max((len(c.get("changes", [])) for c in result["classes"] if c["component"]), default=0)
@@ -439,6 +441,12 @@ def cmd_self_test(args):
         assert decide(manifest, {"t/shop": result})["outcome"] == "no public component found"
         found["changes"] = [{}] * 20
         assert decide(manifest, {"t/shop": result})["needCompileTest"][0]["id"] == "Shop|Tax"
+
+        # Candidate files with no class to track still give a result, not an error.
+        g("rm", "-q", "-r", "Billing", "src/Discount.cs", "src/Fee.cs")
+        g("commit", "-q", "-m", "c")
+        bare = examine({**repo, "name": "t/none", "commit": g("rev-parse", "HEAD")}, root / "cache")
+        assert bare["counts"]["classes"] == 1 and bare["counts"]["relaxed"] == 0, bare
 
         old = root / "old.json"
         old.write_text(json.dumps({"commit": repo["commit"]}))
