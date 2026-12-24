@@ -99,7 +99,8 @@ After freezing, this document may be superseded only for a **documented empirica
 
 ## Annex A — Instrument metrics (loop plan v0.9, D4.4)
 
-**Annex version: A-1.16 (additive A-1.16, 2026-12-13 — registers the optimization pilot (PP-O1, Stage 1, equipped C# only); authorises no spend by itself;
+**Annex version: A-1.17 (additive A-1.17, 2026-12-24 — registers the 0.36 change-verification study: selection of public components, the screen, and a comparison of deterministic checkers against equipped C#; no agent run, no spend, enters no verdict;
+additive A-1.16, 2026-12-13 — registers the optimization pilot (PP-O1, Stage 1, equipped C# only); authorises no spend by itself;
 additive A-1.15.1, 2026-12-14 — records the #1831 Rust cost reading (Rust against C# mixed; Calor costs more than Rust on both tasks), its client patch-version deviation, and client pinning by install path;
 additive A-1.15, 2026-12-12 — registers the 0.33 paid runs of #1832 (Codex A1 and Rust B1 authorised on subscription routes; Gemini and Copilot declined); authorises no spend;
 additive A-1.14.3, 2026-12-13 — records the PP-W7 outcome of #1810: S, specifications were present (d = 0; the July hit did not replicate on the post-rewrite language and this model);
@@ -387,6 +388,34 @@ disclosures in the A-1.5 entry below.
 ### A.3 Annex revision log
 
 <!-- annex-freeze (A-1.10): each entry starting with **A-1.N is byte-frozen against main by scripts/check-annex-freeze.py, keyed by its first line; newest first. Add a new entry for every annex change and update the Annex version pointer; never edit or remove an existing entry. -->
+
+**A-1.17 — registers the 0.36 change-verification study: component selection, the screen, and a comparison of deterministic checkers against equipped C# on public history (2026-12-24).**
+Additive registration, not a result and not a spend authorisation. Every prior frozen row,
+table header and entry stays byte-identical. No A.2 row is added, because no reading of this
+study enters a gate or a verdict.
+
+The frozen design is [`0.36-change-verification-registration.md`](0.36-change-verification-registration.md):
+the repository query and component rule, the four eligibility criteria, the mutation classes,
+ground truth by replayed execution, the per-arm verdict rules, the four abandon conditions and
+the readings. It was merged before any candidate repository was listed or opened.
+
+- **Authority.** The 2026-12-24 decision lines in §0.1 of the
+  [next-wave proposal](2026-12-23-next-wave-proposal.md), and the second 0.36 engineering entry
+  of the roadmap. The comparison runs as a dated maintainer exception to F1. F1 stays the
+  selected 0.37 option.
+- **No agent run.** No agent is given a task in either language and compared, and nothing is
+  paid for, so rule 4's registration of a paid run does not apply. Verdicts come from
+  `calor verify`, differential testing and Z3. Spend: $0. Subagents write the evidence; the
+  share of wrong blind-written regions is reported as an instrument figure, "same-family author".
+- **Label.** Every result is "AI-adjudicated, public proxy, non-independent".
+- **Rule 3.** The defect class is unmeasurable in agent output here. The hold branch applies
+  from the start: the comparison flag is experimental and off by default, and no guarantee is
+  added whatever the study finds.
+- **Rule 7.** Equipped C# is the comparator. The conventional C# arm is recorded as not run,
+  because third-party tests are never executed.
+- **Consequences.** No reading is a demand result. None lifts the pilot hold or the 0.38 and
+  0.39 holds, changes the F1 selection, or enters the 0.37 verdict. Readings and deviations are
+  appended to the record and logged here as sub-entries (`A-1.17.1`, …).
 
 **A-1.16 — registers the agent optimization pilot: Stage 1 screens equipped C# for wrong optimizations (PP-O1); Stage 2 is designed, not authorised (2026-12-13).**
 Additive registration, not a result and not a spend authorisation. It adds row PP-O1. Every prior
