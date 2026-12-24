@@ -80,3 +80,85 @@ module CommandInjectionBenchmark CommandInjectionBenchmark
     startInfo.ArgumentList.Add(user_input)
     System.Diagnostics.Process.Start(startInfo)
     return 0
+
+  func VulnerableArgumentListScript public (string:user_input) → int
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add("echo " + user_input)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func VulnerableReplaceOnly public (string:user_input) → int
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let string:escaped = user_input.Replace("'", "'\\''")
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add("echo " + escaped)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func VulnerableQuotesOnly public (string:user_input) → int
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let string:quoted = "'" + user_input + "'"
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add("echo " + quoted)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func VulnerableWrongReplacement public (string:user_input) → int
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let string:escaped = user_input.Replace("'", "\\'")
+    let string:quoted = "'" + escaped + "'"
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add("echo " + quoted)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func VulnerableDoubleQuotes public (string:user_input) → int
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let string:escaped = user_input.Replace("'", "'\\''")
+    let string:quoted = "\"" + escaped + "\""
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add("echo " + quoted)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func VulnerableRemovedQuotes public (string:user_input) → int
+    // EXPECTED: Calor0982 Command Injection
+    ! proc
+    let string:escaped = user_input.Replace("'", "'\\''")
+    let string:quoted = "'" + escaped + "'"
+    let string:undone = quoted.Replace("'", "")
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add("echo " + undone)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0
+
+  func SafeEscapedCommandSuffix public (string:user_input) → int
+    // EXPECTED: No warnings
+    ! proc
+    let string:escaped = user_input.Replace("'", "'\\''")
+    let string:quoted = "'" + escaped + "'"
+    let string:cmd = "echo " + quoted + " "
+    let startInfo = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+    set startInfo.UseShellExecute false
+    startInfo.ArgumentList.Add("-c")
+    startInfo.ArgumentList.Add(cmd)
+    System.Diagnostics.Process.Start(startInfo)
+    return 0

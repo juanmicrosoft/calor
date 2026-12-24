@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Calor.Compiler.Analysis;
 using Calor.Compiler.Analysis.Security;
+using Calor.Compiler.Analysis.Dataflow;
+using Calor.Compiler.Ast;
 using Calor.Compiler.Binding;
 using Calor.Compiler.CodeGen;
 using Calor.Compiler.Diagnostics;
@@ -22,13 +24,12 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
     // Keep EXPECTED unchanged in the subjects and remove a gap when its analysis is fixed.
     private static readonly IReadOnlyDictionary<string, string> SafeCaseGaps = new Dictionary<string, string>
     {
-        ["security/path-traversal.calr:SafeSanitizedPath"] = DiagnosticCode.PathTraversal,
     };
 
     [Theory]
-    [InlineData("security/command-injection.calr", 7, 4)]
+    [InlineData("security/command-injection.calr", 14, 10)]
     [InlineData("security/sql-injection.calr", 6, 3)]
-    [InlineData("security/path-traversal.calr", 6, 3)]
+    [InlineData("security/path-traversal.calr", 10, 7)]
     [InlineData("arithmetic/div-by-zero.calr", 8, 4)]
     [InlineData("arithmetic/overflow.calr", 11, 7)]
     [InlineData("loops/bounds-violation.calr", 11, 7)]
@@ -38,7 +39,9 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
     {
         var source = ReadSubject(relativePath);
         Assert.Equal(seededFindingCount, Regex.Matches(source, @"// EXPECTED: Calor\d+").Count);
-        Assert.Equal(functionCount - seededFindingCount, Regex.Matches(source, @"// EXPECTED: No warnings").Count);
+        var helperCount = relativePath is "security/sql-injection.calr" or "security/path-traversal.calr" ? 1 : 0;
+        Assert.Equal(functionCount - seededFindingCount + helperCount,
+            Regex.Matches(source, @"// EXPECTED: No warnings").Count);
         var parseDiagnostics = new DiagnosticBag();
         var module = new Parser(new Lexer(source, parseDiagnostics).TokenizeAllForParser(), parseDiagnostics).Parse();
         Assert.False(parseDiagnostics.HasErrors, string.Join("\n", parseDiagnostics));
@@ -46,7 +49,7 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
 
         var bindingDiagnostics = new DiagnosticBag();
         var bound = new Binder(bindingDiagnostics).Bind(module);
-        Assert.Equal(functionCount + (relativePath == "security/sql-injection.calr" ? 1 : 0), bound.Functions.Count);
+        Assert.Equal(functionCount + helperCount, bound.Functions.Count);
         Assert.False(bindingDiagnostics.HasErrors, string.Join("\n", bindingDiagnostics));
         Assert.DoesNotContain(bindingDiagnostics, d => d.Code == DiagnosticCode.AnalysisIncomplete);
         // Effects are a separate analysis; every subject must generate Roslyn-clean C#.
@@ -75,20 +78,25 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
             _ => [DiagnosticCode.SqlInjection, DiagnosticCode.CommandInjection, DiagnosticCode.PathTraversal],
         };
 
-        var functions = module.Functions.OrderBy(function => function.Span.Start).ToArray();
-        Assert.Equal(functionCount, functions.Length);
+        AssertSubjectExpectations(source, relativePath, bound, findings, targetCodes);
+    }
+
+    private void AssertSubjectExpectations(string source, string relativePath, BoundModule bound,
+        DiagnosticBag findings, string[] targetCodes)
+    {
+        var functions = bound.Functions.OrderBy(function => function.Span.Start).ToArray();
         var observedGaps = new HashSet<string>();
-        for (var i = 0; i < functions.Length; i++)
+        foreach (var function in functions)
         {
-            var start = functions[i].Span.Start;
-            var end = i + 1 < functions.Length ? functions[i + 1].Span.Start : source.Length;
+            var start = function.Span.Start;
+            var end = function.Span.End;
             var expectation = Regex.Match(source[start..end], @"// EXPECTED: (Calor\d+|No warnings)");
-            Assert.True(expectation.Success, $"Missing EXPECTED in {functions[i].Name}");
+            Assert.True(expectation.Success, $"Missing EXPECTED in {function.Symbol.Name}");
             var actual = findings.Where(d => targetCodes.Contains(d.Code) && d.Span.Start >= start && d.Span.Start < end)
                 .Select(d => d.Code).Distinct().Order().ToArray();
             var expected = expectation.Groups[1].Value;
-            output.WriteLine($"{functions[i].Name}: expected {expected}; actual {string.Join(", ", actual)}");
-            var key = $"{relativePath}:{functions[i].Name}";
+            output.WriteLine($"{function.Symbol.Name}: expected {expected}; actual {string.Join(", ", actual)}");
+            var key = $"{relativePath}:{function.Symbol.Name}";
             if (SafeCaseGaps.TryGetValue(key, out var gapCode))
             {
                 Assert.Equal("No warnings", expected);
@@ -98,11 +106,30 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
             }
             else
             {
-                Assert.Equal(expected == "No warnings" ? Array.Empty<string>() : new[] { expected }, actual);
+                Assert.True((expected == "No warnings" ? Array.Empty<string>() : new[] { expected }).SequenceEqual(actual),
+                    $"{function.Symbol.Name}: expected {expected}; actual {string.Join(", ", actual)}");
             }
         }
         Assert.Equal(SafeCaseGaps.Keys.Where(key => key.StartsWith(relativePath + ":", StringComparison.Ordinal)).Order(),
             observedGaps.Order());
+    }
+
+    [Fact]
+    public void SubjectExpectations_DoNotMaskHelperFindingWithCallersExpectedCode()
+    {
+        const string relativePath = "security/path-traversal.calr";
+        var source = ReadSubject(relativePath);
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        var bound = new Binder(diagnostics).Bind(module);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        new TaintAnalysisRunner(diagnostics).Analyze(bound);
+        var helper = Assert.Single(bound.Functions.Where(function =>
+            function.Symbol.Name.EndsWith(".GetFileName", StringComparison.Ordinal)));
+        diagnostics.ReportWarning(helper.Body[0].Span, DiagnosticCode.PathTraversal, "deliberate helper finding");
+        var exception = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertSubjectExpectations(source, relativePath, bound, diagnostics, [DiagnosticCode.PathTraversal]));
+        Assert.Contains("GetFileName", exception.Message);
     }
 
     private static string ReadSubject(string relativePath)
@@ -150,8 +177,10 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
         return Assembly.Load(stream.ToArray());
     }
 
-    [Fact]
-    public async Task SafeEscapedCommand_PreservesOnePosixEchoArgument_AfterDotNetSplitting()
+    [Theory]
+    [InlineData("SafeEscapedCommand", "")]
+    [InlineData("SafeEscapedCommandSuffix", " ")]
+    public async Task SafeEscapedCommand_PreservesOnePosixEchoArgument_AfterDotNetSplitting(string function, string suffix)
     {
         var assembly = CompileRecordingSubject("security/command-injection.calr", "System.Diagnostics.Process.Start", """
             public static class RecordingSink
@@ -172,7 +201,7 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
             """);
         var sink = assembly.GetType("RecordingSink", throwOnError: true)!;
         var methods = assembly.GetTypes().SelectMany(type => type.GetMethods()).Where(method => method.IsStatic).ToArray();
-        var safe = Assert.Single(methods.Where(method => method.Name == "SafeEscapedCommand"));
+        var safe = Assert.Single(methods.Where(method => method.Name == function));
         var original = Assert.Single(methods.Where(method => method.Name == "VulnerableEscapedArgumentString"));
         var directory = Path.Combine(Path.GetTempPath(), $"calor-argv-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -248,7 +277,8 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
                 var arguments = await RecordArguments(captured);
                 Assert.Equal(2, arguments.Length);
                 Assert.Equal("-c", arguments[0]);
-                var script = arguments[1];
+                Assert.EndsWith(suffix, arguments[1]);
+                var script = arguments[1][..(arguments[1].Length - suffix.Length)];
                 Assert.StartsWith("echo '", script);
                 Assert.EndsWith("'", script);
                 var literal = script["echo '".Length..^1];
@@ -271,6 +301,193 @@ public sealed class BenchmarkSubjectRegressionTests(ITestOutputHelper output)
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData("command-injection", "mutable")]
+    [InlineData("command-injection", "non-posix")]
+    [InlineData("command-injection", "other-shell-path")]
+    [InlineData("command-injection", "wrong-flag")]
+    [InlineData("command-injection", "later-transform")]
+    [InlineData("command-injection", "tainted-suffix")]
+    [InlineData("command-injection", "reevaluate")]
+    [InlineData("command-injection", "aliased-config")]
+    [InlineData("command-injection", "unknown-executable")]
+    [InlineData("command-injection", "object-initializer")]
+    [InlineData("command-injection", "helper-config")]
+    [InlineData("command-injection", "compound-config")]
+    [InlineData("command-injection", "bypassed-add")]
+    [InlineData("command-injection", "extra-list-use")]
+    [InlineData("command-injection", "aliased-list")]
+    [InlineData("command-injection", "nested-list-use")]
+    [InlineData("command-injection", "deep-list-use")]
+    [InlineData("command-injection", "missing-launch")]
+    [InlineData("command-injection", "reordered-named-replace")]
+    [InlineData("command-injection", "array-unknown-executable")]
+    [InlineData("command-injection", "array-object-initializer")]
+    [InlineData("command-injection", "array-helper-config")]
+    [InlineData("command-injection", "array-compound-config")]
+    [InlineData("command-injection", "array-assigned-config-alias")]
+    [InlineData("path-traversal", "mutable")]
+    [InlineData("path-traversal", "non-dominating")]
+    [InlineData("path-traversal", "late-guard")]
+    [InlineData("path-traversal", "mutable-snapshot")]
+    [InlineData("path-traversal", "later-suffix")]
+    [InlineData("path-traversal", "bare-basename")]
+    [InlineData("path-traversal", "object-basename")]
+    [InlineData("path-traversal", "aliased-mutable-snapshot")]
+    public void TaintPrecision_RejectsUnmodeledVariants(string subject, string variant)
+    {
+        var source = ReadSubject($"security/{subject}.calr");
+        var function = subject == "command-injection"
+            ? variant.StartsWith("array-", StringComparison.Ordinal) ? "SafeArrayExec" : "SafeEscapedCommand"
+            : "SafeSanitizedPath";
+        var start = source.IndexOf($"  func {function} ", StringComparison.Ordinal);
+        var end = source.IndexOf("\n  func ", start + 1, StringComparison.Ordinal);
+        var body = source[start..end];
+        var changed = (subject, variant) switch
+        {
+            ("command-injection", "mutable") => body.Replace("let string:quoted", "var string:quoted", StringComparison.Ordinal),
+            (_, "non-posix") => body.Replace("\"/bin/sh\"", "\"cmd.exe\"", StringComparison.Ordinal),
+            (_, "other-shell-path") => body.Replace("\"/bin/sh\"", "\"/usr/bin/sh\"", StringComparison.Ordinal),
+            (_, "wrong-flag") => body.Replace("\"-c\"", "\"-Command\"", StringComparison.Ordinal),
+            (_, "later-transform") => body.Replace("\"echo \" + safe", "\"echo \" + safe.ToUpper()", StringComparison.Ordinal),
+            (_, "tainted-suffix") => body.Replace("\"echo \" + safe", "\"echo \" + safe + user_input", StringComparison.Ordinal),
+            (_, "reevaluate") => body.Replace("\"echo \" + safe", "\"eval \" + safe", StringComparison.Ordinal),
+            (_, "aliased-config") => body.Replace("    set startInfo.UseShellExecute false",
+                "    let alias = startInfo\n    set alias.FileName \"cmd.exe\"\n    set startInfo.UseShellExecute false", StringComparison.Ordinal),
+            (_, "unknown-executable") => body.Replace("\"/bin/sh\"", "\"python3\"", StringComparison.Ordinal),
+            (_, "array-unknown-executable") => body.Replace("\"ls\"", "\"python3\"", StringComparison.Ordinal),
+            (_, "object-initializer") => body.Replace("ProcessStartInfo(\"/bin/sh\")",
+                "ProcessStartInfo(\"/bin/sh\") { FileName = \"python3\" }", StringComparison.Ordinal),
+            (_, "array-object-initializer") => body.Replace("ProcessStartInfo(\"ls\")",
+                "ProcessStartInfo(\"ls\") { FileName = \"/bin/sh\" }", StringComparison.Ordinal),
+            (_, "helper-config" or "array-helper-config") => body.Replace("    set startInfo.UseShellExecute false",
+                "    Mutate(startInfo)\n    set startInfo.UseShellExecute false", StringComparison.Ordinal),
+            (_, "compound-config" or "array-compound-config") => body.Replace("    set startInfo.UseShellExecute false",
+                "    set startInfo.FileName \"changed\"\n    set startInfo.UseShellExecute false", StringComparison.Ordinal),
+            (_, "array-assigned-config-alias") => body.Replace("    set startInfo.UseShellExecute false",
+                "    var alias = new System.Diagnostics.ProcessStartInfo(\"ls\")\n    set alias startInfo\n    set alias.FileName \"/bin/sh\"\n    set startInfo.UseShellExecute false", StringComparison.Ordinal),
+            (_, "bypassed-add") => body.Replace("    startInfo.ArgumentList.Add(\"-c\")",
+                "    try\n      startInfo.ArgumentList.Add(\"-c\")\n    catch System.Exception:ex\n      System.Console.WriteLine(ex.Message)", StringComparison.Ordinal),
+            (_, "extra-list-use") => body.Replace("    System.Diagnostics.Process.Start(startInfo)",
+                "    startInfo.ArgumentList.Insert(0, \"-c\")\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
+            (_, "aliased-list") => body.Replace("    System.Diagnostics.Process.Start(startInfo)",
+                "    let arguments = startInfo.ArgumentList\n    arguments.Clear()\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
+            (_, "nested-list-use") => body.Replace("    System.Diagnostics.Process.Start(startInfo)",
+                "    let ignored = startInfo.ArgumentList.Remove(\"-c\")\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
+            (_, "deep-list-use") => body.Replace("    System.Diagnostics.Process.Start(startInfo)",
+                "    let ignored = startInfo.ArgumentList.GetEnumerator().MoveNext()\n    System.Diagnostics.Process.Start(startInfo)", StringComparison.Ordinal),
+            (_, "missing-launch") => body.Replace("    System.Diagnostics.Process.Start(startInfo)\n", "", StringComparison.Ordinal),
+            (_, "reordered-named-replace") => body.Replace("Replace(\"'\", \"'\\\\''\")",
+                "Replace(newValue: \"'\", oldValue: \"'\\\\''\")", StringComparison.Ordinal),
+            ("path-traversal", "mutable") => body.Replace("let string:sanitized", "var string:sanitized", StringComparison.Ordinal),
+            (_, "non-dominating") => body
+                .Replace("(string:user_input)", "(string:user_input, bool:check)", StringComparison.Ordinal)
+                .Replace("    if sanitized", "    if check\n      if sanitized", StringComparison.Ordinal)
+                .Replace("      return \"\"", "        return \"\"", StringComparison.Ordinal),
+            (_, "late-guard") => body
+                .Replace("    if sanitized == \".\" || sanitized == \"..\"\n      return \"\"\n", "", StringComparison.Ordinal)
+                .Replace("    return content", "    if sanitized == \".\" || sanitized == \"..\"\n      return \"\"\n    return content", StringComparison.Ordinal),
+            (_, "mutable-snapshot") => body
+                .Replace("    let string:fullPath = basePath + sanitized",
+                    "    var string:raw = user_input\n    let string:fullPath = basePath + raw\n    set raw \"\"", StringComparison.Ordinal),
+            (_, "aliased-mutable-snapshot") => body.Replace("    let string:fullPath = basePath + sanitized",
+                "    var string:raw = user_input\n    let string:saved = basePath + raw\n    let string:fullPath = saved\n    set raw \"\"", StringComparison.Ordinal),
+            (_, "bare-basename") => body.Replace("basePath + sanitized", "sanitized", StringComparison.Ordinal),
+            (_, "object-basename") => body.Replace("let string:sanitized", "let object:sanitized", StringComparison.Ordinal),
+            (_, "later-suffix") => body.Replace("basePath + sanitized", "basePath + sanitized + \"..\"", StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(variant)),
+        };
+        Assert.NotEqual(body, changed);
+        source = source[..start] + changed + source[end..];
+        if (variant is "helper-config" or "array-helper-config")
+            source += "\n  func Mutate (System.Diagnostics.ProcessStartInfo:info) → void\n    ! proc\n    set info.FileName \"python3\"\n";
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        var bound = new Binder(diagnostics).Bind(module);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        var target = Assert.Single(bound.Functions.Where(candidate => candidate.Symbol.Name == function));
+        if (variant == "deep-list-use")
+        {
+            var ignored = Assert.Single(target.Body.OfType<BoundBindStatement>()
+                .Where(bind => bind.Variable.Name == "ignored"));
+            var outerCall = Assert.IsType<BoundCallExpression>(ignored.Initializer);
+            Assert.IsType<BoundCallExpression>(outerCall.Receiver);
+        }
+        if (variant is "compound-config" or "array-compound-config")
+        {
+            var bodyStatements = target.Body.Select(statement =>
+                statement is BoundAssignmentStatement { Target: BoundFieldAccessExpression { FieldName: "FileName" } } assignment
+                    ? new BoundCompoundAssignment(assignment.Span, assignment.Target, CompoundAssignmentOperator.Add, assignment.Value)
+                    : statement).ToArray();
+            var replacement = new BoundFunction(target.Span, target.Symbol, bodyStatements, target.Scope, target.DeclaredEffects);
+            bound = new BoundModule(bound.Span, bound.Name,
+                bound.Functions.Select(candidate => candidate == target ? replacement : candidate).ToArray(), bound.SymbolsById);
+        }
+        new TaintAnalysisRunner(diagnostics).Analyze(bound);
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Code == (subject == "command-injection" ? DiagnosticCode.CommandInjection : DiagnosticCode.PathTraversal)
+                && diagnostic.Span.Start >= target.Span.Start && diagnostic.Span.Start < target.Span.End);
+    }
+
+    [Theory]
+    [InlineData(TaintSink.SqlQuery, false)]
+    [InlineData(TaintSink.SqlQuery, true)]
+    [InlineData(TaintSink.CommandExecution, false)]
+    [InlineData(TaintSink.CommandExecution, true)]
+    public void ArgumentListPrecision_PreservesConfiguredSink_InDirectAndSummaryFlows(TaintSink sink, bool wrapper)
+    {
+        var subject = ReadSubject("security/command-injection.calr");
+        var start = subject.IndexOf("  func SafeEscapedCommand ", StringComparison.Ordinal);
+        var end = subject.IndexOf("\n  func ", start + 1, StringComparison.Ordinal);
+        var body = subject[start..end].Replace("SafeEscapedCommand", "Stage", StringComparison.Ordinal);
+        if (wrapper)
+            body = body.Replace("user_input", "value", StringComparison.Ordinal);
+        var source = "module ConfiguredSink ConfiguredSink\n" + body;
+        if (wrapper)
+            source += "\n  func Run (string:user_input) → int\n    ! proc\n    return Stage(user_input)\n";
+        var parsing = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, parsing).TokenizeAllForParser(), parsing).Parse();
+        var bound = new Binder(parsing).Bind(module);
+        Assert.False(parsing.HasErrors, string.Join("\n", parsing));
+        var staging = bound.Functions[0];
+        var scriptAdd = Assert.Single(BoundNodeHelpers.DescendantsAndSelf(staging).OfType<BoundCallExpression>()
+            .Where(call => call.ResolvedMethodName == "Add" && call.Arguments is [BoundVariableExpression]));
+        var inferredOnly = new DiagnosticBag();
+        new TaintAnalysisRunner(inferredOnly).Analyze(bound);
+        Assert.DoesNotContain(inferredOnly, diagnostic => diagnostic.Code == DiagnosticCode.CommandInjection);
+
+        var diagnostics = new DiagnosticBag();
+        new TaintAnalysisRunner(diagnostics, new TaintAnalysisOptions
+        {
+            AdditionalSinks =
+            [
+                new TaintSinkRule(new TaintCallIdentity(TypeName: scriptAdd.ResolvedTypeName,
+                    MethodName: scriptAdd.ResolvedMethodName, ParameterTypes: scriptAdd.ResolvedParameterTypes), sink),
+            ],
+        }).Analyze(bound);
+        var diagnostic = Assert.Single(diagnostics.Where(diagnostic => diagnostic.Code ==
+            (sink == TaintSink.SqlQuery ? DiagnosticCode.SqlInjection : DiagnosticCode.CommandInjection)));
+        Assert.Equal(scriptAdd.Span, diagnostic.Span);
+    }
+
+    [Fact]
+    public void PosixQuoting_AcceptsCorrectlyOrderedNamedReplacementArguments()
+    {
+        var subject = ReadSubject("security/command-injection.calr");
+        var start = subject.IndexOf("  func SafeEscapedCommand ", StringComparison.Ordinal);
+        var end = subject.IndexOf("\n  func ", start + 1, StringComparison.Ordinal);
+        var body = subject[start..end].Replace("Replace(\"'\", \"'\\\\''\")",
+            "Replace(oldValue: \"'\", newValue: \"'\\\\''\")", StringComparison.Ordinal);
+        Assert.NotEqual(subject[start..end], body);
+        var source = "module NamedReplace NamedReplace\n" + body;
+        var diagnostics = new DiagnosticBag();
+        var module = new Parser(new Lexer(source, diagnostics).TokenizeAllForParser(), diagnostics).Parse();
+        var bound = new Binder(diagnostics).Bind(module);
+        Assert.False(diagnostics.HasErrors, string.Join("\n", diagnostics));
+        new TaintAnalysisRunner(diagnostics).Analyze(bound);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == DiagnosticCode.CommandInjection);
     }
 
     [Fact]

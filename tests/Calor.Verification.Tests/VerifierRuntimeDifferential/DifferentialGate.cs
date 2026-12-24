@@ -15,10 +15,10 @@ namespace Calor.Verification.Tests.VerifierRuntimeDifferential;
 
 internal static class DifferentialGate
 {
-    // Re-pinned 2026-12-21 under F-4's additive array and scalar documentation amendment.
+    // Agent-reviewed additive documentation re-pin 2026-12-23 implementing #1858.
     // The modeled-form denominator and runtime oracle are unchanged.
     public const string PinnedWhitelistSha256 =
-        "a856f4f6b900252ab1b921e9ed368a9adedda948fe44c2c43fd48274668b205e";
+        "8d281f4c4313ae6fdfac9fb8d927774f0c9061480de5e99f169d80931aaa1b2a";
     internal const string ProbeFieldType = "u8";
     internal const byte ProbeFieldWitness = byte.MaxValue;
     internal const string RuntimeCultureName = "en-US";

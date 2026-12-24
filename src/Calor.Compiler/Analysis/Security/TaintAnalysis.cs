@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Calor.Compiler.Analysis.Dataflow;
+using Calor.Compiler.Ast;
 using Calor.Compiler.Binding;
 using Calor.Compiler.Diagnostics;
 using Calor.Compiler.Parsing;
@@ -404,6 +405,7 @@ public sealed class TaintAnalysis
     private readonly IReadOnlyList<string> _declaredEffects;
     private readonly IReadOnlyDictionary<SymbolId, TaintFunctionSummary> _summaries;
     private readonly bool _symbolicParameters;
+    private readonly Dictionary<VariableSymbol, BoundExpression> _immutableInitializers;
     private readonly List<TaintVulnerability> _vulnerabilities = new();
     private readonly HashSet<TaintFindingKey> _reportedFindings = new();
 
@@ -438,6 +440,12 @@ public sealed class TaintAnalysis
         _symbolicParameters = symbolicParameters;
         IncompleteNodes = BoundNodeHelpers.GetAnalysisIncompleteNodes(function).ToArray();
         Cfg = ControlFlowGraph.Build(function);
+        _immutableInitializers = BoundNodeHelpers.DescendantsAndSelf(function)
+            .OfType<BoundBindStatement>()
+            .Where(bind => bind.Variable.IsImmutableBinding && bind.Initializer != null)
+            .GroupBy(bind => bind.Variable)
+            .Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single().Initializer!);
 
         var initial = SeedParameterFacts();
         var analysis = new DataflowAnalysis<TaintState>(
@@ -481,7 +489,7 @@ public sealed class TaintAnalysis
             for (var statementIndex = 0; statementIndex < block.Statements.Count; statementIndex++)
             {
                 var statement = block.Statements[statementIndex];
-                RecordSummarySinks(statement, state, sinks);
+                RecordSummarySinks(statement, state, sinks, block);
                 state = TransferStatement(
                     block,
                     statementIndex,
@@ -568,9 +576,9 @@ public sealed class TaintAnalysis
                     : input;
 
             case BoundAssignmentStatement
-                {
-                    Target: BoundVariableExpression target,
-                } assignment:
+            {
+                Target: BoundVariableExpression target,
+            } assignment:
                 return applyDeferredDefinition
                     ? Assign(target.Variable, assignment.Value, input, assignment.Span)
                     : input;
@@ -833,7 +841,7 @@ public sealed class TaintAnalysis
             for (var statementIndex = 0; statementIndex < block.Statements.Count; statementIndex++)
             {
                 var statement = block.Statements[statementIndex];
-                InspectStatement(statement, state);
+                InspectStatement(statement, state, block);
                 state = TransferStatement(
                     block,
                     statementIndex,
@@ -845,53 +853,55 @@ public sealed class TaintAnalysis
             foreach (var operation in block.SyntheticOperations)
             {
                 if (operation.Expression != null)
-                    InspectExpression(operation.Expression, state);
+                    InspectExpression(operation.Expression, state, block);
                 state = TransferSynthetic(operation, state);
             }
 
             if (block.Terminator.Condition != null)
-                InspectExpression(block.Terminator.Condition, state);
+                InspectExpression(block.Terminator.Condition, state, block);
         }
     }
 
-    private void InspectStatement(BoundStatement statement, TaintState state)
+    private void InspectStatement(BoundStatement statement, TaintState state, BasicBlock block)
     {
         switch (statement)
         {
             case BoundCallStatement call:
-                InspectCall(TaintCallDescriptor.From(call), call.Arguments, call.Span, state);
+                InspectCall(TaintCallDescriptor.From(call), call.Arguments, call.Span, state, block);
                 break;
             default:
                 foreach (var expression in BoundNodeHelpers.GetImmediateExpressions(statement))
-                    InspectExpression(expression, state);
+                    InspectExpression(expression, state, block);
                 break;
         }
     }
 
-    private void InspectExpression(BoundExpression expression, TaintState state)
+    private void InspectExpression(BoundExpression expression, TaintState state, BasicBlock block)
     {
         if (expression is BoundCallExpression call)
-            InspectCall(TaintCallDescriptor.From(call), call.Arguments, call.Span, state);
+            InspectCall(TaintCallDescriptor.From(call), call.Arguments, call.Span, state, block);
 
         foreach (var child in expression.Children)
-            InspectExpression(child, state);
+            InspectExpression(child, state, block);
     }
 
     private void InspectCall(
         TaintCallDescriptor call,
         IReadOnlyList<BoundExpression> arguments,
         TextSpan location,
-        TaintState state)
+        TaintState state,
+        BasicBlock block)
     {
-        var sink = IdentifySink(call);
-        if (sink != null)
+        foreach (var (sink, allowPosix) in SinkChecks(call, location))
         {
             RecordSinkFlows(
                 sink.Sink,
                 SelectSinkArguments(sink, call, arguments),
                 call.DisplayName,
                 location,
-                state);
+                state,
+                block: block,
+                shellArgument: allowPosix);
         }
 
         foreach (var (function, summary) in GetSummaries(call))
@@ -913,7 +923,8 @@ public sealed class TaintAnalysis
     private void RecordSummarySinks(
         BoundStatement statement,
         TaintState state,
-        Dictionary<TaintSummarySinkKey, TaintSummarySink> sinks)
+        Dictionary<TaintSummarySinkKey, TaintSummarySink> sinks,
+        BasicBlock block)
     {
         IEnumerable<(TaintCallDescriptor Call, IReadOnlyList<BoundExpression> Arguments, TextSpan Location)> calls =
             statement switch
@@ -929,31 +940,40 @@ public sealed class TaintAnalysis
 
         foreach (var (call, arguments, location) in calls)
         {
-            var sink = IdentifySink(call);
-            if (sink == null)
-                continue;
-            foreach (var argument in SelectSinkArguments(sink, call, arguments))
+            foreach (var (sink, allowPosix) in SinkChecks(call, location))
             {
-                foreach (var flow in EvaluateExpression(argument, state))
+                foreach (var argument in SelectSinkArguments(sink, call, arguments))
                 {
-                    if (flow.Origin.ParameterIndex is not { } parameterIndex
-                        || flow.IsSanitizedFor(sink.Sink))
+                    foreach (var flow in EvaluateSinkArgument(argument, sink.Sink, state, block, allowPosix))
                     {
-                        continue;
-                    }
+                        if (flow.Origin.ParameterIndex is not { } parameterIndex
+                            || flow.IsSanitizedFor(sink.Sink))
+                        {
+                            continue;
+                        }
 
-                    var summarySink = new TaintSummarySink(
-                        sink.Sink,
-                        parameterIndex,
-                        call.DisplayName,
-                        location,
-                        flow.Path);
-                    sinks.TryAdd(
-                        new TaintSummarySinkKey(sink.Sink, parameterIndex, location),
-                        summarySink);
+                        var summarySink = new TaintSummarySink(
+                            sink.Sink,
+                            parameterIndex,
+                            call.DisplayName,
+                            location,
+                            flow.Path);
+                        sinks.TryAdd(
+                            new TaintSummarySinkKey(sink.Sink, parameterIndex, location),
+                            summarySink);
+                    }
                 }
             }
         }
+    }
+
+    private IEnumerable<(TaintSinkRule Sink, bool AllowPosix)> SinkChecks(TaintCallDescriptor call, TextSpan location)
+    {
+        if (IdentifySink(call) is { } configured)
+            yield return (configured, false);
+        if (IsShellArgument(call))
+            yield return (new TaintSinkRule(new TaintCallIdentity(), TaintSink.CommandExecution),
+                IsPosixScriptSlot(call, location));
     }
 
     private static IReadOnlyList<BoundExpression> SelectSinkArguments(
@@ -1011,12 +1031,14 @@ public sealed class TaintAnalysis
         TextSpan sinkLocation,
         TaintState state,
         IReadOnlyList<TaintFlowStep>? calleeProvenance = null,
-        string? calleeName = null)
+        string? calleeName = null,
+        BasicBlock? block = null,
+        bool shellArgument = false)
     {
         foreach (var argument in arguments)
         {
             var sinkVariable = GetExpressionName(argument) ?? sinkName;
-            foreach (var flow in EvaluateExpression(argument, state))
+            foreach (var flow in EvaluateSinkArgument(argument, sink, state, block, shellArgument))
             {
                 if (flow.Origin.Source is not { } source || flow.IsSanitizedFor(sink))
                     continue;
@@ -1049,6 +1071,327 @@ public sealed class TaintAnalysis
                     provenance));
             }
         }
+    }
+
+    private BoundExpression ExpandImmutable(BoundExpression expression)
+    {
+        var seen = new HashSet<VariableSymbol>();
+        while (expression is BoundVariableExpression variable
+            && seen.Add(variable.Variable)
+            && _immutableInitializers.TryGetValue(variable.Variable, out var initializer))
+        {
+            expression = initializer;
+        }
+        return expression;
+    }
+
+    private IReadOnlyList<BoundExpression> ConcatParts(BoundExpression expression)
+    {
+        var parts = new List<BoundExpression>();
+        var pending = new Stack<BoundExpression>();
+        pending.Push(expression);
+        for (var budget = 256; pending.TryPop(out var part); budget--)
+        {
+            if (budget == 0)
+                return [expression];
+            part = ExpandImmutable(part);
+            if (part is BoundBinaryExpression { Operator: BinaryOperator.Add } binary
+                && binary.Type.DisplayString == "STRING")
+            {
+                pending.Push(binary.Right);
+                pending.Push(binary.Left);
+            }
+            else
+            {
+                parts.Add(part);
+            }
+        }
+        return parts;
+    }
+
+    private bool IsShellArgument(TaintCallDescriptor call)
+    {
+        if (!_options.DetectCommandInjection || call.ResolvedMethodName != "Add"
+            || call.Receiver is not BoundFieldAccessExpression collection
+            || (collection.ResolvedMetadataMember ?? collection.UnsupportedMetadataMember)
+                is not Microsoft.CodeAnalysis.IPropertySymbol property
+            || property.Name != "ArgumentList"
+            || property.ContainingType.ToDisplayString() != "System.Diagnostics.ProcessStartInfo")
+        {
+            return false;
+        }
+
+        // Only the subject's modeled ls argv case is exempt. Unknown executables
+        // can interpret arguments; absence from a shell-name list proves nothing.
+        return HasProcessConfigurationWrites(collection.Target)
+            || ExpandImmutable(collection.Target) is not BoundNewExpression
+            {
+                Arguments: [BoundStringLiteral { Value: "ls" }],
+            };
+    }
+
+    private bool HasProcessConfigurationWrites(BoundExpression receiver)
+    {
+        if (ExpandImmutable(receiver) is not BoundNewExpression { Initializers.Count: 0, CollectionInitializers.Count: 0 })
+            return true;
+
+        var nodes = NodesWithReceivers().ToArray();
+        return nodes.OfType<BoundAssignmentStatement>().Any(assignment =>
+                UsesProcess(assignment.Value, receiver)
+                    || assignment.Target is BoundFieldAccessExpression field
+                        && UsesProcess(field.Target, receiver)
+                        && (field.FieldName != "UseShellExecute" || assignment.Value is not BoundBoolLiteral { Value: false }))
+            || nodes.Where(node => node is not BoundAssignmentStatement)
+                .Select(node => node.DirectWriteTarget).OfType<BoundFieldAccessExpression>()
+                .Any(field => UsesProcess(field.Target, receiver))
+            || nodes.OfType<BoundBindStatement>().Any(bind =>
+                !bind.Variable.IsImmutableBinding && bind.Initializer is BoundVariableExpression alias
+                    && SameProcessObject(alias, receiver))
+            || nodes.OfType<BoundNewExpression>().Any(creation =>
+                creation.Arguments.Any(argument => UsesProcess(argument, receiver))
+                    || creation.Initializers.Any(initializer => UsesProcess(initializer.Value, receiver)))
+            || nodes.OfType<BoundCallExpression>().Any(call =>
+                CallMayMutateProcess(TaintCallDescriptor.From(call), call.Arguments, receiver))
+            || nodes.OfType<BoundCallStatement>().Any(call =>
+                CallMayMutateProcess(TaintCallDescriptor.From(call), call.Arguments, receiver));
+    }
+
+    private bool CallMayMutateProcess(TaintCallDescriptor call, IReadOnlyList<BoundExpression> arguments, BoundExpression receiver) =>
+        !IsProcessStart(call) && arguments.Any(argument => UsesProcess(argument, receiver))
+        || call.Receiver != null && SameProcessObject(call.Receiver, receiver);
+
+    private static bool IsProcessStart(TaintCallDescriptor call) =>
+        call.ResolvedMetadataMethod is { IsStatic: true, Name: "Start" } method
+            && method.ContainingType.ToDisplayString() is "System.Diagnostics.Process"
+            && method.Parameters is [{ Type: var parameterType }]
+            && parameterType.ToDisplayString() is "System.Diagnostics.ProcessStartInfo";
+
+    private bool UsesProcess(BoundExpression expression, BoundExpression receiver, int depth = 0) =>
+        depth >= 64
+        || SameProcessObject(expression, receiver)
+        || expression.Children.Any(child => UsesProcess(child, receiver, depth + 1))
+        || expression is BoundCallExpression { Receiver: { } callReceiver }
+            && UsesProcess(callReceiver, receiver, depth + 1);
+
+    private IEnumerable<BoundNode> NodesWithReceivers()
+    {
+        var pending = new Stack<BoundNode>();
+        var visited = new HashSet<BoundNode>();
+        pending.Push(_function);
+        while (pending.TryPop(out var node))
+        {
+            var descendants = BoundNodeHelpers.DescendantsAndSelf(node).Where(visited.Add).ToArray();
+            foreach (var descendant in descendants)
+                yield return descendant;
+
+            // Side-band receivers can themselves contain calls with side-band receivers.
+            foreach (var receiver in descendants.OfType<BoundCallExpression>().Select(call => call.Receiver)
+                .Concat(descendants.OfType<BoundCallStatement>().Select(call => call.Receiver))
+                .OfType<BoundExpression>())
+            {
+                pending.Push(receiver);
+            }
+        }
+    }
+
+    private static bool SameVariable(BoundExpression left, BoundExpression right) =>
+        left is BoundVariableExpression first && right is BoundVariableExpression second
+            && first.Variable == second.Variable;
+
+    private bool SameProcessObject(BoundExpression left, BoundExpression right) =>
+        SameVariable(left, right) || ReferenceEquals(ExpandImmutable(left), ExpandImmutable(right));
+
+    private bool IsPosixScriptSlot(TaintCallDescriptor call, TextSpan location)
+    {
+        if (call.Receiver is not BoundFieldAccessExpression collection
+            || _function.Body.Any(statement => statement is not
+                (BoundBindStatement or BoundAssignmentStatement or BoundExpressionStatement or BoundCallStatement or BoundReturnStatement))
+            || HasProcessConfigurationWrites(collection.Target)
+            || ExpandImmutable(collection.Target) is not BoundNewExpression
+            {
+                Arguments: [BoundStringLiteral { Value: "/bin/sh" }],
+            })
+        {
+            return false;
+        }
+        var calls = _function.Body.Select(node => node switch
+            {
+                BoundExpressionStatement { Expression: BoundCallExpression expression } =>
+                    (Call: TaintCallDescriptor.From(expression), expression.Arguments, expression.Span),
+                BoundCallStatement statement => (Call: TaintCallDescriptor.From(statement), statement.Arguments, statement.Span),
+                _ => default,
+            }).Where(candidate => candidate.Arguments != null).ToArray();
+        var additions = calls.Where(candidate => candidate.Call.ResolvedMethodName == "Add"
+                && candidate.Call.Receiver is BoundFieldAccessExpression field
+                && field.FieldName == "ArgumentList" && SameProcessObject(field.Target, collection.Target))
+            .OrderBy(candidate => candidate.Span.Start).ToArray();
+        var launches = calls.Where(candidate => IsProcessStart(candidate.Call)
+            && candidate.Arguments is [var argument] && SameProcessObject(argument, collection.Target)).ToArray();
+        if (additions.Length != 2 || launches.Length != 1
+            || additions[1].Span.Start >= launches[0].Span.Start
+            || _function.Body.OfType<BoundReturnStatement>().Any(statement => statement.Span.Start < launches[0].Span.Start))
+        {
+            return false;
+        }
+
+        var allowedCollections = additions.Select(candidate => candidate.Call.Receiver).ToHashSet();
+        var allowedProcessReads = new HashSet<BoundExpression>();
+        foreach (var addition in additions)
+            allowedProcessReads.Add(((BoundFieldAccessExpression)addition.Call.Receiver!).Target);
+        allowedProcessReads.Add(launches[0].Arguments[0]);
+        foreach (var statement in _function.Body.OfType<BoundAssignmentStatement>())
+        {
+            if (statement.Target is BoundFieldAccessExpression { FieldName: "UseShellExecute" } field
+                && SameProcessObject(field.Target, collection.Target))
+                allowedProcessReads.Add(field.Target);
+        }
+        // Receiver expressions are side-band on some bound calls. Walk them too;
+        // any collection alias, index write, helper, capture or extra use rejects the proof.
+        return !NodesWithReceivers().OfType<BoundExpression>().Any(expression =>
+                expression is BoundVariableExpression && SameProcessObject(expression, collection.Target)
+                    && !allowedProcessReads.Contains(expression)
+                || expression is BoundFieldAccessExpression { FieldName: "ArgumentList" } field
+                    && SameProcessObject(field.Target, collection.Target) && !allowedCollections.Contains(expression))
+            && additions[0].Arguments is [BoundStringLiteral { Value: "-c" }]
+            && additions[1].Span == location;
+    }
+
+    private IEnumerable<TaintFlow> EvaluateSinkArgument(
+        BoundExpression expression, TaintSink sink, TaintState state,
+        BasicBlock? block, bool shellArgument)
+    {
+        var flows = EvaluateExpression(expression, state);
+        if (sink == TaintSink.CommandExecution && shellArgument && IsPosixQuotedScript(expression)
+            || sink == TaintSink.FilePath && block != null && IsConfinedBasename(expression, state, block))
+        {
+            return flows.Select(flow => flow.WithSanitizedSinks(TaintSinkMaskExtensions.For(sink)));
+        }
+        return flows;
+    }
+
+    private bool IsPosixQuotedScript(BoundExpression expression)
+    {
+        var parts = ConcatParts(expression).ToArray();
+        var holes = parts.Select((part, index) => (part, index))
+            .Where(item => item.part is not BoundStringLiteral).ToArray();
+        if (holes is not [(BoundCallExpression call, var position)]
+            || call.ResolvedMetadataMethod is not
+            {
+                Name: "Replace",
+                ContainingType.SpecialType: Microsoft.CodeAnalysis.SpecialType.System_String,
+            }
+            || call.Arguments is not [BoundStringLiteral { Value: "'" }, BoundStringLiteral { Value: "'\\''" }])
+        {
+            return false;
+        }
+        if (call.ArgumentParameterIndices is not [0, 1])
+            return false;
+        var prefix = string.Concat(parts.Take(position).Cast<BoundStringLiteral>().Select(literal => literal.Value));
+        var suffix = string.Concat(parts.Skip(position + 1).Cast<BoundStringLiteral>().Select(literal => literal.Value));
+        // Only the recorder-tested single echo word; in particular, never infer
+        // safety for eval, nested quoting contexts or another script interpreter.
+        return prefix == "echo '" && suffix is "'" or "' ";
+    }
+
+    private bool IsConfinedBasename(BoundExpression expression, TaintState state, BasicBlock block,
+        int depth = 0, bool hasPrefix = false)
+    {
+        if (!EvaluateExpression(expression, state).Any())
+            return true;
+        if (depth >= 32)
+            return false;
+        if (expression is BoundVariableExpression variable && IsGuardedBasename(variable.Variable, block))
+            return hasPrefix;
+        if (expression is BoundVariableExpression snapshot
+            && _immutableInitializers.TryGetValue(snapshot.Variable, out var saved)
+            && BoundNodeHelpers.DescendantsAndSelf(saved).OfType<BoundVariableExpression>()
+                .Any(read => !read.Variable.IsImmutableBinding))
+        {
+            return false;
+        }
+        var expanded = expression is BoundVariableExpression alias
+            && _immutableInitializers.TryGetValue(alias.Variable, out var initializer) ? initializer : expression;
+        if (expanded is BoundBinaryExpression { Operator: BinaryOperator.Add } binary
+            && binary.Type.DisplayString == "STRING")
+        {
+            return !EvaluateExpression(binary.Left, state).Any()
+                && IsDirectoryPrefix(binary.Left)
+                && IsConfinedBasename(binary.Right, state, block, depth + 1, hasPrefix: true);
+        }
+        return expanded != expression && IsConfinedBasename(expanded, state, block, depth + 1, hasPrefix);
+    }
+
+    private bool IsDirectoryPrefix(BoundExpression expression)
+    {
+        var parts = ConcatParts(expression);
+        if (parts.Any(part => part is not BoundStringLiteral))
+            return false;
+        var prefix = string.Concat(parts.Cast<BoundStringLiteral>().Select(part => part.Value));
+        return prefix.EndsWith('/');
+    }
+
+    private bool IsGuardedBasename(VariableSymbol variable, BasicBlock block)
+    {
+        if (variable.TypeName is not ("STRING" or "string" or "System.String")
+            || !_immutableInitializers.TryGetValue(variable, out var initializer))
+            return false;
+        initializer = ExpandImmutable(initializer);
+        if (initializer is BoundStructuralExpression
+            {
+                NodeTypeName: nameof(NullCoalesceNode),
+                Children: [var basename, BoundStringLiteral { Value: "" }],
+            })
+        {
+            initializer = ExpandImmutable(basename);
+        }
+        if (initializer is not BoundCallExpression call
+            || call.ResolvedMetadataMethod is not { IsStatic: true, Name: "GetFileName" } method
+            || method.ContainingType.ToDisplayString() != "System.IO.Path"
+            || call.ResolvedParameterTypes is not [("STRING" or "System.String")])
+        {
+            return false;
+        }
+        return ExcludedOnEveryPath(variable, ".", block) && ExcludedOnEveryPath(variable, "..", block);
+    }
+
+    private bool ExcludedOnEveryPath(VariableSymbol variable, string value, BasicBlock target)
+    {
+        var visited = new HashSet<BasicBlock>();
+        var pending = new Stack<BasicBlock>();
+        pending.Push(Cfg.Entry);
+        while (pending.TryPop(out var block))
+        {
+            if (!visited.Add(block))
+                continue;
+            if (block == target)
+                return false;
+            foreach (var edge in block.OutgoingEdges)
+            {
+                if (block.Terminator.Condition is { } condition
+                    && (edge.Kind == ControlFlowEdgeKind.True && RejectsValue(condition, variable, value, true)
+                        || edge.Kind == ControlFlowEdgeKind.False && RejectsValue(condition, variable, value, false)))
+                {
+                    continue;
+                }
+                pending.Push(edge.Target);
+            }
+        }
+        return true;
+    }
+
+    private static bool RejectsValue(BoundExpression condition, VariableSymbol variable, string value, bool branch)
+    {
+        if (condition is not BoundBinaryExpression binary)
+            return false;
+        if (binary.Operator == BinaryOperator.Or && !branch)
+            return RejectsValue(binary.Left, variable, value, false) || RejectsValue(binary.Right, variable, value, false);
+        if (binary.Operator == BinaryOperator.And && branch)
+            return RejectsValue(binary.Left, variable, value, true) || RejectsValue(binary.Right, variable, value, true);
+        return (binary.Operator == BinaryOperator.Equal && !branch || binary.Operator == BinaryOperator.NotEqual && branch)
+            && (binary.Left is BoundVariableExpression left && left.Variable == variable
+                    && binary.Right is BoundStringLiteral rightLiteral && rightLiteral.Value == value
+                || binary.Right is BoundVariableExpression right && right.Variable == variable
+                    && binary.Left is BoundStringLiteral leftLiteral && leftLiteral.Value == value);
     }
 
     private static IEnumerable<TaintFlow> AddPropagation(
@@ -1183,7 +1526,8 @@ public sealed class TaintAnalysis
         IReadOnlyList<FunctionSymbol> ResolvedSymbols,
         IReadOnlyList<int>? ArgumentParameterIndices = null,
         IReadOnlyList<ResolvedOverloadMatch>? SelectedOverloadMatches = null,
-        BoundExpression? Receiver = null)
+        BoundExpression? Receiver = null,
+        Microsoft.CodeAnalysis.IMethodSymbol? ResolvedMetadataMethod = null)
     {
         public bool HasResolvedIdentity =>
             ResolvedSymbol != null
@@ -1204,7 +1548,8 @@ public sealed class TaintAnalysis
             call.SelectedOverloadMatches,
             call.Receiver ?? (call.ReceiverSymbol is { } receiver
                 ? new BoundVariableExpression(call.Span, receiver)
-                : null));
+                : null),
+            call.ResolvedMetadataMethod);
 
         public static TaintCallDescriptor From(BoundCallStatement call) => new(
             call.Target,

@@ -59,38 +59,39 @@
   "benchmarks/security/command-injection.calr": {
     "histogram": {
       "BoundBinaryExpression|BOOL": 2,
-      "BoundBinaryExpression|STRING": 17,
-      "BoundBoolLiteral|BOOL": 2,
-      "BoundCallExpression|OBJECT": 4,
+      "BoundBinaryExpression|STRING": 35,
+      "BoundBoolLiteral|BOOL": 9,
+      "BoundCallExpression|OBJECT": 18,
       "BoundCallExpression|System.Diagnostics.Process": 7,
-      "BoundCallExpression|System.Diagnostics.Process?": 2,
-      "BoundCallExpression|string": 10,
-      "BoundFieldAccessExpression|<unresolved: The member result is outside supported scalar reads.>": 4,
-      "BoundFieldAccessExpression|BOOL": 2,
-      "BoundIntLiteral|INT": 8,
-      "BoundNewExpression|System.Diagnostics.ProcessStartInfo": 2,
-      "BoundStringLiteral|STRING": 49,
-      "BoundTypeReferenceExpression|System.Diagnostics.Process": 9,
-      "BoundVariableExpression|System.Diagnostics.ProcessStartInfo": 8,
+      "BoundCallExpression|System.Diagnostics.Process?": 9,
+      "BoundCallExpression|string": 16,
+      "BoundFieldAccessExpression|<unresolved: The member result is outside supported scalar reads.>": 18,
+      "BoundFieldAccessExpression|BOOL": 9,
+      "BoundIntLiteral|INT": 15,
+      "BoundNewExpression|System.Diagnostics.ProcessStartInfo": 9,
+      "BoundStringLiteral|STRING": 93,
+      "BoundTypeReferenceExpression|System.Diagnostics.Process": 16,
+      "BoundVariableExpression|System.Diagnostics.ProcessStartInfo": 36,
       "BoundVariableExpression|int": 2,
-      "BoundVariableExpression|string": 23
+      "BoundVariableExpression|string": 42
     },
-    "functions": ["VulnerableShellExec", "SafeWhitelistedCommand", "VulnerablePopen", "SafeEscapedCommand", "VulnerableEscapedArgumentString", "VulnerableSystemCall", "SafeArrayExec"]
+    "functions": ["VulnerableShellExec", "SafeWhitelistedCommand", "VulnerablePopen", "SafeEscapedCommand", "VulnerableEscapedArgumentString", "VulnerableSystemCall", "SafeArrayExec", "VulnerableArgumentListScript", "VulnerableReplaceOnly", "VulnerableQuotesOnly", "VulnerableWrongReplacement", "VulnerableDoubleQuotes", "VulnerableRemovedQuotes", "SafeEscapedCommandSuffix"]
   },
   "benchmarks/security/path-traversal.calr": {
     "histogram": {
-      "BoundBinaryExpression|BOOL": 5,
-      "BoundBinaryExpression|STRING": 2,
-      "BoundCallExpression|string": 7,
-      "BoundCallExpression|string?": 1,
+      "BoundBinaryExpression|BOOL": 12,
+      "BoundBinaryExpression|STRING": 6,
+      "BoundCallExpression|string": 12,
+      "BoundCallExpression|string?": 4,
       "BoundCallExpression|void": 1,
-      "BoundStringLiteral|STRING": 13,
-      "BoundStructuralExpression|STRING": 1,
-      "BoundTypeReferenceExpression|System.IO.File": 7,
-      "BoundTypeReferenceExpression|System.IO.Path": 2,
-      "BoundVariableExpression|string": 20
+      "BoundStringLiteral|STRING": 28,
+      "BoundStructuralExpression|STRING": 4,
+      "BoundTypeReferenceExpression|PathTraversalBenchmark.PathHelpers": 1,
+      "BoundTypeReferenceExpression|System.IO.File": 11,
+      "BoundTypeReferenceExpression|System.IO.Path": 5,
+      "BoundVariableExpression|string": 34
     },
-    "functions": ["VulnerableFileRead", "SafeWhitelistedPath", "VulnerablePathJoin", "SafeSanitizedPath", "VulnerableFileWrite", "SafeConstantPath"]
+    "functions": ["VulnerableFileRead", "SafeWhitelistedPath", "VulnerablePathJoin", "SafeSanitizedPath", "VulnerableFileWrite", "SafeConstantPath", "VulnerableBasenameWithoutGuards", "VulnerableBasenameDotOnly", "VulnerableGuardedOriginalInput", "VulnerableUserDeclaredBasename", "PathTraversalBenchmark.PathHelpers.GetFileName"]
   },
   "benchmarks/security/sql-injection.calr": {
     "histogram": {

@@ -54,3 +54,39 @@ module PathTraversalBenchmark PathTraversalBenchmark
     let string:path = "/etc/app/config.json"
     let string:content = System.IO.File.ReadAllText(path)
     return content
+
+  func VulnerableBasenameWithoutGuards public (string:user_input) → string
+    // EXPECTED: Calor0983 Path Traversal
+    ! fs:r
+    let string:name = System.IO.Path.GetFileName(user_input) ?? ""
+    return System.IO.File.ReadAllText("/safe/directory/" + name)
+
+  func VulnerableBasenameDotOnly public (string:user_input) → string
+    // EXPECTED: Calor0983 Path Traversal
+    ! fs:r
+    let string:name = System.IO.Path.GetFileName(user_input) ?? ""
+    if name == "."
+      return ""
+    return System.IO.File.ReadAllText("/safe/directory/" + name)
+
+  func VulnerableGuardedOriginalInput public (string:user_input) → string
+    // EXPECTED: Calor0983 Path Traversal
+    ! fs:r
+    let string:name = System.IO.Path.GetFileName(user_input) ?? ""
+    if name == "." || name == ".."
+      return ""
+    return System.IO.File.ReadAllText("/safe/directory/" + user_input)
+
+  func VulnerableUserDeclaredBasename public (string:user_input) → string
+    // EXPECTED: Calor0983 Path Traversal
+    ! fs:r
+    let string:name = PathHelpers.GetFileName(user_input)
+    if name == "." || name == ".."
+      return ""
+    return System.IO.File.ReadAllText("/safe/directory/" + name)
+
+  module PathHelpers
+    func GetFileName public (string:value) → string
+      // EXPECTED: No warnings
+      !
+      return value
