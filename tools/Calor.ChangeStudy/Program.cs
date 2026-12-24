@@ -52,7 +52,7 @@ public static class Program
         var roots = new ConcurrentDictionary<string, CompilationUnitSyntax>(StringComparer.Ordinal);
         var types = new ConcurrentBag<DeclaredType>();
         var globals = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
-        var aliases = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        var aliases = new ConcurrentBag<(string Path, string Name, string Target)>();
         Git.ReadAll(job.GitDir, job.Files, (file, bytes) =>
         {
             var root = Source.Parse(bytes);
@@ -61,7 +61,7 @@ public static class Program
             foreach (var use in root.Usings.Where(u => u.GlobalKeyword != default && u.StaticKeyword == default))
             {
                 if (use.Alias != null)
-                    aliases[use.Alias.Name.Identifier.ValueText] = Source.Dotted(use.NamespaceOrType);
+                    aliases.Add((file.Path, use.Alias.Name.Identifier.ValueText, Source.Dotted(use.NamespaceOrType)));
                 else
                     globals[Source.Dotted(use.NamespaceOrType)] = true;
             }
@@ -72,7 +72,8 @@ public static class Program
         var index = new TypeIndex(
             [.. types.OrderBy(t => t.Path, StringComparer.Ordinal).ThenBy(t => t.FullName, StringComparer.Ordinal)],
             [.. globals.Keys.Order(StringComparer.Ordinal)],
-            new Dictionary<string, string>(aliases));
+            aliases.OrderBy(a => a.Path, StringComparer.Ordinal).DistinctBy(a => a.Name)
+                .ToDictionary(a => a.Name, a => a.Target, StringComparer.Ordinal));
         File.WriteAllText(job.Index, JsonSerializer.Serialize(index, Json));
         var resolver = new Resolver(index);
         return job.Candidates.Select(path => new
@@ -92,7 +93,7 @@ public static class Program
             relaxed = shape.Relaxed,
             exclusion = shape.NumericExclusion,
             guessedTypes = resolver.TakeGuesses(),
-            methods = shape.Methods.Select(m => new { signature = m.Signature, m.Kind, m.Public }).ToArray(),
+            methods = shape.Methods.Select(m => new { m.Identity, m.Kind, m.Public }).ToArray(),
         };
     }
 
@@ -129,9 +130,9 @@ public static class Program
             var newer = Component.Describe(after, resolver);
             foreach (var method in newer.Methods)
             {
-                strictMethods.TryAdd(method.Signature, 0);
+                strictMethods.TryAdd(method.Identity, 0);
                 if (method.Kind == MethodKind.Qualifying)
-                    relaxedMethods.TryAdd(method.Signature, 0);
+                    relaxedMethods.TryAdd(method.Identity, 0);
             }
             var before = Source.Find(root(version.Before), id);
             if (before == null)
@@ -147,17 +148,17 @@ public static class Program
                 .ToArray();
             if (newer.Component && older.Component && changed.Length > 0)
             {
-                strict.Add(new { commit = version.Commit, methods = changed.Select(c => c.Now.Signature).ToArray() });
+                strict.Add(new { commit = version.Commit, methods = changed.Select(c => c.Now.Identity).ToArray() });
                 foreach (var (now, _) in changed)
-                    strictMethods[now.Signature] = strictMethods.GetValueOrDefault(now.Signature) + 1;
+                    strictMethods[now.Identity] = strictMethods.GetValueOrDefault(now.Identity) + 1;
             }
             var qualifying = changed.Where(c =>
                 c.Now.Kind == MethodKind.Qualifying && c.Then!.Kind == MethodKind.Qualifying).ToArray();
             if (qualifying.Length > 0)
             {
-                relaxed.Add(new { commit = version.Commit, methods = qualifying.Select(c => c.Now.Signature).ToArray() });
+                relaxed.Add(new { commit = version.Commit, methods = qualifying.Select(c => c.Now.Identity).ToArray() });
                 foreach (var (now, _) in qualifying)
-                    relaxedMethods[now.Signature] = relaxedMethods.GetValueOrDefault(now.Signature) + 1;
+                    relaxedMethods[now.Identity] = relaxedMethods.GetValueOrDefault(now.Identity) + 1;
             }
         }
 
@@ -315,7 +316,10 @@ public sealed class Resolver
         _bySimpleName = index.Types.ToLookup(t => t.FullName[(t.FullName.LastIndexOf('.') + 1)..], StringComparer.Ordinal);
     }
 
-    /// <summary>Names resolved by simple name alone, because no visible scope holds a declaration.</summary>
+    /// <summary>
+    /// Names resolved by simple name alone, because no visible scope holds a declaration. The
+    /// driver refuses a decision until each one behind a component has been checked by hand.
+    /// </summary>
     public string[] TakeGuesses()
     {
         var result = _guesses.ToArray();
@@ -323,14 +327,18 @@ public sealed class Resolver
         return result;
     }
 
-    public NumericClass Classify(TypeSyntax? type)
+    /// <summary>
+    /// The numeric class of a type, and a name for it that does not depend on how it is spelled:
+    /// the keyword, or the full name of the repository type. Other types keep their spelling.
+    /// </summary>
+    public (NumericClass Class, string Name) Resolve(TypeSyntax type)
     {
         if (type is PredefinedTypeSyntax predefined)
-            return Keyword(predefined.Keyword.ValueText) ?? NumericClass.Other;
-        if (type is not NameSyntax || type.DescendantNodesAndSelf().Any(n => n is GenericNameSyntax))
-            return NumericClass.Other;
-
+            return Keyword(predefined.Keyword.ValueText) ?? (NumericClass.Other, predefined.Keyword.ValueText);
         var name = Source.Dotted(type);
+        if (type is not NameSyntax || type.DescendantNodesAndSelf().Any(n => n is GenericNameSyntax))
+            return (NumericClass.Other, name);
+
         var usings = type.Ancestors().SelectMany(a => a switch
         {
             BaseNamespaceDeclarationSyntax ns => ns.Usings.Select(u => (Scope: Source.Scopes(ns), Using: u)),
@@ -367,9 +375,11 @@ public sealed class Resolver
 
         switch (name.StartsWith("System.", StringComparison.Ordinal) ? name[7..] : name)
         {
-            case "Int32" or "Boolean": return NumericClass.Integer;
-            case "Decimal": return NumericClass.Decimal;
-            case "Double" or "Single": return NumericClass.FloatingPoint;
+            case "Int32": return (NumericClass.Integer, "int");
+            case "Boolean": return (NumericClass.Integer, "bool");
+            case "Decimal": return (NumericClass.Decimal, "decimal");
+            case "Double": return (NumericClass.FloatingPoint, "double");
+            case "Single": return (NumericClass.FloatingPoint, "float");
         }
 
         // Not visible by this lookup (an inherited nested enum, for example): take the first
@@ -377,24 +387,25 @@ public sealed class Resolver
         var guess = _bySimpleName[name[(name.LastIndexOf('.') + 1)..]]
             .FirstOrDefault(t => t.FullName == name || t.FullName.EndsWith("." + name, StringComparison.Ordinal));
         if (guess is not { IntEnum: true })
-            return NumericClass.Other;
-        _guesses.Add($"{name} -> {guess.FullName}");
-        return NumericClass.Integer;
+            return (NumericClass.Other, name);
+        _guesses.Add($"{name} -> {guess.FullName} ({guess.Path})");
+        return (NumericClass.Integer, guess.FullName);
     }
 
     private static string Join(string scope, string name) => scope.Length == 0 ? name : scope + "." + name;
 
-    private NumericClass? Declared(string scope, string name)
+    private (NumericClass, string)? Declared(string scope, string name)
     {
         var declared = _byFullName[Join(scope, name)].FirstOrDefault();
-        return declared == null ? null : declared.IntEnum ? NumericClass.Integer : NumericClass.Other;
+        return declared == null ? null
+            : (declared.IntEnum ? NumericClass.Integer : NumericClass.Other, declared.FullName);
     }
 
-    private static NumericClass? Keyword(string name) => name switch
+    private static (NumericClass, string)? Keyword(string name) => name switch
     {
-        "int" or "bool" => NumericClass.Integer,
-        "decimal" => NumericClass.Decimal,
-        "double" or "float" => NumericClass.FloatingPoint,
+        "int" or "bool" => (NumericClass.Integer, name),
+        "decimal" => (NumericClass.Decimal, name),
+        "double" or "float" => (NumericClass.FloatingPoint, name),
         _ => null,
     };
 }
@@ -402,7 +413,7 @@ public sealed class Resolver
 public enum MethodKind { Qualifying, DecimalOnly, FloatingPointOnly, MixedNumeric, Other }
 
 public sealed record MethodShape(
-    MethodDeclarationSyntax Syntax, string Signature, string Identity, bool Public, MethodKind Kind);
+    MethodDeclarationSyntax Syntax, string Identity, bool Public, MethodKind Kind);
 
 public sealed record ClassShape(bool Component, bool Relaxed, string? NumericExclusion, MethodShape[] Methods);
 
@@ -412,7 +423,7 @@ public static class Component
     public static ClassShape Describe(ClassDeclarationSyntax type, Resolver resolver)
     {
         var methods = type.Members.OfType<MethodDeclarationSyntax>().Select(m => new MethodShape(
-            m, Signature(m), Identity(m), m.Modifiers.Any(SyntaxKind.PublicKeyword), Kind(m, resolver))).ToArray();
+            m, Identity(m, resolver), m.Modifiers.Any(SyntaxKind.PublicKeyword), Kind(m, resolver))).ToArray();
         var publics = methods.Where(m => m.Public).ToArray();
         var shape = Source.TopLevel(type)
             && type.TypeParameterList == null
@@ -440,7 +451,7 @@ public static class Component
             return MethodKind.Other;
         }
         var classes = method.ParameterList.Parameters.Select(p => p.Type).Prepend(method.ReturnType)
-            .Select(resolver.Classify).Distinct().ToHashSet();
+            .Select(t => t == null ? NumericClass.Other : resolver.Resolve(t).Class).ToHashSet();
         return classes.Contains(NumericClass.Other) ? MethodKind.Other
             : classes.Contains(NumericClass.Decimal) && classes.Contains(NumericClass.FloatingPoint) ? MethodKind.MixedNumeric
             : classes.Contains(NumericClass.Decimal) ? MethodKind.DecimalOnly
@@ -448,25 +459,17 @@ public static class Component
             : MethodKind.Qualifying;
     }
 
-    // Type spelling without trivia; the BCL names of the keyword types count as the keyword.
-    private static string Spelling(TypeSyntax? type) => type == null ? "?" : Source.Dotted(type) switch
-    {
-        "Int32" or "System.Int32" => "int",
-        "Boolean" or "System.Boolean" => "bool",
-        var text => text,
-    };
-
-    private static string Name(MethodDeclarationSyntax m) =>
-        (m.ExplicitInterfaceSpecifier is { } e ? Source.Dotted(e.Name) + "." : "")
-        + m.Identifier.ValueText + (m.TypeParameterList is { } p ? "`" + p.Parameters.Count : "");
-
-    private static string Signature(MethodDeclarationSyntax m) =>
-        Name(m) + "(" + string.Join(",", m.ParameterList.Parameters.Select(p => Spelling(p.Type))) + ")";
-
-    /// <summary>Registration 3.4: name, return type, parameter types and parameter names.</summary>
-    private static string Identity(MethodDeclarationSyntax m) =>
-        Spelling(m.ReturnType) + " " + Name(m)
-        + "(" + string.Join(",", m.ParameterList.Parameters.Select(p => Spelling(p.Type) + " " + p.Identifier.ValueText)) + ")";
+    /// <summary>
+    /// Registration 3.4: name, return type, parameter types and parameter names. Types compare by
+    /// what they resolve to; a parameter's `ref`, `out` or `in` is part of its type.
+    /// </summary>
+    private static string Identity(MethodDeclarationSyntax m, Resolver resolver) =>
+        resolver.Resolve(m.ReturnType).Name + " "
+        + (m.ExplicitInterfaceSpecifier is { } e ? Source.Dotted(e.Name) + "." : "")
+        + m.Identifier.ValueText + (m.TypeParameterList is { } p ? "`" + p.Parameters.Count : "")
+        + "(" + string.Join(", ", m.ParameterList.Parameters.Select(q =>
+            string.Concat(q.Modifiers.Select(x => x.ValueText + " "))
+            + (q.Type == null ? "?" : resolver.Resolve(q.Type).Name) + " " + q.Identifier.ValueText)) + ")";
 
     public static bool SameBody(MethodDeclarationSyntax a, MethodDeclarationSyntax b)
     {

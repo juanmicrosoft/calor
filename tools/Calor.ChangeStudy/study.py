@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -43,6 +44,7 @@ TERMS = {"pricing", "discount", "discounts", "quota", "quotas", "entitlement", "
          "fee", "fees", "tax", "taxes", "shipping", "ratelimit", "ratelimiter"}
 LIMIT_WORDS = {"limit", "limits", "limiter", "limiting", "limited"}
 MIN_CHANGES = 20
+VERSION = hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("Program.cs", "study.py"))).hexdigest()[:16]
 
 
 def run(cmd, stdin: bytes | None = None, env=None) -> bytes:
@@ -95,8 +97,8 @@ def pin(name: str) -> dict:
     if info is None or info.get("visibility") != "public":
         return {"name": name, "dropped": "not public"}
     head = api(f"repos/{quote(owner)}/{quote(repo)}/commits/{quote(info['default_branch'], safe='')}")
-    if head is None:
-        return {"name": name, "dropped": "no default-branch head"}
+    if head is None:  # public but unreadable: a branch renamed meanwhile, or an empty repository
+        raise RuntimeError(f"{name} is public but has no head on {info['default_branch']}; list again")
     return {"name": name, "url": info["clone_url"], "branch": info["default_branch"], "commit": head["sha"],
             "stars": info["stargazers_count"], "licence": (info.get("license") or {}).get("spdx_id")}
 
@@ -229,7 +231,7 @@ def examine(repo: dict, cache: Path) -> dict:
     files = tree(objects, commit)
     source = {p: o for p, o in files.items() if p.lower().endswith(".cs")}
     candidates = sorted((p for p in files if is_candidate(p)), key=ordinal)
-    result = {"name": repo["name"], "commit": commit, "candidateFiles": candidates, "classes": []}
+    result = {"name": repo["name"], "commit": commit, "tool": VERSION, "candidateFiles": candidates, "classes": []}
     if candidates:
         # A depth-one fetch brings every blob of the pinned tree in one pack.
         if not (work / "snapshot-ready").exists():
@@ -263,6 +265,14 @@ def examine(repo: dict, cache: Path) -> dict:
     return result
 
 
+def current(path: Path, repo: dict) -> dict | None:
+    """The stored result, if this version of the tool wrote it for this commit."""
+    if not path.exists():
+        return None
+    result = json.loads(path.read_text())
+    return result if (result["commit"], result["tool"]) == (repo["commit"], VERSION) else None
+
+
 def cmd_select(args):
     manifest = json.loads(args.manifest.read_text())
     repos = [r for r in manifest["repositories"] + manifest["namedOnly"] if "dropped" not in r]
@@ -274,7 +284,7 @@ def cmd_select(args):
 
     def one(repo):
         out = args.results / (repo["name"].replace("/", "__") + ".json")
-        if out.exists() and json.loads(out.read_text())["commit"] == repo["commit"]:
+        if current(out, repo):
             return None
         begun = time.monotonic()
         try:
@@ -298,7 +308,8 @@ def cmd_select(args):
 
 def decide(manifest: dict, results: dict[str, dict]) -> dict:
     def components(name):
-        return [{"repository": name, "path": c["path"], "id": c["id"], "changes": len(c["changes"])}
+        return [{"repository": name, "path": c["path"], "id": c["id"], "changes": len(c["changes"]),
+                 "guessedTypes": c["guessedTypes"]}
                 for c in results[name]["classes"] if c["component"]]
 
     listed = [r["name"] for r in manifest["repositories"] if "dropped" not in r]
@@ -308,6 +319,7 @@ def decide(manifest: dict, results: dict[str, dict]) -> dict:
     eligible_named = [r["name"] for r in named if (r["licence"] or "").lower() in LICENCES]
     named_components = [c for name in eligible_named for c in components(name)]
     reaching = [c for c in rule if c["changes"] >= MIN_CHANGES]
+    guessed = [c for c in rule + named_components if c["guessedTypes"]]
     totals: dict[str, int] = {}
     for name in listed:
         for key, value in results[name]["counts"].items():
@@ -323,6 +335,7 @@ def decide(manifest: dict, results: dict[str, dict]) -> dict:
                         else f"{c['changes']} behaviour changes, fewer than {MIN_CHANGES}"} for c in rule],
         "namedComponents": named_components,
         "needCompileTest": reaching,
+        "guessesToCheck": guessed,
         "outcome": "compile test needed" if reaching else "no public component found",
     }
 
@@ -334,12 +347,13 @@ def cmd_decide(args):
         if "dropped" in repo:
             continue
         path = args.results / (repo["name"].replace("/", "__") + ".json")
-        if not path.exists() or json.loads(path.read_text())["commit"] != repo["commit"]:
-            raise SystemExit(f"no complete result for {repo['name']}; run select first")
-        results[repo["name"]] = json.loads(path.read_text())
+        found = current(path, repo)
+        if found is None:
+            raise SystemExit(f"no current result for {repo['name']}; run select first")
+        results[repo["name"]] = found
     selection = decide(manifest, results)
     args.selection.write_text(json.dumps(selection, indent=1) + "\n")
-    print(json.dumps({k: selection[k] for k in ("examined", "totals", "outcome")}, indent=1))
+    print(json.dumps({k: selection[k] for k in ("examined", "totals", "needCompileTest", "guessesToCheck", "outcome")}, indent=1))
 
 
 # --- self-test -------------------------------------------------------------------------------
@@ -380,13 +394,14 @@ def cmd_self_test(args):
 
         def tax(body, name="Tax", extra=""):
             return (f"using Money = System.Int32;\nnamespace Shop;\npublic class {name}\n{{\n"
-                    f"    public Money Rate(Tier tier, int amount) {{ {body} }}\n    private int Floor() => 0;\n{extra}}}\n")
+                    f"    public Money Rate(Tier tier, int amount) {{ {body} }}\n    private int Floor() => 0;\n    int F(int a) => 0; int F(ref int a) => 1;\n{extra}}}\n")
 
         commit({"src/Tier.cs": "// enum Fake\nnamespace Shop;\npublic enum\n  Tier { A, B }\npublic enum Small\n : byte { X }\n",
                 "café/Tax.cs": tax("return amount;")})
         for i in range(3):                                      # 3 behaviour changes
             commit({"café/Tax.cs": tax(f"return amount + {i};")})
-        commit({"café/Tax.cs": tax("return amount +  2; /* note */")})       # trivia: no change
+        # trivia, and the same types spelled differently
+        commit({"café/Tax.cs": tax("return amount +  2; /* note */").replace("Tier tier", "Shop.Tier tier").replace("Money Rate", "int Rate")})       # trivia: no change
         commit({"Billing/Tax.cs": tax("return amount + 2;")}, remove=["café/Tax.cs"])   # rename
         g("checkout", "-q", "-b", "side")
         commit({"Billing/Tax.cs": tax("return amount + 7;")})
@@ -411,8 +426,8 @@ def cmd_self_test(args):
         assert result["candidateFiles"] == ["Billing/Tax.cs", "src/Discount.cs", "src/Fee.cs", "src/Quota.cs"], result["candidateFiles"]
         found = by["Shop|Tax"]
         assert found["component"] and len(found["changes"]) == 5, found
-        assert found["perMethod"] == {"Rate(Tier,int)": 4, "Floor()": 1}, found
-        assert by["Shop|Discount"]["component"] and by["Shop|Discount"]["perMethod"] == {"Any(int)": 0}
+        assert found["perMethod"] == {"int Rate(Shop.Tier tier, int amount)": 4, "int Floor()": 1, "int F(ref int a)": 0, "int F(int a)": 1}, found
+        assert by["Shop|Discount"]["component"] and by["Shop|Discount"]["perMethod"] == {"bool Any(int a)": 0}
         assert by["Shop|Fee"]["exclusion"] == "decimal" and by["Shop|FeeText"]["exclusion"] is None
         assert by["Shop|FeePart"]["exclusion"] is None
         assert not by["Shop|FeeSmall"]["component"] and by["Shop|FeeSmall"]["relaxed"]
