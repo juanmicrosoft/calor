@@ -248,13 +248,33 @@ public sealed class ObligationSolver : IDisposable
             }
         }
 
+        // A write stores its value converted to the variable's type, and the runtime guard reads
+        // the stored value. When the conversion changes the value's type, judge that value. A
+        // literal condition means the substitution was refused, and stays as it is.
+        var condition = obligation.Condition;
+        if (obligation.Write is { } write && condition is not BoolLiteralNode)
+        {
+            if (!translator.TryBindStoredValue(write.Value, write.Type, out var stored, out var refusal))
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                    $"The value written to '{obligation.ParameterName}' {refusal}. Runtime check kept.")));
+                obligation.SolverDuration = sw.Elapsed;
+                return;
+            }
+            if (stored != null)
+            {
+                condition = FactCollector.SubstituteSelfRefStatic(write.Predicate, stored);
+                localDefinitions.Add(write.Value);
+            }
+        }
+
         // Translate the obligation condition
-        var conditionExpr = scalarCondition ?? translator.TranslateBoolExpr(obligation.Condition);
+        var conditionExpr = scalarCondition ?? translator.TranslateBoolExpr(condition);
         if (conditionExpr == null)
         {
             obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
-                translator.DiagnoseBoolExprFailure(obligation.Condition)
-                ?? translator.DiagnoseTranslationFailure(obligation.Condition)
+                translator.DiagnoseBoolExprFailure(condition)
+                ?? translator.DiagnoseTranslationFailure(condition)
                 ?? "Obligation condition could not be translated to Z3")));
             obligation.SolverDuration = sw.Elapsed;
 
@@ -405,7 +425,7 @@ public sealed class ObligationSolver : IDisposable
             // that needs it to complete without overflow is Assumed (guard kept), not Discharged.
             var arithmeticSafety = !_checkIntegerOverflow ? _ctx.MkTrue()
                 : scalarCondition != null ? scalarSafety
-                : localDefinitions.Prepend(obligation.Condition)
+                : localDefinitions.Prepend(condition)
                     .Select(translator.GetCheckedArithmeticSafety)
                     .Aggregate((BoolExpr?)_ctx.MkTrue(), (all, next) => all == null || next == null ? null : _ctx.MkAnd(all, next));
             if (arithmeticSafety == null)
@@ -516,7 +536,8 @@ public sealed class ObligationSolver : IDisposable
 
             var witnesses = scalarCondition != null && status == Status.SATISFIABLE
                 ? translator.ExitWitnesses(info.Parameters).Where(p => info.Parameters.Any(input => input.Name == p.Key)).ToDictionary()
-                : translator.Variables;
+                : translator.Variables.Where(p => !p.Key.StartsWith(ContractTranslator.StoredValuePrefix, StringComparison.Ordinal))
+                    .ToDictionary();
             obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.SolverVerdict(
                 status, solver.CheckedSolver, solver.TranslateVariables(witnesses), SatPolarity.SatIsRefutation))
                 .WithModelDependencies(ModelDependencies()));

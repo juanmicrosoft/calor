@@ -167,6 +167,18 @@ public sealed class TupleWriteObligationTests
             Verify(Function(parameters, body), out _).ObligationResults!.Obligations,
             obligation => obligation.Kind == ObligationKind.ProofObligation).Status;
 
+    // The guard reads the variable once, after both stores, so the first value is never checked.
+    [Theory]
+    [InlineData("int:i | (# != 1)")]
+    [InlineData("long:i | ((# << 32) == #)")]
+    public void AnOverwrittenElementIsNotRefuted(string parameter)
+    {
+        var options = Verify($"module P\n  func F public ({parameter}) → void\n    !\n    set (i, i) (1, 0)\n", out var result);
+        Assert.False(result.HasErrors, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.All(options.ObligationResults!.Obligations.Where(o => o.Kind == ObligationKind.Subtype),
+            obligation => Assert.Equal(ObligationStatus.Unsupported, obligation.Status));
+    }
+
     private static CompilationOptions Verify(string source, out CompilationResult result, bool verify = true, bool elide = true)
     {
         var options = new CompilationOptions

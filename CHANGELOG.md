@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
   `set (i, j) (j, i)` now throws `ArgumentOutOfRangeException` when `j` is
   negative; before, the program carried on with the invalid value. The check
   runs after the whole tuple is stored, not before each store (#2262).
+- The verifier now checks a refinement on the value a variable actually stores.
+  Assigning an `int` to a `long` converts it first, and some predicates change
+  meaning at the new width: `(# << 32) == #` is true for the `int` 1 but false
+  for the `long` 1. The verifier used the `int`, so it could prove a write that
+  throws at run time, or reject one that is safe. If it cannot model a
+  conversion, it now leaves the write unproved and keeps the runtime check
+  (#2266).
 
 ## [0.35.0] - 2026-12-22
 

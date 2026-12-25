@@ -98,6 +98,13 @@ public sealed class Obligation
     public string? CheckedRefinement { get; internal set; }
 
     /// <summary>
+    /// For the Subtype obligation of a write: its predicate over <c>#</c>, the assigned value, and
+    /// the declared type of the variable, or null when that type is not certain. The runtime guard
+    /// reads the stored value, so the solver judges the predicate after the conversion.
+    /// </summary>
+    internal (ExpressionNode Predicate, ExpressionNode Value, string? Type)? Write { get; set; }
+
+    /// <summary>
     /// For ProofObligation: the source proof ID from §PROOF{id}.
     /// Used by CSharpEmitter to match obligations to AST nodes.
     /// </summary>

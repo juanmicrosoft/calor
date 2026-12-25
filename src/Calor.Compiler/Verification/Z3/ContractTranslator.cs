@@ -104,6 +104,61 @@ public sealed class ContractTranslator
         return new ReferenceNode(definition.Span, name);
     }
 
+    // Not a Calor identifier, so no source name can read this variable or capture it.
+    internal const string StoredValuePrefix = "<stored>";
+
+    /// <summary>
+    /// Models the implicit conversion of a written value to the declared type of its variable.
+    /// <paramref name="stored"/> is a read of the converted value, or null when the value already
+    /// has that type or is not a modeled scalar (then the caller's own translation decides).
+    /// Returns false when the conversion is not modeled: only conversions that keep the value are.
+    /// </summary>
+    internal bool TryBindStoredValue(ExpressionNode value, string? typeName, out ReferenceNode? stored,
+        out string? refusal)
+    {
+        stored = null;
+        refusal = null;
+        var translated = Translate(value);
+        if (translated is not (BitVecExpr or BoolExpr))
+            return true;
+        var type = typeName == null ? null : CanonicalScalarType(typeName);
+        if (translated is BoolExpr && type == "bool")
+            return true;
+        if (translated is BitVecExpr bits && type != null && TryGetIntegerType(type, out var width, out var signed))
+        {
+            if (bits.SortSize == width && IsSigned(bits) == signed)
+                return true;
+            BitVecExpr? converted = null;
+            if (bits.Simplify() is BitVecNum number)
+            {
+                var constant = number.BigInteger;
+                if (IsSigned(bits) && constant >= System.Numerics.BigInteger.One << (int)(bits.SortSize - 1))
+                    constant -= System.Numerics.BigInteger.One << (int)bits.SortSize;
+                var limit = System.Numerics.BigInteger.One << (int)(signed ? width - 1 : width);
+                if (constant < limit && constant >= (signed ? -limit : 0))
+                    converted = _ctx.MkBV(constant.ToString(System.Globalization.CultureInfo.InvariantCulture), width);
+            }
+            else if (width > bits.SortSize && (signed || !IsSigned(bits)))
+            {
+                converted = ConvertIntegral(bits, width, signed);
+            }
+            if (converted != null)
+            {
+                var ordinal = _bindingConstraints.Count;
+                string name;
+                do { name = $"{StoredValuePrefix}{ordinal++}"; } while (IsKnownVariable(name));
+                DeclareVariable(name, type);
+                _bindingConstraints.Add(_ctx.MkEq(_variables[name].Expr, converted));
+                stored = new ReferenceNode(value.Span, name);
+                return true;
+            }
+        }
+        refusal = typeName == null
+            ? "goes to a variable whose declared type is not certain"
+            : $"is converted to '{typeName}', and that conversion is not modeled";
+        return false;
+    }
+
     /// <summary>#1413 (S2 R-NUM): whether an expression holds an INT: literal the verifier refuses (D2).</summary>
     internal static bool ContainsRefusedLiteral(AstNode node)
         => node is IntLiteralNode literal && IsRefusedLiteral(literal)
