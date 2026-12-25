@@ -171,8 +171,21 @@ longer drift apart unnoticed.
 |---|---:|
 | Release 0.31 | 3 |
 | The initial 0.35 release (patch zero), including proof claims in its notes | No minimum; scheduled release-commit sweep required |
-| Enter the 0.36 external pilot | No minimum; healthy scheduled sweep and candidate readiness required |
+| Enter the 0.36 component integration | No minimum; healthy scheduled sweep and candidate readiness required |
 | Claim a proof in any other release's notes | 14 |
+
+**0.36 agent-operated scope amendment, 2026-12-25.** The
+[roadmap amendment](plans/roadmap-0.31-0.39.md#036), effective on maintainer
+merge, replaces external recruitment/consent for the agent-operated component
+exercise with separate fresh-context integration and recovery agents. It
+does not assert external consent or independent adoption. The healthy scheduled
+sweep, fresh immutable-candidate readiness, artifact identity, compatibility
+and failure controls below still apply. Human-governed obligations, acceptance
+and budget revisions still require actual owner authorization. Recovery means
+the original implementation agent is unavailable, not all coding agents.
+The December 24 calendar exception carries over unchanged. Release publication,
+proof-claim rules and the milestone close-out checklist are unchanged; this
+scope amendment authorizes no Calor NuGet/GitHub release.
 
 **0.36 pilot-entry amendment, 2026-12-24.** Recorded by the agent from the
 maintainer's explicit direction in the 0.36 execution session: remove the
