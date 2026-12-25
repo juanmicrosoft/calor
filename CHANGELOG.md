@@ -22,6 +22,11 @@ All notable changes to this project will be documented in this file.
   throws at run time, or reject one that is safe. If it cannot model a
   conversion, it now leaves the write unproved and keeps the runtime check
   (#2266).
+- **False proofs about division are fixed.** `x / 0`, `x % 0` and the smallest
+  integer divided by `-1` throw. The verifier gave each of them a value, so it
+  could prove a refinement or `proof` whose check throws, and then remove that
+  check. It could also reject a safe write. Now a proof that needs a division
+  to succeed is conditional, and the runtime check stays (#2270).
 
 ## [0.35.0] - 2026-12-22
 

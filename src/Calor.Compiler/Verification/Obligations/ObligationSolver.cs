@@ -320,6 +320,18 @@ public sealed class ObligationSolver : IDisposable
             // rebind a name it reads — asserting `§Q (> x -1)` after `§ASSIGN x -5`
             // discharged `§PROOF (> x -1)` and deleted its guard (a false proof).
             var preconditionExprs = new List<BoolExpr>();
+            // A condition that held at run time was evaluated without throwing, so its divisions
+            // completed. The solver's division never throws: say so, or a state that throws passes
+            // for a counterexample. A quantifier may stop early, so its divisions may not have run.
+            BoolExpr Completed(ExpressionNode source, BoolExpr held)
+            {
+                if (!FunctionBodyEncoder.ContainsDivision(source))
+                    return held;
+                if (!ContainsQuantifier(source) && translator.GetDivisionSafety(source) is { } completed)
+                    return _ctx.MkAnd(held, completed);
+                inexact.Add("a division in an assumed condition could not be modeled");
+                return held;
+            }
             foreach (var pre in info.Preconditions)
             {
                 if (!isEntry && info.Facts.IsStaleAfterEntry(pre.Condition))
@@ -330,6 +342,7 @@ public sealed class ObligationSolver : IDisposable
                 var preExpr = translator.TranslateBoolExpr(pre.Condition);
                 if (preExpr != null)
                 {
+                    preExpr = Completed(pre.Condition, preExpr);
                     preconditionExprs.Add(preExpr);
                     solver.Assert(preExpr);
                 }
@@ -355,7 +368,7 @@ public sealed class ObligationSolver : IDisposable
                     if (factExpr != null)
                     {
                         usesThrowFallthrough |= fact.IsThrowFallthrough;
-                        solver.Assert(factExpr);
+                        solver.Assert(Completed(fact.Fact, factExpr));
                     }
                     else
                     {
@@ -434,14 +447,31 @@ public sealed class ObligationSolver : IDisposable
                     "Obligation checked-arithmetic safety could not be modeled. Runtime check kept.")));
                 return;
             }
+            // Division and remainder throw on a zero divisor and on MinValue by -1 whatever the
+            // overflow mode, so a proof that needs them to complete is Assumed too. An operand that
+            // throws before the check runs needs nothing: the check it skips is not missed.
+            // A scalar proof never contains a division.
+            BoolExpr? divisionSafety = _ctx.MkTrue();
+            foreach (var evaluated in scalarCondition != null ? [] : localDefinitions.Prepend(condition).Where(FunctionBodyEncoder.ContainsDivision))
+                divisionSafety = divisionSafety != null && translator.GetDivisionSafety(evaluated) is { } divides
+                    ? _ctx.MkAnd(divisionSafety, divides) : null;
+            if (divisionSafety == null)
+            {
+                obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
+                    "Whether the obligation's division completes could not be modeled. Runtime check kept.")));
+                return;
+            }
             AssertBindings();
+            var divisionAssumed = !Z3Verifier.ArithmeticSafetyEntailed(_ctx, solver, [divisionSafety]);
+            solver.Assert(divisionSafety);
             var arithmeticAssumed = !Z3Verifier.ArithmeticSafetyEntailed(_ctx, solver, [arithmeticSafety]);
             solver.Assert(arithmeticSafety);
             var safeState = solver.Check();
             if (safeState == Status.UNSATISFIABLE || scalarCondition != null && safeState != Status.SATISFIABLE)
             {
                 obligation.ApplyOutcome(ProofOutcome.Assign(ProofEvidence.Unsupported(
-                    "No overflow-free state satisfies the modeled obligation assumptions. Runtime check kept.")));
+                    (divisionSafety.IsTrue ? "No overflow-free state" : "No state without overflow or a throwing division")
+                    + " satisfies the modeled obligation assumptions. Runtime check kept.")));
                 return;
             }
 
@@ -461,7 +491,7 @@ public sealed class ObligationSolver : IDisposable
             // `(> (len #) INT:0)` is carried by a null-blind model. Assumed maps
             // away from Discharged (ProofOutcome.ToObligationStatus), so the guard survives.
             if (status == Status.UNSATISFIABLE
-                && (translator.RequiresStringAssumption || translator.TouchedNullableReferenceSort || arithmeticAssumed))
+                && (translator.RequiresStringAssumption || translator.TouchedNullableReferenceSort || arithmeticAssumed || divisionAssumed))
             {
                 // Name the divergence that ACTUALLY carried the proof. An earlier revision
                 // parameterized the assumption list but left the reason hardcoded to the string
@@ -473,6 +503,11 @@ public sealed class ObligationSolver : IDisposable
                 {
                     assumptions.Add(Z3Verifier.CheckedArithmeticAssumption);
                     reasons.Add("checked arithmetic completing without overflow");
+                }
+                if (divisionAssumed)
+                {
+                    assumptions.Add(Z3Verifier.ObligationDivisionAssumption);
+                    reasons.Add("every division completing (a zero divisor, or MinValue by -1, throws)");
                 }
                 if (translator.RequiresStringAssumption)
                 {
@@ -555,6 +590,10 @@ public sealed class ObligationSolver : IDisposable
                 translator.PopSelfVariable();
         }
     }
+
+    private static bool ContainsQuantifier(AstNode node)
+        => node is ForallExpressionNode or ExistsExpressionNode
+            || Analysis.RecursiveAstWalker.GetAllChildren(node).Any(ContainsQuantifier);
 
     private static Dictionary<string, FunctionInfo> BuildFunctionInfo(ModuleNode module)
     {

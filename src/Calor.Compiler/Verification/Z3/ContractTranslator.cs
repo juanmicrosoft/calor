@@ -1607,14 +1607,24 @@ public sealed class ContractTranslator
             ? (-(System.Numerics.BigInteger.One << (width - 1)), (System.Numerics.BigInteger.One << (width - 1)) - 1)
             : (System.Numerics.BigInteger.Zero, (System.Numerics.BigInteger.One << width) - 1);
 
-    internal BoolExpr? GetCheckedArithmeticSafety(ExpressionNode node)
+    /// <summary>The condition under which every overflow-checked operation evaluated by
+    /// <paramref name="node"/> completes. Division is not covered: see <see cref="GetDivisionSafety"/>.</summary>
+    internal BoolExpr? GetCheckedArithmeticSafety(ExpressionNode node) => GetArithmeticSafety(node, division: false);
+
+    /// <summary>The condition under which every division and remainder evaluated by
+    /// <paramref name="node"/> completes: the divisor is not zero, and a signed operation is not
+    /// <c>MinValue</c> by <c>-1</c>. C# throws there with overflow checking on or off, while the
+    /// solver's operators return a value. Null when a condition cannot be modeled.</summary>
+    internal BoolExpr? GetDivisionSafety(ExpressionNode node) => GetArithmeticSafety(node, division: true);
+
+    private BoolExpr? GetArithmeticSafety(ExpressionNode node, bool division)
     {
         switch (node)
         {
             case BinaryOperationNode binary:
             {
-                var leftSafety = GetCheckedArithmeticSafety(binary.Left);
-                var rightSafety = GetCheckedArithmeticSafety(binary.Right);
+                var leftSafety = GetArithmeticSafety(binary.Left, division);
+                var rightSafety = GetArithmeticSafety(binary.Right, division);
                 if (leftSafety == null || rightSafety == null)
                     return null;
                 if (binary.Operator is BinaryOperator.And or BinaryOperator.Or)
@@ -1624,6 +1634,9 @@ public sealed class ContractTranslator
                         _ctx.MkImplies(binary.Operator == BinaryOperator.And ? left : _ctx.MkNot(left), rightSafety));
                 }
                 var operandsSafe = _ctx.MkAnd(leftSafety, rightSafety);
+                if (division)
+                    return binary.Operator is not (BinaryOperator.Divide or BinaryOperator.Modulo) ? operandsSafe
+                        : GetDivisorCondition(binary) is { } divides ? _ctx.MkAnd(operandsSafe, divides) : null;
                 if (binary.Operator is not (BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply))
                     return operandsSafe;
                 var operands = GetDivModOperands(binary.Left, binary.Right);
@@ -1646,8 +1659,8 @@ public sealed class ContractTranslator
             }
             case UnaryOperationNode unary:
             {
-                var operandSafety = GetCheckedArithmeticSafety(unary.Operand);
-                if (operandSafety == null || unary.Operator != UnaryOperator.Negate)
+                var operandSafety = GetArithmeticSafety(unary.Operand, division);
+                if (operandSafety == null || division || unary.Operator != UnaryOperator.Negate)
                     return operandSafety;
                 if (Translate(unary.Operand) is not BitVecExpr operand)
                     return null;
@@ -1659,9 +1672,9 @@ public sealed class ContractTranslator
             case ConditionalExpressionNode conditional:
             {
                 var condition = TranslateBoolExpr(conditional.Condition);
-                var conditionSafety = GetCheckedArithmeticSafety(conditional.Condition);
-                var trueSafety = GetCheckedArithmeticSafety(conditional.WhenTrue);
-                var falseSafety = GetCheckedArithmeticSafety(conditional.WhenFalse);
+                var conditionSafety = GetArithmeticSafety(conditional.Condition, division);
+                var trueSafety = GetArithmeticSafety(conditional.WhenTrue, division);
+                var falseSafety = GetArithmeticSafety(conditional.WhenFalse, division);
                 return condition == null || conditionSafety == null || trueSafety == null || falseSafety == null
                     ? null
                     : _ctx.MkAnd(conditionSafety, (BoolExpr)_ctx.MkITE(condition, trueSafety, falseSafety));
@@ -1669,22 +1682,22 @@ public sealed class ContractTranslator
             case ImplicationExpressionNode implication:
             {
                 var antecedent = TranslateBoolExpr(implication.Antecedent);
-                var antecedentSafety = GetCheckedArithmeticSafety(implication.Antecedent);
-                var consequentSafety = GetCheckedArithmeticSafety(implication.Consequent);
+                var antecedentSafety = GetArithmeticSafety(implication.Antecedent, division);
+                var consequentSafety = GetArithmeticSafety(implication.Consequent, division);
                 return antecedent == null || antecedentSafety == null || consequentSafety == null
                     ? null
                     : _ctx.MkAnd(antecedentSafety, _ctx.MkImplies(antecedent, consequentSafety));
             }
             case ForallExpressionNode forall:
-                return GetQuantifiedArithmeticSafety(forall.BoundVariables, forall.Body);
+                return GetQuantifiedArithmeticSafety(forall.BoundVariables, forall.Body, division);
             case ExistsExpressionNode exists:
-                return GetQuantifiedArithmeticSafety(exists.BoundVariables, exists.Body);
+                return GetQuantifiedArithmeticSafety(exists.BoundVariables, exists.Body, division);
             default:
             {
                 var conditions = new List<BoolExpr>();
                 foreach (var child in Analysis.RecursiveAstWalker.GetAllChildren(node).OfType<ExpressionNode>())
                 {
-                    var condition = GetCheckedArithmeticSafety(child);
+                    var condition = GetArithmeticSafety(child, division);
                     if (condition == null)
                         return null;
                     conditions.Add(condition);
@@ -1694,8 +1707,21 @@ public sealed class ContractTranslator
         }
     }
 
+    private BoolExpr? GetDivisorCondition(BinaryOperationNode division)
+    {
+        if (GetDivModOperands(division.Left, division.Right) is not var (dividend, divisor, signed))
+            return null;
+        var width = divisor.SortSize;
+        var nonZero = _ctx.MkNot(_ctx.MkEq(divisor, _ctx.MkBV(0, width)));
+        if (!signed)
+            return nonZero;
+        var minValue = _ctx.MkBVSHL(_ctx.MkBV(1, width), _ctx.MkBV(width - 1, width));
+        return _ctx.MkAnd(nonZero, _ctx.MkNot(_ctx.MkAnd(
+            _ctx.MkEq(dividend, minValue), _ctx.MkEq(divisor, _ctx.MkBVNeg(_ctx.MkBV(1, width))))));
+    }
+
     private BoolExpr? GetQuantifiedArithmeticSafety(
-        IReadOnlyList<QuantifierVariableNode> variables, ExpressionNode body)
+        IReadOnlyList<QuantifierVariableNode> variables, ExpressionNode body, bool division)
     {
         PushScope();
         try
@@ -1709,7 +1735,7 @@ public sealed class ContractTranslator
                 _variables[variable.Name] = (value, variable.TypeName);
                 bound.Add(value);
             }
-            var safety = GetCheckedArithmeticSafety(body);
+            var safety = GetArithmeticSafety(body, division);
             return safety == null ? null : _ctx.MkForall(bound.ToArray(), safety);
         }
         finally

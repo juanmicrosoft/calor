@@ -36,6 +36,13 @@ public sealed class Z3Verifier : IDisposable
     public const string ContractExpressionDivisionAssumption =
         "exceptional-paths:contract-division — every division/modulo divisor inside §Q/§S on a verified state is nonzero; a zero divisor makes the runtime contract check itself throw";
 
+    /// <summary>
+    /// The same for a refinement or <c>proof</c> obligation (#2270). It also names the second
+    /// throwing case, which a nonzero divisor does not rule out.
+    /// </summary>
+    public const string ObligationDivisionAssumption =
+        "exceptional-paths:obligation-division — every division/modulo the obligation evaluates completes: its divisor is nonzero and it is not the smallest signed value by -1; otherwise it throws and runtime guards are retained";
+
     public const string CheckedArithmeticAssumption =
         "checked-arithmetic — modeled integer operations complete without overflow; overflowing operations throw and runtime guards are retained";
 
@@ -1271,7 +1278,7 @@ public static class FunctionBodyEncoder
             out modelDependencies, arithmeticSafetyOnly, initial, AtExit, outputType == null);
     }
 
-    private static bool ContainsDivision(AstNode node)
+    internal static bool ContainsDivision(AstNode node)
         => node is BinaryOperationNode { Operator: BinaryOperator.Divide or BinaryOperator.Modulo }
             || Calor.Compiler.Analysis.RecursiveAstWalker.GetAllChildren(node).Any(ContainsDivision);
 
