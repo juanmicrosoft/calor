@@ -289,15 +289,70 @@ deployment and recovery remain required. It does not change release
 proof-claim requirements, authorize a release or lift another milestone's
 prerequisites. No issue is moved or displaced.
 
-**Pilot entry criteria** (all required)
+**Agent-operated integration amendment (2026-12-25).** Agent-prepared from
+the maintainer's direction in the 0.36 execution session: "please adjust plan
+to allow an agent to complete the work", following the agreed framing of
+agent-operated integration under human-governed acceptance. This is a change
+of scope, not a finding that the original external-pilot criteria were met.
+It takes effect on maintainer merge of this amendment. It supersedes the
+external recruitment and consent prerequisites for #1697 and #1701 to #1707,
+and the held-capacity restriction in the second engineering entry above.
+External adoption validation is deferred; outcome F/F1, contact counts and
+the original external-pilot record remain unchanged.
 
-- A dated #1833 consent record names the external maintainer. Otherwise the pilot stays held and the fallback table applies.
-- #1694 closed with a disposition for every failure, no open issue carries the soundness-sweep label, and healthy scheduled sweep evidence covers the pilot's compiler and registered packet, with fresh candidate readiness under #1704. No consecutive-day minimum or post-freeze waiting period applies.
-- Edition in force with the written compatibility promise: declared (#1805, or #1846 after a 0.32 deferral), re-affirmed (#1846), and the #1084 marker in the compiler release the pilot pins.
+**Outcome.** A separate coding agent can integrate, build, modify, diagnose,
+deploy and recover a useful Calor component inside an existing application
+without the original implementation agent's private context. Report this as
+**agent-to-agent maintainability evidence, non-independent**, not external
+adoption, human-independent operation or a measured language advantage.
+
+**Roles and authority.** The coordinating agent may select a component,
+prepare the baseline and execute reversible engineering under the defaults
+below. A fresh-context integration agent uses the published instructions,
+source and recorded handoff, not the implementation agent's conversation.
+The project owner retains authority over public obligations, acceptance tests,
+budgets and approval records. Another agent can prepare or review those inputs
+but cannot supply human approval. Existing owner-approved inputs may be reused;
+new or changed governed inputs require the actual owner's revision-specific
+approval under #1702. Candidate discovery and baseline work do not wait for
+that approval; provisional results cannot be called accepted. This delegation
+does not authorize access to another repository, production deployment,
+spend, signing credentials or repository-setting changes.
+
+**Execution defaults and issue acceptance.** These changes replace only the
+external-participant and author-unavailability requirements in the child
+issues; their technical evidence and dependencies remain required.
+
+| Issue | Agent-executable scope and evidence needed to close |
+|---|---|
+| #1701 | Select one real component in an existing application within an already authorized checkout, including an existing developer tool if it has a genuine use. Do not create a toy solely to obtain proofs. Record the API, bounded useful improvement, maintained-source ownership, compatibility promise and pinned edition, supported forms and gaps, representative inputs, target matrix, current costs, and an executed clean baseline with exact source/toolchain/artifact identities. Record who controls acceptance inputs and their approval status; keep held-out checks outside the implementation agent's write authority. Replace recruitment/consent with the agent role and access/handoff record. Close only when the selection package and required owner sign-off exist. |
+| #1702 | Apply the delivered classifier and locked-head controls to the selected component. Keep obligation, acceptance and budget changes separate from implementation, with actual owner authorization for each governed revision. A second agent's review is not a signature or an owner approval. |
+| #1703 | Run the delivered inventory and artifact-evidence capture on the actual component and final installed bytes. Keep the exact proven/tested/assumed/unknown/unchecked scope, dependencies, build settings and retained failures. Engineering fixtures are not the component inventory. |
+| #1704 | Run the existing readiness controls against that immutable candidate using protected plans, tests and runner. Require the planned executions and rejection controls, no missing/skipped results, and retained failed attempts. Agent role separation alone does not secure these inputs. |
+| #1705 | A fresh-context integration agent installs, builds, invokes, tests and deploys the component from published instructions. Use an existing authorized local target by default; run actual installation/invocation rather than only `publish`. Claim only targets actually exercised. Preserve clean/incremental identity checks and compile/runtime diagnostic demonstrations. |
+| #1706 | An implementation agent delivers the selected useful improvement under #1702. Run protected representative and held-out checks, equivalent baseline/result configurations, artifact-linked readiness, and measured costs and interventions. The actual owner accepts the result against the approved criteria; failure or a relaxed target is not completion. Performance is required only when selected as the improvement, not as an assumed advantage. |
+| #1707 | A fresh-context recovery agent handles a realistic incident without contacting the original implementation agent. A separate scenario preparer supplies the incident/reproducer and records assistance. Exercise Calor repair, the guarded emergency C# fork and reconciliation, with accurate replacement-artifact evidence, transcript and timing. Label this authoring-agent-unavailable recovery, not recovery with all coding agents unavailable. Human-only recovery and external recovery are deferred. |
+
+Select and document the component before adding component-specific tooling.
+Reuse #1702 to #1704, Calor.Sdk/Calor.Tasks and the existing first-run path.
+Start #1705 development after #1701 selection; final acceptance still needs
+approved scope and #1703/#1704 evidence. Publish a small reproducible handoff
+with exact commands and permitted assistance, log every author intervention,
+and repair onboarding gaps before repeating the fresh-context exercise.
+No outside participant or invented deployment target is needed to start.
+Missing protected control or an unavailable owner approval remains an explicit
+acceptance blocker, not permission for the implementation agent to self-approve.
+
+**Integration entry criteria** (all required before acceptance)
+
+- #1701 records the selected real component, executed baseline, role/access handoff and required owner-approved scope. External recruitment and a #1833 consent entry are not prerequisites for this agent-operated scope.
+- #1694 closed with a disposition for every failure, no open issue carries the soundness-sweep label, and healthy scheduled sweep evidence covers the component's compiler and registered packet, with fresh candidate readiness under #1704. No consecutive-day minimum or post-freeze waiting period applies.
+- Edition in force with the written compatibility promise: declared (#1805, or #1846 after a 0.32 deferral), re-affirmed (#1846), and the #1084 marker in the compiler release the component pins.
 
 **Exit criteria**
 
-- The external maintainer integrates, changes, deploys and recovers the component under #1697's acceptance criteria. Post the exit record on the epic and enter it in the evidence ledger. Engineering alone cannot close #1697 or satisfy 0.36 exit.
+- The agent-operated integration, accepted useful improvement and authoring-agent-unavailable recovery meet #1697 and #1701 to #1707 under the amendment above. Post the exact component/artifact identities, inventory, acceptance results, commands, handoff, interventions, costs, recovery transcript and limitations on the epic and in the existing evidence ledger. Engineering alone cannot close #1697 or satisfy this product exit.
+- Explicitly record external adoption and human-only recovery as deferred, not satisfied. This exit supplies no independent tasks or positive demand verdict for 0.37 to 0.39. #1866 and its existing gates remain unchanged. Milestone closure still follows the release-policy close-out requirements; this amendment authorizes no Calor NuGet/GitHub release or waiver of an earlier milestone's prerequisites.
 
 ### 0.37
 
@@ -337,7 +392,7 @@ prerequisites. No issue is moved or displaced.
 - #1605 Stage 2 → #1823 (the `calor init` delivery default): Stage 2 is not run under option B, so it must be recorded on #1605 as not run before #1823 is decided; #1823 then takes its not-run branch ("not measured, default unchanged"). Stage 2 and the end-to-end leg do not hold the 0.31 release.
 - 0.32 → 0.33: edition declared or its deferral recorded (#1805); #1823 decided.
 - 0.33 → 0.34: #1647 closed (the 0.32 → 0.34 edge until 2026-12-10).
-- 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies; the 0.36 pilot requires recorded consent.
+- 0.33 → 0.34 and 0.36: adopter checkpoint recorded (#1833, which follows #1777), or its default line "not decided, treated as the fallback outcome until changed". 0.34 runs at the scope section 4 gives if the fallback applies. The December 25 amendment permits 0.36 agent-operated selection and baseline work without external consent; the original external pilot still requires it.
 - 0.31 and 0.32 → 0.35: immutable baseline compiler and actual soundness history recorded on #1662; seeded-defect replication published or declined (#1810), with its registered consequence for 0.35 applied (#1816). The complete immutable before measurement still precedes every proof-affecting merge. The December 21 exception removes only the two calendar waits for 0.35.0, not the scheduled release-commit sweep.
 - 0.34 → 0.35: the pilot-independent half of #1702 merged on `main`, or its slip recorded on #1702. On a slip, the strict rule of #1868 compares frozen contracts with `--weakening-check` as rule 7 of the depth plan's §4 wrote it, and the 0.35 reading states that limit: one top-level function per call, no effect rows, no members.
 - 0.36 pilot entry also needs #1694 closed with a disposition for every failure, no open issue carrying the `soundness-sweep` label, healthy scheduled sweep evidence for the pilot's compiler and registered packet with fresh candidate readiness under #1704 (no calendar minimum under the December 24 amendment), and the edition in force as #1697 criterion 3 defines it (declared by #1805 or #1846, re-affirmed by #1846, and the #1084 marker in the compiler release the pilot pins).
@@ -614,8 +669,8 @@ Release commit `2ce70771dedde565128198e1b0c9dbbd8e1515d8` (#2111). Code readings
 | 0.34, epic #1852 (.NET 11 and C# 15) | All rows stay. Only the reuse by #1705 lapses. |
 | 0.35, epic #1662 (verification depth) | All rows stay. The repeat of the proof-status inventory on the pilot component (#1703) is recorded as not run. Decision S10 (2026-12-08): a first-run path for an existing C# repository (#1973: fixture, page, workflow sample, focused `calor --help`) claims that capacity, off the 0.35 exit chain; under consent it rides #1705 instead. |
 | 0.35, epics #1861 and #1872 | Unchanged. Their conditional rows already carry gates and hold branches. |
-| 0.36: #1697, #1701, #1705, #1706, #1707 | Held. A held issue stays open in its milestone with a comment that links the #1833 record (the #1777 record on early application); no work is scheduled on it, and it is not closed as not planned. #1701 says that failing to recruit a maintainer is a blocker that creator self-evaluation does not replace. |
-| 0.36: #1702, #1703, #1704 | Under F1 and F2 the pilot-independent work still runs. The #1702 policy, checker, classification command and demonstrations remain in 0.34 (2026-12-08 decision, including its slip branch). Deliver the #1703 evidence record and release check and #1704 readiness controls in [0.36 engineering](#036), before any 0.37 collection. Pilot-specific work remains held; all three issues stay open in 0.36. "#1702 landed" means its pilot-independent part is merged on `main` and linked from a comment on #1702, not that the issue is closed. |
+| 0.36: #1697, #1701, #1705, #1706, #1707 | Original external-pilot scope held; agent-operated scope proceeds under the December 25 amendment in [0.36](#036). No recruitment or external consent is required for that scope. All issues stay open until their revised acceptance is demonstrated; this is not external validation or creator self-evaluation reported as adoption. |
+| 0.36: #1702, #1703, #1704 | Under F1 and F2 the pilot-independent work still runs. The #1702 policy, checker, classification command and demonstrations remain in 0.34 (2026-12-08 decision, including its slip branch). Deliver the #1703 evidence record and release check and #1704 readiness controls in [0.36 engineering](#036), before any 0.37 collection. Apply the delivered controls to the selected agent-operated component under the December 25 amendment; original external-pilot work remains held. All three issues stay open until actual component acceptance. "#1702 landed" means its pilot-independent part is merged on `main` and linked from a comment on #1702, not that the issue is closed. |
 | 0.37: #1698, #1708–#1712, #1865 to #1867 | One of the two options below. |
 | 0.38, 0.39 | Held. #1699, #1700 and their children stay open with entry criteria unmet and no work scheduled. They are closed as not planned only if the maintainer records that the epic will not be pursued. |
 
@@ -630,7 +685,7 @@ Rules that hold under either option:
 - *Verdict not collected* means #1712 did not run: #1867 recorded a decline or F1 applies, #1712 is closed as not planned, and #1698 records "not collected". *Verdict not positive* means #1712 published a verdict that names no task class in which Calor added value beyond equipped C#; 0.38 and 0.39 then stay held. Separately, 0.38 is held when the decision #1712 records for 0.38 is `revise` or `stop`, even beside a supported task class; that decision is not read by the 0.39 entry criterion (#1700). When the verdict is not collected, 0.38 and 0.39 stay held.
 - Nothing published under a fallback-scope 0.37 opens 0.38. The 0.38 entry criterion needs the full comparison on independent tasks.
 - Early application: if #1777 records a decline in 0.31, the table applies from that date, held issues link the #1777 record until the #1833 record exists, and the choice between F1 and F2 waits for the replication. If #1777 carries only its default line ("not decided, treated as decline until changed"), no outreach happens and the issues this table holds are held from that date, but "demand unproven" is not written and nothing is closed, narrowed or re-scoped (the 0.34 cut and F1/F2 included) until an explicit decline or #1833.
-- Lifting the pilot hold: only a later dated maintainer entry in the #1833 record that names a consenting external maintainer lifts it. The 0.36 pilot can then start at the next milestone close if the other pilot entry criteria are met. Creator self-evaluation, AI review and the maintainer's own projects do not lift it.
+- Lifting the original external-pilot hold: only a later dated maintainer entry in the #1833 record that names a consenting external maintainer lifts it. Creator self-evaluation, AI review and the maintainer's own projects do not constitute that consent. The separate December 25 amendment permits 0.36 agent-operated integration without lifting this external-validation hold or the 0.37 to 0.39 gates.
 - Decision S7 (2026-12-08), outreach after the default line: a later dated authorise entry in `docs/plans/0.31-outreach-decision.md` may open staged outreach at any time (conversation first; a trial only after the 0.34 half of #1702 is on `main`). It changes nothing in this table. Held issues stay held, an interested candidate is outcome F at #1833, a trial is not the pilot, and only the consent entry above lifts the hold.
 
 The proposed 0.34 coverage cut, the two 0.37 options and their selection rule require recorded maintainer approval. The 2026-12-20 engineering amendment supersedes the #1703 and #1704 delivery dates in the checkpoint, not its F1 selection or pilot hold. Delivery of the #1702 part in 0.34 rests on the direction decision of 2026-12-08. Approval of this plan does not itself decline outreach or select F1/F2. Stage 1 rests only on the dated 2026-12-03 decision on #1770, and approval of this plan authorises no other paid run.
