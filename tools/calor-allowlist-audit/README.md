@@ -137,6 +137,81 @@ The fresh-context integration and recovery exercises, final proof inventory,
 candidate-specific readiness and release acceptance remain to be executed.
 This scope record is not an exit record or permission to close #1701 to #1707.
 
+### Local installation and frozen acceptance (macOS ARM64)
+
+Run from the repository root in Bash with Git, Python 3, the .NET 10 SDK
+(`10.0.405` here) and .NET 10 runtime (`10.0.16` here). Use a new directory
+outside the checkout. Stop on any unexpected failure. This procedure used an
+existing toolchain and NuGet cache, not a clean machine.
+
+```bash
+set -eo pipefail
+D=$(mktemp -d)
+base=4179b03ded52b160f5ec3811836a0b5e3f25e025
+mkdir "$D/scripts"
+runner="$D/scripts/test_allowlist_audit.py"
+git show "$base:scripts/test_allowlist_audit.py" > "$runner"
+printf '%s  %s\n' 101e731a5988072978f4b3a9e2955d314510a43cbfca8540172edea4575d2c61 "$runner" | shasum -a 256 -c -
+```
+
+Use the trusted classification procedure above before running a proposal.
+For the source-only change, the bootstrap and verifier matched the approved
+base. Z3 is a build prerequisite, not part of this installed application.
+
+```bash
+src/Calor.Compiler/scripts/download-z3.sh
+python3 scripts/verify-z3-assets.py
+P=tools/calor-allowlist-audit/CalorAllowlistAudit.csproj
+dotnet restore "$P" --locked-mode -p:Configuration=Release
+dotnet build "$P" -c Release
+dotnet publish "$P" -c Release --no-restore --self-contained false -o "$D/publish"
+installDir="$D/installed-osx-arm64-net10"
+cp -R "$D/publish" "$installDir"
+diff -r "$D/publish" "$installDir"
+A="$installDir/calor-allowlist-audit.dll"
+dotnet "$A"
+ALLOWLIST_AUDIT_DLL="$A" python3 "$runner"
+```
+
+Require 28 executed passes, no skips. Keep the entire publish directory,
+including `Calor.Runtime.dll`, runtime configuration, dependency manifest and
+PDBs. Compare hashes within one checkout: generated `#line` directives include
+absolute paths. This is not a cross-checkout reproducibility check.
+
+### Diagnostic limits
+
+These two probes deliberately fail. Use the same shell, a non-root account
+and disposable files only. At the line-diagnostics revision, breaking the
+call on line 50 produced `Calor0100` at the next token (51:7), not at the
+missing argument. An unreadable allowlist caused an unhandled
+`UnauthorizedAccessException` in `Main` at `allowlist-audit.calr:50`, not
+an ordinary audit finding. This mapping does not establish full debugging
+support. There are no authored contract failures to demonstrate.
+
+```bash
+mkdir "$D/broken" "$D/unreadable"
+sed '50s/ReadAllLines(file)/ReadAllLines( /' tools/calor-allowlist-audit/allowlist-audit.calr > "$D/broken/allowlist-audit.calr"
+if dotnet src/Calor.Compiler/bin/Release/net10.0/calor.dll \
+  -i "$D/broken/allowlist-audit.calr" -o "$D/broken/out.cs"; then
+  echo "Unexpected compile success" >&2; exit 1
+else
+  test "$?" -eq 1
+fi
+cp .calor-csharp-allowlist "$D/unreadable/"
+chmod 000 "$D/unreadable/.calor-csharp-allowlist"
+status=0
+(cd "$D/unreadable" && ulimit -c 0 && dotnet "$A") || status=$?
+chmod 600 "$D/unreadable/.calor-csharp-allowlist"
+test "$status" -eq 134  # SIGABRT as reported by Bash
+```
+
+To uninstall only this local copy after inspection:
+
+```bash
+rm "$installDir"/calor-allowlist-audit{,.dll,.pdb,.deps.json,.runtimeconfig.json} "$installDir"/Calor.Runtime.{dll,pdb}
+rmdir "$installDir"
+```
+
 ## Why it is dogfood, mechanically
 
 - The only source is `allowlist-audit.calr`. There is no `.cs` in this
