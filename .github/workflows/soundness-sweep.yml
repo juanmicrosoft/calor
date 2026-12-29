@@ -114,6 +114,7 @@ jobs:
         uses: ./.github/actions/bootstrap-z3
 
       - name: Build the compiler under test
+        id: compiler
         run: dotnet build src/Calor.Compiler/Calor.Compiler.csproj -c Release
 
       - name: Build the sweep harness
@@ -133,6 +134,15 @@ jobs:
           echo "headline=$(head -c 900 "$headline_file" | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           exit "$status"
+
+      - name: Stage the compiler distribution with the report
+        if: always() && steps.compiler.outcome == 'success'
+        run: |
+          set -euo pipefail
+          compiler="src/Calor.Compiler/bin/Release/net10.0"
+          test -f "$compiler/calor.dll"
+          mkdir -p "$RUNNER_TEMP/soundness-sweep/compiler"
+          cp -R "$compiler/." "$RUNNER_TEMP/soundness-sweep/compiler/"
 
       - name: Upload the sweep report
         if: always()
