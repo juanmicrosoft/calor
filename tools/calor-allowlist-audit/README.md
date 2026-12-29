@@ -57,6 +57,86 @@ dotnet build tools/calor-allowlist-audit/CalorAllowlistAudit.csproj -c Release
 dotnet tools/calor-allowlist-audit/bin/Release/net10.0/calor-allowlist-audit.dll
 ```
 
+## 0.36 maintained-component scope
+
+The project owner approved this component and the following acceptance package
+in the 0.36 execution session on 2026-12-27. The exercise tests transfer to a
+fresh-context coding agent, not external adoption or recovery without any agent.
+The host application is this repository's CI; the public boundary is process
+exit status and standard output. There is no library API or whole-application
+migration.
+
+The approved improvement is a 1-based allowlist line number on every defect
+and informational pending-entry diagnostic:
+`.calor-csharp-allowlist:<line>: <entry> — <problem>`.
+Keep the existing header, summary, checks, finding counts and exit codes.
+Comments and blank lines still count toward physical line numbers. Multiple
+defects on an entry share its line number. No speedup is required or claimed.
+
+Acceptance covers clean and missing-file inputs, stale, duplicate, wildcard,
+non-C# and structurally exempt entries; pending absent/existing entries;
+blank/comment clearing of a marker; and its single-entry scope. Representative
+inputs are the real repository allowlist. Fixed synthetic inputs isolate each
+rule; they are not external workloads or proof of application correctness.
+The acceptance author and implementation author are separate agents. This
+does not make the checks independently human-authored or immune to a privileged
+agent or administrator.
+
+### Ownership and compatibility
+
+`allowlist-audit.calr` and `.calor/ids.json` are maintained source. The nearest
+sidecar identifies declarations; generated C# under `obj/calor/` is build output,
+not competing source. The unmarked source uses edition `2026`. Its compatibility
+promise is [Calor Editions](../../docs/semantics/editions.md#compatibility-promise)
+at commit `072c2f2b3109021eb4a99ba3b1bf59f787a31d72`, including all nine numbered
+points and the soundness-fix and tool-layout exceptions. Generated C# and
+diagnostic wording are not promised stable by the language edition.
+
+The initial exercised target is macOS ARM64, .NET 10. Baseline SDK: `10.0.405`.
+No Linux, Windows, Native AOT, browser or runtime-free deployment is claimed by
+this exercise. Existing compiler CI runs on other platforms are not installed
+component acceptance there.
+
+Baseline source commit: `072c2f2b3109021eb4a99ba3b1bf59f787a31d72`.
+Source SHA-256: `8473553a04f13cee2f77eaccb07564638f0725ad781678492a50a7ae07b65375`.
+A clean Release build executed successfully; the real allowlist returned
+`41 entries, 0 finding(s)`, exit 0. This is a baseline observation, not final
+artifact readiness. The scope contains filesystem reads, console output,
+string operations and a mutable `List<string>`; library/runtime behavior is
+trusted. It has no authored refinements or postconditions. Do not infer proof
+counts or effect containment from a successful build.
+
+### Acceptance and change authority
+
+The project owner controls the requirements above, acceptance inputs, budgets
+and approval records. Agents may propose changes but cannot approve their own
+governed revisions. Use ordinary Copilot sessions and existing local/CI capacity
+only; no new paid experiments, services or infrastructure. Record actual
+attempts, elapsed time and available usage; make no comparative cost claim.
+
+The root `.calor/obligations.json` protects the acceptance runner, build and
+compiler inputs, CI, budgets and compatibility documents. Run a trusted
+`calor classify-change <base> <head>` against a fixed base containing that policy,
+before executing the proposal. Missing or indeterminate classification fails;
+body-only classification does not establish correctness. The policy has no
+approval key, so the classifier permits no signed exceptions. A governed change
+needs actual owner review of its exact revision and a separately approved new
+baseline; an implementation agent cannot move the baseline itself.
+
+This repository uses custom build imports and ancestor properties outside the
+classifier's small locked-head subset. The policy deliberately reports
+`trustRoots: unlocked`: it protects differences, not effective MSBuild or effect
+manifest state, and supplies no effect-containment claim. Review build settings,
+resolved references and actual installed bytes separately. Keep the approved
+acceptance revision and checker outside the implementation checkout when running
+acceptance. A copied test file or a separate agent is not an access boundary.
+If runner or approval protection is unavailable, record that blocker and do not
+declare final acceptance. Never give signing credentials to an agent.
+
+The fresh-context integration and recovery exercises, final proof inventory,
+candidate-specific readiness and release acceptance remain to be executed.
+This scope record is not an exit record or permission to close #1701 to #1707.
+
 ## Why it is dogfood, mechanically
 
 - The only source is `allowlist-audit.calr`. There is no `.cs` in this

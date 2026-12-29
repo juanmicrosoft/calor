@@ -1,0 +1,21 @@
+{
+  "protectedPaths": [
+    "scripts/",
+    ".github/",
+    "eng/",
+    "tests/",
+    "src/",
+    "Directory.Build.props",
+    "Directory.Build.targets",
+    "Directory.Packages.props",
+    "global.json",
+    "NuGet.Config",
+    ".calor-csharp-allowlist",
+    "tools/calor-allowlist-audit/README.md",
+    "tools/calor-allowlist-audit/CalorAllowlistAudit.csproj",
+    "tools/calor-allowlist-audit/packages.lock.json",
+    "docs/semantics/",
+    "docs/plans/0.33-edition-reaffirmation.md"
+  ],
+  "trustRoots": "unlocked"
+}
