@@ -27,6 +27,10 @@ The fallback below is **proposed for maintainer approval**, not an outreach, spe
 
 **Displacement ledger.** Source: [filed 0.31 plan](roadmap-0.31-0.39/0.31.md). An unclaimed row is not a second allocation of capacity.
 
+| Moved out of 0.36 | Capacity claimed by |
+|---|---|
+| #1866 to 0.38 (guard lift: census not measurable, option (b) not now, outcome S) | Unclaimed |
+
 | Moved out of 0.35 | Capacity claimed by |
 |---|---|
 | #1703 pilot-component inventory repeat (not run under fallback; engineering stays in 0.36) | [#1973](https://github.com/juanmicrosoft/calor/issues/1973) first-run path |
@@ -622,6 +626,24 @@ Baseline: the filed 0.30 snapshot `bc80daeb`, not pending 0.31 PRs. Compiler pat
 | A stable language | None. 0.30 was a no-compatibility rewrite with no rewriter (`CHANGELOG.md:35-37`) | #1805 (0.32) |
 | A reference the agent already knows | No training prior. The primer is an MCP resource, `calor://primer` (`Mcp/McpMessageHandler.cs:126`). Stage 2 delivery variants are not run and not measured; default unchanged (option B, 2026-12-03). 0.33: the example bank (#1835) serves 104 compiler-checked programs through `calor_help`, 16 of them whole-task programs; its effect on agents is not measured. | #1605 stage 2 (0.31), #1823 (0.32), #1835 (0.33) |
 | Cost per accepted task | Not measured on 0.30 until the registered Stage 1 run completes (option B, 2026-12-03); until then pre-0.30 figures stand, labelled as such. Stage 1 cost is API-price-equivalent telemetry, not spend. Rust (#1831, 0.33): one cost-distance reading on two green-field tasks with one agent and one model. Rust against C# is mixed; Calor costs more than Rust on both tasks ([report](../../bench/phase0-agent-native/epochs/rust-b1-033/REPORT.md)). It is not a benefit test. | #1605 (0.31), #1831 (0.33) |
+
+### Scorecard at 0.36.0
+
+Release commit `92b1add72ffa61485d346a8a7cfe8d38366038f4`. Latency was measured at `f6f322a91`, which has the
+same compiler source except for the version. [Component exit and release health](0.36-close-out.md) give the limits.
+
+| Capability | At 0.36.0 | Last measured |
+|---|---|---|
+| Whole bug classes rejected at build | No new default check. Taint warnings gained precision and three wrong-output defects were fixed (#1858, #2262, #2266, #2270). | Base rates in agent output not measured since 0.30. |
+| Diagnostics that carry a fix | No new synthesized repair. | Release code reading. Agent use of fixes not measured since 0.30. |
+| Tests written in the language | Unchanged: `calor test` and `calor check` run Calor and C# tests. | Available since 0.33; agent uptake not measured since introduction. |
+| One command that builds, tests and checks | Warm `calor check` compile segment: 3,808 ms, over the 1,000 ms budget (#1836). | [Scheduled latency run](https://github.com/juanmicrosoft/calor/actions/runs/52548619057), not the release commit. |
+| Fast warm feedback | `CompileCalor` edits a/b/c: 779/825/799 ms. MCP write P50/P99: 38/114.71 ms. | Same run. Watch rebuilt 71 files after one edit; no one-file result since the 0.30 baseline. |
+| A run that fails unless contracts are proven | Unchanged: `calor verify --obligations --strict`. | Strict admission not remeasured since 0.35: 0/22 complete kernel inputs. |
+| A check that fails when a change alters what a function promises | [Base-policy checks](../cli/classify-change.md) were used on one component. Verifying that a change preserves behaviour is not built. | [Component record](0.36-close-out.md#component-exit-record-1697), no locked effect policy. External deployment not measured since introduction in 0.34. |
+| A stable language | Edition 2026 and its [compatibility promise](../semantics/editions.md) remain in force. | Declared in 0.33; release code reading. |
+| A reference the agent already knows | Generated reference and example bank; no measured training prior. | Delivery variants unmeasured since 0.31; bank effect unmeasured since 0.33. |
+| Cost per accepted task | No new agent comparison. Component billing was not measured. | Not remeasured since 0.33 on 0.30 syntax; [sizing refresh](0.37-sizing-and-budget-request.md#7-refresh-log). |
 
 ### Scorecard at 0.35.0
 
