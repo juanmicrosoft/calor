@@ -107,7 +107,7 @@ module AllowlistAudit AllowlistAudit block
                   set findings findings + 1
               if !onDisk
                 if pending
-                  System.Console.WriteLine(displayEntry + " — pending: pre-registered, file not merged yet")
+                  Report(displayEntry, "pending: pre-registered, file not merged yet")
                 if !pending
                   Report(displayEntry, "does not exist; a stale entry keeps permission alive for a path nothing occupies")
                   set findings findings + 1
