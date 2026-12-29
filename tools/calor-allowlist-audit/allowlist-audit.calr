@@ -37,7 +37,7 @@ module AllowlistAudit AllowlistAudit block
       return false
 
     func Report private (string:entry, string:problem) → void
-      System.Console.WriteLine("  " + (entry + (" — " + problem)))
+      System.Console.WriteLine(entry + (" — " + problem))
 
     func Main public () → int
       ! fs:r, cw, mut, alloc
@@ -107,7 +107,7 @@ module AllowlistAudit AllowlistAudit block
                   set findings findings + 1
               if !onDisk
                 if pending
-                  System.Console.WriteLine("  " + (displayEntry + " — pending: pre-registered, file not merged yet"))
+                  System.Console.WriteLine(displayEntry + " — pending: pre-registered, file not merged yet")
                 if !pending
                   Report(displayEntry, "does not exist; a stale entry keeps permission alive for a path nothing occupies")
                   set findings findings + 1
