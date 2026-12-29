@@ -234,6 +234,7 @@ jobs:
           dotnet build tools/calor-allowlist-audit/CalorAllowlistAudit.csproj \
             -c Release --no-restore
           dotnet tools/calor-allowlist-audit/bin/Release/net10.0/calor-allowlist-audit.dll
+          python3 scripts/test_allowlist_recovery.py
 
       # #1799: the offline o200k_base counter is a Calor program built with the
       # solution. Run it twice in a network namespace that denies every connection

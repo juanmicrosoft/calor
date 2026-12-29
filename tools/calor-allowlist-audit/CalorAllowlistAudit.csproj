@@ -30,4 +30,10 @@
 
   <Import Project="..\..\src\Calor.Sdk\Sdk\Sdk.targets" />
 
+  <Target Name="RejectEmergencyCSharpRegeneration"
+          BeforeTargets="CompileCalorFiles;CleanCalorFiles"
+          Condition="Exists('$(MSBuildProjectDirectory)/.calor/emergency-csharp.json')">
+    <Error Text="Emergency C# authority is active. Build the recorded emergency fork; reconcile and explicitly remove .calor/emergency-csharp.json before Calor generation or clean." />
+  </Target>
+
 </Project>

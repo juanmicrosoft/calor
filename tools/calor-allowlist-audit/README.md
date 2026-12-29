@@ -212,6 +212,54 @@ rm "$installDir"/calor-allowlist-audit{,.dll,.pdb,.deps.json,.runtimeconfig.json
 rmdir "$installDir"
 ```
 
+## Emergency C# authority and reconciliation
+
+The normal source of truth is Calor. A generated file is not automatically an
+independently buildable or deployable application. Use the following procedure
+only for an explicit, recorded emergency handoff:
+
+1. Retain the installed directory, its hashes, source revision, build instructions
+   and artifact evidence. Record the incident reproducer and name the temporary
+   C# authority, owner and deployment directory. Do not edit the installed binary
+   or overwrite the normal `obj/calor/` file in place.
+2. Before patching, create `.calor/emergency-csharp.json` inside this utility's
+   directory. Record the incident, source revision, original artifact digest and
+   fork path in it. Its presence stops this project's `CompileCalorFiles` and
+   `CleanCalorFiles` targets, including normal build/publish/clean routes through
+   them. Missing or malformed JSON does not grant permission: the guard checks
+   presence, not a permissive parsed flag. Direct compiler invocation, marker
+   deletion and changed project files remain privileged bypasses controlled by
+   the owner, not prevented by this target.
+3. Copy the retained generated C# to a **separate directory outside the Calor
+   project**. Remove the misleading generated/do-not-edit header from the fork
+   and identify its temporary authority. Create a conventional .NET 10 console
+   project there with no Calor SDK import or Calor source items. Include all
+   actually required runtime/reference dependencies. Build and install it to a
+   separate, explicitly selected deployment directory. Prove that the incident
+   is fixed and acceptance still passes against those actual installed bytes.
+4. Attempt normal Calor generation and clean while the marker exists. Require
+   the explicit `Emergency C# authority is active` failure and unchanged fork
+   source and installed hashes. Run `python3 scripts/test_allowlist_recovery.py`
+   for the automated MSBuild guard control. It deliberately removes unrelated
+   compilation dependencies in its disposable project; it tests this guard,
+   not a full application rebuild or a production recovery.
+5. Treat every previous artifact/proof record as belonging to its old bytes.
+   The emergency C# fork has no continuing Calor verification claim. Record its
+   new source/build/artifact identities, executed tests, owner handoff and
+   limitations separately. Never relabel the old evidence as evidence for it.
+6. To return authority, port the repair to `.calr`, review obligation changes
+   separately, and retain the fork and incident. With owner authorization,
+   remove the marker and regenerate into the normal build directory, not the
+   fork. Re-run the incident and fixed acceptance against a freshly installed
+   Calor build; regenerate the artifact inventory/readiness. Compare behavior,
+   not byte identity between hand-edited and generated C#. Switch deployment
+   authority only after those checks pass.
+
+Permanent export follows the same separate-project and evidence-loss rules,
+but does not resume normal Calor generation or imply continuing verification.
+Document the authority change explicitly. A successful automated guard test
+alone is not the observed fresh-context recovery exercise required by #1707.
+
 ## Why it is dogfood, mechanically
 
 - The only source is `allowlist-audit.calr`. There is no `.cs` in this
