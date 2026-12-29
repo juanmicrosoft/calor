@@ -35,6 +35,13 @@ The full report is in `<out>/results/`:
 
 `--compiler DIR` sweeps another build, for example one with a fault injected.
 
+The workflow's existing `soundness-sweep-<run>-<attempt>` artifact also retains
+the built compiler distribution at `compiler/`, alongside `results/` and the
+original logs and exit status. Staging runs after the sweep, including on failure,
+only if the compiler build succeeded. Compare the downloaded `compiler/calor.dll`,
+runtime and Z3 bytes with `results/<slot>/pins.json` before reuse; retained bytes
+alone do not establish a passing sweep. Older artifacts may contain reports only.
+
 For an additive amendment, set each new template's `addedIn` to its registered
 version (for example `3.1.0`). The original cases must remain a prefix matching
 the major freeze's `caseCount`. From 3.0.0 onward, the report requires that

@@ -8,6 +8,7 @@ the gate passes or fails it for the right reason. The last tests check the real 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -575,6 +576,45 @@ class ReportTests(unittest.TestCase):
 
 
 class RealFixtureTests(unittest.TestCase):
+    def test_workflow_retains_compiler_without_relocating_or_overwriting_report(self) -> None:
+        text = (REPO_ROOT / ".github/workflows/soundness-sweep.yml").read_text(encoding="utf-8")
+        build = text.split("      - name: Build the compiler under test\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("id: compiler", build)
+        stage_name = "      - name: Stage the compiler distribution with the report\n"
+        stage = text.split(stage_name, 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: always() && steps.compiler.outcome == 'success'", stage)
+        self.assertLess(text.index("      - name: Run the sweep and gate it"), text.index(stage_name))
+        self.assertLess(text.index(stage_name), text.index("      - name: Upload the sweep report"))
+        upload = text.split("      - name: Upload the sweep report\n", 1)[1].split("\n  notify:", 1)[0]
+        self.assertIn("if: always()", upload)
+        self.assertIn("path: |\n            ${{ runner.temp }}/soundness-sweep/\n"
+                      "            !${{ runner.temp }}/soundness-sweep/home/", upload)
+        script = "\n".join(line[10:] for line in stage.split("        run: |\n", 1)[1].splitlines())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            compiler = root / "src/Calor.Compiler/bin/Release/net10.0"
+            files = {"calor.dll": b"compiler", "Calor.Runtime.dll": b"runtime",
+                     "runtimes/osx-arm64/native/libz3.dylib": b"solver",
+                     "calor.deps.json": b"dependencies", ".hidden": b"hidden"}
+            for name, contents in files.items():
+                path = compiler / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(contents)
+            report = root / "temp/soundness-sweep/results/invalid-run.jsonl"
+            report.parent.mkdir(parents=True)
+            report.write_bytes(b"original failure\n")
+            env = dict(os.environ, RUNNER_TEMP=str(root / "temp"))
+            subprocess.run(["bash", "-c", script], cwd=root, env=env, check=True)
+            retained = root / "temp/soundness-sweep/compiler"
+            for name, contents in files.items():
+                self.assertEqual(contents, (retained / name).read_bytes())
+            self.assertEqual(b"original failure\n", report.read_bytes())
+            (compiler / "calor.dll").unlink()
+            env["RUNNER_TEMP"] = str(root / "missing")
+            result = subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True)
+            self.assertNotEqual(0, result.returncode)
+            self.assertFalse((root / "missing/soundness-sweep/compiler").exists())
+
     def test_checked_in_fixture_is_valid(self) -> None:
         self.assertEqual([], gate.fixture_errors(REPO_ROOT, gate.load_json(REPO_ROOT / gate.FIXTURE)))
 
