@@ -4,8 +4,34 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-29
+
+Calor 0.36 fixes three ways a program could silently store an invalid value.
+This release publishes no new benchmark results.
+
+### Release health
+
+- **Silent wrong-output reports since 0.35.0: 3 new reports** through December 29.
+  [#2262](https://github.com/juanmicrosoft/calor/issues/2262) reported a missing
+  tuple check. [#2266](https://github.com/juanmicrosoft/calor/issues/2266) and
+  [#2270](https://github.com/juanmicrosoft/calor/issues/2270) reported checks
+  removed after incorrect verifier decisions. These are reports, not three
+  defects confirmed against the published package.
+- The [December 29 scheduled sweep](https://github.com/juanmicrosoft/calor/actions/runs/52546827460)
+  passed on `f6f322a91`, before the release commit. This is not a proof claim.
+- **Merge-to-publication lag: not measured** for this release.
+
+### Repository tooling
+
+The allowlist audit now prints one-based file line numbers for findings and
+pending entries. Blank lines and comments count toward the line number.
+The rules, entry counts and exit codes are unchanged.
+
 ### Fixed
 
+- Taint analysis now recognizes two specific safe patterns for shell quoting
+  and path handling. It still warns about untrusted shell arguments passed
+  through `ProcessStartInfo.ArgumentList` outside the recognized patterns (#1858).
 - The verifier no longer reports a false proof after a tuple assignment. A
   statement such as `set (i, j) (j, i)` was not counted as a write to `i`, so
   `calor verify --obligations` could still use a fact like `i >= 0` that no

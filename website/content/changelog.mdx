@@ -10,6 +10,56 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-29
+
+Calor 0.36 fixes three ways a program could silently store an invalid value.
+This release publishes no new benchmark results.
+
+### Release health
+
+- **Silent wrong-output reports since 0.35.0: 3 new reports** through December 29.
+  [#2262](https://github.com/juanmicrosoft/calor/issues/2262) reported a missing
+  tuple check. [#2266](https://github.com/juanmicrosoft/calor/issues/2266) and
+  [#2270](https://github.com/juanmicrosoft/calor/issues/2270) reported checks
+  removed after incorrect verifier decisions. These are reports, not three
+  defects confirmed against the published package.
+- The [December 29 scheduled sweep](https://github.com/juanmicrosoft/calor/actions/runs/52546827460)
+  passed on `f6f322a91`, before the release commit. This is not a proof claim.
+- **Merge-to-publication lag: not measured** for this release.
+
+### Repository tooling
+
+The allowlist audit now prints one-based file line numbers for findings and
+pending entries. Blank lines and comments count toward the line number.
+The rules, entry counts and exit codes are unchanged.
+
+### Fixed
+
+- Taint analysis now recognizes two specific safe patterns for shell quoting
+  and path handling. It still warns about untrusted shell arguments passed
+  through `ProcessStartInfo.ArgumentList` outside the recognized patterns (#1858).
+- The verifier no longer reports a false proof after a tuple assignment. A
+  statement such as `set (i, j) (j, i)` was not counted as a write to `i`, so
+  `calor verify --obligations` could still use a fact like `i >= 0` that no
+  longer held (#2262).
+- Assigning to a refined variable through a tuple now checks its refinement at
+  run time, as a plain assignment already did. If `i` must be non-negative,
+  `set (i, j) (j, i)` now throws `ArgumentOutOfRangeException` when `j` is
+  negative; before, the program carried on with the invalid value. The check
+  runs after the whole tuple is stored, not before each store (#2262).
+- The verifier now checks a refinement on the value a variable actually stores.
+  Assigning an `int` to a `long` converts it first, and some predicates change
+  meaning at the new width: `(# << 32) == #` is true for the `int` 1 but false
+  for the `long` 1. The verifier used the `int`, so it could prove a write that
+  throws at run time, or reject one that is safe. If it cannot model a
+  conversion, it now leaves the write unproved and keeps the runtime check
+  (#2266).
+- **False proofs about division are fixed.** `x / 0`, `x % 0` and the smallest
+  integer divided by `-1` throw. The verifier gave each of them a value, so it
+  could prove a refinement or `proof` whose check throws, and then remove that
+  check. It could also reject a safe write. Now a proof that needs a division
+  to succeed is conditional, and the runtime check stays (#2270).
+
 ## [0.35.0] - 2026-12-22
 
 Calor 0.35 adds strict verification and loop invariants. This release
