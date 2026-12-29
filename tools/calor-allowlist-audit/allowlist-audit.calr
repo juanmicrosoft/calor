@@ -51,10 +51,12 @@ module AllowlistAudit AllowlistAudit block
       let List<string>:seen = new List<string>()
       var int:findings = 0
       var int:entries = 0
+      var int:lineNumber = 0
 
       var bool:pending = false
       System.Console.WriteLine("allowlist-audit: checking .calor-csharp-allowlist")
       each raw in lines
+        set lineNumber lineNumber + 1
         let bool:skip = IsSkippable(raw)
         if skip
           // A "# pending" comment marks the entry on the NEXT line as
@@ -66,26 +68,27 @@ module AllowlistAudit AllowlistAudit block
           set pending IsPendingMarker(raw)
         if !skip
           let string:entry = raw.Trim()
+          let string:displayEntry = (((file + ":") + lineNumber) + ": ") + entry
           set entries entries + 1
 
           let bool:wild = entry.Contains("*")
           if wild
-            Report(entry, "contains a wildcard; the allowlist requires specific paths")
+            Report(displayEntry, "contains a wildcard; the allowlist requires specific paths")
             set findings findings + 1
 
           let bool:isCs = EndsWith(entry, ".cs")
           if !isCs
-            Report(entry, "is not a .cs path, so the guard can never match it")
+            Report(displayEntry, "is not a .cs path, so the guard can never match it")
             set findings findings + 1
 
           if seen.Contains(entry)
-            Report(entry, "is listed more than once")
+            Report(displayEntry, "is listed more than once")
             set findings findings + 1
           seen.Add(entry)
 
           let bool:exempt = IsStructurallyExempt(entry)
           if exempt
-            Report(entry, "is under a structurally exempt tree, so the entry grants nothing and misleads")
+            Report(displayEntry, "is under a structurally exempt tree, so the entry grants nothing and misleads")
             set findings findings + 1
 
           // Existence is only meaningful for a well-formed path: reporting it for
@@ -100,13 +103,13 @@ module AllowlistAudit AllowlistAudit block
               // exists to close, reopened by the workaround for it.
               if onDisk
                 if pending
-                  Report(entry, "is marked pending but now exists; remove the pending marker")
+                  Report(displayEntry, "is marked pending but now exists; remove the pending marker")
                   set findings findings + 1
               if !onDisk
                 if pending
-                  System.Console.WriteLine("  " + (entry + " — pending: pre-registered, file not merged yet"))
+                  System.Console.WriteLine("  " + (displayEntry + " — pending: pre-registered, file not merged yet"))
                 if !pending
-                  Report(entry, "does not exist; a stale entry keeps permission alive for a path nothing occupies")
+                  Report(displayEntry, "does not exist; a stale entry keeps permission alive for a path nothing occupies")
                   set findings findings + 1
 
           // The mark applies to exactly one entry, never to the rest of the file.
