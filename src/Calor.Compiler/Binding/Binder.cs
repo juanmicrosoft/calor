@@ -2189,7 +2189,7 @@ public sealed class Binder
             snapshotContext = context.Append("snapshot", _transientBindingId, kind);
             _snapshotLocalContexts.Add((context, kind), snapshotContext);
         }
-        return CreateVariable(
+        var symbol = CreateVariable(
             RegisterDeclarationOccurrence(snapshotContext.AppendEscapedSuffix(
                 LocalIdentitySuffix(name, typeName, declarationSpan.Start))),
             name,
@@ -2206,6 +2206,8 @@ public sealed class Binder
             methodInputArrayType: methodInputArrayType,
             genericNullabilityType: genericNullabilityType,
             hasUnknownInferredType: hasUnknownInferredType);
+        symbol.IsPatternVariable = kind == "pattern";
+        return symbol;
     }
 
     private string LocalIdentitySuffix(string name, string typeName, int start)

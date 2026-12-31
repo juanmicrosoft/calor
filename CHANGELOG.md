@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
   ([#2051](https://github.com/juanmicrosoft/calor/issues/2051)). Before, if the
   linked project had a `.calor/ids.json` file, which stores declaration IDs,
   every valid file in it was reported as having semantic errors.
+- `calor --analyze` no longer reports `Calor0900` ("used before initialization")
+  for a variable that a pattern introduces, such as `n` in `case var n when n > 100`
+  ([#2287](https://github.com/juanmicrosoft/calor/issues/2287)). This covers
+  `match` expressions, `match` statements and `is` patterns. Reading an ordinary
+  local before it has a value is still an error.
 
 ## [0.36.0] - 2026-12-29
 
