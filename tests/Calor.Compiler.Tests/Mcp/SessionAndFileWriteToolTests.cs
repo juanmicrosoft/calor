@@ -265,6 +265,112 @@ public sealed class SessionAndFileWriteToolTests : IDisposable
         Assert.True(result.IsError);
     }
 
+    private const string NestedSource = """
+        module Lib Acme.Lib block
+          module Tools public
+            func helper public (int:x) → int
+              !
+              return x + 1
+        """;
+
+    [Theory]
+    // Spellings that reach Acme.Lib.Tools.helper.
+    [InlineData("App", "", "Acme.Lib.Tools.helper(x)", true)]
+    [InlineData("Acme.App", "", "Lib.Tools.helper(x)", true)]
+    [InlineData("App", "using Acme.Lib", "Tools.helper(x)", true)]
+    [InlineData("App", "using static Acme.Lib.Tools", "helper(x)", true)]
+    [InlineData("App", "using T = Acme.Lib.Tools", "T.helper(x)", true)]
+    // Same bare name, different function.
+    [InlineData("App", "", "Other.Tools.helper(x)", false)]
+    [InlineData("App", "using Other", "Tools.helper(x)", false)]
+    [InlineData("App", "", "helper(x)", false)]
+    public async Task FileWrite_NestedModuleRename_IsBreakingOnlyForItsOwnCallers(
+        string callerNamespace, string usingLine, string call, bool breaking)
+    {
+        var path = WriteFile("lib.calr", NestedSource);
+        var callerPath = WriteFile("caller.calr", string.Join('\n',
+            new[]
+            {
+                $"module Caller {callerNamespace} block",
+                usingLine.Length == 0 ? "" : $"  {usingLine}",
+                "  module CallerModule public",
+                "    func run public (int:x) → int",
+                "      !",
+                $"      return {call}",
+                "    func unrelated public (int:x) → int",
+                "      !",
+                "      return x",
+            }.Where(line => line.Length > 0)));
+        var sessionId = await OpenSessionAsync();
+        Assert.True(_manager.Get(sessionId)!.TryGetFile(CanonicalPath.Resolve(callerPath))!.Parse.IsSuccess);
+        var renamed = NestedSource.Replace("helper", "renamed");
+
+        var payload = Payload(await WriteTool
+            .ExecuteAsync(Args(new { path, content = renamed, sessionId })));
+
+        Assert.Equal(!breaking, payload.GetProperty("applied").GetBoolean());
+        Assert.Equal(breaking, payload.GetProperty("verdict").GetString() == "breaking");
+        Assert.Equal(
+            (breaking ? NestedSource : renamed).ReplaceLineEndings("\n"),
+            File.ReadAllText(path).ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("OrderService.save()")]
+    [InlineData("Acme.Store.StoreModule.save()")]
+    public async Task FileWrite_TopLevelRename_IsBreakingForQualifiedCallers(string call)
+    {
+        const string source = """
+            module OrderService Acme.Store block
+              func save public () → int
+                !
+                return 1
+            """;
+        var path = WriteFile("orders.calr", source);
+        WriteFile("caller.calr", $"module Caller App block\n  func run public () → int\n    !\n    return {call}\n");
+        var sessionId = await OpenSessionAsync();
+
+        var payload = Payload(await WriteTool.ExecuteAsync(
+            Args(new { path, content = source.Replace("save", "store"), sessionId })));
+
+        Assert.Equal("breaking", payload.GetProperty("verdict").GetString());
+        Assert.Equal(source, File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData("Tools", true)]
+    [InlineData("Other", false)]
+    public void CheckReferences_NestedModuleBareCall_MatchesItsOwnContainer(string callerContainer, bool dangling)
+    {
+        var source = $"""
+            module Lib Acme.Lib block
+              module Tools public
+                func helper public (int:x) → int
+                  !
+                  return x + 1
+                func first public (int:x) → int
+                  !
+                  return {(callerContainer == "Tools" ? "helper(x)" : "x")}
+              module Other public
+                func {(callerContainer == "Other" ? "helper" : "second")} public (int:x) → int
+                  !
+                  return x
+                func third public (int:x) → int
+                  !
+                  return {(callerContainer == "Other" ? "helper(x)" : "x")}
+            """;
+        var at = source.IndexOf("helper", StringComparison.Ordinal);
+        var modified = source.Remove(at, "helper".Length).Insert(at, "renamed");
+        var result = new EditPreviewTool.ReferenceCheckResult();
+
+        EditPreviewTool.CheckReferences(
+            CalorSourceHelper.ParseTolerant(source, "lib.calr"),
+            CalorSourceHelper.ParseTolerant(modified, "lib.calr"),
+            result);
+
+        Assert.Equal(dangling, result.HasDanglingReferences);
+    }
+
     [Fact]
     public async Task FileWrite_SessionSeesFilesChangedBehindItsBack()
     {

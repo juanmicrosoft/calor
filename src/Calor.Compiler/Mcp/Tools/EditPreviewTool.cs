@@ -287,18 +287,13 @@ public sealed class EditPreviewTool : McpToolBase
         // AST — declarations are referenced by NAME at call sites (add(1, 2)),
         // not by declaration id (f001), so an id-substring scan would both
         // miss real dangling calls and flag ids that only appear in strings.
-        var removedFunctions = CollectFunctionNames(originalParse.Ast!)
-            .Except(CollectFunctionNames(modifiedParse.Ast!))
-            .ToList();
+        var removedFunctions = CollectRemovedFunctions(originalParse.Ast!, modifiedParse.Ast!);
         if (removedFunctions.Count > 0)
         {
-            var callTargets = CollectCallTargets(modifiedParse.Ast!);
-            foreach (var name in removedFunctions)
+            foreach (var name in FindDanglingCalls(
+                         removedFunctions, modifiedParse.Ast!, CollectCallTargets(modifiedParse.Ast!)))
             {
-                if (callTargets.Contains(name))
-                {
-                    result.DanglingReferences.Add($"Function '{name}' was removed but is still called");
-                }
+                result.DanglingReferences.Add($"Function '{name}' was removed but is still called");
             }
         }
 
@@ -319,9 +314,111 @@ public sealed class EditPreviewTool : McpToolBase
         result.HasDanglingReferences = result.DanglingReferences.Count > 0;
     }
 
-    /// <summary>Top-level function names — what call sites actually reference.</summary>
-    internal static HashSet<string> CollectFunctionNames(ModuleNode ast)
-        => ast.Functions.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+    /// <summary>
+    /// Absolute call spellings the edit removes, mapped to the function's own
+    /// name. A spelling that survives the edit (an overload, or the same
+    /// function moved within its container) is not removed.
+    /// </summary>
+    internal static Dictionary<string, string> CollectRemovedFunctions(ModuleNode original, ModuleNode modified)
+    {
+        var removed = CollectFunctionSpellings(original);
+        foreach (var spelling in CollectFunctionSpellings(modified).Keys)
+            removed.Remove(spelling);
+        return removed;
+    }
+
+    /// <summary>
+    /// Every absolute spelling that can name a function declared in the file.
+    /// A top-level function is callable by bare name, through its generated
+    /// class (<c>Ns.NsModule.f</c>), and through its module label or namespace.
+    /// A function in a nested module is callable only through that container.
+    /// </summary>
+    private static Dictionary<string, string> CollectFunctionSpellings(ModuleNode ast)
+    {
+        var spellings = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var function in ast.Functions)
+        {
+            spellings[function.Name] = function.Name;
+            spellings[$"{ast.Name}.{function.Name}"] = function.Name;
+            if (CodeGen.CrossModuleFunctionTarget.Create(ast, function) is { } target)
+            {
+                spellings[$"{target.QualifiedClassName}.{function.Name}"] = function.Name;
+                if (target.NamespaceIdentity.Length > 0)
+                    spellings[$"{target.NamespaceIdentity}.{function.Name}"] = function.Name;
+            }
+        }
+        foreach (var container in Analysis.CallGraphAnalysis.EnumerateClasses(ast).Where(cls => cls.IsModule))
+        {
+            foreach (var function in Analysis.CallGraphAnalysis.EnumerateMethods(container))
+                spellings[$"{ContainerPath(container)}.{function.Name}"] = function.Name;
+        }
+        return spellings;
+    }
+
+    private static string ContainerPath(ClassDefinitionNode container)
+        => WithoutGlobalAlias(container.FullyQualifiedSymbolIdentity ?? container.Name).Replace('+', '.');
+
+    private static string WithoutGlobalAlias(string name)
+        => name.StartsWith("global::", StringComparison.Ordinal) ? name["global::".Length..] : name;
+
+    /// <summary>
+    /// Names of removed functions that <paramref name="callTargets"/> still
+    /// reaches. A target counts only when it is the absolute spelling, or
+    /// becomes it under a scope visible in the calling file, so a same-named
+    /// function in an unrelated module does not match.
+    /// </summary>
+    internal static List<string> FindDanglingCalls(
+        IReadOnlyDictionary<string, string> removedFunctions,
+        ModuleNode caller,
+        IReadOnlySet<string> callTargets,
+        IEnumerable<UsingDirectiveNode>? projectUsings = null)
+    {
+        var removedNames = removedFunctions.Values.ToHashSet(StringComparer.Ordinal);
+        var candidates = callTargets
+            .Where(target => removedNames.Contains(target[(target.LastIndexOf('.') + 1)..]))
+            .Select(WithoutGlobalAlias)
+            .ToList();
+        var dangling = new SortedSet<string>(StringComparer.Ordinal);
+        if (candidates.Count == 0)
+            return [];
+
+        var usings = caller.Usings.Concat(projectUsings ?? []).ToList();
+        var containers = Analysis.CallGraphAnalysis.EnumerateClasses(caller).ToList();
+        var scopes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var directive in usings.Where(item => item.Alias == null))
+            scopes.Add(WithoutGlobalAlias(directive.Namespace));
+        foreach (var enclosing in caller.NamespaceScopes.Select(scope => scope.FullName)
+                     .Append(caller.Name)
+                     .Concat(containers.Select(ContainerPath)))
+        {
+            for (var scope = enclosing; scope.Length > 0;
+                 scope = scope[..Math.Max(scope.LastIndexOf('.'), 0)])
+                scopes.Add(scope);
+        }
+
+        // A bare name the file still declares resolves there, not to the removed function.
+        var declaredNames = CollectFunctionSpellings(caller).Values.ToHashSet(StringComparer.Ordinal);
+        foreach (var candidate in candidates)
+        {
+            var target = candidate;
+            var head = target.Split('.')[0];
+            if (head.Length < target.Length
+                && usings.FirstOrDefault(item => item.Alias == head) is { } alias)
+                target = WithoutGlobalAlias(alias.Namespace) + target[head.Length..];
+
+            if (removedFunctions.TryGetValue(target, out var name))
+                dangling.Add(name);
+            else if (target.Contains('.') || !declaredNames.Contains(target))
+            {
+                foreach (var scope in scopes)
+                {
+                    if (removedFunctions.TryGetValue($"{scope}.{target}", out name))
+                        dangling.Add(name);
+                }
+            }
+        }
+        return [.. dangling];
+    }
 
     /// <summary>Class, interface, and enum names.</summary>
     internal static HashSet<string> CollectTypeNames(ModuleNode ast)
@@ -335,9 +432,27 @@ public sealed class EditPreviewTool : McpToolBase
 
     /// <summary>Every call-target name in the module, as written at the call sites.</summary>
     internal static HashSet<string> CollectCallTargets(ModuleNode ast)
-        => Analysis.CallGraphAnalysis.Build(ast).ForwardGraph.Values
+    {
+        var targets = Analysis.CallGraphAnalysis.Build(ast).ForwardGraph.Values
             .SelectMany(calls => calls.Select(c => c.Callee))
             .ToHashSet(StringComparer.Ordinal);
+
+        // The call graph records a native dotted call as "<expression-call>";
+        // recover the name from the target expression.
+        var pending = new Stack<AstNode>();
+        pending.Push(ast);
+        while (pending.TryPop(out var node))
+        {
+            if (node is ExpressionCallNode call
+                && Binding.Binder.DottedReferenceName(call.TargetExpression) is { } target)
+                targets.Add(target);
+            if (node is LocalFunctionStatementNode local)
+                pending.Push(local.Function);
+            foreach (var child in Analysis.RecursiveAstWalker.GetAllChildren(node))
+                pending.Push(child);
+        }
+        return targets;
+    }
 
     internal static bool ContainsWholeWord(string source, string word)
         => Regex.IsMatch(source, $@"\b{Regex.Escape(word)}\b");

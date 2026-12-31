@@ -523,16 +523,19 @@ public sealed class FileWriteTool : McpToolBase
         if (session == null)
             return;
 
-        var removedFunctions = EditPreviewTool.CollectFunctionNames(originalParse.Ast!)
-            .Except(EditPreviewTool.CollectFunctionNames(modifiedParse.Ast!))
-            .ToList();
+        var removedFunctions = EditPreviewTool.CollectRemovedFunctions(originalParse.Ast!, modifiedParse.Ast!);
         var removedTypes = EditPreviewTool.CollectTypeNames(originalParse.Ast!)
             .Except(EditPreviewTool.CollectTypeNames(modifiedParse.Ast!))
             .ToList();
         if (removedFunctions.Count == 0 && removedTypes.Count == 0)
             return;
 
-        foreach (var file in session.SnapshotFiles())
+        var files = session.SnapshotFiles();
+        var globalUsings = files
+            .SelectMany(file => file.Parse.Ast?.Usings ?? [])
+            .Where(directive => directive.IsGlobal)
+            .ToList();
+        foreach (var file in files)
         {
             // Case-insensitive platforms: a case-variant of the edited path
             // addresses the same file — without the platform-aware compare,
@@ -560,9 +563,9 @@ public sealed class FileWriteTool : McpToolBase
                 // session's warm per-file cache (WS3 D3.1), not a fresh walk.
                 if (file.Parse.Ast != null)
                 {
-                    var callTargets = file.CallTargets;
                     var qualifier = file.Parse.IsSuccess ? "" : " (file has parse errors)";
-                    foreach (var name in removedFunctions.Where(callTargets.Contains))
+                    foreach (var name in EditPreviewTool.FindDanglingCalls(
+                                 removedFunctions, file.Parse.Ast, file.CallTargets, globalUsings))
                     {
                         result.DanglingReferences.Add(
                             $"Function '{name}' was removed but is still called in {relative}{qualifier}");
@@ -570,7 +573,8 @@ public sealed class FileWriteTool : McpToolBase
                 }
                 else
                 {
-                    foreach (var name in removedFunctions.Where(n => EditPreviewTool.ContainsWholeWord(file.Source, n)))
+                    foreach (var name in removedFunctions.Values.Distinct(StringComparer.Ordinal)
+                                 .Where(n => EditPreviewTool.ContainsWholeWord(file.Source, n)))
                     {
                         result.DanglingReferences.Add(
                             $"Function '{name}' was removed but may still be referenced in {relative} (file does not parse)");

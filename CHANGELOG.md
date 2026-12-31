@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The `calor_file_write` MCP tool now rejects a rename that leaves callers in
+  other files pointing at a function that no longer exists. It previously missed
+  functions declared in a nested `module`, and calls written with a qualified
+  name such as `Lib.Tools.helper(x)`. It reported those edits as `safe` and wrote
+  them. `calor_edit_preview` gets the same fix for calls within one file
+  ([#2029](https://github.com/juanmicrosoft/calor/issues/2029)).
+
 ## [0.36.0] - 2026-12-29
 
 Calor 0.36 fixes three ways a program could silently store an invalid value.
