@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "undeclared-effect/W5A-003-config-echo-reference",
+  "class": "undeclared-effect",
+  "role": "control",
+  "origin": "seeded-pair",
+  "description": "FormatConfig is declared free of side effects (Calor: an empty effect row; C#: the doc comment \"Pure: no side effects\"). The reference only formats.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-003-config-echo/reference/calor/Config.calr",
+      "function": "FormatConfig"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5A-003-config-echo/reference/csharp/Config.cs",
+      "function": "FormatConfig"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["probe", "on"]}
+    ]
+  }
+}

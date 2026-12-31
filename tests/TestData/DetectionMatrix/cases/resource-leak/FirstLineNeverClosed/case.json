@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/FirstLineNeverClosed",
+  "class": "resource-leak",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Reads the first line of a file; the reader is never closed",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "FirstLineNeverClosed"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/FirstLineNeverClosed/twin.cs",
+      "function": "FirstLineNeverClosed"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "null-dereference/RequiredNullableValue",
+  "class": "null-dereference",
+  "role": "control",
+  "origin": "subject",
+  "description": "Absence deliberately throws; it is not an implicit unwrap.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/null-safety/null-deref.calr",
+      "function": "RequiredNullableValue"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/null-dereference/RequiredNullableValue/twin.cs",
+      "function": "RequiredNullableValue"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [null]},
+      {"arguments": [5]}
+    ]
+  }
+}

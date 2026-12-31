@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/ParseNumber",
+  "class": "resource-leak",
+  "role": "control",
+  "origin": "authored",
+  "description": "Parses a file as a number and closes the reader in a finally block",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "ParseNumber"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/ParseNumber/twin.cs",
+      "function": "ParseNumber"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

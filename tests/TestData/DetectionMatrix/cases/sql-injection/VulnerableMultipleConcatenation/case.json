@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/VulnerableMultipleConcatenation",
+  "class": "sql-injection",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Multiple concatenations with user input",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "VulnerableMultipleConcatenation"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/VulnerableMultipleConcatenation/twin.cs",
+      "function": "VulnerableMultipleConcatenation"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["' OR '1'='1", "b", {"recorder": true}]},
+      {"arguments": ["a", "'); DROP TABLE users; --", {"recorder": true}]}
+    ]
+  }
+}

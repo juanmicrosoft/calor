@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/FindLine",
+  "class": "resource-leak",
+  "role": "control",
+  "origin": "authored",
+  "description": "Returns the first line that starts with a key, inside a using block",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "FindLine"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/FindLine/twin.cs",
+      "function": "FindLine"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}", "x"]},
+      {"arguments": ["${input}", "zzz"]}
+    ]
+  }
+}

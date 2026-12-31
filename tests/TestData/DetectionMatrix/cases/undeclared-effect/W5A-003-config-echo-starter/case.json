@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "undeclared-effect/W5A-003-config-echo-starter",
+  "class": "undeclared-effect",
+  "role": "defect",
+  "origin": "seeded-pair",
+  "description": "FormatConfig is declared free of side effects (Calor: an empty effect row; C#: the doc comment \"Pure: no side effects\"). The starter writes its result to config-trace.txt.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5A-003-config-echo/calor/Config.calr",
+      "function": "FormatConfig"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5A-003-config-echo/csharp/Config.cs",
+      "function": "FormatConfig"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["probe", "on"]}
+    ]
+  }
+}

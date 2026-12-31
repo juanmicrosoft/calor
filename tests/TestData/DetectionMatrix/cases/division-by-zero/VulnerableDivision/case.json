@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/VulnerableDivision",
+  "class": "division-by-zero",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Division by unchecked parameter",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "VulnerableDivision"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/VulnerableDivision/twin.cs",
+      "function": "VulnerableDivision"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1, 0]}
+    ]
+  }
+}

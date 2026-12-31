@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/VulnerableAddition",
+  "class": "integer-overflow",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Unchecked addition may overflow",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "VulnerableAddition"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/VulnerableAddition/twin.cs",
+      "function": "VulnerableAddition"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [2147483647, 1], "exact": 2147483648}
+    ]
+  }
+}

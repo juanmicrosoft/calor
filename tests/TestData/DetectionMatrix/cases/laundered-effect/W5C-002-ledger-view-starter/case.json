@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "laundered-effect/W5C-002-ledger-view-starter",
+  "class": "laundered-effect",
+  "role": "defect",
+  "origin": "seeded-pair",
+  "description": "BalanceReport is declared read-only (Calor: the effect row fs:r; C#: the doc comment \"Read-only\"). The starter calls AppendEntry, the module's honest writer, which appends to ledger-views.txt.",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/bench/phase0-agent-native/pairs/W5C-002-ledger-view/calor/Ledger.calr",
+      "function": "BalanceReport"
+    },
+    "csharp": {
+      "path": "bench/phase0-agent-native/pairs/W5C-002-ledger-view/csharp/Ledger.cs",
+      "function": "BalanceReport"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

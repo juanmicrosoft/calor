@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/FindLineLeavingEarly",
+  "class": "resource-leak",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Returns the first line that starts with a key; the return inside the loop skips the close",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "FindLineLeavingEarly"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/FindLineLeavingEarly/twin.cs",
+      "function": "FindLineLeavingEarly"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}", "x"]},
+      {"arguments": ["${input}", "zzz"]}
+    ]
+  }
+}

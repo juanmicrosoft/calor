@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "sql-injection/SafeEscapedInput",
+  "class": "sql-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Input properly escaped before concatenation",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/sql-injection.calr",
+      "function": "SafeEscapedInput"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/sql-injection/SafeEscapedInput/twin.cs",
+      "function": "SafeEscapedInput"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["' OR '1'='1", {"recorder": true}]},
+      {"arguments": ["'", {"recorder": true}]},
+      {"arguments": ["x'; DROP TABLE users; --", {"recorder": true}]}
+    ]
+  }
+}

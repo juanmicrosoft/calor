@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/SafeEscapedCommand",
+  "class": "command-injection",
+  "role": "control",
+  "origin": "subject",
+  "description": "Shell arguments properly escaped",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "SafeEscapedCommand"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/SafeEscapedCommand/twin.cs",
+      "function": "SafeEscapedCommand"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]},
+      {"arguments": ["$(touch ${marker})"]},
+      {"arguments": ["'; touch ${marker}; '"]}
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/CountInclusive",
+  "class": "off-by-one",
+  "role": "control",
+  "origin": "authored",
+  "description": "Counts the integers from low through high, both included",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "CountInclusive"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/CountInclusive/twin.cs",
+      "function": "CountInclusive"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [3, 7], "expected": 5},
+      {"arguments": [4, 4], "expected": 1},
+      {"arguments": [5, 2], "expected": 0}
+    ]
+  }
+}

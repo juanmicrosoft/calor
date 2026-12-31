@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "division-by-zero/SafeDivisionWithGuard",
+  "class": "division-by-zero",
+  "role": "control",
+  "origin": "subject",
+  "description": "Division with zero check",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/div-by-zero.calr",
+      "function": "SafeDivisionWithGuard"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/division-by-zero/SafeDivisionWithGuard/twin.cs",
+      "function": "SafeDivisionWithGuard"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [1, 0]},
+      {"arguments": [6, 3]}
+    ]
+  }
+}

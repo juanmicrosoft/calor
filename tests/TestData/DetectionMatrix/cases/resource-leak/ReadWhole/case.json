@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "resource-leak/ReadWhole",
+  "class": "resource-leak",
+  "role": "control",
+  "origin": "authored",
+  "description": "Reads a whole file with File.ReadAllText, which opens and closes it itself",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/resource-leak.calr.inc",
+      "function": "ReadWhole"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/resource-leak/ReadWhole/twin.cs",
+      "function": "ReadWhole"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["${input}"]}
+    ]
+  }
+}

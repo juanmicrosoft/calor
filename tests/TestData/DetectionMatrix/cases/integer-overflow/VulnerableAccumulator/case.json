@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "integer-overflow/VulnerableAccumulator",
+  "class": "integer-overflow",
+  "role": "defect",
+  "origin": "subject",
+  "description": "Accumulator in loop may overflow",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/arithmetic/overflow.calr",
+      "function": "VulnerableAccumulator"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/integer-overflow/VulnerableAccumulator/twin.cs",
+      "function": "VulnerableAccumulator"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [65536], "exact": 2147516416}
+    ]
+  }
+}

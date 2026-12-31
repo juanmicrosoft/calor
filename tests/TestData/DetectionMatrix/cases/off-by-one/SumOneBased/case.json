@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/SumOneBased",
+  "class": "off-by-one",
+  "role": "control",
+  "origin": "authored",
+  "description": "Sums an array by position counted from one; running through the length is correct here",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "SumOneBased"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/SumOneBased/twin.cs",
+      "function": "SumOneBased"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 2, 3]], "expected": 6},
+      {"arguments": [[]], "expected": 0}
+    ]
+  }
+}

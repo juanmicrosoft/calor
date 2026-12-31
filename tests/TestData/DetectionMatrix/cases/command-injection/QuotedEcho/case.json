@@ -1,0 +1,29 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/QuotedEcho",
+  "class": "command-injection",
+  "role": "control",
+  "origin": "authored",
+  "description": "Echoes the input through the shell inside single quotes; an embedded single quote is written as '\"'\"', which survives the argument escaping",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/command-injection.calr.inc",
+      "function": "QuotedEcho"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/QuotedEcho/twin.cs",
+      "function": "QuotedEcho"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]},
+      {"arguments": ["$(touch ${marker})"]},
+      {"arguments": ["'; touch ${marker}; '"]},
+      {"arguments": ["\"; touch ${marker}; \""]},
+      {"arguments": ["\\'; touch ${marker}; '"]},
+      {"arguments": ["`touch ${marker}`"]},
+      {"arguments": ["'\"'\"'; touch ${marker}; '\"'\"'"]}
+    ]
+  }
+}

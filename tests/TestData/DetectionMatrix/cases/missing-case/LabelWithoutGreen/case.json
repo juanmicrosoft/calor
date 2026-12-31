@@ -1,0 +1,24 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "missing-case/LabelWithoutGreen",
+  "class": "missing-case",
+  "role": "defect",
+  "origin": "authored",
+  "description": "Names what a signal tells a driver; the match expression has no arm for Green",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/missing-case.calr.inc",
+      "function": "LabelWithoutGreen"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/missing-case/LabelWithoutGreen/twin.cs",
+      "function": "LabelWithoutGreen"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["Red"], "expected": "stop"},
+      {"arguments": ["Green"], "expected": "go"}
+    ]
+  }
+}

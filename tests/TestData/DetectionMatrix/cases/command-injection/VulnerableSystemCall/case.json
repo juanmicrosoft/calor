@@ -1,0 +1,23 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "command-injection/VulnerableSystemCall",
+  "class": "command-injection",
+  "role": "defect",
+  "origin": "subject",
+  "description": "User input in system call",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/ActiveSyntax/benchmarks/security/command-injection.calr",
+      "function": "VulnerableSystemCall"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/command-injection/VulnerableSystemCall/twin.cs",
+      "function": "VulnerableSystemCall"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": ["x; touch ${marker}"]}
+    ]
+  }
+}

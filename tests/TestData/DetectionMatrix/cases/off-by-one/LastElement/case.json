@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/LastElement",
+  "class": "off-by-one",
+  "role": "control",
+  "origin": "authored",
+  "description": "Returns the last element, or 0 for an empty array",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "LastElement"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/LastElement/twin.cs",
+      "function": "LastElement"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 2, 3]], "expected": 3},
+      {"arguments": [[9]], "expected": 9},
+      {"arguments": [[]], "expected": 0}
+    ]
+  }
+}

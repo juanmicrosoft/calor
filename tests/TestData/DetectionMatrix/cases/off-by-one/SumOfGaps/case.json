@@ -1,0 +1,25 @@
+{
+  "schema": "detection-matrix-case/1",
+  "id": "off-by-one/SumOfGaps",
+  "class": "off-by-one",
+  "role": "control",
+  "origin": "authored",
+  "description": "Sums the differences between neighbours; stopping one before the last index is correct here",
+  "sources": {
+    "calor": {
+      "path": "tests/TestData/DetectionMatrix/programs/off-by-one.calr.inc",
+      "function": "SumOfGaps"
+    },
+    "csharp": {
+      "path": "tests/TestData/DetectionMatrix/cases/off-by-one/SumOfGaps/twin.cs",
+      "function": "SumOfGaps"
+    }
+  },
+  "witness": {
+    "inputs": [
+      {"arguments": [[1, 4, 9]], "expected": 8},
+      {"arguments": [[5]], "expected": 0},
+      {"arguments": [[]], "expected": 0}
+    ]
+  }
+}
