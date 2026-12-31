@@ -33,6 +33,66 @@ public sealed class MemberStorageDataflowTests
         AssertNoDataflowFindings(diagnostics);
     }
 
+    [Theory]
+    [InlineData("int", "0")]
+    [InlineData("List<int>", "new List<int>()")]
+    public void InitializedFieldRead_IsNotReportedUninitialized(string type, string initializer)
+    {
+        // The two programs reported in #1925.
+        var diagnostics = Analyze($$"""
+            module FieldInit
+              class Holder
+                field {{type}}:_value private = {{initializer}}
+                func Get public () → {{type}}
+                  !
+                  return _value
+
+            """);
+
+        AssertNoDataflowFindings(diagnostics);
+    }
+
+    [Fact]
+    public void InheritedFieldRead_IsNotReportedUninitialized()
+    {
+        var diagnostics = Analyze("""
+            module Members Members
+              class Base public
+                field int:Count public
+
+              class Derived public
+                extends Base
+
+                func Get public () → int
+                  !
+                  return Count
+
+            """);
+
+        AssertNoDataflowFindings(diagnostics);
+    }
+
+    [Fact]
+    public void UninitializedLocalShadowingAField_IsStillReported()
+    {
+        var diagnostics = Analyze("""
+            module Members Members
+              class Holder public
+                field int:count public = 0
+
+                func Get public () → int
+                  !
+                  var int:count
+                  return count
+
+            """);
+
+        var finding = Assert.Single(diagnostics, diagnostic =>
+            diagnostic.Code == DiagnosticCode.UninitializedVariable);
+        Assert.Equal(DiagnosticSeverity.Error, finding.Severity);
+        Assert.Contains("'count' is used before initialization", finding.Message);
+    }
+
     [Fact]
     public void StaticFieldRead_IsNotReportedUninitialized()
     {

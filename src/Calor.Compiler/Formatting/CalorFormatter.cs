@@ -129,12 +129,13 @@ public sealed class CalorFormatter
             DeferGeneratedOutputValidation = true,
             ReferencedAssemblyPaths = references
         };
-        var originalCompilation = Program.Compile(original, filePath, structuralOptions);
+        var compilationPath = ResolveLinks(filePath);
+        var originalCompilation = Program.Compile(original, compilationPath, structuralOptions);
         // Program.Compile is deterministic in its inputs, so text the formatter left unchanged
         // (an already-canonical file) has the same compilation; it is not compiled twice.
         var formattedCompilation = string.Equals(original, formatted, StringComparison.Ordinal)
             ? originalCompilation
-            : Program.Compile(formatted, filePath, structuralOptions);
+            : Program.Compile(formatted, compilationPath, structuralOptions);
         if (originalCompilation.HasErrors != formattedCompilation.HasErrors)
         {
             return SourceValidationResult.Failed(
@@ -191,6 +192,29 @@ public sealed class CalorFormatter
         }
 
         return SourceValidationResult.Passed();
+    }
+
+    /// <summary>
+    /// The real location of a file reached through a directory or file link. The identity
+    /// sidecar rejects a linked project root, which would make the result depend on how the
+    /// path was spelled (#2051). A path without links is returned as given.
+    /// </summary>
+    private static string? ResolveLinks(string? filePath)
+    {
+        if (string.IsNullOrEmpty(filePath))
+            return filePath;
+
+        try
+        {
+            var resolved = CanonicalPath.Resolve(filePath);
+            return string.Equals(resolved, Path.GetFullPath(filePath), StringComparison.Ordinal)
+                ? filePath
+                : resolved;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return filePath;
+        }
     }
 
     private static CoreFormatResult FormatCore(string source, string? filePath)

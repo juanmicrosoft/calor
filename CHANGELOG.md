@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
   SDK puts `CS1701` and `CS1702` (assembly version mismatch) in that list by
   default. Before, Calor reported them as errors and stopped the build. Warnings
   that are not in `NoWarn` still fail the build (#2032).
+- `calor format` now gives the same result for a file reached through a linked
+  directory (a symbolic link or Windows junction) as for its real path
+  ([#2051](https://github.com/juanmicrosoft/calor/issues/2051)). Before, if the
+  linked project had a `.calor/ids.json` file, which stores declaration IDs,
+  every valid file in it was reported as having semantic errors.
 
 ## [0.36.0] - 2026-12-29
 

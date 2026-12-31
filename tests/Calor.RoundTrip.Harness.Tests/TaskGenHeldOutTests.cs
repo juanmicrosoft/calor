@@ -175,4 +175,132 @@ public class TaskGenHeldOutTests
         Assert.False(string.IsNullOrWhiteSpace(report.Symptom));
         Assert.Null(report.Observed);
     }
+
+    // ---- #2170: each test phase is interpreted from its own observations only ----
+
+    private const string Suite = "S.CalculatorTests";
+    private const string HeldOutName = Suite + ".Max_ReturnsLarger";
+    private const string VisibleName = Suite + ".Add_ReturnsSum";
+
+    private static string SuiteTrx(params (string Name, string Outcome)[] tests) =>
+        TrxParserTests.MakeTrx("s.tests.dll", Suite, tests);
+
+    /// <summary>
+    /// A directory whose "test project" writes the given TRX under a fresh name, as VSTest does, so the
+    /// real RunTestsAsync process launch, file discovery and parsing are exercised without a test host.
+    /// </summary>
+    private sealed class PhaseDirectory : IDisposable
+    {
+        private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("taskgen-phases-");
+        private int _phase;
+
+        public PhaseDirectory()
+        {
+            Directory.CreateDirectory(Path.Combine(_root.FullName, "work"));
+            File.WriteAllText(Path.Combine(_root.FullName, "work", "Phases.proj"), """
+                <Project>
+                  <Target Name="VSTest">
+                    <Copy Condition="Exists('$(PhasePayload)')" SourceFiles="$(PhasePayload)"
+                          DestinationFiles="TestResults/$(PhaseName).trx" />
+                    <Error Condition="'$(PhaseFails)' == 'true'" Text="phase failed" />
+                  </Target>
+                </Project>
+                """);
+        }
+
+        public Task<TestRunResult> RunAsync(string? trx, bool fails)
+        {
+            var name = $"roundtrip_{++_phase}";
+            var payload = Path.Combine(_root.FullName, name + ".payload");
+            if (trx != null)
+                File.WriteAllText(payload, trx);
+            var work = Path.Combine(_root.FullName, "work");
+            return new RoundTripPipeline().RunTestsAsync(work, new RoundTripConfig
+            {
+                ProjectName = "Phases",
+                OriginalProjectPath = work,
+                LibrarySourceRelativePath = ".",
+                SolutionOrProjectFile = "Phases.proj",
+                ExtraBuildProperties = $"-p:PhaseName={name} -p:PhaseFails={fails.ToString().ToLowerInvariant()} \"-p:PhasePayload={payload}\"",
+            }, noBuild: true);
+        }
+
+        public void Dispose() => _root.Delete(recursive: true);
+    }
+
+    private static List<HeldOutTest> HeldOutFrom(TestRunResult run) =>
+        HeldOutExtraction.ToHeldOut(run.Results.Where(t => t.Outcome == "Failed").ToList());
+
+    [Fact]
+    public async Task HeldOutFailure_DoesNotSurviveIntoLaterPhases()
+    {
+        using var phases = new PhaseDirectory();
+        var heldOutRun = await phases.RunAsync(SuiteTrx((HeldOutName, "Failed")), fails: true);
+        var heldOut = HeldOutFrom(heldOutRun);
+        Assert.Equal("Failed", TaskGenerator.ObserveHeldOut("held-out", heldOutRun, heldOut).Outcome);
+
+        var visibleRun = await phases.RunAsync(SuiteTrx((VisibleName, "Passed")), fails: false);
+        Assert.NotEqual(heldOutRun.TrxFiles, visibleRun.TrxFiles);
+        Assert.Equal(VisibleName, Assert.Single(visibleRun.Results).TestName);
+        Assert.Null(TaskGenerator.CheckVisibleSuite(visibleRun, heldOut.Select(h => h.Identity)));
+
+        var attributionRun = await phases.RunAsync(SuiteTrx((HeldOutName, "Passed")), fails: false);
+        var attribution = TaskGenerator.ObserveHeldOut("attribution", attributionRun, heldOut);
+        Assert.Null(attribution.Unavailable);
+        Assert.Equal("Passed", attribution.Outcome);
+    }
+
+    [Theory]
+    [InlineData("<TestRun><Results>", true)]
+    [InlineData("<TestRun><ResultSummary /></TestRun>", false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public async Task UnreadableSecondPhase_IsUnavailable_NotPassOrLeak(string? secondTrx, bool fails)
+    {
+        using var phases = new PhaseDirectory();
+        var heldOut = HeldOutFrom(await phases.RunAsync(SuiteTrx((HeldOutName, "Failed")), fails: true));
+
+        AssertUnavailable(await phases.RunAsync(secondTrx, fails), heldOut);
+    }
+
+    [Theory]
+    [InlineData("Passed", 1, "")] // host died after a passing test
+    [InlineData("Failed", 1, "Test Run Aborted.")] // host died after a failing test
+    [InlineData("Failed", 0, "")]
+    [InlineData("Passed", -1, "")]
+    public void AbortedPhaseWithReadableResults_IsUnavailable(string outcome, int exitCode, string stdout)
+    {
+        var heldOut = HeldOutFrom(Run(T("Max_ReturnsLarger", "Failed")));
+
+        AssertUnavailable(new TestRunResult
+        {
+            ExitCode = exitCode,
+            Results = [T("Max_ReturnsLarger", outcome)],
+            Stdout = stdout,
+        }, heldOut);
+    }
+
+    [Fact]
+    public void AttributionRun_ThatNeverExecutesEveryHeldOutTest_IsUnavailable()
+    {
+        var heldOut = HeldOutFrom(Run(T("Max_ReturnsLarger", "Failed"), T("Add_ReturnsSum", "Failed")));
+
+        foreach (var run in new[]
+        {
+            Run(T("Max_ReturnsLarger", "Passed")),
+            Run(T("Max_ReturnsLarger", "Passed"), T("Add_ReturnsSum", "NotExecuted")),
+        })
+        {
+            Assert.Equal(ExclusionReason.TestEvidenceUnavailable,
+                TaskGenerator.ObserveHeldOut("attribution", run, heldOut).Unavailable?.Reason);
+        }
+    }
+
+    private static void AssertUnavailable(TestRunResult run, List<HeldOutTest> heldOut)
+    {
+        Assert.Equal(ExclusionReason.TestEvidenceUnavailable,
+            TaskGenerator.CheckVisibleSuite(run, heldOut.Select(h => h.Identity))?.Reason);
+        Assert.Equal(ExclusionReason.TestEvidenceUnavailable,
+            TaskGenerator.ObserveHeldOut("attribution", run, heldOut).Unavailable?.Reason);
+    }
 }
