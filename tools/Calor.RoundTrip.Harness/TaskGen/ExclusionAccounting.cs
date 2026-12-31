@@ -63,6 +63,9 @@ public sealed class ExclusionAccounting
     public int ExcludedHeldOutFilterLeak => _dispositions.Count(d => d.Reason == ExclusionReason.HeldOutFilterLeak);
     public int ExcludedFidelityGate => _dispositions.Count(d => d.Reason == ExclusionReason.FidelityGateBelowBar);
 
+    /// <summary>Candidates dropped because a test phase produced no usable observations.</summary>
+    public int ExcludedEvidenceUnavailable => _dispositions.Count(d => d.Reason == ExclusionReason.TestEvidenceUnavailable);
+
     /// <summary>Expressible stratum: real-defect candidates whose Calor check did not fire (not verification-addressable).</summary>
     public int ExcludedNotAddressable => _dispositions.Count(d => d.Reason == ExclusionReason.NotVerificationAddressable);
 

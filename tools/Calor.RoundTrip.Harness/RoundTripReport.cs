@@ -257,6 +257,34 @@ public sealed class TestRunResult
 
     public string Stdout { get; init; } = "";
     public string Stderr { get; init; } = "";
+
+    /// <summary>
+    /// Why this run is not a complete structured observation of the selected tests, or null when it is.
+    /// An unavailable run supports no conclusion: neither "passed" nor "failed".
+    /// </summary>
+    public string? DescribeUnavailableEvidence()
+    {
+        if (ParseErrors.Count > 0)
+            return $"unreadable TRX: {string.Join("; ", ParseErrors)}";
+        if (ExitCode < 0)
+            return $"the test process timed out or did not finish (exit code {ExitCode})";
+        if (UsedConsoleFallback || Results.Count == 0)
+            return $"no structured test results (exit code {ExitCode})";
+
+        // A crashed test host still writes a well-formed TRX holding the tests that finished first, and
+        // exits 1 just like an ordinary failing run. Only the VSTest abort message tells them apart.
+        if (ReportsAbort(Stdout) || ReportsAbort(Stderr))
+            return "the test run was aborted before it completed";
+
+        var anyFailed = Results.Any(t => t.Outcome == "Failed");
+        if (anyFailed != (ExitCode != 0))
+            return $"exit code {ExitCode} contradicts the recorded results ({(anyFailed ? "some" : "no")} tests failed)";
+        return null;
+    }
+
+    private static bool ReportsAbort(string output) =>
+        output.Contains("Test Run Aborted", StringComparison.OrdinalIgnoreCase)
+        || output.Contains("The active test run was aborted", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class TestResult

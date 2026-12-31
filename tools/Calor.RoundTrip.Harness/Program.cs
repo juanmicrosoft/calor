@@ -682,11 +682,9 @@ async Task<int> ScreenDeterminismCommand(string[] args)
 
     async Task<DeterminismScreen.RunRecord?> RunOnce(string dir, RoundTripConfig cfg)
     {
-        // Every other RunTestsAsync caller cleans TRX first; without it a run that could not execute
-        // (testhost crash, timeout) is scored from the PREVIOUS run's results on disk — i.e. "5 runs"
-        // silently becomes one run counted five times, in the one instrument whose job is to detect
-        // exactly that.
-        TrxParser.CleanTrxFiles(dir);
+        // RunTestsAsync clears earlier TRX files itself; without that, a run that could not execute
+        // (testhost crash, timeout) would be scored from the PREVIOUS run's results on disk — i.e.
+        // "5 runs" would silently become one run counted five times.
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var run = await pipeline.RunTestsAsync(dir, cfg, noBuild: true);
         sw.Stop();
