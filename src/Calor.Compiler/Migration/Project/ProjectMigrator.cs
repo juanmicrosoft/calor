@@ -1128,6 +1128,7 @@ public sealed class ProjectMigrator
                 AdditionalFilePaths = inputs.AdditionalFilePaths,
                 NullableContextOptions = inputs.NullableContextOptions,
                 TreatWarningsAsErrors = inputs.TreatWarningsAsErrors,
+                NoWarn = inputs.NoWarn,
                 AnalyzerConfigPath = inputs.AnalyzerConfigPath
             };
             var diagnostics = new List<Microsoft.CodeAnalysis.Diagnostic>();
@@ -1551,6 +1552,7 @@ public sealed class ProjectMigrator
                         AdditionalFilePaths = inputs.AdditionalFilePaths,
                         NullableContextOptions = inputs.NullableContextOptions,
                         TreatWarningsAsErrors = inputs.TreatWarningsAsErrors,
+                        NoWarn = inputs.NoWarn,
                         AnalyzerConfigPath = inputs.AnalyzerConfigPath
                     });
                 if (validation.CompilationSuccess)
@@ -1794,7 +1796,8 @@ public sealed class ProjectMigrator
         Microsoft.CodeAnalysis.NullableContextOptions NullableContextOptions,
         bool TreatWarningsAsErrors,
         string? AnalyzerConfigPath,
-        bool IncludeImplicitSystemUsing = true);
+        bool IncludeImplicitSystemUsing = true,
+        string? NoWarn = null);
 
     internal static async Task<IReadOnlyList<ProjectCompilationInputs>> ResolveProjectCompilationInputsAsync(
         string projectPath,
@@ -1865,7 +1868,7 @@ public sealed class ProjectMigrator
         startInfo.ArgumentList.Add(
             "-getItem:ReferencePath,Compile,CalorCompile,Analyzer,AdditionalFiles");
         startInfo.ArgumentList.Add(
-            "-getProperty:AllowUnsafeBlocks,OutputType,DefineConstants,LangVersion,ImplicitUsings,CalorImplicitSystemUsing,Nullable,TreatWarningsAsErrors,GeneratedMSBuildEditorConfigFile");
+            "-getProperty:AllowUnsafeBlocks,OutputType,DefineConstants,LangVersion,ImplicitUsings,CalorImplicitSystemUsing,Nullable,TreatWarningsAsErrors,NoWarn,GeneratedMSBuildEditorConfigFile");
         if (!string.IsNullOrWhiteSpace(targetFramework))
         {
             startInfo.ArgumentList.Add($"-property:TargetFramework={targetFramework}");
@@ -1966,7 +1969,8 @@ public sealed class ProjectMigrator
                 GetProperty(properties, "GeneratedMSBuildEditorConfigFile"),
                 projectDirectory),
             !GetProperty(properties, "CalorImplicitSystemUsing")
-                .Equals("false", StringComparison.OrdinalIgnoreCase));
+                .Equals("false", StringComparison.OrdinalIgnoreCase),
+            GetProperty(properties, "NoWarn"));
 
         static string GetProperty(System.Text.Json.JsonElement properties, string name)
             => properties.TryGetProperty(name, out var property)

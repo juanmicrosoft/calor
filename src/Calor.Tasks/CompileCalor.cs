@@ -43,7 +43,8 @@ internal sealed record CompileCalorCacheInputs(
     string RuntimeDirectory,
     string NuGetPackageRoot,
     string DepsFile,
-    bool IncludeImplicitSystemUsing = true)
+    bool IncludeImplicitSystemUsing = true,
+    string NoWarn = "")
 {
     internal string Serialize()
     {
@@ -64,6 +65,7 @@ internal sealed record CompileCalorCacheInputs(
         Append(builder, "implicitSystem", IncludeImplicitSystemUsing ? "true" : "false");
         Append(builder, "nullable", Nullable);
         Append(builder, "treatWarningsAsErrors", TreatWarningsAsErrors ? "true" : "false");
+        Append(builder, "noWarn", NoWarn);
         Append(builder, "verifyContracts", VerifyContracts ? "true" : "false");
         Append(builder, "elideProvenGuards", ElideProvenGuards ? "true" : "false");
         Append(builder, "enableILAnalysis", EnableILAnalysis ? "true" : "false");
@@ -208,6 +210,9 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
     /// <summary>Whether the consuming project promotes compiler warnings to errors.</summary>
     public bool TreatWarningsAsErrors { get; set; }
 
+    /// <summary>The consuming project's evaluated <c>NoWarn</c> list, SDK defaults included.</summary>
+    public string NoWarn { get; set; } = string.Empty;
+
     /// <summary>The generated analyzer config passed to source generators.</summary>
     public string AnalyzerConfigPath { get; set; } = string.Empty;
 
@@ -327,7 +332,8 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
             EnableILAnalysis
                 ? DescribePath(DepsFilePath, includeContent: true)
                 : "unused",
-            ImplicitSystem);
+            ImplicitSystem,
+            NoWarn);
     }
 
     private Compiler.Effects.IL.ILAnalysisOptions CreateILAnalysisOptions()
@@ -1074,6 +1080,7 @@ public sealed class CompileCalor : Microsoft.Build.Utilities.Task
                             : item.ItemSpec),
                     NullableContextOptions = ParseNullableContextOptions(Nullable),
                     TreatWarningsAsErrors = TreatWarningsAsErrors,
+                    NoWarn = NoWarn,
                     AnalyzerConfigPath = AnalyzerConfigPath,
                     PreprocessorSymbols = DefineConstants.Split(
                         [';', ','],

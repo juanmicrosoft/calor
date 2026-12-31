@@ -10,6 +10,15 @@ All notable changes to Calor, organized by release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Projects that set `TreatWarningsAsErrors` can now reference NuGet packages
+  built for an older .NET version. When Calor checks the C# it generates, it now
+  applies the project's `NoWarn` list, as the C# compiler already did. The .NET
+  SDK puts `CS1701` and `CS1702` (assembly version mismatch) in that list by
+  default. Before, Calor reported them as errors and stopped the build. Warnings
+  that are not in `NoWarn` still fail the build (#2032).
+
 ## [0.36.0] - 2026-12-29
 
 Calor 0.36 fixes three ways a program could silently store an invalid value.

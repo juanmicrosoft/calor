@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 8,
+  "note": "#2032: generated-C# validation applies NoWarn with C# compiler semantics; other warnings and errors remain"
+}
