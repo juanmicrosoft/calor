@@ -53,6 +53,7 @@ public static class TaskGenRunner
                 ExcludedNoCoveringTest = p.Accounting.ExcludedNoCoveringTest,
                 ExcludedDidNotCompile = p.Accounting.ExcludedDidNotCompile,
                 ExcludedHeldOutFilterLeak = p.Accounting.ExcludedHeldOutFilterLeak,
+                ExcludedEvidenceUnavailable = p.Accounting.ExcludedEvidenceUnavailable,
                 ExcludedMultipleSourceFiles = p.Accounting.ExcludedMultipleSourceFiles,
                 ExcludedInseparableRevert = p.Accounting.ExcludedInseparableRevert,
                 ExcludedNotAddressable = p.Accounting.ExcludedNotAddressable,
