@@ -12,7 +12,3 @@ dotnet tools/calor-o200k-count/bin/Release/net10.0/calor-o200k-count.dll FILE...
 It prints `encoding<TAB>o200k_base`, then one `count<TAB>path` line per input. A missing input
 exits 2 before any count is printed. To count a `count_tokens.py` manifest, use
 `scripts/count_tokens_o200k.py`; see `docs/design/tokenizer-set.md`.
-
-`TreatWarningsAsErrors` is off in this project only: Calor's generated-C# validation does not apply
-the SDK's default `NoWarn` for CS1701, which the tokenizer package's `System.Runtime` 8.0 reference
-raises under .NET 10.

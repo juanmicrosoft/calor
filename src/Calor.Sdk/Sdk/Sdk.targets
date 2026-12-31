@@ -97,6 +97,7 @@
         ImplicitSystem="$(CalorImplicitSystemUsing)"
         Nullable="$(Nullable)"
         TreatWarningsAsErrors="$(TreatWarningsAsErrors)"
+        NoWarn="$(NoWarn)"
         AnalyzerConfigPath="$(GeneratedMSBuildEditorConfigFile)"
         AnalyzerAssemblies="@(Analyzer)"
         AdditionalFiles="@(AdditionalFiles)"

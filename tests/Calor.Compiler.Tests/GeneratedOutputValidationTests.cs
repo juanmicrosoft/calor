@@ -771,6 +771,97 @@ public class GeneratedOutputValidationTests
             diagnostic => diagnostic.Id == "CS8603");
     }
 
+    [Theory]
+    [InlineData("2.0.0.0", "CS1701")]
+    [InlineData("1.0.1.0", "CS1702")]
+    public void GeneratedCompiler_NoWarnHidesReferenceUnificationButNotOtherWarnings(
+        string referencedVersion, string unificationId)
+    {
+        // A strong-named package built against version 1.0.0.0 of a dependency that the
+        // project references at a later version, as net8.0 packages do with System.Runtime.
+        var framework = GeneratedCSharpCompiler.References;
+        var builtAgainst = Emit("Dependency", "1.0.0.0", "public class Base { }", framework);
+        var package = Emit("Package", "1.0.0.0", "public class Derived : Base { }", [.. framework, MetadataReference.CreateFromImage(builtAgainst)]);
+        var referenced = Emit("Dependency", referencedVersion, "public class Base { }", framework);
+        var directory = Directory.CreateTempSubdirectory("calor-nowarn-");
+        try
+        {
+            var packagePath = Path.Combine(directory.FullName, "Package.dll");
+            var dependencyPath = Path.Combine(directory.FullName, "Dependency.dll");
+            File.WriteAllBytes(packagePath, package);
+            File.WriteAllBytes(dependencyPath, referenced);
+
+            Assert.Contains(unificationId, Validate(noWarn: null));
+            Assert.Equal(["CS0219"], Validate(noWarn: "1701;1702"));
+
+            IEnumerable<string> Validate(string? noWarn) => GeneratedCSharpCompiler.Validate(
+                [new GeneratedCSharpSource(
+                    "public class Consumer { public Base Read() { int unused = 0; return new Derived(); } }",
+                    "consumer.g.cs")],
+                new GeneratedCSharpCompilationContext
+                {
+                    ReferencePaths = [packagePath, dependencyPath],
+                    TreatWarningsAsErrors = true,
+                    NoWarn = noWarn
+                }).CompilationErrors.Select(diagnostic => diagnostic.Id).Distinct();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+
+        static byte[] Emit(
+            string name, string version, string source, IEnumerable<MetadataReference> references)
+        {
+            using var stream = new MemoryStream();
+            var emit = CSharpCompilation.Create(
+                name,
+                [CSharpSyntaxTree.ParseText(
+                    $"[assembly: System.Reflection.AssemblyVersion(\"{version}\")] {source}")],
+                references,
+                new CSharpCompilationOptions(
+                    OutputKind.DynamicallyLinkedLibrary,
+                    cryptoPublicKey: [.. typeof(object).Assembly.GetName().GetPublicKey()!],
+                    publicSign: true)).Emit(stream);
+            Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
+            return stream.ToArray();
+        }
+    }
+
+    [Theory]
+    [InlineData("8603", true)]
+    [InlineData("\n  1701;1702,\n  CS8603\n", true)]
+    [InlineData("nullable", true)]
+    [InlineData("1701;1702", false)]
+    [InlineData(" ; ", false)]
+    public void GeneratedCompiler_ReadsNoWarnAsTheCSharpCompilerDoes(string noWarn, bool accepted)
+    {
+        var validation = GeneratedCSharpCompiler.Validate(
+            [new GeneratedCSharpSource(
+                "public sealed class Consumer { public string Read() => null; }",
+                "consumer.cs")],
+            new GeneratedCSharpCompilationContext
+            {
+                NullableContextOptions = NullableContextOptions.Enable,
+                TreatWarningsAsErrors = true,
+                NoWarn = noWarn
+            });
+
+        Assert.Equal(accepted, validation.CompilationSuccess);
+    }
+
+    [Fact]
+    public void GeneratedCompiler_NoWarnCannotHideAnError()
+    {
+        var validation = GeneratedCSharpCompiler.Validate(
+            [new GeneratedCSharpSource(
+                "public sealed class Consumer { public int Read() => missing; }",
+                "consumer.g.cs")],
+            new GeneratedCSharpCompilationContext { NoWarn = "CS0103" });
+
+        Assert.Contains(validation.CompilationErrors, diagnostic => diagnostic.Id == "CS0103");
+    }
+
     [Fact]
     public void Cli_ReferenceOption_ValidatesAgainstExternalAssembly()
     {

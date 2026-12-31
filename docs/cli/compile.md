@@ -139,8 +139,9 @@ unsafe, does not populate the incremental cache, and does not emit the normal
 success message.
 
 For MSBuild projects, validation also includes existing `@(Compile)` C# files
-and honors `AllowUnsafeBlocks`, `OutputType`, `DefineConstants`, and
-`LangVersion`, including whether `ImplicitUsings` is enabled.
+and honors `AllowUnsafeBlocks`, `OutputType`, `DefineConstants`,
+`LangVersion`, `Nullable`, `TreatWarningsAsErrors`, and `NoWarn`, including
+whether `ImplicitUsings` is enabled.
 `<CalorTranspileOnly>true</CalorTranspileOnly>` provides the same unsafe
 behavior as the CLI; the default is `false`.
 
