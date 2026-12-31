@@ -63,9 +63,11 @@ public sealed class UninitializedVariablesAnalysis
 
         var lattice = new InitializationLattice(_allVariables.Keys.ToHashSet());
         _transfer = new UninitializedVariablesTransfer();
-        // Fields and properties hold a value before the function starts.
+        // Fields and properties hold a value before the function starts. A pattern
+        // variable is only in scope where its pattern has assigned it.
         var initializedAtEntry = _allVariables
-            .Where(pair => !BoundNodeHelpers.IsFunctionLocalStorage(pair.Value))
+            .Where(pair => pair.Value.StorageIdentity.IsPatternVariable
+                || !BoundNodeHelpers.IsFunctionLocalStorage(pair.Value))
             .Select(pair => pair.Key)
             .Concat(_parameters)
             .ToHashSet();

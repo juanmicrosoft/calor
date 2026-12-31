@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.Compiler.Tests/Calor.Compiler.Tests.csproj",
+  "totalDelta": 9,
+  "note": "#2287: pattern variables under --analyze: 6 assigned-pattern, 2 uninitialized-local, 1 shared-name case"
+}

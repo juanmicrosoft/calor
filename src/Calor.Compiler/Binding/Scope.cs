@@ -1397,6 +1397,12 @@ public sealed class VariableSymbol : Symbol
     internal bool IsLoopVariable { get; set; }
 
     /// <summary>
+    /// A variable introduced by a pattern. The binder puts it in scope only where the
+    /// pattern has matched, so every read that resolves to it sees an assigned value.
+    /// </summary>
+    internal bool IsPatternVariable { get; set; }
+
+    /// <summary>
     /// v0.15 E2 slice b, design-doc §8.2 — the function type this variable
     /// denotes, when it denotes one AND an effect row is attached to it. Set for
     /// a rowed function-typed parameter, field or <c>§B</c>, and for a <c>§B</c>
