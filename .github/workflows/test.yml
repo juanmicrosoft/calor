@@ -236,6 +236,15 @@ jobs:
           dotnet tools/calor-allowlist-audit/bin/Release/net10.0/calor-allowlist-audit.dll
           python3 scripts/test_allowlist_recovery.py
 
+      - name: Install and exercise the internal allowlist tool package
+        run: |
+          set -euo pipefail
+          dotnet pack tools/calor-allowlist-audit/CalorAllowlistAudit.csproj \
+            -c Release --no-restore -p:AllowlistPilotRevision="$GITHUB_SHA" \
+            -o "$RUNNER_TEMP/allowlist-feed"
+          python3 scripts/test_allowlist_package.py \
+            "$RUNNER_TEMP/allowlist-feed/calor-allowlist-audit.0.0.0-pilot.g$GITHUB_SHA.nupkg"
+
       # #1799: the offline o200k_base counter is a Calor program built with the
       # solution. Run it twice in a network namespace that denies every connection
       # (the test proves the denial first); both runs must be byte-identical and
