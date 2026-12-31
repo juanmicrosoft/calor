@@ -131,12 +131,12 @@ public static class TaskGenReportWriter
 
         sb.AppendLine("## Exclusion accounting (D-W4.1 — every candidate counted, no silent shrinkage)");
         sb.AppendLine();
-        sb.AppendLine("| Project | Enumerated | Considered | Eligible | Excl (a) | Excl (b) | Excl attribution | Excl leak | Excl no-cover | Excl no-compile | Excl multi-src | Excl inseparable | Eligibility rate |");
-        sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        sb.AppendLine("| Project | Enumerated | Considered | Eligible | Excl (a) | Excl (b) | Excl attribution | Excl leak | Excl no-evidence | Excl no-cover | Excl no-compile | Excl multi-src | Excl inseparable | Eligibility rate |");
+        sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
         foreach (var p in run.Projects)
         {
             var a = p.Accounting;
-            sb.AppendLine($"| {p.ProjectName} | {p.TotalEnumeratedCandidates} | {a.Considered} | {a.Eligible} | {a.ExcludedClauseA} | {a.ExcludedClauseB} | {a.ExcludedAttribution} | {a.ExcludedHeldOutFilterLeak} | {a.ExcludedNoCoveringTest} | {a.ExcludedDidNotCompile} | {a.ExcludedMultipleSourceFiles} | {a.ExcludedInseparableRevert} | {Pct(a.EligibilityRate, 0)} |");
+            sb.AppendLine($"| {p.ProjectName} | {p.TotalEnumeratedCandidates} | {a.Considered} | {a.Eligible} | {a.ExcludedClauseA} | {a.ExcludedClauseB} | {a.ExcludedAttribution} | {a.ExcludedHeldOutFilterLeak} | {a.ExcludedEvidenceUnavailable} | {a.ExcludedNoCoveringTest} | {a.ExcludedDidNotCompile} | {a.ExcludedMultipleSourceFiles} | {a.ExcludedInseparableRevert} | {Pct(a.EligibilityRate, 0)} |");
         }
         var totEnumerated = run.Projects.Sum(p => p.TotalEnumeratedCandidates);
         var totConsidered = run.Projects.Sum(p => p.Accounting.Considered);
@@ -144,6 +144,7 @@ public static class TaskGenReportWriter
         sb.AppendLine($"| **TOTAL** | **{totEnumerated}** | **{totConsidered}** | **{totEligible}** | " +
             $"**{run.Projects.Sum(p => p.Accounting.ExcludedClauseA)}** | **{run.Projects.Sum(p => p.Accounting.ExcludedClauseB)}** | " +
             $"**{run.Projects.Sum(p => p.Accounting.ExcludedAttribution)}** | **{run.Projects.Sum(p => p.Accounting.ExcludedHeldOutFilterLeak)}** | " +
+            $"**{run.Projects.Sum(p => p.Accounting.ExcludedEvidenceUnavailable)}** | " +
             $"**{run.Projects.Sum(p => p.Accounting.ExcludedNoCoveringTest)}** | " +
             $"**{run.Projects.Sum(p => p.Accounting.ExcludedDidNotCompile)}** | " +
             $"**{run.Projects.Sum(p => p.Accounting.ExcludedMultipleSourceFiles)}** | " +

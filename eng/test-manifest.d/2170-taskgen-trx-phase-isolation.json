@@ -1,0 +1,5 @@
+{
+  "project": "tests/Calor.RoundTrip.Harness.Tests/Calor.RoundTrip.Harness.Tests.csproj",
+  "totalDelta": 10,
+  "note": "#2170: test phases do not share TRX results, and unusable phases count as unavailable evidence"
+}

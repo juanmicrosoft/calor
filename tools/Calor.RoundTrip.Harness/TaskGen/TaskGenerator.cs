@@ -288,9 +288,15 @@ public sealed class TaskGenerator
 
         // A mutation that does not COMPILE (no structured results) is an invalid candidate — a
         // distinct bucket from "compiles but has no covering test" (minor).
-        if (csTests.Results.Count == 0)
+        if (csTests.Results.Count == 0 && csTests.ParseErrors.Count == 0 && csTests.ExitCode >= 0)
             return (Excluded(ExclusionReason.DidNotCompile,
                 "the mutation did not compile / produced no test results on the C# arm — invalid candidate."), null, addressability);
+
+        // An incomplete baseline or C# arm would silently shrink the covering set, and a covering test
+        // missing from it could never be recognised as a visible-suite leak.
+        var referenceGap = UnavailableEvidence("baseline", baseline) ?? UnavailableEvidence("C# arm", csTests);
+        if (referenceGap != null)
+            return (referenceGap, null, addressability);
 
         var covering = HeldOutExtraction.IdentifyCoveringTests(baseline, csTests);
         if (covering.Count == 0)
@@ -339,7 +345,9 @@ public sealed class TaskGenerator
         else
         {
             var calorHeldOut = await _pipeline.RunTestsAsync(calorDir, Clone(project, null, heldOutFilter), noBuild: true);
-            (calorOutcome, calorSignature) = OutcomeOf(calorHeldOut, heldOut);
+            (calorOutcome, calorSignature, var heldOutGap) = ObserveHeldOut("held-out", calorHeldOut, heldOut);
+            if (heldOutGap != null)
+                return (heldOutGap, null, addressability);
         }
 
         // ===== Visible-filter round-trip guard (review residual-[C]): no oracle leak. =====
@@ -353,10 +361,9 @@ public sealed class TaskGenerator
             if (!string.IsNullOrEmpty(visibleFilter))
             {
                 var visibleRun = await _pipeline.RunTestsAsync(calorDir, Clone(project, null, visibleFilter), noBuild: true);
-                if (HeldOutExtraction.VisibleSuiteLeaks(visibleRun, coveringIds))
-                    return (Excluded(ExclusionReason.HeldOutFilterLeak,
-                        "the visible-suite filter does not exclude a covering test (unrecoverable method FQN, e.g. a custom DisplayName) — "
-                        + "it would remain visible and failing (oracle leak); dropped rather than shipping a leaking bundle."), null, addressability);
+                var visibleExclusion = CheckVisibleSuite(visibleRun, coveringIds);
+                if (visibleExclusion != null)
+                    return (visibleExclusion, null, addressability);
             }
         }
 
@@ -437,7 +444,9 @@ public sealed class TaskGenerator
                 if (attrBuild.Succeeded)
                 {
                     var attrRun = await _pipeline.RunTestsAsync(calorDir, Clone(project, null, heldOutFilter), noBuild: true);
-                    var (attrOutcome, _) = OutcomeOf(attrRun, heldOut);
+                    var (attrOutcome, _, attributionGap) = ObserveHeldOut("attribution", attrRun, heldOut);
+                    if (attributionGap != null)
+                        return (attributionGap, null, addressability);
                     attribution = attrOutcome == "Failed" ? AttributionOutcome.DivergentOtherFile : AttributionOutcome.AttributedToMutation;
                 }
                 else
@@ -544,8 +553,33 @@ public sealed class TaskGenerator
         return bundle;
     }
 
-    private static (string outcome, string? signature) OutcomeOf(TestRunResult run, List<HeldOutTest> heldOut)
+    private static EligibilityVerdict? UnavailableEvidence(string phase, TestRunResult run) =>
+        run.DescribeUnavailableEvidence() is { } why
+            ? Excluded(ExclusionReason.TestEvidenceUnavailable, $"{phase} test phase: {why}; no conclusion can be drawn.")
+            : null;
+
+    /// <summary>The exclusion implied by the visible-suite run, or null when it completed without a leak.</summary>
+    internal static EligibilityVerdict? CheckVisibleSuite(TestRunResult visibleRun, IEnumerable<string> coveringIds)
     {
+        if (UnavailableEvidence("visible-suite", visibleRun) is { } unavailable)
+            return unavailable;
+        return HeldOutExtraction.VisibleSuiteLeaks(visibleRun, coveringIds)
+            ? Excluded(ExclusionReason.HeldOutFilterLeak,
+                "the visible-suite filter does not exclude a covering test (unrecoverable method FQN, e.g. a custom DisplayName) — "
+                + "it would remain visible and failing (oracle leak); dropped rather than shipping a leaking bundle.")
+            : null;
+    }
+
+    /// <summary>
+    /// The held-out outcome of one phase: "Failed" when any held-out test failed, "Passed" only when
+    /// every held-out method was seen passing. Anything less is returned as an exclusion.
+    /// </summary>
+    internal static (string Outcome, string? Signature, EligibilityVerdict? Unavailable) ObserveHeldOut(
+        string phase, TestRunResult run, List<HeldOutTest> heldOut)
+    {
+        if (UnavailableEvidence(phase, run) is { } unavailable)
+            return ("NotRun", null, unavailable);
+
         // Match by fully-qualified METHOD name (theory-safe): all rows of a held-out theory count.
         var filterNames = heldOut
             .Select(h => string.IsNullOrEmpty(h.FilterName) ? HeldOutExtraction.MethodFqn(h.TestName, h.ClassName) : h.FilterName)
@@ -554,11 +588,8 @@ public sealed class TaskGenerator
             .Where(t => filterNames.Contains(HeldOutExtraction.MethodFqn(t.TestName, t.ClassName)))
             .ToList();
 
-        // No result for the held-out method(s) ⇒ NotRun. NEVER attribute an unrelated failure in the
-        // filtered run to the held-out test (review [M]#3) — that null-signature bypass is removed.
-        if (considered.Count == 0)
-            return ("NotRun", null);
-
+        // NEVER attribute an unrelated failure in the filtered run to the held-out test (review [M]#3):
+        // only results of the held-out methods are considered.
         var failedByIdentity = considered
             .Where(t => t.Outcome == "Failed")
             .GroupBy(t => t.Identity, StringComparer.Ordinal)
@@ -566,9 +597,18 @@ public sealed class TaskGenerator
                           g => EligibilityPredicate.NormalizeFailureSignature(g.First().ErrorMessage),
                           StringComparer.Ordinal);
 
-        return failedByIdentity.Count > 0
-            ? ("Failed", CanonicalSignature(failedByIdentity))
-            : (considered[0].Outcome, null);
+        if (failedByIdentity.Count > 0)
+            return ("Failed", CanonicalSignature(failedByIdentity), null);
+
+        var passedMethods = considered
+            .Where(t => t.Outcome == "Passed")
+            .Select(t => HeldOutExtraction.MethodFqn(t.TestName, t.ClassName))
+            .ToHashSet(StringComparer.Ordinal);
+        return passedMethods.SetEquals(filterNames)
+            ? ("Passed", null, null)
+            : ("NotRun", null, Excluded(ExclusionReason.TestEvidenceUnavailable,
+                $"{phase} test phase: {filterNames.Count - passedMethods.Count} of {filterNames.Count} held-out method(s) "
+                + "neither passed nor failed (not selected or skipped); no conclusion can be drawn."));
     }
 
     /// <summary>

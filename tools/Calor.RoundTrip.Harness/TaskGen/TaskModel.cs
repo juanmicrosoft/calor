@@ -144,6 +144,12 @@ public enum ExclusionReason
     /// still apply on top of it.
     /// </summary>
     NotVerificationAddressable,
+
+    /// <summary>
+    /// A test phase produced no complete structured results (no or malformed TRX, abort, timeout), or
+    /// never observed the held-out tests. Missing evidence is neither a pass nor a demonstrated leak.
+    /// </summary>
+    TestEvidenceUnavailable,
 }
 
 /// <summary>One held-out test removed from the visible suite and moved to held-out (C2).</summary>

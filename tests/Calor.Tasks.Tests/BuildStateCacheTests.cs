@@ -809,6 +809,7 @@ public class BuildStateCacheTests : IDisposable
             new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, EnforceEffects = false },
             new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, PermissiveEffects = true },
             new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, TypeCheck = false },
+            new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, NoWarn = "1701;1702" },
             new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, Verify = true },
             new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, EnableILAnalysis = true },
             new Calor.Tasks.CompileCalor { ProjectDirectory = _tempDir, ExperimentalFlags = "flag-a" },

@@ -177,8 +177,8 @@ no earlier errors. It does not bypass active binding errors.
 Neither surface did any of this before 0.16, and both now apply the same rule
 from the same code, so neither reports cascade errors the other does not. They
 are not identical in general: `dotnet build` hands Roslyn the rest of your
-project's C#, its assembly references, its analyzers and its `Nullable` and
-`TreatWarningsAsErrors` settings, and `calor` on the command line hands it none
+project's C#, its assembly references, its analyzers and its `Nullable`,
+`TreatWarningsAsErrors` and `NoWarn` settings, and `calor` on the command line hands it none
 of that — so the two can still reach different verdicts on the same file for
 reasons that have nothing to do with cascading.
 

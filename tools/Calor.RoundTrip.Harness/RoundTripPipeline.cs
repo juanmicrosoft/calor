@@ -442,6 +442,10 @@ public sealed class RoundTripPipeline
         if (!string.IsNullOrWhiteSpace(config.ExtraBuildProperties))
             args += $" {config.ExtraBuildProperties}";
 
+        // ParseAll aggregates every TRX under workDir and each run writes a new timestamped file, so
+        // results left by an earlier invocation would be scored as this one's (#2170).
+        TrxParser.CleanTrxFiles(workDir);
+
         var (exitCode, stdout, stderr) = await ProcessRunner.RunAsync(
             config.DotnetPath,
             args,

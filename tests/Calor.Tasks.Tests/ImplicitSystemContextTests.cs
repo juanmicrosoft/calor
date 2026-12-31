@@ -136,6 +136,34 @@ public sealed class ImplicitSystemContextTests(ITestOutputHelper output) : IDisp
         Assert.True(changedAlias.CompilationSuccess, string.Join("\n", changedAlias.FormattedCompilationErrors));
     }
 
+    [Fact]
+    public async Task ProjectNoWarn_ReachesTheSdkTaskAndTheResolvedContext()
+    {
+        const string setting = "<NoWarn>$(NoWarn);CS0219</NoWarn>";
+        var project = WriteProject(true, calor: true);
+        File.WriteAllText(project, File.ReadAllText(project).Replace(
+            "<ImplicitUsings>disable</ImplicitUsings>",
+            $"<ImplicitUsings>disable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors>{setting}"));
+        File.WriteAllText(Path.Combine(_directory, "081.calr"),
+            new CSharpToCalorConverter().Convert(Read081(), "081.cs").CalorSource);
+        var helper = new GeneratedCSharpSource(
+            "public static class Helper { public static void Run() { int unused = 0; } }",
+            Path.Combine(_directory, "Helper.cs"));
+        File.WriteAllText(helper.Path, helper.Text);
+
+        var suppressed = await Build(project);
+        Assert.True(suppressed.ExitCode == 0, suppressed.Text);
+        var context = await GeneratedCSharpCompiler.ResolveProjectContextAsync(project);
+        Assert.Equal(["1701", "1702", "CS0219"], context.NoWarn!.Split(';').Order());
+        Assert.True(GeneratedCSharpCompiler.Validate([], context).CompilationSuccess);
+
+        // The outputs are warm: only the NoWarn change can bring the warning back.
+        File.WriteAllText(project, File.ReadAllText(project).Replace(setting, ""));
+        var reported = await Build(project);
+        Assert.NotEqual(0, reported.ExitCode);
+        Assert.Contains("CS0219", reported.Text);
+    }
+
     private static string Read081() => File.ReadAllText(Path.Combine(CliTestHarness.FindRepoRoot(),
         "tests/TestData/CSharpImport/Level5_Advanced/081_AsyncMethod.cs"));
 

@@ -343,6 +343,38 @@ module Test3 Test3 block
 
     #endregion
 
+    #region Linked project directories (#2051)
+
+    [SkippableFact]
+    public void Check_GivesTheSameResultThroughALinkedProjectDirectory()
+    {
+        var project = Path.Combine(_testDirectory, "project");
+        Directory.CreateDirectory(project);
+        var file = Path.Combine(project, "Demo.calr");
+        File.WriteAllText(file, "module Demo\n  func Add public (int:x) → int\n    !\n    return x\n");
+        var store = new Calor.Compiler.Ids.DeclarationIdentityStore(project);
+        store.Sync([file]);
+        var identities = File.ReadAllText(store.SidecarPath);
+        var link = Path.Combine(_testDirectory, "link");
+        try
+        {
+            Directory.CreateSymbolicLink(link, project);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            Skip.If(true, $"Requires symlink creation: {ex.Message}");
+        }
+
+        var own = CliTestHarness.RunCli(project, "format", "--check", "Demo.calr");
+        var elsewhere = CliTestHarness.RunCli(_testDirectory, "format", "--check", Path.Combine(link, "Demo.calr"));
+
+        Assert.True(own.ExitCode == 0, own.StdOut + own.StdErr);
+        Assert.Equal(own, elsewhere);
+        Assert.Equal(identities, File.ReadAllText(store.SidecarPath));
+    }
+
+    #endregion
+
     private sealed class FormatResult
     {
         public bool Success { get; init; }

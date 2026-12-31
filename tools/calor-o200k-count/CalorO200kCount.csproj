@@ -11,11 +11,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>calor-o200k-count</AssemblyName>
-    <!-- Calor's generated-C# validation does not apply the SDK's default NoWarn
-         (CS1701/CS1702), so the unification note for Microsoft.ML.Tokenizers,
-         built against System.Runtime 8.0, fails it under TreatWarningsAsErrors.
-         The C# build itself still suppresses both through the SDK defaults. -->
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 
     <CalorTasksAssembly>$(MSBuildThisFileDirectory)..\..\src\Calor.Tasks\bin\$(Configuration)\net10.0\Calor.Tasks.dll</CalorTasksAssembly>
     <CalorOutputDirectory>$(MSBuildThisFileDirectory)obj\calor\</CalorOutputDirectory>

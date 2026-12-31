@@ -10918,6 +10918,8 @@ public sealed record GeneratedCSharpCompilationContext
     public IEnumerable<string>? AdditionalFilePaths { get; init; }
     public Microsoft.CodeAnalysis.NullableContextOptions NullableContextOptions { get; init; }
     public bool TreatWarningsAsErrors { get; init; }
+    /// <summary>The project's evaluated <c>NoWarn</c> list, in <c>csc /nowarn</c> form.</summary>
+    public string? NoWarn { get; init; }
     public string? AnalyzerConfigPath { get; init; }
     public Microsoft.CodeAnalysis.MetadataReferenceResolver? MetadataReferenceResolver { get; init; }
     public Microsoft.CodeAnalysis.SourceReferenceResolver? SourceReferenceResolver { get; init; }
@@ -11186,6 +11188,7 @@ public static class GeneratedCSharpCompiler
             PreprocessorSymbols = input.PreprocessorSymbols,
             NullableContextOptions = input.NullableContextOptions,
             TreatWarningsAsErrors = input.TreatWarningsAsErrors,
+            NoWarn = input.NoWarn,
             AnalyzerPaths = input.AnalyzerPaths,
             AdditionalFilePaths = input.AdditionalFilePaths,
             AnalyzerConfigPath = input.AnalyzerConfigPath
@@ -11451,6 +11454,7 @@ public static class GeneratedCSharpCompiler
                 generalDiagnosticOption: context.TreatWarningsAsErrors
                     ? Microsoft.CodeAnalysis.ReportDiagnostic.Error
                     : Microsoft.CodeAnalysis.ReportDiagnostic.Default,
+                specificDiagnosticOptions: ParseNoWarn(context.NoWarn),
                 metadataReferenceResolver: metadataResolver,
                 sourceReferenceResolver: sourceResolver,
                 usings: context.SourceCodeKind == Microsoft.CodeAnalysis.SourceCodeKind.Script
@@ -11496,6 +11500,23 @@ public static class GeneratedCSharpCompiler
             .ToList();
 
         return new GeneratedCSharpValidation(syntaxErrors, compilationErrors);
+    }
+
+    /// <summary>
+    /// Reads a <c>NoWarn</c> list with the C# compiler's own command-line parser, so bare
+    /// numbers, prefixed ids and <c>nullable</c> mean what they mean to <c>dotnet build</c>.
+    /// </summary>
+    private static IEnumerable<KeyValuePair<string, Microsoft.CodeAnalysis.ReportDiagnostic>>? ParseNoWarn(
+        string? noWarn)
+    {
+        var ids = (noWarn ?? string.Empty).Split(
+            [';', ',', ' ', '\t', '\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries);
+        return ids.Length == 0
+            ? null
+            : Microsoft.CodeAnalysis.CSharp.CSharpCommandLineParser.Default
+                .Parse([$"/nowarn:{string.Join(',', ids)}"], baseDirectory: null, sdkDirectory: null)
+                .CompilationOptions.SpecificDiagnosticOptions;
     }
 
     private static IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> RunSourceGenerators(
