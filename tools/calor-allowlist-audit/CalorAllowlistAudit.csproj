@@ -11,9 +11,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>calor-allowlist-audit</AssemblyName>
+    <IsPackable>false</IsPackable>
 
     <CalorTasksAssembly>$(MSBuildThisFileDirectory)..\..\src\Calor.Tasks\bin\$(Configuration)\net10.0\Calor.Tasks.dll</CalorTasksAssembly>
     <CalorOutputDirectory>$(MSBuildThisFileDirectory)obj\calor\</CalorOutputDirectory>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AllowlistPilotRevision)' != ''">
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>$(AssemblyName)</ToolCommandName>
+    <PackageId>$(AssemblyName)</PackageId>
+    <PackageVersion>0.0.0-pilot.g$(AllowlistPilotRevision)</PackageVersion>
+    <Description>Audit the Calor repository's C# allowlist.</Description>
   </PropertyGroup>
 
   <ItemGroup>

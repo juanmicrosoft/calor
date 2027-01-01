@@ -57,6 +57,48 @@ dotnet build tools/calor-allowlist-audit/CalorAllowlistAudit.csproj -c Release
 dotnet tools/calor-allowlist-audit/bin/Release/net10.0/calor-allowlist-audit.dll
 ```
 
+## Internal .NET tool pilot (0.37A)
+
+CI still runs the built DLL and the emergency guard. It also packs the same
+Calor project, installs the tool from a temporary local-only NuGet feed with
+an empty package cache, and runs the installed command on the real repository.
+The package check compares the installed assemblies and runtime configuration
+with the archive, then runs all 28 acceptance cases against the installed DLL.
+It does not update a global tool, push a package or deploy to production.
+Packing is off unless `AllowlistPilotRevision` is supplied.
+
+From a clean checkout with the .NET 10 SDK, Python 3 and the
+[verified Z3 assets](../../AGENTS.md#run-tests-locally), run in PowerShell:
+
+```powershell
+$revision = git rev-parse HEAD
+$project = 'tools\calor-allowlist-audit\CalorAllowlistAudit.csproj'
+$feed = Join-Path ([IO.Path]::GetTempPath()) "allowlist-$revision"
+dotnet pack $project -c Release -p:RestoreLockedMode=true -p:AllowlistPilotRevision=$revision -o $feed
+if ($LASTEXITCODE) { throw 'Packing failed' }
+$package = Join-Path $feed "calor-allowlist-audit.0.0.0-pilot.g$revision.nupkg"
+python scripts\test_allowlist_package.py $package
+```
+
+Record the printed package SHA-256 with the revision and outcome. A version
+label is not an attestation. For a recovery rehearsal, use the retained
+last-known-good package and the digest from its trusted acceptance record:
+`python scripts\test_allowlist_package.py <package> --sha256 <digest>`.
+A mismatch stops before installation. Each invocation uses a new disposable
+installation; it does not overwrite or promote the candidate.
+
+**Maintenance boundary.** Start with a reproducible failure of this tool.
+A stale allowlist entry is a finding for the repository owner, not a reason
+to weaken the auditor. Only implementation changes to `allowlist-audit.calr`
+are eligible for routine repair. Use a branch and PR. Before running a
+proposal, use the [trusted classifier](../../docs/cli/classify-change.md)
+from outside the candidate, and require exit 0, the exact current protected
+base and proposed head, `implementation-only` and no findings. Recheck after
+either commit changes. Keep the tests, project, workflow, sidecar, effects
+and acceptance authority outside the repair agent's control. Stop on missing
+evidence or an active emergency fork. This package smoke test is not a
+protected approval or permission to merge. See the ownership limits below.
+
 ## 0.36 maintained-component scope
 
 The project owner approved this component and the following acceptance package
